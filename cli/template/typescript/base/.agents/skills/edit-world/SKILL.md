@@ -65,6 +65,7 @@ Changing the asset then changes every place it stands, and the world's files sta
 
 ## Gotchas
 
+- Syncback stops, writing nothing, when two instances directly under `Workspace` or `Lighting` share a name, or when a name can't be a file name (a trailing space, `/`, `:`). Give each top-level model its own name, and rename before you sync; inside a model, names may repeat.
 - Sync with `mise run sync`, which saves before it syncs: without a save, syncback reads the last saved place.
 - Syncback picks the file type for a new instance (an `.rbxm` for a part or a model, a `.model.json` for a `Sky`, `Sound` or `ParticleEmitter`), and an instance keeps the type it has. A link between two files, such as a weld's `Part0` in another model, is a `Rojo_Target_<Property>` attribute holding the target's `Rojo_Id`, which textconv shows as an attribute.
 - Studio joins touching parts with a `Snap` when it opens the place; syncback keeps the joint, with `Rojo_Id` attributes to link it.
