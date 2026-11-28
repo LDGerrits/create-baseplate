@@ -10,8 +10,8 @@ interface Option {
 }
 const LANGUAGES: readonly Option[] = [{ label: "Luau" }, { label: "TypeScript" }];
 const STACK = {
-	luau: "Vide, Charm, ProfileStore and Observers",
-	ts: "React, Reflex, Lapis and Flamework Components",
+	luau: "Vide, Charm, ProfileStore, Observers and Asphalt",
+	ts: "React, Reflex, Lapis, Flamework Components and Asphalt",
 };
 const INSTALL_STEPS: readonly (readonly [string, number])[] = [
 	["Trusting the project's mise.toml", 700],
@@ -128,8 +128,8 @@ async function play() {
 		);
 		await select(
 			id,
-			"Should the map stay in Studio, or live in files in git?",
-			[{ label: "In Studio" }, { label: "In files in git" }],
+			"Should the map live in files in git, or stay in Studio?",
+			[{ label: "In files in git" }, { label: "In Studio" }],
 			[],
 		);
 		await sleep(200, id);
@@ -183,7 +183,7 @@ function finalState() {
 		["What will your game be called?", "my-game"],
 		["Will you be using Luau or TypeScript?", lang === "luau" ? "Luau" : "TypeScript"],
 		["Will your game have one place, or several?", "One place"],
-		["Should the map stay in Studio, or live in files in git?", "In Studio"],
+		["Should the map live in files in git, or stay in Studio?", "In files in git"],
 	];
 	const afterSetup: readonly (readonly [string, string])[] = [
 		["Would you like to use the recommended setup?", "Yes"],

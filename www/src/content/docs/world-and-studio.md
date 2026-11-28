@@ -3,7 +3,7 @@ title: World and Studio
 description: The map as files, syncback, and driving Studio from an agent.
 ---
 
-This page is about a game created with `--managed full`, where Rojo manages the whole place. A game created without it (the default, `--managed partial`) keeps its world in Studio: see [When Studio keeps the world](#when-studio-keeps-the-world).
+This page is about a game Rojo manages in full, the default. A game created with `--managed partial` keeps its world in Studio: see [When Studio keeps the world](#when-studio-keeps-the-world).
 
 ## The world
 
@@ -25,7 +25,7 @@ Agents drive Studio through Roblox's Studio MCP server: playtest, read the outpu
 
 ## When Studio keeps the world
 
-By default (`--managed partial`), Studio owns the place and its world, as in Roblox's [partially managed](https://create.roblox.com/docs/projects/rojo/partially-managed) workflow, and files hold only the code. There is no `world/`, no `mise run sync` and no `edit-world` skill, and no world types: `Workspace.SpawnLocation` doesn't compile, and in Luau isn't in the sourcemap. Code reaches an instance of the world with `WaitForChild` or `FindFirstChild` and checks its class.
+With `--managed partial`, Studio owns the place and its world, as in Roblox's [partially managed](https://create.roblox.com/docs/projects/rojo/partially-managed) workflow, and files hold only the code. There is no `world/`, no `mise run sync` and no `edit-world` skill, and no world types: `Workspace.SpawnLocation` doesn't compile, and in Luau isn't in the sourcemap. Code reaches an instance of the world with `WaitForChild` or `FindFirstChild` and checks its class.
 
 `mise run dev` compiles on save (TypeScript) and serves the code with Rogen, and opens nothing: open your place in Studio and press **Connect** in the Rojo plugin. Rojo overwrites the scripts Studio holds with the code; the map stays yours, and you save and publish it from Studio.
 

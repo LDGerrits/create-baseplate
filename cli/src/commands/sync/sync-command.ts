@@ -54,7 +54,7 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 	const recorded = Object.fromEntries(
 		Object.entries(origin.addOns).filter(([name, value]) => asked.has(name) || value !== NONE),
 	);
-	// A game made before the managed question had its world in files, which is not the default now.
+	// A game made before the managed question had its world in files, whatever the default is now.
 	const settled = settleChoices(language, { ...recorded, managed: managedOf(recorded) });
 	if ("problem" in settled) {
 		console.log(

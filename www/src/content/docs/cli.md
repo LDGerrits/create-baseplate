@@ -21,11 +21,11 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 | `--language <language>` | `luau` (default): Luau with Wally, StyLua, Selene and luau-lsp; or `typescript`: roblox-ts with Flamework. Asked first; each language has its own questions. |
 | `--ui <library>` | UI: `vide` (Luau's default) or `react` (TypeScript's default). |
 | `--places <layout>` | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/`. |
-| `--managed <mode>` | `partial` (default): Rojo manages only the code, and Studio keeps the place and its world; or `full`: Rojo manages the whole place, code and world as files, built and published from git. |
+| `--managed <mode>` | `full` (default): Rojo manages the whole place, code and world as files, built and published from git; or `partial`: Rojo manages only the code, and Studio keeps the place and its world. |
 | `--state <library>` | Client state: `reflex` (TypeScript's default; with React only), `charm` (Luau's default, and the default with Vide) or `none`. |
 | `--data <library>` | Player data: `profilestore` (Luau's default), `lapis` (TypeScript's default) or `none`. |
 | `--components <library>` | Components on tagged instances: `flamework` (TypeScript only, its default), `observers` (Luau only, its default), `jecs` or `none`. |
-| `--assets <tool>` | Assets: `none` (default), or `asphalt`, to upload images and sounds and type their IDs (the default with `--managed full`). |
+| `--assets <tool>` | Assets: `asphalt`, to upload images and sounds and type their IDs (the default when Rojo manages the whole place), or `none` (the default with `--managed partial`). |
 | `-V, --version` | Print the CLI's version. |
 
 In a terminal it asks what no flag answers: the name, the language and the project's shape, then shows the recommended setup to take in one answer or choose part by part, and last whether to make a git repo. It doesn't ask about the install, which `--no-install` turns off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
@@ -44,7 +44,7 @@ In a terminal it asks what no flag answers: the name, the language and the proje
 	"committed": true,
 	"checked": true,
 	"installed": true,
-	"addOns": { "ui": "vide", "places": "single", "managed": "partial", "state": "charm", "data": "profilestore", "components": "observers", "assets": "none" },
+	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "observers", "assets": "asphalt" },
 	"warnings": [],
 	"nextSteps": ["cd my-game", "mise run check", "mise run dev"]
 }

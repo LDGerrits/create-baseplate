@@ -7,11 +7,11 @@ test("settleChoices fills each question's default", () => {
 		choices: {
 			ui: "vide",
 			places: "single",
-			managed: "partial",
+			managed: "full",
 			state: "charm",
 			data: "profilestore",
 			components: "observers",
-			assets: "none",
+			assets: "asphalt",
 		},
 	});
 });

@@ -13,7 +13,7 @@ The template's agent files (`AGENTS.md`, the skills, the hooks and the agent too
 "baseplate": {
 	"version": "0.1.0",
 	"language": "luau",
-	"addOns": { "ui": "vide", "places": "single", "managed": "partial", "state": "charm", "data": "profilestore", "components": "observers", "assets": "none" }
+	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "observers", "assets": "asphalt" }
 }
 ```
 

@@ -14,9 +14,7 @@ const matrix = args.includes("--matrix");
 const corpus = args.includes("--corpus");
 const flags = args.filter((arg) => arg !== "--keep" && arg !== "--matrix" && arg !== "--corpus");
 if (corpus && (matrix || flags.length > 0)) {
-	console.log(
-		"✗ --corpus makes one game of each language, fully managed and with no other add-ons, as CI does; it takes no other flags.",
-	);
+	console.log("✗ --corpus makes one game of each language with no add-ons, as CI does; it takes no other flags.");
 	process.exit(1);
 }
 const given = new Set(flags.filter((flag) => flag.startsWith("--")));

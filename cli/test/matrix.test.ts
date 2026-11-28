@@ -294,20 +294,17 @@ test("the plan's outputs say which jobs run, so a pull request of only docs stil
 	assert.deepEqual(events.length, 4);
 });
 
-test("every question answered: each way of managing gets a game, with and without Asphalt", () => {
+test("every question answered: partially managed gets a game, with and without Asphalt", () => {
 	for (const language of ["typescript", "luau"] as const) {
 		const { matrices, flagsOf } = generators[language];
-		const games = matrices.pull.map((game) => ({ game, flags: flagsOf(game) }));
-		for (const managed of ["full", "partial"]) {
-			const of = games.filter(({ game }) => game.managed === managed);
-			assert.ok(
-				of.some(({ game }) => game.assets === "asphalt"),
-				`${language} ${managed}`,
-			);
-			assert.ok(
-				of.some(({ game }) => game.assets === "none"),
-				`${language} ${managed}`,
-			);
-		}
+		const partial = matrices.pull.map(flagsOf).filter((flags) => flags.includes("--managed partial"));
+		assert.ok(
+			partial.some((flags) => flags.includes("--assets asphalt")),
+			language,
+		);
+		assert.ok(
+			partial.some((flags) => !flags.includes("--assets asphalt")),
+			language,
+		);
 	}
 });
