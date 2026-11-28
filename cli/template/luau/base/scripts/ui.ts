@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { studioDefaults } from "./studio.ts";
@@ -50,7 +51,10 @@ if (story !== -1) {
 	const diff = at !== -1;
 	const ref = diff ? (rest[at + 1] ?? "HEAD") : "";
 	const others = diff ? rest.filter((_, i) => i !== at && i !== at + 1) : rest;
-	const dir = `build/ui-${diff ? "diff" : "try"}/${name}`;
+	// Each set of controls, actions and viewport gets its own folder, so renders of several states sit side by side.
+	const state = others.join(" ");
+	const suffix = state === "" ? "" : `-${createHash("sha1").update(state).digest("hex").slice(0, 8)}`;
+	const dir = `build/ui-${diff ? "diff" : "try"}/${name}${suffix}`;
 	fs.rmSync(dir, { recursive: true, force: true });
 	const command = diff
 		? ["diff", "--git-ref", ref, "--story", storyFile, "--out", dir, ...others]

@@ -9,3 +9,4 @@ Fixes from running coding agents on real tasks in created games:
 - The edit hook no longer tells an agent to read a skill it just read from the shell, and words the reminder as one.
 - The skills say that ree runs on simulated time, that damaging a Humanoid needs an engine spec, how to add a part in `world/` by hand, and how to require a `game/` system from the UI. The TypeScript UI skill shows the whole root, `ResetOnSpawn` and the React flags file included, and a component that subscribes to its controller rather than polling it.
 - An add-on's section in `AGENTS.md` sits with the sections on the game's code, before releases.
+- `mise run ui -- --story` renders each set of controls, actions or viewport into its own folder, so pictures of several states of a story no longer overwrite each other.
