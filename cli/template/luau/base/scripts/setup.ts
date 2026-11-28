@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { installRbxMerge } from "./rbx-merge.ts";
 import { restoreLink } from "./restore-link.ts";
 import { registerStudioMcp } from "./studio-mcp.ts";
 import { canonical, mainCheckout } from "./worktree.ts";
@@ -13,6 +14,10 @@ const prefix = run("git", ["rev-parse", "--show-prefix"]);
 if (prefix.status === 0 && prefix.stdout.trim() === "") {
 	run("git", ["config", "core.hooksPath", ".githooks"]);
 }
+
+// Git diffs and merges the world's .rbxm files as text only once this clone has the drivers.
+if (installRbxMerge() === "failed")
+	console.warn("Couldn't set up rbx-merge for git; run `mise x -- rbx-merge doctor`.");
 
 // .claude/skills links to .agents/skills. A Windows clone without symbolic links (git's
 // core.symlinks off) checks it out as a text file holding the target; make it a link again.

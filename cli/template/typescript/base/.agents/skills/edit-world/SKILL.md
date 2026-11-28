@@ -7,7 +7,7 @@ description: Build, change or inspect the game's world, the map, lighting and pl
 
 The world lives in `world/` as files, apart from the code:
 
-- `world/default.project.json` maps each world service (`Workspace`, `Lighting`) to a project file beside it, which holds the service's properties, and a folder of its instances. An instance is a `.model.json`; Terrain is an `.rbxm`.
+- `world/default.project.json` maps each world service (`Workspace`, `Lighting`) to a project file beside it, which holds the service's properties (`$properties`: a light's brightness, the workspace's gravity), and a folder of its instances. Each instance is an `.rbxm`, a binary file read as text with `rbx-merge` (below); a few classes, such as a `Sky` or a `Sound`, are a `.model.json`, and a folder or `Tool` is a folder.
 - Rojo serves only the code; Studio opens a place built from `world/` alone; syncback writes Studio's edits into `world/` and never touches code.
 - `game.project.json` (generated) joins code and world for builds and tests. `src/world.d.ts` (generated) types every world instance, so code can write `Workspace.SpawnLocation`.
 
@@ -19,15 +19,15 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 2. Call `list_roblox_studios` until a Studio whose `file` is `world.rbxl` appears: it attaches about half a minute after forge opens it. Use that one's `id` in every call. Any other Studio is the user's: leave it alone.
 3. Build (below), and look at what you built.
 4. `mise run sync`: forge saves the place, then syncback writes the edits into `world/`, formats the JSON and regenerates the types.
-5. Read the diff of `world/`. Keep what you built and undo the rest, such as an attribute a Studio plugin left.
+5. Review `git diff world/`: once `mise run install` has run in this clone, git shows an `.rbxm` as text. Keep what you built and undo the rest, such as an attribute a Studio plugin left.
 6. `mise run check`, and `forge down --json` when you're done. Leave a session you didn't start running.
 
 ### Build
 
-- **One `execute_luau` call per piece**, with `datamodel_type` `Edit`: a script that makes a whole platform run, room or row of trees, not a call per part. Put each piece in a `Model` named for what it is, under `Workspace` (or a folder of related models), and name the parts that matter; syncback names the files after them.
+- **One `execute_luau` call per piece**, with `datamodel_type` `Edit`: a script that makes a whole platform run, room or row of trees, not a call per part. Group what you build into one `Model` per area or asset, named for what it is, under `Workspace` (or a folder of related models): each becomes one `.rbxm` (`world/Workspace/Town.rbxm`), so a change shows in one small diff and two people on different areas don't collide. Name the parts that matter; syncback names the files after them. Loose parts in `Workspace` are one file each.
 - **Undo:** each `execute_luau` call is one step in Studio's history, so `game:GetService("ChangeHistoryService"):Undo()` in the next call takes back the last one.
 - **Many instances** (a few hundred and up): build in chunks of up to about 1000, each in a container that isn't parented yet; parent the chunk, then `task.wait()` once before the next. Studio is frozen until the script yields, and the MCP connection can drop.
-- **What code reacts to** (lava, checkpoints, doors) gets a tag (`Tags` in the file, `CollectionService:AddTag` in Studio) rather than a special name, as the game's components look for tags.
+- **What code reacts to** (lava, checkpoints, doors) gets a tag (`CollectionService:AddTag` in Studio) rather than a special name, as the game's components look for tags.
 - **Assets made by AI or taken from the store** (`generate_scene`, `generate_procedural_model`, `generate_mesh`, `generate_material`, `generate_texture`, `insert_asset`): only when the user asked for them, since each uploads a permanent asset to their account or puts someone else's in the game. Start the generation tools with `async` `true` and wait with `wait_job_finished` when you need the result. A mesh comes back as a `MeshPart` that points to its asset ID, so it stays small in `world/`.
 
 ### Look at it
@@ -36,13 +36,19 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 - **Offline:** `mise run build`, then `ror render build/game.rbxl --focus Workspace.<Model> --views iso,top --json --out build/world-render`, and open the pictures. Without `--focus` it frames the whole baseplate. To compare before and after, render with `--ids` and, after the change, `--ids --camera-from <before folder>`; `ror diff <before> <after>` names the parts that changed.
 - **In play:** for a course or anything players move through, playtest it with the `drive-studio` skill.
 
-### Change a value in a file
+### Read and review
 
-For one property of an instance that's already there, such as a part's color or a light's brightness, edit its `.model.json` under `world/<Service>/` and run `mise run check`. If a forge session is running, `forge restart` rebuilds Studio's place from `world/`; sync first, or Studio's unsynced edits are lost.
+- `rbx-merge textconv world/Workspace/Town.rbxm` prints a file's instances and properties as text, the same every time; the project files and any `.model.json` are plain JSON.
+- `git diff`, `git log -p` and `git show` print that text for a changed `.rbxm` after `mise run install`; without it, git says the file is binary. `rbx-merge diff <old> <new>` compares two files directly.
+- A merge combines two branches' edits to different instances or properties. When both changed the same property, git reports the file as conflicted and rbx-merge keeps its report in `.rbxmerge/<path>/conflicts.txt`: set `resolution = ours|theirs|base` for each conflict, run `rbx-merge resolve --stash-dir .rbxmerge/<path> --out <path>`, and `git add <path>`.
+
+### Change a value
+
+Make a change in Studio, as above, and sync it back; a hand edit can't touch an `.rbxm`. For a service's own settings, such as a light's brightness or the workspace's gravity, edit `$properties` in `world/lighting.project.json` or `world/workspace.project.json` and run `mise run check`. If a forge session is running, `forge restart` rebuilds Studio's place from `world/`; sync first, or Studio's unsynced edits are lost.
 
 ## Art and large models
 
-- Models from Studio's 3D Importer point to their meshes and textures by asset ID, so they stay small as `.model.json`. Anything else that holds its mesh or physics data itself is a binary blob that makes large, unreadable JSON: save such a model as an `.rbxm` over its path under `world/` (in Studio, **Save to File**), and syncback keeps it binary from then on.
+- Models from Studio's 3D Importer point to their meshes and textures by asset ID, so they stay small. A model that holds its mesh or physics data itself is a large blob in one property: its diff shows that the blob changed, not how, and two branches that both changed it conflict. Keep such a model as its own `Model`, so the rest of the area merges around it.
 - Prefer a `MeshPart` to a union (`PartOperation`): Open Cloud's place publishing doesn't update unions, `SurfaceAppearance` or wrap layers, so after changing one the user publishes from Studio, and the check warns about each. Export a union and import it as a `MeshPart` instead.
 - Source art (`.fbx`, `.blend`, `.psd`) goes outside `world/`, such as in `art/`. `.gitattributes` stores it in Git LFS, which each machine sets up once with `git lfs install`; it can't be merged, so lock a file (`git lfs lock <path>`) while you change it.
 - Uploading a mesh or texture again gives it a new asset ID: update the instances that use it.
@@ -60,9 +66,9 @@ Changing the asset then changes every place it stands, and the world's files sta
 ## Gotchas
 
 - Sync with `mise run sync`, which saves before it syncs: without a save, syncback reads the last saved place.
-- Syncback writes each new instance as a `.model.json`, because `mise.toml` sets `ROJO_SYNCBACK_DEBUG=2`. A link to another instance, such as a weld's `Part0`, is a `Rojo_Target_<Property>` attribute holding that instance's `Rojo_Id`. An instance keeps the file type it already has: read an `.rbxm` with Lune, `roblox.deserializeModel(fs.readFile(path))`.
+- Syncback picks the file type for a new instance (an `.rbxm` for a part or a model, a `.model.json` for a `Sky`, `Sound` or `ParticleEmitter`), and an instance keeps the type it has. A link between two files, such as a weld's `Part0` in another model, is a `Rojo_Target_<Property>` attribute holding the target's `Rojo_Id`, which textconv shows as an attribute.
 - Studio joins touching parts with a `Snap` when it opens the place; syncback keeps the joint, with `Rojo_Id` attributes to link it.
 - `forge restart` rebuilds Studio's place from `world/` and drops the edits you haven't synced: run `mise run sync` first.
 - An edit to `world/`'s files reaches Studio only through `forge restart`. Rojo serves just the code, and its live sync couldn't set a MeshId, Terrain or a union anyway.
-- Terrain is one binary file that git can't merge, so one person changes it at a time. When two branches both changed it, keep one side and redo the other's edit in Studio.
+- Terrain is one blob that rbx-merge can't merge inside, so one person changes it at a time. When two branches both changed it, keep one side and redo the other's edit in Studio.
 - A service lives in the code or the world, never both. To add one, such as `SoundService`, give it a project file and a folder like `Workspace`, and map it in `world/default.project.json`.

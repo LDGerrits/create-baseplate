@@ -63,6 +63,6 @@ In a TypeScript game; a Luau game's are listed in [add-ons](/add-ons/#in-a-luau-
 | `--state charm` | No files: Charm's packages and its section of `AGENTS.md`. |
 | `--state reflex` | No files: Reflex's packages and its section of `AGENTS.md`. |
 | `--data profilestore`, `--data lapis` | `src/game/player-data/server/`: `player-data.ts` (the data's shape), `player-data-service.ts` and its spec. |
-| `--components flamework` | `src/features/spinner/server/spinner-component.ts`, `world/Workspace/Spinner.model.json`, `tests/e2e/spinner.luau`. |
+| `--components flamework` | `src/features/spinner/server/spinner-component.ts`, `world/Workspace/Spinner.rbxm`, `tests/e2e/spinner.luau`. |
 | `--components jecs` | `src/features/spinner/server/`: `spinner-service.ts`, `spinner-system.ts` and its spec; the same world part and end-to-end test. |
 | `--assets asphalt` | `assets/`, `asphalt.toml`, `scripts/assets.ts`, and the generated `src/game/assets/shared/assets.luau` and `.d.ts` once you upload. |

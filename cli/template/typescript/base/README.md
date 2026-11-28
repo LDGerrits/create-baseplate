@@ -25,8 +25,8 @@ mise run sync      # write Studio's world edits into world/
 After a fresh clone of the repo, install the tools and packages first:
 
 ```sh
-mise install       # Node, pnpm, Rojo, Sloptor, Lune, ree, rur, ror
-mise run install   # packages, generated files, the commit hook, Claude Code's language server, Studio's MCP server for the agent tools
+mise install       # Node, pnpm, Rojo, Sloptor, Lune, ree, rur, ror, rbx-merge
+mise run install   # packages, generated files, the commit hook, git diff and merge of the world (rbx-merge), Claude Code's language server, Studio's MCP server for the agent tools
 ```
 
 Keys and local paths go in `.env`: copy `.env.example`, which lists each one. `mise tasks` lists every task with what it does.
@@ -70,7 +70,7 @@ The first version goes out from Studio, which also creates the experience: `mise
 - **Tests run without Studio.** Jest specs and end-to-end tests, with the real server and a client talking through remotes, run in [ree](https://github.com/Anime-Vanguards/roblox-engine-emulator), an emulated Roblox engine, in a few seconds. The same specs run in real Studio or Open Cloud through [jest-roblox](https://github.com/christopher-buss/jest-roblox-cli) (`mise run test:engine`).
 - **It can see the UI.** `mise run ui` renders every story offline with [rur](https://github.com/Anime-Vanguards/roblox-ui-renderer) and prints where each picture is.
 - **roblox-ts mistakes fail early.** Strict TypeScript, typed networking and ESLint's roblox-ts rules catch the JavaScript habits agents bring (`.length`, `null`, truthiness) and server code imported on the client.
-- **The world is files, apart from the code.** Studio edits the map and [rbx-forge](https://github.com/christopher-buss/rbx-forge) syncs it back into `world/` as readable JSON, while Rojo serves only code. The map is typed: `Workspace.SpawnLocation` compiles only if it exists.
+- **The world is files, apart from the code.** Studio edits the map and [rbx-forge](https://github.com/christopher-buss/rbx-forge) syncs it back into `world/` as `.rbxm` files that [rbx-merge](https://github.com/kennethloeffler/rbx-merge) diffs and merges as text, while Rojo serves only code. The map is typed: `Workspace.SpawnLocation` compiles only if it exists.
 - **Each feature is one folder.** [Rogen](https://github.com/LDGerrits/rogen) routes its `server/`, `client/` and `shared/` folders to the right place in the game.
 - **Instructions where agents look.** `AGENTS.md` covers the layout, adding a feature and the rules; `.agents/skills/` (linked as `.claude/skills/`) covers tests, the world and Studio.
 - **Hooks hold the rules, in Claude Code, Codex, Cursor, GitHub Copilot and Gemini CLI.** Before the agent ends its turn, a stop hook runs `mise run check` and hands back any failure; it skips the check when nothing changed since the last pass. After each edit, and after each shell command that writes the game's files, a hook formats them, applies ESLint's safe fixes, type-checks them when no language server saw the write, and hands the problems left to the agent right away (in Claude Code, Codex, Copilot and Gemini CLI; in Cursor it only fixes). A guard blocks what agents get wrong here, and says what to do instead: editing generated files, skipping the commit hook, npm or yarn, printing `.env`, publishing, and Studio's `open_cloud_invoke` and `execute_luau` that reaches the live game's data. Each tool's config (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`, `.github/hooks/checks.json`, `.gemini/settings.json`) runs the same scripts in `.agents/hooks/`, and a hook that can't find mise lets the agent carry on, except the guard, which still blocks publishing and Studio's live tools. Codex runs project hooks once you trust them with `/hooks`, Gemini CLI once you trust the folder.

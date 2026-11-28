@@ -16,11 +16,6 @@
 	"replaceText": [
 		{
 			"file": "mise.toml",
-			"from": "# Syncback writes each new world instance as a readable .model.json instead of a binary .rbxm.\n# Set for every task so forge's sync on save gets it too. It's Rojo's undocumented debug switch\n# (src/syncback/mod.rs), not a stable option: check it still works when upgrading Rojo.\nROJO_SYNCBACK_DEBUG = \"2\"\n",
-			"to": ""
-		},
-		{
-			"file": "mise.toml",
 			"from": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types\"",
 			"to": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (the code as a game, for builds and tests), sourcemap.json (every instance of it, for luau-lsp); then the packages' and Roblox's types\""
 		},
@@ -121,8 +116,13 @@
 		},
 		{
 			"file": "README.md",
-			"from": "- **The world is files, apart from the code.** Studio edits the map and [rbx-forge](https://github.com/christopher-buss/rbx-forge) syncs it back into `world/` as readable JSON, while Rojo serves only code.",
+			"from": "- **The world is files, apart from the code.** Studio edits the map and [rbx-forge](https://github.com/christopher-buss/rbx-forge) syncs it back into `world/` as `.rbxm` files that [rbx-merge](https://github.com/kennethloeffler/rbx-merge) diffs and merges as text, while Rojo serves only code.",
 			"to": "- **Studio owns the world.** The map and lighting stay in your place in Studio, and Rojo serves it only the code (`mise run dev`). The repo holds no `world/` and nothing here publishes: you publish from Studio. Instances in the workspace aren't typed, so code reaches them with `WaitForChild` and checks what it finds."
+		},
+		{
+			"file": "README.md",
+			"from": "the commit hook, git diff and merge of the world (rbx-merge), Claude Code",
+			"to": "the commit hook, Claude Code"
 		},
 		{
 			"file": "README.md",

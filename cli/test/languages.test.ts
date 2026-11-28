@@ -63,14 +63,21 @@ for (const language of ["typescript", "luau"]) {
 		const dir = path.join(cwd, "my-game");
 		for (const kept of [
 			"world/default.project.json",
-			"world/Workspace/Spinner.model.json",
+			"world/Workspace/Spinner.rbxm",
+			"world/Workspace/Baseplate.rbxm",
+			"scripts/rbx-merge.ts",
 			"scripts/publish.ts",
 			".github/workflows/publish.yml",
 			".agents/skills/edit-world/SKILL.md",
 		]) {
 			assert.ok(fs.existsSync(path.join(dir, kept)), `${kept} is kept`);
 		}
-		assert.match(fs.readFileSync(path.join(dir, "mise.toml"), "utf8"), /\[tasks\.sync\]/);
+		const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
+		assert.match(mise, /\[tasks\.sync\]/);
+		assert.match(mise, /"github:kennethloeffler\/rbx-merge" = "/);
+		assert.doesNotMatch(mise, /ROJO_SYNCBACK_DEBUG/, "syncback writes Rojo's own file types");
+		assert.ok(!fs.readdirSync(path.join(dir, "world/Workspace")).some((file) => file.endsWith(".model.json")));
+		assert.match(fs.readFileSync(path.join(dir, ".gitattributes"), "utf8"), /^\*\.rbxm binary$/m);
 	});
 
 	test(`${language}: a partially managed multi-place game has no world in any place`, () => {

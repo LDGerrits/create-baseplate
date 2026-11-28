@@ -282,6 +282,29 @@ checksum_source = "mise-versions"
 url = "https://github.com/howmanyslop/sloptor/releases/download/v2.8.3/sloptor-v2.8.3-windows-amd64.zip"
 url_api = "https://api.github.com/repos/howmanyslop/sloptor/releases/assets/651392193"
 
+[[tools."github:kennethloeffler/rbx-merge"]]
+version = "0.2.0"
+backend = "github:kennethloeffler/rbx-merge"
+specifiers = ["0.2.0"]
+
+[tools."github:kennethloeffler/rbx-merge"."platforms.linux-x64"]
+checksum = "sha256:a45b5b08b7568bb0520a99de7fec95df85ab13600907840a400975ec5a7acdc4"
+url = "https://github.com/kennethloeffler/rbx-merge/releases/download/v0.2.0/rbx-merge-0.2.0-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/kennethloeffler/rbx-merge/releases/assets/514889699"
+provenance = "github-attestations"
+
+[tools."github:kennethloeffler/rbx-merge"."platforms.macos-arm64"]
+checksum = "sha256:ee59002827ab2c5e0d193b9038b1c4b92a26c142ba0018b44f11296a7bbf9731"
+url = "https://github.com/kennethloeffler/rbx-merge/releases/download/v0.2.0/rbx-merge-0.2.0-macos-aarch64.zip"
+url_api = "https://api.github.com/repos/kennethloeffler/rbx-merge/releases/assets/514889594"
+provenance = "github-attestations"
+
+[tools."github:kennethloeffler/rbx-merge"."platforms.windows-x64"]
+checksum = "sha256:afd20245bd764fbd1ae873ce9c97fad30e2b57a5447bfa99926ae99aceb28bc4"
+url = "https://github.com/kennethloeffler/rbx-merge/releases/download/v0.2.0/rbx-merge-0.2.0-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/kennethloeffler/rbx-merge/releases/assets/514892076"
+provenance = "github-attestations"
+
 [[tools."github:lune-org/lune"]]
 version = "0.11.1"
 backend = "github:lune-org/lune"

@@ -15,6 +15,8 @@ pnpm = "12.18.0"
 "github:Anime-Vanguards/roblox-engine-emulator" = { version = "0.8.0", bin = "ree" }
 "github:Anime-Vanguards/roblox-ui-renderer" = { version = "0.9.0", bin = "rur-native" }
 "github:Anime-Vanguards/roblox-object-renderer" = { version = "0.7.0", bin = "ror" }
+# Reads and merges .rbxm world files as text: `rbx-merge textconv <file>`, and git's diff and merge.
+"github:kennethloeffler/rbx-merge" = "0.2.0"
 
 [settings]
 # mise.lock records each tool's download and checksum for these platforms; `mise install` refuses a
@@ -27,10 +29,6 @@ lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "w
 _.path = ["{{config_root}}/node_modules/.bin"]
 NODE_COMPILE_CACHE = "{{config_root}}/node_modules/.cache/node-compile-cache"
 NODE_USE_ENV_PROXY = "1"
-# Syncback writes each new world instance as a readable .model.json instead of a binary .rbxm.
-# Set for every task so forge's sync on save gets it too. It's Rojo's undocumented debug switch
-# (src/syncback/mod.rs), not a stable option: check it still works when upgrading Rojo.
-ROJO_SYNCBACK_DEBUG = "2"
 
 [tasks.deps]
 quiet = true

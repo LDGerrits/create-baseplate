@@ -7,13 +7,15 @@ This page is about a game Rojo manages in full, the default. A game created with
 
 ## The world
 
-The map and lighting live in `world/` as files, apart from the code: a project file per service, and a `.model.json` per instance (Terrain stays binary). Studio edits them, and syncback writes the edits back. Code reaches world instances through generated types, such as `Workspace.SpawnLocation`, so a missing part fails the compile.
+The map and lighting live in `world/` as files, apart from the code: a project file per service, which holds its settings (lighting, gravity), and an `.rbxm` per instance, as in Roblox's [fully managed](https://create.roblox.com/docs/projects/rojo/fully-managed) workflow: build one `Model` per area or asset and it is one file. Studio edits them, and syncback writes the edits back. A few classes, such as a `Sky` or a `Sound`, are a `.model.json` instead. Code reaches world instances through generated types, such as `Workspace.SpawnLocation`, so a missing part fails the compile.
+
+[rbx-merge](https://github.com/kennethloeffler/rbx-merge) reads and merges the `.rbxm` files. `mise run install` sets up your clone, after which `git diff` shows a changed file as text, and `git merge` combines edits to different instances or properties; `rbx-merge textconv <file>` prints one file. When both sides changed the same property, rbx-merge writes a report under `.rbxmerge/` to choose a side in, and `rbx-merge resolve` applies it. Until a clone has run it, git treats the files as binary.
 
 The game is built from git, never edited in place: `mise run build` makes the place from the code and `world/`, and [publishing](/publishing/) does the same from a commit. An edit made in Studio and never synced back is lost on the next build.
 
-- **Art.** Models from Studio's 3D Importer point to their meshes and textures by asset ID, so they stay small as JSON. Save a model that holds its own mesh data as an `.rbxm`, and syncback keeps it binary. Open Cloud's place publishing doesn't update unions, `SurfaceAppearance` or wrap layers, so the check warns about each, and after changing one you publish from Studio; import a union as a `MeshPart` where you can. Source art (`.fbx`, `.blend`, `.psd`) goes in Git LFS, which `.gitattributes` sets up: run `git lfs install` once per machine.
+- **Art.** Models from Studio's 3D Importer point to their meshes and textures by asset ID, so they stay small. A model that holds its own mesh data is a large blob in one property: keep it as its own `Model`, so the rest of the area merges around it. Open Cloud's place publishing doesn't update unions, `SurfaceAppearance` or wrap layers, so the check warns about each, and after changing one you publish from Studio; import a union as a `MeshPart` where you can. Source art (`.fbx`, `.blend`, `.psd`) goes in Git LFS, which `.gitattributes` sets up: run `git lfs install` once per machine.
 - **Many copies of one asset.** Keep the asset once, in `world/ServerStorage/`, and place tagged marker parts where it stands; a server service swaps each for a copy when the game starts, so changing the asset changes every copy. The `edit-world` skill describes it.
-- **Terrain** is one binary file that git can't merge: one person changes it at a time.
+- **Terrain** is one blob that rbx-merge can't merge inside: one person changes it at a time.
 
 `ror` renders the world to pictures without Studio, and compares two renders.
 
