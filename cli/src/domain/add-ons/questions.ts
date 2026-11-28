@@ -1,4 +1,4 @@
-import { type Language, languageName } from "./language.ts";
+import { type Language, languageName, languages } from "./language.ts";
 import { manifestOf } from "./manifest.ts";
 
 export interface AddOn {
@@ -36,21 +36,21 @@ const places: AddOn = {
 	defaultValue: "single",
 	allowNone: false,
 	group: "shape",
-	topic: "places",
+	topic: "one place or several",
 };
 
 const managed: AddOn = {
 	name: "managed",
 	valueName: "mode",
-	question: "Should Rojo manage the whole place, or only the code?",
+	question: "Should the map live in files in git, or stay in Studio?",
 	choices: [
-		{ value: "full", label: "The whole place" },
-		{ value: "partial", label: "Only the code" },
+		{ value: "full", label: "In files in git" },
+		{ value: "partial", label: "In Studio" },
 	],
 	defaultValue: "full",
 	allowNone: false,
 	group: "shape",
-	topic: "management",
+	topic: "where the map lives, in files in git (full) or in Studio (partial)",
 };
 
 const assets: AddOn = {
@@ -85,7 +85,7 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 		managed,
 		{
 			name: "state",
-			topic: "state",
+			topic: "client state",
 			valueName: "library",
 			question: "Which library would you like for client state?",
 			choices: [
@@ -142,7 +142,7 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 		managed,
 		{
 			name: "state",
-			topic: "state",
+			topic: "client state",
 			valueName: "library",
 			question: "Which library would you like for client state?",
 			choices: [
@@ -208,6 +208,30 @@ export const managedOf = (chosen: Partial<AddOnChoices>): Managed =>
 	chosen.managed === "partial" ? "partial" : "full";
 
 export const isMultiPlace = (chosen: AddOnChoices) => chosen.places === "multi";
+
+/**
+ * A flag's --help line: what it picks, then each language's values with its default marked, as
+ * "player data: profilestore (default), lapis, none" or, where the languages differ, one per language.
+ */
+export function flagHelp(name: string): string {
+	const asked = languages.flatMap((language) => {
+		const addOn = addOnsByLanguage[language.value].find((candidate) => candidate.name === name);
+		return addOn === undefined ? [] : [{ language, addOn }];
+	});
+	const listed = ({ addOn }: (typeof asked)[number]) =>
+		valuesOf(addOn)
+			.map((value) => {
+				if (value !== addOn.defaultValue) return value;
+				const partial = addOn.defaultByManaged?.partial;
+				return `${value} (default${partial === undefined ? "" : `; ${partial} with --managed partial`})`;
+			})
+			.join(", ");
+	const lists = asked.map(listed);
+	const body = lists.every((list) => list === lists[0])
+		? (lists[0] ?? "")
+		: asked.map((entry, i) => `${entry.language.label}: ${lists[i]}`).join("; ");
+	return `${asked[0]?.addOn.topic ?? name}: ${body}`;
+}
 
 /** Every value a flag accepts in any language. */
 export const flagValuesOf = (name: string) => [

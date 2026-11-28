@@ -9,7 +9,7 @@ import { CLI, tempDir } from "./helpers.ts";
 const hasScript = spawnSync("script", ["--version"]).status === 0;
 test("rejects a bad name before asking anything", { skip: !hasScript }, () => {
 	const cwd = tempDir();
-	const run = spawnSync("script", ["-qec", `stty cols 120 rows 40; node ${CLI} "Bad Name"`, "/dev/null"], {
+	const run = spawnSync("script", ["-qec", `stty cols 120 rows 40; node ${CLI} ___`, "/dev/null"], {
 		cwd,
 		encoding: "utf8",
 		timeout: 10_000,
@@ -82,10 +82,10 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 		cwd,
 		"--no-install",
 		[
-			{ waitFor: /What will your game be called/, send: "coin-rush\r" },
+			{ waitFor: /What will your game be called/, send: "Coin Rush\r" },
 			{ waitFor: /Will you be using Luau or TypeScript/, send: "\r" },
 			{ waitFor: /one place, or several/, send: "\r" },
-			{ waitFor: /Should Rojo manage the whole place/, send: "\r" },
+			{ waitFor: /map live in files in git/, send: "\r" },
 			{ waitFor: /use the recommended setup/, send: "\r" },
 			{ waitFor: /initialize a Git repository/, send: "\u001b[C\r" },
 		],
@@ -93,7 +93,10 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 	);
 	assert.equal(status, 0, shown);
 	assert.match(shown, /\| _ \) {3}\/_\\/, "the title");
+	assert.match(shown, /Creating it as coin-rush/, "a name with spaces becomes the folder's");
 	assert.ok(shown.indexOf("one place, or several") < shown.indexOf("Recommended setup"), "shape first");
+	assert.match(shown, /Next steps ─/, "the next steps close the prompt's frame");
+	assert.match(shown, /└ {2}Open the folder with your coding agent/);
 	assert.match(shown, /UI {13}Vide {2}or React/);
 	assert.match(shown, /Player data {4}ProfileStore {2}or Lapis\s/);
 	assert.doesNotMatch(shown, /or none|, none/, "leaving a part out is for choosing each part");
@@ -153,4 +156,14 @@ test("refuses flags that can't go together at the prompt, before asking a questi
 	]);
 	assert.match(shown, /Reflex has no Vide binding/);
 	assert.doesNotMatch(shown, /TypeError|one place, or several/);
+});
+
+test("--help gives each add-on flag its values and each language's default", () => {
+	const help = spawnSync("node", [CLI, "--help"], { encoding: "utf8" }).stdout.replace(/\s+/g, " ");
+	assert.match(
+		help,
+		/--components <library> components: Luau: observers \(default\), jecs, none; TypeScript: flamework \(default\), jecs, none/,
+	);
+	assert.match(help, /--assets <tool> asset uploads: asphalt \(default; none with --managed partial\), none/);
+	assert.match(help, /--language <language> the game's language/);
 });

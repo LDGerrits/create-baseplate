@@ -1,4 +1,5 @@
 import path from "node:path";
+import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { logger } from "../../base/logger.ts";
 
@@ -34,6 +35,15 @@ export function nextSteps(dir: string, state: NextStepsState): string[] {
 		"mise run check",
 		state.place === "" ? "mise run dev" : `mise run dev ${state.place}`,
 	];
+}
+
+/** The next steps inside the prompt's frame, closing it, for a person at a terminal. */
+export function showNextSteps(dir: string, state: NextStepsState, version: string) {
+	const mise = state.installed ? [] : ["", pc.dim("mise installs every tool the project pins: https://mise.jdx.dev")];
+	p.note([...nextSteps(dir, state).map((step) => pc.cyan(step)), ...mise].join("\n"), "Next steps");
+	p.outro(
+		`Open the folder with your coding agent: AGENTS.md tells it how the project works. ${pc.dim(`create-baseplate ${version}`)}`,
+	);
 }
 
 export function logNextSteps(dir: string, state: NextStepsState) {

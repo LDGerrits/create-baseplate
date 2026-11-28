@@ -7,7 +7,7 @@ import { commitAll, initGit } from "../../domain/game/git.ts";
 import { installDependencies, isMiseInstalled } from "../../domain/game/install-dependencies.ts";
 import { type Rendered, renderGame } from "../../domain/game/render.ts";
 import { PLACES } from "../../domain/places/place-steps.ts";
-import { logNextSteps, nextSteps } from "./next-steps.ts";
+import { logNextSteps, nextSteps, showNextSteps } from "./next-steps.ts";
 import { runCli } from "./options.ts";
 import { type Commit, firstCommit, type Git, type Install } from "./outcome.ts";
 
@@ -45,7 +45,9 @@ async function create(version: string, keepToolingTests: boolean) {
 	const { replaced, stale } = rendered;
 	recordAgentFiles(options.dir, version);
 	const place = isMultiPlace(options.addOns) ? (PLACES[0] ?? "") : "";
-	logger.success(`Created ${options.name} in ${options.dir}`);
+	const framed = !options.json && process.stdout.isTTY === true;
+	if (framed) p.log.success(`Created ${options.name} in ${options.dir}`);
+	else logger.success(`Created ${options.name} in ${options.dir}`);
 
 	const git = makeRepo(options.dir, options.git);
 	const install = await installGame(options.dir, options.install, options.json, stale.tools);
@@ -65,7 +67,7 @@ async function create(version: string, keepToolingTests: boolean) {
 			? [`Nothing is committed yet: ${commit.unlocked.join(", and ")}. Run the next steps, then commit.`]
 			: []),
 	];
-	for (const warning of warnings) logger.warn(warning);
+	for (const warning of warnings) (framed ? p.log.warn : logger.warn)(warning);
 	const failure =
 		commit.state === "failed"
 			? `The first commit failed, so the game is created in ${options.dir} but nothing is committed. Its commit hook runs the game's check; fix what this reports (\`mise run check\` in the folder shows it again), then commit:\n${commit.error}`
@@ -96,9 +98,12 @@ async function create(version: string, keepToolingTests: boolean) {
 			}),
 		);
 	} else {
-		if (failure !== undefined) logger.error(failure);
-		logNextSteps(options.dir, steps);
-		logger.info(pc.dim(`create-baseplate ${version}`));
+		if (failure !== undefined) (framed ? p.log.error : logger.error)(failure);
+		if (framed) showNextSteps(options.dir, steps, version);
+		else {
+			logNextSteps(options.dir, steps);
+			logger.info(pc.dim(`create-baseplate ${version}`));
+		}
 	}
 	if (failure !== undefined) process.exitCode = 1;
 }
