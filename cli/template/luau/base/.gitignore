@@ -34,3 +34,6 @@ sourcemap.json
 /.gemini/worktrees/
 
 /roblox.yml
+
+# rbx-merge keeps a conflict here until it is resolved.
+/.rbxmerge/
