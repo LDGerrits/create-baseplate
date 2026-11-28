@@ -1,7 +1,8 @@
 {
 	"name": "world",
 	"syncbackRules": {
-		"ignoreTrees": ["Workspace/Camera"]
+		"ignoreTrees": ["Workspace/Camera"],
+		"ignoreProperties": { "Instance": ["SerializedOverrides"] }
 	},
 	"tree": {
 		"$className": "DataModel",

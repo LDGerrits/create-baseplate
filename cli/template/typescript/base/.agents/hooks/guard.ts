@@ -165,11 +165,15 @@ export function namedFiles(payload: Payload, input = toolInput(payload)): string
 
 // Roblox Studio's MCP server reaches the live game. Each agent tool names its tools its own way
 // (mcp__Roblox_Studio__execute_luau, Roblox_Studio-execute_luau, execute_luau): the tool is the end.
-const STUDIO_TOOL = /(?:^|[_\-:/.])(open_cloud_invoke|execute_luau)$/;
+const STUDIO_TOOL = /(?:^|[_\-:/.])(open_cloud_invoke|execute_luau|create_skill|edit_skill)$/;
 const LIVE_LUAU =
 	/DataStoreService|MemoryStoreService|MessagingService|GetSecret|RequestAsync|PostAsync|HttpService\W[\s\S]*GetAsync/;
 
-function checkStudioTool(tool: string, input: Record<string, unknown>): string | undefined {
+function checkStudioTool(tool: string, name: string, input: Record<string, unknown>): string | undefined {
+	if ((tool === "create_skill" || tool === "edit_skill") && /roblox/i.test(name)) {
+		return "Studio's skills belong to the user's Roblox account and load in every place they open, so only the user changes them. Put guidance for this game in AGENTS.md or a skill in .agents/skills/, or tell the user what you would change.";
+	}
+	if (tool === "create_skill" || tool === "edit_skill") return undefined;
 	if (tool === "open_cloud_invoke") {
 		return "Open Cloud acts on the live game: publishing, restarting servers, products, player data. Only a person does that: tell the user what you would run and why.";
 	}
@@ -193,7 +197,7 @@ export function guardReason(payload: Payload, root: string, start: string): stri
 	const files = namedFiles(payload, input);
 	const studioTool = toolName === undefined ? undefined : STUDIO_TOOL.exec(toolName)?.[1];
 
-	if (studioTool !== undefined) return checkStudioTool(studioTool, input);
+	if (studioTool !== undefined) return checkStudioTool(studioTool, toolName ?? "", input);
 	// Its `command` is the MCP server's launch command, not something the agent runs.
 	if (payload.hook_event_name === "beforeMCPExecution") return undefined;
 

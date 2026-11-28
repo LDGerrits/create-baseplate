@@ -64,7 +64,7 @@
 		],
 		"PreToolUse": [
 			{
-				"matcher": "Bash|Edit|MultiEdit|Write|NotebookEdit|mcp__.*__(open_cloud_invoke|execute_luau)",
+				"matcher": "Bash|Edit|MultiEdit|Write|NotebookEdit|mcp__.*__(open_cloud_invoke|execute_luau|create_skill|edit_skill)",
 				"hooks": [
 					{
 						"type": "command",

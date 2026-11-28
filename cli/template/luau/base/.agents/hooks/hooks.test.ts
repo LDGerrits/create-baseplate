@@ -73,6 +73,13 @@ test("blocks commands that skip the rules, from each tool's shell", () => {
 	);
 });
 
+test("blocks Studio's MCP from changing the account's skills, and only Studio's", () => {
+	for (const tool_name of ["mcp__Roblox_Studio__create_skill", "plugin_roblox-studio_windows__edit_skill"]) {
+		assert.match(reason({ tool_name, tool_input: { name: "x" } }) ?? "", /Roblox account/, tool_name);
+	}
+	assert.equal(reason({ tool_name: "mcp__notes__create_skill", tool_input: { name: "x" } }), undefined);
+});
+
 test("blocks Studio's MCP from acting on the live game", () => {
 	for (const tool_name of [
 		"mcp__Roblox_Studio__open_cloud_invoke",

@@ -5,7 +5,7 @@
 		"scripts/publish.test.ts",
 		"scripts/snapshot.ts",
 		".github/workflows/publish.yml",
-		".agents/skills/edit-world", ".claude/rules/edit-world.md", ".cursor/rules/edit-world.mdc", ".github/instructions/edit-world.instructions.md"
+		".claude/rules/edit-world.md", ".cursor/rules/edit-world.mdc", ".github/instructions/edit-world.instructions.md"
 	],
 	"removeMiseTasks": [
 		"sync",
@@ -167,7 +167,7 @@
 		{
 			"file": ".agents/skills/drive-studio/SKILL.md",
 			"from": "- **To change the world** rather than look at it, follow the `edit-world` skill: saving and syncing back happen there, and only when the user asked for the change.",
-			"to": "- **The world** is in the user's place, not in this repo. To look at the map or change it, ask the user to open their place in Studio and connect the Rojo plugin (`mise run dev`), then drive that Studio with the MCP below. Change the world only when the user asked for it."
+			"to": "- **The world** is in the user's place, not in this repo. To look at the map or change it, follow the `edit-world` skill, which drives the user's own Studio. Change the world only when the user asked for it."
 		},
 		{
 			"file": ".agents/skills/drive-studio/SKILL.md",
@@ -201,8 +201,8 @@
 		},
 		{
 			"file": "AGENTS.md",
-			"from": "- `edit-world`: the map, lighting or placed models in `world/`: looking at them, changing them, syncing Studio's edits back.\n",
-			"to": ""
+			"from": "- `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.\n",
+			"to": "- `edit-world`: the map, lighting or placed models in the user's place in Studio: looking at them and changing them through Studio's MCP.\n"
 		}
 	]
 }

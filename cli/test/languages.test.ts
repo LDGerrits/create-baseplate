@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { create, tempDir } from "./helpers.ts";
 
 for (const language of ["typescript", "luau"]) {
-	test(`${language}: a partially managed game has no world, publishing or edit-world skill`, () => {
+	test(`${language}: a partially managed game has no world or publishing, and its edit-world skill builds in the user's Studio`, () => {
 		const cwd = tempDir();
 		const run = create(
 			cwd,
@@ -31,7 +31,7 @@ for (const language of ["typescript", "luau"]) {
 			"scripts/publish.test.ts",
 			"scripts/world-types.ts",
 			".github/workflows/publish.yml",
-			".agents/skills/edit-world",
+			".claude/rules/edit-world.md",
 		]) {
 			assert.ok(!exists(gone), `${gone} is gone`);
 		}
@@ -46,10 +46,13 @@ for (const language of ["typescript", "luau"]) {
 		const agents = read("AGENTS.md");
 		assert.match(agents, /## World and Studio\n\nStudio owns this game's place and its world/);
 		assert.match(agents, /WaitForChild/);
-		assert.match(agents, /drive-studio/);
-		assert.doesNotMatch(agents, /edit-world|`mise run publish`|world\.d\.ts|Spinner\.model\.json/);
+		assert.match(agents, /edit-world skill, which builds in the user's Studio/);
+		assert.doesNotMatch(agents, /`mise run publish`|world\.d\.ts|Spinner\.model\.json/);
+		const editWorld = read(".agents/skills/edit-world/SKILL.md");
+		assert.match(editWorld, /in the user's place in Studio/);
+		assert.doesNotMatch(editWorld, /world\/|syncback|mise run sync/);
 		assert.match(read(".agents/skills/release/SKILL.md"), /published from Studio/);
-		assert.doesNotMatch(read(".agents/skills/drive-studio/SKILL.md"), /edit-world|--syncback/);
+		assert.doesNotMatch(read(".agents/skills/drive-studio/SKILL.md"), /--syncback/);
 		assert.match(read("tests/e2e/spinner.luau"), /Instance\.new\("Part"\)/);
 	});
 

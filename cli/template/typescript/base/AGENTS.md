@@ -31,7 +31,7 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 - `add-feature`: a new mechanic, system or screen (a shop, a quest, a daily reward).
 - `write-tests`: a spec, an end-to-end test or an engine spec, or a test that fails.
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong.
-- `edit-world`: the map, lighting or placed models in `world/`: looking at them, changing them, syncing Studio's edits back.
+- `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
 - `drive-studio`: playing the game in real Studio: characters, physics, its output, a screenshot.
 - `release`: preparing a release or a publish.
 - `upgrade`: a Renovate update, a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update.
@@ -78,7 +78,7 @@ React from `@rbxts/react`. Look at each component's picture: `mise run ui` rende
 
 ## World and Studio
 
-The map and lighting live in `world/` as files; code reaches them through the types in `src/world.d.ts`, such as `Workspace.SpawnLocation`.
+The map and lighting live in `world/` as files; code reaches them through the types in `src/world.d.ts`, such as `Workspace.SpawnLocation`. Build and change them in Studio through its MCP, and sync the edits back (`.agents/skills/edit-world/SKILL.md`); edit a file by hand only to change one value.
 
 ## roblox-ts is not JavaScript
 

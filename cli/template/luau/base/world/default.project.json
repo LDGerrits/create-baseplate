@@ -1,6 +1,7 @@
 {
 	"name": "world",
 	"syncbackRules": {
+		"ignoreProperties": { "Instance": ["SerializedOverrides"] },
 		"ignoreTrees": ["Workspace/Camera"]
 	},
 	"tree": {

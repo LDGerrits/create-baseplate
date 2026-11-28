@@ -129,12 +129,16 @@ test("a partially managed game's sync doesn't bring back the world's files", () 
 	for (const language of ["typescript", "luau"]) {
 		const dir = createGame("--language", language, "--managed", "partial");
 		const { files } = readBase(dir);
-		assert.ok(!files[".agents/skills/edit-world/SKILL.md"], "no edit-world skill recorded");
-		assert.doesNotMatch(files["AGENTS.md"] ?? "", /edit-world|mise run publish/);
+		assert.match(files[".agents/skills/edit-world/SKILL.md"] ?? "", /in the user's place in Studio/);
+		assert.doesNotMatch(files["AGENTS.md"] ?? "", /mise run publish/);
 		fs.rmSync(path.join(dir, BASE));
 		const run = sync(dir);
 		assert.equal(run.status, 0, run.stdout + run.stderr);
-		assert.ok(!fs.existsSync(path.join(dir, ".agents/skills/edit-world")), `${language}: edit-world stays gone`);
+		assert.doesNotMatch(
+			fs.readFileSync(path.join(dir, ".agents/skills/edit-world/SKILL.md"), "utf8"),
+			/syncback/,
+			`${language}: edit-world stays the Studio one`,
+		);
 		assert.ok(!fs.existsSync(path.join(dir, "world")));
 		const check = sync(dir, "--check");
 		assert.equal(check.status, 0, check.stdout + check.stderr);

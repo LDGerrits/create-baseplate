@@ -1,6 +1,6 @@
 ---
 name: edit-world
-description: Change or inspect the game's world, the map, lighting and placed models in world/. Use when adding or moving parts or models, changing lighting, syncing Studio's edits back, or asked what the map looks like.
+description: Build, change or inspect the game's world, the map, lighting and placed models in world/, through Roblox Studio and its MCP. Use when building a map, a level or a model, adding or moving parts, changing lighting, syncing Studio's edits back, or asked what the map looks like.
 ---
 
 # Edit the world
@@ -11,41 +11,34 @@ The world lives in `world/` as files, apart from the code:
 - Rojo serves only the code; Studio opens a place built from `world/` alone; syncback writes Studio's edits into `world/` and never touches code.
 - `game.project.json` (generated) joins code and world for builds and tests. `src/world.d.ts` (generated) types every world instance, so code can write `Workspace.SpawnLocation`.
 
-## Look at it
+## Build in Studio
 
-`mise run build`, then `ror render build/game.rbxl --views iso,top --out build/world-render`, and open the pictures. No Studio needed.
+Build and change the world in Studio, through its MCP; the files follow by syncing back.
 
-- One model: add `--focus Workspace.<Name>`.
-- Add `--json` for one line of output instead of the summary, which is long.
-- Before and after a change: render before with `--ids`; after the change, render again with `--ids --camera-from <before folder>`, so both use one camera. `ror diff <before> <after>` then names the parts that changed and writes a `.diff.png` per view.
+1. `forge up --studio --syncback --json` opens a hidden Studio on the world, with the code synced in (the `drive-studio` skill has the details). The session is yours when `data.started` is `true`.
+2. Call `list_roblox_studios` until a Studio whose `file` is `world.rbxl` appears: it attaches about half a minute after forge opens it. Use that one's `id` in every call. Any other Studio is the user's: leave it alone.
+3. Build (below), and look at what you built.
+4. `mise run sync`: forge saves the place, then syncback writes the edits into `world/`, formats the JSON and regenerates the types.
+5. Read the diff of `world/`. Keep what you built and undo the rest, such as an attribute a Studio plugin left.
+6. `mise run check`, and `forge down --json` when you're done. Leave a session you didn't start running.
 
-## Change it in Studio
+### Build
 
-1. Start the session in the background: `forge up --studio --syncback`. Studio opens on the world and Rojo adds the code. `forge status` shows each part.
-2. Edit in Studio: by hand, or through the Studio MCP's `execute_luau` with `datamodel_type` `Edit` (see the `drive-studio` skill).
-3. Run `mise run sync`. forge saves the place through its Studio plugin, without showing Studio or taking focus, then syncback writes the edits into `world/`, sorts the JSON and regenerates the types.
-4. Read the diff of `world/`. Remove anything you didn't mean to change, such as an attribute a Studio plugin left.
-5. Run `mise run check`, and `forge down` when you're done.
+- **One `execute_luau` call per piece**, with `datamodel_type` `Edit`: a script that makes a whole platform run, room or row of trees, not a call per part. Put each piece in a `Model` named for what it is, under `Workspace` (or a folder of related models), and name the parts that matter; syncback names the files after them.
+- **Undo:** each `execute_luau` call is one step in Studio's history, so `game:GetService("ChangeHistoryService"):Undo()` in the next call takes back the last one.
+- **Many instances** (a few hundred and up): build in chunks of up to about 1000, each in a container that isn't parented yet; parent the chunk, then `task.wait()` once before the next. Studio is frozen until the script yields, and the MCP connection can drop.
+- **What code reacts to** (lava, checkpoints, doors) gets a tag (`Tags` in the file, `CollectionService:AddTag` in Studio) rather than a special name, as the game's components look for tags.
+- **Assets made by AI or taken from the store** (`generate_scene`, `generate_procedural_model`, `generate_mesh`, `generate_material`, `generate_texture`, `insert_asset`): only when the user asked for them, since each uploads a permanent asset to their account or puts someone else's in the game. Start the generation tools with `async` `true` and wait with `wait_job_finished` when you need the result. A mesh comes back as a `MeshPart` that points to its asset ID, so it stays small in `world/`.
 
-## Change it in files
+### Look at it
 
-Edit or add a `.model.json` under `world/<Service>/`, then run `mise run check`. A new part needs no `Rojo_Id`; syncback adds one when it needs to link it:
+- **In Studio:** `screen_capture` with a `capture_id`, a `camera_position` and a `look_at_position`, from two or three angles that frame what you built. It works on forge's hidden Studio; if it times out, try once more, then render offline. Take a few pictures, not a series: each one is large in your context.
+- **Offline:** `mise run build`, then `ror render build/game.rbxl --focus Workspace.<Model> --views iso,top --json --out build/world-render`, and open the pictures. Without `--focus` it frames the whole baseplate. To compare before and after, render with `--ids` and, after the change, `--ids --camera-from <before folder>`; `ror diff <before> <after>` names the parts that changed.
+- **In play:** for a course or anything players move through, playtest it with the `drive-studio` skill.
 
-```json
-{
-	"className": "Part",
-	"properties": {
-		"Anchored": true,
-		"CFrame": [12, 3, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-		"Color": { "Color3uint8": [163, 162, 165] },
-		"Material": "Concrete",
-		"Size": [16, 6, 1],
-		"Tags": ["Climbable"]
-	}
-}
-```
+### Change a value in a file
 
-If a forge session is running, `forge restart` rebuilds Studio's place from `world/`.
+For one property of an instance that's already there, such as a part's color or a light's brightness, edit its `.model.json` under `world/<Service>/` and run `mise run check`. If a forge session is running, `forge restart` rebuilds Studio's place from `world/`; sync first, or Studio's unsynced edits are lost.
 
 ## Art and large models
 
