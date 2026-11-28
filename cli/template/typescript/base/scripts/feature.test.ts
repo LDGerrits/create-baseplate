@@ -168,15 +168,72 @@ test("combines system and server, and keeps both to a place", () => {
 });
 
 test("reads the flags and fails on an unknown one in one line", () => {
-	assert.deepEqual(parseArgs(["coins", "--system", "--server"]), {
+	assert.deepEqual(parseArgs(["coins", "--system", "--server", "--component"]), {
 		name: "coins",
 		place: undefined,
-		options: { system: true, server: true },
+		options: { system: true, server: true, component: true },
 	});
 	assert.equal(parseArgs(["shop", "lobby"]).place, "lobby");
 	assert.equal(parseArgs(["shop", ""]).place, undefined);
 	assert.throws(
 		() => parseArgs(["shop", "--sever"]),
-		/^Error: Unknown option "--sever"\. Usage: .*--system.*--server\]$/,
+		/^Error: Unknown option "--sever"\. Usage: .*--system.*--server.*--component\]$/,
 	);
+});
+
+const withComponents = (choice: string | undefined, files: Record<string, string>) =>
+	game(
+		{
+			...files,
+			"package.json": JSON.stringify({ baseplate: { addOns: choice === undefined ? {} : { components: choice } } }),
+		},
+		false,
+	);
+const MAINS = { "src/app/server/main.server.ts": SERVER, "src/app/client/main.client.ts": CLIENT };
+
+test("makes a tagged-part behaviour with Flamework Components: the tag from the name, a rule, cleanup, a spec", () => {
+	const dir = withComponents("flamework", MAINS);
+	const written = createFeature(dir, "daily-lava", undefined, { component: true });
+	assert.deepEqual(written.sort(), [
+		"src/app/server/main.server.ts",
+		"src/features/daily-lava/server/daily-lava-component.ts",
+		"src/features/daily-lava/server/daily-lava-rule.spec.ts",
+		"src/features/daily-lava/server/daily-lava-rule.ts",
+	]);
+	assert.ok(!fs.existsSync(path.join(dir, "tests")));
+	const component = read(dir, "src/features/daily-lava/server/daily-lava-component.ts");
+	assert.match(component, /@Component\(\{ tag: "DailyLava" \}\)/);
+	assert.match(component, /this\.connection\?\.Disconnect\(\)/);
+	assert.match(
+		read(dir, "src/features/daily-lava/server/daily-lava-rule.ts"),
+		/export function victimOf\(hit: BasePart\)/,
+	);
+	assert.match(read(dir, "src/app/server/main.server.ts"), /features\/daily-lava\/server\/daily-lava-component";/);
+	assert.doesNotMatch(read(dir, "src/app/client/main.client.ts"), /lava/);
+});
+
+test("makes a tagged-part behaviour with jecs: a system with the rule and its spec, and a service feeding it", () => {
+	const dir = withComponents("jecs", MAINS);
+	const written = createFeature(dir, "lava", undefined, { component: true, system: true });
+	assert.ok(written.includes("src/game/lava/server/lava-system.ts"), written.join("\n"));
+	assert.ok(written.includes("src/game/lava/server/lava-system.spec.ts"));
+	const service = read(dir, "src/game/lava/server/lava-service.ts");
+	assert.match(service, /^\/\/ no-spec: /);
+	assert.match(service, /GetTagged\("Lava"\)/);
+	assert.match(service, /Destroy\(\)/);
+	assert.match(read(dir, "src/app/server/main.server.ts"), /game\/lava\/server\/lava-service";/);
+});
+
+test("makes a plain CollectionService behaviour with a Janitor per part when the game has no components library", () => {
+	for (const choice of ["none", undefined]) {
+		const dir = withComponents(choice, MAINS);
+		createFeature(dir, "lava", undefined, { component: true });
+		const service = read(dir, "src/features/lava/server/lava-service.ts");
+		assert.match(service, /GetTagged\("Lava"\)/);
+		assert.match(service, /new Janitor\(\)/);
+		assert.match(service, /\.Destroy\(\)/);
+		assert.doesNotMatch(service, /@flamework\/components|jecs/);
+		assert.match(read(dir, "src/features/lava/server/lava-service.spec.ts"), /service\.victimOf\(body\)/);
+		assert.match(read(dir, "src/app/server/main.server.ts"), /features\/lava\/server\/lava-service";/);
+	}
 });

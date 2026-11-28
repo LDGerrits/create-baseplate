@@ -40,6 +40,7 @@ const BY_LANGUAGE = new Set([
 	"scripts/check-sources.ts",
 	"scripts/check.ts",
 	"scripts/each-place.ts",
+	"scripts/feature-component.ts",
 	"scripts/feature.test.ts",
 	"scripts/feature.ts",
 	"scripts/game-project.ts",

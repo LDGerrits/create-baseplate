@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { componentFiles, componentsChoice } from "./feature-component.ts";
+
 const ENTRIES = { server: "app/server/Main.server.luau", client: "app/client/Start.luau" };
 
 const FEATURES_LOCAL =
@@ -9,7 +11,7 @@ const FEATURES_LOCAL =
 const pascal = (name: string) => name.replace(/^./, (letter) => letter.toUpperCase());
 const folderOf = (name: string) => name.toLowerCase();
 
-export type FeatureOptions = { system?: boolean; server?: boolean };
+export type FeatureOptions = { system?: boolean; server?: boolean; component?: boolean };
 
 function specFile(name: string): string {
 	const Name = pascal(name);
@@ -223,11 +225,12 @@ export function createFeature(
 	cwd: string,
 	name: string,
 	place?: string,
-	{ system = false, server: serverOnly = false }: FeatureOptions = {},
+	{ system = false, server = false, component = false }: FeatureOptions = {},
 ): string[] {
 	if (!/^[a-z][a-zA-Z0-9]*$/.test(name)) {
 		throw new Error(`Name the feature in camelCase, such as "shop" or "dailyReward": not "${name}".`);
 	}
+	const serverOnly = server || component;
 	const Name = pascal(name);
 	const folder = folderOf(name);
 	const at = (...parts: string[]) => path.posix.join(...parts);
@@ -252,7 +255,13 @@ export function createFeature(
 	if (fs.existsSync(path.join(cwd, featureRoot))) throw new Error(`${featureRoot} already exists.`);
 
 	const written: string[] = [];
-	for (const [file, text] of Object.entries(serverOnly ? serverOnlyFiles(name) : featureFiles(name, layer))) {
+	for (const [file, text] of Object.entries(
+		component
+			? componentFiles(name, componentsChoice(cwd))
+			: serverOnly
+				? serverOnlyFiles(name)
+				: featureFiles(name, layer),
+	)) {
 		const target = at(featureRoot, file);
 		fs.mkdirSync(path.dirname(path.join(cwd, target)), { recursive: true });
 		fs.writeFileSync(path.join(cwd, target), text);
@@ -302,7 +311,7 @@ export function createFeature(
 	return written;
 }
 
-export const USAGE = "Usage: mise run feature <name> [<place>] [--system] [--server]";
+export const USAGE = "Usage: mise run feature <name> [<place>] [--system] [--server] [--component]";
 
 export function parseArgs(args: string[]): { name?: string; place?: string; options: FeatureOptions } {
 	const options: FeatureOptions = {};
@@ -310,6 +319,7 @@ export function parseArgs(args: string[]): { name?: string; place?: string; opti
 	for (const arg of args) {
 		if (arg === "--system") options.system = true;
 		else if (arg === "--server") options.server = true;
+		else if (arg === "--component") options.component = true;
 		else if (arg.startsWith("-")) throw new Error(`Unknown option "${arg}". ${USAGE}`);
 		else positional.push(arg);
 	}
@@ -324,9 +334,11 @@ if (import.meta.main) {
 		if (name === undefined || name === "") throw new Error(USAGE);
 		for (const file of createFeature(process.cwd(), name, place, options)) console.log(file);
 		console.log(
-			options.server
-				? "\nRun `mise run check`. Next: the rules in the service and its tests."
-				: "\nRun `mise run check`. Next: the rules in the service, its tests, and a component with a story.",
+			options.component
+				? `\nRun \`mise run check\`. Next: your rule in the service and its spec. The world needs a part tagged "${pascal(name)}" (in Studio, for a game whose world is kept there); test the touch itself in an engine spec.`
+				: options.server
+					? "\nRun `mise run check`. Next: the rules in the service and its tests."
+					: "\nRun `mise run check`. Next: the rules in the service, its tests, and a component with a story.",
 		);
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : error);

@@ -181,15 +181,80 @@ test("combines system and server, and keeps both to a place", () => {
 });
 
 test("reads the flags and fails on an unknown one in one line", () => {
-	assert.deepEqual(parseArgs(["coins", "--system", "--server"]), {
+	assert.deepEqual(parseArgs(["coins", "--system", "--server", "--component"]), {
 		name: "coins",
 		place: undefined,
-		options: { system: true, server: true },
+		options: { system: true, server: true, component: true },
 	});
 	assert.equal(parseArgs(["shop", "lobby"]).place, "lobby");
 	assert.equal(parseArgs(["shop", ""]).place, undefined);
 	assert.throws(
 		() => parseArgs(["shop", "--sever"]),
-		/^Error: Unknown option "--sever"\. Usage: .*--system.*--server\]$/,
+		/^Error: Unknown option "--sever"\. Usage: .*--system.*--server.*--component\]$/,
 	);
+});
+
+const withComponents = (choice: string | undefined, files: Record<string, string>) =>
+	game({
+		...files,
+		"package.json": JSON.stringify({ baseplate: { addOns: choice === undefined ? {} : { components: choice } } }),
+	});
+
+test("makes a tagged-part behaviour with Observers: the tag from the name, a rule, cleanup, a spec, no remotes", () => {
+	const dir = withComponents("observers", entries("src"));
+	const written = createFeature(dir, "lava", undefined, { component: true });
+	assert.deepEqual(written.sort(), [
+		"src/app/server/Main.server.luau",
+		"src/features/lava/server/LavaService.luau",
+		"src/features/lava/server/LavaService.spec.luau",
+	]);
+	assert.ok(!fs.existsSync(path.join(dir, "tests")));
+	const service = read(dir, "src/features/lava/server/LavaService.luau");
+	assert.match(service, /Observers\.observeTag\("Lava", /);
+	assert.match(service, /function LavaService\.victimOf\(hit: BasePart\): Humanoid\?/);
+	assert.match(service, /connection:Disconnect\(\)/);
+	assert.doesNotMatch(service, /Network/);
+	assert.match(read(dir, "src/features/lava/server/LavaService.spec.luau"), /LavaService\.victimOf\(body\)/);
+	assert.match(read(dir, "src/app/server/Main.server.luau"), /features\.lava\.LavaService/);
+	assert.doesNotMatch(read(dir, "src/app/client/Start.luau"), /lava/i);
+});
+
+test("makes a tagged-part behaviour with jecs: a system with the rule and its spec, and a service feeding it", () => {
+	const dir = withComponents("jecs", entries("src"));
+	const written = createFeature(dir, "dailyReward", undefined, { component: true, system: true });
+	assert.ok(written.includes("src/game/dailyreward/server/DailyRewardSystem.luau"), written.join("\n"));
+	assert.ok(written.includes("src/game/dailyreward/server/DailyRewardSystem.spec.luau"));
+	assert.match(
+		read(dir, "src/game/dailyreward/server/DailyRewardSystem.luau"),
+		/function DailyRewardSystem\.victimOf\(/,
+	);
+	const service = read(dir, "src/game/dailyreward/server/DailyRewardService.luau");
+	assert.match(service, /^-- no-spec: /);
+	assert.match(service, /GetTagged\("DailyReward"\)/);
+	assert.match(service, /janitor:Destroy\(\)/);
+	assert.match(read(dir, "src/app/server/Main.server.luau"), /game\.dailyreward\.DailyRewardService/);
+});
+
+test("makes a plain CollectionService behaviour with a Janitor per part when the game has no components library", () => {
+	for (const choice of ["none", undefined]) {
+		const dir = withComponents(choice, entries("src"));
+		createFeature(dir, "lava", undefined, { component: true });
+		const service = read(dir, "src/features/lava/server/LavaService.luau");
+		assert.match(service, /GetTagged\("Lava"\)/);
+		assert.match(service, /GetInstanceRemovedSignal\("Lava"\)/);
+		assert.match(service, /janitor:Destroy\(\)/);
+		assert.doesNotMatch(service, /Observers|Jecs/);
+		assert.ok(fs.existsSync(path.join(dir, "src/features/lava/server/LavaService.spec.luau")));
+	}
+});
+
+test("keeps a component feature to a place in a multi-place game", () => {
+	const dir = withComponents("observers", {
+		...entries("projects/lobby/src"),
+		...entries("projects/game/src"),
+		"projects/common/src/x": "",
+	});
+	createFeature(dir, "lava", "lobby", { component: true });
+	assert.ok(fs.existsSync(path.join(dir, "projects/lobby/src/features/lava/server/LavaService.luau")));
+	assert.doesNotMatch(read(dir, "projects/game/src/app/server/Main.server.luau"), /lava/);
 });
