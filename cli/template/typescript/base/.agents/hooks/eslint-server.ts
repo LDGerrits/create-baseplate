@@ -15,9 +15,9 @@ export interface Linted {
 	messages: { line: number; ruleId: string | null; message: string; fatal?: boolean }[];
 }
 
-export type Reply = { results: Linted[] } | { stale: true } | { error: string };
+export type Reply = { results: Linted[]; fixed?: string[] } | { stale: true } | { error: string };
 
-export type Linter = (files: string[], check: boolean) => Promise<Linted[]>;
+export type Linter = (files: string[], check: boolean) => Promise<{ results: Linted[]; fixed: string[] }>;
 
 // Fixes that would undo what the agent is in the middle of writing: an import it hasn't used yet
 // (no-unused-vars deletes it), a `let` it's about to reassign, an import it will use as a value
@@ -26,6 +26,9 @@ export const UNFIXED = new Set([
 	"@typescript-eslint/no-unused-vars",
 	"prefer-const",
 	"@typescript-eslint/consistent-type-imports",
+	// Its fix turns `$tuple(...)` and `LuaTuple<...>` into a plain array, which no longer compiles where a
+	// Roblox API wants a tuple, such as the transform of `UpdateAsync`.
+	"roblox-ts/no-user-defined-lua-tuple",
 ]);
 
 export const UNFIXED_BY_CHECK = new Set(
@@ -157,9 +160,9 @@ export async function serve({ root, linter, idleMs = IDLE_MS, onListening }: Ser
 				const covered = (file: string) => asked.has(file) || request.files.some((one) => file.startsWith(`${one}/`));
 				const now = snapshot(root);
 				if (changedFiles(seen, now).some((file) => !covered(file))) return { stale: true };
-				const results = await linter(request.files, request.check === true);
+				const { results, fixed } = await linter(request.files, request.check === true);
 				seen = snapshot(root);
-				return { results };
+				return { results, fixed };
 			} catch (error) {
 				return { error: error instanceof Error ? error.message : String(error) };
 			}
@@ -276,15 +279,27 @@ if (import.meta.main) {
 	process.chdir(root);
 	const { ESLint } = await import("eslint");
 	let check = false;
-	const eslint = new ESLint({ fix: (message) => fixable(message.ruleId, check), warnIgnored: false });
+	let fixed = new Set<string>();
+	const eslint = new ESLint({
+		fix: (message) => {
+			const apply = fixable(message.ruleId, check);
+			if (apply && message.ruleId !== null) fixed.add(message.ruleId);
+			return apply;
+		},
+		warnIgnored: false,
+	});
 	const linter: Linter = async (files, forCheck) => {
 		check = forCheck;
+		fixed = new Set();
 		const results = await eslint.lintFiles(files);
 		await ESLint.outputFixes(results);
-		return results.map(({ filePath, messages }) => ({
-			filePath,
-			messages: messages.map(({ line, ruleId, message, fatal }) => ({ line, ruleId, message, fatal })),
-		}));
+		return {
+			results: results.map(({ filePath, messages }) => ({
+				filePath,
+				messages: messages.map(({ line, ruleId, message, fatal }) => ({ line, ruleId, message, fatal })),
+			})),
+			fixed: [...fixed],
+		};
 	};
 	await serve({
 		root,

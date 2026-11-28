@@ -29,7 +29,7 @@ function start(root: string, idleMs = 60_000) {
 	const calls: string[][] = [];
 	const linter = async (files: string[]) => {
 		calls.push(files);
-		return files.map(problem);
+		return { results: files.map(problem), fixed: ["x/fixed"] };
 	};
 	let listening!: () => void;
 	const up = new Promise<void>((resolve) => {
@@ -45,8 +45,8 @@ test("answers requests from one linter, so ESLint loads once", async () => {
 		await server.up;
 		const first = await ask(root, ["src/a.ts"]);
 		const second = await ask(root, ["src/b.ts"]);
-		assert.deepEqual(first, { results: [problem("src/a.ts")] });
-		assert.deepEqual(second, { results: [problem("src/b.ts")] });
+		assert.deepEqual(first, { results: [problem("src/a.ts")], fixed: ["x/fixed"] });
+		assert.deepEqual(second, { results: [problem("src/b.ts")], fixed: ["x/fixed"] });
 		assert.deepEqual(server.calls, [["src/a.ts"], ["src/b.ts"]]);
 		await server.stopped;
 	});
@@ -62,7 +62,7 @@ test("lints one request at a time, each with its own fixes", async () => {
 			await new Promise((wait) => setTimeout(wait, 50));
 			seen.push([files[0] ?? "", check]);
 			running--;
-			return files.map(problem);
+			return { results: files.map(problem), fixed: [] };
 		};
 		let listening!: () => void;
 		const up = new Promise<void>((resolve) => {
@@ -83,6 +83,7 @@ test("only the check fixes an import used only as a type", () => {
 	assert.equal(fixable("@typescript-eslint/consistent-type-imports", true), true);
 	assert.equal(fixable("@typescript-eslint/consistent-type-imports", false), false);
 	assert.equal(fixable("@typescript-eslint/no-unused-vars", true), false);
+	assert.equal(fixable("roblox-ts/no-user-defined-lua-tuple", true), false);
 	assert.equal(fixable(null, false), true);
 });
 
@@ -184,7 +185,7 @@ test("a linter that throws is reported, and the server carries on", async () => 
 					first = false;
 					throw new Error("boom");
 				}
-				return files.map(problem);
+				return { results: files.map(problem), fixed: [] };
 			},
 		});
 		await up;

@@ -39,11 +39,16 @@ const optedOut = (source: string, marker: string) => new RegExp(`--\\s*${marker}
 export function specErrors(files: string[], read: (file: string) => string): string[] {
 	const present = new Set(files);
 	return files
-		.filter((file) => /Service\.luau$/.test(file) && !present.has(file.replace(/\.luau$/, ".spec.luau")))
+		.filter(
+			(file) =>
+				/Service\.luau$/.test(file) &&
+				!present.has(file.replace(/\.luau$/, ".spec.luau")) &&
+				!present.has(file.replace(/\.luau$/, ".engine.spec.luau")),
+		)
 		.filter((file) => !optedOut(read(file), "no-spec"))
 		.map(
 			(file) =>
-				`${file}: a service has a spec beside it, ${path.posix.basename(file, ".luau")}.spec.luau, that tests its rules (see .agents/skills/write-tests/SKILL.md). If it only wires other code, say so at its top: \`-- no-spec: <why>\`.`,
+				`${file}: a service has a spec beside it, ${path.posix.basename(file, ".luau")}.spec.luau (or .engine.spec.luau, for rules only the real engine runs), that tests its rules (see .agents/skills/write-tests/SKILL.md). If it only wires other code, say so at its top: \`-- no-spec: <why>\`.`,
 		);
 }
 

@@ -48,6 +48,8 @@ test("a service has a spec, unless it says why not", () => {
 	const [files, read] = sources({
 		"src/features/shop/server/ShopService.luau": "",
 		"src/features/shop/server/ShopService.spec.luau": "",
+		"src/features/arena/server/ArenaService.luau": "",
+		"src/features/arena/server/ArenaService.engine.spec.luau": "",
 		"src/features/bank/server/BankService.luau": "",
 		"src/features/spin/server/SpinService.luau": "-- no-spec: it only starts the spin system, whose spec tests it",
 	});

@@ -34,11 +34,16 @@ const optedOut = (source: string, marker: string) => new RegExp(`//\\s*${marker}
 export function specErrors(files: string[], read: (file: string) => string): string[] {
 	const present = new Set(files);
 	return files
-		.filter((file) => file.endsWith("-service.ts") && !present.has(file.replace(/\.ts$/, ".spec.ts")))
+		.filter(
+			(file) =>
+				file.endsWith("-service.ts") &&
+				!present.has(file.replace(/\.ts$/, ".spec.ts")) &&
+				!present.has(file.replace(/\.ts$/, ".engine.spec.ts")),
+		)
 		.filter((file) => !optedOut(read(file), "no-spec"))
 		.map(
 			(file) =>
-				`${file}: a service has a spec beside it, ${path.posix.basename(file, ".ts")}.spec.ts, that tests its rules (see .agents/skills/write-tests/SKILL.md). If it only wires other code, say so at its top: \`// no-spec: <why>\`.`,
+				`${file}: a service has a spec beside it, ${path.posix.basename(file, ".ts")}.spec.ts (or .engine.spec.ts, for rules only the real engine runs), that tests its rules (see .agents/skills/write-tests/SKILL.md). If it only wires other code, say so at its top: \`// no-spec: <why>\`.`,
 		);
 }
 

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../.agents/hooks/fingerprint.ts";
 import { hintsFor } from "../.agents/hooks/hints.ts";
@@ -186,6 +187,8 @@ function sourceHashes(): Map<string, string> {
 }
 
 const before = ci ? undefined : sourceHashes();
+const fixedRules = path.join(os.tmpdir(), `baseplate-fixed-${process.pid}.txt`);
+process.env.BASEPLATE_FIXED_RULES = fixedRules;
 const started = performance.now();
 const list = steps.map((step) => ({ ...step, command: (!ci && step.fixCommand) || step.command }));
 
@@ -247,8 +250,15 @@ if (before !== undefined) {
 	const fixed = [...after]
 		.filter(([file, hash]) => before.has(file) && before.get(file) !== hash)
 		.map(([file]) => file);
-	if (fixed.length > 0) console.log(`Fixed formatting or lint in: ${fixed.join(", ")}`);
+	if (fixed.length > 0) {
+		const rules = fs.existsSync(fixedRules)
+			? [...new Set(fs.readFileSync(fixedRules, "utf8").split("\n").filter(Boolean))]
+			: [];
+		console.log(`Fixed formatting or lint in: ${fixed.join(", ")}`);
+		if (rules.length > 0) console.log(`ESLint rules fixed: ${rules.join(", ")}`);
+	}
 }
+fs.rmSync(fixedRules, { force: true });
 // What the check saw: the files as formatting left them, unless something changed them after.
 const after = stateId(ROOT, "files");
 const files: { state: "unknown" } | { state: "settled"; id: string } | { state: "changed" } =

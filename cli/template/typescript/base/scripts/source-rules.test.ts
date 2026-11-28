@@ -48,6 +48,8 @@ test("a service has a spec, unless it says why not", () => {
 	const [files, read] = sources({
 		"src/features/shop/server/shop-service.ts": "",
 		"src/features/shop/server/shop-service.spec.ts": "",
+		"src/features/arena/server/arena-service.ts": "",
+		"src/features/arena/server/arena-service.engine.spec.ts": "",
 		"src/features/bank/server/bank-service.ts": "",
 		"src/features/spin/server/spin-service.ts": "// no-spec: it only starts the spin system, whose spec tests it",
 	});
