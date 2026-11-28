@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { restoreLink } from "./restore-link.ts";
+import { registerStudioMcp } from "./studio-mcp.ts";
 import { canonical, mainCheckout } from "./worktree.ts";
 
 const run = (command: string, args: string[]) =>
@@ -33,6 +34,7 @@ if (restored !== undefined) {
 // worktree, Claude Code reads the main checkout's .claude/settings.local.json, so a worktree
 // registers the main checkout's plugin rather than one of its own that would outlive it.
 const root = mainCheckout(".") ?? canonical(".");
+registerStudioMcp(root);
 if (!fs.existsSync(path.join(root, ".claude/plugins/luau"))) {
 	console.warn(
 		`No language server for Claude Code: ${root} has no .claude/plugins/luau; run \`mise run install\` there.`,

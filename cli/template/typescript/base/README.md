@@ -26,7 +26,7 @@ After a fresh clone of the repo, install the tools and packages first:
 
 ```sh
 mise install       # Node, pnpm, Rojo, Sloptor, Lune, ree, rur, ror
-mise run install   # packages, generated files, the commit hook, Claude Code's language server
+mise run install   # packages, generated files, the commit hook, Claude Code's language server, Studio's MCP server for the agent tools
 ```
 
 Keys and local paths go in `.env`: copy `.env.example`, which lists each one. `mise tasks` lists every task with what it does.

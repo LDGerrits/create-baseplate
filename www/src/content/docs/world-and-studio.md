@@ -21,7 +21,7 @@ The game is built from git, never edited in place: `mise run build` makes the pl
 
 `mise run dev` starts a session with [rbx-forge](https://github.com/christopher-buss/rbx-forge): the compiler on watch, Studio open on the world, and Rojo syncing the code in. `mise run sync` writes Studio's world edits into `world/`. An edit to `world/`'s files reaches a running Studio only through `forge restart`, which rebuilds the place and drops edits not yet synced: Rojo serves only the code, and its live sync can't set a MeshId, Terrain or unions anyway.
 
-Agents drive Studio through Roblox's Studio MCP server: playtest, read the output, simulate input and take screenshots.
+Agents drive Studio through Roblox's Studio MCP server: playtest, read the output, simulate input and take screenshots. `mise run install` registers that server with the agent tools on your machine (Claude Code, Codex CLI, Cursor and Gemini CLI, those you have) when Roblox Studio is installed, under the name `Roblox_Studio`, in your own settings rather than in the game's files, since its command differs per OS. Switch on **Enable Studio as MCP server** under Assistant, Manage MCP Servers in Studio, and restart the agent. `BASEPLATE_NO_STUDIO_MCP=1` skips the registration. It runs on Windows, macOS and WSL, not in CI.
 
 ## When Studio keeps the world
 
