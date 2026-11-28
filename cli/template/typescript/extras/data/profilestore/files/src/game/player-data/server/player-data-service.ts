@@ -1,4 +1,5 @@
 import { type OnStart, Service } from "@flamework/core";
+import Signal from "@rbxutil/signal";
 import ProfileStore from "@rbxts/profile-store";
 import { Players, RunService } from "@rbxts/services";
 import { DEFAULT_PLAYER_DATA, type PlayerData } from "./player-data";
@@ -10,6 +11,10 @@ const STORE = ProfileStore.New("PlayerData", DEFAULT_PLAYER_DATA);
 
 @Service()
 export class PlayerDataService implements OnStart {
+	/** Fires with a player and their data once it has loaded. */
+	readonly loaded = new Signal<[player: Player, data: Readonly<PlayerData>]>();
+
+	private readonly waiting = new Map<number, Array<(player: Player, data: Readonly<PlayerData>) => void>>();
 	private readonly profiles = new Map<number, Profile>();
 
 	private store: Store = RunService.IsStudio() ? STORE.Mock : STORE;
@@ -21,18 +26,37 @@ export class PlayerDataService implements OnStart {
 	}
 
 	onStart() {
-		const join = (player: Player) => {
-			const hasLeft = () => player.Parent === undefined;
-			const loaded = this.load(player.UserId, hasLeft);
-			if (hasLeft()) this.release(player.UserId);
-			else if (!loaded) player.Kick("Your data couldn't load. Please rejoin.");
-		};
 		// Players can join before this service starts, as in a Studio playtest.
-		for (const player of Players.GetPlayers()) task.spawn(join, player);
-		Players.PlayerAdded.Connect(join);
+		for (const player of Players.GetPlayers()) task.spawn(() => {
+				this.join(player);
+			});
+		Players.PlayerAdded.Connect((player) => {
+			this.join(player);
+		});
 		Players.PlayerRemoving.Connect((player) => {
 			this.release(player.UserId);
 		});
+	}
+
+	/** Loads a joining player's data, and announces it once it has. Kicks the player when it can't load. */
+	join(player: Player) {
+		const hasLeft = () => player.Parent === undefined;
+		const loaded = this.load(player.UserId, hasLeft);
+		if (hasLeft()) this.release(player.UserId);
+		else if (!loaded) player.Kick("Your data couldn't load. Please rejoin.");
+		else this.announce(player);
+	}
+
+	/** Calls `callback` now when the player's data has loaded, else once it does. It doesn't run if the player leaves first. */
+	whenLoaded(player: Player, callback: (player: Player, data: Readonly<PlayerData>) => void) {
+		const data = this.get(player.UserId);
+		if (data !== undefined) {
+			callback(player, data);
+			return;
+		}
+		const callbacks = this.waiting.get(player.UserId) ?? [];
+		callbacks.push(callback);
+		this.waiting.set(player.UserId, callbacks);
 	}
 
 	load(userId: number, cancel: () => boolean = () => false): boolean {
@@ -65,8 +89,18 @@ export class PlayerDataService implements OnStart {
 	}
 
 	release(userId: number) {
+		this.waiting.delete(userId);
 		const profile = this.profiles.get(userId);
 		this.profiles.delete(userId);
 		profile?.EndSession();
+	}
+
+	private announce(player: Player) {
+		const data = this.get(player.UserId);
+		if (data === undefined) return;
+		const callbacks = this.waiting.get(player.UserId);
+		this.waiting.delete(player.UserId);
+		this.loaded.Fire(player, data);
+		for (const callback of callbacks ?? []) task.spawn(callback, player, data);
 	}
 }

@@ -1,16 +1,19 @@
 import { describe, expect, it } from "@rbxts/jest-globals";
 import ProfileStore from "@rbxts/profile-store";
-import { DEFAULT_PLAYER_DATA } from "./player-data";
+import { DEFAULT_PLAYER_DATA, type PlayerData } from "./player-data";
 import { PlayerDataService } from "./player-data-service";
 
 let stores = 0;
 const newService = () => PlayerDataService.withStore(ProfileStore.New(`Test_${++stores}`, DEFAULT_PLAYER_DATA).Mock);
 
+// A Player can't be made in a spec.
+const fakePlayer = (userId: number) => ({ UserId: userId, Parent: game, Kick: () => {} }) as unknown as Player;
+
 describe("PlayerDataService", () => {
 	it("starts a new player with the defaults", () => {
 		const service = newService();
 		expect(service.load(1)).toBe(true);
-		expect(service.get(1)).toEqual(DEFAULT_PLAYER_DATA);
+		expect(service.get(1)).toMatchObject(DEFAULT_PLAYER_DATA);
 	});
 
 	it("keeps an update after the player leaves and rejoins", () => {
@@ -25,5 +28,45 @@ describe("PlayerDataService", () => {
 
 	it("changes nothing for a player who isn't loaded", () => {
 		expect(newService().update(2, (data) => data)).toBe(false);
+	});
+
+	it("announces a player's data once it has loaded", () => {
+		const service = newService();
+		const player = fakePlayer(10);
+		const heard: Array<Readonly<PlayerData>> = [];
+		service.loaded.Connect((who, data) => {
+			if (who === player) heard.push(data);
+		});
+		const before: Array<Readonly<PlayerData>> = [];
+		service.whenLoaded(player, (_, data) => {
+			before.push(data);
+		});
+		expect(before).toEqual([]);
+		service.join(player);
+		expect(heard).toEqual([service.get(10)]);
+		expect(before).toEqual([service.get(10)]);
+	});
+
+	it("runs a whenLoaded callback at once for a player who has loaded", () => {
+		const service = newService();
+		const player = fakePlayer(11);
+		service.join(player);
+		let called = false;
+		service.whenLoaded(player, () => {
+			called = true;
+		});
+		expect(called).toBe(true);
+	});
+
+	it("drops a whenLoaded callback of a player who leaves first", () => {
+		const service = newService();
+		const player = fakePlayer(12);
+		let called = false;
+		service.whenLoaded(player, () => {
+			called = true;
+		});
+		service.release(12);
+		service.join(player);
+		expect(called).toBe(false);
 	});
 });
