@@ -58,7 +58,7 @@ test("takes a folder typed at the prompt that only --name can name", { skip: !ha
 	const cwd = tempDir();
 	const { shown } = await atTerminal(cwd, "--name coin-rush", [
 		{ waitFor: /What will your game be called/, send: "Coin Rush\r" },
-		{ waitFor: /Which language/, send: "\u0003" },
+		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
 	]);
 	assert.doesNotMatch(shown, /can't name the game/);
 });
@@ -71,7 +71,7 @@ test("refuses a folder with files at the prompt, before the other questions", { 
 		{ waitFor: /What will your game be called/, send: "taken\r" },
 		{ waitFor: /already has files in it/, send: "\u0003" },
 	]);
-	assert.doesNotMatch(shown, /Which language/);
+	assert.doesNotMatch(shown, /Luau or TypeScript/);
 });
 
 test("asks the project's shape, then shows the recommended setup to take in one answer", {
@@ -80,51 +80,57 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 	const cwd = tempDir();
 	const { shown, status } = await atTerminal(
 		cwd,
-		"--no-install --no-git",
+		"--no-install",
 		[
 			{ waitFor: /What will your game be called/, send: "coin-rush\r" },
-			{ waitFor: /Which language/, send: "\r" },
-			{ waitFor: /One place, or several/, send: "\r" },
+			{ waitFor: /Will you be using Luau or TypeScript/, send: "\r" },
+			{ waitFor: /one place, or several/, send: "\r" },
 			{ waitFor: /Should Rojo manage the whole place/, send: "\r" },
-			{ waitFor: /Use the recommended setup/, send: "\r" },
+			{ waitFor: /use the recommended setup/, send: "\r" },
+			{ waitFor: /initialize a Git repository/, send: "\u001b[C\r" },
 		],
 		{ cols: 160 },
 	);
 	assert.equal(status, 0, shown);
-	assert.ok(shown.indexOf("One place, or several") < shown.indexOf("The recommended setup"), "shape first");
-	assert.match(shown, /UI {14}Vide {3}\(or React\)/);
-	assert.match(shown, /Player data {5}ProfileStore {3}\(or Lapis\)/);
-	assert.match(shown, /Asset uploads {3}Asphalt/);
-	assert.match(shown, /Every game has Remo for remotes/);
-	assert.doesNotMatch(shown, /Which library for client state/, "the recommended setup skips the stack's questions");
-	assert.doesNotMatch(shown, /Make it a git repo|Install the tools/, "flags answer those");
-	assert.doesNotMatch(shown, /Darklua/, "release builds are a flag only");
-	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
+	assert.match(shown, /\| _ \) {3}\/_\\/, "the title");
+	assert.ok(shown.indexOf("one place, or several") < shown.indexOf("Recommended setup"), "shape first");
+	assert.match(shown, /UI {13}Vide {2}or React/);
+	assert.match(shown, /Player data {4}ProfileStore {2}or Lapis/);
+	assert.match(shown, /Asset uploads {2}Asphalt/);
+	assert.match(shown, /Every game also has Remo for remotes/);
+	assert.doesNotMatch(shown, /client state\?/, "the recommended setup skips the stack's questions");
+	assert.doesNotMatch(shown, /Install the tools/, "--no-install answers that");
+	const dir = path.join(cwd, "coin-rush");
+	const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
 	assert.equal(pkg.baseplate.language, "luau");
 	assert.deepEqual(
 		[pkg.baseplate.addOns.state, pkg.baseplate.addOns.data, pkg.baseplate.addOns.assets],
 		["charm", "profilestore", "asphalt"],
 	);
 	assert.equal(pkg.baseplate.addOns.places, "single");
+	assert.ok(!fs.existsSync(path.join(dir, ".git")), "answered no to git");
 });
 
-test("customizing offers every UI library, whatever the later questions recommend", { skip: !hasScript }, async () => {
+test("choosing each part offers every UI library, whatever the later questions recommend", {
+	skip: !hasScript,
+}, async () => {
 	const cwd = tempDir();
 	const { shown, status } = await atTerminal(
 		cwd,
 		"coin-rush --language typescript --places single --managed partial --no-install --no-git",
 		[
-			{ waitFor: /Use the recommended setup/, send: "\u001b[B\r" },
+			{ waitFor: /use the recommended setup/, send: "\u001b[C\r" },
 			{ waitFor: /Which UI library/, send: "\u001b[B\r" },
-			{ waitFor: /Which library for client state/, send: "\r" },
-			{ waitFor: /Which library to save player data/, send: "\r" },
-			{ waitFor: /Which library for entities/, send: "\r" },
+			{ waitFor: /client state/, send: "\r" },
+			{ waitFor: /save player data/, send: "\r" },
+			{ waitFor: /for entities/, send: "\r" },
+			{ waitFor: /use Asphalt/, send: "\r" },
 		],
 		{ cols: 160 },
 	);
 	assert.equal(status, 0, shown);
-	assert.match(shown, /Asset uploads {3}none {3}\(or Asphalt\)/, "a partially managed game uploads from Studio");
-	assert.doesNotMatch(shown, /Which tool to upload/, "customizing the libraries leaves the tools as recommended");
+	assert.match(shown, /Asset uploads {2}None {2}or Asphalt/, "a partially managed game uploads from Studio");
+	assert.doesNotMatch(shown, /initialize a Git repository/, "--no-git answers that");
 	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
 	assert.deepEqual(
 		[pkg.baseplate.addOns.ui, pkg.baseplate.addOns.state, pkg.baseplate.addOns.data, pkg.baseplate.addOns.assets],
@@ -139,11 +145,11 @@ test("refuses flags that can't go together at the prompt, before asking a questi
 	const withFolder = await atTerminal(cwd, "z/g --ui vide --state reflex --no-install --no-git", []);
 	assert.equal(withFolder.status, 1);
 	assert.match(withFolder.shown, /Reflex has no Vide binding/);
-	assert.doesNotMatch(withFolder.shown, /TypeError|Which language/);
+	assert.doesNotMatch(withFolder.shown, /TypeError|Luau or TypeScript/);
 	const { shown } = await atTerminal(cwd, "--ui vide --state reflex --no-install --no-git", [
 		{ waitFor: /What will your game be called/, send: "g2\r" },
-		{ waitFor: /Which language/, send: "\r" },
+		{ waitFor: /Luau or TypeScript/, send: "\r" },
 	]);
 	assert.match(shown, /Reflex has no Vide binding/);
-	assert.doesNotMatch(shown, /TypeError|One place, or several/);
+	assert.doesNotMatch(shown, /TypeError|one place, or several/);
 });

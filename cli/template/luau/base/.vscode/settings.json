@@ -15,7 +15,7 @@
 		"package.json": "pnpm-lock.yaml, pnpm-workspace.yaml, tsconfig.node.json, biome.json, jest.config.ts",
 		"wally.toml": "wally.lock",
 		"*.rogen.json": "${capture}.project.json, test.${capture}.project.json, game.project.json, test.project.json, sourcemap.json",
-		"mise.toml": "mise.lock, rbx-forge.config.ts, asphalt.toml, .darklua.json, *.rbxlx, *.rbxlx.lock, *.rbxl.lock",
+		"mise.toml": "mise.lock, rbx-forge.config.ts, asphalt.toml, *.rbxlx, *.rbxlx.lock, *.rbxl.lock",
 		"selene.toml": "stylua.toml, .styluaignore, .luaurc",
 		".gitignore": ".gitattributes, .editorconfig",
 		".env.example": ".env, .env.*"

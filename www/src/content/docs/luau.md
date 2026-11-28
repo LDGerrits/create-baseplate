@@ -66,4 +66,4 @@ With `--places multi`, a Luau game takes Rogen's Luau layout: a `<place>.rogen.j
 
 ## Add-ons
 
-The Luau questions offer what Luau games use: Vide or React, one place or several, Charm for state, ProfileStore or Lapis for saved data, Jecs for entities, Asphalt and Darklua. Reflex and Flamework Components are roblox-ts choices; the CLI refuses them in a Luau game. See [add-ons](/add-ons/).
+The Luau questions offer what Luau games use: Vide or React, one place or several, Charm for state, ProfileStore or Lapis for saved data, Jecs for entities, and Asphalt. Reflex and Flamework Components are roblox-ts choices; the CLI refuses them in a Luau game. See [add-ons](/add-ons/).

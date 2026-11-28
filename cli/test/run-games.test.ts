@@ -61,13 +61,13 @@ test("a game committed with its hook is checked once, by the hook", async () => 
 	assert.deepEqual(steps.calls, ["create --ui vide"], "no second mise run ci");
 });
 
-test("a game left uncommitted is checked after it is created, and a release game is released", async () => {
+test("a game left uncommitted is checked after it is created", async () => {
 	const steps = fakeSteps({ create: () => ({ code: 0, committed: false }) });
-	const { result } = await quietly(() => checkGame("--release darklua", "/g/0/coin-rush", steps));
+	const { result } = await quietly(() => checkGame("--data lapis", "/g/0/coin-rush", steps));
 	assert.equal(result.failure, undefined);
 	assert.deepEqual(
 		steps.calls.map((call) => call.replace(/ in .*/, "")),
-		["create --release darklua", "mise run ci", "mise run release"],
+		["create --data lapis", "mise run ci"],
 	);
 });
 
@@ -87,7 +87,7 @@ test("a first commit that ran no hook is a failure, since nothing checked the ga
 	assert.match(result.failure ?? "", /didn't run the game's commit hook/);
 });
 
-test("a game that can't be created, or whose check or release fails, says which step", async () => {
+test("a game that can't be created, or whose check fails, says which step", async () => {
 	const created = await quietly(() => checkGame("", "/d", fakeSteps({ create: () => ({ code: 1 }) })));
 	assert.match(created.result.failure ?? "", /creating the game failed \(exit 1\)/);
 	const commit = await quietly(() =>
@@ -100,10 +100,6 @@ test("a game that can't be created, or whose check or release fails, says which 
 		checkGame("", "/d", fakeSteps({ create: () => ({ code: 0, committed: false }), exits: () => 2 })),
 	);
 	assert.match(checked.result.failure ?? "", /mise run ci failed \(exit 2\)/);
-	const released = await quietly(() =>
-		checkGame("--release darklua", "/d", fakeSteps({ exits: (args) => (args[1] === "release" ? 1 : 0) })),
-	);
-	assert.match(released.result.failure ?? "", /mise run release failed/);
 });
 
 test("a failing game doesn't hide the games after it, and the batch fails", async () => {
