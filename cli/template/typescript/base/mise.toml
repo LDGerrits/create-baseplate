@@ -118,5 +118,7 @@ description = "Start a feature: its network file, service with a spec, controlle
 usage = '''
 arg "<name>" help="The feature's name in kebab-case, such as daily-reward"
 arg "[place]" help="Keep the feature to this place (a multi-place game)"
+flag "--system" help="Make a system in game/ that features import, not a feature"
+flag "--server" help="Make only the server side: the service and its spec, no remotes, controller or end-to-end test"
 '''
-run = 'node scripts/feature.ts "{{usage.name}}" "{{usage.place}}"'
+run = 'node scripts/feature.ts "{{usage.name}}" "{{usage.place}}" {% if usage.system %}--system{% endif %} {% if usage.server %}--server{% endif %}'

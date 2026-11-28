@@ -5,6 +5,46 @@ const ENTRIES = { server: "app/server/main.server.ts", client: "app/client/main.
 
 const pascal = (name: string) => name.replace(/(^|-)([a-z0-9])/g, (_, __, letter: string) => letter.toUpperCase());
 
+export type FeatureOptions = { system?: boolean; server?: boolean };
+
+function specFile(name: string): string {
+	const Name = pascal(name);
+	return `import { beforeEach, describe, expect, it } from "@rbxts/jest-globals";
+import { ${Name}Service } from "./${name}-service";
+
+describe("${Name}Service", () => {
+	let service: ${Name}Service;
+
+	beforeEach(() => {
+		service = new ${Name}Service();
+	});
+
+	it("starts a player at zero", () => {
+		expect(service.getValue(1)).toBe(0);
+	});
+});
+`;
+}
+
+export function serverOnlyFiles(name: string): Record<string, string> {
+	const Name = pascal(name);
+	return {
+		[`server/${name}-service.ts`]: `import { Service } from "@flamework/core";
+
+/** Owns ${name}'s state on the server. */
+@Service()
+export class ${Name}Service {
+	private readonly values = new Map<number, number>();
+
+	getValue(userId: number): number {
+		return this.values.get(userId) ?? 0;
+	}
+}
+`,
+		[`server/${name}-service.spec.ts`]: specFile(name),
+	};
+}
+
 export function featureFiles(
 	name: string,
 	rateLimitFrom = "../../../platform/network/server/rate-limit",
@@ -45,21 +85,7 @@ export class ${Name}Service implements OnStart {
 	}
 }
 `,
-		[`server/${name}-service.spec.ts`]: `import { beforeEach, describe, expect, it } from "@rbxts/jest-globals";
-import { ${Name}Service } from "./${name}-service";
-
-describe("${Name}Service", () => {
-	let service: ${Name}Service;
-
-	beforeEach(() => {
-		service = new ${Name}Service();
-	});
-
-	it("starts a player at zero", () => {
-		expect(service.getValue(1)).toBe(0);
-	});
-});
-`,
+		[`server/${name}-service.spec.ts`]: specFile(name),
 		[`client/${name}-controller.ts`]: `import { Controller, type OnStart } from "@flamework/core";
 import { ${Name}Network } from "../shared/${name}-network";
 
@@ -165,7 +191,12 @@ return {
 `;
 }
 
-export function createFeature(cwd: string, name: string, place?: string): string[] {
+export function createFeature(
+	cwd: string,
+	name: string,
+	place?: string,
+	{ system = false, server = false }: FeatureOptions = {},
+): string[] {
 	if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) {
 		throw new Error(`Name the feature in kebab-case, such as "shop" or "daily-reward": not "${name}".`);
 	}
@@ -183,18 +214,25 @@ export function createFeature(cwd: string, name: string, place?: string): string
 	}
 
 	const sharedRoot = multi ? at("projects", "common", "src") : "src";
-	const featureRoot = at(place === undefined ? sharedRoot : at("projects", place, "src"), "features", name);
+	const featureRoot = at(
+		place === undefined ? sharedRoot : at("projects", place, "src"),
+		system ? "game" : "features",
+		name,
+	);
 	if (fs.existsSync(path.join(cwd, featureRoot))) throw new Error(`${featureRoot} already exists.`);
 
 	const written: string[] = [];
-	const limiter = at(sharedRoot, "platform", "network", "server", "rate-limit");
-	if (!fs.existsSync(path.join(cwd, `${limiter}.ts`))) {
-		throw new Error(
-			`The feature's service rate-limits its event with ${limiter}.ts, which this game doesn't have. Restore it, or a newer create-baseplate creates games with it (\`create-baseplate sync\` updates only the agent files).`,
-		);
+	let files = serverOnlyFiles(name);
+	if (!server) {
+		const limiter = at(sharedRoot, "platform", "network", "server", "rate-limit");
+		if (!fs.existsSync(path.join(cwd, `${limiter}.ts`))) {
+			throw new Error(
+				`The feature's service rate-limits its event with ${limiter}.ts, which this game doesn't have. Restore it, or a newer create-baseplate creates games with it (\`create-baseplate sync\` updates only the agent files).`,
+			);
+		}
+		files = featureFiles(name, path.posix.relative(at(featureRoot, "server"), limiter));
 	}
-	const rateLimitFrom = path.posix.relative(at(featureRoot, "server"), limiter);
-	for (const [file, text] of Object.entries(featureFiles(name, rateLimitFrom))) {
+	for (const [file, text] of Object.entries(files)) {
 		const target = at(featureRoot, file);
 		fs.mkdirSync(path.dirname(path.join(cwd, target)), { recursive: true });
 		fs.writeFileSync(path.join(cwd, target), text);
@@ -207,7 +245,7 @@ export function createFeature(cwd: string, name: string, place?: string): string
 		"e2e",
 		`${name}.luau`,
 	);
-	if (!fs.existsSync(path.join(cwd, e2e))) {
+	if (!server && !fs.existsSync(path.join(cwd, e2e))) {
 		fs.mkdirSync(path.dirname(path.join(cwd, e2e)), { recursive: true });
 		fs.writeFileSync(path.join(cwd, e2e), e2eFile(name));
 		written.push(e2e);
@@ -215,10 +253,10 @@ export function createFeature(cwd: string, name: string, place?: string): string
 
 	const entryRoots = multi ? (place === undefined ? places : [place]).map((p) => at("projects", p, "src")) : ["src"];
 	for (const root of entryRoots) {
-		for (const [side, entry, file] of [
-			["server", ENTRIES.server, `${name}-service`],
-			["client", ENTRIES.client, `${name}-controller`],
-		] as const) {
+		const entries = [["server", ENTRIES.server, `${name}-service`]] as const;
+		for (const [side, entry, file] of server
+			? entries
+			: [...entries, ["client", ENTRIES.client, `${name}-controller`] as const]) {
 			const target = at(root, entry);
 			const specifier = path.posix.relative(path.posix.dirname(target), at(featureRoot, side, file));
 			fs.writeFileSync(path.join(cwd, target), addImport(fs.readFileSync(path.join(cwd, target), "utf8"), specifier));
@@ -228,19 +266,34 @@ export function createFeature(cwd: string, name: string, place?: string): string
 	return written;
 }
 
-if (import.meta.main) {
-	const [name, place] = process.argv.slice(2);
-	if (name === undefined || name === "") {
-		console.error("Usage: mise run feature <name> [<place>]");
-		process.exit(1);
+export const USAGE = "Usage: mise run feature <name> [<place>] [--system] [--server]";
+
+export function parseArgs(args: string[]): { name?: string; place?: string; options: FeatureOptions } {
+	const options: FeatureOptions = {};
+	const positional: string[] = [];
+	for (const arg of args) {
+		if (arg === "--system") options.system = true;
+		else if (arg === "--server") options.server = true;
+		else if (arg.startsWith("-")) throw new Error(`Unknown option "${arg}". ${USAGE}`);
+		else positional.push(arg);
 	}
+	if (positional.length > 2) throw new Error(`Too many arguments. ${USAGE}`);
+	const [name, place] = positional;
+	return { name, place: place === "" ? undefined : place, options };
+}
+
+if (import.meta.main) {
 	try {
-		for (const file of createFeature(process.cwd(), name, place === "" ? undefined : place)) console.log(file);
+		const { name, place, options } = parseArgs(process.argv.slice(2));
+		if (name === undefined || name === "") throw new Error(USAGE);
+		for (const file of createFeature(process.cwd(), name, place, options)) console.log(file);
+		console.log(
+			options.server
+				? "\nRun `mise run check`. Next: the rules in the service and its tests."
+				: "\nRun `mise run check`. Next: the rules in the service, its tests, and a component with a story.",
+		);
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : error);
 		process.exit(1);
 	}
-	console.log(
-		"\nRun `mise run check`. Next: the feature's rules in the service, its tests, and a component with a story.",
-	);
 }

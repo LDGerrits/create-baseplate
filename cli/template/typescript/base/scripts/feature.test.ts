@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { addImport, createFeature } from "./feature.ts";
+import { addImport, createFeature, parseArgs } from "./feature.ts";
 
 const SERVER = `import { Flamework } from "@flamework/core";
 
@@ -124,4 +124,59 @@ test("refuses a bad name, a place that isn't there and a feature that exists", (
 	assert.throws(() => createFeature(dir, "shop", "lobby"), /one place/);
 	createFeature(dir, "shop");
 	assert.throws(() => createFeature(dir, "shop"), /already exists/);
+});
+
+test("makes a system in game/, with the rate limiter reached from there", () => {
+	const dir = game({ "src/app/server/main.server.ts": SERVER, "src/app/client/main.client.ts": CLIENT });
+	createFeature(dir, "coins", undefined, { system: true });
+	assert.ok(fs.existsSync(path.join(dir, "src/game/coins/server/coins-service.spec.ts")));
+	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/coins.luau")));
+	assert.match(
+		read(dir, "src/game/coins/server/coins-service.ts"),
+		/from "\.\.\/\.\.\/\.\.\/platform\/network\/server\/rate-limit"/,
+	);
+	assert.match(read(dir, "src/app/server/main.server.ts"), /import "\.\.\/\.\.\/game\/coins\/server\/coins-service";/);
+	assert.match(
+		read(dir, "src/app/client/main.client.ts"),
+		/import "\.\.\/\.\.\/game\/coins\/client\/coins-controller";/,
+	);
+});
+
+test("makes only the server side with server: no network, controller or end-to-end test", () => {
+	const dir = game({ "src/app/server/main.server.ts": SERVER, "src/app/client/main.client.ts": CLIENT }, false);
+	const written = createFeature(dir, "lava", undefined, { server: true });
+	assert.deepEqual(written.sort(), [
+		"src/app/server/main.server.ts",
+		"src/features/lava/server/lava-service.spec.ts",
+		"src/features/lava/server/lava-service.ts",
+	]);
+	assert.ok(!fs.existsSync(path.join(dir, "tests")));
+	assert.doesNotMatch(read(dir, "src/features/lava/server/lava-service.ts"), /Network|rateLimit/);
+	assert.match(read(dir, "src/app/server/main.server.ts"), /features\/lava\/server\/lava-service/);
+	assert.doesNotMatch(read(dir, "src/app/client/main.client.ts"), /lava/);
+});
+
+test("combines system and server, and keeps both to a place", () => {
+	const dir = game({
+		"projects/lobby/src/app/server/main.server.ts": SERVER,
+		"projects/game/src/app/server/main.server.ts": SERVER,
+	});
+	createFeature(dir, "hazards", "lobby", { system: true, server: true });
+	assert.ok(fs.existsSync(path.join(dir, "projects/lobby/src/game/hazards/server/hazards-service.ts")));
+	assert.match(read(dir, "projects/lobby/src/app/server/main.server.ts"), /game\/hazards\/server\/hazards-service/);
+	assert.doesNotMatch(read(dir, "projects/game/src/app/server/main.server.ts"), /hazards/);
+});
+
+test("reads the flags and fails on an unknown one in one line", () => {
+	assert.deepEqual(parseArgs(["coins", "--system", "--server"]), {
+		name: "coins",
+		place: undefined,
+		options: { system: true, server: true },
+	});
+	assert.equal(parseArgs(["shop", "lobby"]).place, "lobby");
+	assert.equal(parseArgs(["shop", ""]).place, undefined);
+	assert.throws(
+		() => parseArgs(["shop", "--sever"]),
+		/^Error: Unknown option "--sever"\. Usage: .*--system.*--server\]$/,
+	);
 });

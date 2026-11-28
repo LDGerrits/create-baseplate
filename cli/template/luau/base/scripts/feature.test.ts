@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { addEntry, createFeature } from "./feature.ts";
+import { addEntry, createFeature, parseArgs } from "./feature.ts";
 
 const SERVER = `local services: { { start: () -> () } } = {}
 
@@ -128,5 +128,68 @@ local services: { { start: () -> () } } = {
 	assert.match(
 		read(dir, "src/app/server/Main.server.luau"),
 		/PlayerDataService\),\n\trequire\(ServerScriptService\.features\.shop\.ShopService\),\n\}/,
+	);
+});
+
+test("makes a system in game/, which requires from game and lists its service and controller", () => {
+	const dir = game(entries("src"));
+	const written = createFeature(dir, "coins", undefined, { system: true });
+	assert.ok(written.includes("src/game/coins/server/CoinsService.luau"), written.join("\n"));
+	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/coins.luau")));
+	assert.match(read(dir, "src/game/coins/server/CoinsService.luau"), /Shared\.game\.coins\.CoinsNetwork/);
+	assert.match(read(dir, "src/game/coins/client/CoinsController.luau"), /Shared\.game\.coins\.CoinsNetwork/);
+	assert.match(
+		read(dir, "src/app/server/Main.server.luau"),
+		/require\(ServerScriptService\.game\.coins\.CoinsService\),/,
+	);
+	assert.match(
+		read(dir, "src/app/client/Start.luau"),
+		/require\(script\.Parent\.Parent\.game\.coins\.CoinsController\),/,
+	);
+	assert.doesNotMatch(read(dir, "src/app/client/Start.luau"), /local game\b/);
+});
+
+test("lists a feature's controller after a system's, with the features local declared", () => {
+	const dir = game(entries("src"));
+	createFeature(dir, "coins", undefined, { system: true });
+	createFeature(dir, "shop");
+	const client = read(dir, "src/app/client/Start.luau");
+	assert.match(client, /local features = script\.Parent\.Parent\.features\n\nlocal controllers/);
+	assert.match(client, /CoinsController\),\n\trequire\(features\.shop\.ShopController\),/);
+});
+
+test("makes only the server side with server: no remotes, controller or end-to-end test", () => {
+	const dir = game(entries("src"));
+	const written = createFeature(dir, "lava", undefined, { server: true });
+	assert.deepEqual(written.sort(), [
+		"src/app/server/Main.server.luau",
+		"src/features/lava/server/LavaService.luau",
+		"src/features/lava/server/LavaService.spec.luau",
+	]);
+	assert.ok(!fs.existsSync(path.join(dir, "tests")));
+	assert.doesNotMatch(read(dir, "src/features/lava/server/LavaService.luau"), /Network/);
+	assert.match(read(dir, "src/app/server/Main.server.luau"), /features\.lava\.LavaService/);
+	assert.doesNotMatch(read(dir, "src/app/client/Start.luau"), /lava/i);
+});
+
+test("combines system and server, and keeps both to a place", () => {
+	const dir = game({ ...entries("projects/lobby/src"), ...entries("projects/game/src"), "projects/common/src/x": "" });
+	createFeature(dir, "hazards", "lobby", { system: true, server: true });
+	assert.ok(fs.existsSync(path.join(dir, "projects/lobby/src/game/hazards/server/HazardsService.luau")));
+	assert.match(read(dir, "projects/lobby/src/app/server/Main.server.luau"), /game\.hazards\.HazardsService/);
+	assert.doesNotMatch(read(dir, "projects/game/src/app/server/Main.server.luau"), /hazards/);
+});
+
+test("reads the flags and fails on an unknown one in one line", () => {
+	assert.deepEqual(parseArgs(["coins", "--system", "--server"]), {
+		name: "coins",
+		place: undefined,
+		options: { system: true, server: true },
+	});
+	assert.equal(parseArgs(["shop", "lobby"]).place, "lobby");
+	assert.equal(parseArgs(["shop", ""]).place, undefined);
+	assert.throws(
+		() => parseArgs(["shop", "--sever"]),
+		/^Error: Unknown option "--sever"\. Usage: .*--system.*--server\]$/,
 	);
 });

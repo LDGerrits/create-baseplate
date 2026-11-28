@@ -5,9 +5,9 @@ description: Add a feature to the game: a service, its remotes, a controller, UI
 
 # Add a feature
 
-Is it a feature? If the game could ship without it, yes; if other code would break without it (currency, the player's data, the one receipt handler), it's a system: make `game/<system>/` (lowercase letters and digits, like a feature) by hand with `server/`, `client/` and `shared/` as it needs them, and let features import it. `game/` never imports a feature: for many contributors to one owner, have the feature register with a registry in `game/`; for a fact others react to, export a typed signal from the emitter.
+Is it a feature? If the game could ship without it, yes; if other code would break without it (currency, the player's data, the one receipt handler), it's a system: run `mise run feature <name> --system` (the folder is `game/<system>/`, lowercase letters and digits, like a feature) and let features require it. `game/` never imports a feature: for many contributors to one owner, have the feature register with a registry in `game/`; for a fact others react to, export a typed signal from the emitter.
 
-Run `mise run feature <name>` with the name in camelCase (`dailyReward`): its modules are `DailyReward…` and its folder `dailyreward/`, since folders are part of a Roblox path. In a multi-place game the feature goes in the shared code and every place lists it; `mise run feature <name> <place>` keeps it to one place. It writes, under `features/<name>/`:
+Run `mise run feature <name>` with the name in camelCase (`dailyReward`): its modules are `DailyReward…` and its folder `dailyreward/`, since folders are part of a Roblox path. In a multi-place game the feature goes in the shared code and every place lists it; `mise run feature <name> <place>` keeps it to one place. `--system` writes it under `game/` instead of `features/`, and `--server` writes only the server side (the service and its spec, listed in `Main.server.luau`), for what has no client side, such as a tagged-part behaviour; they combine. It writes, under `features/<name>/`:
 
 - `shared/<Name>Network.luau`: the remotes between client and server, made with Remo, each with its argument types and, for what clients send, a `t` validator.
 - `server/<Name>Service.luau`: the service, which connects to the remotes, and its spec beside it.

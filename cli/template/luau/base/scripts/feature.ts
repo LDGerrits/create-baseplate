@@ -3,10 +3,65 @@ import path from "node:path";
 
 const ENTRIES = { server: "app/server/Main.server.luau", client: "app/client/Start.luau" };
 
+const FEATURES_LOCAL =
+	"-- Client code is cloned into each player at runtime, so it reaches other client code from `script`.\nlocal features = script.Parent.Parent.features";
+
 const pascal = (name: string) => name.replace(/^./, (letter) => letter.toUpperCase());
 const folderOf = (name: string) => name.toLowerCase();
 
-export function featureFiles(name: string): Record<string, string> {
+export type FeatureOptions = { system?: boolean; server?: boolean };
+
+function specFile(name: string): string {
+	const Name = pascal(name);
+	return `local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
+local beforeEach = JestGlobals.beforeEach
+local describe = JestGlobals.describe
+local expect = JestGlobals.expect
+local it = JestGlobals.it
+local jest = JestGlobals.jest
+
+describe("${Name}Service", function()
+	local ${Name}Service
+
+	-- A fresh copy of the service for each test, so state doesn't carry over.
+	beforeEach(function()
+		jest.resetModules()
+		${Name}Service = require(script.Parent.${Name}Service)
+	end)
+
+	it("starts a player at zero", function()
+		expect(${Name}Service.getValue(1)).toBe(0)
+	end)
+end)
+`;
+}
+
+export function serverOnlyFiles(name: string): Record<string, string> {
+	const Name = pascal(name);
+	return {
+		[`server/${Name}Service.luau`]: `-- Owns ${name}'s state on the server.
+local ${Name}Service = {}
+
+local values: { [number]: number } = {}
+
+function ${Name}Service.getValue(userId: number): number
+	return values[userId] or 0
+end
+
+-- Main.server.luau calls this once, after every service has loaded.
+function ${Name}Service.start()
+	-- Connect to what ${name} reacts to here.
+end
+
+return ${Name}Service
+`,
+		[`server/${Name}Service.spec.luau`]: specFile(name),
+	};
+}
+
+export function featureFiles(name: string, layer: "features" | "game" = "features"): Record<string, string> {
 	const Name = pascal(name);
 	const folder = folderOf(name);
 	return {
@@ -40,7 +95,7 @@ return remotes.${name}
 		[`server/${Name}Service.luau`]: `-- Owns every player's ${name} state. Clients ask; this service decides.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local ${Name}Network = require(ReplicatedStorage.Shared.features.${folder}.${Name}Network)
+local ${Name}Network = require(ReplicatedStorage.Shared.${layer}.${folder}.${Name}Network)
 
 local ${Name}Service = {}
 
@@ -60,33 +115,11 @@ end
 
 return ${Name}Service
 `,
-		[`server/${Name}Service.spec.luau`]: `local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
-local beforeEach = JestGlobals.beforeEach
-local describe = JestGlobals.describe
-local expect = JestGlobals.expect
-local it = JestGlobals.it
-local jest = JestGlobals.jest
-
-describe("${Name}Service", function()
-	local ${Name}Service
-
-	-- A fresh copy of the service for each test, so state doesn't carry over.
-	beforeEach(function()
-		jest.resetModules()
-		${Name}Service = require(script.Parent.${Name}Service)
-	end)
-
-	it("starts a player at zero", function()
-		expect(${Name}Service.getValue(1)).toBe(0)
-	end)
-end)
-`,
+		[`server/${Name}Service.spec.luau`]: specFile(name),
 		[`client/${Name}Controller.luau`]: `-- Asks the server for the ${name} state, and keeps its latest answer for the UI.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local ${Name}Network = require(ReplicatedStorage.Shared.features.${folder}.${Name}Network)
+local ${Name}Network = require(ReplicatedStorage.Shared.${layer}.${folder}.${Name}Network)
 
 local ${Name}Controller = {}
 
@@ -115,6 +148,8 @@ export function addEntry(source: string, line: string, list: RegExp, declaration
 	const last = lines.findLastIndex((text) => list.test(text));
 	if (last !== -1) {
 		lines.splice(last + 1, 0, line);
+		const declared = lines.findIndex((text) => declaration.test(text));
+		if (prelude !== "" && !source.includes(prelude) && declared !== -1) lines.splice(declared, 0, prelude, "");
 		return lines.join("\n");
 	}
 	const empty = lines.findIndex((text) => declaration.test(text) && text.endsWith("= {}"));
@@ -184,7 +219,12 @@ return {
 `;
 }
 
-export function createFeature(cwd: string, name: string, place?: string): string[] {
+export function createFeature(
+	cwd: string,
+	name: string,
+	place?: string,
+	{ system = false, server: serverOnly = false }: FeatureOptions = {},
+): string[] {
 	if (!/^[a-z][a-zA-Z0-9]*$/.test(name)) {
 		throw new Error(`Name the feature in camelCase, such as "shop" or "dailyReward": not "${name}".`);
 	}
@@ -203,15 +243,16 @@ export function createFeature(cwd: string, name: string, place?: string): string
 		throw new Error(`No place "${place}". The places are: ${places.join(", ")}.`);
 	}
 
+	const layer = system ? "game" : "features";
 	const featureRoot = at(
 		place === undefined ? (multi ? at("projects", "common", "src") : "src") : at("projects", place, "src"),
-		"features",
+		layer,
 		folder,
 	);
 	if (fs.existsSync(path.join(cwd, featureRoot))) throw new Error(`${featureRoot} already exists.`);
 
 	const written: string[] = [];
-	for (const [file, text] of Object.entries(featureFiles(name))) {
+	for (const [file, text] of Object.entries(serverOnly ? serverOnlyFiles(name) : featureFiles(name, layer))) {
 		const target = at(featureRoot, file);
 		fs.mkdirSync(path.dirname(path.join(cwd, target)), { recursive: true });
 		fs.writeFileSync(path.join(cwd, target), text);
@@ -224,7 +265,7 @@ export function createFeature(cwd: string, name: string, place?: string): string
 		"e2e",
 		`${folder}.luau`,
 	);
-	if (!fs.existsSync(path.join(cwd, e2e))) {
+	if (!serverOnly && !fs.existsSync(path.join(cwd, e2e))) {
 		fs.mkdirSync(path.dirname(path.join(cwd, e2e)), { recursive: true });
 		fs.writeFileSync(path.join(cwd, e2e), e2eFile(name));
 		written.push(e2e);
@@ -237,22 +278,23 @@ export function createFeature(cwd: string, name: string, place?: string): string
 			path.join(cwd, server),
 			addEntry(
 				fs.readFileSync(path.join(cwd, server), "utf8"),
-				`\trequire(ServerScriptService.features.${folder}.${Name}Service),`,
+				`\trequire(ServerScriptService.${layer}.${folder}.${Name}Service),`,
 				/^\trequire\(ServerScriptService\.(?:features|game|platform)\..*\),$/,
 				/^local services\b/,
 				'local ServerScriptService = game:GetService("ServerScriptService")',
 			),
 		);
 		written.push(server);
+		if (serverOnly) continue;
 		const client = at(root, ENTRIES.client);
 		fs.writeFileSync(
 			path.join(cwd, client),
 			addEntry(
 				fs.readFileSync(path.join(cwd, client), "utf8"),
-				`\trequire(features.${folder}.${Name}Controller),`,
-				/^\trequire\((?:features|game|platform)\..*\),$/,
+				`\trequire(${system ? "script.Parent.Parent.game" : "features"}.${folder}.${Name}Controller),`,
+				/^\trequire\((?:features|game|platform|script\.Parent\.Parent\.(?:game|platform))\..*\),$/,
 				/^local controllers\b/,
-				"-- Client code is cloned into each player at runtime, so it reaches other client code from `script`.\nlocal features = script.Parent.Parent.features",
+				system ? "" : FEATURES_LOCAL,
 			),
 		);
 		written.push(client);
@@ -260,19 +302,34 @@ export function createFeature(cwd: string, name: string, place?: string): string
 	return written;
 }
 
-if (import.meta.main) {
-	const [name, place] = process.argv.slice(2);
-	if (name === undefined || name === "") {
-		console.error("Usage: mise run feature <name> [<place>]");
-		process.exit(1);
+export const USAGE = "Usage: mise run feature <name> [<place>] [--system] [--server]";
+
+export function parseArgs(args: string[]): { name?: string; place?: string; options: FeatureOptions } {
+	const options: FeatureOptions = {};
+	const positional: string[] = [];
+	for (const arg of args) {
+		if (arg === "--system") options.system = true;
+		else if (arg === "--server") options.server = true;
+		else if (arg.startsWith("-")) throw new Error(`Unknown option "${arg}". ${USAGE}`);
+		else positional.push(arg);
 	}
+	if (positional.length > 2) throw new Error(`Too many arguments. ${USAGE}`);
+	const [name, place] = positional;
+	return { name, place: place === "" ? undefined : place, options };
+}
+
+if (import.meta.main) {
 	try {
-		for (const file of createFeature(process.cwd(), name, place === "" ? undefined : place)) console.log(file);
+		const { name, place, options } = parseArgs(process.argv.slice(2));
+		if (name === undefined || name === "") throw new Error(USAGE);
+		for (const file of createFeature(process.cwd(), name, place, options)) console.log(file);
+		console.log(
+			options.server
+				? "\nRun `mise run check`. Next: the rules in the service and its tests."
+				: "\nRun `mise run check`. Next: the rules in the service, its tests, and a component with a story.",
+		);
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : error);
 		process.exit(1);
 	}
-	console.log(
-		"\nRun `mise run check`. Next: the feature's rules in the service, its tests, and a component with a story.",
-	);
 }
