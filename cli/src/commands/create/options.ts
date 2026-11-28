@@ -56,20 +56,27 @@ function flagsConflict(given: Language | undefined, addOns: Partial<AddOnChoices
 }
 
 /**
- * The recommended setup, one line per question with what else it offers, then what every game of
- * the language has anyway, for the note shown before the person takes it or chooses each part.
+ * The recommended setup, one line per question with what else it offers, none included, then what
+ * every game of the language has anyway, for the note shown before the person takes it.
  */
 export function stackNote(language: Language, stack: readonly AddOn[], chosen: AddOnChoices): string {
-	const width = Math.max(...stack.map((addOn) => addOn.topic.length));
-	const lines = stack.map((addOn) => {
-		const picked = addOn.choices.find((choice) => choice.value === chosen[addOn.name])?.label ?? "None";
-		const others = addOn.choices.filter((choice) => choice.value !== chosen[addOn.name]).map((c) => c.label);
-		const topic = addOn.topic[0]?.toUpperCase() + addOn.topic.slice(1);
-		const also = others.length > 0 ? pc.dim(`  or ${others.join(", ")}`) : "";
-		return `${pc.dim(topic.padEnd(width))}  ${picked}${also}`;
+	const always = languages.find((option) => option.value === language)?.included ?? "";
+	const rows = stack.map((addOn) => {
+		const value = chosen[addOn.name];
+		const picked = addOn.choices.find((choice) => choice.value === value)?.label ?? "None";
+		const others = [
+			...addOn.choices.filter((choice) => choice.value !== value).map((choice) => choice.label),
+			...(addOn.allowNone && value !== NONE ? ["none"] : []),
+		];
+		const topic = (addOn.topic[0]?.toUpperCase() ?? "") + addOn.topic.slice(1);
+		return [topic, picked, others.length > 0 ? `or ${others.join(", ")}` : ""] as const;
 	});
-	const included = languages.find((option) => option.value === language)?.included;
-	return [...lines, "", pc.dim(`Every game also has ${included}.`)].join("\n");
+	const width = Math.max(...rows.map(([topic]) => topic.length), "Always".length);
+	const line = (topic: string, text: string) => `${pc.dim(topic.padEnd(width))}  ${text}`;
+	return [
+		...rows.map(([topic, picked, also]) => line(topic, also === "" ? picked : `${picked}  ${pc.dim(also)}`)),
+		line("Always", always),
+	].join("\n");
 }
 
 function answerProblem(input: string, name: string | undefined): string | undefined {

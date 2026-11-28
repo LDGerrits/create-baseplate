@@ -13,7 +13,7 @@ Everything an agent needs to know whether its change works is one command, `mise
 
 ### None is a choice
 
-Like create-t3-app, each library question offers the most used libraries and "none", but the recommended setup takes a side: Vide, Charm and ProfileStore in a Luau game, React, Reflex and Lapis in a TypeScript one, and Asphalt when Rojo manages the whole place. Saving player data is in it because a game without a library ends up with hand-written DataStore code that neither caches nor locks sessions. Entities are left to games that need them. An add-on is a folder of files and a manifest, so adding one never touches the base.
+Like create-t3-app, each library question offers the most used libraries and "none", but the recommended setup takes a side: Vide, Charm, ProfileStore and Observers in a Luau game, React, Reflex, Lapis and Flamework Components in a TypeScript one, and Asphalt when Rojo manages the whole place. Saving player data is in it because a game without a library ends up with hand-written DataStore code that neither caches nor locks sessions. An add-on is a folder of files and a manifest, so adding one never touches the base.
 
 ### Pin everything, and wait
 

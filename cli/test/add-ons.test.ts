@@ -48,7 +48,7 @@ test("applies the chosen add-ons", () => {
 		"charm",
 		"--data",
 		"lapis",
-		"--entities",
+		"--components",
 		"jecs",
 		"--assets",
 		"none",
@@ -60,7 +60,7 @@ test("applies the chosen add-ons", () => {
 		managed: "full",
 		state: "charm",
 		data: "lapis",
-		entities: "jecs",
+		components: "jecs",
 		assets: "none",
 	});
 
@@ -84,10 +84,10 @@ test("applies the chosen add-ons", () => {
 	const agents = read("AGENTS.md");
 	assert.ok(agents.indexOf("## Player data") < agents.indexOf("<!-- rogen -->"), "add-on notes come before Rogen's");
 	assert.match(agents, /## State/);
-	assert.match(agents, /## Entities/);
+	assert.match(agents, /## Components/);
 });
 
-test("takes Reflex, Lapis and Asphalt by default, and Asphalt only when Rojo manages the whole place", () => {
+test("takes Reflex, Lapis, Flamework Components and Asphalt by default, and Asphalt only when Rojo manages the whole place", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
@@ -96,7 +96,7 @@ test("takes Reflex, Lapis and Asphalt by default, and Asphalt only when Rojo man
 		managed: "full",
 		state: "reflex",
 		data: "lapis",
-		entities: "none",
+		components: "flamework",
 		assets: "asphalt",
 	});
 	const mise = fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8");
@@ -118,7 +118,7 @@ test("creates a Luau game from the Luau template", () => {
 		managed: "full",
 		state: "charm",
 		data: "profilestore",
-		entities: "none",
+		components: "observers",
 		assets: "asphalt",
 	});
 
@@ -135,10 +135,11 @@ test("creates a Luau game from the Luau template", () => {
 	assert.match(read("AGENTS.md"), /^# coin-rush\n\nA Roblox game in Luau/);
 	assert.match(
 		read("src/app/server/Main.server.luau"),
-		/^local services: .* = \{\n\trequire\(.*PlayerDataService\),\n\}$/m,
+		/^local services: .* = \{\n\trequire\(.*PlayerDataService\),\n\trequire\(.*SpinnerService\),\n\}$/m,
 	);
 	assert.match(read("src/app/client/Start.luau"), /^local controllers: .* = \{\}$/m);
-	for (const example of ["src/features", "src/app/client/App.luau", "tests/e2e/clicker.luau"]) {
+	assert.deepEqual(fs.readdirSync(path.join(dir, "src/features")), ["spinner"], "only the components example");
+	for (const example of ["src/app/client/App.luau", "tests/e2e/clicker.luau"]) {
 		assert.ok(!fs.existsSync(path.join(dir, example)), `${example} isn't in the starting game`);
 	}
 	assert.ok(fs.existsSync(path.join(dir, ".claude/plugins/luau/.claude-plugin/plugin.json")));
@@ -165,7 +166,7 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 		"charm",
 		"--data",
 		"profilestore",
-		"--entities",
+		"--components",
 		"jecs",
 	);
 	assert.equal(run.status, 0, run.stderr);
@@ -189,7 +190,7 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 	const agents = read("AGENTS.md");
 	assert.ok(agents.indexOf("## Player data") < agents.indexOf("<!-- rogen -->"), "add-on notes come before Rogen's");
 	assert.match(agents, /## State/);
-	assert.match(agents, /## Entities/);
+	assert.match(agents, /## Components/);
 });
 
 test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () => {
@@ -240,6 +241,8 @@ test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () =
 		"asphalt",
 		"--data",
 		"none",
+		"--components",
+		"none",
 	);
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
@@ -264,10 +267,10 @@ test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () =
 
 test("refuses a choice the language doesn't have", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--entities", "components");
+	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--components", "flamework");
 	assert.equal(run.status, 1);
 	const error = JSON.parse(run.stdout).error as string;
-	assert.match(error, /--entities components isn't a Luau choice/);
+	assert.match(error, /--components flamework isn't a Luau choice/);
 	assert.match(error, /jecs, none/);
 	assert.ok(!fs.existsSync(path.join(cwd, "my-game")), "creates nothing");
 });

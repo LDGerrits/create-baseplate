@@ -7,5 +7,6 @@ import "../../features/daily-reward/server/daily-reward-service";
 import "../../features/round-timer/server/round-timer-service";
 import "../../features/leaderboard/server/leaderboard-service";
 import "../../features/coin-badge/server/coin-badge-service";
+import "../../features/spinner/server/spinner-component";
 
 Flamework.ignite();

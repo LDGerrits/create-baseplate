@@ -32,8 +32,15 @@ export function readOrigin(dir: string): Origin | undefined {
 		name: typeof pkg.name === "string" ? pkg.name : undefined,
 		version: origin.version,
 		language: origin.language ?? LANGUAGE_BEFORE_THE_LANGUAGE_QUESTION,
-		addOns: origin.addOns ?? {},
+		addOns: renamed(origin.addOns ?? {}),
 	};
+}
+
+/** A game made before `--entities` became `--components` recorded the old name and value. */
+function renamed(addOns: Partial<AddOnChoices>): Partial<AddOnChoices> {
+	const { entities, ...rest } = addOns;
+	if (entities === undefined || rest.components !== undefined) return addOns;
+	return { ...rest, components: entities === "components" ? "flamework" : entities };
 }
 
 export function writeOrigin(dir: string, spec: GameSpec) {

@@ -175,6 +175,17 @@ test("syncs a game that answered none to a question this version dropped", () =>
 	assert.equal(check.status, 0, check.stdout + check.stderr);
 });
 
+test("syncs a game made when components were entities, under their new name", () => {
+	const dir = createGame("--language", "typescript", "--components", "flamework");
+	const file = path.join(dir, "package.json");
+	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+	const { components: _, ...rest } = pkg.baseplate.addOns;
+	pkg.baseplate.addOns = { ...rest, entities: "components" };
+	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	const check = sync(dir, "--check");
+	assert.equal(check.status, 0, check.stdout + check.stderr);
+});
+
 test("moves an older game's CLAUDE.md into .claude, unless the game changed it", () => {
 	for (const edited of [false, true]) {
 		const dir = createGame();

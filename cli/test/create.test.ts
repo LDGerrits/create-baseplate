@@ -18,6 +18,8 @@ test("creates a named project an agent can read", () => {
 		"none",
 		"--data",
 		"none",
+		"--components",
+		"none",
 		"--assets",
 		"none",
 	);
@@ -82,7 +84,7 @@ test("records which CLI and add-ons made the game", () => {
 
 test("makes a git repo", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--state", "none", "--data", "none", "--assets", "none");
+	const run = create(cwd, "my-game", "--state", "none", "--data", "none", "--components", "none", "--assets", "none");
 	assert.equal(run.status, 0, run.stderr);
 	const log = spawnSync("git", ["log", "--oneline"], { cwd: path.join(cwd, "my-game"), encoding: "utf8" });
 	assert.match(log.stdout, /Initial commit from create-baseplate/);
@@ -118,7 +120,7 @@ test("locks the tools an add-on brings before installing them", () => {
 	};
 	assert.deepEqual(steps("asphalt-by-default").slice(1, 3), ["mise lock", "mise install"]);
 	assert.ok(
-		!steps("plain", "--data", "none", "--assets", "none").includes("mise lock"),
+		!steps("plain", "--data", "none", "--components", "none", "--assets", "none").includes("mise lock"),
 		"the template's mise.lock already covers its own tools",
 	);
 });
@@ -196,7 +198,7 @@ test("creates into a freshly cloned repo, and commits there", () => {
 	git("add", "--all");
 	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "--message", "Initial commit");
 
-	const run = create(cwd, "coin-rush", "--state", "none", "--data", "none", "--assets", "none");
+	const run = create(cwd, "coin-rush", "--state", "none", "--data", "none", "--components", "none", "--assets", "none");
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as {
 		ok: boolean;
@@ -236,7 +238,20 @@ test("exits non-zero when the first commit fails, leaving the game uncommitted",
 
 	const json = spawnSync(
 		"node",
-		[CLI, "coin-rush", "--json", "--no-install", "--state", "none", "--data", "none", "--assets", "none"],
+		[
+			CLI,
+			"coin-rush",
+			"--json",
+			"--no-install",
+			"--state",
+			"none",
+			"--data",
+			"none",
+			"--components",
+			"none",
+			"--assets",
+			"none",
+		],
 		{
 			cwd,
 			encoding: "utf8",
@@ -263,7 +278,20 @@ test("exits non-zero when the first commit fails, leaving the game uncommitted",
 
 	const text = spawnSync(
 		"node",
-		[CLI, "second", "--yes", "--no-install", "--state", "none", "--data", "none", "--assets", "none"],
+		[
+			CLI,
+			"second",
+			"--yes",
+			"--no-install",
+			"--state",
+			"none",
+			"--data",
+			"none",
+			"--components",
+			"none",
+			"--assets",
+			"none",
+		],
 		{
 			cwd,
 			encoding: "utf8",

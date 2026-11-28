@@ -1,0 +1,11 @@
+{
+	"dependencies": {
+		"ReactReflex": "littensy/react-reflex@=0.3.6",
+		"Reflex": "littensy/reflex@=4.3.1"
+	},
+	"conflicts": {
+		"ui": {
+			"vide": "Reflex has no Vide binding: with --ui vide, choose --state charm or none."
+		}
+	}
+}

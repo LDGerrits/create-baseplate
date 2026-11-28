@@ -1,0 +1,14 @@
+{
+	"dependencies": {
+		"Observers": "sleitnick/observers@=1.0.0"
+	},
+	"imports": {
+		"src/app/server/Main.server.luau": ["ServerScriptService.features.spinner.SpinnerService"]
+	},
+	"byManaged": {
+		"partial": {
+			"files": "files-partial",
+			"agents": "AGENTS.partial.md"
+		}
+	}
+}
