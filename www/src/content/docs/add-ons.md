@@ -1,9 +1,9 @@
 ---
 title: Add-ons
-description: The UI library, the place layout, and the libraries and tools the CLI can add for state, player data, entities and assets; what each wires in, and how to take it out.
+description: The UI library, the place layout, and the libraries and tools the CLI can add for state, player data, components and assets; what each wires in, and how to take it out.
 ---
 
-The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and entities. The CLI first asks how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). Entities are left to games that need them.:
+The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and components. The CLI first asks how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), components (Observers in Luau, Flamework Components in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). Every question but the UI also takes `none`:
 
 | Question | Flag | Choices |
 | --- | --- | --- |
@@ -11,16 +11,16 @@ The base game brings a UI library, networking, `t`, Janitor and Signal, and asks
 | UI | `--ui` | `react` ([React](https://react.dev) for Roblox; TypeScript's default), `vide` ([Vide](https://github.com/centau/vide); Luau's default) |
 | Places | `--places` | `single` (default), `multi` |
 | Managed | `--managed` | `full` (default), `partial` |
-| Client state | `--state` | `charm` ([Charm](https://github.com/littensy/charm); Luau's default), `reflex` ([Reflex](https://github.com/littensy/reflex); TypeScript only, its default), `none` |
+| Client state | `--state` | `charm` ([Charm](https://github.com/littensy/charm); Luau's default), `reflex` ([Reflex](https://github.com/littensy/reflex); TypeScript's default; React only), `none` |
 | Player data | `--data` | `profilestore` ([ProfileStore](https://github.com/MadStudioRoblox/ProfileStore); Luau's default), `lapis` ([Lapis](https://github.com/nezuo/lapis); TypeScript's default), `none` |
-| Entities | `--entities` | `components` ([Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components); TypeScript only), `jecs` ([Jecs](https://github.com/Ukendio/jecs)), `none` |
+| Components | `--components` | `flamework` ([Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components); TypeScript only, its default), `observers` ([Observers](https://sleitnick.github.io/RbxObservers/); Luau only, its default), `jecs` ([Jecs](https://github.com/Ukendio/jecs)), `none` |
 | Assets | `--assets` | `asphalt` ([Asphalt](https://github.com/jackTabsCode/asphalt); the default with `--managed full`), `none` (the default with `--managed partial`) |
 
 ```sh
-pnpm create baseplate my-game --language typescript --state charm --data profilestore --entities components
+pnpm create baseplate my-game --language typescript --state charm --data profilestore --components jecs
 ```
 
-Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md` that tells agents how to use it. CI creates games with each choice alone, every question answered together, and enough combinations that every two choices meet in some game. The CLI refuses only what can't work: Reflex with Vide, and a choice the language doesn't have (Reflex and Flamework Components in a Luau game). [Folder layout](/layout/) lists the files each one adds.
+Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md` that tells agents how to use it. CI creates games with each choice alone, every question answered together, and enough combinations that every two choices meet in some game. The CLI refuses only what can't work: Reflex with Vide, and a choice the language doesn't have (Flamework Components in a Luau game, Observers in a TypeScript one). [Folder layout](/layout/) lists the files each one adds.
 
 ## UI: Vide
 
@@ -58,15 +58,15 @@ To remove it, delete `src/game/player-data/`, its import in `main.server.ts`, an
 
 To remove it, delete `src/game/player-data/`, its import in `main.server.ts`, and `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
 
-## Entities: Flamework Components
+## Components: Flamework Components
 
-`--entities components` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.model.json` is one (with `--managed partial`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; the component is imported in `main.server.ts`.
+`--components flamework` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.model.json` is one (with `--managed partial`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; the component is imported in `main.server.ts`.
 
 To remove it, delete `src/features/spinner/`, the model, the end-to-end test and the import, and `pnpm remove @flamework/components`.
 
-## Entities: Jecs
+## Components: Jecs
 
-`--entities jecs` adds `SpinnerService`, which makes a [Jecs](https://github.com/Ukendio/jecs) entity for each part tagged `Spinner` and runs `spinnerSystem` each frame. Systems are functions of the world and the time, so `spinner-system.spec.ts` runs one on its own world. The same world part and end-to-end test come with it (with `--managed partial`, the test makes its own part). Package: `@rbxts/jecs`.
+`--components jecs` adds `SpinnerService`, which makes a [Jecs](https://github.com/Ukendio/jecs) entity for each part tagged `Spinner` and runs `spinnerSystem` each frame. Systems are functions of the world and the time, so `spinner-system.spec.ts` runs one on its own world. The same world part and end-to-end test come with it (with `--managed partial`, the test makes its own part). Package: `@rbxts/jecs`.
 
 To remove it, delete `src/features/spinner/`, the model, the end-to-end test and the import in `main.server.ts`, and `pnpm remove @rbxts/jecs`.
 
@@ -87,12 +87,14 @@ A [Luau game](/luau/) asks the same questions, with what Luau games use, and eac
 | `--places multi` | | Rogen's Luau layout: `<place>.rogen.json` at the root, shared code in `projects/common/src`, each place in `projects/<place>/` (see [Luau games](/luau/#several-places)) |
 | `--ui react` | `jsdotlua/react`, `jsdotlua/react-roblox`, `littensy/react-ripple`, in place of Vide | React's `build-ui` skill (mounting a root, `CreateReactStory`) and UI section in `AGENTS.md`; the game starts without a UI |
 | `--state charm` | `littensy/charm`, with `littensy/vide-charm` or `littensy/react-charm` | Charm's section in `AGENTS.md`: a controller keeps a signal, and the UI reads it |
+| `--state reflex` | `littensy/reflex`, `littensy/react-reflex` (with `--ui react`) | Reflex's section in `AGENTS.md`: the store to write with the first slice |
 | `--data profilestore` | `lm-loleris/profilestore`, a server package | `src/game/playerdata/server/`: `PlayerData.luau`, `PlayerDataService.luau` and its spec |
 | `--data lapis` | `nezuo/lapis`, `nezuo/data-store-service-mock`, server packages | the same three files, on Lapis |
-| `--entities jecs` | `ukendio/jecs` | `src/features/spinner/server/`: `SpinnerSystem.luau` and its spec, `SpinnerService.luau`; the world part and `tests/e2e/spinner.luau` |
+| `--components observers` | `sleitnick/observers` | `src/features/spinner/server/`: `SpinnerService.luau`, which spins each part tagged `Spinner` with `Observers.observeTag`, and its spec; the world part and `tests/e2e/spinner.luau` |
+| `--components jecs` | `ukendio/jecs` | `src/features/spinner/server/`: `SpinnerSystem.luau` and its spec, `SpinnerService.luau`; the world part and `tests/e2e/spinner.luau` |
 | `--assets asphalt` | | `assets/`, `asphalt.toml`, `scripts/assets.ts`; uploads write `src/game/assets/shared/Assets.luau`, which luau-lsp types from its table |
 
-A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines there and run `mise run install`. Services an add-on starts are listed in `src/app/server/Main.server.luau`. Reflex and Flamework Components are roblox-ts choices.
+A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines there and run `mise run install`. Services an add-on starts are listed in `src/app/server/Main.server.luau`. Flamework Components is a roblox-ts choice; Reflex needs `--ui react`.
 
 ## Removing an add-on
 

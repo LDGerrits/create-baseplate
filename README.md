@@ -21,9 +21,9 @@ The first question is the language, a fork in the road: `--language luau` (the d
 | `--ui`       | `vide`, `react`                             |
 | `--places`   | `single`, `multi`                           |
 | `--managed`  | `full`, `partial`                           |
-| `--state`    | `reflex` (TS), `charm`, `none`              |
+| `--state`    | `charm`, `reflex`, `none`                   |
 | `--data`     | `profilestore`, `lapis`, `none`             |
-| `--entities` | `none`, `components` (TS), `jecs`           |
+| `--components` | `flamework` (TS), `observers` (Luau), `jecs`, `none` |
 | `--assets`   | `asphalt`, `none`                           |
 
 ## Repo
@@ -32,7 +32,7 @@ The first question is the language, a fork in the road: `--language luau` (the d
 | ---------------------- | ------------------------------------------------------------------------------------- |
 | `cli/`                 | `create-baseplate`: prompts or flags, copies the template                             |
 | `cli/template/<language>/base/`   | A language's game template (`typescript`, `luau`): a complete project that passes its own checks |
-| `cli/template/<language>/extras/` | That language's add-ons, one folder per choice: UI, places, managed, state, data, entities and assets |
+| `cli/template/<language>/extras/` | That language's add-ons, one folder per choice: UI, places, managed, state, data, components and assets |
 | `www/`                 | The docs site: Astro with Starlight, with `llms.txt` for agents                       |
 
 ## License

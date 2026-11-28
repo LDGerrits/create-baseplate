@@ -16,7 +16,7 @@ for (const language of ["typescript", "luau"]) {
 			language,
 			"--managed",
 			"partial",
-			"--entities",
+			"--components",
 			"jecs",
 		);
 		assert.equal(run.status, 0, run.stderr);
@@ -55,7 +55,7 @@ for (const language of ["typescript", "luau"]) {
 
 	test(`${language}: a fully managed game keeps its world, publishing and edit-world skill`, () => {
 		const cwd = tempDir();
-		const run = create(cwd, "my-game", "--no-git", "--language", language, "--managed", "full", "--entities", "jecs");
+		const run = create(cwd, "my-game", "--no-git", "--language", language, "--managed", "full", "--components", "jecs");
 		assert.equal(run.status, 0, run.stderr);
 		const dir = path.join(cwd, "my-game");
 		for (const kept of [
@@ -82,7 +82,7 @@ for (const language of ["typescript", "luau"]) {
 			"partial",
 			"--places",
 			"multi",
-			"--entities",
+			"--components",
 			"jecs",
 			"--assets",
 			"asphalt",
@@ -102,7 +102,7 @@ for (const language of ["typescript", "luau"]) {
 }
 
 for (const [label, args] of [
-	["a roblox-ts game", ["--language", "typescript", "--data", "lapis", "--entities", "jecs", "--assets", "asphalt"]],
+	["a roblox-ts game", ["--language", "typescript", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"]],
 	[
 		"a multi-place roblox-ts game",
 		[
@@ -112,13 +112,13 @@ for (const [label, args] of [
 			"multi",
 			"--data",
 			"profilestore",
-			"--entities",
-			"components",
+			"--components",
+			"flamework",
 			"--assets",
 			"asphalt",
 		],
 	],
-	["a Luau game", ["--language", "luau", "--data", "lapis", "--entities", "jecs", "--assets", "asphalt"]],
+	["a Luau game", ["--language", "luau", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"]],
 	[
 		"a multi-place Luau game",
 		["--language", "luau", "--places", "multi", "--data", "profilestore", "--assets", "asphalt"],

@@ -10,8 +10,8 @@ interface Option {
 }
 const LANGUAGES: readonly Option[] = [{ label: "Luau" }, { label: "TypeScript" }];
 const STACK = {
-	luau: "Vide, Charm, ProfileStore and Asphalt",
-	ts: "React, Reflex, Lapis and Asphalt",
+	luau: "Vide, Charm, ProfileStore, Observers and Asphalt",
+	ts: "React, Reflex, Lapis, Flamework Components and Asphalt",
 };
 const INSTALL_STEPS: readonly (readonly [string, number])[] = [
 	["Trusting the project's mise.toml", 700],
