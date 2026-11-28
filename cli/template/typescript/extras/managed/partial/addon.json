@@ -37,7 +37,7 @@
 		},
 		{
 			"file": ".env.example",
-			"from": "# Open Cloud, for `mise run publish` from your machine; CI's publish workflow has its own, per\n# environment. A key with universe-places:write on the experience you publish to, its ID, and the\n# place's ID (in a multi-place game, each place's: lobby=123,game=456). Keep it apart from the test\n# key above.\nROBLOX_PUBLISH_API_KEY=\nROBLOX_PUBLISH_UNIVERSE_ID=\nROBLOX_PUBLISH_PLACE_ID=\n\n",
+			"from": "# Open Cloud, for `mise run publish` from your machine, to a test place of your own; never the dev\n# or live place, which CI's publish workflow publishes with keys of its own per environment. A key\n# with universe-places:write on the experience you publish to, its ID, and the place's ID (in a\n# multi-place game, each place's: lobby=123,game=456). Keep it apart from the test key above.\nROBLOX_PUBLISH_API_KEY=\nROBLOX_PUBLISH_UNIVERSE_ID=\nROBLOX_PUBLISH_PLACE_ID=\n\n",
 			"to": ""
 		},
 		{
@@ -214,6 +214,16 @@
 			"file": "AGENTS.md",
 			"from": "- `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.\n",
 			"to": "- `edit-world`: the map, lighting or placed models in the user's place in Studio: looking at them and changing them through Studio's MCP.\n"
+		},
+		{
+			"file": "README.md",
+			"from": "## Changing the world\n\nThe map and lighting live in `world/` and change in Studio:\n\n1. `mise run dev` opens Studio on the world, with the code synced in. It first writes back what you saved in Studio last time, so a session you didn't sync isn't lost.\n2. Build in Studio, by hand or through your agent (Studio's MCP). Keep each area or asset in one `Model` or `Folder`, named for what it is: each becomes one `.rbxm` in `world/`, and names may repeat inside it. Two loose instances directly in `Workspace` with the same name stop the sync until one is renamed or grouped.\n3. Save in Studio, then `mise run sync`: it writes what changed into `world/`, and deletes what you removed.\n4. `git diff` shows each changed `.rbxm` as its instances and properties (rbx-merge, set up by `mise run install`). Commit the world with the code it goes with.\n\nBranches that changed different instances merge by themselves; when both changed the same property, rbx-merge writes `.rbxmerge/<file>/conflicts.txt` to pick a side in, then `rbx-merge resolve --stash-dir .rbxmerge/<file> --out <file>`. Each git worktree gets its own Studio, so you and your agents can build in parallel. Terrain is one file that can't be merged: one person changes it at a time.\n\n",
+			"to": ""
+		},
+		{
+			"file": "README.md",
+			"from": "To try a branch on Roblox's servers before it reaches main, with friends or on a phone, publish it to a test place of your own: create an experience for it (or a place in the group's), put its IDs and a key for it in `.env` (`.env.example` lists them), and run `mise run publish`. Never point `.env` at the dev or live place: CI publishes those.\n\n",
+			"to": ""
 		}
 	]
 }

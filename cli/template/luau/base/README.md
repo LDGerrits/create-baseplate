@@ -53,11 +53,24 @@ wally.toml             the Roblox packages
 - **Tooling in TypeScript:** scripts, hooks and configs are `.ts`, which Node runs directly; `tsconfig.node.json` type-checks them in `mise run check`.
 - **Snippets:** in VS Code, type `service` or `controller` in a new file for a skeleton named after the file.
 
+## Changing the world
+
+The map and lighting live in `world/` and change in Studio:
+
+1. `mise run dev` opens Studio on the world, with the code synced in. It first writes back what you saved in Studio last time, so a session you didn't sync isn't lost.
+2. Build in Studio, by hand or through your agent (Studio's MCP). Keep each area or asset in one `Model` or `Folder`, named for what it is: each becomes one `.rbxm` in `world/`, and names may repeat inside it. Two loose instances directly in `Workspace` with the same name stop the sync until one is renamed or grouped.
+3. Save in Studio, then `mise run sync`: it writes what changed into `world/`, and deletes what you removed.
+4. `git diff` shows each changed `.rbxm` as its instances and properties (rbx-merge, set up by `mise run install`). Commit the world with the code it goes with.
+
+Branches that changed different instances merge by themselves; when both changed the same property, rbx-merge writes `.rbxmerge/<file>/conflicts.txt` to pick a side in, then `rbx-merge resolve --stash-dir .rbxmerge/<file> --out <file>`. Each git worktree gets its own Studio, so you and your agents can build in parallel. Terrain is one file that can't be merged: one person changes it at a time.
+
 ## Publishing
 
 The first version goes out from Studio, which also creates the experience: `mise run build`, open `build/game.rbxl` in Studio, and use **File > Publish to Roblox**. After that, publish from git: `mise run doc publishing` covers the keys, and `mise run publish` publishes from your machine.
 
 `.github/workflows/publish.yml` publishes the game through Open Cloud from git, never from a place edited by hand: main to a dev place each time CI passes on it, a version tag (`v1.2.0`) to the live game once someone approves it, after an optional stable place for testers. Each target is a GitHub environment (`dev`, `stable`, `prod`) holding the secret `ROBLOX_PUBLISH_API_KEY`, a key with `universe-places:write` on that target's experience (`prod`'s also needs `universe-datastores.control:snapshot`, because the workflow snapshots the DataStores before it publishes), and its places are the variables `ROBLOX_<TARGET>_UNIVERSE_ID` and `ROBLOX_<TARGET>_PLACE_ID`; a target without them is skipped. Give `prod` required reviewers, or every tag goes live. `mise run publish` publishes the same way from your machine, with the keys in `.env`, but takes no snapshot.
+
+To try a branch on Roblox's servers before it reaches main, with friends or on a phone, publish it to a test place of your own: create an experience for it (or a place in the group's), put its IDs and a key for it in `.env` (`.env.example` lists them), and run `mise run publish`. Never point `.env` at the dev or live place: CI publishes those.
 
 ## CI and updates
 
