@@ -38,7 +38,7 @@ The MCP can change the place in ways this project doesn't keep, so leave these a
 
    To jump through a course, script the character on the `Client` with `execute_luau`: `Humanoid:MoveTo` toward the next platform, then `Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)` at its edge (setting `Humanoid.Jump` from a script may do nothing), and read where `HumanoidRootPart` ends up.
 4. `execute_luau` runs Luau when the tools above can't answer. It needs `datamodel_type` (`Edit`, or `Server`/`Client` during a playtest) and runs as a plugin, so its `_G` isn't the game's.
-5. For debugging with breakpoints, profiling or other devices, Studio serves Roblox's own skills: list them with its tool that lists Roblox skills (Roblox renames these tools, so go by what it offers), then load `rbx-debug`, `rbx-perf-profiling`, `rbx-device-simulator-lua` or `rbx-scene-analysis`. Leave its `rbx-unit-test` alone: this game's tests run in ree (the `write-tests` skill). For API facts, `http_get` reads Roblox's documentation.
+5. For debugging with breakpoints, profiling, other devices or anything else Studio covers, load the Roblox skill that fits from the list Studio serves. Its skill for unit tests is the exception: this game's tests run in ree (the `write-tests` skill).
 
 ## Finish
 
