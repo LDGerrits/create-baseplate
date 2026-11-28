@@ -25,7 +25,7 @@ The MCP can change the place in ways this project doesn't keep, so leave these a
 - **Assets** (`insert_asset`, `generate_*`, `upload_image`): only as part of a world change the user asked for, through `edit-world`.
 - **The live game** (`open_cloud_invoke`, and `execute_luau` that reaches DataStores, MemoryStores, messaging or HTTP): it publishes, restarts servers and changes real players' data, and a hook blocks it. Tell the user what you would run. The hook only sees the names in your code, so Luau that calls the game's own modules, which use DataStores, gets past it: don't run code that saves player data, and in Studio's settings keep API access off unless the user turned it on.
 
-1. `list_roblox_studios` first, and pick the Studio whose place forge opened. Confirm the target before you change anything in it.
+1. `list_roblox_studios` first, and pick the Studio whose place forge opened. Confirm the target before you change anything in it. A Studio forge just opened appears about half a minute later, named after the project, with `file` `world.rbxl` (or the code's place): call again until it's there.
 2. Inspect without running code: `search_game_tree`, `inspect_instance`, `script_grep`.
 3. Playtest: `start_stop_play`, then play as the user would: `user_mouse_input` and `user_keyboard_input` (`datamodel_type` `Client`), `character_navigation`. Read `get_console_output`, and look with `screen_capture`. To click a button, move to it by its path, which starts with `LocalPlayer`, then click:
 
@@ -35,6 +35,8 @@ The MCP can change the place in ways this project doesn't keep, so leave these a
    ```
 
    Then read the result with `execute_luau` on the `Client`, such as the button's `Text`.
+
+   To jump through a course, script the character on the `Client` with `execute_luau`: `Humanoid:MoveTo` toward the next platform, then `Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)` at its edge (setting `Humanoid.Jump` from a script may do nothing), and read where `HumanoidRootPart` ends up.
 4. `execute_luau` runs Luau when the tools above can't answer. It needs `datamodel_type` (`Edit`, or `Server`/`Client` during a playtest) and runs as a plugin, so its `_G` isn't the game's.
 5. For debugging with breakpoints, profiling or other devices, Studio serves Roblox's own skills: list them with its tool that lists Roblox skills (Roblox renames these tools, so go by what it offers), then load `rbx-debug`, `rbx-perf-profiling`, `rbx-device-simulator-lua` or `rbx-scene-analysis`. Leave its `rbx-unit-test` alone: this game's tests run in ree (the `write-tests` skill). For API facts, `http_get` reads Roblox's documentation.
 
