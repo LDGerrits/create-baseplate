@@ -1,9 +1,9 @@
 ---
 title: Add-ons
-description: The UI library, the place layout, and the libraries and tools the CLI can add for state, player data, entities, assets and release builds; what each wires in, and how to take it out.
+description: The UI library, the place layout, and the libraries and tools the CLI can add for state, player data, entities and assets; what each wires in, and how to take it out.
 ---
 
-The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and entities. The CLI first asks how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer, or customize: the libraries, or the libraries and tools. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). Entities are left to games that need them. Darklua is never asked; `--release darklua` adds it:
+The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and entities. The CLI first asks how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). Entities are left to games that need them.:
 
 | Question | Flag | Choices |
 | --- | --- | --- |
@@ -15,13 +15,12 @@ The base game brings a UI library, networking, `t`, Janitor and Signal, and asks
 | Player data | `--data` | `profilestore` ([ProfileStore](https://github.com/MadStudioRoblox/ProfileStore); Luau's default), `lapis` ([Lapis](https://github.com/nezuo/lapis); TypeScript's default), `none` |
 | Entities | `--entities` | `components` ([Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components); TypeScript only), `jecs` ([Jecs](https://github.com/Ukendio/jecs)), `none` |
 | Assets | `--assets` | `asphalt` ([Asphalt](https://github.com/jackTabsCode/asphalt); the default with `--managed full`), `none` (the default with `--managed partial`) |
-| Release builds | `--release` | `darklua` ([Darklua](https://darklua.com)), `none` |
 
 ```sh
 pnpm create baseplate my-game --language typescript --state charm --data profilestore --entities components
 ```
 
-Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md` that tells agents how to use it. CI creates games with each choice alone, every question answered together, and enough combinations that every two choices meet in some game. The CLI refuses only what can't work: Reflex with Vide, Darklua with `--managed partial` (nothing publishes from git to process), and a choice the language doesn't have (Reflex and Flamework Components in a Luau game). [Folder layout](/layout/) lists the files each one adds.
+Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md` that tells agents how to use it. CI creates games with each choice alone, every question answered together, and enough combinations that every two choices meet in some game. The CLI refuses only what can't work: Reflex with Vide, and a choice the language doesn't have (Reflex and Flamework Components in a Luau game). [Folder layout](/layout/) lists the files each one adds.
 
 ## UI: Vide
 
@@ -33,7 +32,7 @@ Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md
 
 ## Managed: partial
 
-By default Rojo manages the whole place, as Roblox's [fully managed](https://create.roblox.com/docs/projects/rojo/fully-managed) workflow has it: the map and lighting are files in `world/`, Studio's edits sync back into them, the game builds from git and `mise run publish` uploads the tested build. `--managed partial` is Roblox's [partially managed](https://create.roblox.com/docs/projects/rojo/partially-managed) workflow: Studio owns the place and its world, and files hold only the code. The game has no `world/`, no `mise run sync`, no `edit-world` skill and no world types, and nothing publishes from the command line or CI: `mise run dev` serves the code, you connect the Rojo plugin in Studio to it, and you publish from Studio. Instances in the workspace aren't typed, so code reaches them with `WaitForChild` or `FindFirstChild` and checks what it finds. The check and the tests are the same, and run in a place made of the code alone. It combines with every other choice except `--release darklua`, which the CLI refuses; with `--places multi`, each place is still a folder of code. To go from `partial` to `full`, create a game with `full` and move the code into it.
+By default Rojo manages the whole place, as Roblox's [fully managed](https://create.roblox.com/docs/projects/rojo/fully-managed) workflow has it: the map and lighting are files in `world/`, Studio's edits sync back into them, the game builds from git and `mise run publish` uploads the tested build. `--managed partial` is Roblox's [partially managed](https://create.roblox.com/docs/projects/rojo/partially-managed) workflow: Studio owns the place and its world, and files hold only the code. The game has no `world/`, no `mise run sync`, no `edit-world` skill and no world types, and nothing publishes from the command line or CI: `mise run dev` serves the code, you connect the Rojo plugin in Studio to it, and you publish from Studio. Instances in the workspace aren't typed, so code reaches them with `WaitForChild` or `FindFirstChild` and checks what it finds. The check and the tests are the same, and run in a place made of the code alone. It combines with every other choice; with `--places multi`, each place is still a folder of code. To go from `partial` to `full`, create a game with `full` and move the code into it.
 
 ## State: Charm
 
@@ -77,11 +76,6 @@ To remove it, delete `src/features/spinner/`, the model, the end-to-end test and
 
 To remove it, delete those files and the generated ones, the Asphalt lines in `mise.toml` (then `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
 
-## Release builds: Darklua
-
-`--release darklua` adds `mise run release`: it processes the compiled code with [Darklua](https://darklua.com) into `dist/`, by the rules in `.darklua.json` (minified, dead code removed, locals renamed), builds `build/release.rbxl` from it and runs the tests on that build, so what you publish is what was tested. It runs when you publish (`mise run publish` and the publish workflow), not in the check or the game's CI, so it never slows down development. A partially managed game can't take it, since Studio publishes that game. When the tests pass in `check` and fail in `release`, a rule broke the code: remove it from `.darklua.json`. Files: `.darklua.json`, `scripts/darklua.ts`, `scripts/release-project.ts`; the tool and the `release` task in `mise.toml`.
-
-To remove it, delete those files, the Darklua lines in `mise.toml` (then `mise lock`), `/dist` in `.gitignore`, and set the `publish` task in `mise.toml` back to depend on `build` and publish `build/game.rbxl`.
 
 ## In a Luau game
 
@@ -97,7 +91,6 @@ A [Luau game](/luau/) asks the same questions, with what Luau games use, and eac
 | `--data lapis` | `nezuo/lapis`, `nezuo/data-store-service-mock`, server packages | the same three files, on Lapis |
 | `--entities jecs` | `ukendio/jecs` | `src/features/spinner/server/`: `SpinnerSystem.luau` and its spec, `SpinnerService.luau`; the world part and `tests/e2e/spinner.luau` |
 | `--assets asphalt` | | `assets/`, `asphalt.toml`, `scripts/assets.ts`; uploads write `src/game/assets/shared/Assets.luau`, which luau-lsp types from its table |
-| `--release darklua` | | `.darklua.json`, `scripts/darklua.ts`, `scripts/release-project.ts`; `mise run release` processes `src/` and the packages into `dist/` |
 
 A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines there and run `mise run install`. Services an add-on starts are listed in `src/app/server/Main.server.luau`. Reflex and Flamework Components are roblox-ts choices.
 

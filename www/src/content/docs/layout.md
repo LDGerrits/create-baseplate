@@ -66,4 +66,3 @@ In a TypeScript game; a Luau game's are listed in [add-ons](/add-ons/#in-a-luau-
 | `--entities components` | `src/features/spinner/server/spinner-component.ts`, `world/Workspace/Spinner.model.json`, `tests/e2e/spinner.luau`. |
 | `--entities jecs` | `src/features/spinner/server/`: `spinner-service.ts`, `spinner-system.ts` and its spec; the same world part and end-to-end test. |
 | `--assets asphalt` | `assets/`, `asphalt.toml`, `scripts/assets.ts`, and the generated `src/game/assets/shared/assets.luau` and `.d.ts` once you upload. |
-| `--release darklua` | `.darklua.json`, `scripts/darklua.ts`, `scripts/release-project.ts`. |

@@ -196,11 +196,6 @@ export async function checkGame(
 			return { failure: `mise run ci failed${code === null ? "" : ` (exit ${code})`}; the output is above` };
 		note = "checked after creating";
 	}
-	if (flags.split(" ").includes("--release")) {
-		const code = await steps.mise(["run", "release"], dir);
-		if (code !== 0)
-			return { failure: `mise run release failed${code === null ? "" : ` (exit ${code})`}; the output is above` };
-	}
 	return { note };
 }
 

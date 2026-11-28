@@ -7,12 +7,8 @@ const control = document.getElementById("term-ctl") as HTMLButtonElement;
 const COMMAND = "pnpm create baseplate";
 interface Option {
 	readonly label: string;
-	readonly hint?: string;
 }
-const LANGUAGES: readonly Option[] = [
-	{ label: "Luau", hint: "Rojo, Wally, StyLua, Selene and luau-lsp" },
-	{ label: "TypeScript", hint: "roblox-ts, with Flamework" },
-];
+const LANGUAGES: readonly Option[] = [{ label: "Luau" }, { label: "TypeScript" }];
 const STACK = {
 	luau: "Vide, Charm, ProfileStore and Asphalt",
 	ts: "React, Reflex, Lapis and Asphalt",
@@ -54,7 +50,7 @@ const answered = (question: HTMLElement) => {
 const optionsHtml = (options: readonly Option[], at: number) =>
 	options.map((option, i) =>
 		i === at
-			? `<span class="opt-on">● ${escapeHtml(option.label)}</span>${option.hint ? ` <span class="hint">(${escapeHtml(option.hint)})</span>` : ""}`
+			? `<span class="opt-on">● ${escapeHtml(option.label)}</span>`
 			: `<span class="hint">○ ${escapeHtml(option.label)}</span>`,
 	);
 
@@ -123,35 +119,23 @@ async function play() {
 		setText(a, name);
 
 		const lang = language();
-		await select(id, "Which language?", LANGUAGES, lang === "ts" ? [1] : []);
+		await select(id, "Will you be using Luau or TypeScript?", LANGUAGES, lang === "ts" ? [1] : []);
 		await select(
 			id,
-			"One place, or several?",
-			[
-				{ label: "One place", hint: "the whole game in one place" },
-				{ label: "Several places", hint: "a lobby and a game sharing code, each in projects/" },
-			],
+			"Will your game have one place, or several?",
+			[{ label: "One place" }, { label: "Several places" }],
 			[],
 		);
 		await select(
 			id,
 			"Should Rojo manage the whole place, or only the code?",
-			[
-				{ label: "The whole place", hint: "code and world are files, built and published from git" },
-				{ label: "Only the code", hint: "Studio keeps the place and its world; files hold the code" },
-			],
+			[{ label: "The whole place" }, { label: "Only the code" }],
 			[],
 		);
-		await select(
-			id,
-			"Use the recommended setup?",
-			[
-				{ label: "Yes", hint: STACK[lang] },
-				{ label: "Customize the libraries" },
-				{ label: "Customize the libraries and tools" },
-			],
-			[1, 0],
-		);
+		await sleep(200, id);
+		row("q gap", "◇", `Recommended setup: ${escapeHtml(STACK[lang])}`);
+		await confirm(id, "Would you like to use the recommended setup?");
+		await confirm(id, "Should we initialize a Git repository and make the first commit?");
 
 		await sleep(200, id);
 		let text = "Installing the tools and packages with mise";
@@ -197,15 +181,21 @@ function finalState() {
 	row("", "┌", "create-baseplate");
 	const answers: readonly (readonly [string, string])[] = [
 		["What will your game be called?", "my-game"],
-		["Which language?", lang === "luau" ? "Luau" : "TypeScript"],
-		["One place, or several?", "One place"],
+		["Will you be using Luau or TypeScript?", lang === "luau" ? "Luau" : "TypeScript"],
+		["Will your game have one place, or several?", "One place"],
 		["Should Rojo manage the whole place, or only the code?", "The whole place"],
-		["Use the recommended setup?", "Yes"],
 	];
-	for (const [question, answer] of answers) {
+	const afterSetup: readonly (readonly [string, string])[] = [
+		["Would you like to use the recommended setup?", "Yes"],
+		["Should we initialize a Git repository and make the first commit?", "Yes"],
+	];
+	const show = ([question, answer]: readonly [string, string]) => {
 		row("q gap", "◇", escapeHtml(question));
 		row("a", "│", escapeHtml(answer));
-	}
+	};
+	answers.forEach(show);
+	row("q gap", "◇", `Recommended setup: ${escapeHtml(STACK[lang])}`);
+	afterSetup.forEach(show);
 	row("done gap", "◇", "Installed the tools and packages");
 }
 

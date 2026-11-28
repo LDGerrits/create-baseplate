@@ -26,10 +26,9 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 | `--data <library>` | Player data: `profilestore` (Luau's default), `lapis` (TypeScript's default) or `none`. |
 | `--entities <library>` | Entities: `components` (TypeScript only), `jecs` or `none` (default). |
 | `--assets <tool>` | Assets: `asphalt`, to upload images and sounds and type their IDs (the default when Rojo manages the whole place), or `none` (the default with `--managed partial`). |
-| `--release <tool>` | Release builds: `darklua`, to minify and optimize the code `mise run publish` uploads (not with `--managed partial`), or `none` (default). Never asked: only this flag adds it. |
 | `-V, --version` | Print the CLI's version. |
 
-In a terminal it asks what no flag answers: the name, the language and the project's shape, then shows the recommended setup to take in one answer, or to customize the libraries, or the libraries and tools. It doesn't ask about git or the install, which `--no-git` and `--no-install` turn off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
+In a terminal it asks what no flag answers: the name, the language and the project's shape, then shows the recommended setup to take in one answer or choose part by part, and last whether to make a git repo. It doesn't ask about the install, which `--no-install` turns off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
 
 ## For agents
 
@@ -45,13 +44,13 @@ In a terminal it asks what no flag answers: the name, the language and the proje
 	"committed": true,
 	"checked": true,
 	"installed": true,
-	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "none", "entities": "none", "assets": "none", "release": "none" },
+	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "entities": "none", "assets": "asphalt" },
 	"warnings": [],
 	"nextSteps": ["cd my-game", "mise run check", "mise run dev"]
 }
 ```
 
-`git` says whether the game is a git repo of its own, `committed` whether the first commit is made, and `checked` whether its commit hook ran the game's check on it, which needs the install: with `--no-install` the commit is made unchecked, so run `mise run check` once the next steps are done. With `--no-install` and add-ons that change the packages or bring a tool (the default state and player data add-ons add packages; Asphalt, a default, and Darklua bring tools), the commit waits for the next steps, which bring them into `pnpm-lock.yaml` and `mise.lock`: `nextSteps` holds the commit. `warnings` says why git or a step was skipped.
+`git` says whether the game is a git repo of its own, `committed` whether the first commit is made, and `checked` whether its commit hook ran the game's check on it, which needs the install: with `--no-install` the commit is made unchecked, so run `mise run check` once the next steps are done. With `--no-install` and add-ons that change the packages or bring a tool (the default state and player data add-ons add packages; Asphalt, a default, brings a tool), the commit waits for the next steps, which bring them into `pnpm-lock.yaml` and `mise.lock`: `nextSteps` holds the commit. `warnings` says why git or a step was skipped.
 
 If the first commit fails (its hook runs the game's check), the game stays in its folder, uncommitted, and the CLI exits with 1: the JSON has `"ok": false`, `"created": true`, an `error` with what the hook printed, and `nextSteps` ending in the commit command to run once the check passes.
 

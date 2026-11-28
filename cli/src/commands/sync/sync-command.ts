@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isLanguage } from "../../domain/add-ons/language.ts";
-import { settleChoices } from "../../domain/add-ons/questions.ts";
+import { addOnsByLanguage, NONE, settleChoices } from "../../domain/add-ons/questions.ts";
 import {
 	type AgentFiles,
 	applyPlan,
@@ -49,7 +49,12 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		console.log(`✗ This create-baseplate has no ${language} template: update create-baseplate first.`);
 		return 1;
 	}
-	const settled = settleChoices(language, origin.addOns);
+	const asked = new Set(addOnsByLanguage[language].map((addOn) => addOn.name));
+	// A question this version dropped, such as --release, is no matter when the game took none.
+	const recorded = Object.fromEntries(
+		Object.entries(origin.addOns).filter(([name, value]) => asked.has(name) || value !== NONE),
+	);
+	const settled = settleChoices(language, recorded);
 	if ("problem" in settled) {
 		console.log(
 			`✗ This create-baseplate can't sync the game's add-ons: ${settled.problem} Use the version the game pins.`,
