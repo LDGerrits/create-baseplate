@@ -11,7 +11,7 @@ With npm, put the flags after `--`, as in `npm create baseplate@latest my-game -
 
 | Flag                   | What                                                                                         |
 | ---------------------- | -------------------------------------------------------------------------------------------- |
-| `[dir]`                | The folder to create; its name names the game. Default: `my-game`.                           |
+| `[dir]`                | The folder to create; its name names the game, made lowercase with dashes (`Coin Rush` → `coin-rush`) unless `--name` is given. Default: `my-game`. |
 | `-y, --yes`            | Take the defaults for everything not given, without asking.                                  |
 | `--no-git`             | Don't make the project a git repo.                                                           |
 | `--no-install`         | Don't install the tools and packages (with mise).                                            |

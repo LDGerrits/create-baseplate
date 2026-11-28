@@ -11,14 +11,14 @@ import {
 	choicesFor,
 	defaultFor,
 	findConflict,
+	flagHelp,
 	flagProblem,
-	flagValuesOf,
 	NONE,
 	settleChoices,
 } from "../../domain/add-ons/questions.ts";
 import { nameProblem } from "../../domain/game/app-name.ts";
 import { folderProblem } from "../../domain/game/scaffold.ts";
-import { parseNameAndPath } from "./parse-name-and-path.ts";
+import { parseNameAndPath, withSluggedName } from "./parse-name-and-path.ts";
 import { renderTitle } from "./title.ts";
 
 const DEFAULT_APP_NAME = "my-game";
@@ -96,14 +96,12 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 		.option("--json", "print one JSON result on stdout, for agents and scripts; implies --yes", false)
 		.option("--name <name>", "the game's name, when the folder's name can't be it (default: the folder's name)");
 	program.addOption(
-		new Option("--language <language>", `The game's language (default: ${DEFAULT_LANGUAGE})`).choices(
+		new Option("--language <language>", `the game's language (default: ${DEFAULT_LANGUAGE})`).choices(
 			languages.map((language) => language.value),
 		),
 	);
 	for (const addOn of allAddOns) {
-		program.addOption(
-			new Option(`--${addOn.name} <${addOn.valueName}>`, addOn.question).choices(flagValuesOf(addOn.name)),
-		);
+		program.addOption(new Option(`--${addOn.name} <${addOn.valueName}>`, flagHelp(addOn.name)));
 	}
 	program.version(version).exitOverride();
 	const taken = flagsNpmTook();
@@ -138,7 +136,9 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 			.map((addOn) => [addOn.name, opts[addOn.name]] as const)
 			.filter((entry): entry is readonly [string, string] => typeof entry[1] === "string"),
 	);
-	const given = program.args[0];
+	// With --name the folder may be named anything; without it, the folder's name names the game.
+	const named = (typed: string) => (flags.name === undefined ? withSluggedName(typed) : typed);
+	const given = program.args[0] === undefined ? undefined : named(program.args[0]);
 	const ask = !flags.yes && !flags.json && process.stdin.isTTY && process.stdout.isTTY;
 	const refuse = (problem: string): never => {
 		if (flags.json) printJsonError(problem);
@@ -155,8 +155,12 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 		return "problem" in settled ? refuse(settled.problem) : settled.choices;
 	};
 	const languageGiven = flags.language !== undefined;
-	if (ask && languageGiven) {
-		const problem = flagProblem(language, givenAddOns);
+	if (ask) {
+		const fits = languages.filter((option) => flagProblem(option.value, givenAddOns) === undefined);
+		const problem = flagProblem(
+			languageGiven || fits.length === 0 ? language : (fits[0]?.value ?? language),
+			givenAddOns,
+		);
 		if (problem !== undefined) refuse(problem);
 	}
 	if (ask && given !== undefined) {
@@ -175,7 +179,7 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 				message: "What will your game be called?",
 				placeholder: DEFAULT_APP_NAME,
 				defaultValue: DEFAULT_APP_NAME,
-				validate: (value) => answerProblem(value || DEFAULT_APP_NAME, flags.name),
+				validate: (value) => answerProblem(named(value || DEFAULT_APP_NAME), flags.name),
 			}));
 		const cancelled = (value: unknown) => {
 			if (!p.isCancel(value)) return;
@@ -183,6 +187,8 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 			process.exit(1);
 		};
 		cancelled(dir);
+		const typed = (dir as string) || DEFAULT_APP_NAME;
+		if (named(typed) !== typed) p.log.info(`Creating it as ${parseNameAndPath(named(typed)).name}`);
 		if (!languageGiven) {
 			const answer = await p.select({
 				message: "Will you be using Luau or TypeScript?",
@@ -242,7 +248,7 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 			git = answer === true;
 		}
 		chosen = picked;
-		input = dir as string;
+		input = named((dir as string) || DEFAULT_APP_NAME);
 	} else {
 		const problem = nameProblem(flags.name ?? parseNameAndPath(input).name);
 		if (problem !== undefined) refuse(problem);

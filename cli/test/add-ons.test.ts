@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { parseNameAndPath } from "../src/commands/create/parse-name-and-path.ts";
+import { parseNameAndPath, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
 import { create, tempDir } from "./helpers.ts";
 
@@ -25,15 +25,36 @@ test("refuses a folder that has files", () => {
 
 test("refuses a name npm wouldn't accept", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "My Game", "--no-git");
+	const run = create(cwd, "my-games", "--name", "My Game", "--no-git");
 	assert.equal(run.status, 1);
 	assert.match(JSON.parse(run.stdout).error, /lowercase/);
+	assert.match(
+		JSON.parse(create(cwd, "___", "--no-git").stdout).error,
+		/can't start with/,
+		"nothing to make a name of",
+	);
 });
 
 test("names and paths", () => {
 	assert.equal(parseNameAndPath("games/coin-rush/").name, "coin-rush");
 	assert.equal(validateAppName("coin-rush"), undefined);
 	assert.notEqual(validateAppName("_private"), undefined);
+	assert.equal(withSluggedName("Coin Rush"), "coin-rush");
+	assert.equal(withSluggedName("games/Café Déjà!"), path.join("games", "cafe-deja"));
+	assert.equal(withSluggedName("."), ".");
+	assert.equal(withSluggedName("coin-rush"), "coin-rush");
+});
+
+test("makes a name with spaces the folder's name, unless --name names the game", () => {
+	const cwd = tempDir();
+	const run = create(cwd, "Coin Rush", "--no-git");
+	assert.equal(run.status, 0, run.stderr);
+	const result = JSON.parse(run.stdout) as { name: string; dir: string };
+	assert.equal(result.name, "coin-rush");
+	assert.equal(path.basename(result.dir), "coin-rush");
+	const named = create(cwd, "My Games/Coin Rush", "--name", "coin-rush", "--no-git");
+	assert.equal(named.status, 0, named.stderr);
+	assert.equal(path.basename(JSON.parse(named.stdout).dir), "Coin Rush", "--name keeps the folder as typed");
 });
 
 test("applies the chosen add-ons", () => {

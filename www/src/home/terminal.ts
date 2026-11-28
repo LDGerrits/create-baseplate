@@ -128,8 +128,8 @@ async function play() {
 		);
 		await select(
 			id,
-			"Should Rojo manage the whole place, or only the code?",
-			[{ label: "The whole place" }, { label: "Only the code" }],
+			"Should the map live in files in git, or stay in Studio?",
+			[{ label: "In files in git" }, { label: "In Studio" }],
 			[],
 		);
 		await sleep(200, id);
@@ -183,7 +183,7 @@ function finalState() {
 		["What will your game be called?", "my-game"],
 		["Will you be using Luau or TypeScript?", lang === "luau" ? "Luau" : "TypeScript"],
 		["Will your game have one place, or several?", "One place"],
-		["Should Rojo manage the whole place, or only the code?", "The whole place"],
+		["Should the map live in files in git, or stay in Studio?", "In files in git"],
 	];
 	const afterSetup: readonly (readonly [string, string])[] = [
 		["Would you like to use the recommended setup?", "Yes"],
