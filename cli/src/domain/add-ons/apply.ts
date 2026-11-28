@@ -137,12 +137,15 @@ const editFile = (dir: string, file: string, edit: (text: string) => string) => 
 	fs.writeFileSync(at, edit(fs.readFileSync(at, "utf8")));
 };
 
-/** Puts the add-on's section before the Rogen section, which Rogen manages at the end of AGENTS.md. */
+/**
+ * Puts the add-on's section with the other sections on the game's code, before the closing ones on
+ * releases and writing, and always before the Rogen section, which Rogen manages at the end.
+ */
 function addAgentsSection(dir: string, section: string) {
 	const file = path.join(dir, "AGENTS.md");
 	const agents = fs.readFileSync(file, "utf8");
-	const marker = agents.indexOf("<!-- rogen -->");
-	const at = marker === -1 ? agents.length : marker;
+	const anchors = [agents.search(/^## Releases and updates$/m), agents.indexOf("<!-- rogen -->")];
+	const at = anchors.find((index) => index !== -1) ?? agents.length;
 	fs.writeFileSync(file, `${agents.slice(0, at)}${section.trim()}\n\n${agents.slice(at)}`);
 }
 

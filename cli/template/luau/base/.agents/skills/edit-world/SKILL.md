@@ -16,6 +16,7 @@ The world lives in `world/` as files, apart from the code:
 `mise run build`, then `ror render build/game.rbxl --views iso,top --out build/world-render`, and open the pictures. No Studio needed.
 
 - One model: add `--focus Workspace.<Name>`.
+- Add `--json` for one line of output instead of the summary, which is long.
 - Before and after a change: render before with `--ids`; after the change, render again with `--ids --camera-from <before folder>`, so both use one camera. `ror diff <before> <after>` then names the parts that changed and writes a `.diff.png` per view.
 
 ## Change it in Studio
@@ -28,7 +29,23 @@ The world lives in `world/` as files, apart from the code:
 
 ## Change it in files
 
-Edit or add a `.model.json` under `world/<Service>/`, then run `mise run check`. If a forge session is running, `forge restart` rebuilds Studio's place from `world/`.
+Edit or add a `.model.json` under `world/<Service>/`, then run `mise run check`. A new part needs no `Rojo_Id`; syncback adds one when it needs to link it:
+
+```json
+{
+	"className": "Part",
+	"properties": {
+		"Anchored": true,
+		"CFrame": [0, 0.2, -28, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+		"Color": { "Color3uint8": [255, 89, 0] },
+		"Material": "Neon",
+		"Size": [40, 0.4, 6],
+		"Tags": ["Lava"]
+	}
+}
+```
+
+If a forge session is running, `forge restart` rebuilds Studio's place from `world/`.
 
 ## Art and large models
 

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { forgetSkills, globPattern, newSkills, readRules } from "./skill-rules.ts";
+import { forgetSkills, globPattern, newSkills, readRules, skillsRead } from "./skill-rules.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
@@ -44,7 +44,18 @@ test("names each skill once per session", () => {
 		forgetSkills(root, "abc.1/../x");
 		assert.deepEqual(newSkills(root, ["src/a.spec.ts"], "abc.1/../x"), ["write-tests"]);
 		assert.deepEqual(newSkills(root, ["src/b.spec.ts"], "s1"), ["write-tests"]);
+		assert.deepEqual(newSkills(root, [], "s4", ["write-tests"]), []);
+		assert.deepEqual(newSkills(root, ["src/a.spec.ts"], "s4"), []);
+		assert.deepEqual(newSkills(root, ["src/a.spec.ts"], "s5", ["write-tests"]), []);
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test("finds the skills a shell command reads", () => {
+	assert.deepEqual(skillsRead("cat .agents/skills/build-ui/SKILL.md .claude/skills/write-tests/SKILL.md; ls"), [
+		"build-ui",
+		"write-tests",
+	]);
+	assert.deepEqual(skillsRead("mise run check"), []);
 });

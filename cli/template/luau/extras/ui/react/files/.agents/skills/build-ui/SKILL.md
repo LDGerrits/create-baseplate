@@ -7,9 +7,9 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 React from `ReplicatedStorage.Packages.React` (react-lua), written with `React.createElement`. Each component has a story beside it, `<Component>.story.luau`, made with `CreateReactStory` from `ReplicatedStorage.DevPackages.UILabs`. A story renders the component alone, so pass in through props what comes from controllers.
 
-The game starts without a UI. To add one, write a root component in `src/app/client/App.luau` (a `ScreenGui` holding the screens) and mount it from `Start.start()` in `src/app/client/Start.luau`, after the controllers start:
+The game starts without a UI. To add one, write a root component in `src/app/client/App.luau` (a `ScreenGui` holding the screens, with `ResetOnSpawn = false` so it survives a respawn) and mount it from `Start.start()` in `src/app/client/Start.luau`, after the controllers start:
 
-App.luau reaches a feature's client components the way `Start.luau` reaches its controllers: `require(script.Parent.Parent.features.shop.ShopPanel)`.
+App.luau reaches a feature's client components the way `Start.luau` reaches its controllers: `require(script.Parent.Parent.features.shop.ShopPanel)`, and a system's as `require(script.Parent.Parent.game.coins.CoinsCounter)` (not a local named `game`, which would hide the global).
 
 ```lua
 -- At the top of Start.luau: React reads this flag once, when it first loads. In Studio, React checks

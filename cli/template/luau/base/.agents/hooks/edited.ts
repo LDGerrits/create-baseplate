@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
-import { newSkills, skillNote } from "./skill-rules.ts";
+import { newSkills, skillNote, skillsRead } from "./skill-rules.ts";
 import { generatedWrites, isShell, lockTools, movesFiles, runsTask, shellStarted, writtenSince } from "./written.ts";
 
 const LUAU = /\.luau?$/;
@@ -179,7 +179,9 @@ function output(command: string, args: string[], stream: "stdout" | "stderr" | "
  */
 function skillNotes(root: string, files: string[], payload: Payload, shell: boolean): string[] {
 	const native = !shell && process.argv[3] !== "codex" && formatArg(process.argv[2]) !== "gemini";
-	return native ? [] : newSkills(root, files, payload.session_id).map(skillNote);
+	const command = toolInput(payload).command;
+	const read = shell && typeof command === "string" ? skillsRead(command) : [];
+	return native ? [] : newSkills(root, files, payload.session_id, read).map(skillNote);
 }
 
 if (import.meta.main && process.argv[2] === "--regenerate") {

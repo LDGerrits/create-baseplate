@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { e2eSelected, parseTestArgs } from "./test-filter.ts";
+import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
 
 interface Run {
 	name: string;
@@ -36,7 +36,13 @@ const collectMounts = (node: unknown) => {
 		else mounts.push(typeof value === "string" ? value : (value as { optional: string }).optional);
 	}
 };
-const filter = parseTestArgs(process.argv.slice(2));
+let filter: TestArgs;
+try {
+	filter = parseTestArgs(process.argv.slice(2));
+} catch (error) {
+	console.error(`✗ ${(error as Error).message}`);
+	process.exit(2);
+}
 const project = filter.project ?? "game.project.json";
 collectMounts(JSON.parse(fs.readFileSync(project, "utf8")));
 const hasSpecs = mounts.some(

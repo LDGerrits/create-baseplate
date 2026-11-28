@@ -39,7 +39,7 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 Code in `src/` sits in four layers, and a module requires only down: `app`, then `features`, then `game`, then `platform`. The check reads every `require` through `sourcemap.json` and fails on anything else.
 
-- `app/`: the entry scripts: `app/server/Main.server.luau` lists every service and starts each, `app/client/Start.luau` (which `Main.client.luau` runs) does the same for controllers. Both lists start with only the services and controllers the add-ons bring, and the game has no UI root yet: `.agents/skills/build-ui/SKILL.md` shows how to add one. It may require every layer.
+- `app/`: the entry scripts: `app/server/Main.server.luau` lists every service and starts each, `app/client/Start.luau` (which `Main.client.luau` runs) does the same for controllers. Both lists start with only the services and controllers the add-ons bring. It may require every layer. The game starts with no UI root; until `app/client/App.luau` exists, `.agents/skills/build-ui/SKILL.md` shows how to add one.
 - `features/<feature>/`: what the game could ship without: a shop, quests, a season. `mise run feature <name>` creates one. It may require `game`, `platform` and other features, but the features never require each other in a cycle.
 - `game/<system>/`: the always-on systems: platform singletons (the one `ProcessReceipt`, the player's saved data), what features build on (currency, teams) and concepts several features write. It never requires a feature or `app`.
 - `platform/<module>/`: game-agnostic Roblox code that would move unchanged to another game: network middleware, sound playback, UI primitives. It requires none of the other layers.
@@ -93,6 +93,7 @@ luau-lsp and Selene catch most mistakes. These they don't explain:
 - `#` is unreliable on a table with `nil` holes: setting an array element to `nil` leaves a hole, so remove it with `table.remove`.
 - Only `nil` and `false` are falsy: `0` and `""` are true.
 - A function passed to `pcall` must return the same types on every path; `pcall` returns `ok`, then those values or the error.
+- Calling `(given or fallback)(x)` fails as a call on a union type: assign the function to a local typed as one function type, `local check: (Model) -> boolean = given or fallback`, then call that.
 
 ## Player data
 

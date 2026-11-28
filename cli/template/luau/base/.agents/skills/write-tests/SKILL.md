@@ -13,6 +13,8 @@ Every test runs in one of two engines:
 
 When the two disagree, the real engine is right. ree lets a call to a member it doesn't emulate return nothing, so `mise run test` fails any run that reaches one and names the member and where the game first used it: prove that behaviour in an engine spec instead.
 
+ree runs on simulated time: a test's `task.wait(10)` takes milliseconds, so a long wait that passes quickly did wait. Damaging or killing a Humanoid (setting `Health`, `TakeDamage`) reaches `Died` and `HealthChanged`, which ree doesn't emulate: test that in an engine spec.
+
 AGENTS.md says which kind of test fits what you test. How to write each:
 
 ## Specs

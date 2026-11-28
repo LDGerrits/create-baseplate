@@ -40,29 +40,37 @@ export function readRules(root: string): { skill: string; globs: string[] }[] {
 const recordOf = (root: string, session: string) =>
 	path.join(root, "node_modules", ".cache", "baseplate-skills", `${encodeURIComponent(session)}.json`);
 
-export function newSkills(root: string, files: string[], session: string | undefined): string[] {
+/** The skills a shell command reads, as in `cat .agents/skills/build-ui/SKILL.md`. */
+export const skillsRead = (command: string): string[] =>
+	[...command.matchAll(/(?:\.agents|\.claude)\/skills\/([\w-]+)\/SKILL\.md/g)].map(([, skill = ""]) => skill);
+
+/** The skills to name for these files, once a session; a skill the agent just read counts as named. */
+export function newSkills(root: string, files: string[], session: string | undefined, read: string[] = []): string[] {
 	if (session === undefined || session === "") return [];
-	const skills = readRules(root)
-		.filter(({ globs }) => files.some((file) => globs.some((glob) => globPattern(glob).test(file))))
-		.map(({ skill }) => skill);
+	const skills = [
+		...read,
+		...readRules(root)
+			.filter(({ globs }) => files.some((file) => globs.some((glob) => globPattern(glob).test(file))))
+			.map(({ skill }) => skill),
+	];
 	if (skills.length === 0) return [];
 	const record = recordOf(root, session);
 	let named: string[] = [];
 	try {
 		named = JSON.parse(fs.readFileSync(record, "utf8")) as string[];
 	} catch {}
-	const fresh = skills.filter((skill) => !named.includes(skill));
+	const fresh = [...new Set(skills)].filter((skill) => !named.includes(skill));
 	if (fresh.length > 0) {
 		try {
 			fs.mkdirSync(path.dirname(record), { recursive: true });
 			fs.writeFileSync(record, JSON.stringify([...named, ...fresh]));
 		} catch {}
 	}
-	return fresh;
+	return fresh.filter((skill) => !read.includes(skill));
 }
 
 export const skillNote = (skill: string) =>
-	`Before you go on, read .agents/skills/${skill}/SKILL.md: it covers the kind of file you just wrote.`;
+	`If you haven't read it in this session, read .agents/skills/${skill}/SKILL.md before you go on: it covers the kind of file you just wrote.`;
 
 export function forgetSkills(root: string, session: string | undefined) {
 	if (session !== undefined && session !== "") fs.rmSync(recordOf(root, session), { force: true });

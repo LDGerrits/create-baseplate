@@ -16,6 +16,9 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ] && ! $force; then
 	# Not on Windows, where mise's PATH is Windows-style and Git Bash couldn't read it.
 	case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) exit 0 ;; esac
 	if [ -n "${CLAUDE_ENV_FILE:-}" ] && [ -x "$local_mise" ]; then
+		# A fresh clone or worktree isn't trusted yet, and `mise env` prints nothing until it is; the
+		# hooks' `mise exec` would trust it on the first tool call anyway.
+		"$local_mise" trust --quiet . >/dev/null 2>&1 || true
 		"$local_mise" env -s bash 2>/dev/null >>"$CLAUDE_ENV_FILE" || true
 	fi
 	exit 0
