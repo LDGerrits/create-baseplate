@@ -39,6 +39,6 @@ A new question, or a choice of an existing one, also goes in its language's list
 
 The managed question's `partial` choice is the one add-on that changes the others: it is applied last, so its `replaceText` sees the game as the other add-ons left it, and an add-on whose files or notes name the world gives `byManaged` a variant. `--places multi` takes a variant of its notes (`AGENTS.partial.md`, `README-layout.partial.md`) and skips the world in `makeMultiPlace.ts` and `makeMultiPlaceLuau.ts` too.
 
-Pin packages in `addon.json` and tools in the add-on's `mise.toml`, where Renovate finds them; Renovate reads Wally pins (`@=`) from Wally's registry. A tool that must skip the two-week wait goes in both `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` and Renovate's rule.
+Pin packages in `addon.json` and tools in the add-on's `mise.toml`, where Renovate finds them; Renovate reads Wally pins (`@=`) from Wally's registry. An npm package in a template waits two weeks, as a created game's pnpm requires; one that must skip the wait goes in both `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` and Renovate's rule.
 
 Develop the add-on in a game created by the CLI (`pnpm --filter create-baseplate build`, then `BASEPLATE_TOOLING_TESTS=1 node cli/dist/index.js <folder> --language <language> --<question> <choice>`, which keeps the hooks' and scripts' own tests in the game), where its check runs, and copy the files back. Add a test to `cli/test/create.test.ts` that creates a game with it.
