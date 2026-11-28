@@ -1,5 +1,6 @@
 import { Flamework } from "@flamework/core";
 
+import "../../game/player-data/server/player-data-service";
 import "../../game/currency/server/currency-service";
 import "../../features/coin-pickup/server/coin-pickup-service";
 import "../../features/daily-reward/server/daily-reward-service";

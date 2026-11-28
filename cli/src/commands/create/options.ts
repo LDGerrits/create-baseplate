@@ -53,15 +53,22 @@ function flagsConflict(given: Language | undefined, addOns: Partial<AddOnChoices
 	return problems.length > 0 && problems.every((problem) => problem !== undefined) ? problems[0] : undefined;
 }
 
-/** What the recommended stack holds, such as "React and Reflex; no player data, entities, … yet". */
-export function stackSummary(stack: readonly AddOn[], chosen: AddOnChoices): string {
-	const picked = stack.flatMap((addOn) => addOn.choices.filter((choice) => choice.value === chosen[addOn.name]));
-	const left = stack.filter((addOn) => chosen[addOn.name] === NONE).map((addOn) => addOn.topic);
-	const list = (items: string[]) =>
-		items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;
-	const has = picked.map((choice) => choice.label);
-	const hasText = has.length < 2 ? has.join("") : `${has.slice(0, -1).join(", ")} and ${has.at(-1)}`;
-	return [hasText, left.length > 0 ? `no ${list(left)} yet` : ""].filter((part) => part !== "").join("; ");
+/**
+ * The recommended setup, one line per question with what else it offers, then what every game of
+ * the language has anyway, for the note shown before the person takes it or customizes it.
+ */
+export function stackNote(language: Language, stack: readonly AddOn[], chosen: AddOnChoices): string {
+	const width = Math.max(...stack.map((addOn) => addOn.topic.length));
+	const labelOf = (addOn: AddOn, value: string) =>
+		addOn.choices.find((choice) => choice.value === value)?.label ?? "none";
+	const lines = stack.map((addOn) => {
+		const others = addOn.choices.filter((choice) => choice.value !== chosen[addOn.name]).map((c) => c.label);
+		const topic = addOn.topic[0]?.toUpperCase() + addOn.topic.slice(1);
+		const also = others.length > 0 ? `   (or ${others.join(", ")})` : "";
+		return `${topic.padEnd(width)}   ${labelOf(addOn, chosen[addOn.name] ?? NONE)}${also}`;
+	});
+	const included = languages.find((option) => option.value === language)?.included;
+	return [...lines, "", `Every game has ${included}.`].join("\n");
 }
 
 function answerProblem(input: string, name: string | undefined): string | undefined {
@@ -136,7 +143,7 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 
 	let language = flags.language ?? DEFAULT_LANGUAGE;
 	let input = given ?? DEFAULT_APP_NAME;
-	let { git, install } = flags;
+	const { git, install } = flags;
 	const settle = (language: Language) => {
 		const settled = settleChoices(language, givenAddOns);
 		return "problem" in settled ? refuse(settled.problem) : settled.choices;
@@ -173,61 +180,62 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 				initialValue: DEFAULT_LANGUAGE as Language,
 				options: languages
 					.filter((option) => flagProblem(option.value, givenAddOns) === undefined)
-					.map((option) => ({ ...option })),
+					.map(({ value, label, hint }) => ({ value, label, hint })),
 			});
 			cancelled(answer);
 			language = answer as Language;
 		}
 		const picked = settle(language);
 		const choose = async (addOn: AddOn) => {
+			const recommended = defaultFor(language, addOn, picked);
+			const option = (value: string, label: string, hint: string) => ({
+				value,
+				label,
+				hint: value === recommended ? `recommended · ${hint}` : hint,
+			});
 			const answer = await p.select({
 				message: addOn.question,
-				initialValue: defaultFor(language, addOn, picked),
+				initialValue: recommended,
 				options: [
-					...addOn.choices.filter(
-						(choice) => findConflict(language, { ...picked, [addOn.name]: choice.value }) === undefined,
-					),
-					...(addOn.allowNone ? [{ value: NONE, label: "None", hint: "add one later yourself" }] : []),
+					...addOn.choices
+						.filter((choice) => findConflict(language, { ...picked, [addOn.name]: choice.value }) === undefined)
+						.map((choice) => option(choice.value, choice.label, choice.hint)),
+					...(addOn.allowNone ? [option(NONE, "None", "add one when the game needs it")] : []),
 				],
 			});
 			cancelled(answer);
 			picked[addOn.name] = answer as string;
 		};
 		const unanswered = addOnsByLanguage[language].filter((addOn) => givenAddOns[addOn.name] === undefined);
-		for (const addOn of unanswered.filter((addOn) => addOn.shape === true)) await choose(addOn);
-		const stack = unanswered.filter((addOn) => addOn.shape !== true);
+		const inGroup = (group: AddOn["group"]) => unanswered.filter((addOn) => addOn.group === group);
+		for (const addOn of inGroup("shape")) await choose(addOn);
+		const libraries = inGroup("libraries");
+		const tools = inGroup("tools");
+		const stack = [...libraries, ...tools];
 		if (stack.length > 0) {
 			for (const addOn of stack) picked[addOn.name] = defaultFor(language, addOn, picked);
+			p.note(stackNote(language, stack, picked), "The recommended setup");
+			const topics = (addOns: readonly AddOn[]) => addOns.map((addOn) => addOn.topic).join(", ");
 			const answer = await p.select({
-				message: "Which libraries and tools?",
+				message: "Use the recommended setup?",
 				options: [
-					{ value: "recommended", label: "The recommended ones", hint: stackSummary(stack, picked) },
-					{ value: "choose", label: "Choose each one" },
+					{ value: "recommended", label: "Yes" },
+					...(libraries.length > 0
+						? [{ value: "libraries", label: "Customize the libraries", hint: topics(libraries) }]
+						: []),
+					...(tools.length > 0
+						? [{ value: "everything", label: "Customize the libraries and tools", hint: topics(stack) }]
+						: []),
 				],
 			});
 			cancelled(answer);
-			if (answer === "choose") for (const addOn of stack) await choose(addOn);
+			const asked = answer === "libraries" ? libraries : answer === "everything" ? stack : [];
+			// Only earlier answers may rule a choice out: a later question's default, such as Reflex, mustn't hide Vide.
+			for (const addOn of asked) delete picked[addOn.name];
+			for (const addOn of asked) await choose(addOn);
 		}
-		const answers = await p.group(
-			{
-				git: () =>
-					flags.git ? p.confirm({ message: "Make it a git repo?", initialValue: true }) : Promise.resolve(false),
-				install: () =>
-					flags.install
-						? p.confirm({ message: "Install the tools and packages now (with mise)?", initialValue: true })
-						: Promise.resolve(false),
-			},
-			{
-				onCancel: () => {
-					p.cancel("Cancelled.");
-					process.exit(1);
-				},
-			},
-		);
 		chosen = picked;
 		input = dir as string;
-		git = answers.git;
-		install = answers.install;
 	} else {
 		const problem = nameProblem(flags.name ?? parseNameAndPath(input).name);
 		if (problem !== undefined) refuse(problem);

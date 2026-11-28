@@ -118,7 +118,7 @@ export function generatorFor(language: Language) {
 		return games;
 	}
 
-	const none = defaults();
+	const recommended = defaults();
 
 	const alone = questions.flatMap((question) =>
 		question.values.slice(1).map((value) => withDefaults({ [question.name]: value })),
@@ -137,16 +137,16 @@ export function generatorFor(language: Language) {
 
 	const unique = (games: Answers[]) => [...new Map(games.map((game) => [flagsOf(game), game])).values()];
 
-	const pull = unique(cover(unique([none, ...everything]), allPairs(), pairsOf));
+	const pull = unique(cover(unique([recommended, ...everything]), allPairs(), pairsOf));
 
 	const matrices = {
 		pull,
-		full: unique(cover(unique([none, ...alone, ...everything]), allPairs(), pairsOf)),
-		windows: unique([none, everything.at(-1) ?? none]),
-		macos: [none],
+		full: unique(cover(unique([recommended, ...alone, ...everything]), allPairs(), pairsOf)),
+		windows: unique([recommended, everything.at(-1) ?? recommended]),
+		macos: [recommended],
 		engine: unique(
 			cover(
-				[none],
+				[recommended],
 				questions.flatMap((question) => question.values.map((value) => `${question.name}=${value}`)),
 				singlesOf,
 			),

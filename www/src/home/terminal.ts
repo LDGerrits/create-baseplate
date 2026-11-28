@@ -14,8 +14,8 @@ const LANGUAGES: readonly Option[] = [
 	{ label: "TypeScript", hint: "roblox-ts, with Flamework" },
 ];
 const STACK = {
-	luau: "Vide and Charm; no player data, entities, asset uploads or release builds yet",
-	ts: "React and Reflex; no player data, entities, asset uploads or release builds yet",
+	luau: "Vide, Charm, ProfileStore and Asphalt",
+	ts: "React, Reflex, Lapis and Asphalt",
 };
 const INSTALL_STEPS: readonly (readonly [string, number])[] = [
 	["Trusting the project's mise.toml", 700],
@@ -144,12 +144,14 @@ async function play() {
 		);
 		await select(
 			id,
-			"Which libraries and tools?",
-			[{ label: "The recommended ones", hint: STACK[lang] }, { label: "Choose each one" }],
+			"Use the recommended setup?",
+			[
+				{ label: "Yes", hint: STACK[lang] },
+				{ label: "Customize the libraries" },
+				{ label: "Customize the libraries and tools" },
+			],
 			[1, 0],
 		);
-		await confirm(id, "Make it a git repo?");
-		await confirm(id, "Install the tools and packages now (with mise)?");
 
 		await sleep(200, id);
 		let text = "Installing the tools and packages with mise";
@@ -198,9 +200,7 @@ function finalState() {
 		["Which language?", lang === "luau" ? "Luau" : "TypeScript"],
 		["One place, or several?", "One place"],
 		["Should Rojo manage the whole place, or only the code?", "The whole place"],
-		["Which libraries and tools?", "The recommended ones"],
-		["Make it a git repo?", "Yes"],
-		["Install the tools and packages now (with mise)?", "Yes"],
+		["Use the recommended setup?", "Yes"],
 	];
 	for (const [question, answer] of answers) {
 		row("q gap", "◇", escapeHtml(question));

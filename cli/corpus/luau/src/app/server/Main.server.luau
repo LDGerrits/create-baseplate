@@ -1,6 +1,7 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local services: { { start: () -> () } } = {
+	require(ServerScriptService.game.playerdata.PlayerDataService),
 	require(ServerScriptService.game.currency.CurrencyService),
 	require(ServerScriptService.features.coinpickup.CoinPickupService),
 	require(ServerScriptService.features.dailyreward.DailyRewardService),

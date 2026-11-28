@@ -3,7 +3,7 @@ title: Add-ons
 description: The UI library, the place layout, and the libraries and tools the CLI can add for state, player data, entities, assets and release builds; what each wires in, and how to take it out.
 ---
 
-The base game brings Flamework and React with a few small helpers they work well with, and asks about libraries for state, data and entities. The CLI first asks how many places and how much of the place Rojo manages. Then it offers the recommended libraries and tools in one answer, or asks about each, offering the most used libraries or none. The recommended stack is each question's default: none, except for the UI (Vide in Luau, React in TypeScript) and state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React):
+The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and entities. The CLI first asks how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer, or customize: the libraries, or the libraries and tools. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). Entities are left to games that need them. Darklua is never asked; `--release darklua` adds it:
 
 | Question | Flag | Choices |
 | --- | --- | --- |
@@ -12,9 +12,9 @@ The base game brings Flamework and React with a few small helpers they work well
 | Places | `--places` | `single` (default), `multi` |
 | Managed | `--managed` | `full` (default), `partial` |
 | Client state | `--state` | `charm` ([Charm](https://github.com/littensy/charm); Luau's default), `reflex` ([Reflex](https://github.com/littensy/reflex); TypeScript only, its default), `none` |
-| Player data | `--data` | `profilestore` ([ProfileStore](https://github.com/MadStudioRoblox/ProfileStore)), `lapis` ([Lapis](https://github.com/nezuo/lapis)), `none` |
+| Player data | `--data` | `profilestore` ([ProfileStore](https://github.com/MadStudioRoblox/ProfileStore); Luau's default), `lapis` ([Lapis](https://github.com/nezuo/lapis); TypeScript's default), `none` |
 | Entities | `--entities` | `components` ([Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components); TypeScript only), `jecs` ([Jecs](https://github.com/Ukendio/jecs)), `none` |
-| Assets | `--assets` | `asphalt` ([Asphalt](https://github.com/jackTabsCode/asphalt)), `none` |
+| Assets | `--assets` | `asphalt` ([Asphalt](https://github.com/jackTabsCode/asphalt); the default with `--managed full`), `none` (the default with `--managed partial`) |
 | Release builds | `--release` | `darklua` ([Darklua](https://darklua.com)), `none` |
 
 ```sh
