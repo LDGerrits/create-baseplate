@@ -36,11 +36,11 @@ Edit or add a `.model.json` under `world/<Service>/`, then run `mise run check`.
 	"className": "Part",
 	"properties": {
 		"Anchored": true,
-		"CFrame": [0, 0.2, -28, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-		"Color": { "Color3uint8": [255, 89, 0] },
-		"Material": "Neon",
-		"Size": [40, 0.4, 6],
-		"Tags": ["Lava"]
+		"CFrame": [12, 3, 20, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+		"Color": { "Color3uint8": [163, 162, 165] },
+		"Material": "Concrete",
+		"Size": [16, 6, 1],
+		"Tags": ["Climbable"]
 	}
 }
 ```
