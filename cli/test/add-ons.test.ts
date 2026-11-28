@@ -50,6 +50,8 @@ test("applies the chosen add-ons", () => {
 		"lapis",
 		"--entities",
 		"jecs",
+		"--assets",
+		"none",
 	);
 	assert.equal(run.status, 0, run.stderr);
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
@@ -86,7 +88,7 @@ test("applies the chosen add-ons", () => {
 	assert.match(agents, /## Entities/);
 });
 
-test("takes Reflex and no other add-ons by default", () => {
+test("takes Reflex, Lapis and Asphalt by default, and Asphalt only when Rojo manages the whole place", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
@@ -94,14 +96,17 @@ test("takes Reflex and no other add-ons by default", () => {
 		places: "single",
 		managed: "full",
 		state: "reflex",
-		data: "none",
+		data: "lapis",
 		entities: "none",
-		assets: "none",
+		assets: "asphalt",
 		release: "none",
 	});
 	const mise = fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8");
-	assert.doesNotMatch(mise, /asphalt|darklua/);
-	assert.ok(!fs.existsSync(path.join(cwd, "my-game/src/game/player-data")));
+	assert.match(mise, /asphalt/);
+	assert.doesNotMatch(mise, /darklua/);
+	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/game/player-data")));
+	const partial = create(cwd, "partial", "--no-git", "--language", "typescript", "--managed", "partial");
+	assert.equal(JSON.parse(partial.stdout).addOns.assets, "none");
 });
 
 test("creates a Luau game from the Luau template", () => {
@@ -115,9 +120,9 @@ test("creates a Luau game from the Luau template", () => {
 		places: "single",
 		managed: "full",
 		state: "charm",
-		data: "none",
+		data: "profilestore",
 		entities: "none",
-		assets: "none",
+		assets: "asphalt",
 		release: "none",
 	});
 
@@ -132,7 +137,10 @@ test("creates a Luau game from the Luau template", () => {
 	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
 	assert.match(read("src/app/client/Game.storybook.luau"), /name = "coin-rush"/);
 	assert.match(read("AGENTS.md"), /^# coin-rush\n\nA Roblox game in Luau/);
-	assert.equal(read("src/app/server/Main.server.luau").match(/= \{\}$/m)?.length, 1, "no services start yet");
+	assert.match(
+		read("src/app/server/Main.server.luau"),
+		/^local services: .* = \{\n\trequire\(.*PlayerDataService\),\n\}$/m,
+	);
 	assert.match(read("src/app/client/Start.luau"), /^local controllers: .* = \{\}$/m);
 	for (const example of ["src/features", "src/app/client/App.luau", "tests/e2e/clicker.luau"]) {
 		assert.ok(!fs.existsSync(path.join(dir, example)), `${example} isn't in the starting game`);
@@ -235,7 +243,19 @@ test("adds the Luau tools: Asphalt's Luau module and Darklua's release", async (
 
 test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--places", "multi", "--assets", "asphalt");
+	const run = create(
+		cwd,
+		"my-game",
+		"--no-git",
+		"--language",
+		"luau",
+		"--places",
+		"multi",
+		"--assets",
+		"asphalt",
+		"--data",
+		"none",
+	);
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const exists = (file: string) => fs.existsSync(path.join(dir, file));

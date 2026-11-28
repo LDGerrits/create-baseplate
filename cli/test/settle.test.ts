@@ -9,9 +9,9 @@ test("settleChoices fills each question's default", () => {
 			places: "single",
 			managed: "full",
 			state: "charm",
-			data: "none",
+			data: "profilestore",
 			entities: "none",
-			assets: "none",
+			assets: "asphalt",
 			release: "none",
 		},
 	});

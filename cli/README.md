@@ -22,10 +22,10 @@ With npm, put the flags after `--`, as in `npm create baseplate@latest my-game -
 | `--places <layout>`    | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/`.     |
 | `--managed <mode>`     | `full` (default): Rojo manages the whole place, code and world, built and published from git; or `partial`: only the code, and Studio keeps the place and its world. |
 | `--state <library>`    | Client state: `reflex` (TypeScript only; its default), `charm` (Luau's default, and with Vide) or `none`. |
-| `--data <library>`     | Player data: `profilestore`, `lapis` or `none` (default).                                    |
+| `--data <library>`     | Player data: `profilestore` (Luau's default), `lapis` (TypeScript's default) or `none`. |
 | `--entities <library>` | Entities: `components` (TypeScript only), `jecs` or `none` (default).                        |
-| `--assets <tool>`      | Assets: `asphalt`, to upload images and sounds and type their IDs, or `none` (default).      |
-| `--release <tool>`     | Release builds: `darklua`, to minify and optimize the code you publish (not with `--managed partial`), or `none` (default). |
+| `--assets <tool>`      | Assets: `asphalt`, to upload images and sounds and type their IDs (the default when Rojo manages the whole place), or `none` (the default with `--managed partial`). |
+| `--release <tool>`     | Release builds: `darklua`, to minify and optimize the code you publish (not with `--managed partial`), or `none` (default). Never asked: only this flag adds it. |
 | `-V, --version`        | Print the CLI's version.                                                                     |
 
 Without a terminal (an agent, CI) it asks nothing and takes the defaults. Installing needs [mise](https://mise.jdx.dev/getting-started.html).

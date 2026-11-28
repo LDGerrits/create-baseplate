@@ -8,7 +8,19 @@ import { CLI, create, GIT_IDENTITY, tempDir } from "./helpers.ts";
 
 test("creates a named project an agent can read", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "games/coin-rush", "--no-git", "--language", "typescript", "--state", "none");
+	const run = create(
+		cwd,
+		"games/coin-rush",
+		"--no-git",
+		"--language",
+		"typescript",
+		"--state",
+		"none",
+		"--data",
+		"none",
+		"--assets",
+		"none",
+	);
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as { ok: boolean; name: string; dir: string; nextSteps: string[] };
 	assert.equal(result.ok, true);
@@ -70,7 +82,7 @@ test("records which CLI and add-ons made the game", () => {
 
 test("makes a git repo", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--state", "none");
+	const run = create(cwd, "my-game", "--state", "none", "--data", "none", "--assets", "none");
 	assert.equal(run.status, 0, run.stderr);
 	const log = spawnSync("git", ["log", "--oneline"], { cwd: path.join(cwd, "my-game"), encoding: "utf8" });
 	assert.match(log.stdout, /Initial commit from create-baseplate/);
@@ -105,8 +117,12 @@ test("locks the tools an add-on brings before installing them", () => {
 		return JSON.parse(run.stdout).nextSteps as string[];
 	};
 	const withTool = steps("with-darklua", "--release", "darklua");
+	assert.deepEqual(steps("asphalt-by-default").slice(1, 3), ["mise lock", "mise install"]);
 	assert.deepEqual(withTool.slice(1, 3), ["mise lock", "mise install"]);
-	assert.ok(!steps("plain").includes("mise lock"), "the template's mise.lock already covers its own tools");
+	assert.ok(
+		!steps("plain", "--data", "none", "--assets", "none").includes("mise lock"),
+		"the template's mise.lock already covers its own tools",
+	);
 });
 
 test("leaves the first commit until mise.lock records the tools an add-on brings", () => {
@@ -182,7 +198,7 @@ test("creates into a freshly cloned repo, and commits there", () => {
 	git("add", "--all");
 	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "--message", "Initial commit");
 
-	const run = create(cwd, "coin-rush", "--state", "none");
+	const run = create(cwd, "coin-rush", "--state", "none", "--data", "none", "--assets", "none");
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as {
 		ok: boolean;
@@ -220,11 +236,15 @@ test("exits non-zero when the first commit fails, leaving the game uncommitted",
 		GIT_CONFIG_VALUE_0: hooks,
 	};
 
-	const json = spawnSync("node", [CLI, "coin-rush", "--json", "--no-install", "--state", "none"], {
-		cwd,
-		encoding: "utf8",
-		env,
-	});
+	const json = spawnSync(
+		"node",
+		[CLI, "coin-rush", "--json", "--no-install", "--state", "none", "--data", "none", "--assets", "none"],
+		{
+			cwd,
+			encoding: "utf8",
+			env,
+		},
+	);
 	assert.equal(json.status, 1);
 	const result = JSON.parse(json.stdout) as {
 		ok: boolean;
@@ -243,11 +263,15 @@ test("exits non-zero when the first commit fails, leaving the game uncommitted",
 	assert.ok(fs.existsSync(path.join(result.dir, "AGENTS.md")), "the game stays");
 	assert.notEqual(spawnSync("git", ["log"], { cwd: result.dir }).status, 0, "no commit");
 
-	const text = spawnSync("node", [CLI, "second", "--yes", "--no-install", "--state", "none"], {
-		cwd,
-		encoding: "utf8",
-		env,
-	});
+	const text = spawnSync(
+		"node",
+		[CLI, "second", "--yes", "--no-install", "--state", "none", "--data", "none", "--assets", "none"],
+		{
+			cwd,
+			encoding: "utf8",
+			env,
+		},
+	);
 	assert.equal(text.status, 1);
 	assert.match(
 		stripVTControlCharacters(text.stderr + text.stdout),

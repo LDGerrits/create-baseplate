@@ -13,9 +13,14 @@ export interface AddOn {
 	 * with Vide, the first choice that can is taken instead (see defaultFor).
 	 */
 	readonly defaultValue: string;
+	/** Where `managed` is answered, the default for that answer instead, as Asphalt's is for "partial". */
+	readonly defaultByManaged?: Partial<Record<Managed, string>>;
 	readonly allowNone: boolean;
-	/** A question about the project's shape (places, what Rojo manages), asked before the stack. */
-	readonly shape?: boolean;
+	/**
+	 * When the prompt asks it: "shape" (places, what Rojo manages) before the stack, "libraries" and
+	 * "tools" only when the person customizes those, "flags" never (a flag still answers it).
+	 */
+	readonly group: "shape" | "libraries" | "tools" | "flags";
 	/** What the question picks, for the summary of the recommended stack, such as "player data". */
 	readonly topic: string;
 }
@@ -32,7 +37,7 @@ const places: AddOn = {
 	],
 	defaultValue: "single",
 	allowNone: false,
-	shape: true,
+	group: "shape",
 	topic: "places",
 };
 
@@ -46,7 +51,7 @@ const managed: AddOn = {
 	],
 	defaultValue: "full",
 	allowNone: false,
-	shape: true,
+	group: "shape",
 	topic: "management",
 };
 
@@ -55,9 +60,11 @@ const assets: AddOn = {
 	topic: "asset uploads",
 	valueName: "tool",
 	question: "Which tool to upload images and sounds?",
-	choices: [{ value: "asphalt", label: "Asphalt", hint: "uploads assets/ to Roblox and types their IDs" }],
-	defaultValue: NONE,
+	choices: [{ value: "asphalt", label: "Asphalt", hint: "uploads assets/ from git to Roblox and types their IDs" }],
+	defaultValue: "asphalt",
+	defaultByManaged: { partial: NONE },
 	allowNone: true,
+	group: "tools",
 };
 
 const release: AddOn = {
@@ -68,6 +75,7 @@ const release: AddOn = {
 	choices: [{ value: "darklua", label: "Darklua", hint: "minifies and optimizes the code you publish" }],
 	defaultValue: NONE,
 	allowNone: true,
+	group: "flags",
 };
 
 /** Each language's questions, in the order they're asked and applied: the UI first. */
@@ -79,11 +87,12 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			valueName: "library",
 			question: "Which UI library?",
 			choices: [
-				{ value: "react", label: "React", hint: "the most used" },
-				{ value: "vide", label: "Vide", hint: "fine-grained reactivity, no re-renders" },
+				{ value: "react", label: "React", hint: "components and hooks, with the most examples to learn from" },
+				{ value: "vide", label: "Vide", hint: "fine-grained reactivity: no re-renders, less code" },
 			],
 			defaultValue: "react",
 			allowNone: false,
+			group: "libraries",
 		},
 		places,
 		managed,
@@ -93,11 +102,12 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			valueName: "library",
 			question: "Which library for client state?",
 			choices: [
-				{ value: "reflex", label: "Reflex", hint: "a Redux-like store" },
-				{ value: "charm", label: "Charm", hint: "signals, the most used" },
+				{ value: "reflex", label: "Reflex", hint: "one Redux-like store: every change is an action you can trace" },
+				{ value: "charm", label: "Charm", hint: "signals: small, and works with React and Vide" },
 			],
 			defaultValue: "reflex",
 			allowNone: true,
+			group: "libraries",
 		},
 		{
 			name: "data",
@@ -105,11 +115,12 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			valueName: "library",
 			question: "Which library to save player data?",
 			choices: [
+				{ value: "lapis", label: "Lapis", hint: "typed, validated documents with migrations" },
 				{ value: "profilestore", label: "ProfileStore", hint: "the most used, with session locking" },
-				{ value: "lapis", label: "Lapis", hint: "validated documents" },
 			],
-			defaultValue: NONE,
+			defaultValue: "lapis",
 			allowNone: true,
+			group: "libraries",
 		},
 		{
 			name: "entities",
@@ -118,10 +129,11 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			question: "Which library for entities and components?",
 			choices: [
 				{ value: "components", label: "Flamework Components", hint: "classes on tagged instances" },
-				{ value: "jecs", label: "Jecs", hint: "an entity component system" },
+				{ value: "jecs", label: "Jecs", hint: "an entity component system, for many entities at once" },
 			],
 			defaultValue: NONE,
 			allowNone: true,
+			group: "libraries",
 		},
 		assets,
 		release,
@@ -133,11 +145,12 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			valueName: "library",
 			question: "Which UI library?",
 			choices: [
-				{ value: "vide", label: "Vide", hint: "fine-grained reactivity, no re-renders" },
-				{ value: "react", label: "React", hint: "react-lua, the most used" },
+				{ value: "vide", label: "Vide", hint: "fine-grained reactivity: no re-renders, less code" },
+				{ value: "react", label: "React", hint: "react-lua: components and hooks, with the most examples" },
 			],
 			defaultValue: "vide",
 			allowNone: false,
+			group: "libraries",
 		},
 		places,
 		managed,
@@ -146,9 +159,10 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			topic: "state",
 			valueName: "library",
 			question: "Which library for client state?",
-			choices: [{ value: "charm", label: "Charm", hint: "signals, the most used" }],
+			choices: [{ value: "charm", label: "Charm", hint: "signals: small, and works with Vide and React" }],
 			defaultValue: "charm",
 			allowNone: true,
+			group: "libraries",
 		},
 		{
 			name: "data",
@@ -157,19 +171,21 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			question: "Which library to save player data?",
 			choices: [
 				{ value: "profilestore", label: "ProfileStore", hint: "the most used, with session locking" },
-				{ value: "lapis", label: "Lapis", hint: "validated documents" },
+				{ value: "lapis", label: "Lapis", hint: "validated documents with migrations" },
 			],
-			defaultValue: NONE,
+			defaultValue: "profilestore",
 			allowNone: true,
+			group: "libraries",
 		},
 		{
 			name: "entities",
 			topic: "entities",
 			valueName: "library",
 			question: "Which library for entities and components?",
-			choices: [{ value: "jecs", label: "Jecs", hint: "an entity component system" }],
+			choices: [{ value: "jecs", label: "Jecs", hint: "an entity component system, for many entities at once" }],
 			defaultValue: NONE,
 			allowNone: true,
+			group: "libraries",
 		},
 		assets,
 		release,
@@ -197,7 +213,8 @@ export const valuesOf = (addOn: AddOn) => [
 /** Whether Rojo manages the whole place, world included, or only the code (the managed question). */
 export type Managed = "full" | "partial";
 
-export const managedOf = (chosen: AddOnChoices): Managed => (chosen.managed === "partial" ? "partial" : "full");
+export const managedOf = (chosen: Partial<AddOnChoices>): Managed =>
+	chosen.managed === "partial" ? "partial" : "full";
 
 export const isMultiPlace = (chosen: AddOnChoices) => chosen.places === "multi";
 
@@ -212,13 +229,15 @@ export const flagValuesOf = (name: string) => [
 ];
 
 /**
- * The choice `addOn` takes when none is given, with `chosen` the other answers: its default, or,
- * where that can't go with them (Reflex with Vide), its first choice that can, else none.
+ * The choice `addOn` takes when none is given, with `chosen` the other answers: its default (for
+ * the managed answer, where it has one), or, where that can't go with them (Reflex with Vide), its
+ * first choice that can, else none.
  */
 export function defaultFor(language: Language, addOn: AddOn, chosen: Partial<AddOnChoices>): string {
 	const fits = (value: string) =>
 		findConflict(language, { ...chosen, [addOn.name]: value } as AddOnChoices) === undefined;
-	if (fits(addOn.defaultValue)) return addOn.defaultValue;
+	const preferred = addOn.defaultByManaged?.[managedOf(chosen)] ?? addOn.defaultValue;
+	if (fits(preferred)) return preferred;
 	return addOn.choices.map((choice) => choice.value).find(fits) ?? (addOn.allowNone ? NONE : addOn.defaultValue);
 }
 

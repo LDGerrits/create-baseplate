@@ -74,7 +74,9 @@ test("refuses a folder with files at the prompt, before the other questions", { 
 	assert.doesNotMatch(shown, /Which language/);
 });
 
-test("asks the project's shape, then offers the recommended stack in one answer", { skip: !hasScript }, async () => {
+test("asks the project's shape, then shows the recommended setup to take in one answer", {
+	skip: !hasScript,
+}, async () => {
 	const cwd = tempDir();
 	const { shown, status } = await atTerminal(
 		cwd,
@@ -84,21 +86,50 @@ test("asks the project's shape, then offers the recommended stack in one answer"
 			{ waitFor: /Which language/, send: "\r" },
 			{ waitFor: /One place, or several/, send: "\r" },
 			{ waitFor: /Should Rojo manage the whole place/, send: "\r" },
-			{ waitFor: /Which libraries and tools/, send: "\r" },
+			{ waitFor: /Use the recommended setup/, send: "\r" },
 		],
 		{ cols: 160 },
 	);
 	assert.equal(status, 0, shown);
-	assert.ok(shown.indexOf("One place, or several") < shown.indexOf("Which libraries and tools"), "shape first");
-	assert.match(
-		shown,
-		/The recommended ones \(Vide and Charm; no player data, entities, asset uploads or release builds yet\)/,
-	);
-	assert.doesNotMatch(shown, /Which library for client state/, "the recommended stack skips the stack's questions");
+	assert.ok(shown.indexOf("One place, or several") < shown.indexOf("The recommended setup"), "shape first");
+	assert.match(shown, /UI {14}Vide {3}\(or React\)/);
+	assert.match(shown, /Player data {5}ProfileStore {3}\(or Lapis\)/);
+	assert.match(shown, /Asset uploads {3}Asphalt/);
+	assert.match(shown, /Every game has Remo for remotes/);
+	assert.doesNotMatch(shown, /Which library for client state/, "the recommended setup skips the stack's questions");
+	assert.doesNotMatch(shown, /Make it a git repo|Install the tools/, "flags answer those");
+	assert.doesNotMatch(shown, /Darklua/, "release builds are a flag only");
 	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
 	assert.equal(pkg.baseplate.language, "luau");
-	assert.equal(pkg.baseplate.addOns.state, "charm");
+	assert.deepEqual(
+		[pkg.baseplate.addOns.state, pkg.baseplate.addOns.data, pkg.baseplate.addOns.assets],
+		["charm", "profilestore", "asphalt"],
+	);
 	assert.equal(pkg.baseplate.addOns.places, "single");
+});
+
+test("customizing offers every UI library, whatever the later questions recommend", { skip: !hasScript }, async () => {
+	const cwd = tempDir();
+	const { shown, status } = await atTerminal(
+		cwd,
+		"coin-rush --language typescript --places single --managed partial --no-install --no-git",
+		[
+			{ waitFor: /Use the recommended setup/, send: "\u001b[B\r" },
+			{ waitFor: /Which UI library/, send: "\u001b[B\r" },
+			{ waitFor: /Which library for client state/, send: "\r" },
+			{ waitFor: /Which library to save player data/, send: "\r" },
+			{ waitFor: /Which library for entities/, send: "\r" },
+		],
+		{ cols: 160 },
+	);
+	assert.equal(status, 0, shown);
+	assert.match(shown, /Asset uploads {3}none {3}\(or Asphalt\)/, "a partially managed game uploads from Studio");
+	assert.doesNotMatch(shown, /Which tool to upload/, "customizing the libraries leaves the tools as recommended");
+	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
+	assert.deepEqual(
+		[pkg.baseplate.addOns.ui, pkg.baseplate.addOns.state, pkg.baseplate.addOns.data, pkg.baseplate.addOns.assets],
+		["vide", "charm", "lapis", "none"],
+	);
 });
 
 test("refuses flags that can't go together at the prompt, before asking a question with no choice", {
