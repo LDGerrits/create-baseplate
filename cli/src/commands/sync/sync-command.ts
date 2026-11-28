@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isLanguage } from "../../domain/add-ons/language.ts";
-import { addOnsByLanguage, NONE, settleChoices } from "../../domain/add-ons/questions.ts";
+import { addOnsByLanguage, managedOf, NONE, settleChoices } from "../../domain/add-ons/questions.ts";
 import {
 	type AgentFiles,
 	applyPlan,
@@ -54,7 +54,8 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 	const recorded = Object.fromEntries(
 		Object.entries(origin.addOns).filter(([name, value]) => asked.has(name) || value !== NONE),
 	);
-	const settled = settleChoices(language, recorded);
+	// A game made before the managed question had its world in files, which is not the default now.
+	const settled = settleChoices(language, { ...recorded, managed: managedOf(recorded) });
 	if ("problem" in settled) {
 		console.log(
 			`✗ This create-baseplate can't sync the game's add-ons: ${settled.problem} Use the version the game pins.`,

@@ -3,18 +3,18 @@ title: Add-ons
 description: The UI library, the place layout, and the libraries and tools the CLI can add for state, player data, components and assets; what each wires in, and how to take it out.
 ---
 
-The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and components. The CLI first asks how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), components (Observers in Luau, Flamework Components in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). State, player data, components and assets also take `none`, offered when you choose each part:
+The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and components. The CLI first asks how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), components (Observers in Luau, Flamework Components in TypeScript), and Asphalt only when Rojo manages the whole place (`--managed full`; by default you upload in Studio). State, player data, components and assets also take `none`, offered when you choose each part:
 
 | Question | Flag | Choices |
 | --- | --- | --- |
 | Language | `--language` | `luau` (default), `typescript` (roblox-ts) |
 | UI | `--ui` | `react` ([React](https://react.dev) for Roblox; TypeScript's default), `vide` ([Vide](https://github.com/centau/vide); Luau's default) |
 | Places | `--places` | `single` (default), `multi` |
-| Managed | `--managed` | `full` (default), `partial` |
+| Managed | `--managed` | `partial` (default), `full` |
 | Client state | `--state` | `charm` ([Charm](https://github.com/littensy/charm); Luau's default), `reflex` ([Reflex](https://github.com/littensy/reflex); TypeScript's default; React only), `none` |
 | Player data | `--data` | `profilestore` ([ProfileStore](https://github.com/MadStudioRoblox/ProfileStore); Luau's default), `lapis` ([Lapis](https://github.com/nezuo/lapis); TypeScript's default), `none` |
 | Components | `--components` | `flamework` ([Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components); TypeScript only, its default), `observers` ([Observers](https://sleitnick.github.io/RbxObservers/); Luau only, its default), `jecs` ([Jecs](https://github.com/Ukendio/jecs)), `none` |
-| Assets | `--assets` | `asphalt` ([Asphalt](https://github.com/jackTabsCode/asphalt); the default with `--managed full`), `none` (the default with `--managed partial`) |
+| Assets | `--assets` | `none` (the default), `asphalt` ([Asphalt](https://github.com/jackTabsCode/asphalt); the default with `--managed full`) |
 
 ```sh
 pnpm create baseplate my-game --language typescript --state charm --data profilestore --components jecs
@@ -30,9 +30,9 @@ Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md
 
 `--places multi` lays the game out as [Rogen](https://github.com/LDGerrits/rogen) does for roblox-ts: shared code in `projects/common/src`, and a lobby and a game in `projects/`, each with its own entry scripts, world, end-to-end tests, Rogen config and `tsconfig.<place>.json`. `mise run check` builds and tests every place; Studio commands name one: `mise run dev lobby`. The other add-ons follow it, so Asphalt writes its code into the shared code. There's no switch back; to move to one place, create a game without the flag and move the features into it.
 
-## Managed: partial
+## Managed: full
 
-By default Rojo manages the whole place, as Roblox's [fully managed](https://create.roblox.com/docs/projects/rojo/fully-managed) workflow has it: the map and lighting are files in `world/`, Studio's edits sync back into them, the game builds from git and `mise run publish` uploads the tested build. `--managed partial` is Roblox's [partially managed](https://create.roblox.com/docs/projects/rojo/partially-managed) workflow: Studio owns the place and its world, and files hold only the code. The game has no `world/`, no `mise run sync`, no `edit-world` skill and no world types, and nothing publishes from the command line or CI: `mise run dev` serves the code, you connect the Rojo plugin in Studio to it, and you publish from Studio. Instances in the workspace aren't typed, so code reaches them with `WaitForChild` or `FindFirstChild` and checks what it finds. The check and the tests are the same, and run in a place made of the code alone. It combines with every other choice; with `--places multi`, each place is still a folder of code. To go from `partial` to `full`, create a game with `full` and move the code into it.
+By default Rojo manages only the code, as Roblox's [partially managed](https://create.roblox.com/docs/projects/rojo/partially-managed) workflow has it: Studio owns the place and its world, and files hold only the code. The game has no `world/`, no `mise run sync`, no `edit-world` skill and no world types, and nothing publishes from the command line or CI: `mise run dev` serves the code, you connect the Rojo plugin in Studio to it, and you publish from Studio. Instances in the workspace aren't typed, so code reaches them with `WaitForChild` or `FindFirstChild` and checks what it finds. The check and the tests are the same, and run in a place made of the code alone. `--managed full` is Roblox's [fully managed](https://create.roblox.com/docs/projects/rojo/fully-managed) workflow: the map and lighting are files in `world/`, Studio's edits sync back into them, the game builds from git and `mise run publish` uploads the tested build. Both combine with every other choice; with `--places multi`, each place is still a folder, of code or of code and world. To go from `partial` to `full`, create a game with `full` and move the code into it.
 
 ## State: Charm
 
@@ -60,13 +60,13 @@ To remove it, delete `src/game/player-data/`, its import in `main.server.ts`, an
 
 ## Components: Flamework Components
 
-`--components flamework` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.model.json` is one (with `--managed partial`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; the component is imported in `main.server.ts`.
+`--components flamework` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.model.json` is one (without `--managed full`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; the component is imported in `main.server.ts`.
 
 To remove it, delete `src/features/spinner/`, the model, the end-to-end test and the import, and `pnpm remove @flamework/components`.
 
 ## Components: Jecs
 
-`--components jecs` adds `SpinnerService`, which makes a [Jecs](https://github.com/Ukendio/jecs) entity for each part tagged `Spinner` and runs `spinnerSystem` each frame. Systems are functions of the world and the time, so `spinner-system.spec.ts` runs one on its own world. The same world part and end-to-end test come with it (with `--managed partial`, the test makes its own part). Package: `@rbxts/jecs`.
+`--components jecs` adds `SpinnerService`, which makes a [Jecs](https://github.com/Ukendio/jecs) entity for each part tagged `Spinner` and runs `spinnerSystem` each frame. Systems are functions of the world and the time, so `spinner-system.spec.ts` runs one on its own world. The same world part and end-to-end test come with it (without `--managed full`, the test makes its own part). Package: `@rbxts/jecs`.
 
 To remove it, delete `src/features/spinner/`, the model, the end-to-end test and the import in `main.server.ts`, and `pnpm remove @rbxts/jecs`.
 
@@ -83,7 +83,7 @@ A [Luau game](/luau/) asks the same questions, with what Luau games use, and eac
 
 | Add-on | Packages (Wally) | Files |
 | --- | --- | --- |
-| `--managed partial` | | As in a TypeScript game: no `world/`, `sync` task, `edit-world` skill or publishing; the code alone is tested and typed |
+| `--managed full` | | As in a TypeScript game: `world/`, the `sync` task, the `edit-world` skill and publishing; without it the code alone is tested and typed |
 | `--places multi` | | Rogen's Luau layout: `<place>.rogen.json` at the root, shared code in `projects/common/src`, each place in `projects/<place>/` (see [Luau games](/luau/#several-places)) |
 | `--ui react` | `jsdotlua/react`, `jsdotlua/react-roblox`, `littensy/react-ripple`, in place of Vide | React's `build-ui` skill (mounting a root, `CreateReactStory`) and UI section in `AGENTS.md`; the game starts without a UI |
 | `--state charm` | `littensy/charm`, with `littensy/vide-charm` or `littensy/react-charm` | Charm's section in `AGENTS.md`: a controller keeps a signal, and the UI reads it |

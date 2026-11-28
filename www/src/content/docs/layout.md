@@ -14,7 +14,7 @@ src/
   game/                the always-on systems features build on, one folder each
   platform/            game-agnostic code that would move unchanged to another game
 tests/e2e/             end-to-end tests
-world/                 the map and lighting, edited in Studio and synced back (not with --managed partial)
+world/                 the map and lighting, edited in Studio and synced back (only with --managed full)
 scripts/               the tasks' scripts: tests, UI pictures, the source checks
 .agents/               agents' skills and hooks, shared by Claude Code, Codex and Cursor
 mise.toml, mise.lock   the pinned tools and their checksums, and the tasks
@@ -29,7 +29,7 @@ src/
   game/                the always-on systems features build on, one folder each
   platform/            game-agnostic code that would move unchanged to another game
 tests/e2e/             end-to-end tests
-world/                 the map and lighting, edited in Studio and synced back (not with --managed partial)
+world/                 the map and lighting, edited in Studio and synced back (only with --managed full)
 wally.toml, wally.lock the Roblox packages
 selene.toml, stylua.toml, .luaurc   lint, format and strict types
 scripts/, .agents/, mise.toml       as in a TypeScript game
@@ -37,7 +37,7 @@ scripts/, .agents/, mise.toml       as in a TypeScript game
 
 ## Partially managed
 
-With `--managed partial`, Studio owns the place and its world, and the files hold only the code. Compared with the layouts above, the game has no `world/` (and, in a TypeScript game, no `src/world.d.ts` or `scripts/world-types.ts`), no `mise run sync` and `mise run publish` tasks, no `scripts/publish.ts` and its test, `scripts/snapshot.ts` or `.github/workflows/publish.yml`, and no `edit-world` skill. It adds `scripts/dev.ts`, which `mise run dev` runs to serve the code to the Rojo plugin in Studio, and replaces `rbx-forge.config.ts`, `scripts/game-project.ts` and the `release` skill with versions for a place made of the code alone.
+By default (`--managed partial`), Studio owns the place and its world, and the files hold only the code. Compared with the layouts above, the game has no `world/` (and, in a TypeScript game, no `src/world.d.ts` or `scripts/world-types.ts`), no `mise run sync` and `mise run publish` tasks, no `scripts/publish.ts` and its test, `scripts/snapshot.ts` or `.github/workflows/publish.yml`, and no `edit-world` skill. It adds `scripts/dev.ts`, which `mise run dev` runs to serve the code to the Rojo plugin in Studio, and replaces `rbx-forge.config.ts`, `scripts/game-project.ts` and the `release` skill with versions for a place made of the code alone.
 
 ## Several places
 

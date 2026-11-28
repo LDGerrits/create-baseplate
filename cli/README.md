@@ -20,11 +20,11 @@ With npm, put the flags after `--`, as in `npm create baseplate@latest my-game -
 | `--language <language>` | `luau` (default): Luau with Wally, StyLua, Selene and luau-lsp; or `typescript`: roblox-ts with Flamework. Asked first; each language has its own questions. |
 | `--ui <library>`       | UI: `vide` (Luau's default) or `react` (TypeScript's default).                               |
 | `--places <layout>`    | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/`.     |
-| `--managed <mode>`     | `full` (default): Rojo manages the whole place, code and world, built and published from git; or `partial`: only the code, and Studio keeps the place and its world. |
+| `--managed <mode>`     | `partial` (default): Rojo manages only the code, and Studio keeps the place and its world; or `full`: the whole place, code and world, built and published from git. |
 | `--state <library>`    | Client state: `reflex` (TypeScript's default; with React only), `charm` (Luau's default, and with Vide) or `none`. |
 | `--data <library>`     | Player data: `profilestore` (Luau's default), `lapis` (TypeScript's default) or `none`. |
 | `--components <library>` | Components: `flamework` (TypeScript only, its default), `observers` (Luau only, its default), `jecs` or `none`. |
-| `--assets <tool>`      | Assets: `asphalt`, to upload images and sounds and type their IDs (the default when Rojo manages the whole place), or `none` (the default with `--managed partial`). |
+| `--assets <tool>`      | Assets: `none` (default), or `asphalt`, to upload images and sounds and type their IDs (the default with `--managed full`). |
 | `-V, --version`        | Print the CLI's version.                                                                     |
 
 Without a terminal (an agent, CI) it asks nothing and takes the defaults. Installing needs [mise](https://mise.jdx.dev/getting-started.html).

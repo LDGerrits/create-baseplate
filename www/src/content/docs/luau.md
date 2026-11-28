@@ -16,7 +16,7 @@ pnpm create baseplate my-game --language luau
 | Packages | [Wally](https://wally.run), in `wally.toml`; [wally-package-types](https://github.com/JohnnyMorganz/wally-package-types) carries each package's types into its link file |
 | Types | [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp), strict in every file (`.luaurc`), against every instance in the game |
 | Lint and format | [Selene](https://github.com/Kampfkarren/selene) and [StyLua](https://github.com/JohnnyMorganz/StyLua) |
-| Sync | [Rogen](https://github.com/LDGerrits/rogen) over [Rojo](https://rojo.space), and [rbx-forge](https://github.com/christopher-buss/rbx-forge) for Studio and syncback (not with `--managed partial`, where `mise run dev` only serves the code), as in roblox-ts games |
+| Sync | [Rogen](https://github.com/LDGerrits/rogen) over [Rojo](https://rojo.space), and [rbx-forge](https://github.com/christopher-buss/rbx-forge) for Studio and syncback (only with `--managed full`; otherwise `mise run dev` only serves the code), as in roblox-ts games |
 | Tests | [jest-lua](https://github.com/jsdotlua/jest-lua) from Wally, run in ree and through jest-roblox |
 | UI | [Vide](https://github.com/centau/vide) with [Ripple](https://github.com/littensy/ripple)'s Vide hooks, or [react-lua](https://github.com/jsdotlua/react-lua) with `--ui react`; stories in UI Labs' format |
 
@@ -24,7 +24,7 @@ mise pins every tool and locks its checksums. The scripts, hooks and Rogen, rbx-
 
 ## Types for the whole game
 
-`mise run generate` writes `sourcemap.json` from the game's code and its world (with `--managed partial`, from the code alone, so `workspace.SpawnLocation` fails the check and a game reaches the world with `WaitForChild`), and luau-lsp reads it with `strictDatamodelTypes` on (`.vscode/settings.json`, which the check and the editor share). So `require(ReplicatedStorage.Shared.features.shop.ShopNetwork)` is typed by what that module returns, `workspace.SpawnLocation` is a `SpawnLocation`, and a module or part that isn't there fails the check. Roblox's API types come from the pinned luau-lsp's release, into `.luau-lsp/`, where an agent can search them.
+`mise run generate` writes `sourcemap.json` from the game's code and its world (without `--managed full`, from the code alone, so `workspace.SpawnLocation` fails the check and a game reaches the world with `WaitForChild`), and luau-lsp reads it with `strictDatamodelTypes` on (`.vscode/settings.json`, which the check and the editor share). So `require(ReplicatedStorage.Shared.features.shop.ShopNetwork)` is typed by what that module returns, `workspace.SpawnLocation` is a `SpawnLocation`, and a module or part that isn't there fails the check. Roblox's API types come from the pinned luau-lsp's release, into `.luau-lsp/`, where an agent can search them.
 
 ## Where code goes
 

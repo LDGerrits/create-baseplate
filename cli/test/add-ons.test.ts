@@ -78,7 +78,7 @@ test("applies the chosen add-ons", () => {
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
 		places: "single",
-		managed: "full",
+		managed: "partial",
 		state: "charm",
 		data: "lapis",
 		components: "jecs",
@@ -108,23 +108,22 @@ test("applies the chosen add-ons", () => {
 	assert.match(agents, /## Components/);
 });
 
-test("takes Reflex, Lapis, Flamework Components and Asphalt by default, and Asphalt only when Rojo manages the whole place", () => {
+test("takes Reflex, Lapis and Flamework Components by default, and Asphalt only when Rojo manages the whole place", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
 		places: "single",
-		managed: "full",
+		managed: "partial",
 		state: "reflex",
 		data: "lapis",
 		components: "flamework",
-		assets: "asphalt",
+		assets: "none",
 	});
-	const mise = fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8");
-	assert.match(mise, /asphalt/);
 	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/game/player-data")));
-	const partial = create(cwd, "partial", "--no-git", "--language", "typescript", "--managed", "partial");
-	assert.equal(JSON.parse(partial.stdout).addOns.assets, "none");
+	const full = create(cwd, "full", "--no-git", "--language", "typescript", "--managed", "full");
+	assert.equal(JSON.parse(full.stdout).addOns.assets, "asphalt");
+	assert.match(fs.readFileSync(path.join(cwd, "full/mise.toml"), "utf8"), /asphalt/);
 });
 
 test("creates a Luau game from the Luau template", () => {
@@ -136,11 +135,11 @@ test("creates a Luau game from the Luau template", () => {
 	assert.deepEqual(result.addOns, {
 		ui: "vide",
 		places: "single",
-		managed: "full",
+		managed: "partial",
 		state: "charm",
 		data: "profilestore",
 		components: "observers",
-		assets: "asphalt",
+		assets: "none",
 	});
 
 	const dir = path.join(cwd, "coin-rush");
@@ -258,6 +257,8 @@ test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () =
 		"luau",
 		"--places",
 		"multi",
+		"--managed",
+		"full",
 		"--assets",
 		"asphalt",
 		"--data",
@@ -359,7 +360,19 @@ test("refuses Reflex with Vide", () => {
 
 test("lays out a multi-place game in projects/", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--places", "multi", "--data", "lapis");
+	const run = create(
+		cwd,
+		"my-game",
+		"--no-git",
+		"--language",
+		"typescript",
+		"--places",
+		"multi",
+		"--managed",
+		"full",
+		"--data",
+		"lapis",
+	);
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -449,6 +462,8 @@ test("Asphalt writes its code into the shared code of a multi-place game", () =>
 		"typescript",
 		"--places",
 		"multi",
+		"--managed",
+		"full",
 		"--assets",
 		"asphalt",
 	);

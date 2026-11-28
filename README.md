@@ -20,11 +20,11 @@ The first question is the language, a fork in the road: `--language luau` (the d
 | `--language` | `luau`, `typescript`                        |
 | `--ui`       | `vide`, `react`                             |
 | `--places`   | `single`, `multi`                           |
-| `--managed`  | `full`, `partial`                           |
+| `--managed`  | `partial`, `full`                           |
 | `--state`    | `charm`, `reflex`, `none`                   |
 | `--data`     | `profilestore`, `lapis`, `none`             |
 | `--components` | `flamework` (TS), `observers` (Luau), `jecs`, `none` |
-| `--assets`   | `asphalt`, `none`                           |
+| `--assets`   | `none`, `asphalt`                           |
 
 ## Repo
 

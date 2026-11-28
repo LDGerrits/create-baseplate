@@ -25,7 +25,7 @@ Specs run in seconds in ree, an emulated engine, but an emulator can be wrong. T
 
 ### The world is files
 
-Studio edits the map, and syncback writes it into readable JSON in `world/`, apart from the code. An agent can read and diff the world, and code reaches it through generated types: `Workspace.SpawnLocation` compiles, or in Luau type-checks, only if it exists.
+With `--managed full`, Studio edits the map and syncback writes it into readable JSON in `world/`, apart from the code. By default the map stays in Studio. An agent can read and diff the world, and code reaches it through generated types: `Workspace.SpawnLocation` compiles, or in Luau type-checks, only if it exists.
 
 ## The stack
 

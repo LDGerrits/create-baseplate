@@ -141,6 +141,19 @@ test("a partially managed game's sync doesn't bring back the world's files", () 
 	}
 });
 
+test("a game made before the managed question syncs as fully managed", () => {
+	const dir = createGame("--managed", "full");
+	const file = path.join(dir, "package.json");
+	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+	delete pkg.baseplate.addOns.managed;
+	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	fs.rmSync(path.join(dir, BASE));
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.ok(fs.existsSync(path.join(dir, ".agents/skills/edit-world/SKILL.md")), "the world's skill stays");
+	assert.equal(sync(dir, "--check").status, 0);
+});
+
 test("a game made before the language question syncs as TypeScript", () => {
 	const dir = createGame("--language", "typescript");
 	const file = path.join(dir, "package.json");
@@ -257,7 +270,7 @@ test("takes `sync` as a new game's folder outside a game", () => {
 });
 
 test("stops on a clash, leaving the template's version beside the game's", () => {
-	const dir = createGame();
+	const dir = createGame("--managed", "full");
 	const base = readBase(dir);
 	const file = ".agents/skills/edit-world/SKILL.md";
 	const current = base.files[file] ?? "";

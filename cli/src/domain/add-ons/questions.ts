@@ -14,7 +14,7 @@ export interface AddOn {
 	 * with Vide, the first choice that can is taken instead (see defaultFor).
 	 */
 	readonly defaultValue: string;
-	/** Where `managed` is answered, the default for that answer instead, as Asphalt's is for "partial". */
+	/** Where `managed` is answered, the default for that answer instead, as Asphalt's is for "full". */
 	readonly defaultByManaged?: Partial<Record<Managed, string>>;
 	readonly allowNone: boolean;
 	/** "shape" (places, what Rojo manages) is asked first; the stack only when the person customizes it. */
@@ -42,15 +42,15 @@ const places: AddOn = {
 const managed: AddOn = {
 	name: "managed",
 	valueName: "mode",
-	question: "Should the map live in files in git, or stay in Studio?",
+	question: "Should the map stay in Studio, or live in files in git?",
 	choices: [
-		{ value: "full", label: "In files in git" },
 		{ value: "partial", label: "In Studio" },
+		{ value: "full", label: "In files in git" },
 	],
-	defaultValue: "full",
+	defaultValue: "partial",
 	allowNone: false,
 	group: "shape",
-	topic: "where the map lives, in files in git (full) or in Studio (partial)",
+	topic: "where the map lives, in Studio (partial) or in files in git (full)",
 };
 
 const assets: AddOn = {
@@ -59,8 +59,8 @@ const assets: AddOn = {
 	valueName: "tool",
 	question: "Would you like to use Asphalt to upload images and sounds?",
 	choices: [{ value: "asphalt", label: "Asphalt" }],
-	defaultValue: "asphalt",
-	defaultByManaged: { partial: NONE },
+	defaultValue: NONE,
+	defaultByManaged: { full: "asphalt" },
 	allowNone: true,
 	group: "stack",
 };
@@ -221,9 +221,9 @@ export function flagHelp(name: string): string {
 	const listed = ({ addOn }: (typeof asked)[number]) =>
 		valuesOf(addOn)
 			.map((value) => {
-				if (value !== addOn.defaultValue) return value;
-				const partial = addOn.defaultByManaged?.partial;
-				return `${value} (default${partial === undefined ? "" : `; ${partial} with --managed partial`})`;
+				if (value === addOn.defaultValue) return `${value} (default)`;
+				const managedFor = Object.entries(addOn.defaultByManaged ?? {}).find(([, taken]) => taken === value);
+				return managedFor === undefined ? value : `${value} (default with --managed ${managedFor[0]})`;
 			})
 			.join(", ");
 	const lists = asked.map(listed);
@@ -251,7 +251,8 @@ export const flagValuesOf = (name: string) => [
 export function defaultFor(language: Language, addOn: AddOn, chosen: Partial<AddOnChoices>): string {
 	const fits = (value: string) =>
 		findConflict(language, { ...chosen, [addOn.name]: value } as AddOnChoices) === undefined;
-	const preferred = addOn.defaultByManaged?.[managedOf(chosen)] ?? addOn.defaultValue;
+	const managedAnswer = (chosen.managed ?? managed.defaultValue) as Managed;
+	const preferred = addOn.defaultByManaged?.[managedAnswer] ?? addOn.defaultValue;
 	if (fits(preferred)) return preferred;
 	return addOn.choices.map((choice) => choice.value).find(fits) ?? (addOn.allowNone ? NONE : addOn.defaultValue);
 }
