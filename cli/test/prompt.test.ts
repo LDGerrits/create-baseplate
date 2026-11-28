@@ -95,8 +95,9 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 	assert.match(shown, /\| _ \) {3}\/_\\/, "the title");
 	assert.ok(shown.indexOf("one place, or several") < shown.indexOf("Recommended setup"), "shape first");
 	assert.match(shown, /UI {13}Vide {2}or React/);
-	assert.match(shown, /Player data {4}ProfileStore {2}or Lapis, none/);
-	assert.match(shown, /Asset uploads {2}Asphalt {2}or none/);
+	assert.match(shown, /Player data {4}ProfileStore {2}or Lapis\s/);
+	assert.doesNotMatch(shown, /or none|, none/, "leaving a part out is for choosing each part");
+	assert.match(shown, /Asset uploads {2}Asphalt\s/);
 	assert.match(shown, /Always {9}Remo, t, Janitor/);
 	assert.doesNotMatch(shown, /client state\?/, "the recommended setup skips the stack's questions");
 	assert.doesNotMatch(shown, /Install the tools/, "--no-install answers that");

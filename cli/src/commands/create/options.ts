@@ -56,18 +56,16 @@ function flagsConflict(given: Language | undefined, addOns: Partial<AddOnChoices
 }
 
 /**
- * The recommended setup, one line per question with what else it offers, none included, then what
- * every game of the language has anyway, for the note shown before the person takes it.
+ * The recommended setup, one line per question with the other libraries it offers, then what every
+ * game of the language has anyway, for the note shown before the person takes it. Leaving a part
+ * out is offered only when choosing each part.
  */
 export function stackNote(language: Language, stack: readonly AddOn[], chosen: AddOnChoices): string {
 	const always = languages.find((option) => option.value === language)?.included ?? "";
 	const rows = stack.map((addOn) => {
 		const value = chosen[addOn.name];
 		const picked = addOn.choices.find((choice) => choice.value === value)?.label ?? "None";
-		const others = [
-			...addOn.choices.filter((choice) => choice.value !== value).map((choice) => choice.label),
-			...(addOn.allowNone && value !== NONE ? ["none"] : []),
-		];
+		const others = addOn.choices.filter((choice) => choice.value !== value).map((choice) => choice.label);
 		const topic = (addOn.topic[0]?.toUpperCase() ?? "") + addOn.topic.slice(1);
 		return [topic, picked, others.length > 0 ? `or ${others.join(", ")}` : ""] as const;
 	});
