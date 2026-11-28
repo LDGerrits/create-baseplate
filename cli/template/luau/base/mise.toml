@@ -33,16 +33,18 @@ NODE_USE_ENV_PROXY = "1"
 ROJO_SYNCBACK_DEBUG = "2"
 
 [tasks.deps]
+quiet = true
 description = "Make node_modules match pnpm-lock.yaml and the Wally packages match wally.toml; instant when they already do, so every task runs on the locked packages"
 run = ["pnpm install --frozen-lockfile --silent", "node scripts/packages.ts"]
 
 [tasks.generate]
+quiet = true
 description = "Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types"
 depends = ["deps"]
 run = [
 	# At the root, Rogen writes the project file of each *.rogen.json: the game's, or each place's.
 	"rogen write --quiet",
-	'node scripts/each-place.ts "node {root}/scripts/game-project.ts"',
+	'node scripts/each-place.ts --quiet "node {root}/scripts/game-project.ts"',
 	"node scripts/packages.ts --types",
 ]
 
@@ -63,6 +65,7 @@ description = "Run the check before each commit, restore the .claude/skills link
 run = "node scripts/setup.ts"
 
 [tasks.analyze]
+quiet = true
 description = "Type-check the game's Luau with luau-lsp, strict, against every instance in the game"
 depends = ["generate"]
 run = 'node scripts/each-place.ts "node {root}/scripts/analyze.ts"'
@@ -76,6 +79,7 @@ description = "check, without writing fixes: fails on unformatted code. On CI, a
 run = "node scripts/check.ts --ci"
 
 [tasks.test]
+quiet = true
 description = "Run the tests offline in ree: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test -- shop), or -t <name regex>"
 depends = ["generate"]
 run = 'node scripts/each-place.ts "node {root}/scripts/test.ts" --'
@@ -86,6 +90,7 @@ depends = ["generate"]
 run = 'node scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROBLOX_UNIVERSE_ID,ROBLOX_PLACE_ID,JEST_ROBLOX_* -- node scripts/each-place.ts "jest-roblox --passWithNoTests" --'
 
 [tasks.ui]
+quiet = true
 description = "Render every UI story offline with rur; prints each picture's path"
 depends = ["generate"]
 run = 'node scripts/with-env.ts RUR_* -- node scripts/each-place.ts "node {root}/scripts/ui.ts" --'
@@ -102,6 +107,7 @@ usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node scripts/each-place.ts --one "{{usage.place}}" "forge save" "forge sync"'
 
 [tasks.build]
+quiet = true
 description = "Build the whole game, code and world, to build/game.rbxl (in each place's folder, in a multi-place game)"
 depends = ["generate"]
 run = 'node scripts/each-place.ts "mkdir build" "rojo build game.project.json --output build/game.rbxl"'

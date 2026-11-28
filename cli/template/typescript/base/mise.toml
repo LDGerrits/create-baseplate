@@ -32,18 +32,21 @@ NODE_COMPILE_CACHE = "{{config_root}}/node_modules/.cache/node-compile-cache"
 ROJO_SYNCBACK_DEBUG = "2"
 
 [tasks.deps]
+quiet = true
 description = "Make node_modules match pnpm-lock.yaml; instant when it already does, so every task runs on the locked packages"
 run = "pnpm install --frozen-lockfile --silent"
 
 [tasks.generate]
+quiet = true
 description = "Write the generated files of each place: default.project.json (code), game.project.json (code and world), src/world.d.ts (its map's types)"
 depends = ["deps"]
-run = 'node scripts/each-place.ts "rogen write --quiet" "node {root}/scripts/game-project.ts" "node {root}/scripts/world-types.ts"'
+run = 'node scripts/each-place.ts --quiet "rogen write --quiet" "node {root}/scripts/game-project.ts" "node {root}/scripts/world-types.ts"'
 
 [tasks.compile]
+quiet = true
 description = "Compile the TypeScript to Luau with Sloptor, in each place; the tasks that need the Luau depend on it"
 depends = ["generate"]
-run = 'node scripts/each-place.ts "sloptor build -p {tsconfig} --rojo {dir}/default.project.json --includePath {root}/include"'
+run = 'node scripts/each-place.ts --quiet "sloptor build -p {tsconfig} --rojo {dir}/default.project.json --includePath {root}/include"'
 
 [tasks.install]
 description = "Install packages, write the generated files, set up this clone, and bring the agent files up to the create-baseplate version package.json pins"
@@ -70,6 +73,7 @@ description = "check, without writing fixes: fails on unformatted code. On CI, a
 run = "node scripts/check.ts --ci"
 
 [tasks.test]
+quiet = true
 description = "Compile and run the tests offline in ree: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test -- shop), or -t <name regex>"
 depends = ["compile"]
 run = 'node scripts/each-place.ts "node {root}/scripts/test.ts" --'
@@ -80,6 +84,7 @@ depends = ["compile"]
 run = 'node scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROBLOX_UNIVERSE_ID,ROBLOX_PLACE_ID,JEST_ROBLOX_* -- node scripts/each-place.ts "jest-roblox --passWithNoTests" --'
 
 [tasks.ui]
+quiet = true
 description = "Compile and render every UI story offline with rur; prints each picture's path"
 depends = ["compile"]
 run = 'node scripts/with-env.ts RUR_* -- node scripts/each-place.ts "node {root}/scripts/ui.ts" --'
@@ -96,6 +101,7 @@ usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node scripts/each-place.ts --one "{{usage.place}}" "forge save" "forge sync"'
 
 [tasks.build]
+quiet = true
 description = "Compile and build the whole game, code and world, to build/game.rbxl (in each place's folder, in a multi-place game)"
 depends = ["compile"]
 run = 'node scripts/each-place.ts "mkdir build" "rojo build game.project.json --output build/game.rbxl"'

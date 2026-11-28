@@ -22,8 +22,8 @@
 		},
 		{
 			"file": "mise.toml",
-			"from": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (code and world), src/world.d.ts (its map's types)\"\ndepends = [\"deps\"]\nrun = 'node scripts/each-place.ts \"rogen write --quiet\" \"node {root}/scripts/game-project.ts\" \"node {root}/scripts/world-types.ts\"'",
-			"to": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (the code as a game, for builds and tests)\"\ndepends = [\"deps\"]\nrun = 'node scripts/each-place.ts \"rogen write --quiet\" \"node {root}/scripts/game-project.ts\"'"
+			"from": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (code and world), src/world.d.ts (its map's types)\"\ndepends = [\"deps\"]\nrun = 'node scripts/each-place.ts --quiet \"rogen write --quiet\" \"node {root}/scripts/game-project.ts\" \"node {root}/scripts/world-types.ts\"'",
+			"to": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (the code as a game, for builds and tests)\"\ndepends = [\"deps\"]\nrun = 'node scripts/each-place.ts --quiet \"rogen write --quiet\" \"node {root}/scripts/game-project.ts\"'"
 		},
 		{
 			"file": "mise.toml",

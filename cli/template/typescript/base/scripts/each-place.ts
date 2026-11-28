@@ -20,6 +20,11 @@ let args = process.argv.slice(2);
 let only: string | undefined;
 let ifMulti = false;
 let parallel = false;
+let quiet = false;
+if (args[0] === "--quiet") {
+	quiet = true;
+	args = args.slice(1);
+}
 if (args[0] === "--parallel") {
 	parallel = true;
 	args = args.slice(1);
@@ -50,7 +55,9 @@ const dash = args.indexOf("--");
 const steps = dash === -1 ? args : args.slice(0, dash);
 const extra = dash === -1 ? [] : args.slice(dash + 1);
 if (steps.length === 0) {
-	console.error('Usage: node scripts/each-place.ts [--one <place> | --if-multi | --parallel] "<step>"... [-- <args>]');
+	console.error(
+		'Usage: node scripts/each-place.ts [--quiet] [--one <place> | --if-multi | --parallel] "<step>"... [-- <args>]',
+	);
 	process.exit(1);
 }
 if (ifMulti && !multi) process.exit(0);
@@ -126,12 +133,20 @@ if (parallel && targets.length > 1) {
 			return { code, text };
 		}),
 	);
-	for (const { text } of outputs) process.stdout.write(text);
+	for (const { code, text } of outputs) if (!quiet || code !== 0) process.stdout.write(text);
 	const failed = outputs.find(({ code }) => code !== 0);
 	if (failed !== undefined) process.exit(failed.code);
 } else {
 	for (const target of targets) {
-		const code = await runTarget(target, (text) => process.stdout.write(text), true);
-		if (code !== 0) process.exit(code);
+		let text = "";
+		const code = await runTarget(
+			target,
+			quiet ? (chunk) => (text += chunk) : (chunk) => process.stdout.write(chunk),
+			!quiet,
+		);
+		if (code !== 0) {
+			process.stdout.write(text);
+			process.exit(code);
+		}
 	}
 }
