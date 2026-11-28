@@ -6,8 +6,9 @@ export interface AddOn {
 	readonly name: string;
 	/** What the flag's value is called in --help, such as "library". */
 	readonly valueName: string;
+	/** Asked as yes or no where there is one choice besides none, as for Asphalt. */
 	readonly question: string;
-	readonly choices: readonly { readonly value: string; readonly label: string; readonly hint: string }[];
+	readonly choices: readonly { readonly value: string; readonly label: string }[];
 	/**
 	 * The choice taken when none is given. Where it can't go with the other answers, as Reflex can't
 	 * with Vide, the first choice that can is taken instead (see defaultFor).
@@ -16,11 +17,8 @@ export interface AddOn {
 	/** Where `managed` is answered, the default for that answer instead, as Asphalt's is for "partial". */
 	readonly defaultByManaged?: Partial<Record<Managed, string>>;
 	readonly allowNone: boolean;
-	/**
-	 * When the prompt asks it: "shape" (places, what Rojo manages) before the stack, "libraries" and
-	 * "tools" only when the person customizes those, "flags" never (a flag still answers it).
-	 */
-	readonly group: "shape" | "libraries" | "tools" | "flags";
+	/** "shape" (places, what Rojo manages) is asked first; the stack only when the person customizes it. */
+	readonly group: "shape" | "stack";
 	/** What the question picks, for the summary of the recommended stack, such as "player data". */
 	readonly topic: string;
 }
@@ -30,10 +28,10 @@ export const NONE = "none";
 const places: AddOn = {
 	name: "places",
 	valueName: "layout",
-	question: "One place, or several?",
+	question: "Will your game have one place, or several?",
 	choices: [
-		{ value: "single", label: "One place", hint: "the whole game in one place" },
-		{ value: "multi", label: "Several places", hint: "a lobby and a game sharing code, each in projects/" },
+		{ value: "single", label: "One place" },
+		{ value: "multi", label: "Several places" },
 	],
 	defaultValue: "single",
 	allowNone: false,
@@ -46,8 +44,8 @@ const managed: AddOn = {
 	valueName: "mode",
 	question: "Should Rojo manage the whole place, or only the code?",
 	choices: [
-		{ value: "full", label: "The whole place", hint: "code and world are files, built and published from git" },
-		{ value: "partial", label: "Only the code", hint: "Studio keeps the place and its world; files hold the code" },
+		{ value: "full", label: "The whole place" },
+		{ value: "partial", label: "Only the code" },
 	],
 	defaultValue: "full",
 	allowNone: false,
@@ -59,23 +57,12 @@ const assets: AddOn = {
 	name: "assets",
 	topic: "asset uploads",
 	valueName: "tool",
-	question: "Which tool to upload images and sounds?",
-	choices: [{ value: "asphalt", label: "Asphalt", hint: "uploads assets/ from git to Roblox and types their IDs" }],
+	question: "Would you like to use Asphalt to upload images and sounds?",
+	choices: [{ value: "asphalt", label: "Asphalt" }],
 	defaultValue: "asphalt",
 	defaultByManaged: { partial: NONE },
 	allowNone: true,
-	group: "tools",
-};
-
-const release: AddOn = {
-	name: "release",
-	topic: "release builds",
-	valueName: "tool",
-	question: "Which tool to process release builds?",
-	choices: [{ value: "darklua", label: "Darklua", hint: "minifies and optimizes the code you publish" }],
-	defaultValue: NONE,
-	allowNone: true,
-	group: "flags",
+	group: "stack",
 };
 
 /** Each language's questions, in the order they're asked and applied: the UI first. */
@@ -85,14 +72,14 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "ui",
 			topic: "UI",
 			valueName: "library",
-			question: "Which UI library?",
+			question: "Which UI library would you like to use?",
 			choices: [
-				{ value: "react", label: "React", hint: "components and hooks, with the most examples to learn from" },
-				{ value: "vide", label: "Vide", hint: "fine-grained reactivity: no re-renders, less code" },
+				{ value: "react", label: "React" },
+				{ value: "vide", label: "Vide" },
 			],
 			defaultValue: "react",
 			allowNone: false,
-			group: "libraries",
+			group: "stack",
 		},
 		places,
 		managed,
@@ -100,57 +87,56 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "state",
 			topic: "state",
 			valueName: "library",
-			question: "Which library for client state?",
+			question: "Which library would you like for client state?",
 			choices: [
-				{ value: "reflex", label: "Reflex", hint: "one Redux-like store: every change is an action you can trace" },
-				{ value: "charm", label: "Charm", hint: "signals: small, and works with React and Vide" },
+				{ value: "reflex", label: "Reflex" },
+				{ value: "charm", label: "Charm" },
 			],
 			defaultValue: "reflex",
 			allowNone: true,
-			group: "libraries",
+			group: "stack",
 		},
 		{
 			name: "data",
 			topic: "player data",
 			valueName: "library",
-			question: "Which library to save player data?",
+			question: "Which library would you like to save player data with?",
 			choices: [
-				{ value: "lapis", label: "Lapis", hint: "typed, validated documents with migrations" },
-				{ value: "profilestore", label: "ProfileStore", hint: "the most used, with session locking" },
+				{ value: "lapis", label: "Lapis" },
+				{ value: "profilestore", label: "ProfileStore" },
 			],
 			defaultValue: "lapis",
 			allowNone: true,
-			group: "libraries",
+			group: "stack",
 		},
 		{
 			name: "entities",
 			topic: "entities",
 			valueName: "library",
-			question: "Which library for entities and components?",
+			question: "Which library would you like for entities?",
 			choices: [
-				{ value: "components", label: "Flamework Components", hint: "classes on tagged instances" },
-				{ value: "jecs", label: "Jecs", hint: "an entity component system, for many entities at once" },
+				{ value: "components", label: "Flamework Components" },
+				{ value: "jecs", label: "Jecs" },
 			],
 			defaultValue: NONE,
 			allowNone: true,
-			group: "libraries",
+			group: "stack",
 		},
 		assets,
-		release,
 	],
 	luau: [
 		{
 			name: "ui",
 			topic: "UI",
 			valueName: "library",
-			question: "Which UI library?",
+			question: "Which UI library would you like to use?",
 			choices: [
-				{ value: "vide", label: "Vide", hint: "fine-grained reactivity: no re-renders, less code" },
-				{ value: "react", label: "React", hint: "react-lua: components and hooks, with the most examples" },
+				{ value: "vide", label: "Vide" },
+				{ value: "react", label: "React" },
 			],
 			defaultValue: "vide",
 			allowNone: false,
-			group: "libraries",
+			group: "stack",
 		},
 		places,
 		managed,
@@ -158,37 +144,36 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "state",
 			topic: "state",
 			valueName: "library",
-			question: "Which library for client state?",
-			choices: [{ value: "charm", label: "Charm", hint: "signals: small, and works with Vide and React" }],
+			question: "Would you like to use Charm for client state?",
+			choices: [{ value: "charm", label: "Charm" }],
 			defaultValue: "charm",
 			allowNone: true,
-			group: "libraries",
+			group: "stack",
 		},
 		{
 			name: "data",
 			topic: "player data",
 			valueName: "library",
-			question: "Which library to save player data?",
+			question: "Which library would you like to save player data with?",
 			choices: [
-				{ value: "profilestore", label: "ProfileStore", hint: "the most used, with session locking" },
-				{ value: "lapis", label: "Lapis", hint: "validated documents with migrations" },
+				{ value: "profilestore", label: "ProfileStore" },
+				{ value: "lapis", label: "Lapis" },
 			],
 			defaultValue: "profilestore",
 			allowNone: true,
-			group: "libraries",
+			group: "stack",
 		},
 		{
 			name: "entities",
 			topic: "entities",
 			valueName: "library",
-			question: "Which library for entities and components?",
-			choices: [{ value: "jecs", label: "Jecs", hint: "an entity component system, for many entities at once" }],
+			question: "Would you like to use Jecs for entities?",
+			choices: [{ value: "jecs", label: "Jecs" }],
 			defaultValue: NONE,
 			allowNone: true,
-			group: "libraries",
+			group: "stack",
 		},
 		assets,
-		release,
 	],
 };
 

@@ -165,6 +165,16 @@ test("refuses to sync a game whose add-on this version doesn't have, rather than
 	assert.equal(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), before, "nothing changed");
 });
 
+test("syncs a game that answered none to a question this version dropped", () => {
+	const dir = createGame("--language", "luau");
+	const file = path.join(dir, "package.json");
+	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+	pkg.baseplate.addOns = { ...pkg.baseplate.addOns, release: "none" };
+	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	const check = sync(dir, "--check");
+	assert.equal(check.status, 0, check.stdout + check.stderr);
+});
+
 test("moves an older game's CLAUDE.md into .claude, unless the game changed it", () => {
 	for (const edited of [false, true]) {
 		const dir = createGame();

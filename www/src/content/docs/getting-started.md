@@ -18,7 +18,7 @@ Games work on Windows, macOS and Linux, and in WSL. ree and ror, which run the t
 pnpm create baseplate my-game
 ```
 
-It asks the game's name, when no folder is given, then the language: [Luau](/luau/) or TypeScript (roblox-ts). Then it asks the project's shape: one place or several, and whether Rojo manages the whole place or only the code. Then it shows the recommended setup, every library and tool it would add and what else each question offers: take it in one answer, or customize the libraries, or the libraries and tools (see [add-ons](/add-ons/)). Then it creates the folder, installs the tools and packages, and makes the first commit. To skip the questions, as an agent would:
+It asks the game's name, when no folder is given, then the language: [Luau](/luau/) or TypeScript (roblox-ts). Then it asks the project's shape: one place or several, and whether Rojo manages the whole place or only the code. Then it shows the recommended setup, every library and tool it would add and what else each question offers: take it in one answer, or choose each part (see [add-ons](/add-ons/)). Last, whether to make a git repo. Then it creates the folder, installs the tools and packages, and makes the first commit. To skip the questions, as an agent would:
 
 ```sh
 pnpm create baseplate my-game --yes

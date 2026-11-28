@@ -12,7 +12,6 @@ test("settleChoices fills each question's default", () => {
 			data: "profilestore",
 			entities: "none",
 			assets: "asphalt",
-			release: "none",
 		},
 	});
 });

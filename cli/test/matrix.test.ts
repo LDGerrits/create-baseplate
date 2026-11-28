@@ -294,20 +294,16 @@ test("the plan's outputs say which jobs run, so a pull request of only docs stil
 	assert.deepEqual(events.length, 4);
 });
 
-test("every question answered: Darklua and partially managed, which conflict, each get a game, and Windows runs Darklua", () => {
+test("every question answered: partially managed gets a game, with and without Asphalt", () => {
 	for (const language of ["typescript", "luau"] as const) {
 		const { matrices, flagsOf } = generators[language];
-		const pull = matrices.pull.map(flagsOf);
+		const partial = matrices.pull.map(flagsOf).filter((flags) => flags.includes("--managed partial"));
 		assert.ok(
-			pull.some((flags) => flags.includes("--release darklua")),
+			partial.some((flags) => flags.includes("--assets asphalt")),
 			language,
 		);
 		assert.ok(
-			pull.some((flags) => flags.includes("--managed partial")),
-			language,
-		);
-		assert.ok(
-			matrices.windows.map(flagsOf).some((flags) => flags.includes("--release darklua")),
+			partial.some((flags) => !flags.includes("--assets asphalt")),
 			language,
 		);
 	}

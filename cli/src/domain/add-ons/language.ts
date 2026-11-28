@@ -3,13 +3,11 @@ export const languages = [
 	{
 		value: "luau",
 		label: "Luau",
-		hint: "Rojo, Wally, StyLua, Selene and luau-lsp",
 		included: "Remo for remotes, t, Janitor, Signal, Jest and UI Labs",
 	},
 	{
 		value: "typescript",
 		label: "TypeScript",
-		hint: "roblox-ts, with Flamework",
 		included: "Flamework and its networking, t, Janitor, Signal, Jest and UI Labs",
 	},
 ] as const;

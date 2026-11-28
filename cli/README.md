@@ -25,7 +25,6 @@ With npm, put the flags after `--`, as in `npm create baseplate@latest my-game -
 | `--data <library>`     | Player data: `profilestore` (Luau's default), `lapis` (TypeScript's default) or `none`. |
 | `--entities <library>` | Entities: `components` (TypeScript only), `jecs` or `none` (default).                        |
 | `--assets <tool>`      | Assets: `asphalt`, to upload images and sounds and type their IDs (the default when Rojo manages the whole place), or `none` (the default with `--managed partial`). |
-| `--release <tool>`     | Release builds: `darklua`, to minify and optimize the code you publish (not with `--managed partial`), or `none` (default). Never asked: only this flag adds it. |
 | `-V, --version`        | Print the CLI's version.                                                                     |
 
 Without a terminal (an agent, CI) it asks nothing and takes the defaults. Installing needs [mise](https://mise.jdx.dev/getting-started.html).

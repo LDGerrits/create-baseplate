@@ -62,7 +62,6 @@ test("applies the chosen add-ons", () => {
 		data: "lapis",
 		entities: "jecs",
 		assets: "none",
-		release: "none",
 	});
 
 	const dir = path.join(cwd, "my-game");
@@ -99,11 +98,9 @@ test("takes Reflex, Lapis and Asphalt by default, and Asphalt only when Rojo man
 		data: "lapis",
 		entities: "none",
 		assets: "asphalt",
-		release: "none",
 	});
 	const mise = fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8");
 	assert.match(mise, /asphalt/);
-	assert.doesNotMatch(mise, /darklua/);
 	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/game/player-data")));
 	const partial = create(cwd, "partial", "--no-git", "--language", "typescript", "--managed", "partial");
 	assert.equal(JSON.parse(partial.stdout).addOns.assets, "none");
@@ -123,7 +120,6 @@ test("creates a Luau game from the Luau template", () => {
 		data: "profilestore",
 		entities: "none",
 		assets: "asphalt",
-		release: "none",
 	});
 
 	const dir = path.join(cwd, "coin-rush");
@@ -217,28 +213,17 @@ test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () =
 	assert.doesNotMatch(read("selene.toml"), /mixed_table/, "Selene keeps its mixed-table lint");
 });
 
-test("adds the Luau tools: Asphalt's Luau module and Darklua's release", async () => {
+test("adds Asphalt's Luau module", async () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--assets", "asphalt", "--release", "darklua");
+	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--assets", "asphalt");
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 	const mise = read("mise.toml");
 	assert.match(mise, /asphalt/);
-	assert.match(mise, /darklua/);
-	assert.match(mise, /\[tasks\.release\]/);
 	assert.match(mise, /\[tasks\.assets\]/);
 	assert.match(read("asphalt.toml"), /src\/game\/assets\/shared/);
 	assert.match((await guardsEdit(dir, "src/game/assets/shared/Assets.luau")) ?? "", /mise run assets/);
-	assert.match((await guardsEdit(dir, "dist/app/server/Main.server.luau")) ?? "", /mise run release/);
-	assert.ok(fs.existsSync(path.join(dir, ".darklua.json")));
-	assert.match(read(".gitignore"), /^\/dist$/m);
-	assert.doesNotMatch(read(".github/workflows/ci.yml"), /mise run release/);
-	assert.match(mise, /\[tasks\."publish:build"\][^[]*depends = \["release"\]/);
-	assert.match(
-		mise,
-		/\[tasks\.publish\]\ndescription = .*\ndepends = \["publish:build"\]\nrun = .*publish\.ts build\/release\.rbxl/,
-	);
 });
 
 test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () => {
@@ -430,49 +415,6 @@ test("uploads assets with Asphalt", async () => {
 	assert.match(read("AGENTS.md"), /## Assets/);
 });
 
-test("builds a release with Darklua", async () => {
-	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--release", "darklua");
-	assert.equal(run.status, 0, run.stderr);
-	const dir = path.join(cwd, "my-game");
-	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-
-	assert.ok(fs.existsSync(path.join(dir, ".darklua.json")));
-	for (const script of ["darklua.ts", "release-project.ts"])
-		assert.ok(fs.existsSync(path.join(dir, "scripts", script)));
-	const mise = read("mise.toml");
-	assert.match(mise, /\[tools\][^[]*"github:seaofvoices\/darklua" = "\d[^"]*"/);
-	assert.match(mise, /\n\[tasks\.release\]\n/);
-	assert.match(read(".gitignore"), /^\/dist$/m);
-	assert.doesNotMatch(read(".github/workflows/ci.yml"), /mise run release/, "only publishing runs it");
-	assert.match(mise, /\[tasks\."publish:build"\][^[]*depends = \["release"\]/);
-	assert.match(
-		mise,
-		/\[tasks\.publish\]\ndescription = .*\ndepends = \["publish:build"\]\nrun = .*publish\.ts build\/release\.rbxl/,
-	);
-	assert.match(read("AGENTS.md"), /## Release builds/);
-	for (const file of ["dist/app/server/main.server.luau", "release.project.json"]) {
-		assert.match((await guardsEdit(dir, file)) ?? "", /mise run release/, file);
-	}
-});
-
-test("refuses Darklua in a partially managed game", () => {
-	const cwd = tempDir();
-	const run = create(
-		cwd,
-		"my-game",
-		"--no-git",
-		"--language",
-		"typescript",
-		"--managed",
-		"partial",
-		"--release",
-		"darklua",
-	);
-	assert.equal(run.status, 1);
-	assert.match(JSON.parse(run.stdout).error, /publishes from Studio/);
-});
-
 test("Asphalt writes its code into the shared code of a multi-place game", () => {
 	const cwd = tempDir();
 	const run = create(
@@ -485,8 +427,6 @@ test("Asphalt writes its code into the shared code of a multi-place game", () =>
 		"multi",
 		"--assets",
 		"asphalt",
-		"--release",
-		"darklua",
 	);
 	assert.equal(run.status, 0, run.stderr);
 	const read = (file: string) => fs.readFileSync(path.join(cwd, "my-game", file), "utf8");

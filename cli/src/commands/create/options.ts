@@ -1,5 +1,6 @@
 import * as p from "@clack/prompts";
 import { Command, CommanderError, Option } from "commander";
+import pc from "picocolors";
 import { printJsonError } from "../../base/logger.ts";
 import { DEFAULT_LANGUAGE, type Language, languages } from "../../domain/add-ons/language.ts";
 import {
@@ -18,6 +19,7 @@ import {
 import { nameProblem } from "../../domain/game/app-name.ts";
 import { folderProblem } from "../../domain/game/scaffold.ts";
 import { parseNameAndPath } from "./parse-name-and-path.ts";
+import { renderTitle } from "./title.ts";
 
 const DEFAULT_APP_NAME = "my-game";
 
@@ -55,20 +57,19 @@ function flagsConflict(given: Language | undefined, addOns: Partial<AddOnChoices
 
 /**
  * The recommended setup, one line per question with what else it offers, then what every game of
- * the language has anyway, for the note shown before the person takes it or customizes it.
+ * the language has anyway, for the note shown before the person takes it or chooses each part.
  */
 export function stackNote(language: Language, stack: readonly AddOn[], chosen: AddOnChoices): string {
 	const width = Math.max(...stack.map((addOn) => addOn.topic.length));
-	const labelOf = (addOn: AddOn, value: string) =>
-		addOn.choices.find((choice) => choice.value === value)?.label ?? "none";
 	const lines = stack.map((addOn) => {
+		const picked = addOn.choices.find((choice) => choice.value === chosen[addOn.name])?.label ?? "None";
 		const others = addOn.choices.filter((choice) => choice.value !== chosen[addOn.name]).map((c) => c.label);
 		const topic = addOn.topic[0]?.toUpperCase() + addOn.topic.slice(1);
-		const also = others.length > 0 ? `   (or ${others.join(", ")})` : "";
-		return `${topic.padEnd(width)}   ${labelOf(addOn, chosen[addOn.name] ?? NONE)}${also}`;
+		const also = others.length > 0 ? pc.dim(`  or ${others.join(", ")}`) : "";
+		return `${pc.dim(topic.padEnd(width))}  ${picked}${also}`;
 	});
 	const included = languages.find((option) => option.value === language)?.included;
-	return [...lines, "", `Every game has ${included}.`].join("\n");
+	return [...lines, "", pc.dim(`Every game also has ${included}.`)].join("\n");
 }
 
 function answerProblem(input: string, name: string | undefined): string | undefined {
@@ -143,7 +144,7 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 
 	let language = flags.language ?? DEFAULT_LANGUAGE;
 	let input = given ?? DEFAULT_APP_NAME;
-	const { git, install } = flags;
+	const { install } = flags;
 	const settle = (language: Language) => {
 		const settled = settleChoices(language, givenAddOns);
 		return "problem" in settled ? refuse(settled.problem) : settled.choices;
@@ -158,8 +159,11 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 		if (problem !== undefined) refuse(problem);
 	}
 	let chosen: AddOnChoices;
+	let git = flags.git;
 	if (ask) {
-		p.intro("create-baseplate");
+		const title = renderTitle();
+		if (title !== undefined) console.log(title);
+		p.intro(pc.inverse(" create-baseplate "));
 		const dir =
 			given ??
 			(await p.text({
@@ -176,11 +180,11 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 		cancelled(dir);
 		if (!languageGiven) {
 			const answer = await p.select({
-				message: "Which language?",
+				message: "Will you be using Luau or TypeScript?",
 				initialValue: DEFAULT_LANGUAGE as Language,
 				options: languages
 					.filter((option) => flagProblem(option.value, givenAddOns) === undefined)
-					.map(({ value, label, hint }) => ({ value, label, hint })),
+					.map(({ value, label }) => ({ value, label })),
 			});
 			cancelled(answer);
 			language = answer as Language;
@@ -188,51 +192,49 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 		const picked = settle(language);
 		const choose = async (addOn: AddOn) => {
 			const recommended = defaultFor(language, addOn, picked);
-			const option = (value: string, label: string, hint: string) => ({
-				value,
-				label,
-				hint: value === recommended ? `recommended · ${hint}` : hint,
-			});
+			const fits = addOn.choices.filter(
+				(choice) => findConflict(language, { ...picked, [addOn.name]: choice.value }) === undefined,
+			);
+			const [only] = fits;
+			if (only === undefined) {
+				picked[addOn.name] = recommended;
+				return;
+			}
+			if (fits.length === 1 && addOn.allowNone) {
+				const yes = await p.confirm({ message: addOn.question, initialValue: recommended !== NONE });
+				cancelled(yes);
+				picked[addOn.name] = yes === true ? only.value : NONE;
+				return;
+			}
 			const answer = await p.select({
 				message: addOn.question,
 				initialValue: recommended,
 				options: [
-					...addOn.choices
-						.filter((choice) => findConflict(language, { ...picked, [addOn.name]: choice.value }) === undefined)
-						.map((choice) => option(choice.value, choice.label, choice.hint)),
-					...(addOn.allowNone ? [option(NONE, "None", "add one when the game needs it")] : []),
+					...fits.map(({ value, label }) => ({ value, label })),
+					...(addOn.allowNone ? [{ value: NONE, label: "None" }] : []),
 				],
 			});
 			cancelled(answer);
 			picked[addOn.name] = answer as string;
 		};
 		const unanswered = addOnsByLanguage[language].filter((addOn) => givenAddOns[addOn.name] === undefined);
-		const inGroup = (group: AddOn["group"]) => unanswered.filter((addOn) => addOn.group === group);
-		for (const addOn of inGroup("shape")) await choose(addOn);
-		const libraries = inGroup("libraries");
-		const tools = inGroup("tools");
-		const stack = [...libraries, ...tools];
+		for (const addOn of unanswered.filter((addOn) => addOn.group === "shape")) await choose(addOn);
+		const stack = unanswered.filter((addOn) => addOn.group === "stack");
 		if (stack.length > 0) {
 			for (const addOn of stack) picked[addOn.name] = defaultFor(language, addOn, picked);
-			p.note(stackNote(language, stack, picked), "The recommended setup");
-			const topics = (addOns: readonly AddOn[]) => addOns.map((addOn) => addOn.topic).join(", ");
-			const answer = await p.select({
-				message: "Use the recommended setup?",
-				options: [
-					{ value: "recommended", label: "Yes" },
-					...(libraries.length > 0
-						? [{ value: "libraries", label: "Customize the libraries", hint: topics(libraries) }]
-						: []),
-					...(tools.length > 0
-						? [{ value: "everything", label: "Customize the libraries and tools", hint: topics(stack) }]
-						: []),
-				],
-			});
+			p.note(stackNote(language, stack, picked), "Recommended setup");
+			const take = await p.confirm({ message: "Would you like to use the recommended setup?" });
+			cancelled(take);
+			if (take === false) {
+				// Only earlier answers may rule a choice out: a later question's default, such as Reflex, mustn't hide Vide.
+				for (const addOn of stack) delete picked[addOn.name];
+				for (const addOn of stack) await choose(addOn);
+			}
+		}
+		if (git) {
+			const answer = await p.confirm({ message: "Should we initialize a Git repository and make the first commit?" });
 			cancelled(answer);
-			const asked = answer === "libraries" ? libraries : answer === "everything" ? stack : [];
-			// Only earlier answers may rule a choice out: a later question's default, such as Reflex, mustn't hide Vide.
-			for (const addOn of asked) delete picked[addOn.name];
-			for (const addOn of asked) await choose(addOn);
+			git = answer === true;
 		}
 		chosen = picked;
 		input = dir as string;

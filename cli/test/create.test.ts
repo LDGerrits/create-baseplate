@@ -116,9 +116,7 @@ test("locks the tools an add-on brings before installing them", () => {
 		assert.equal(run.status, 0, run.stderr);
 		return JSON.parse(run.stdout).nextSteps as string[];
 	};
-	const withTool = steps("with-darklua", "--release", "darklua");
 	assert.deepEqual(steps("asphalt-by-default").slice(1, 3), ["mise lock", "mise install"]);
-	assert.deepEqual(withTool.slice(1, 3), ["mise lock", "mise install"]);
 	assert.ok(
 		!steps("plain", "--data", "none", "--assets", "none").includes("mise lock"),
 		"the template's mise.lock already covers its own tools",
@@ -127,7 +125,7 @@ test("locks the tools an add-on brings before installing them", () => {
 
 test("leaves the first commit until mise.lock records the tools an add-on brings", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--release", "darklua");
+	const run = create(cwd, "my-game", "--assets", "asphalt");
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as {
 		git: boolean;
