@@ -107,6 +107,17 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-
+            pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate pack --pack-destination "$RUNNER_TEMP"
       # Node 22 before 22.18 strips types only with a flag, which the tests and scripts need.
       - name: Use the oldest supported Node
@@ -129,6 +140,17 @@ jobs:
           CLI: ${{ runner.temp }}/cli/node_modules/create-baseplate/dist/index.js
           GAMES_DIR: ${{ runner.temp }}/games
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Pull requests only read main's stores: theirs would crowd main's out of the cache. Pruning drops
+      # what no game here links to, so a store restored from an older lockfile doesn't keep growing;
+      # not on macOS, where pnpm clones files instead of linking them and pruning would empty it.
+      - id: pnpm-save
+        if: success() && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        run: if [ "$RUNNER_OS" != macOS ]; then pnpm store prune; fi
+      - if: steps.pnpm-save.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
 
   windows:
     name: Games on Windows (${{ matrix.name }})
@@ -151,6 +173,17 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-
+            pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate pack --pack-destination "$RUNNER_TEMP"
       - run: npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/cli" "$RUNNER_TEMP"/create-baseplate-*.tgz
       - run: node .github/scripts/run-games.ts check
@@ -159,6 +192,17 @@ jobs:
           CLI: ${{ runner.temp }}/cli/node_modules/create-baseplate/dist/index.js
           GAMES_DIR: ${{ runner.temp }}/games
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Pull requests only read main's stores: theirs would crowd main's out of the cache. Pruning drops
+      # what no game here links to, so a store restored from an older lockfile doesn't keep growing;
+      # not on macOS, where pnpm clones files instead of linking them and pruning would empty it.
+      - id: pnpm-save
+        if: success() && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        run: if [ "$RUNNER_OS" != macOS ]; then pnpm store prune; fi
+      - if: steps.pnpm-save.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
 
   macos:
     name: Games on macOS (${{ matrix.name }})
@@ -178,6 +222,17 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-
+            pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate pack --pack-destination "$RUNNER_TEMP"
       - run: npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/cli" "$RUNNER_TEMP"/create-baseplate-*.tgz
       - run: node .github/scripts/run-games.ts check
@@ -186,6 +241,17 @@ jobs:
           CLI: ${{ runner.temp }}/cli/node_modules/create-baseplate/dist/index.js
           GAMES_DIR: ${{ runner.temp }}/games
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Pull requests only read main's stores: theirs would crowd main's out of the cache. Pruning drops
+      # what no game here links to, so a store restored from an older lockfile doesn't keep growing;
+      # not on macOS, where pnpm clones files instead of linking them and pruning would empty it.
+      - id: pnpm-save
+        if: success() && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        run: if [ "$RUNNER_OS" != macOS ]; then pnpm store prune; fi
+      - if: steps.pnpm-save.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
 
   engine:
     # GitHub keeps one waiting job per concurrency group: a third run to ask replaces the second,
@@ -208,6 +274,17 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-${{ github.job }}-
+            pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate build
       - run: node .github/scripts/run-games.ts prepare
         env:
@@ -222,6 +299,17 @@ jobs:
           ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
           ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
           ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
+      # Pull requests only read main's stores: theirs would crowd main's out of the cache. Pruning drops
+      # what no game here links to, so a store restored from an older lockfile doesn't keep growing;
+      # not on macOS, where pnpm clones files instead of linking them and pruning would empty it.
+      - id: pnpm-save
+        if: success() && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
+        run: if [ "$RUNNER_OS" != macOS ]; then pnpm store prune; fi
+      - if: steps.pnpm-save.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
 
   passed:
     # The jobs above have names that change with the add-on sets, so a branch ruleset can't require them.
