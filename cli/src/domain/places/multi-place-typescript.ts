@@ -59,9 +59,16 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 			const source = path.join(placeDir, "src", "app", file);
 			if (!fs.statSync(source).isFile()) continue;
 			const code = fs.readFileSync(source, "utf8");
+			// A place compiles from the root (tsconfig.<place>.json), so its entry scripts' globs name the
+			// shared code and the place's own, from there.
 			fs.writeFileSync(
 				source,
-				code.replace(/^((?:import|export)\b[^"\n]*")\.\.\/\.\.\/(?!\.\.)/gm, "$1../../../../common/src/"),
+				code
+					.replace(/^((?:import|export)\b[^"\n]*")\.\.\/\.\.\/(?!\.\.)/gm, "$1../../../../common/src/")
+					.replace(
+						/^(\s*)Flamework\.addPathsGlob\("src\/([^"]*)"\);$/gm,
+						`$1Flamework.addPathsGlob("projects/common/src/$2");\n$1Flamework.addPathsGlob("projects/${place}/src/$2");`,
+					),
 			);
 		}
 		if (managed === "full") makePlaceWorld(dir, placeDir, place);

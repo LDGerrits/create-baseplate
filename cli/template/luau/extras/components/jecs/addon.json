@@ -2,9 +2,6 @@
 	"dependencies": {
 		"Jecs": "ukendio/jecs@=0.11.0"
 	},
-	"imports": {
-		"src/app/server/Main.server.luau": ["ServerScriptService.features.spinner.SpinnerService"]
-	},
 	"byManaged": {
 		"partial": {
 			"files": "files-partial",

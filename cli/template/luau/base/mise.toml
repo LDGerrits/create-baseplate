@@ -155,12 +155,3 @@ run = 'node scripts/with-env.ts ROBLOX_PUBLISH_* -- node scripts/each-place.ts "
 description = "Read-only: the errors first seen in a place version, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors -- 42, or -- --hours 6"
 run = 'node scripts/with-env.ts ROBLOX_ERRORS_* -- node scripts/each-place.ts "node {root}/scripts/errors.ts" --'
 
-[tasks.feature]
-description = "Start a feature: its network file, service with a spec, controller, and their entries in the entry scripts. In a multi-place game it goes in the shared code, or in one place when you name it: mise run feature shop lobby"
-usage = '''
-arg "<name>" help="The feature's name in camelCase, such as dailyReward"
-arg "[place]" help="Keep the feature to this place (a multi-place game)"
-flag "--system" help="Make a system in game/ that features import, not a feature"
-flag "--server" help="Make only the server side: the service and its spec, no remotes, controller or end-to-end test"
-'''
-run = 'node scripts/feature.ts "{{usage.name}}" "{{usage.place}}" {% if usage.system %}--system{% endif %} {% if usage.server %}--server{% endif %}'

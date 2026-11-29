@@ -95,12 +95,10 @@ test("applies the chosen add-ons", () => {
 	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/spinner.luau")));
 	assert.ok(!fs.existsSync(path.join(dir, "src/features/clicker")), "no example feature");
 
-	const main = read("src/app/server/main.server.ts");
-	assert.match(
-		main,
-		/import "\.\.\/\.\.\/game\/player-data\/server\/player-data-service";\n[\s\S]*Flamework\.ignite\(\)/,
-	);
-	assert.match(main, /features\/spinner\/server\/spinner-service/);
+	// The entry scripts find the add-ons' services by file name, so their files must be named for it.
+	assert.match(read("src/app/server/main.server.ts"), /Flamework\.addPathsGlob\("src\/\*\*\/server\/\*-service\.ts"\)/);
+	assert.ok(fs.existsSync(path.join(dir, "src/game/player-data/server/player-data-service.ts")));
+	assert.ok(fs.existsSync(path.join(dir, "src/features/spinner/server/spinner-service.ts")));
 
 	const agents = read("AGENTS.md");
 	assert.ok(agents.indexOf("## Player data") < agents.indexOf("<!-- rogen -->"), "add-on notes come before Rogen's");
@@ -154,11 +152,9 @@ test("creates a Luau game from the Luau template", () => {
 	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
 	assert.match(read("src/app/client/Game.storybook.luau"), /name = "coin-rush"/);
 	assert.match(read("AGENTS.md"), /^# coin-rush\n\nA Roblox game in Luau/);
-	assert.match(
-		read("src/app/server/Main.server.luau"),
-		/^local services: .* = \{\n\trequire\(.*PlayerDataService\),\n\trequire\(.*SpinnerService\),\n\}$/m,
-	);
-	assert.match(read("src/app/client/Start.luau"), /^local controllers: .* = \{\}$/m);
+	// The entry scripts start every …Service and …Controller by name.
+	assert.match(read("src/app/server/Main.server.luau"), /Loader\.MatchesName\("Service\$"\)/);
+	assert.match(read("src/app/client/Start.luau"), /Loader\.MatchesName\("Controller\$"\)/);
 	assert.deepEqual(fs.readdirSync(path.join(dir, "src/features")), ["spinner"], "only the components example");
 	for (const example of ["src/app/client/App.luau", "tests/e2e/clicker.luau"]) {
 		assert.ok(!fs.existsSync(path.join(dir, example)), `${example} isn't in the starting game`);
@@ -200,11 +196,8 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 	assert.match(wally, /\[server-dependencies\]\nProfileStore = "lm-loleris\/profilestore@=/);
 	assert.equal(JSON.parse(read("package.json")).dependencies, undefined, "no npm packages for the game");
 
-	const main = read("src/app/server/Main.server.luau");
-	assert.match(
-		main,
-		/local ServerScriptService = game:GetService\("ServerScriptService"\)\n\nlocal services: .* = \{\n\trequire\(ServerScriptService\.game\.playerdata\.PlayerDataService\),\n\trequire\(ServerScriptService\.features\.spinner\.SpinnerService\),\n\}/,
-	);
+	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.luau")));
+	assert.ok(fs.existsSync(path.join(dir, "src/features/spinner/server/SpinnerService.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.spec.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/spinner.luau")));
 
@@ -275,7 +268,7 @@ test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () =
 		assert.ok(exists(`projects/${place}/src/app/server/Main.server.luau`));
 		assert.ok(exists(`projects/${place}/world/default.project.json`));
 	}
-	assert.ok(exists("projects/common/src/.gitkeep"), "the shared code's folder stays, empty");
+	assert.ok(exists("projects/common/src/platform/loader/shared/Loader.luau"), "the shared code holds the loader");
 	assert.ok(!exists("projects/common/src/features"), "no feature to start with");
 	assert.ok(exists("projects/game/tests/e2e/.gitkeep"));
 	assert.ok(exists("projects/lobby/tests/e2e/.gitkeep"));

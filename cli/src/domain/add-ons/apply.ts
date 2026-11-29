@@ -38,7 +38,6 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		}
 		const mise = path.join(from, "mise.toml");
 		if (fs.existsSync(mise)) addMise(dir, fs.readFileSync(mise, "utf8"));
-		for (const [file, imports] of Object.entries(manifest.imports ?? {})) addImports(path.join(dir, file), imports);
 		const agents = fs.readFileSync(path.join(from, managedVariant?.agents ?? variant?.agents ?? "AGENTS.md"), "utf8");
 		const heading = manifest.replaceAgentsSection;
 		if (heading === undefined) addAgentsSection(dir, agents);
@@ -61,36 +60,6 @@ function editPackage(dir: string, add: Record<string, string>, remove: string[])
 	pkg.dependencies = sorted({ ...pkg.dependencies, ...add });
 	if (pkg.devDependencies !== undefined) pkg.devDependencies = sorted(pkg.devDependencies);
 	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
-}
-
-function addImports(file: string, imports: string[]) {
-	const lines = fs.readFileSync(file, "utf8").split("\n");
-	if (file.endsWith(".luau")) {
-		const last = lines.findLastIndex((line) => /^\s+require\(/.test(line));
-		if (last !== -1) {
-			const indent = /^\s+/.exec(lines[last] ?? "")?.[0] ?? "\t";
-			lines.splice(last + 1, 0, ...imports.map((module) => `${indent}require(${module}),`));
-		} else {
-			const empty = lines.findIndex((line) => /^local \w+: .* = \{\}$/.test(line));
-			if (empty === -1) throw new Error(`${file} has no list of required modules to add to`);
-			const service = "ServerScriptService";
-			const needsService =
-				imports.some((module) => module.startsWith(`${service}.`)) &&
-				!lines.some((line) => line.startsWith(`local ${service} `));
-			lines.splice(
-				empty,
-				1,
-				...(needsService ? [`local ${service} = game:GetService("${service}")`, ""] : []),
-				(lines[empty] ?? "").slice(0, -1),
-				...imports.map((module) => `\trequire(${module}),`),
-				"}",
-			);
-		}
-	} else {
-		const last = lines.findLastIndex((line) => line.startsWith("import "));
-		lines.splice(last + 1, 0, ...imports.map((module) => `import "${module}";`));
-	}
-	fs.writeFileSync(file, lines.join("\n"));
 }
 
 function editWally(dir: string, table: string, add: Record<string, string>, remove: string[]) {

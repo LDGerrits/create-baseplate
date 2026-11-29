@@ -8,6 +8,7 @@ import {
 	namingErrors,
 	silencedErrors,
 	specErrors,
+	startErrors,
 	storyErrors,
 } from "./source-rules.ts";
 
@@ -102,5 +103,33 @@ test("a package whose state the game shares, in two versions, is an error; anoth
 	assert.deepEqual(
 		duplicateErrors(lock).map((error) => error.split(" is installed")[0]),
 		["wally.lock: littensy/charm"],
+	);
+});
+
+test("a service is in server/ and named …Service, a controller in client/ and named …Controller", () => {
+	const at = "src/features/shop";
+	assert.deepEqual(startErrors(`${at}/server/ShopService.luau`, "server", ["features", "shop", "ShopService"], ""), []);
+	assert.deepEqual(
+		startErrors(`${at}/client/ShopController.luau`, "client", ["features", "shop", "ShopController"], ""),
+		[],
+	);
+	assert.match(
+		startErrors(`${at}/shared/ShopService.luau`, "shared", ["features", "shop", "ShopService"], "")[0] ?? "",
+		/only a module in server\/ named …Service starts/,
+	);
+	assert.match(
+		startErrors(`${at}/server/ShopController.luau`, "server", ["features", "shop", "ShopController"], "")[0] ?? "",
+		/only a module in client\/ named …Controller starts/,
+	);
+	const handler = "local ShopHandler = {}\nfunction ShopHandler.start()\nend\nreturn ShopHandler\n";
+	assert.match(
+		startErrors(`${at}/server/ShopHandler.luau`, "server", ["features", "shop", "ShopHandler"], handler)[0] ?? "",
+		/has a start function, but only modules named …Service are started.*ShopHandlerService/,
+	);
+	assert.deepEqual(startErrors(`${at}/server/Prices.luau`, "server", ["features", "shop", "Prices"], "return {}"), []);
+	assert.deepEqual(startErrors("src/app/server/Main.server.luau", "server", ["app", "Main.server"], ""), []);
+	assert.deepEqual(
+		startErrors(`${at}/server/ShopService.spec.luau`, "server", ["features", "shop", "ShopService.spec"], ""),
+		[],
 	);
 });

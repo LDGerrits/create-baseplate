@@ -9,12 +9,11 @@ import {
 	namingErrors,
 	packageErrors,
 	specErrors,
+	startErrors,
 	storyErrors,
 } from "./source-rules.ts";
 import { unguardedRemotes } from "./unguarded-remotes.ts";
 
-const SERVER_ENTRY = "app/server/main.server.ts";
-const CLIENT_ENTRY = "app/client/main.client.ts";
 const SKIPPED = new Set(["node_modules", "out", "include", "build", "dist", ".git"]);
 
 const multi = fs.existsSync("projects");
@@ -52,46 +51,8 @@ for (const file of filesUnder(".")) {
 	}
 }
 
-function importsOf(entry: string): Set<string> {
-	if (!fs.existsSync(entry)) return new Set();
-	const text = fs.readFileSync(entry, "utf8");
-	const imported = new Set<string>();
-	for (const [, specifier] of text.matchAll(/^\s*import\s+(?:[^"';]*?\s+from\s+)?["']([^"']+)["']/gm)) {
-		if (specifier === undefined || !specifier.startsWith(".")) continue;
-		const base = path.posix.join(path.posix.dirname(entry), specifier);
-		for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
-			if (inSources.has(candidate)) imported.add(candidate);
-		}
-	}
-	return imported;
-}
-
-const entries = places.map((place) => {
-	const root = multi ? `projects/${place}/src` : "src";
-	return { root, server: importsOf(`${root}/${SERVER_ENTRY}`), client: importsOf(`${root}/${CLIENT_ENTRY}`) };
-});
-
 for (const file of sources) {
-	const text = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-	const kind = /^\s*@(Service|Controller|Component)\s*\(/m.exec(text)?.[1];
-	if (kind === undefined) continue;
-	const owners = entries.filter(
-		(entry) => !multi || file.startsWith("projects/common/") || file.startsWith(`${entry.root}/`),
-	);
-	const started = owners.some((entry) =>
-		kind === "Service"
-			? entry.server.has(file)
-			: kind === "Controller"
-				? entry.client.has(file)
-				: entry.server.has(file) || entry.client.has(file),
-	);
-	if (started) continue;
-	const where =
-		kind === "Service" ? SERVER_ENTRY : kind === "Controller" ? CLIENT_ENTRY : `${SERVER_ENTRY} or ${CLIENT_ENTRY}`;
-	const root = multi ? "projects/<place>/src" : "src";
-	errors.push(
-		`${file}: a @${kind} that no entry script imports, so Flamework never starts it. Import it in ${root}/${where}.`,
-	);
+	errors.push(...startErrors(file, fs.readFileSync(file, "utf8")));
 }
 
 errors.push(...structureErrors(sources, sourceRoots));

@@ -9,8 +9,8 @@ This page describes a TypeScript game. A Luau game has the same shape in Luau's 
 
 Code in `src/` sits in four layers, and imports only go down:
 
-- `app/`: the entry scripts: `server/main.server.ts` and `client/main.client.ts` start Flamework. It may import every layer.
-- `features/<feature>/`: what the game could ship without, such as a shop or a season. `mise run feature <name>` writes the first. It may import `game`, `platform` and other features, but never in a cycle between feature folders.
+- `app/`: the entry scripts: `server/main.server.ts` and `client/main.client.ts` start Flamework, with every service, controller and component found by its file's name. It may import every layer.
+- `features/<feature>/`: what the game could ship without, such as a shop or a season. It may import `game`, `platform` and other features, but never in a cycle between feature folders.
 - `game/<system>/`: the always-on systems: the one receipt handler, the player's saved data, what features build on, concepts several features write. It never imports a feature or `app`.
 - `platform/<module>/`: game-agnostic Roblox code that would move unchanged to another game. It imports none of the others.
 
@@ -26,10 +26,10 @@ Code meets in three ways: a direct import by default; a registry in `game/` when
 
 ## Adding a feature
 
-`mise run feature <name>` starts one: an empty service and controller, and their imports in the entry scripts, so they start with the game. In a multi-place game the feature goes in the shared code; `mise run feature <name> <place>` keeps it to one place. `--system` writes a system in `game/` instead, and `--server` only the service, for what has no client side; the two combine. The rest is the feature's own code, which the `add-feature` skill walks an agent through:
+A feature is a folder with a service in `server/` and, if the client takes part, a controller in `client/`. The entry scripts start them by name (`<name>-service.ts` and `<name>-controller.ts` in TypeScript, `…Service` and `…Controller` in Luau), so a new one is never listed or imported anywhere. In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`. The `add-feature` skill walks an agent through it:
 
 1. Network events in `shared/<feature>-network.ts`.
-2. A Flamework service in `server/` and, if the client takes part, a controller in `client/`. Import each in the matching `main` file.
+2. A Flamework service in `server/` and, if the client takes part, a controller in `client/`.
 3. UI as a React component in `client/`, with a story.
 4. A spec for the service, and an end-to-end test for each request a client sends. The check fails on a service with no spec, a feature with remotes and no end-to-end test, and a component with no story.
 

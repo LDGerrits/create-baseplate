@@ -141,3 +141,27 @@ export function duplicateErrors(lockfile: string): string[] {
 				`pnpm-lock.yaml: ${name} is installed in versions ${[...found].sort().join(" and ")}, so the game would load two copies that don't share state. Pin the version the other packages need (\`pnpm why ${name}\` shows who needs which).`,
 		);
 }
+
+/** Where the entry scripts' `Flamework.addPathsGlob` finds each kind of class, by its file's name. */
+const STARTED: Record<string, { file: RegExp; where: string }> = {
+	Service: { file: /\/server\/[^/]+-service\.ts$/, where: "a server/ file named <name>-service.ts" },
+	Controller: {
+		file: /\/client\/[^/]+-controller\.tsx?$/,
+		where: "a client/ file named <name>-controller.ts (or .tsx)",
+	},
+	Component: {
+		file: /\/(server|client)\/[^/]+-component\.ts$/,
+		where: "a server/ or client/ file named <name>-component.ts",
+	},
+};
+
+/** A Flamework class the entry scripts won't find, because its file's name or folder doesn't match. */
+export function startErrors(file: string, source: string): string[] {
+	const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+	const kind = /^\s*@(Service|Controller|Component)\s*\(/m.exec(code)?.[1];
+	const started = kind === undefined ? undefined : STARTED[kind];
+	if (started === undefined || started.file.test(file)) return [];
+	return [
+		`${file}: the entry scripts start each @${kind} in ${started.where}, so Flamework never starts this one. Move or rename the file.`,
+	];
+}

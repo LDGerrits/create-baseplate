@@ -50,25 +50,25 @@ To remove it, delete `src/game/store/` if you wrote it and its section of `AGENT
 
 `--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`. New fields go in `player-data.ts`; `Reconcile` gives old saves the new defaults. Studio and the specs use ProfileStore's mock store. Package: `@rbxts/profile-store`; the service is imported in `main.server.ts`.
 
-To remove it, delete `src/game/player-data/`, its import in `main.server.ts`, and `pnpm remove @rbxts/profile-store`.
+To remove it, delete `src/game/player-data/` and run `pnpm remove @rbxts/profile-store`.
 
 ## Player data: Lapis
 
 `--data lapis` adds the same `PlayerDataService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. Lapis rejects data `validate` doesn't accept. Studio and the specs use `@rbxts/lapis-mockdatastore`; specs that load data skip in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
-To remove it, delete `src/game/player-data/`, its import in `main.server.ts`, and `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
+To remove it, delete `src/game/player-data/` and run `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
 
 ## Components: Flamework Components
 
 `--components flamework` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.rbxm` is one (with `--managed partial`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; the component is imported in `main.server.ts`.
 
-To remove it, delete `src/features/spinner/`, the model, the end-to-end test and the import, and `pnpm remove @flamework/components`.
+To remove it, delete `src/features/spinner/`, the model and the end-to-end test, and run `pnpm remove @flamework/components`.
 
 ## Components: Jecs
 
 `--components jecs` adds `SpinnerService`, which makes a [Jecs](https://github.com/Ukendio/jecs) entity for each part tagged `Spinner` and runs `spinnerSystem` each frame. Systems are functions of the world and the time, so `spinner-system.spec.ts` runs one on its own world. The same world part and end-to-end test come with it (with `--managed partial`, the test makes its own part). Package: `@rbxts/jecs`.
 
-To remove it, delete `src/features/spinner/`, the model, the end-to-end test and the import in `main.server.ts`, and `pnpm remove @rbxts/jecs`.
+To remove it, delete `src/features/spinner/`, the model, and the end-to-end test, and `pnpm remove @rbxts/jecs`.
 
 ## Assets: Asphalt
 
@@ -94,7 +94,7 @@ A [Luau game](/luau/) asks the same questions, with what Luau games use, and eac
 | `--components jecs` | `ukendio/jecs` | `src/features/spinner/server/`: `SpinnerSystem.luau` and its spec, `SpinnerService.luau`; the world part and `tests/e2e/spinner.luau` |
 | `--assets asphalt` | | `assets/`, `asphalt.toml`, `scripts/assets.ts`; uploads write `src/game/assets/shared/Assets.luau`, which luau-lsp types from its table |
 
-A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines there and run `mise run install`. Services an add-on starts are listed in `src/app/server/Main.server.luau`. Flamework Components is a roblox-ts choice; Reflex needs `--ui react`.
+A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines there and run `mise run install`. The entry scripts start an add-on's services by name, so deleting its folder stops them. Flamework Components is a roblox-ts choice; Reflex needs `--ui react`.
 
 ## Removing an add-on
 

@@ -9,7 +9,7 @@ Vide from `ReplicatedStorage.Packages.Vide`. A component is a function that runs
 
 The game starts without a UI. To add one, write a root component in `src/app/client/App.luau` (a function returning a `ScreenGui` with `ResetOnSpawn = false`) and mount it from `Start.start()` in `src/app/client/Start.luau`, after the controllers start:
 
-App.luau reaches a feature's client components the way `Start.luau` reaches its controllers: `require(script.Parent.Parent.features.shop.ShopPanel)`, and a system's as `require(script.Parent.Parent.game.coins.CoinsCounter)` (not a local named `game`, which would hide the global).
+App.luau reaches a feature's client components from `script`, since client code is cloned into each player: `require(script.Parent.Parent.features.shop.ShopPanel)`, and a system's as `require(script.Parent.Parent.game.coins.CoinsCounter)` (not a local named `game`, which would hide the global).
 
 ```lua
 -- In Studio, Vide checks for mistakes and gives readable errors; live servers skip that cost.

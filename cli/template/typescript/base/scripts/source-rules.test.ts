@@ -8,6 +8,7 @@ import {
 	namingErrors,
 	packageErrors,
 	specErrors,
+	startErrors,
 	storyErrors,
 } from "./source-rules.ts";
 
@@ -128,5 +129,28 @@ test("a package whose state the game shares, in two versions, is an error; a sta
 	assert.deepEqual(
 		duplicateErrors(lockfile).map((error) => error.split(" is installed")[0]),
 		["pnpm-lock.yaml: @rbxts/ripple"],
+	);
+});
+
+test("a Flamework class is in a file the entry scripts' globs find", () => {
+	const service = "@Service()\nexport class ShopService {}\n";
+	const controller = "@Controller()\nexport class ShopController {}\n";
+	assert.deepEqual(startErrors("src/features/shop/server/shop-service.ts", service), []);
+	assert.deepEqual(startErrors("src/features/shop/client/shop-controller.ts", controller), []);
+	assert.deepEqual(startErrors("src/app/client/ui-controller.tsx", controller), []);
+	assert.deepEqual(
+		startErrors("src/features/spinner/server/spinner-component.ts", '@Component({ tag: "Spinner" })\n'),
+		[],
+	);
+	assert.match(
+		startErrors("src/features/shop/server/shop.ts", service)[0] ?? "",
+		/server\/ file named <name>-service\.ts/,
+	);
+	assert.match(startErrors("src/features/shop/shared/shop-service.ts", service)[0] ?? "", /never starts/);
+	assert.deepEqual(startErrors("src/features/shop/server/prices.ts", "export const PRICES = {};\n"), []);
+	assert.deepEqual(
+		startErrors("src/features/shop/server/notes.ts", "// @Service() was here\n"),
+		[],
+		"comments don't count",
 	);
 });

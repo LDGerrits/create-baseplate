@@ -65,7 +65,10 @@ test("blocks commands that skip the rules, from each tool's shell", () => {
 	assert.equal(reason({ tool_name: "run_shell_command", tool_input: { command: "mise run check" } }), undefined);
 	assert.equal(reason({ tool_name: "Bash", tool_input: { command: "git diff scripts/publish.ts" } }), undefined);
 	assert.equal(reason({ tool_name: "Bash", tool_input: { command: 'git commit -m "mise run publish"' } }), undefined);
-	assert.equal(reason({ tool_name: "Bash", tool_input: { command: "mise run feature publish-button" } }), undefined);
+	assert.equal(
+		reason({ tool_name: "Bash", tool_input: { command: "mise run ui -- --filter publish-button" } }),
+		undefined,
+	);
 	assert.equal(
 		reason({ tool_name: "Bash", tool_input: { command: 'git commit -am "Fix mise run publish"' } }),
 		undefined,

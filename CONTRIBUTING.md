@@ -27,7 +27,6 @@ A new question, or a choice of an existing one, also goes in its language's list
 | --- | --- | --- |
 | `dependencies` | no | Packages to add, pinned to exact versions. TypeScript: npm packages for `package.json`'s `dependencies`, `{ "@rbxts/charm": "0.11.1" }`. Luau: Wally packages for `wally.toml`'s `[dependencies]`, by alias, `{ "Charm": "littensy/charm@=0.11.1" }`. |
 | `serverDependencies` | no | Luau: Wally packages only the server loads, for `wally.toml`'s `[server-dependencies]`, such as ProfileStore. |
-| `imports` | no | What a main file starts. TypeScript: side-effect imports to add after its last import, so Flamework starts what they define: `{ "src/app/server/main.server.ts": ["../../features/spinner/server/spinner-service"] }`. Luau: require expressions added to its list of services or controllers: `{ "src/app/server/Main.server.luau": ["ServerScriptService.features.spinner.SpinnerService"] }`. |
 | `removeDependencies` | no | Packages the choice replaces, removed from `dependencies` or `devDependencies` (in Luau, by alias from any table of `wally.toml`). |
 | `removeFiles` | no | Base files or folders the choice replaces or drops, deleted before `files/` is copied. |
 | `removeMiseTasks` | no | Tasks of the game's `mise.toml` the choice removes, by name (`["sync", "publish"]`), whatever other add-ons have done to them. |

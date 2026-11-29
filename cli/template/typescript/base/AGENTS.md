@@ -40,9 +40,9 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 Code in `src/` sits in four layers, and imports only go down: `app`, then `features`, then `game`, then `platform`. The check fails on anything else.
 
-- `app/`: the entry scripts (`app/server/main.server.ts` and `app/client/main.client.ts` import every service and controller and start Flamework) and the UI root. It may import every layer.
-- `features/<feature>/`: what the game could ship without: a shop, quests, a season. `mise run feature <name>` creates one, an empty service and controller that start with the game (`--server` for one with no client side). It may import `game`, `platform` and other features, but the features never import each other in a cycle.
-- `game/<system>/`: the always-on systems: platform singletons (the one `ProcessReceipt`, the player's saved data), what features build on (currency, teams) and concepts several features write. `mise run feature <name> --system` starts one. It never imports a feature or `app`.
+- `app/`: the entry scripts and the UI root. `app/server/main.server.ts` starts every Flamework service and component in a file named `<name>-service.ts` or `<name>-component.ts` in a `server/` folder, and `app/client/main.client.ts` every controller and component in a `client/` folder named `<name>-controller.ts` or `<name>-component.ts`: their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported. It may import every layer.
+- `features/<feature>/`: what the game could ship without: a shop, quests, a season. Its service is `server/<name>-service.ts` and its controller `client/<name>-controller.ts`. It may import `game`, `platform` and other features, but the features never import each other in a cycle.
+- `game/<system>/`: the always-on systems: platform singletons (the one `ProcessReceipt`, the player's saved data), what features build on (currency, teams) and concepts several features write. It never imports a feature or `app`.
 - `platform/<module>/`: game-agnostic Roblox code that would move unchanged to another game: network middleware, sound playback, UI primitives. It imports none of the other layers.
 
 A feature or a system? Delete the folder: if the game still works, it's a feature; if other code breaks, it belongs in `game/`.
@@ -59,7 +59,7 @@ Code meets in three ways. Import directly by default: a feature imports the serv
 
 ## Server and client
 
-- **Never trust the client.** Clients ask; services decide. Check every request on the server: rate limits, ownership, cost, distance, cooldowns. Flamework checks the types of remote arguments, not whether the request is allowed. Limit how often each client-to-server remote may come with `rateLimit` (events) or `rateLimitFunction` from `src/platform/network/server/rate-limit.ts`, as the service `mise run feature` writes does.
+- **Never trust the client.** Clients ask; services decide. Check every request on the server: rate limits, ownership, cost, distance, cooldowns. Flamework checks the types of remote arguments, not whether the request is allowed. Limit how often each client-to-server remote may come with `rateLimit` (events) or `rateLimitFunction` from `src/platform/network/server/rate-limit.ts`; the `add-feature` skill shows one.
 - **Services own server state.** Only a service changes its state; other code calls its methods. Depend on another service through the constructor: `constructor(private readonly data: PlayerDataService) {}`.
 - **Controllers run the client side.** A controller handles input and the server's events and keeps what the UI shows; the root component subscribes to it.
 - **Clean up what you start.** What lives as long as something else (a tagged part, a player, a round) goes in a `Janitor` from `@rbxts/janitor`: its connections, the threads `task.delay` returns, the instances it made. Destroy the Janitor when that thing ends. Connections to an instance end when it is destroyed.

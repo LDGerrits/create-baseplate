@@ -10,12 +10,11 @@ import {
 	namingErrors,
 	silencedErrors,
 	specErrors,
+	startErrors,
 	storyErrors,
 } from "./source-rules.ts";
 import { unguardedRemotes } from "./unguarded-remotes.ts";
 
-const SERVER_ENTRY = "app/server/Main.server.luau";
-const CLIENT_ENTRY = "app/client/Start.luau";
 const SKIPPED = new Set([
 	"node_modules",
 	"Packages",
@@ -65,11 +64,6 @@ for (const file of filesUnder(".")) {
 const code = (file: string) =>
 	fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/--\[(=*)\[[\s\S]*?\]\1\]|--.*$/gm, "") : "";
 
-const entries = places.map((place) => {
-	const root = multi ? `projects/${place}/src` : "src";
-	return { root, server: code(`${root}/${SERVER_ENTRY}`), client: code(`${root}/${CLIENT_ENTRY}`) };
-});
-
 const ROUTE = /^(server|shared|client)$/;
 const SUFFIX = /@(server|client|shared)$/;
 
@@ -99,31 +93,9 @@ function routeOf(file: string): { side: string; names: string[] } | undefined {
 	return side === undefined ? undefined : { side, names };
 }
 
-function lists(entry: string, names: string[]): boolean {
-	const tail = names.slice(-2).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-	return new RegExp(`\\b${tail.join("\\s*\\.\\s*")}\\s*\\)`).test(entry);
-}
-
 for (const file of sources) {
 	const route = routeOf(file);
-	const name = route?.names.at(-1) ?? "";
-	const side =
-		route?.side === "server" && name.endsWith("Service")
-			? "server"
-			: route?.side === "client" && name.endsWith("Controller")
-				? "client"
-				: undefined;
-	if (route === undefined || side === undefined) continue;
-	const owners = entries.filter(
-		(entry) => !multi || file.startsWith("projects/common/") || file.startsWith(`${entry.root}/`),
-	);
-	if (owners.some((entry) => lists(side === "server" ? entry.server : entry.client, route.names))) continue;
-	const kind = side === "server" ? "service" : "controller";
-	const root = multi ? "projects/<place>/src" : "src";
-	const where = side === "server" ? SERVER_ENTRY : CLIENT_ENTRY;
-	errors.push(
-		`${file}: a ${kind} no entry script lists, so it never starts. Add its require to the ${kind === "service" ? "services" : "controllers"} in ${root}/${where}.`,
-	);
+	if (route !== undefined) errors.push(...startErrors(file, route.side, route.names, code(file)));
 }
 
 errors.push(...structureErrors(sources, sourceRoots));
