@@ -73,7 +73,7 @@ function checkForge(config: string, scripts: string) {
 for (const language of ["luau", "typescript"]) {
 	test(`${language}: the world maps the usual content services, and forge guards the loop`, () => {
 		const cwd = tempDir();
-		const run = create(cwd, "my-game", "--no-git", "--language", language);
+		const run = create(cwd, "my-game", "--no-git", "--language", language, "--managed", "full");
 		assert.equal(run.status, 0, run.stderr);
 		const dir = path.join(cwd, "my-game");
 		checkWorld(path.join(dir, "world"));
@@ -88,7 +88,7 @@ for (const language of ["luau", "typescript"]) {
 
 	test(`${language}: every place of a multi-place game has the same world and guards`, () => {
 		const cwd = tempDir();
-		const run = create(cwd, "my-game", "--no-git", "--language", language, "--places", "multi");
+		const run = create(cwd, "my-game", "--no-git", "--language", language, "--places", "multi", "--managed", "full");
 		assert.equal(run.status, 0, run.stderr);
 		const dir = path.join(cwd, "my-game");
 		for (const place of ["lobby", "game"]) {
@@ -107,7 +107,7 @@ for (const language of ["luau", "typescript"]) {
 
 	test(`${language}: a multi-place game has a world its places share`, () => {
 		const cwd = tempDir();
-		const run = create(cwd, "my-game", "--no-git", "--language", language, "--places", "multi");
+		const run = create(cwd, "my-game", "--no-git", "--language", language, "--places", "multi", "--managed", "full");
 		assert.equal(run.status, 0, run.stderr);
 		const dir = path.join(cwd, "my-game");
 		const shared = path.join(dir, "projects", "common", "world");

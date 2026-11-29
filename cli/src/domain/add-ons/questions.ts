@@ -44,10 +44,11 @@ const managed: AddOn = {
 	valueName: "mode",
 	question: "Should the map live in files in git, or stay in Studio?",
 	choices: [
+		{ value: "partial", label: "In Studio (works with Team Create)" },
 		{ value: "full", label: "In files in git" },
-		{ value: "partial", label: "In Studio" },
 	],
-	defaultValue: "full",
+	// Roblox recommends partial management for most teams: fully managed places can't use Team Create.
+	defaultValue: "partial",
 	allowNone: false,
 	group: "shape",
 	topic: "where the map lives, in files in git (full) or in Studio (partial)",
@@ -59,8 +60,9 @@ const assets: AddOn = {
 	valueName: "tool",
 	question: "Would you like to use Asphalt to upload images and sounds?",
 	choices: [{ value: "asphalt", label: "Asphalt" }],
-	defaultValue: "asphalt",
-	defaultByManaged: { partial: NONE },
+	// Asphalt uploads what the files reference; with the map in Studio, assets go in from Studio.
+	defaultValue: NONE,
+	defaultByManaged: { full: "asphalt" },
 	allowNone: true,
 	group: "stack",
 };
@@ -221,9 +223,13 @@ export function flagHelp(name: string): string {
 	const listed = ({ addOn }: (typeof asked)[number]) =>
 		valuesOf(addOn)
 			.map((value) => {
-				if (value !== addOn.defaultValue) return value;
-				const partial = addOn.defaultByManaged?.partial;
-				return `${value} (default${partial === undefined ? "" : `; ${partial} with --managed partial`})`;
+				const by = Object.entries(addOn.defaultByManaged ?? {}).filter(([, choice]) => choice === value);
+				if (value !== addOn.defaultValue) {
+					return by.length === 0
+						? value
+						: `${value} (default with ${by.map(([mode]) => `--managed ${mode}`).join(", ")})`;
+				}
+				return `${value} (default)`;
 			})
 			.join(", ");
 	const lists = asked.map(listed);

@@ -319,5 +319,5 @@ if (files.state === "settled") {
 const rulesOff = readRules().off;
 const skipped = list.filter((step) => outcomes.get(step.name)?.skipped !== undefined).map((step) => step.name);
 console.log(
-	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length} steps${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 ? `; rules off in package.json: ${[...rulesOff].join(", ")}` : ""})`,
+	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length} steps${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 ? `; rules off: ${[...rulesOff].join(", ")}` : ""})`,
 );

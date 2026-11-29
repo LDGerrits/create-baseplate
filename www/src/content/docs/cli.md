@@ -21,7 +21,7 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 | `--language <language>` | `luau` (default): Luau with Wally, StyLua, Selene and luau-lsp; or `typescript`: roblox-ts with Flamework. Asked first; each language has its own questions. |
 | `--ui <library>` | UI: `vide` (Luau's default) or `react` (TypeScript's default). |
 | `--places <layout>` | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/`. |
-| `--managed <mode>` | `full` (default): Rojo manages the whole place, code and world as files, built and published from git; or `partial`: Rojo manages only the code, and Studio keeps the place and its world. |
+| `--managed <mode>` | `partial` (default): Rojo manages only the code, and Studio keeps the place and its world, which works with Team Create; or `full`: Rojo manages the whole place, code and world as files, built and published from git. |
 | `--state <library>` | Client state: `reflex` (TypeScript's default; with React only), `charm` (Luau's default, and the default with Vide) or `none`. |
 | `--data <library>` | Player data: `profilestore` (Luau's default), `lapis` (TypeScript's default) or `none`. |
 | `--components <library>` | Components on tagged instances: `flamework` (TypeScript only, its default), `observers` (Luau only, its default), `jecs` or `none`. |

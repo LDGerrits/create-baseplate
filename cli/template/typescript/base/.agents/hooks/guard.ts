@@ -172,7 +172,8 @@ export function namedFiles(payload: Payload, input = toolInput(payload)): string
 const STUDIO_TOOL = /(?:^|[_\-:/.])(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)$/;
 // Luau that writes a script: its source, or a new one. Read from the call's arguments as JSON, where
 // a quote is escaped: `Instance.new(\\"Script\\")`.
-const WRITES_CODE = /\.Source\s*=(?!=)|Instance\.new\(\s*\\?["'](Script|LocalScript|ModuleScript)\\?["']|UpdateSourceAsync/;
+const WRITES_CODE =
+	/\.Source\s*=(?!=)|Instance\.new\(\s*\\?["'](Script|LocalScript|ModuleScript)\\?["']|UpdateSourceAsync/;
 const CODE_IN_FILES =
 	"The game's code is TypeScript in `src/` (and `projects/`, in a multi-place game), which Sloptor compiles and Rojo serves to Studio: edit the `.ts` files, not scripts in Studio, where the next sync overwrites the edit and the check never sees it. Build instances (parts, models, lighting) in Studio; write code on disk.";
 const LIVE_LUAU =
@@ -198,15 +199,23 @@ function checkStudioTool(tool: string, name: string, input: Record<string, unkno
 // The check's convention rules (scripts/rules.ts, whose names the hooks' tests keep the same as
 // these). Turning one off in package.json is the user's call, not a way to pass the check.
 export const RULE_NAMES = ["layers", "naming", "startByName", "specs", "stories", "e2e"];
+// The ones off until package.json turns them on (`"specs": true`), as in scripts/rules.ts.
+export const OFF_BY_DEFAULT = ["specs", "stories", "e2e"];
 
-/** The rules an edit turns off: `"<rule>": false` in the new text that the old text didn't have. */
+/**
+ * The rules an edit turns off: `"<rule>": false` in the new text that the old text didn't have, or a
+ * `"<rule>": true` it removed from a rule that is off by default.
+ */
 export function rulesTurnedOff(before: string, after: string): string[] {
-	const offIn = (text: string) =>
-		new Set(
-			[...text.matchAll(/"(\w+)"\s*:\s*false/g)]
-				.map((match) => match[1] ?? "")
-				.filter((name) => RULE_NAMES.includes(name)),
-		);
+	const offIn = (text: string) => {
+		const off = new Set(OFF_BY_DEFAULT);
+		for (const [, name = "", on] of text.matchAll(/"(\w+)"\s*:\s*(true|false)/g)) {
+			if (!RULE_NAMES.includes(name)) continue;
+			if (on === "false") off.add(name);
+			else off.delete(name);
+		}
+		return off;
+	};
 	const had = offIn(before);
 	return [...offIn(after)].filter((rule) => !had.has(rule));
 }

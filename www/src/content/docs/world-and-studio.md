@@ -3,7 +3,7 @@ title: World and Studio
 description: The map as files, syncback, and driving Studio from an agent.
 ---
 
-This page is about a game Rojo manages in full, the default. A game created with `--managed partial` keeps its world in Studio: see [When Studio keeps the world](#when-studio-keeps-the-world).
+This page is about a game Rojo manages in full, created with `--managed full`. A game with the default, partial management, keeps its world in Studio: see [When Studio keeps the world](#when-studio-keeps-the-world).
 
 ## The world
 

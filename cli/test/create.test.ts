@@ -118,7 +118,7 @@ test("locks the tools an add-on brings before installing them", () => {
 		assert.equal(run.status, 0, run.stderr);
 		return JSON.parse(run.stdout).nextSteps as string[];
 	};
-	assert.deepEqual(steps("asphalt-by-default").slice(1, 3), ["mise lock", "mise install"]);
+	assert.deepEqual(steps("asphalt-by-default", "--managed", "full").slice(1, 3), ["mise lock", "mise install"]);
 	assert.ok(
 		!steps("plain", "--data", "none", "--components", "none", "--assets", "none").includes("mise lock"),
 		"the template's mise.lock already covers its own tools",

@@ -6,7 +6,14 @@ import path from "node:path";
 import { test } from "node:test";
 import { changedFiles, failureOutput, wantsCheck } from "./check.ts";
 import { biomeProblems, compilerProblems, editedFiles, editedOutput, filesToCheck } from "./edited.ts";
-import { guardOutput, guardReason, type Payload, RULE_NAMES } from "./guard.ts";
+import {
+	guardOutput,
+	guardReason,
+	OFF_BY_DEFAULT as OFF_BY_DEFAULT_GUARD,
+	type Payload,
+	RULE_NAMES,
+	rulesTurnedOff,
+} from "./guard.ts";
 import { isShell, movesFiles, runsTask, writtenSince } from "./written.ts";
 
 const root = "/game";
@@ -554,8 +561,8 @@ test("an agent can't turn off one of the check's rules, but can edit package.jso
 	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") =>
 		guardReason({ tool_name, tool_input: { file_path: "package.json", ...tool_input } }, root, root);
 	assert.match(
-		edit({ old_string: '"stories": false', new_string: '"stories": false, "specs": false' }) ?? "",
-		/`specs` is the user's call/,
+		edit({ old_string: '"stories": false', new_string: '"stories": false, "naming": false' }) ?? "",
+		/`naming` is the user's call/,
 	);
 	assert.equal(edit({ old_string: '"stories": false', new_string: '"stories": false, "private": false' }), undefined);
 	assert.equal(
@@ -573,18 +580,26 @@ test("an agent can't turn off one of the check's rules, but can edit package.jso
 				tool_name: "apply_patch",
 				tool_input: {
 					command:
-						'*** Begin Patch\n*** Update File: package.json\n-\t\t"rules": {}\n+\t\t"rules": { "e2e": false }\n*** End Patch',
+						'*** Begin Patch\n*** Update File: package.json\n-\t\t"rules": {}\n+\t\t"rules": { "startByName": false }\n*** End Patch',
 				},
 			},
 			root,
 			root,
 		) ?? "",
-		/`e2e`/,
+		/`startByName`/,
 	);
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
 test("the guard knows the same rules as the check", async () => {
-	const { RULES } = await import("../../scripts/rules.ts");
+	const { RULES, OFF_BY_DEFAULT } = await import("../../scripts/rules.ts");
 	assert.deepEqual([...RULE_NAMES].sort(), Object.keys(RULES).sort());
+	assert.deepEqual([...OFF_BY_DEFAULT_GUARD].sort(), [...OFF_BY_DEFAULT].sort());
+});
+
+test("turning a rule off counts removing the true that turned on one that is off by default", () => {
+	assert.deepEqual(rulesTurnedOff('"rules": { "specs": true }', '"rules": {}'), ["specs"]);
+	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "naming": false }'), ["naming"]);
+	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "specs": true }'), [], "turning one on is fine");
+	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "specs": false }'), [], "already off");
 });

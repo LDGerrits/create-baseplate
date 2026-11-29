@@ -1,7 +1,7 @@
 // The check's convention rules: how this template lays out and covers a game, as opposed to its
 // safety rules (client code reaching the server, unguarded remotes, saving by hand), which always
-// run. A game turns one off in package.json, `"baseplate": { "rules": { "specs": false } }`, and
-// the check says which are off each time it passes. Agents follow the rules left on and never turn
+// run. A game turns one off in package.json, `"baseplate": { "rules": { "naming": false } }`, or on
+// (`"specs": true`) one that is off until it does, and the check says which are off each time it passes. Agents follow the rules left on and never turn
 // one off themselves (the guard hook stops them); that is the user's call.
 import fs from "node:fs";
 
@@ -16,6 +16,9 @@ export const RULES = {
 
 export type Rule = keyof typeof RULES;
 
+/** The rules a game has off until package.json turns them on: what it covers with tests and stories. */
+export const OFF_BY_DEFAULT: readonly Rule[] = ["specs", "stories", "e2e"];
+
 const isRule = (name: string): name is Rule => Object.hasOwn(RULES, name);
 
 /** The rules package.json turns off, and the names in it that aren't rules. */
@@ -24,14 +27,15 @@ export function readRules(packageJson = "package.json"): { off: Set<Rule>; unkno
 	try {
 		rules = (JSON.parse(fs.readFileSync(packageJson, "utf8")) as { baseplate?: { rules?: unknown } }).baseplate?.rules;
 	} catch {
-		return { off: new Set(), unknown: [] };
+		return { off: new Set(OFF_BY_DEFAULT), unknown: [] };
 	}
-	const off = new Set<Rule>();
+	const off = new Set<Rule>(OFF_BY_DEFAULT);
 	const unknown: string[] = [];
 	if (typeof rules !== "object" || rules === null) return { off, unknown };
 	for (const [name, on] of Object.entries(rules)) {
 		if (!isRule(name)) unknown.push(name);
 		else if (on === false) off.add(name);
+		else if (on === true) off.delete(name);
 	}
 	return { off, unknown };
 }
@@ -51,10 +55,18 @@ export const unknownRuleErrors = (unknown: string[]) =>
 		(name) => `package.json: baseplate.rules has no rule "${name}". The rules: ${Object.keys(RULES).join(", ")}.`,
 	);
 
-/** The rules an edit to package.json turns off that `before` had on: what an agent mustn't do alone. */
+/**
+ * The rules an edit to package.json turns off that `before` had on, by writing `false` or by
+ * removing the `true` that turned on a rule that is off by default: what an agent mustn't do alone.
+ */
 export function rulesTurnedOff(before: string, after: string): Rule[] {
-	const offIn = (text: string) =>
-		new Set([...text.matchAll(/"(\w+)"\s*:\s*false/g)].map((match) => match[1] ?? "").filter(isRule));
+	const offIn = (text: string) => {
+		const off = new Set<Rule>(OFF_BY_DEFAULT);
+		for (const [, name = "", on] of text.matchAll(/"(\w+)"\s*:\s*(true|false)/g)) {
+			if (isRule(name)) on === "false" ? off.add(name) : off.delete(name);
+		}
+		return off;
+	};
 	const had = offIn(before);
 	return [...offIn(after)].filter((rule) => !had.has(rule));
 }

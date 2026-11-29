@@ -100,7 +100,7 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 	assert.match(shown, /UI {13}Vide {2}or React/);
 	assert.match(shown, /Player data {4}ProfileStore {2}or Lapis\s/);
 	assert.doesNotMatch(shown, /or none|, none/, "leaving a part out is for choosing each part");
-	assert.match(shown, /Asset uploads {2}Asphalt\s/);
+	assert.match(shown, /Asset uploads {2}None {2}or Asphalt\s/, "no Asphalt by default when Studio keeps the map");
 	assert.match(shown, /Always {9}Remo, t, Janitor/);
 	assert.doesNotMatch(shown, /client state\?/, "the recommended setup skips the stack's questions");
 	assert.doesNotMatch(shown, /Install the tools/, "--no-install answers that");
@@ -109,7 +109,7 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 	assert.equal(pkg.baseplate.language, "luau");
 	assert.deepEqual(
 		[pkg.baseplate.addOns.state, pkg.baseplate.addOns.data, pkg.baseplate.addOns.assets],
-		["charm", "profilestore", "asphalt"],
+		["charm", "profilestore", "none"],
 	);
 	assert.equal(pkg.baseplate.addOns.places, "single");
 	assert.ok(!fs.existsSync(path.join(dir, ".git")), "answered no to git");
@@ -164,6 +164,6 @@ test("--help gives each add-on flag its values and each language's default", () 
 		help,
 		/--components <library> components: Luau: observers \(default\), jecs, none; TypeScript: flamework \(default\), jecs, none/,
 	);
-	assert.match(help, /--assets <tool> asset uploads: asphalt \(default; none with --managed partial\), none/);
+	assert.match(help, /--assets <tool> asset uploads: asphalt \(default with --managed full\), none \(default\)/);
 	assert.match(help, /--language <language> the game's language/);
 });

@@ -212,15 +212,23 @@ function checkStudioTool(tool: string, name: string, input: Record<string, unkno
 // The check's convention rules (scripts/rules.ts, whose names the hooks' tests keep the same as
 // these). Turning one off in package.json is the user's call, not a way to pass the check.
 export const RULE_NAMES = ["layers", "naming", "startByName", "specs", "stories", "e2e"];
+// The ones off until package.json turns them on (`"specs": true`), as in scripts/rules.ts.
+export const OFF_BY_DEFAULT = ["specs", "stories", "e2e"];
 
-/** The rules an edit turns off: `"<rule>": false` in the new text that the old text didn't have. */
+/**
+ * The rules an edit turns off: `"<rule>": false` in the new text that the old text didn't have, or a
+ * `"<rule>": true` it removed from a rule that is off by default.
+ */
 export function rulesTurnedOff(before: string, after: string): string[] {
-	const offIn = (text: string) =>
-		new Set(
-			[...text.matchAll(/"(\w+)"\s*:\s*false/g)]
-				.map((match) => match[1] ?? "")
-				.filter((name) => RULE_NAMES.includes(name)),
-		);
+	const offIn = (text: string) => {
+		const off = new Set(OFF_BY_DEFAULT);
+		for (const [, name = "", on] of text.matchAll(/"(\w+)"\s*:\s*(true|false)/g)) {
+			if (!RULE_NAMES.includes(name)) continue;
+			if (on === "false") off.add(name);
+			else off.delete(name);
+		}
+		return off;
+	};
 	const had = offIn(before);
 	return [...offIn(after)].filter((rule) => !had.has(rule));
 }
