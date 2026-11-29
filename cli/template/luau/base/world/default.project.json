@@ -1,13 +1,43 @@
 {
 	"name": "world",
 	"syncbackRules": {
-		"ignoreProperties": { "Instance": ["SerializedOverrides"] },
-		"ignoreTrees": ["Workspace/Camera"]
+		"ignoreProperties": {
+			"Instance": ["ExplorerIconContent", "ScriptGuid", "SerializedOverrides"]
+		},
+		"ignoreTrees": ["Workspace/Camera", "StarterPlayer/StarterPlayerScripts"]
 	},
 	"tree": {
 		"$className": "DataModel",
 		"Lighting": {
 			"$path": "lighting.project.json"
+		},
+		"MaterialService": {
+			"$path": "material-service.project.json"
+		},
+		"ReplicatedStorage": {
+			"$className": "ReplicatedStorage",
+			"Assets": {
+				"$path": "ReplicatedStorage/Assets"
+			}
+		},
+		"ServerStorage": {
+			"$path": "ServerStorage"
+		},
+		"SoundService": {
+			"$path": "sound-service.project.json"
+		},
+		"StarterGui": {
+			"$path": "starter-gui.project.json"
+		},
+		"StarterPack": {
+			"$path": "StarterPack"
+		},
+		"StarterPlayer": {
+			"$className": "StarterPlayer",
+			"$path": "StarterPlayer"
+		},
+		"Teams": {
+			"$path": "Teams"
 		},
 		"Workspace": {
 			"$path": "workspace.project.json"

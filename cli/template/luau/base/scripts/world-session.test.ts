@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { hashDirectory, ownersOf, staleness, unmappedMessage } from "./world-session.ts";
+
+const SCRIPT = path.join(import.meta.dirname, "world-session.ts");
+
+const GAME = {
+	tree: {
+		$className: "DataModel",
+		ReplicatedStorage: {
+			Packages: { $path: { optional: "Packages" } },
+			Assets: { $path: "world/ReplicatedStorage/Assets" },
+		},
+		ServerScriptService: { $path: "src/app/server" },
+		Workspace: { $path: "world/workspace.project.json" },
+		StarterPlayer: { $path: "world/StarterPlayer", StarterPlayerScripts: { $path: "src/app/client" } },
+	},
+};
+
+test("ownersOf says who owns each node: a path into world/, any other path, or the children a node names", () => {
+	assert.deepEqual(ownersOf(GAME.tree), {
+		ReplicatedStorage: { Packages: "code", Assets: "world" },
+		ServerScriptService: "code",
+		Workspace: "world",
+		StarterPlayer: "world",
+	});
+});
+
+test("hashDirectory changes with a file's content and name, and not between two reads", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "world-hash-"));
+	try {
+		fs.mkdirSync(path.join(dir, "a"));
+		fs.writeFileSync(path.join(dir, "a", "one"), "1");
+		fs.writeFileSync(path.join(dir, "two"), "2");
+		const first = hashDirectory(dir);
+		assert.equal(first, hashDirectory(dir));
+		fs.writeFileSync(path.join(dir, "two"), "3");
+		const edited = hashDirectory(dir);
+		assert.notEqual(edited, first);
+		fs.renameSync(path.join(dir, "two"), path.join(dir, "three"));
+		assert.notEqual(hashDirectory(dir), edited);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("staleness refuses a place nothing built, and one built from another world/", () => {
+	assert.match(staleness({}, "x") ?? "", /wasn't built by a forge session/);
+	assert.match(staleness({ world: "a" }, "b") ?? "", /world\/ changed since Studio's place was built/);
+	assert.equal(staleness({ world: "a" }, "a"), undefined);
+});
+
+test("unmappedMessage names what would be dropped and how to keep it, and caps the list", () => {
+	const lines = Array.from({ length: 7 }, (_, index) => `ServerStorage.Item${index}\tModel\t${index}`);
+	const message = unmappedMessage(lines);
+	assert.match(message, /ServerStorage\.Item0 \(Model\)\n/);
+	assert.match(message, /ServerStorage\.Item4 \(Model, 4 inside\)\n/);
+	assert.match(message, /and 2 more/);
+	assert.doesNotMatch(message, /Item5/);
+	assert.match(message, /Move it under a mapped folder/);
+});
+
+const MAKE_PLACE = `
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local game = roblox.Instance.new("DataModel")
+local function put(service, class, name)
+	local instance = roblox.Instance.new(class)
+	instance.Name = name
+	instance.Parent = game:GetService(service)
+end
+put("ReplicatedStorage", "Folder", "Packages")
+put("ReplicatedStorage", "Folder", "Assets")
+put("ServerScriptService", "Script", "Main")
+if process.env.STRAY ~= nil then
+	put("ReplicatedStorage", "Folder", "Stray")
+	put("SoundService", "Sound", "Theme")
+end
+fs.writeFile("build/world.rbxl", roblox.serializePlace(game))
+`;
+
+function session(dir: string, command: string, env: Record<string, string> = {}) {
+	const result = spawnSync(process.execPath, [SCRIPT, command], {
+		cwd: dir,
+		encoding: "utf8",
+		env: { ...process.env, ...env },
+	});
+	return { status: result.status, output: result.stdout + result.stderr };
+}
+
+function makeGame() {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "world-session-"));
+	fs.mkdirSync(path.join(dir, "world"));
+	fs.mkdirSync(path.join(dir, "build"));
+	fs.writeFileSync(path.join(dir, "world", "a.rbxm"), "a");
+	fs.writeFileSync(path.join(dir, "game.project.json"), JSON.stringify(GAME));
+	fs.writeFileSync(path.join(dir, "make.luau"), MAKE_PLACE);
+	return dir;
+}
+
+/** What forge does around the hooks: it builds the place. */
+function build(dir: string, stray = false) {
+	assert.equal(session(dir, "open").status, 0);
+	const lune = spawnSync("lune", ["run", "make"], {
+		cwd: dir,
+		encoding: "utf8",
+		env: { ...process.env, ...(stray ? { STRAY: "1" } : {}) },
+	});
+	assert.equal(lune.status, 0, lune.stderr);
+	assert.equal(session(dir, "built").status, 0);
+}
+
+test("a session builds the place, syncs it, and refuses a syncback once world/ moved", () => {
+	const dir = makeGame();
+	try {
+		build(dir);
+		assert.equal(session(dir, "before-syncback").status, 0, "a place with only mapped content may sync");
+		assert.equal(session(dir, "synced").status, 0);
+
+		fs.writeFileSync(path.join(dir, "world", "b.rbxm"), "pulled");
+		const refused = session(dir, "before-syncback");
+		assert.equal(refused.status, 1);
+		assert.match(refused.output, /world\/ changed since Studio's place was built/);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a syncback refuses a place no session built", () => {
+	const dir = makeGame();
+	try {
+		fs.writeFileSync(path.join(dir, "build", "world.rbxl"), "");
+		const refused = session(dir, "before-syncback");
+		assert.equal(refused.status, 1);
+		assert.match(refused.output, /wasn't built by a forge session/);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a syncback refuses content nothing maps, in a mapped service's folders and in a service with no mapping", () => {
+	const dir = makeGame();
+	try {
+		build(dir, true);
+		const refused = session(dir, "before-syncback");
+		assert.equal(refused.status, 1);
+		assert.match(refused.output, /ReplicatedStorage\.Stray \(Folder\)/);
+		assert.match(refused.output, /SoundService\.Theme \(Sound\)/);
+		assert.doesNotMatch(refused.output, /Packages \(|Assets \(|Main \(/);
+		assert.equal(session(dir, "before-syncback", { BASEPLATE_NO_WORLD_SCAN: "1" }).status, 0);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a rebuild waits for Studio's saved edits to be synced back, and stops when they can't be", () => {
+	const dir = makeGame();
+	try {
+		build(dir);
+		assert.equal(session(dir, "open").status, 0, "nothing was saved since the build");
+
+		const later = new Date(Date.now() + 60_000);
+		fs.utimesSync(path.join(dir, "build", "world.rbxl"), later, later);
+		const stopped = session(dir, "open", { PATH: path.join(dir, "no-forge") });
+		assert.equal(stopped.status, 1);
+		assert.match(stopped.output, /Not rebuilding build\/world\.rbxl/);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});

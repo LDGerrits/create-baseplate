@@ -9,11 +9,23 @@ export default defineConfig({
 	// Save through forge's Studio plugin, without showing Studio's File menu or taking keyboard focus.
 	studio: { saveMethod: "capture" },
 	open: { projectPath: "world/default.project.json", buildOutputPath: "build/world.rbxl" },
+	// runOnStart writes each save in Studio back into world/. scripts/world-session.ts keeps that from
+	// losing or reverting work: before a rebuild of build/world.rbxl it syncs back what Studio saved
+	// and nothing synced, and it refuses a syncback when world/ changed since the place was built (a
+	// pull, a branch switch) or the place holds content no project file maps.
 	syncback: { inputPath: "build/world.rbxl", projectPath: "world/default.project.json", runOnStart: true },
 	hooks: {
 		compile: { post: ["rogen write --quiet", "node scripts/game-project.ts", "node scripts/world-types.ts"] },
+		open: { pre: ["node scripts/world-session.ts open"] },
+		build: { post: ["node scripts/world-session.ts built"] },
 		syncback: {
-			post: ["biome check --write world", "node scripts/game-project.ts", "node scripts/world-types.ts"],
+			pre: ["node scripts/world-session.ts before-syncback"],
+			post: [
+				"biome check --write world",
+				"node scripts/game-project.ts",
+				"node scripts/world-types.ts",
+				"node scripts/world-session.ts synced",
+			],
 		},
 	},
 });

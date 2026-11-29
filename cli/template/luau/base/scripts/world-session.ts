@@ -1,0 +1,203 @@
+// Keeps a Studio session from losing or reverting work in world/. rbx-forge runs it as hooks (see
+// rbx-forge.config.ts), in the place's folder:
+//
+//   open          before forge builds build/world.rbxl: syncs back what Studio saved and `mise run
+//                 sync` didn't, so the rebuild doesn't throw it away
+//   built         after a build: records which world/ the place was built from
+//   before-syncback  before every syncback: refuses when world/ changed since that build (a pull or
+//                 a branch switch), which syncback would undo, or when the place holds content
+//                 that no project file maps, which syncback would drop
+//   synced        after a syncback: records the new state
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+const PLACE = "build/world.rbxl";
+const STAMP = ".forge/world-stamp.json";
+const MAP = ".forge/world-map.json";
+
+interface Stamp {
+	/** The hash of world/ the place was built from, or synced into. */
+	world?: string;
+	/** The place file's modification time then. */
+	place?: number;
+	/** A build is about to start: when, and the hash of world/ then. */
+	pending?: { at: number; world: string };
+	/** A syncback is running: the place file's modification time when it began. */
+	syncing?: number;
+}
+
+/** Who owns a node: world/ (syncback writes it), the code (Rojo serves it), or a table of children. */
+export type Owner = "world" | "code" | { [name: string]: Owner };
+
+/** A hash of every file under `dir`, by path and content. */
+export function hashDirectory(dir: string): string {
+	const hash = createHash("sha1");
+	const walk = (folder: string) => {
+		for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+			const file = path.join(folder, entry.name);
+			if (entry.isDirectory()) {
+				walk(file);
+			} else {
+				hash.update(`${path.relative(dir, file).replaceAll("\\", "/")}\0`);
+				hash.update(fs.readFileSync(file));
+				hash.update("\0");
+			}
+		}
+	};
+	if (fs.existsSync(dir)) walk(dir);
+	return hash.digest("hex");
+}
+
+/**
+ * Who owns each node of game.project.json's tree: a `$path` into world/ is the world's, any other
+ * `$path` is the code's, and a node without one holds the children it names.
+ */
+export function ownersOf(tree: Record<string, unknown>): Record<string, Owner> {
+	const owners: Record<string, Owner> = {};
+	for (const [name, value] of Object.entries(tree)) {
+		if (name.startsWith("$") || typeof value !== "object" || value === null) continue;
+		const node = value as Record<string, unknown>;
+		const $path = node.$path as string | { optional: string } | undefined;
+		if ($path === undefined) {
+			owners[name] = ownersOf(node);
+		} else {
+			const file = typeof $path === "string" ? $path : $path.optional;
+			owners[name] = /^(\.\/)?world(\/|$)/.test(file) ? "world" : "code";
+		}
+	}
+	return owners;
+}
+
+const read = (): Stamp => {
+	try {
+		return JSON.parse(fs.readFileSync(STAMP, "utf8")) as Stamp;
+	} catch {
+		return {};
+	}
+};
+const write = (stamp: Stamp) => {
+	fs.mkdirSync(path.dirname(STAMP), { recursive: true });
+	fs.writeFileSync(STAMP, `${JSON.stringify(stamp)}\n`);
+};
+const modified = () => (fs.existsSync(PLACE) ? fs.statSync(PLACE).mtimeMs : undefined);
+
+const STALE = `world/ changed since Studio's place was built (a pull, a branch switch or an edit by hand), and syncing the place back would undo those changes.
+Studio's unsynced edits are in ${PLACE}. To keep them, put world/ back as it was (git stash, or switch back), run \`mise run sync\`, then bring the changes in again.
+To drop them instead, delete ${PLACE}; the next \`mise run dev\` or \`forge restart\` builds a place from world/.`;
+
+/** Why a syncback must not run now, or undefined when it may. */
+export function staleness(stamp: Stamp, world: string): string | undefined {
+	if (stamp.world === undefined) {
+		return `${PLACE} wasn't built by a forge session of this game (there is no ${STAMP}), so syncing it back could undo changes in world/. Delete ${PLACE}; the next \`mise run dev\` builds a place from world/.`;
+	}
+	return stamp.world === world ? undefined : STALE;
+}
+
+/** The lines `unmapped` found, as a message that says how to keep what they name. */
+export function unmappedMessage(lines: string[]): string {
+	const shown = lines.slice(0, 5).map((line) => {
+		const [name, className, count] = line.split("\t");
+		return `  ${name} (${className}${Number(count) > 0 ? `, ${count} inside` : ""})`;
+	});
+	if (lines.length > shown.length) shown.push(`  and ${lines.length - shown.length} more`);
+	return [
+		`The saved place holds content that neither world/ nor the code maps, so syncback would drop it:`,
+		...shown,
+		"Move it under a mapped folder in Studio (ReplicatedStorage.Assets, ServerStorage, StarterGui, ...), or map its service in world/default.project.json, then sync again.",
+	].join("\n");
+}
+
+function unmapped(): string[] {
+	if (process.env.BASEPLATE_NO_WORLD_SCAN !== undefined) return [];
+	if (!fs.existsSync("game.project.json")) {
+		throw new Error("game.project.json is missing: run `mise run generate`, then sync again.");
+	}
+	const game = JSON.parse(fs.readFileSync("game.project.json", "utf8")) as { tree: Record<string, unknown> };
+	fs.mkdirSync(path.dirname(MAP), { recursive: true });
+	fs.writeFileSync(MAP, JSON.stringify(ownersOf(game.tree)));
+	const scan = spawnSync("lune", ["run", path.join(import.meta.dirname, "world-scan"), PLACE, MAP], {
+		encoding: "utf8",
+		shell: process.platform === "win32",
+		maxBuffer: 256 * 1024 * 1024,
+	});
+	if (scan.status !== 0) {
+		throw new Error(
+			`Couldn't read ${PLACE} to see what it holds: ${scan.error?.message ?? scan.stderr.trim()}\nSet BASEPLATE_NO_WORLD_SCAN=1 to sync without that check.`,
+		);
+	}
+	return scan.stdout.split("\n").filter((line) => line !== "");
+}
+
+function fail(message: string): never {
+	console.error(message);
+	process.exit(1);
+}
+
+export function beforeSyncback() {
+	const stamp = read();
+	const problem = staleness(stamp, hashDirectory("world"));
+	if (problem !== undefined) fail(problem);
+	if (!fs.existsSync(PLACE)) fail(`${PLACE} doesn't exist: save the place in Studio first.`);
+	let lines: string[];
+	try {
+		lines = unmapped();
+	} catch (error) {
+		return fail((error as Error).message);
+	}
+	if (lines.length > 0) fail(unmappedMessage(lines));
+	write({ ...stamp, syncing: modified() });
+}
+
+export function synced() {
+	const stamp = read();
+	write({ world: hashDirectory("world"), place: stamp.syncing ?? modified() });
+}
+
+/** The error message in forge's JSON output, which is one object per line. */
+function reasonOf(output: string): string | undefined {
+	for (const line of output.split("\n").reverse()) {
+		try {
+			const message = (JSON.parse(line) as { error?: { message?: string } }).error?.message;
+			if (message !== undefined) return message;
+		} catch {}
+	}
+	return undefined;
+}
+
+/** Before forge builds the place: sync back what Studio saved since the last build or sync. */
+export function beforeOpen() {
+	const stamp = read();
+	const now = modified();
+	if (now !== undefined && now !== stamp.place) {
+		console.error(`${PLACE} holds edits Studio saved and nothing synced: syncing them into world/ before the rebuild.`);
+		const sync = spawnSync("forge", ["syncback"], { encoding: "utf8", shell: process.platform === "win32" });
+		if (sync.status !== 0) {
+			fail(
+				`${reasonOf(sync.stdout ?? "") ?? sync.error?.message ?? sync.stderr?.trim()}\nNot rebuilding ${PLACE}: Studio's saved edits aren't in world/. Fix the above, or delete ${PLACE} to drop them.`,
+			);
+		}
+	}
+	write({ ...read(), pending: { at: Date.now(), world: hashDirectory("world") } });
+}
+
+/** After a build: if it rebuilt the place, record what it was built from. */
+export function built() {
+	const { pending, ...stamp } = read();
+	if (pending === undefined) return;
+	const now = modified();
+	write(now !== undefined && now >= pending.at ? { world: pending.world, place: now } : stamp);
+}
+
+if (import.meta.main) {
+	const commands: Record<string, () => void> = {
+		open: beforeOpen,
+		built,
+		"before-syncback": beforeSyncback,
+		synced,
+	};
+	const command = commands[process.argv[2] ?? ""];
+	if (command === undefined) fail(`Usage: node scripts/world-session.ts <${Object.keys(commands).join("|")}>`);
+	command();
+}

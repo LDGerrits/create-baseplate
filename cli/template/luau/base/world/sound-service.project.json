@@ -1,0 +1,7 @@
+{
+	"name": "sound-service",
+	"tree": {
+		"$className": "SoundService",
+		"$path": "SoundService"
+	}
+}

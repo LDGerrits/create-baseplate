@@ -2,7 +2,7 @@
 // it, and a live game shouldn't have it, so only the place the engine tests upload gets it.
 import fs from "node:fs";
 import path from "node:path";
-import { mapPaths, type ProjectNode, testProjectOf, writeIfChanged } from "./rojo-project.ts";
+import { mapPaths, mergeTrees, type ProjectNode, testProjectOf, writeIfChanged } from "./rojo-project.ts";
 
 const code = JSON.parse(fs.readFileSync("default.project.json", "utf8"));
 const world = JSON.parse(fs.readFileSync("world/default.project.json", "utf8"));
@@ -10,11 +10,13 @@ const world = JSON.parse(fs.readFileSync("world/default.project.json", "utf8"));
 const tree: ProjectNode = { ...code.tree };
 for (const [service, node] of Object.entries(world.tree as Record<string, ProjectNode>)) {
 	if (service.startsWith("$")) continue;
-	if (service in tree) {
-		console.error(`game-project: ${service} is in both default.project.json and world/; keep each service in one`);
+	const mapped = mapPaths(node, (p) => path.posix.join("world", p));
+	try {
+		tree[service] = service in tree ? mergeTrees(tree[service] as ProjectNode, mapped, service) : mapped;
+	} catch (error) {
+		console.error(`game-project: ${(error as Error).message}`);
 		process.exit(1);
 	}
-	tree[service] = mapPaths(node, (p) => path.posix.join("world", p));
 }
 
 const game = { ...code, name: "game", tree };

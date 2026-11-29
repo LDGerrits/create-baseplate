@@ -30,6 +30,8 @@ for (const language of ["typescript", "luau"]) {
 			"scripts/publish.ts",
 			"scripts/publish.test.ts",
 			"scripts/world-types.ts",
+			"scripts/world-session.ts",
+			"scripts/world-scan.luau",
 			".github/workflows/publish.yml",
 			".claude/rules/edit-world.md",
 		]) {

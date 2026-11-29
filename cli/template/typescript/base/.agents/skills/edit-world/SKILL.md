@@ -7,7 +7,7 @@ description: Build, change or inspect the game's world, the map, lighting and pl
 
 The world lives in `world/` as files, apart from the code:
 
-- `world/default.project.json` maps each world service (`Workspace`, `Lighting`) to a project file beside it, which holds the service's properties (`$properties`: a light's brightness, the workspace's gravity), and a folder of its instances. Each instance is an `.rbxm`, a binary file read as text with `rbx-merge` (below); a few classes, such as a `Sky` or a `Sound`, are a `.model.json`, and a folder or `Tool` is a folder.
+- `world/default.project.json` maps each world service to a project file beside it, which holds the service's properties (`$properties`: a light's brightness, the workspace's gravity, `StreamingEnabled`), and a folder of its instances. It maps `Workspace`, `Lighting`, `ReplicatedStorage.Assets`, `ServerStorage`, `StarterGui`, `StarterPack`, `StarterPlayer` (its settings and `StarterCharacter`), `SoundService`, `Teams` and `MaterialService`. The code owns the rest of `ReplicatedStorage` (shared code, packages), `ServerScriptService` and `StarterPlayerScripts`. Each instance is an `.rbxm`, a binary file read as text with `rbx-merge` (below); a few classes, such as a `Sky` or a `Sound`, are a `.model.json`, and a folder or `Tool` is a folder.
 - Rojo serves only the code; Studio opens a place built from `world/` alone; syncback writes Studio's edits into `world/` and never touches code.
 - `game.project.json` (generated) joins code and world for builds and tests. `src/world.d.ts` (generated) types every world instance, so code can write `Workspace.SpawnLocation`.
 
@@ -18,13 +18,13 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 1. `forge up --studio --syncback --json` opens a hidden Studio on the world, with the code synced in (the `drive-studio` skill has the details). The session is yours when `data.started` is `true`.
 2. Call `list_roblox_studios` until a Studio whose `file` is `world.rbxl` appears: it attaches about half a minute after forge opens it. Use that one's `id` in every call. Any other Studio is the user's: leave it alone.
 3. Build (below), and look at what you built.
-4. `mise run sync`: forge saves the place, then syncback writes the edits into `world/`, formats the JSON and regenerates the types.
+4. `mise run sync`: forge saves the place, then syncback writes the edits into `world/`, formats the JSON and regenerates the types. It stops before writing, and says why, when the place holds instances neither the code nor `world/` maps (move them under a mapped folder, or map their service), or when `world/` changed since the place was built, such as by a pull: syncing would undo that change. Don't work around it; tell the user.
 5. Review `git diff world/`: once `mise run install` has run in this clone, git shows an `.rbxm` as text. Keep what you built and undo the rest, such as an attribute a Studio plugin left.
 6. `mise run check`, and `forge down --json` when you're done. Leave a session you didn't start running.
 
 ### Build
 
-- **One `execute_luau` call per piece**, with `datamodel_type` `Edit`: a script that makes a whole platform run, room or row of trees, not a call per part. Group what you build into one `Model` per area or asset, named for what it is, under `Workspace` (or a folder of related models): each becomes one `.rbxm` (`world/Workspace/Town.rbxm`), so a change shows in one small diff and two people on different areas don't collide. Name the parts that matter; syncback names the files after them. Loose parts in `Workspace` are one file each.
+- **One `execute_luau` call per piece**, with `datamodel_type` `Edit`: a script that makes a whole platform run, room or row of trees, not a call per part. Group what you build into one `Model` per area or asset, named for what it is, under `Workspace` (or a folder of related models); assets the game clones go in `ReplicatedStorage.Assets` (what clients need) or `ServerStorage` (server only), and UI designed in Studio in `StarterGui`: each becomes one `.rbxm` (`world/Workspace/Town.rbxm`), so a change shows in one small diff and two people on different areas don't collide. Name the parts that matter; syncback names the files after them. Loose parts in `Workspace` are one file each.
 - **Undo:** each `execute_luau` call is one step in Studio's history, so `game:GetService("ChangeHistoryService"):Undo()` in the next call takes back the last one.
 - **Many instances** (a few hundred and up): build in chunks of up to about 1000, each in a container that isn't parented yet; parent the chunk, then `task.wait()` once before the next. Studio is frozen until the script yields, and the MCP connection can drop.
 - **What code reacts to** (lava, checkpoints, doors) gets a tag (`CollectionService:AddTag` in Studio) rather than a special name, as the game's components look for tags.
@@ -44,7 +44,7 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 
 ### Change a value
 
-Make a change in Studio, as above, and sync it back; a hand edit can't touch an `.rbxm`. For a service's own settings, such as a light's brightness or the workspace's gravity, edit `$properties` in `world/lighting.project.json` or `world/workspace.project.json` and run `mise run check`. If a forge session is running, `forge restart` rebuilds Studio's place from `world/`; sync first, or Studio's unsynced edits are lost.
+Make a change in Studio, as above, and sync it back; a hand edit can't touch an `.rbxm`. For a service's own settings, such as a light's brightness or the workspace's gravity, edit `$properties` in `world/lighting.project.json` or `world/workspace.project.json` and run `mise run check`. If a forge session is running, `forge restart` rebuilds Studio's place from `world/`; it first syncs back what Studio saved, but not what it didn't save: run `mise run sync` first.
 
 ## Art and large models
 
@@ -57,7 +57,7 @@ Make a change in Studio, as above, and sync it back; a hand edit can't touch an 
 
 A copy placed by hand is a separate instance: changing the original leaves it as it was. To place an asset many times, keep it once and place markers:
 
-1. Keep the asset in `world/ServerStorage/Props/`, as a model named after it (add `ServerStorage` to the world as the last gotcha says).
+1. Keep the asset in `world/ServerStorage/Props/`, as a model named after it.
 2. Where it stands, place a marker: an anchored, invisible, non-colliding Part named after the asset, tagged `Prop`, its pivot where the asset's goes.
 3. A server service swaps each marker for the asset when the game starts: for each part `CollectionService` tags `Prop`, clone the model of its name, `PivotTo` the marker's pivot, parent it where the marker was, and destroy the marker. Give it a spec, and fail loudly on a marker whose asset is missing.
 
@@ -65,11 +65,12 @@ Changing the asset then changes every place it stands, and the world's files sta
 
 ## Gotchas
 
-- Syncback stops, writing nothing, when two instances directly under `Workspace` or `Lighting` share a name, or when a name can't be a file name (a trailing space, `/`, `:`). Group what repeats instead of renaming it: a `Model` or `Folder` (a forest, a row of lamps) becomes one `.rbxm`, and names repeat freely inside it.
+- Syncback stops, writing nothing, when two instances directly under a mapped service or folder (`Workspace`, `Lighting`, `ReplicatedStorage.Assets`, `ServerStorage`, `StarterGui`, ...) share a name, or when a name can't be a file name (a trailing space, `/`, `:`). Group what repeats instead of renaming it: a `Model` or `Folder` (a forest, a row of lamps) becomes one `.rbxm`, and names repeat freely inside it.
 - Sync with `mise run sync`, which saves before it syncs: without a save, syncback reads the last saved place.
 - Syncback picks the file type for a new instance (an `.rbxm` for a part or a model, a `.model.json` for a `Sky`, `Sound` or `ParticleEmitter`), and an instance keeps the type it has. A link between two files, such as a weld's `Part0` in another model, is a `Rojo_Target_<Property>` attribute holding the target's `Rojo_Id`, which textconv shows as an attribute.
 - Studio joins touching parts with a `Snap` when it opens the place; syncback keeps the joint, with `Rojo_Id` attributes to link it.
-- `forge restart` rebuilds Studio's place from `world/` and drops the edits you haven't synced: run `mise run sync` first.
+- `forge restart` rebuilds Studio's place from `world/`: it syncs back what Studio saved first, and drops what it didn't save, so run `mise run sync` first. When `world/` changed since the place was built, it stops instead, with Studio's saved edits still in `build/world.rbxl`: put `world/` back as it was and sync, or delete `build/world.rbxl` to drop them.
 - An edit to `world/`'s files reaches Studio only through `forge restart`. Rojo serves just the code, and its live sync couldn't set a MeshId, Terrain or a union anyway.
 - Terrain is one blob that rbx-merge can't merge inside, so one person changes it at a time. When two branches both changed it, keep one side and redo the other's edit in Studio.
-- A service lives in the code or the world, never both. To add one, such as `SoundService`, give it a project file and a folder like `Workspace`, and map it in `world/default.project.json`.
+- Anything in a service or folder that neither the code nor `world/` maps is lost, so the sync refuses it. To keep a service not listed above, such as `ReplicatedFirst`, give it a folder in `world/` and map it in `world/default.project.json`; a node can take children from both the code and the world, but the world can't add to a folder the code maps with `$path`, and a setting can't be in both.
+- `Workspace` streams (`StreamingEnabled`): the client may not have a part yet. Client code waits for it (`WaitForChild` with a timeout, or reacts to tagged instances through the components pattern); server code can index the world directly. A model the client must have whole gets `ModelStreamingMode` `Atomic` (streams in whole) or `Persistent` (always present): set it on the model in Studio.

@@ -57,11 +57,11 @@ world/                 the map and lighting, edited in Studio and synced back
 
 ## Changing the world
 
-The map and lighting live in `world/` and change in Studio:
+The map, lighting and the assets the code uses live in `world/` and change in Studio. `world/` maps `Workspace`, `Lighting`, `ReplicatedStorage.Assets`, `ServerStorage`, `StarterGui`, `StarterPack`, `StarterPlayer` (its settings and `StarterCharacter`), `SoundService`, `Teams` and `MaterialService`: put what clients need in `ReplicatedStorage.Assets`, what only the server needs in `ServerStorage`, and UI you design in Studio in `StarterGui`. The rest of `ReplicatedStorage`, `ServerScriptService` and `StarterPlayerScripts` are the code's.
 
-1. `mise run dev` opens Studio on the world, with the code synced in. It first writes back what you saved in Studio last time, so a session you didn't sync isn't lost.
-2. Build in Studio, by hand or through your agent (Studio's MCP). Keep each area or asset in one `Model` or `Folder`, named for what it is: each becomes one `.rbxm` in `world/`, and names may repeat inside it. Two loose instances directly in `Workspace` with the same name stop the sync until one is renamed or grouped.
-3. Save in Studio, then `mise run sync`: it writes what changed into `world/`, and deletes what you removed.
+1. `mise run dev` opens Studio on the world, with the code synced in. Before it rebuilds the place, it syncs back what you saved in Studio and didn't sync, so a session isn't lost; it stops, and says so, when `world/` changed since the place was built (a pull, a branch switch), since syncing would undo that change.
+2. Build in Studio, by hand or through your agent (Studio's MCP). Keep each area or asset in one `Model` or `Folder`, named for what it is: each becomes one `.rbxm` in `world/`, and names may repeat inside it. Two loose instances directly in `Workspace`, or directly in a folder such as `ReplicatedStorage.Assets`, with the same name stop the sync until one is renamed or grouped.
+3. Save in Studio, then `mise run sync`: it writes what changed into `world/`, and deletes what you removed. It stops, and lists them, when the place holds instances neither the code nor `world/` maps, which the sync would drop: move them under a mapped folder, or map their service in `world/default.project.json`.
 4. `git diff` shows each changed `.rbxm` as its instances and properties (rbx-merge, set up by `mise run install`). Commit the world with the code it goes with.
 
 Branches that changed different instances merge by themselves; when both changed the same property, rbx-merge writes `.rbxmerge/<file>/conflicts.txt` to pick a side in, then `rbx-merge resolve --stash-dir .rbxmerge/<file> --out <file>`. Each git worktree gets its own Studio, so you and your agents can build in parallel. Terrain is one file that can't be merged: one person changes it at a time.

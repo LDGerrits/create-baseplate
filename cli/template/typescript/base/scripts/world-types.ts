@@ -15,6 +15,7 @@ interface SourcemapNode {
 const sourcemap: SourcemapNode = JSON.parse(
 	execFileSync("rojo", ["sourcemap", "world/default.project.json", "--include-non-scripts"], {
 		encoding: "utf8",
+		maxBuffer: 256 * 1024 * 1024,
 	}),
 );
 

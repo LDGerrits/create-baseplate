@@ -1,0 +1,7 @@
+{
+	"name": "starter-gui",
+	"tree": {
+		"$className": "StarterGui",
+		"$path": "StarterGui"
+	}
+}
