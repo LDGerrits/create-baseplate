@@ -32,7 +32,8 @@ export const realRun: Run = (command, args, options) => {
 	// Windows runs a .cmd shim only through a shell, which splits unquoted arguments at spaces (a
 	// path under a user name like "John Smith"), so each argument is quoted there.
 	const shell = process.platform === "win32" && !EXECUTABLES.has(command);
-	const result = spawnSync(command, shell ? args.map((arg) => `"${arg.replaceAll('"', '""')}"`) : args, {
+	const quoted = args.map((arg) => `"${arg.replaceAll('"', '""')}"`);
+	const result = spawnSync(shell ? [command, ...quoted].join(" ") : command, shell ? [] : args, {
 		encoding: "utf8",
 		shell,
 		maxBuffer: 256 * 1024 * 1024,
@@ -51,6 +52,10 @@ function locate(dir: string, run: Run): { top: string; rel: string } | undefined
 	const root = path.resolve(top.stdout.trim());
 	return { top: root, rel: posix(path.relative(root, path.resolve(dir))) };
 }
+
+// Snapshots keep each file's bytes: Git for Windows' default core.autocrlf would write the base
+// back with CRLF line endings, unlike the world's files beside it.
+const BYTES = ["-c", "core.autocrlf=false"];
 
 function withIndex<T>(use: (env: NodeJS.ProcessEnv) => T): T {
 	const folder = fs.mkdtempSync(path.join(os.tmpdir(), "world-index-"));
@@ -73,7 +78,7 @@ export function snapshotWorld(dirs: string | string[], run: Run = realRun): stri
 	return withIndex((env) => {
 		const options = { cwd: first.top, env };
 		const paths = places.map((place) => (place?.rel === "" ? "." : (place?.rel as string)));
-		if (run("git", ["add", "-A", "--", ...paths], options).status !== 0) return undefined;
+		if (run("git", [...BYTES, "add", "-A", "--", ...paths], options).status !== 0) return undefined;
 		const tree = run("git", ["write-tree"], options);
 		return tree.status === 0 ? tree.stdout.trim() : undefined;
 	});
@@ -85,10 +90,10 @@ export function restoreWorld(tree: string, dir: string, into: string, run: Run =
 	if (place === undefined) throw new Error("not in a git repository");
 	withIndex((env) => {
 		const options = { cwd: place.top, env };
-		const read = run("git", ["read-tree", tree], options);
+		const read = run("git", [...BYTES, "read-tree", tree], options);
 		if (read.status !== 0) throw new Error(`git can't read the tree ${tree}: ${read.stderr.trim()}`);
 		fs.mkdirSync(into, { recursive: true });
-		const out = run("git", ["checkout-index", "-a", `--prefix=${posix(into)}/`], options);
+		const out = run("git", [...BYTES, "checkout-index", "-a", `--prefix=${posix(into)}/`], options);
 		if (out.status !== 0) throw new Error(`git can't write the tree ${tree}: ${out.stderr.trim()}`);
 	});
 	return path.join(into, place.rel);
