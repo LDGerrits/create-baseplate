@@ -77,9 +77,9 @@ for (const language of ["luau", "typescript"]) {
 		assert.equal(run.status, 0, run.stderr);
 		const dir = path.join(cwd, "my-game");
 		checkWorld(path.join(dir, "world"));
-		checkForge(fs.readFileSync(path.join(dir, "rbx-forge.config.ts"), "utf8"), "scripts/");
+		checkForge(fs.readFileSync(path.join(dir, "rbx-forge.config.ts"), "utf8"), ".baseplate/tooling/scripts/");
 		for (const file of ["world-session.ts", "world-scan.luau"]) {
-			assert.ok(fs.existsSync(path.join(dir, "scripts", file)), file);
+			assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/scripts", file)), file);
 		}
 		const agents = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
 		assert.match(agents, /`ReplicatedStorage\.Assets`/);
@@ -94,7 +94,7 @@ for (const language of ["luau", "typescript"]) {
 		for (const place of ["lobby", "game"]) {
 			checkWorld(path.join(dir, "projects", place, "world"), place);
 			const config = fs.readFileSync(path.join(dir, "projects", place, "rbx-forge.config.ts"), "utf8");
-			checkForge(config, "../../scripts/");
+			checkForge(config, "../../.baseplate/tooling/scripts/");
 			assert.equal(
 				config.match(/projectPath: "world\.project\.json"/g)?.length,
 				2,
@@ -102,7 +102,7 @@ for (const language of ["luau", "typescript"]) {
 			);
 			assert.match(config, /"biome check --write world \.\.\/common\/world"/);
 		}
-		assert.ok(fs.existsSync(path.join(dir, "scripts", "world-session.ts")));
+		assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/scripts", "world-session.ts")));
 	});
 
 	test(`${language}: a multi-place game has a world its places share`, () => {

@@ -25,7 +25,7 @@ When a decision depends on the time, take `now` as a parameter, so a spec passes
 
 ## End-to-end tests
 
-A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player's client in one process; `scripts/test.ts` runs every file there. Start one from this one, a daily reward's, which asks the server for the seconds left through the feature's remotes as a client would and checks the answer; put a test in it for each request a client sends:
+A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player's client in one process; `.baseplate/tooling/scripts/test.ts` runs every file there. Start one from this one, a daily reward's, which asks the server for the seconds left through the feature's remotes as a client would and checks the answer; put a test in it for each request a client sends:
 
 ```luau
 local function bootServer()

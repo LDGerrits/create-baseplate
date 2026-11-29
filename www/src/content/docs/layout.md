@@ -15,8 +15,8 @@ src/
   platform/            game-agnostic code that would move unchanged to another game
 tests/e2e/             end-to-end tests
 world/                 the map and lighting, edited in Studio and synced back (not with --managed partial)
-scripts/               the tasks' scripts: tests, UI pictures, the source checks
-.agents/               agents' skills and hooks, shared by Claude Code, Codex and Cursor
+.agents/               agents' skills, and the shim every agent tool's hooks call
+.baseplate/            Baseplate's: its tooling (the tasks' scripts and the hooks' code), its docs and records
 mise.toml, mise.lock   the pinned tools and their checksums, and the tasks
 ```
 
@@ -32,12 +32,14 @@ tests/e2e/             end-to-end tests
 world/                 the map and lighting, edited in Studio and synced back (not with --managed partial)
 wally.toml, wally.lock the Roblox packages
 selene.toml, stylua.toml, .luaurc   lint, format and strict types
-scripts/, .agents/, mise.toml       as in a TypeScript game
+.agents/, .baseplate/, mise.toml   as in a TypeScript game
 ```
+
+`.baseplate/tooling/` holds Baseplate's tooling: the scripts the mise tasks run and the hooks' code. It isn't the game's to edit: the guard keeps agents out of it, `create-baseplate sync` replaces it whole with each version (Renovate's update of `baseplate.version` runs that sync), and `.gitattributes` marks it generated, so reviews collapse it. To change what a task does, override the task in `mise.toml`; the check's rules are switched in `package.json`'s `baseplate.rules`.
 
 ## Partially managed
 
-With `--managed partial`, Studio owns the place and its world, and the files hold only the code. Compared with the layouts above, the game has no `world/` (and, in a TypeScript game, no `src/world.d.ts` or `scripts/world-types.ts`), no `mise run sync` and `mise run publish` tasks, no `scripts/publish.ts` and its test, `scripts/snapshot.ts` or `.github/workflows/publish.yml`, and no `edit-world` skill. It adds `scripts/dev.ts`, which `mise run dev` runs to serve the code to the Rojo plugin in Studio, and replaces `rbx-forge.config.ts`, `scripts/game-project.ts` and the `release` skill with versions for a place made of the code alone.
+With `--managed partial`, Studio owns the place and its world, and the files hold only the code. Compared with the layouts above, the game has no `world/` (and, in a TypeScript game, no `src/world.d.ts` or `.baseplate/tooling/scripts/world-types.ts`), no `mise run sync` and `mise run publish` tasks, no `.baseplate/tooling/scripts/publish.ts` and its test, `.baseplate/tooling/scripts/snapshot.ts` or `.github/workflows/publish.yml`, and no `edit-world` skill. It adds `.baseplate/tooling/scripts/dev.ts`, which `mise run dev` runs to serve the code to the Rojo plugin in Studio, and replaces `rbx-forge.config.ts`, `.baseplate/tooling/scripts/game-project.ts` and the `release` skill with versions for a place made of the code alone.
 
 ## Several places
 
@@ -66,4 +68,4 @@ In a TypeScript game; a Luau game's are listed in [add-ons](/add-ons/#in-a-luau-
 | `--data profilestore`, `--data lapis` | `src/game/player-data/server/`: `player-data.ts` (the data's shape), `player-data-service.ts` and its spec. |
 | `--components flamework` | `src/features/spinner/server/spinner-component.ts`, `world/Workspace/Spinner.rbxm`, `tests/e2e/spinner.luau`. |
 | `--components jecs` | `src/features/spinner/server/`: `spinner-service.ts`, `spinner-system.ts` and its spec; the same world part and end-to-end test. |
-| `--assets asphalt` | `assets/`, `asphalt.toml`, `scripts/assets.ts`, and the generated `src/game/assets/shared/assets.luau` and `.d.ts` once you upload. |
+| `--assets asphalt` | `assets/`, `asphalt.toml`, `.baseplate/tooling/scripts/assets.ts`, and the generated `src/game/assets/shared/assets.luau` and `.d.ts` once you upload. |

@@ -21,12 +21,12 @@ jobs:
       # rur renders the stories in the check; the agent's machine has no GPU, so it needs Mesa's
       # software Vulkan driver, installed while the rest sets up; `wait` is before the check.
       - id: mesa
-        run: sh scripts/mesa.sh key >> "$GITHUB_OUTPUT"
+        run: sh .baseplate/tooling/scripts/mesa.sh key >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/mesa-debs
           key: ${{ steps.mesa.outputs.key }}
-      - run: sh scripts/mesa.sh start
+      - run: sh .baseplate/tooling/scripts/mesa.sh start
       - id: mise
         run: bash .agents/hooks/cloud-setup.sh --pin >> "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
@@ -35,4 +35,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: mise run install
-      - run: sh scripts/mesa.sh wait
+      - run: sh .baseplate/tooling/scripts/mesa.sh wait

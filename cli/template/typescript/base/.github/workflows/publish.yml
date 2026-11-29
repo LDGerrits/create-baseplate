@@ -153,7 +153,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: mise run install
       - run: mise run publish:build
-      - run: mise exec -- node scripts/snapshot.ts
+      - run: mise exec -- node .baseplate/tooling/scripts/snapshot.ts
         env:
           ROBLOX_PUBLISH_API_KEY: ${{ secrets.ROBLOX_PUBLISH_API_KEY }}
           ROBLOX_PUBLISH_UNIVERSE_ID: ${{ vars.ROBLOX_PROD_UNIVERSE_ID }}

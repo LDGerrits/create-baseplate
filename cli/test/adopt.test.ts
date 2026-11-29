@@ -305,12 +305,11 @@ test("the adopt kit's guard stops publishing, code written in Studio and its liv
 
 test("the adopt kit's shared hooks and scripts are the template's", () => {
 	const same = [
-		[".agents/hooks/run", ".agents/hooks/run"],
-		[".agents/hooks/check.ts", ".agents/hooks/check.ts"],
-		[".agents/hooks/fingerprint.ts", ".agents/hooks/fingerprint.ts"],
-		[".agents/hooks/project.ts", ".agents/hooks/project.ts"],
-		[".agents/scripts/studio-mcp.ts", "scripts/studio-mcp.ts"],
-		[".agents/scripts/worktree.ts", "scripts/worktree.ts"],
+		[".agents/hooks/check.ts", ".baseplate/tooling/hooks/check.ts"],
+		[".agents/hooks/fingerprint.ts", ".baseplate/tooling/hooks/fingerprint.ts"],
+		[".agents/hooks/project.ts", ".baseplate/tooling/hooks/project.ts"],
+		[".agents/scripts/studio-mcp.ts", ".baseplate/tooling/scripts/studio-mcp.ts"],
+		[".agents/scripts/worktree.ts", ".baseplate/tooling/scripts/worktree.ts"],
 	];
 	for (const [kit, base] of same) {
 		assert.equal(

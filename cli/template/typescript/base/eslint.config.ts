@@ -8,9 +8,9 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactX from "eslint-plugin-react-x";
 import roblox from "eslint-plugin-roblox-ts";
 import tseslint from "typescript-eslint";
-import { layerZones } from "./scripts/layers.ts";
-import { readRules } from "./scripts/rules.ts";
-import { sideRestrictions } from "./scripts/sides.ts";
+import { layerZones } from "./.baseplate/tooling/scripts/layers.ts";
+import { readRules } from "./.baseplate/tooling/scripts/rules.ts";
+import { sideRestrictions } from "./.baseplate/tooling/scripts/sides.ts";
 
 const places = fs.existsSync("projects")
 	? fs.readdirSync("projects").filter((place) => place !== "common" && fs.existsSync(`projects/${place}/src`))
@@ -55,7 +55,7 @@ const robloxValidExpect: Rule.RuleModule = {
 	},
 };
 
-// The layers rule is a convention a game can turn off (scripts/rules.ts); which side code runs on isn't.
+// The layers rule is a convention a game can turn off (.baseplate/tooling/scripts/rules.ts); which side code runs on isn't.
 const zones = [...sideZones, ...(readRules().off.has("layers") ? [] : layerZones(roots, places))];
 
 export default defineConfig(

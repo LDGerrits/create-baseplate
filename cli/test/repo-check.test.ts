@@ -6,7 +6,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { exportIndex, scopeOf, shorten, templatesOf, withoutGitEnv } from "../../scripts/repo-check.ts";
 import { stagedFiles, stateId } from "../../scripts/state.ts";
-import { stateId as templateStateId } from "../template/typescript/base/.agents/hooks/fingerprint.ts";
+import { stateId as templateStateId } from "../template/typescript/base/.baseplate/tooling/hooks/fingerprint.ts";
 
 const temps: string[] = [];
 const tempDir = () => {

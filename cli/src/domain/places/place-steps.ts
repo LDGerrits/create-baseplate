@@ -56,7 +56,7 @@ export const placeFolder = (place: string) => place.charAt(0).toUpperCase() + pl
 
 /**
  * The shared world, projects/common/world: what every place has the same, merged into each place's
- * world (scripts/rojo-project.ts). It maps `ReplicatedStorage.Assets` (a library of assets),
+ * world (.baseplate/tooling/scripts/rojo-project.ts). It maps `ReplicatedStorage.Assets` (a library of assets),
  * `ServerStorage` (props) and `MaterialService`; Workspace, Lighting and the rest stay each
  * place's own, since each place has its own map.
  */

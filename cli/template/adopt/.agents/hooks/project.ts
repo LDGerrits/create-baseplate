@@ -12,8 +12,16 @@ const toplevel = (dir: string) => {
 	return result.status === 0 ? result.stdout.trim() : undefined;
 };
 
+// The project these hooks belong to: the nearest folder above them with a mise.toml, wherever they
+// sit in it (a created game's .baseplate/tooling/hooks, an adopted project's .agents/hooks).
+function hooksProject(): string {
+	let dir = import.meta.dirname;
+	while (!fs.existsSync(path.join(dir, "mise.toml")) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+	return dir;
+}
+
 export function projectRoot(sessionDir: string): string | undefined {
-	const here = fs.realpathSync(path.resolve(import.meta.dirname, "../.."));
+	const here = fs.realpathSync(hooksProject());
 	const hereTop = toplevel(here);
 	const sessionTop = toplevel(sessionDir);
 	if (hereTop !== undefined && sessionTop !== undefined) return path.join(sessionTop, path.relative(hereTop, here));

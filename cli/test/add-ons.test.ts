@@ -8,7 +8,7 @@ import { validateAppName } from "../src/domain/game/app-name.ts";
 import { create, tempDir } from "./helpers.ts";
 
 async function guardsEdit(dir: string, file: string): Promise<string | undefined> {
-	const guard = (await import(pathToFileURL(path.join(dir, ".agents/hooks/guard.ts")).href)) as {
+	const guard = (await import(pathToFileURL(path.join(dir, ".baseplate/tooling/hooks/guard.ts")).href)) as {
 		guardReason: (payload: object, root: string, start: string) => string | undefined;
 	};
 	return guard.guardReason({ tool_name: "Edit", tool_input: { file_path: file } }, dir, dir);
@@ -394,7 +394,10 @@ test("lays out a multi-place game in projects/", () => {
 			assert.ok(exists(`projects/${place}/${file}`), `${place} has ${file}`);
 		}
 		assert.match(read(`projects/${place}/jest.config.ts`), new RegExp(`test\\.${place}\\.project\\.json`));
-		assert.match(read(`projects/${place}/rbx-forge.config.ts`), /node \.\.\/\.\.\/scripts\/game-project\.ts/);
+		assert.match(
+			read(`projects/${place}/rbx-forge.config.ts`),
+			/node \.\.\/\.\.\/\.baseplate\/tooling\/scripts\/game-project\.ts/,
+		);
 	}
 	assert.match(read(".gitignore"), /\/projects\/\*\/build/);
 	assert.ok(exists("projects/game/tests/e2e/.gitkeep"));
@@ -438,7 +441,11 @@ test("uploads assets with Asphalt", async () => {
 	const mise = read("mise.toml");
 	assert.match(mise, /\[tools\][^[]*"github:jackTabsCode\/asphalt" = "\d[^"]*"\n/, "the tool joins [tools]");
 	assert.match(mise, /\n\[tasks\.assets\]\n/);
-	assert.equal(read("scripts/check.ts").match(/node scripts\/assets\.ts --check/g)?.length, 1);
+	assert.equal(
+		read(".baseplate/tooling/scripts/check.ts").match(/node \.baseplate\/tooling\/scripts\/assets\.ts --check/g)
+			?.length,
+		1,
+	);
 	assert.match(read("biome.json"), /src\/game\/assets\/shared\/assets\.d\.ts/, "Biome leaves Asphalt's code alone");
 	assert.match(read("eslint.config.ts"), /src\/game\/assets\/shared\/assets\.d\.ts/);
 	assert.match(read(".env.example"), /^ASPHALT_API_KEY=$/m);

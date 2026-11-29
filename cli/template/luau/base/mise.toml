@@ -34,7 +34,7 @@ NODE_USE_ENV_PROXY = "1"
 hide = true
 quiet = true
 description = "Make node_modules match pnpm-lock.yaml and the Wally packages match wally.toml; instant when they already do, so every task runs on the locked packages"
-run = ["pnpm install --frozen-lockfile --silent", "node scripts/packages.ts"]
+run = ["pnpm install --frozen-lockfile --silent", "node .baseplate/tooling/scripts/packages.ts"]
 
 [tasks.generate]
 quiet = true
@@ -43,13 +43,13 @@ depends = ["deps"]
 run = [
 	# At the root, Rogen writes the project file of each *.rogen.json: the game's, or each place's.
 	"rogen write --quiet",
-	'node scripts/each-place.ts --quiet "node {root}/scripts/game-project.ts"',
-	"node scripts/packages.ts --types",
+	'node .baseplate/tooling/scripts/each-place.ts --quiet "node {root}/.baseplate/tooling/scripts/game-project.ts"',
+	"node .baseplate/tooling/scripts/packages.ts --types",
 ]
 
 [tasks.install]
 description = "Install packages, write the generated files, set up this clone (the commit hook, rbx-merge, the editor's language server) and bring the agent files up to the create-baseplate version package.json pins; safe to rerun"
-run = ["pnpm install --frozen-lockfile", "mise run generate", "node scripts/setup.ts", "node scripts/agent-files.ts"]
+run = ["pnpm install --frozen-lockfile", "mise run generate", "node .baseplate/tooling/scripts/setup.ts", "node .baseplate/tooling/scripts/agent-files.ts"]
 
 [tasks.doc]
 description = "Print a page of Baseplate's docs, for this game's create-baseplate version, offline: mise run doc testing. Without a topic, lists them"
@@ -57,66 +57,66 @@ usage = '''
 arg "[topic]" help="The page, such as testing, ui or publishing"
 flag "--json" help="Print it as JSON, for tools"
 '''
-run = 'node scripts/doc.ts {{usage.topic}} {% if usage.json %}--json{% endif %}'
+run = 'node .baseplate/tooling/scripts/doc.ts {{usage.topic}} {% if usage.json %}--json{% endif %}'
 
 [tasks.analyze]
 quiet = true
 description = "Type-check the game's Luau with luau-lsp, strict, against every instance in the game"
 depends = ["generate"]
-run = 'node scripts/each-place.ts "node {root}/scripts/analyze.ts"'
+run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/analyze.ts"'
 
 [tasks.check]
 description = "The one command to run after every change: format, type-check, lint, build, verify each place and run the tests. Runs independent steps at once and prints only a failed step's output"
-run = "node scripts/check.ts"
+run = "node .baseplate/tooling/scripts/check.ts"
 
 [tasks.ci]
 hide = true
 description = "check, without writing fixes: fails on unformatted code. On CI, and with `-- --all`, it also reruns the tooling's own checks when they haven't changed"
-run = "node scripts/check.ts --ci"
+run = "node .baseplate/tooling/scripts/check.ts --ci"
 
 [tasks.test]
 quiet = true
 description = "Run the tests offline in ree: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test -- shop), or -t <name regex>"
 depends = ["generate"]
-run = 'node scripts/each-place.ts "node {root}/scripts/test.ts" --'
+run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/test.ts" --'
 
 [tasks."test:engine"]
 description = "Run every Jest spec, *.engine.spec included, in Roblox Studio or Open Cloud through jest-roblox"
 depends = ["generate"]
-run = 'node scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROBLOX_UNIVERSE_ID,ROBLOX_PLACE_ID,JEST_ROBLOX_* -- node scripts/each-place.ts "jest-roblox --passWithNoTests" --'
+run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROBLOX_UNIVERSE_ID,ROBLOX_PLACE_ID,JEST_ROBLOX_* -- node .baseplate/tooling/scripts/each-place.ts "jest-roblox --passWithNoTests" --'
 
 [tasks.ui]
 quiet = true
 description = "Render every UI story offline with rur; prints each picture's path"
 depends = ["generate"]
-run = 'node scripts/with-env.ts RUR_* -- node scripts/each-place.ts "node {root}/scripts/ui.ts" --'
+run = 'node .baseplate/tooling/scripts/with-env.ts RUR_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/ui.ts" --'
 
 [tasks.dev]
 description = "Start the dev session: serve code to Studio, open Studio on the world, and sync each Studio save back to world/. A multi-place game names the place: mise run dev lobby"
 depends = ["generate"]
 usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts dev"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts dev"'
 
 [tasks.studio]
 description = "For agents: open Studio hidden on the world with the code synced in, or join the running session, and print which Studio to drive through the MCP. A multi-place game names the place: mise run studio lobby"
 depends = ["generate"]
 usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts open"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts open"'
 
 [tasks."studio:restart"]
 description = "Reopen Studio on a place built from world/ (after a sync that merged a pull), unless a mise run dev terminal holds it. Unsaved edits in Studio are lost: sync first"
 usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts restart"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts restart"'
 
 [tasks."studio:stop"]
 description = "End the session mise run studio started, closing its Studio without saving; leaves anyone else's session running"
 usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts stop"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts stop"'
 
 [tasks.sync]
 description = "Save the Studio place, write its world edits into world/ (while a forge session runs), list what changed since the last commit and check the map. A multi-place game names the place: mise run sync lobby"
 usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts sync" "node {root}/scripts/world-session.ts report" "node {root}/scripts/world-changes.ts"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts sync" "node {root}/.baseplate/tooling/scripts/world-session.ts report" "node {root}/.baseplate/tooling/scripts/world-changes.ts"'
 
 [tasks.render]
 description = "Pictures of the built game, from an angle and from above, framed on the whole map or one instance: mise run render --focus Workspace.Town (a multi-place game names the place: mise run render lobby). Each run takes the last one's camera and says what changed since"
@@ -125,31 +125,31 @@ usage = '''
 arg "[place]" help="The place, in a multi-place game"
 flag "--focus <instance>" help="The instance to frame, such as Workspace.Town; the whole map without it" default=""
 '''
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/render.ts {{usage.focus}}"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/render.ts {{usage.focus}}"'
 
 [tasks."studio:show"]
 description = "Show the Studio an agent opened hidden, to watch it build or play (it stays in the agent's session)"
 usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "forge show"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "forge show"'
 
 [tasks.build]
 quiet = true
 description = "Build the whole game, code and world, to build/game.rbxl (in each place's folder, in a multi-place game)"
 depends = ["generate"]
-run = 'node scripts/each-place.ts "mkdir build" "rojo build game.project.json --output build/game.rbxl"'
+run = 'node .baseplate/tooling/scripts/each-place.ts "mkdir build" "rojo build game.project.json --output build/game.rbxl"'
 
 [tasks."publish:build"]
 hide = true
 description = "Build the place that `mise run publish` uploads, build/release.rbxl: the game without its test frameworks, specs and stories; the publish workflow runs it in a step of its own, before the step that holds the key"
 depends = ["build"]
-run = 'node scripts/each-place.ts "lune run {root}/scripts/release-place build/game.rbxl build/release.rbxl"'
+run = 'node .baseplate/tooling/scripts/each-place.ts "lune run {root}/.baseplate/tooling/scripts/release-place build/game.rbxl build/release.rbxl"'
 
 [tasks.publish]
 description = "Build the game and publish it to Roblox through Open Cloud, to the place in ROBLOX_PUBLISH_PLACE_ID (see .env.example); .github/workflows/publish.yml runs it for dev, stable and prod"
 depends = ["publish:build"]
-run = 'node scripts/with-env.ts ROBLOX_PUBLISH_* -- node scripts/each-place.ts "node {root}/scripts/publish.ts build/release.rbxl"'
+run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_PUBLISH_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/publish.ts build/release.rbxl"'
 
 [tasks.errors]
 description = "Read-only: the errors first seen in a place version, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors -- 42, or -- --hours 6"
-run = 'node scripts/with-env.ts ROBLOX_ERRORS_* -- node scripts/each-place.ts "node {root}/scripts/errors.ts" --'
+run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_ERRORS_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/errors.ts" --'
 

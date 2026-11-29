@@ -27,11 +27,11 @@ for (const language of ["typescript", "luau"]) {
 
 		for (const gone of [
 			"world",
-			"scripts/publish.ts",
-			"scripts/publish.test.ts",
-			"scripts/world-types.ts",
-			"scripts/world-session.ts",
-			"scripts/world-scan.luau",
+			".baseplate/tooling/scripts/publish.ts",
+			".baseplate/tooling/scripts/publish.test.ts",
+			".baseplate/tooling/scripts/world-types.ts",
+			".baseplate/tooling/scripts/world-session.ts",
+			".baseplate/tooling/scripts/world-scan.luau",
 			".github/workflows/publish.yml",
 			".claude/rules/edit-world.md",
 		]) {
@@ -43,7 +43,7 @@ for (const language of ["typescript", "luau"]) {
 		assert.doesNotMatch(read(".env.example"), /ROBLOX_PUBLISH/);
 		assert.match(read(".env.example"), /ROBLOX_OPEN_CLOUD_API_KEY/, "the engine tests keep their key");
 		// The guard words itself for the game's settings, which package.json records as partial.
-		const guard = spawnSync("node", [path.join(dir, ".agents/hooks/guard.ts"), "claude"], {
+		const guard = spawnSync("node", [path.join(dir, ".baseplate/tooling/hooks/guard.ts"), "claude"], {
 			cwd: dir,
 			input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "rojo upload --asset_id 1" }, cwd: dir }),
 			encoding: "utf8",
@@ -73,8 +73,8 @@ for (const language of ["typescript", "luau"]) {
 			"world/default.project.json",
 			"world/Workspace/Spinner.rbxm",
 			"world/Workspace/Baseplate.rbxm",
-			"scripts/rbx-merge.ts",
-			"scripts/publish.ts",
+			".baseplate/tooling/scripts/rbx-merge.ts",
+			".baseplate/tooling/scripts/publish.ts",
 			".github/workflows/publish.yml",
 			".agents/skills/edit-world/SKILL.md",
 		]) {
@@ -150,7 +150,7 @@ for (const [label, args] of [
 		const script = `
 			import fs from "node:fs";
 			import path from "node:path";
-			import { structureErrors } from "./scripts/layers.ts";
+			import { structureErrors } from "./.baseplate/tooling/scripts/layers.ts";
 			const multi = fs.existsSync("projects");
 			const roots = multi
 				? ["projects/common/src", ...fs.readdirSync("projects").filter((p) => fs.existsSync("projects/" + p + "/src")).map((p) => "projects/" + p + "/src")]

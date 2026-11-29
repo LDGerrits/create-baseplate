@@ -30,7 +30,7 @@ ${managed === "full" ? "!/projects/*/world/**/*.project.json\n" : ""}`;
  * src/<place>; these follow the roblox-ts layout instead, projects/common/src and
  * projects/<place>/src, with the rest of a place (world/, tests/e2e/, its forge and jest-roblox
  * configs and generated files) in projects/<place>/, where the template's mise tasks run each
- * place's steps (scripts/each-place.ts). Wally's packages stay at the root, shared.
+ * place's steps (.baseplate/tooling/scripts/each-place.ts). Wally's packages stay at the root, shared.
  *
  * Runs after the add-ons, so everything they put in src/ but app/ becomes shared code.
  */
@@ -65,8 +65,8 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 		fs.writeFileSync(path.join(placeDir, "jest.config.ts"), extra("jest.config.ts").replaceAll("PLACE", place));
 		const forge = replaceIn(
 			read("rbx-forge.config.ts")
-				.replaceAll("node scripts/", "node ../../scripts/")
-				.replaceAll('from "./scripts/', 'from "../../scripts/'),
+				.replaceAll("node .baseplate/tooling/scripts/", "node ../../.baseplate/tooling/scripts/")
+				.replaceAll('from "./.baseplate/tooling/scripts/', 'from "../../.baseplate/tooling/scripts/'),
 			'rojoProjectPath: "default.project.json"',
 			`rojoProjectPath: "../../${place}.project.json"`,
 		);

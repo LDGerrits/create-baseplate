@@ -1,23 +1,23 @@
 {
 	"removeFiles": [
 		"world",
-		"scripts/world-session.ts",
-		"scripts/world-place.ts",
-		"scripts/world-session.test.ts",
-		"scripts/world-merge.ts",
-		"scripts/world-tidy.ts",
-		"scripts/world-tidy.test.ts",
-		"scripts/world-changes.ts",
-		"scripts/world-changes.test.ts",
-		"scripts/render.ts",
-		"scripts/render.test.ts",
-		"scripts/world-merge.test.ts",
-		"scripts/shared-world.test.ts",
-		"scripts/world-scan.luau",
-		"scripts/world-types.ts",
-		"scripts/publish.ts",
-		"scripts/publish.test.ts",
-		"scripts/snapshot.ts",
+		".baseplate/tooling/scripts/world-session.ts",
+		".baseplate/tooling/scripts/world-place.ts",
+		".baseplate/tooling/scripts/world-session.test.ts",
+		".baseplate/tooling/scripts/world-merge.ts",
+		".baseplate/tooling/scripts/world-tidy.ts",
+		".baseplate/tooling/scripts/world-tidy.test.ts",
+		".baseplate/tooling/scripts/world-changes.ts",
+		".baseplate/tooling/scripts/world-changes.test.ts",
+		".baseplate/tooling/scripts/render.ts",
+		".baseplate/tooling/scripts/render.test.ts",
+		".baseplate/tooling/scripts/world-merge.test.ts",
+		".baseplate/tooling/scripts/shared-world.test.ts",
+		".baseplate/tooling/scripts/world-scan.luau",
+		".baseplate/tooling/scripts/world-types.ts",
+		".baseplate/tooling/scripts/publish.ts",
+		".baseplate/tooling/scripts/publish.test.ts",
+		".baseplate/tooling/scripts/snapshot.ts",
 		".github/workflows/publish.yml",
 		".claude/rules/edit-world.md",
 		".cursor/rules/edit-world.mdc",
@@ -34,8 +34,8 @@
 	"replaceText": [
 		{
 			"file": "mise.toml",
-			"from": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (code and world), src/world.d.ts (its map's types)\"\ndepends = [\"deps\"]\nrun = 'node scripts/each-place.ts --quiet \"rogen write --quiet\" \"node {root}/scripts/game-project.ts\" \"node {root}/scripts/world-types.ts\"'",
-			"to": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (the code as a game, for builds and tests)\"\ndepends = [\"deps\"]\nrun = 'node scripts/each-place.ts --quiet \"rogen write --quiet\" \"node {root}/scripts/game-project.ts\"'"
+			"from": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (code and world), src/world.d.ts (its map's types)\"\ndepends = [\"deps\"]\nrun = 'node .baseplate/tooling/scripts/each-place.ts --quiet \"rogen write --quiet\" \"node {root}/.baseplate/tooling/scripts/game-project.ts\" \"node {root}/.baseplate/tooling/scripts/world-types.ts\"'",
+			"to": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (the code as a game, for builds and tests)\"\ndepends = [\"deps\"]\nrun = 'node .baseplate/tooling/scripts/each-place.ts --quiet \"rogen write --quiet\" \"node {root}/.baseplate/tooling/scripts/game-project.ts\"'"
 		},
 		{
 			"file": "mise.toml",
@@ -44,8 +44,8 @@
 		},
 		{
 			"file": "mise.toml",
-			"from": "\"node {root}/scripts/studio-session.ts dev\"",
-			"to": "\"node {root}/scripts/dev.ts\""
+			"from": "\"node {root}/.baseplate/tooling/scripts/studio-session.ts dev\"",
+			"to": "\"node {root}/.baseplate/tooling/scripts/dev.ts\""
 		},
 		{
 			"file": "mise.toml",
@@ -64,7 +64,7 @@
 		},
 		{
 			"file": ".gitignore",
-			"from": "# The world's project files are written by hand and by syncback; keep them\n!/world/**/*.project.json\n\n# Generated from world/ by scripts/world-types.ts\n/src/world.d.ts\n\n",
+			"from": "# The world's project files are written by hand and by syncback; keep them\n!/world/**/*.project.json\n\n# Generated from world/ by .baseplate/tooling/scripts/world-types.ts\n/src/world.d.ts\n\n",
 			"to": ""
 		},
 		{
@@ -124,7 +124,7 @@
 		},
 		{
 			"file": "README.md",
-			"from": "The first version goes out from Studio, which also creates the experience: `mise run build`, open `build/game.rbxl` in Studio, and use **File > Publish to Roblox**. After that, publish from git: `mise run doc publishing` covers the keys, and `mise run publish` publishes from your machine.\n\n`.github/workflows/publish.yml` publishes the game through Open Cloud from git, never from a place edited by hand: main to a dev place each time CI passes on it, a version tag (`v1.2.0`) to the live game once someone approves it, after an optional stable place for testers. Each target is a GitHub environment (`dev`, `stable`, `prod`) holding the secret `ROBLOX_PUBLISH_API_KEY`, a key with `universe-places:write` on that target's experience (`prod`'s also needs `universe-datastores.control:snapshot`, because the workflow snapshots the DataStores before it publishes), and its places are the variables `ROBLOX_<TARGET>_UNIVERSE_ID` and `ROBLOX_<TARGET>_PLACE_ID`; a target without them is skipped. Give `prod` required reviewers, or every tag goes live. `mise run publish` publishes the same way from your machine, with the keys in `.env`, but takes no snapshot.\n\nWhat ships is a release build (`mise run publish:build`, `build/release.rbxl`): the place of `mise run build` without `DevPackages` (Jest and the other test frameworks), the specs, stories and storybooks, and Rojo's link attributes, none of which players need and all of which a client would download. `mise run check` builds it too and fails if any of them is still in. Open Cloud's place publishing doesn't update unions, so the check fails on one: export it from Studio (right-click > Export Selection) and import it as a `MeshPart` with the 3D Importer. It doesn't update `SurfaceAppearance`, wrap layers or editable images and meshes either, but the check only warns about those: after a CI publish that changed one, check it in the published place, and if it didn't update, publish that version from Studio (`mise run build`, open `build/game.rbxl`, **File > Publish to Roblox**). The dev job publishes only the commit that is still main's head, and says so in its log when it skips an older one.\n\n### Rolling back\n\nEvery published version comes from a commit, so to put an earlier version live, publish that commit again. Tag it with a new version tag (`git tag v1.2.1 <earlier commit> && git push origin v1.2.1`; a tag is only ever new, so you can't reuse `v1.2.0`), and the workflow publishes it to stable and prod once someone approves it; the commit must have passed CI on main. For dev, which follows main, revert the change on main and let the revert publish: dev skips a commit that is no longer main's head, so re-running an old run doesn't put it live. In an emergency, `mise run publish` from a checkout of the earlier commit publishes it from your machine, with the keys in `.env`.\n\nPublishing restores nothing but the place. The DataStore snapshot prod's publish takes (`scripts/snapshot.ts`) copies nothing and restores nothing by itself: after it, Roblox keeps the value each key's next write replaces as a version, for at least 30 days. To undo data a release corrupted, read the affected keys' older versions through Open Cloud's data store API (or the Data Stores Manager in Creator Hub) and write the good values back; see Roblox's [data store versioning](https://create.roblox.com/docs/cloud/guides/data-store-api-handling) docs.\n",
+			"from": "The first version goes out from Studio, which also creates the experience: `mise run build`, open `build/game.rbxl` in Studio, and use **File > Publish to Roblox**. After that, publish from git: `mise run doc publishing` covers the keys, and `mise run publish` publishes from your machine.\n\n`.github/workflows/publish.yml` publishes the game through Open Cloud from git, never from a place edited by hand: main to a dev place each time CI passes on it, a version tag (`v1.2.0`) to the live game once someone approves it, after an optional stable place for testers. Each target is a GitHub environment (`dev`, `stable`, `prod`) holding the secret `ROBLOX_PUBLISH_API_KEY`, a key with `universe-places:write` on that target's experience (`prod`'s also needs `universe-datastores.control:snapshot`, because the workflow snapshots the DataStores before it publishes), and its places are the variables `ROBLOX_<TARGET>_UNIVERSE_ID` and `ROBLOX_<TARGET>_PLACE_ID`; a target without them is skipped. Give `prod` required reviewers, or every tag goes live. `mise run publish` publishes the same way from your machine, with the keys in `.env`, but takes no snapshot.\n\nWhat ships is a release build (`mise run publish:build`, `build/release.rbxl`): the place of `mise run build` without `DevPackages` (Jest and the other test frameworks), the specs, stories and storybooks, and Rojo's link attributes, none of which players need and all of which a client would download. `mise run check` builds it too and fails if any of them is still in. Open Cloud's place publishing doesn't update unions, so the check fails on one: export it from Studio (right-click > Export Selection) and import it as a `MeshPart` with the 3D Importer. It doesn't update `SurfaceAppearance`, wrap layers or editable images and meshes either, but the check only warns about those: after a CI publish that changed one, check it in the published place, and if it didn't update, publish that version from Studio (`mise run build`, open `build/game.rbxl`, **File > Publish to Roblox**). The dev job publishes only the commit that is still main's head, and says so in its log when it skips an older one.\n\n### Rolling back\n\nEvery published version comes from a commit, so to put an earlier version live, publish that commit again. Tag it with a new version tag (`git tag v1.2.1 <earlier commit> && git push origin v1.2.1`; a tag is only ever new, so you can't reuse `v1.2.0`), and the workflow publishes it to stable and prod once someone approves it; the commit must have passed CI on main. For dev, which follows main, revert the change on main and let the revert publish: dev skips a commit that is no longer main's head, so re-running an old run doesn't put it live. In an emergency, `mise run publish` from a checkout of the earlier commit publishes it from your machine, with the keys in `.env`.\n\nPublishing restores nothing but the place. The DataStore snapshot prod's publish takes (`.baseplate/tooling/scripts/snapshot.ts`) copies nothing and restores nothing by itself: after it, Roblox keeps the value each key's next write replaces as a version, for at least 30 days. To undo data a release corrupted, read the affected keys' older versions through Open Cloud's data store API (or the Data Stores Manager in Creator Hub) and write the good values back; see Roblox's [data store versioning](https://create.roblox.com/docs/cloud/guides/data-store-api-handling) docs.\n",
 			"to": "Nothing here publishes the game: Rojo syncs the code into your place in Studio, and you publish from Studio. Install Rojo's plugin in Studio once with `mise x -- rojo plugin install`; then, after `mise run dev`, open your place and press Connect in the plugin.\n"
 		},
 		{

@@ -15,7 +15,11 @@ import {
 	planSync,
 	readAgentFiles,
 	readBase,
+	readTooling,
+	sameTooling,
+	TOOLING_DIR,
 	writeBase,
+	writeTooling,
 } from "../../domain/agent-files/agent-files.ts";
 import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
@@ -23,8 +27,9 @@ import type { GameSpec } from "../../domain/game/spec.ts";
 
 export const SYNC_HELP = `Usage: create-baseplate sync [--check]
 
-Run in a game create-baseplate made or adopted: brings its agent files (AGENTS.md, skills, hooks,
-the agent tools' settings) up to this version's, keeping the game's own edits. A clash is left
+Run in a game create-baseplate made or adopted: brings its agent files (AGENTS.md, skills, the
+agent tools' settings) up to this version's, keeping the game's own edits, and replaces its tooling
+(.baseplate/tooling) with this version's. A clash is left
 beside the file as <file>.baseplate-new to merge by hand.
 
 Options:
@@ -33,12 +38,14 @@ Options:
 /** Whether `dir` is a game create-baseplate made, where `create-baseplate sync` applies. */
 export const isGame = (dir: string) => readOrigin(dir) !== undefined;
 
-function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFiles {
+type Tooling = ReturnType<typeof readTooling>;
+
+function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFiles & { tooling: Tooling } {
 	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	try {
 		const dir = path.join(temp, "game");
 		renderGame(dir, spec, { keepToolingTests });
-		return readAgentFiles(dir);
+		return { ...readAgentFiles(dir), tooling: readTooling(dir) };
 	} finally {
 		fs.rmSync(temp, { recursive: true, force: true });
 	}
@@ -102,9 +109,11 @@ function applySync(
 	dir: string,
 	version: string,
 	pinned: string | undefined,
-	theirs: AgentFiles,
+	theirs: AgentFiles & { tooling?: Tooling },
 	check: boolean,
 ): number {
+	const tooling = theirs.tooling;
+	const toolingStale = tooling !== undefined && !sameTooling(readTooling(dir).files, tooling.files);
 	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
 	const ours = readAgentFiles(dir);
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
@@ -113,11 +122,20 @@ function applySync(
 
 	if (check) {
 		if (changed) console.log(`✗ The agent files aren't create-baseplate ${version}'s yet: run create-baseplate sync.`);
+		if (toolingStale) {
+			console.log(
+				`✗ ${TOOLING_DIR} isn't create-baseplate ${version}'s: run create-baseplate sync, which replaces it.`,
+			);
+		}
 		for (const clash of clashes) console.log(`✗ ${clash} isn't merged yet: merge it by hand, then delete it.`);
-		return changed || clashes.length > 0 ? 1 : 0;
+		return changed || toolingStale || clashes.length > 0 ? 1 : 0;
 	}
 
 	applyPlan(dir, plan, theirs.executable);
+	if (tooling !== undefined && toolingStale) {
+		writeTooling(dir, tooling);
+		console.log(`replaced ${TOOLING_DIR}`);
+	}
 	writeBase(dir, { version, files: plan.base });
 	if (pinned !== version) pinVersion(dir, version);
 	const written = Object.keys(plan.write).filter((file) => !file.endsWith(CLASH_SUFFIX));

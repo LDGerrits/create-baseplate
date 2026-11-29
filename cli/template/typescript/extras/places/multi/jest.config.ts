@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { defineConfig } from "@isentinel/jest-roblox";
-import { pathsIn } from "../../scripts/rojo-project.ts";
+import { pathsIn } from "../../.baseplate/tooling/scripts/rojo-project.ts";
 
 // The place compiles to out/PLACE at the repo root, which jest-roblox can't find through the
 // place's tsconfig. So it runs from the root, on the root's copy of the place's project

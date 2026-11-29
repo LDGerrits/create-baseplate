@@ -44,7 +44,11 @@ test("--agents sets the game up for the tools named, and sync keeps to them", ()
 	};
 	const claude = game("claude-only", "claude");
 	const has = (dir: string, file: string) => fs.existsSync(path.join(dir, file));
-	assert.ok(has(claude, ".claude/settings.json") && has(claude, "AGENTS.md") && has(claude, ".agents/hooks/guard.ts"));
+	assert.ok(
+		has(claude, ".claude/settings.json") &&
+			has(claude, "AGENTS.md") &&
+			has(claude, ".baseplate/tooling/hooks/guard.ts"),
+	);
 	for (const file of [
 		".codex",
 		".cursor",

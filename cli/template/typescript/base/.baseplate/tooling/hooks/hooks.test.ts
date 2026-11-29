@@ -1,0 +1,623 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { changedFiles, failureOutput, wantsCheck } from "./check.ts";
+import { biomeProblems, compilerProblems, editedFiles, editedOutput, filesToCheck } from "./edited.ts";
+import {
+	guardOutput,
+	guardReason,
+	OFF_BY_DEFAULT as OFF_BY_DEFAULT_GUARD,
+	type Payload,
+	RULE_NAMES,
+	rulesTurnedOff,
+} from "./guard.ts";
+import { isShell, movesFiles, runsTask, writtenSince } from "./written.ts";
+
+const root = "/game";
+const reason = (payload: Payload) => guardReason(payload, root, root);
+
+test("blocks edits to generated files, whatever the tool calls its path", () => {
+	const edits: Payload[] = [
+		{ tool_name: "Edit", tool_input: { file_path: "/game/out/app/main.server.luau" } }, // Claude Code
+		{ tool_name: "Write", tool_input: { path: "default.project.json" } }, // Cursor
+		{ tool_name: "Write", tool_input: { path: "projects/lobby/world.project.json" } },
+		{ toolName: "edit", toolArgs: '{"path":"/game/src/world.d.ts","old_str":"a","new_str":"b"}' }, // Copilot
+		{ toolName: "create", toolArgs: { path: "build/game.rbxl", file_text: "" } }, // Copilot
+		{ tool_name: "write_file", tool_input: { file_path: "game.project.json", content: "{}" } }, // Gemini CLI
+		{ tool_name: "replace", tool_input: { file_path: "include/RuntimeLib.lua", old_string: "", new_string: "" } },
+		{ tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Update File: out/x.luau\n" } }, // Codex
+	];
+	for (const payload of edits) assert.match(reason(payload) ?? "", /is generated/, JSON.stringify(payload));
+	assert.equal(reason({ tool_name: "Edit", tool_input: { file_path: "/game/src/app/app.tsx" } }), undefined);
+	assert.equal(
+		reason({ tool_name: "Edit", tool_input: { file_path: "projects/common/world/default.project.json" } }),
+		undefined,
+	);
+	assert.equal(reason({ toolName: "edit", toolArgs: { path: "src/features/shop/server/x.ts" } }), undefined);
+});
+
+test("blocks commands that skip the rules, from each tool's shell", () => {
+	const commands: Payload[] = [
+		{ tool_name: "Bash", tool_input: { command: "git commit --no-verify -m wip" } },
+		{ tool_name: "Shell", tool_input: { command: "npm install lodash", working_directory: "/game" } },
+		{ toolName: "bash", toolArgs: '{"command":"npx eslint src"}' },
+		{ tool_name: "run_shell_command", tool_input: { command: "cat .env", dir_path: "." } },
+		{ command: "git config core.hooksPath /dev/null" }, // Cursor's beforeShellExecution
+		{ tool_name: "Bash", tool_input: { command: "mise run publish" } },
+		{
+			tool_name: "Bash",
+			tool_input: { command: "mise x -- node .baseplate/tooling/scripts/publish.ts build/game.rbxl" },
+		},
+		{ tool_name: "Bash", tool_input: { command: "mise run --quiet publish" } },
+		{ tool_name: "Bash", tool_input: { command: "mise r publish" } },
+		{ tool_name: "Bash", tool_input: { command: "mise publish" } },
+		{ tool_name: "Bash", tool_input: { command: "mise tasks run publish" } },
+		{ tool_name: "Bash", tool_input: { command: "cd scripts && node publish.ts ../build/game.rbxl" } },
+		{ tool_name: "Bash", tool_input: { command: 'sh -c "mise run publish"' } },
+		{ tool_name: "Bash", tool_input: { command: "mise run 'publish'" } },
+		{ tool_name: "Bash", tool_input: { command: 'mise run "publi*"' } },
+	];
+	for (const payload of commands) assert.notEqual(reason(payload), undefined, JSON.stringify(payload));
+	assert.equal(reason({ tool_name: "Bash", tool_input: { command: 'git commit -m "no -n here"' } }), undefined);
+	assert.equal(reason({ tool_name: "run_shell_command", tool_input: { command: "mise run check" } }), undefined);
+	assert.equal(
+		reason({ tool_name: "Bash", tool_input: { command: "git diff .baseplate/tooling/scripts/publish.ts" } }),
+		undefined,
+	);
+	assert.equal(reason({ tool_name: "Bash", tool_input: { command: 'git commit -m "mise run publish"' } }), undefined);
+	assert.equal(
+		reason({ tool_name: "Bash", tool_input: { command: "mise run ui -- --filter publish-button" } }),
+		undefined,
+	);
+	assert.equal(
+		reason({ tool_name: "Bash", tool_input: { command: 'git commit -am "Fix mise run publish"' } }),
+		undefined,
+	);
+	assert.equal(reason({ tool_name: "Bash", tool_input: { command: "mise run test -- -t publish" } }), undefined);
+	assert.match(
+		reason({
+			tool_name: "Bash",
+			tool_input: { command: "node .baseplate/tooling/scripts/with-env.ts ROBLOX_PUBLISH_* -- printenv" },
+		}) ?? "",
+		/hands \.env's keys/,
+	);
+});
+
+test("blocks Studio's MCP from changing the account's skills, and only Studio's", () => {
+	for (const tool_name of ["mcp__Roblox_Studio__create_skill", "plugin_roblox-studio_windows__edit_skill"]) {
+		assert.match(reason({ tool_name, tool_input: { name: "x" } }) ?? "", /Roblox account/, tool_name);
+	}
+	assert.equal(reason({ tool_name: "mcp__notes__create_skill", tool_input: { name: "x" } }), undefined);
+});
+
+test("blocks Studio's MCP from acting on the live game", () => {
+	for (const tool_name of [
+		"mcp__Roblox_Studio__open_cloud_invoke",
+		"Roblox_Studio-open_cloud_invoke",
+		"open_cloud_invoke",
+	]) {
+		assert.match(reason({ tool_name, tool_input: { method: "GET" } }) ?? "", /Open Cloud/, tool_name);
+	}
+	const luau = (code: string) =>
+		reason({ tool_name: "mcp__Roblox_Studio__execute_luau", tool_input: { code, datamodel_type: "Server" } });
+	assert.match(luau('game:GetService("DataStoreService"):GetDataStore("Players")') ?? "", /real player data/);
+	assert.match(luau('HttpService:GetAsync("https://example.com")') ?? "", /real player data/);
+	assert.match(
+		reason({ toolName: "Roblox_Studio-execute_luau", toolArgs: '{"code":"HttpService:RequestAsync({})"}' }) ?? "",
+		/internet/,
+	);
+	assert.equal(luau("print(workspace.SpawnLocation.Position)"), undefined);
+	assert.match(luau('local s = Instance.new("Script")') ?? "", /code is .*not scripts in Studio/);
+	assert.match(luau("workspace.Door.Script.Source = 'print(1)'") ?? "", /not scripts in Studio/);
+	assert.equal(luau("print(workspace.Door.Script.Source == '')"), undefined, "reading a script's source is fine");
+	assert.equal(luau('Instance.new("Part").Parent = workspace'), undefined);
+	assert.match(reason({ tool_name: "mcp__Roblox_Studio__multi_edit", tool_input: {} }) ?? "", /not scripts in Studio/);
+	assert.equal(reason({ tool_name: "mcp__filesystem__multi_edit", tool_input: { path: "a" } }), undefined);
+	assert.equal(luau('print(game:GetService("HttpService"):JSONEncode({ 1 }))'), undefined);
+	assert.equal(
+		reason({ tool_name: "mcp__Roblox_Studio__inspect_instance", tool_input: { path: "Workspace" } }),
+		undefined,
+	);
+	// Cursor's beforeMCPExecution names the server's launch command, which isn't the agent's command.
+	assert.equal(
+		reason({
+			hook_event_name: "beforeMCPExecution",
+			tool_name: "create_issue",
+			command: "npx -y @some/mcp-server",
+			tool_input: {},
+		}),
+		undefined,
+	);
+});
+
+test("blocks reading .env, but not reading generated files", () => {
+	assert.match(reason({ tool_name: "Read", tool_input: { file_path: "/game/.env" } }) ?? "", /secret/);
+	assert.match(reason({ toolName: "view", toolArgs: { path: ".env.local" } }) ?? "", /secret/);
+	assert.match(reason({ tool_name: "read_file", tool_input: { file_path: ".env" } }) ?? "", /secret/);
+	assert.match(reason({ hook_event_name: "beforeReadFile", file_path: "/game/.env" }) ?? "", /secret/);
+	assert.equal(reason({ toolName: "view", toolArgs: { path: ".env.example" } }), undefined);
+	assert.equal(reason({ tool_name: "Read", tool_input: { file_path: "/game/out/x.luau" } }), undefined);
+});
+
+test("answers in each tool's format", () => {
+	assert.equal(guardOutput("claude", undefined), undefined);
+	assert.deepEqual(guardOutput("claude", "no"), {
+		hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "no" },
+	});
+	assert.deepEqual(guardOutput("cursor", undefined), { permission: "allow" });
+	assert.deepEqual(guardOutput("cursor", "no"), { permission: "deny", agent_message: "no", user_message: "no" });
+	assert.equal(guardOutput("copilot", undefined), undefined);
+	assert.deepEqual(guardOutput("copilot", "no"), { permissionDecision: "deny", permissionDecisionReason: "no" });
+	assert.equal(guardOutput("gemini", undefined), undefined);
+	assert.deepEqual(guardOutput("gemini", "no"), { decision: "deny", reason: "no" });
+});
+
+test("finds the edited files in each tool's payload, and none where it names none", () => {
+	const edits: [Payload, string[]][] = [
+		[
+			{ tool_name: "Edit", tool_input: { file_path: "/game/src/a.ts", old_string: "a", new_string: "b" } },
+			["/game/src/a.ts"],
+		], // Claude Code
+		[
+			{
+				tool_name: "apply_patch",
+				tool_input: {
+					command:
+						"*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** Add File: src/b.ts\n+x\n*** Delete File: src/c.ts\n*** End Patch",
+				},
+			},
+			["src/a.ts", "src/b.ts", "src/c.ts"],
+		], // Codex; a deleted file no longer exists, so the hook drops it
+		[{ toolName: "edit", toolArgs: '{"path":"/game/src/a.ts","old_str":"a","new_str":"b"}' }, ["/game/src/a.ts"]], // Copilot
+		[{ toolName: "create", toolArgs: { path: "src/b.ts", file_text: "" } }, ["src/b.ts"]],
+		[{ tool_name: "replace", tool_input: { file_path: "src/a.ts", old_string: "a", new_string: "b" } }, ["src/a.ts"]], // Gemini CLI
+		[{ hook_event_name: "afterFileEdit", file_path: "/game/src/a.ts", workspace_roots: ["/game"] }, ["/game/src/a.ts"]], // Cursor
+		[{ tool_name: "Edit", tool_input: {} }, []],
+		[{ tool_name: "apply_patch", tool_input: {} }, []],
+		[{}, []],
+	];
+	for (const [payload, files] of edits) assert.deepEqual(editedFiles(payload), files, JSON.stringify(payload));
+});
+
+test("checks only the project's own files that Biome formats, not generated ones", () => {
+	const files = [
+		"/game/src/a.ts",
+		"src/a.ts",
+		"src/app/app.tsx",
+		"/game/tsconfig.json",
+		"README.md",
+		"tests/e2e/shop.luau",
+		"/elsewhere/x.ts",
+		"../x.ts",
+		"out/app/main.server.luau",
+		"include/Promise.ts",
+		"default.project.json",
+		"src/world.d.ts",
+		"projects/lobby/src/world.d.ts",
+		"node_modules/x/index.js",
+	];
+	assert.deepEqual(filesToCheck(files, root, root), ["src/a.ts", "src/app/app.tsx", "tsconfig.json"]);
+	assert.deepEqual(filesToCheck(["b.ts", "../c.ts"], root, "/game/src"), ["src/b.ts", "c.ts"]);
+});
+
+test("reads Biome's errors", () => {
+	const output =
+		"::error title=parse,file=/game/world/x.json,line=3,endLine=3,col=9,endColumn=10::Expected a property but instead found ','.\n\nSome errors were emitted\n";
+	assert.deepEqual(biomeProblems(output, root), [
+		"world/x.json:3 biome(parse): Expected a property but instead found ','.",
+	]);
+	assert.deepEqual(biomeProblems("Checked 1 file in 5ms. No fixes applied.\n", root), []);
+});
+
+test("hands the problems left to the agent in each tool's format, and caps them", () => {
+	const problem = "src/a.ts:3 prefer-const: 'x' is never reassigned.";
+	for (const format of ["claude", "copilot", "gemini", "cursor"] as const)
+		assert.equal(editedOutput(format, []), undefined);
+	assert.equal(editedOutput("cursor", [problem]), undefined);
+	const message = (output: object | undefined) => JSON.stringify(output);
+	assert.deepEqual(Object.keys(editedOutput("claude", [problem]) ?? {}), ["hookSpecificOutput"]);
+	assert.match(
+		message(editedOutput("claude", [problem])),
+		/"hookEventName":"PostToolUse","additionalContext":".*prefer-const/,
+	);
+	assert.match(
+		message(editedOutput("gemini", [problem])),
+		/"hookEventName":"AfterTool","additionalContext":".*prefer-const/,
+	);
+	assert.match(message(editedOutput("copilot", [problem])), /^\{"additionalContext":".*prefer-const/);
+	const many = message(
+		editedOutput(
+			"claude",
+			Array.from({ length: 25 }, (_, i) => `src/a.ts:${i} rule: x`),
+		),
+	);
+	assert.match(many, /src\/a\.ts:9 rule/);
+	assert.doesNotMatch(many, /src\/a\.ts:10 rule/);
+	assert.match(many, /and 15 more/);
+});
+
+test("Cursor's stop runs the check only after a finished turn, a few times", () => {
+	assert.equal(wantsCheck("cursor", { status: "completed", loop_count: 0 }), true);
+	assert.equal(wantsCheck("cursor", { status: "aborted", loop_count: 0 }), false);
+	assert.equal(wantsCheck("cursor", { status: "error" }), false);
+	assert.equal(wantsCheck("cursor", { status: "completed", loop_count: 3 }), false);
+	assert.equal(wantsCheck("claude", {}), true);
+});
+
+test("a failing check sends the agent back once, then tells the user", () => {
+	assert.deepEqual(failureOutput("claude", {}, "boom"), { decision: "block", reason: expect("boom") });
+	assert.deepEqual(failureOutput("copilot", { stop_hook_active: false }, "boom"), {
+		decision: "block",
+		reason: expect("boom"),
+	});
+	assert.deepEqual(failureOutput("gemini", {}, "boom"), { decision: "deny", reason: expect("boom") });
+	assert.deepEqual(failureOutput("cursor", { status: "completed" }, "boom"), { followup_message: expect("boom") });
+	assert.match(JSON.stringify(failureOutput("claude", { stop_hook_active: true }, "boom")), /systemMessage/);
+	assert.match(JSON.stringify(failureOutput("gemini", { stop_hook_active: true }, "boom")), /systemMessage/);
+	assert.equal(failureOutput("copilot", { stop_hook_active: true }, "boom"), undefined);
+});
+const expect = (output: string) =>
+	`\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${output}`;
+
+test("the stop hook looks only at changed files that aren't Markdown", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hooks-"));
+	const back = process.cwd();
+	// Inside a commit hook, git's variables would point these git commands at the outer repo.
+	const saved = Object.entries(process.env).filter(([key]) => key.startsWith("GIT_"));
+	for (const [key] of saved) delete process.env[key];
+	const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+	try {
+		git("init", "-q");
+		git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "start");
+		process.chdir(dir);
+		assert.deepEqual(changedFiles(), []);
+		fs.writeFileSync("a.ts", "1");
+		assert.deepEqual(changedFiles(), ["a.ts"]);
+		fs.writeFileSync("notes.md", "x");
+		fs.writeFileSync("README.MD", "x");
+		assert.deepEqual(changedFiles(), ["a.ts"]);
+	} finally {
+		process.chdir(back);
+		Object.assign(process.env, Object.fromEntries(saved));
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+// The PATH it builds from symbolic links to sh, cat and grep only works outside Windows.
+test("without mise, the guard still blocks Studio's live tools and publishing, and lets the rest through", {
+	skip: process.platform === "win32",
+}, () => {
+	const home = fs.mkdtempSync(path.join(os.tmpdir(), "no-mise-"));
+	const bin = path.join(home, "bin");
+	fs.mkdirSync(bin);
+	for (const tool of ["sh", "cat", "dirname", "grep"]) {
+		const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
+		fs.symlinkSync(found, path.join(bin, tool));
+	}
+	const guard = (format: string, payload: Payload) =>
+		spawnSync(
+			path.join(bin, "sh"),
+			[path.join(import.meta.dirname, "../../../.agents/hooks/run"), "guard.ts", format],
+			{
+				input: JSON.stringify(payload),
+				encoding: "utf8",
+				env: { PATH: bin, HOME: home },
+			},
+		);
+	try {
+		const live: Payload = { tool_name: "mcp__Roblox_Studio__open_cloud_invoke", tool_input: {} };
+		const claude = guard("claude", live);
+		assert.equal(claude.status, 0);
+		assert.equal(JSON.parse(claude.stdout).hookSpecificOutput.permissionDecision, "deny");
+		assert.equal(JSON.parse(guard("copilot", live).stdout).permissionDecision, "deny");
+		assert.equal(JSON.parse(guard("gemini", live).stdout).decision, "deny");
+		assert.equal(JSON.parse(guard("cursor", live).stdout).permission, "deny");
+		// Cursor reads a deny from the JSON on stdout of an exit 0, and fails open on any other exit.
+		const cursorLive = guard("cursor", live);
+		assert.equal(cursorLive.status, 0);
+		assert.equal(JSON.parse(cursorLive.stdout).permission, "deny");
+		assert.match(JSON.parse(cursorLive.stdout).agent_message, /blocked/);
+		const cursorPublish = guard("cursor", { tool_name: "Shell", tool_input: { command: "mise run publish" } });
+		assert.equal(JSON.parse(cursorPublish.stdout).permission, "deny");
+		const cursorStudio = guard("cursor", { command: "mise run publish", cwd: "/game" });
+		assert.equal(JSON.parse(cursorStudio.stdout).permission, "deny");
+		assert.equal(guard("cursor", { tool_name: "Shell", tool_input: { command: "ls" } }).stdout, "");
+		const publish = guard("claude", { tool_name: "Bash", tool_input: { command: "mise run publish" } });
+		assert.equal(JSON.parse(publish.stdout).hookSpecificOutput.permissionDecision, "deny");
+		assert.equal(guard("claude", { tool_name: "Bash", tool_input: { command: "ls" } }).stdout, "");
+		const copilotPublish = guard("copilot", { toolName: "bash", toolArgs: '{"command":"mise run publish"}' });
+		assert.equal(JSON.parse(copilotPublish.stdout).permissionDecision, "deny");
+		const edit = {
+			tool_name: "Write",
+			tool_input: { file_path: "notes.md", content: "open_cloud_invoke, mise run publish" },
+		};
+		assert.equal(guard("claude", edit).stdout, "");
+	} finally {
+		fs.rmSync(home, { recursive: true, force: true });
+	}
+});
+
+test("Cursor's hooks go through .agents/hooks/run, so the guard fails closed without mise", () => {
+	const hooks = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../../.cursor/hooks.json"), "utf8")) as {
+		hooks: Record<string, { command: string }[]>;
+	};
+	for (const [event, list] of Object.entries(hooks.hooks)) {
+		for (const { command } of list) {
+			assert.match(command, /^sh \.agents\/hooks\/run \w+\.ts cursor$/, event);
+		}
+	}
+});
+
+test("the guard judges each command of a chain on its own for .env, keeping pipes together", () => {
+	const bash = (command: string) => reason({ tool_name: "Bash", tool_input: { command } });
+	assert.equal(bash("ls .env .env.example && cat package.json"), undefined);
+	assert.equal(bash("test -e .env; grep -rn shop src"), undefined);
+	assert.match(bash("ls && cat .env") ?? "", /secret/);
+	assert.match(bash("ls .env | xargs cat") ?? "", /secret/);
+	assert.match(bash("grep KEY .env || true") ?? "", /secret/);
+	assert.match(bash(`python3 -c "import os;print(open('.env').read())"`) ?? "", /secret/);
+	assert.match(bash(`node -e "console.log(require('fs').readFileSync('.env','utf8'))"`) ?? "", /secret/);
+	assert.match(bash("f=.env; cat $f") ?? "", /secret/);
+	assert.match(bash("cat \\\n.env") ?? "", /secret/);
+	for (const read of [
+		"diff .env .env.example",
+		"git diff --no-index .env.example .env",
+		"sort .env",
+		"nl .env",
+		"jq . .env",
+		"cp .env /tmp/x",
+		"ls .env | xargs cat",
+		'ls "x" && cat .env',
+		"ls $(cat .env)",
+		'test -n "$(cat .env)"',
+		"ls `cat .env`",
+		"git log -p -- .env",
+		"grep KEY .env",
+		"grep -n KEY .env .env.example",
+		"echo $(cat .env)",
+	]) {
+		assert.match(bash(read) ?? "", /secret/, read);
+	}
+	for (const unread of [
+		"cp .env.example .env",
+		"echo 'KEY=1' >> .env",
+		"test -f .env && echo set",
+		"git check-ignore .env",
+		"touch .env",
+		"[ -f .env ] && echo set",
+		"echo .env >> .gitignore",
+		"printf '.env\\n' >> .gitignore",
+		"grep -n .env .gitignore",
+		"git rm --cached .env",
+		"git log --oneline -- .env",
+		"rm .env",
+	]) {
+		assert.equal(bash(unread), undefined, unread);
+	}
+});
+
+test("finds the game's files a shell command wrote, not installed or built ones", async () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "written-"));
+	try {
+		for (const file of [
+			"src/a.ts",
+			"src/deep/b.luau",
+			"node_modules/x/c.ts",
+			"src/out/d.ts",
+			"README.md",
+			"world/e.json",
+		]) {
+			fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+			fs.writeFileSync(path.join(root, file), "old");
+		}
+		// Apart from the start by more than a coarse filesystem's clock tick, on either side.
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		const since = Date.now();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		for (const file of ["src/deep/b.luau", "node_modules/x/c.ts", "src/out/d.ts", "README.md", "world/e.json"]) {
+			fs.writeFileSync(path.join(root, file), "new");
+		}
+		assert.deepEqual(writtenSince(root, since).sort(), ["README.md", "src/deep/b.luau", "world/e.json"]);
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("knows each tool's shell, and leaves commands that run a mise task to the task", () => {
+	for (const tool_name of ["Bash", "run_shell_command", "Shell"]) assert.equal(isShell({ tool_name }), true, tool_name);
+	assert.equal(isShell({ toolName: "bash" }), true);
+	assert.equal(isShell({ tool_name: "Edit" }), false);
+	assert.equal(runsTask("cat > src/a.ts <<'EOF'\nx\nEOF\nmise run check"), true);
+	assert.equal(runsTask("mise r test -- shop"), true);
+	assert.equal(runsTask("sed -i 's/a/b/' src/a.ts"), false);
+	assert.equal(
+		runsTask("cat > .baseplate/tooling/scripts/x.ts <<'EOF'\n// run `mise run check` first\nEOF"),
+		false,
+		"mise run inside written text",
+	);
+	assert.equal(movesFiles("git mv src/a.ts src/b.ts"), true);
+	assert.equal(movesFiles("mkdir -p x && rm -r src/old"), true);
+	assert.equal(movesFiles("cat > src/a.ts"), false);
+});
+
+test("reads the compiler's type errors as one line each", () => {
+	const output = `  x  compile: TypeScript diagnostics
+
+error TS2322: Type 'string' is not assignable to type 'number'.
+  --> src/platform/probe/shared/probe.ts:3:2
+  |
+3 |     return a;
+error roblox-ts: Operator \`+\` is not supported here.
+  x 2 errors in 1 file`;
+	assert.deepEqual(compilerProblems(output), [
+		"src/platform/probe/shared/probe.ts:3 TS2322: Type 'string' is not assignable to type 'number'.",
+		"roblox-ts: Operator `+` is not supported here.",
+	]);
+});
+
+test("no agent tool starts Rogen's stop hook beside the check", () => {
+	const folder = path.join(import.meta.dirname, "../../..");
+	assert.equal(fs.existsSync(path.join(folder, ".agents/hooks/rogen-check.mjs")), false);
+	for (const file of [".claude/settings.json", ".codex/hooks.json", ".cursor/hooks.json", ".gemini/settings.json"]) {
+		assert.doesNotMatch(fs.readFileSync(path.join(folder, file), "utf8"), /rogen-check/, file);
+	}
+	assert.match(fs.readFileSync(path.join(folder, ".baseplate/tooling/scripts/check.ts"), "utf8"), /rogen check/);
+});
+
+// Claude Code's own deny rules for reading keys, beside the guard: the guard blocks every `.env`
+// variant but `.env.example`, and permission rules take no exceptions, so each variant is listed.
+test("Claude Code's deny rules cover every .env variant the guard blocks, and not .env.example", () => {
+	const settings = JSON.parse(
+		fs.readFileSync(path.join(import.meta.dirname, "../../../.claude/settings.json"), "utf8"),
+	);
+	const globs = (settings.permissions.deny as string[])
+		.map((rule) => /^Read\(\.\/(.+)\)$/.exec(rule)?.[1])
+		.filter((glob): glob is string => glob !== undefined)
+		.map((glob) => new RegExp(`^${glob.replace(/[.+^${}()|\\]/g, "\\$&").replaceAll("*", "[^/]*")}$`));
+	const denied = (file: string) => globs.some((glob) => glob.test(file));
+	const variants = [".env", ".env.local", ".env.development", ".env.production", ".env.staging", ".env.test"];
+	variants.push(".env.dev", ".env.prod", ".env.development.local", ".env.production.local");
+	for (const file of variants) {
+		assert.equal(denied(file), true, `${file} is denied`);
+		assert.match(
+			reason({ tool_name: "Read", tool_input: { file_path: file } }) ?? "",
+			/secret/,
+			`the guard blocks ${file}`,
+		);
+	}
+	assert.equal(denied(".env.example"), false);
+});
+
+test("lets the read-only errors task run", () => {
+	const run = (command: string) => reason({ tool_name: "Bash", tool_input: { command } });
+	assert.equal(run("mise run errors -- 42"), undefined);
+	assert.equal(run("mise run errors -- --hours 6 --json"), undefined);
+});
+
+test("the Claude copy of a hook stands down when Cursor or Copilot runs it, and the hooks find mise by name", {
+	skip: process.platform === "win32",
+}, () => {
+	const home = fs.mkdtempSync(path.join(os.tmpdir(), "run-"));
+	const bin = path.join(home, "bin");
+	fs.mkdirSync(bin);
+	for (const tool of ["sh", "cat", "dirname", "grep"]) {
+		const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
+		fs.symlinkSync(found, path.join(bin, tool));
+	}
+	fs.mkdirSync(path.join(home, ".local/bin"), { recursive: true });
+	fs.writeFileSync(path.join(home, ".local/bin/mise"), "#!/bin/sh\ncommand -v mise\n", { mode: 0o755 });
+	const run = (format: string, payload: object) =>
+		spawnSync(
+			path.join(bin, "sh"),
+			[path.join(import.meta.dirname, "../../../.agents/hooks/run"), "check.ts", format],
+			{
+				input: JSON.stringify(payload),
+				encoding: "utf8",
+				env: { PATH: bin, HOME: home },
+			},
+		);
+	try {
+		assert.equal(run("claude", { hook_event_name: "Stop" }).stdout.trim(), path.join(home, ".local/bin/mise"));
+		assert.equal(run("claude", { status: "aborted", loop_count: 4, cursor_version: "2.1" }).stdout, "", "Cursor");
+		assert.equal(run("claude", { toolName: "bash", toolArgs: "{}" }).stdout, "", "Copilot");
+		assert.equal(run("claude", { timestamp: 1764000000000, cwd: "/game" }).stdout, "", "Copilot's agentStop");
+		assert.notEqual(run("cursor", { status: "completed", loop_count: 0, cursor_version: "2.1" }).stdout, "");
+	} finally {
+		fs.rmSync(home, { recursive: true, force: true });
+	}
+});
+
+test("the guard reads a list of files, as Gemini's read_many_files takes", () => {
+	assert.match(reason({ tool_name: "read_many_files", tool_input: { paths: ["src", ".env"] } }) ?? "", /secret/);
+	assert.equal(reason({ tool_name: "read_many_files", tool_input: { paths: ["src", ".env.example"] } }), undefined);
+	assert.match(reason({ tool_name: "read_many_files", tool_input: { paths: [".env*"] } }) ?? "", /secret/);
+	assert.match(
+		reason({ tool_name: "read_many_files", tool_input: { paths: ["src"], include: [".env.*"] } }) ?? "",
+		/secret/,
+	);
+});
+
+test("a commit message or a plain read doesn't trip the guard's rules for tools", () => {
+	const bash = (command: string) => guardReason({ tool_name: "Bash", tool_input: { command } }, "/game", "/game");
+	for (const allowed of [
+		'git commit -m "Install with pnpm, not npm install"',
+		'git commit -m "Stop using npx for tools"',
+		"git config --get core.hooksPath",
+		"git config core.hooksPath .githooks",
+		"grep -rn LINT_STAGED scripts",
+		"forge status --json",
+		"mise x -- forge logs studio",
+		'git commit -m "Run forge up through mise"',
+	]) {
+		assert.equal(bash(allowed), undefined, allowed);
+	}
+	for (const blocked of [
+		"git config core.hooksPath /dev/null",
+		"git -c core.hooksPath=/tmp commit -m x",
+		"git config --unset core.hooksPath",
+		"HUSKY=0 git commit -m x",
+		"npm install lodash",
+		"npx eslint src",
+		"forge up --studio --syncback --json",
+		"mise x -- forge down --json",
+		"cd projects/lobby && forge restart",
+		"forge start --syncback",
+		"rbx-forge down",
+		"pnpm rbx-forge up --studio",
+		"node_modules/.bin/forge down",
+	]) {
+		assert.notEqual(bash(blocked), undefined, blocked);
+	}
+});
+
+test("an agent can't turn off one of the check's rules, but can edit package.json otherwise", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-rules-"));
+	fs.writeFileSync(path.join(root, "package.json"), '{ "baseplate": { "rules": { "stories": false } } }\n');
+	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") =>
+		guardReason({ tool_name, tool_input: { file_path: "package.json", ...tool_input } }, root, root);
+	assert.match(
+		edit({ old_string: '"stories": false', new_string: '"stories": false, "naming": false' }) ?? "",
+		/`naming` is the user's call/,
+	);
+	assert.equal(edit({ old_string: '"stories": false', new_string: '"stories": false, "private": false' }), undefined);
+	assert.equal(
+		edit({ content: '{ "baseplate": { "rules": { "stories": false } }, "name": "x" }\n' }, "Write"),
+		undefined,
+		"a rule already off stays off",
+	);
+	assert.match(
+		edit({ content: '{ "baseplate": { "rules": { "stories": false, "layers": false } } }\n' }, "Write") ?? "",
+		/`layers`/,
+	);
+	assert.match(
+		guardReason(
+			{
+				tool_name: "apply_patch",
+				tool_input: {
+					command:
+						'*** Begin Patch\n*** Update File: package.json\n-\t\t"rules": {}\n+\t\t"rules": { "startByName": false }\n*** End Patch',
+				},
+			},
+			root,
+			root,
+		) ?? "",
+		/`startByName`/,
+	);
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("the guard knows the same rules as the check", async () => {
+	const { RULES, OFF_BY_DEFAULT } = await import("../scripts/rules.ts");
+	assert.deepEqual([...RULE_NAMES].sort(), Object.keys(RULES).sort());
+	assert.deepEqual([...OFF_BY_DEFAULT_GUARD].sort(), [...OFF_BY_DEFAULT].sort());
+});
+
+test("turning a rule off counts removing the true that turned on one that is off by default", () => {
+	assert.deepEqual(rulesTurnedOff('"rules": { "specs": true }', '"rules": {}'), ["specs"]);
+	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "naming": false }'), ["naming"]);
+	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "specs": true }'), [], "turning one on is fine");
+	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "specs": false }'), [], "already off");
+});

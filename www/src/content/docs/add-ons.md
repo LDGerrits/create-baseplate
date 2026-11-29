@@ -72,7 +72,7 @@ To remove it, delete `src/features/spinner/`, the model, and the end-to-end test
 
 ## Assets: Asphalt
 
-`--assets asphalt` adds [Asphalt](https://github.com/jackTabsCode/asphalt): files in `assets/` upload to Roblox with `mise run assets`, which writes their IDs to `src/game/assets/shared/assets.luau`, typed by `assets.d.ts`: `assets.icons.coin` for `assets/icons/coin.png`. You set who owns the uploads, your account or a group, in `asphalt.toml`, and the key `ASPHALT_API_KEY` in `.env`. `mise run check` fails while a file isn't uploaded, so a commit can't ship an asset the game can't load. Files: `asphalt.toml`, `assets/`, `scripts/assets.ts`; the tool and the `assets` task in `mise.toml`, and a step in `check` and `ci`.
+`--assets asphalt` adds [Asphalt](https://github.com/jackTabsCode/asphalt): files in `assets/` upload to Roblox with `mise run assets`, which writes their IDs to `src/game/assets/shared/assets.luau`, typed by `assets.d.ts`: `assets.icons.coin` for `assets/icons/coin.png`. You set who owns the uploads, your account or a group, in `asphalt.toml`, and the key `ASPHALT_API_KEY` in `.env`. `mise run check` fails while a file isn't uploaded, so a commit can't ship an asset the game can't load. Files: `asphalt.toml`, `assets/`, `.baseplate/tooling/scripts/assets.ts`; the tool and the `assets` task in `mise.toml`, and a step in `check` and `ci`.
 
 To remove it, delete those files and the generated ones, the Asphalt lines in `mise.toml` (then `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
 
@@ -92,7 +92,7 @@ A [Luau game](/luau/) asks the same questions, with what Luau games use, and eac
 | `--data lapis` | `nezuo/lapis`, `nezuo/data-store-service-mock`, server packages | the same three files, on Lapis |
 | `--components observers` | `sleitnick/observers` | `src/features/spinner/server/`: `SpinnerService.luau`, which spins each part tagged `Spinner` with `Observers.observeTag`, and its spec; the world part and `tests/e2e/spinner.luau` |
 | `--components jecs` | `ukendio/jecs` | `src/features/spinner/server/`: `SpinnerSystem.luau` and its spec, `SpinnerService.luau`; the world part and `tests/e2e/spinner.luau` |
-| `--assets asphalt` | | `assets/`, `asphalt.toml`, `scripts/assets.ts`; uploads write `src/game/assets/shared/Assets.luau`, which luau-lsp types from its table |
+| `--assets asphalt` | | `assets/`, `asphalt.toml`, `.baseplate/tooling/scripts/assets.ts`; uploads write `src/game/assets/shared/Assets.luau`, which luau-lsp types from its table |
 
 A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines there and run `mise run install`. The entry scripts start an add-on's services by name, so deleting its folder stops them. Flamework Components is a roblox-ts choice; Reflex needs `--ui react`.
 

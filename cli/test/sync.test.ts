@@ -292,3 +292,22 @@ test("stops on a clash, leaving the template's version beside the game's", () =>
 	assert.equal(fs.readFileSync(path.join(dir, `${file}.baseplate-new`), "utf8"), current);
 	assert.equal(sync(dir, "--check").status, 1, "the clash stays until a person settles it");
 });
+
+test("replaces the tooling whole, whatever was changed in it, and --check names it", () => {
+	const dir = createGame();
+	const check = path.join(dir, ".baseplate/tooling/scripts/check.ts");
+	const original = fs.readFileSync(check, "utf8");
+	fs.writeFileSync(check, `${original}\n// changed by hand\n`);
+	fs.writeFileSync(path.join(dir, ".baseplate/tooling/scripts/extra.ts"), "export {};\n");
+	const stale = spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" });
+	assert.equal(stale.status, 1);
+	assert.match(
+		stale.stdout,
+		/\.baseplate\/tooling isn't create-baseplate .*'s: run create-baseplate sync, which replaces it/,
+	);
+	const run = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
+	assert.equal(run.status, 0, run.stdout);
+	assert.equal(fs.readFileSync(check, "utf8"), original);
+	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/scripts/extra.ts")));
+	assert.equal(spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" }).status, 0);
+});

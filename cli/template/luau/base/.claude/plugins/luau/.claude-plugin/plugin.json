@@ -11,7 +11,7 @@
 				"${CLAUDE_PROJECT_DIR}",
 				"--",
 				"node",
-				"${CLAUDE_PROJECT_DIR}/.agents/hooks/luau-lsp.ts",
+				"${CLAUDE_PROJECT_DIR}/.baseplate/tooling/hooks/luau-lsp.ts",
 				"lsp",
 				"--stdio",
 				"--settings=${CLAUDE_PROJECT_DIR}/.vscode/settings.json",

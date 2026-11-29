@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts one of this folder's hooks with the project's pinned Node, for every agent tool:
+# Starts one of the hooks in .baseplate/tooling/hooks/ with the project's pinned Node, for every agent tool:
 #   .agents/hooks/run guard.ts <format>
 # It runs from the project folder whichever folder the tool started it in, and finds mise on the
 # PATH or where mise's installer puts it (~/.local/bin), which apps started outside a shell may not
@@ -39,4 +39,4 @@ if ! mise=$(command -v mise 2>/dev/null); then
 	export PATH
 fi
 [ -x "$mise" ] || failed "$@"
-printf '%s' "$input" | "$mise" exec --quiet -- node ".agents/hooks/$hook" "$@" || failed "$@"
+printf '%s' "$input" | "$mise" exec --quiet -- node ".baseplate/tooling/hooks/$hook" "$@" || failed "$@"

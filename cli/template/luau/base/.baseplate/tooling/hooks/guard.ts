@@ -1,0 +1,368 @@
+import fs from "node:fs";
+import path from "node:path";
+import { type GameSettings, gameRoot, gameSettings } from "./game.ts";
+import { type Format, formatArg, projectRoot } from "./project.ts";
+import { isShell, stampShell } from "./written.ts";
+
+export interface Payload {
+	cwd?: string;
+	session_id?: string; // Claude Code, Codex and Gemini CLI
+	transcript_path?: string; // Claude Code, Codex and Gemini CLI: the session so far, as JSON lines
+	hook_event_name?: string;
+	tool_name?: string; // Claude Code, Codex, Cursor and Gemini CLI
+	tool_input?: Record<string, unknown>;
+	toolName?: string; // Copilot
+	toolArgs?: unknown; // Copilot: the arguments, as an object or a JSON string
+	command?: string; // Cursor's beforeShellExecution
+	file_path?: string; // Cursor's beforeReadFile
+	workspace_roots?: string[]; // Cursor
+}
+
+// Files that only their generator writes, and what to run instead. In a multi-place game each
+// place has its own project files, world types and builds under projects/<place>/, and Rogen writes
+// its code's project file, <place>.project.json, at the root.
+/** The generated files, with what to run instead, worded for how the game is managed. */
+export function generatedFiles(settings: GameSettings): [RegExp, string][] {
+	const world = settings.managed === "full";
+	return [
+		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
+		[/^node_modules\//, "pnpm writes it: `pnpm add -D <package>`, for the game's Node tools"],
+		[
+			/^(Packages|ServerPackages|DevPackages)\//,
+			"Wally installs it from wally.toml: add or change the package there and run `mise run install`",
+		],
+		[/^wally\.lock$/, "Wally writes it: change wally.toml and run `mise run install`"],
+		[
+			/^(projects\/common\/)?src\/game\/assets\/shared\/Assets\.luau$/,
+			"`mise run assets` writes it with Asphalt from assets/: add or change files there and run `mise run assets`",
+		],
+		[
+			/^\.luau-lsp\//,
+			".baseplate/tooling/scripts/packages.ts fetches it for the pinned luau-lsp: run `mise run generate`",
+		],
+		[
+			/^\.baseplate\//,
+			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are package.json's `baseplate` block and the tasks in mise.toml",
+		],
+		[
+			/^(projects\/[^/]+\/)?default\.project\.json$/,
+			"Rogen writes it from default.rogen.json: change that, or the file layout, and run `mise run check`",
+		],
+		[
+			/^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/,
+			`.baseplate/tooling/scripts/game-project.ts writes it from the code's project file${world ? " and world/" : ""} (Rogen writes a place's code as \`<place>.project.json\`): run \`mise run check\``,
+		],
+		[
+			/^(projects\/[^/]+\/)?sourcemap\.json$/,
+			`Rojo writes it from game.project.json for luau-lsp: change the code${world ? " or world/" : ""} and run \`mise run generate\``,
+		],
+		[
+			/^[^/]+\.project\.json$/,
+			"Rogen writes it from the .rogen.json of the same name, a place's: change that, or the file layout, and run `mise run check`",
+		],
+	];
+}
+
+// The game this hook runs in, from the folder `.agents/hooks/run` starts it in.
+const SETTINGS = gameSettings(gameRoot());
+
+export const GENERATED = generatedFiles(SETTINGS);
+
+const SECRET_IN_COMMAND = /(^|[\s/'"<=`(])\.env(\.(?!example\b)[\w.-]+)?(?=$|[\s'"`\\;|&)])/;
+// A glob counts too, as Gemini's read_many_files takes: `.env*` or `.env.*` reaches the keys.
+const isSecretFile = (file: string) => /(^|[/\\])\.env(\.(?!example$)[\w.*-]+|\*+)?$/.test(file);
+const SECRET =
+	".env holds secret keys: don't print it. .env.example lists the names it can hold; ask the user which are set.";
+
+// Publishing: the publish script under any runtime, and Rojo's own upload.
+const PUBLISH_SCRIPT = /\b(node|bun|deno|tsx)\b[^|;&\n]*publish\.ts\b|\brojo\s+upload\b/;
+
+/**
+ * Whether a command publishes: the script, or the task however mise is asked to run it
+ * (`mise run -q publish`, `mise r 'publish'`, `mise publish`, a pattern such as `publi*`). Only
+ * mise's own arguments count, not those after `--`, which go to the task.
+ */
+function publishes(command: string): boolean {
+	if (PUBLISH_SCRIPT.test(command)) return true;
+	for (const [, args = ""] of command.matchAll(/\bmise\b([^|;&\n]*)/g)) {
+		const words = (args.split(/\s--(?=\s|$)/)[0] ?? "").split(/\s+/).map((word) => word.replace(/^["']+|["']+$/g, ""));
+		const matches = (word: string) =>
+			new RegExp(
+				`^${word
+					.replace(/[.+^${}()|[\]\\]/g, "\\$&")
+					.replaceAll("*", ".*")
+					.replaceAll("?", ".")}$`,
+			).test("publish");
+		if (words.some((word) => word === "publish" || (/[*?]/.test(word) && matches(word)))) return true;
+	}
+	return false;
+}
+
+function checkCommand(command: string, settings: GameSettings): string | undefined {
+	const bare = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
+	if (/\bgit\b[^|;&]*\bcommit\b[^|;&]*(\s--no-v[a-z-]*|\s-[A-Za-z]*n[A-Za-z]*)(?=\s|$)/.test(bare)) {
+		return "The commit hook runs the check on what you commit; commit without --no-verify, and fix what it reports.";
+	}
+	const unmessaged = command.replace(/(\s(?:-[A-Za-z]*m\s*|--message(?:=|\s+)))("(?:[^"\\]|\\.)*"|'[^']*')/g, '$1""');
+	if (publishes(unmessaged)) {
+		return settings.managed === "full"
+			? "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready."
+			: "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready.";
+	}
+	if (/\b(node|bun|deno|tsx)\b[^|;&\n]*with-env\.ts\b/.test(command)) {
+		return ".baseplate/tooling/scripts/with-env.ts hands .env's keys to the command after it; only mise's tasks run it. Run the task that needs them (`mise run test:engine`, `ui`, `errors`), or ask the user.";
+	}
+	if (
+		/\bHUSKY=0\b|--unset(-all)?\s+core\.hooksPath\b/.test(unmessaged) ||
+		/core\.hooksPath(?:=|\s+)(?!\.githooks(?=["'\s]|$))[^\s-]/.test(unmessaged)
+	) {
+		return "Leave the commit hook on; commit normally and fix what it reports.";
+	}
+	if (/\b(npm|yarn|bun)\s+(i|install|add|ci|remove|rm|uninstall|update|up)\b/.test(bare)) {
+		return "The game's Roblox packages are Wally's: add them to wally.toml and run `mise run install`. Its Node tools are pnpm's: `pnpm add -D <package>`.";
+	}
+	if (/(^|[\s;&|(])(npx|bunx|pnpm dlx|bun x)\s/.test(bare)) {
+		return "Run the project's tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
+	}
+	if (/(^|[\s;&|(/])(rbx-)?forge\s+(up|start|down|restart|stop|open)(?=\s|$)/.test(bare)) {
+		const studio =
+			settings.managed === "full"
+				? "Open, restart and end Studio with `mise run studio`, `mise run studio:restart` and `mise run studio:stop`"
+				: "Open and end Studio with `mise run studio` and `mise run studio:stop`";
+		return `${studio}: they work out whose session it is, which Studio to drive and how to clear what a killed session left, and never end a session the user runs. \`forge status\`, \`forge logs\` and \`forge show\` are fine.`;
+	}
+	if (/\b(rokit|aftman|foreman)\s+(add|install|init|update)\b/.test(command)) {
+		return "This project's tools are mise's: pin a tool in mise.toml, then `mise lock` and `mise install`.";
+	}
+	const plain = !/["'`$\\]|\b(python3?|node|bun|deno|ruby|perl|sh|bash|zsh|pwsh)(\s+-\w+)*\s+-[ce]\b/.test(command);
+	const parts = plain ? command.split(/;|&&|\|\||\n/) : [command];
+	if (parts.some((part) => SECRET_IN_COMMAND.test(part) && !leavesSecretUnread(part))) return SECRET;
+	return undefined;
+}
+
+// Codex reports file edits as an apply_patch command; its file names follow these markers.
+export const patched = (patch: string) =>
+	[...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$/gm)].map((m) =>
+		(m[1] ?? m[2] ?? "").trim(),
+	);
+
+export function leavesSecretUnread(part: string): boolean {
+	const command = part.trim();
+	if (!/[$`|;&<()]/.test(command)) {
+		if (
+			!/['"]/.test(command) &&
+			/^(ls|test|\[|stat|touch|rm|git\s+(check-ignore|status|ls-files|rm))(?=\s|$)/.test(command)
+		) {
+			return true;
+		}
+		// `git log -- .env` lists commits; with -p it would print what they changed.
+		if (/^git\s+log(?=\s)/.test(command) && !/\s(-p|--patch|-u)(?=\s|$)/.test(command)) return true;
+		if (/^(echo|printf)(?=\s)/.test(command)) return true;
+		if (/^(grep|rg)(?=\s)/.test(command)) {
+			const args = command
+				.split(/\s+/)
+				.slice(1)
+				.filter((arg) => !arg.startsWith("-"))
+				.map((arg) => arg.replace(/^['"]|['"]$/g, ""));
+			if (args.length >= 2 && !args.slice(1).some((arg) => SECRET_IN_COMMAND.test(arg))) return true;
+		}
+	}
+	const written = command
+		.replace(/>>?\s*\S*\.env[\w.-]*/g, "")
+		.replace(/^((cp|mv)\b(\s+-\w+)*\s+(\S+\s+)+)\S*\.env[\w.-]*\s*$/, "$1");
+	return !SECRET_IN_COMMAND.test(written);
+}
+
+// Tools that only read: generated files are fine to read, `.env` isn't. Names across the tools:
+// Read, Grep and Glob (Claude Code, Cursor), view (Copilot), read_file (Gemini CLI).
+const READS = /read|grep|glob|search|list|^ls$|view|fetch/i;
+// The argument that names the file, across the tools' edit and read tools: file_path (Claude Code,
+// Gemini CLI), path (Copilot), notebook_path (Claude Code), target_file (Cursor's own tools).
+const PATH_KEYS = new Set(["file_path", "path", "paths", "include", "notebook_path", "target_file", "filePath"]);
+
+export function toolInput(payload: Payload): Record<string, unknown> {
+	let input = payload.tool_input ?? payload.toolArgs;
+	if (typeof input === "string") {
+		try {
+			input = JSON.parse(input);
+		} catch {
+			input = { command: input };
+		}
+	}
+	return typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+}
+
+export function namedFiles(payload: Payload, input = toolInput(payload)): string[] {
+	return [
+		payload.file_path,
+		// Gemini's read_many_files takes a list.
+		...Object.entries(input)
+			.filter(([key]) => PATH_KEYS.has(key))
+			.flatMap(([, value]) => (Array.isArray(value) ? value : [value]))
+			.filter((value): value is string => typeof value === "string"),
+	].filter((file): file is string => file !== undefined && file !== "");
+}
+
+// Roblox Studio's MCP server reaches the live game. Each agent tool names its tools its own way
+// (mcp__Roblox_Studio__execute_luau, Roblox_Studio-execute_luau, execute_luau): the tool is the end.
+const STUDIO_TOOL = /(?:^|[_\-:/.])(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)$/;
+// Luau that writes a script: its source, or a new one. Read from the call's arguments as JSON, where
+// a quote is escaped: `Instance.new(\\"Script\\")`.
+const WRITES_CODE =
+	/\.Source\s*=(?!=)|Instance\.new\(\s*\\?["'](Script|LocalScript|ModuleScript)\\?["']|UpdateSourceAsync/;
+const CODE_IN_FILES =
+	"The game's code is Luau files in `src/` (and `projects/`, in a multi-place game), which Rojo serves to Studio: edit the files, not scripts in Studio, where the next sync overwrites the edit and the check never sees it. Build instances (parts, models, lighting) in Studio; write code on disk.";
+const LIVE_LUAU =
+	/DataStoreService|MemoryStoreService|MessagingService|GetSecret|RequestAsync|PostAsync|HttpService\W[\s\S]*GetAsync/;
+
+function checkStudioTool(tool: string, name: string, input: Record<string, unknown>): string | undefined {
+	if ((tool === "create_skill" || tool === "edit_skill") && /roblox/i.test(name)) {
+		return "Studio's skills belong to the user's Roblox account and load in every place they open, so only the user changes them. Put guidance for this game in AGENTS.md or a skill in .agents/skills/, or tell the user what you would change.";
+	}
+	if (tool === "create_skill" || tool === "edit_skill") return undefined;
+	// Other MCP servers have tools of this common name; only Studio's edits scripts in the place.
+	if (tool === "multi_edit") return /roblox/i.test(name) ? CODE_IN_FILES : undefined;
+	if (tool === "open_cloud_invoke") {
+		return "Open Cloud acts on the live game: publishing, restarting servers, products, player data. Only a person does that: tell the user what you would run and why.";
+	}
+	if (WRITES_CODE.test(JSON.stringify(input))) return CODE_IN_FILES;
+	if (LIVE_LUAU.test(JSON.stringify(input))) {
+		return "Run in Studio, this Luau reaches the published game's real player data or the internet. Test data code in a spec (`mise run test`), or ask the user to run it.";
+	}
+	return undefined;
+}
+
+// The check's convention rules (.baseplate/tooling/scripts/rules.ts, whose names the hooks' tests keep the same as
+// these). Turning one off in package.json is the user's call, not a way to pass the check.
+export const RULE_NAMES = ["layers", "naming", "startByName", "specs", "stories", "e2e"];
+// The ones off until package.json turns them on (`"specs": true`), as in .baseplate/tooling/scripts/rules.ts.
+export const OFF_BY_DEFAULT = ["specs", "stories", "e2e"];
+
+/**
+ * The rules an edit turns off: `"<rule>": false` in the new text that the old text didn't have, or a
+ * `"<rule>": true` it removed from a rule that is off by default.
+ */
+export function rulesTurnedOff(before: string, after: string): string[] {
+	const offIn = (text: string) => {
+		const off = new Set(OFF_BY_DEFAULT);
+		for (const [, name = "", on] of text.matchAll(/"(\w+)"\s*:\s*(true|false)/g)) {
+			if (!RULE_NAMES.includes(name)) continue;
+			if (on === "false") off.add(name);
+			else off.delete(name);
+		}
+		return off;
+	};
+	const had = offIn(before);
+	return [...offIn(after)].filter((rule) => !had.has(rule));
+}
+
+function rulesReason(input: Record<string, unknown>, current: () => string): string | undefined {
+	const pairs: [string, string][] = [];
+	if (typeof input.content === "string") pairs.push([current(), input.content]);
+	if (typeof input.new_string === "string") pairs.push([String(input.old_string ?? ""), input.new_string]);
+	if (Array.isArray(input.edits)) {
+		for (const edit of input.edits as { old_string?: unknown; new_string?: unknown }[]) {
+			if (typeof edit.new_string === "string") pairs.push([String(edit.old_string ?? ""), edit.new_string]);
+		}
+	}
+	const off = [...new Set(pairs.flatMap(([before, after]) => rulesTurnedOff(before, after)))];
+	if (off.length === 0) return undefined;
+	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (baseplate.rules in package.json).`;
+}
+
+export function guardReason(
+	payload: Payload,
+	root: string,
+	start: string,
+	settings: GameSettings = gameSettings(root),
+): string | undefined {
+	const checkFile = (file: string): string | undefined => {
+		const relative = path.relative(root, path.resolve(start, file)).split(path.sep).join("/");
+		for (const [pattern, fix] of generatedFiles(settings)) {
+			if (pattern.test(relative)) return `${relative} is generated, so edits to it are overwritten; ${fix}.`;
+		}
+		return undefined;
+	};
+	const toolName = payload.tool_name ?? payload.toolName;
+	const input = toolInput(payload);
+	const command = payload.command ?? (typeof input.command === "string" ? input.command : undefined);
+	const files = namedFiles(payload, input);
+	const studioTool = toolName === undefined ? undefined : STUDIO_TOOL.exec(toolName)?.[1];
+
+	if (studioTool !== undefined) return checkStudioTool(studioTool, toolName ?? "", input);
+	// Its `command` is the MCP server's launch command, not something the agent runs.
+	if (payload.hook_event_name === "beforeMCPExecution") return undefined;
+
+	if (payload.hook_event_name === "beforeReadFile" || (toolName !== undefined && READS.test(toolName))) {
+		return files.some(isSecretFile) ? SECRET : undefined;
+	}
+	const packageJson = path.join(root, "package.json");
+	if (files.some((file) => path.resolve(start, file) === packageJson)) {
+		const reason = rulesReason(input, () => (fs.existsSync(packageJson) ? fs.readFileSync(packageJson, "utf8") : ""));
+		if (reason !== undefined) return reason;
+	}
+	if (toolName === "apply_patch" && command !== undefined && patched(command).some((file) => file === "package.json")) {
+		const removed = command
+			.split("\n")
+			.filter((line) => line.startsWith("-"))
+			.join("\n");
+		const added = command
+			.split("\n")
+			.filter((line) => line.startsWith("+"))
+			.join("\n");
+		const reason = rulesReason({ old_string: removed, new_string: added }, () => "");
+		if (reason !== undefined) return reason;
+	}
+	if (toolName === "apply_patch" && command !== undefined) {
+		return patched(command)
+			.map(checkFile)
+			.find((r) => r !== undefined);
+	}
+	return (
+		files.map(checkFile).find((r) => r !== undefined) ??
+		(command === undefined ? undefined : checkCommand(command, settings))
+	);
+}
+
+export function guardOutput(format: Format, reason: string | undefined): object | undefined {
+	switch (format) {
+		case "cursor":
+			// Cursor wants an answer either way. "allow" is the weakest vote: any other hook's "ask" or
+			// "deny" wins over it, and it doesn't skip Cursor's own approval of commands.
+			return reason === undefined
+				? { permission: "allow" }
+				: { permission: "deny", agent_message: reason, user_message: reason };
+		case "copilot":
+			return reason === undefined ? undefined : { permissionDecision: "deny", permissionDecisionReason: reason };
+		case "gemini":
+			return reason === undefined ? undefined : { decision: "deny", reason };
+		default:
+			return reason === undefined
+				? undefined
+				: {
+						hookSpecificOutput: {
+							hookEventName: "PreToolUse",
+							permissionDecision: "deny",
+							permissionDecisionReason: reason,
+						},
+					};
+	}
+}
+
+function readPayload(): Payload {
+	try {
+		return JSON.parse(fs.readFileSync(0, "utf8")) as Payload;
+	} catch {
+		return {};
+	}
+}
+
+if (import.meta.main) {
+	const payload = readPayload();
+	const start = payload.cwd ?? payload.workspace_roots?.[0] ?? process.cwd();
+	const root = projectRoot(start) ?? start;
+	const reason = guardReason(payload, root, start);
+	if (reason === undefined && isShell(payload)) stampShell(root);
+	const output = guardOutput(formatArg(process.argv[2]), reason);
+	if (output !== undefined) console.log(JSON.stringify(output));
+}
