@@ -6,6 +6,12 @@
 -- model's .rbxm, and nothing checks it there. `require(123456)` loads a Roblox asset's code, which
 -- is how a free model hides a backdoor.
 --
+-- It also checks the map for what an agent's build script gets wrong and nobody sees until playing:
+-- the same part or model built twice in one place (a script run again), parts that fall when the game
+-- starts (not anchored, nor joined to an anchored part), and parts below the height Roblox deletes
+-- anything at. A part meant to move by physics gets the attribute Physics = true, on it or a model
+-- around it.
+--
 -- A multi-place game's shared world, ../common/world from a place's folder, is checked too.
 --
 -- Usage: lune run scripts/check-world <place.rbxl> [world folder, default world]
@@ -116,6 +122,153 @@ end
 for _, worldPath in worldPaths do
 	if fs.isDir(worldPath) then
 		scan(worldPath)
+	end
+end
+
+-- The map. Workspace.Camera holds Studio's own previews, which never reach world/.
+local workspace = game:GetService("Workspace")
+local mapParts: { Instance } = {}
+for _, descendant in workspace:GetDescendants() do
+	if descendant:IsA("BasePart") and not descendant:IsA("Terrain") then
+		local camera = descendant:FindFirstAncestorOfClass("Camera")
+		if camera == nil then
+			table.insert(mapParts, descendant)
+		end
+	end
+end
+
+local function round(value: number): string
+	return string.format("%.2f", value)
+end
+
+local function partKey(part: any): string
+	local position, size = part.CFrame.Position, part.Size
+	local look = part.CFrame.LookVector
+	return `{part.ClassName}:{round(position.X)},{round(position.Y)},{round(position.Z)}:{round(size.X)},{round(size.Y)},{round(
+		size.Z
+	)}:{round(look.X)},{round(look.Y)},{round(look.Z)}`
+end
+
+-- What an instance looks like in the world: a part's class, place and size; a model's, those of its parts.
+local function shape(instance: Instance): string?
+	if instance:IsA("BasePart") then
+		return partKey(instance)
+	end
+	if not instance:IsA("Model") and not instance:IsA("Folder") then
+		return nil
+	end
+	local keys = {}
+	for _, descendant in instance:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			table.insert(keys, partKey(descendant))
+		end
+	end
+	if #keys == 0 then
+		return nil
+	end
+	table.sort(keys)
+	return `{instance.ClassName}[{table.concat(keys, ";")}]`
+end
+
+local function findDuplicates(parent: Instance)
+	local seen: { [string]: Instance } = {}
+	for _, child in parent:GetChildren() do
+		if child:IsA("Camera") then
+			continue
+		end
+		local key = shape(child)
+		if key ~= nil then
+			local first = seen[key]
+			if first ~= nil then
+				table.insert(
+					problems,
+					`{child:GetFullName()} is a copy of {first:GetFullName()} in the same place, as when a build script runs twice: delete one in Studio and sync.`
+				)
+			else
+				seen[key] = child
+			end
+		end
+		if child:IsA("Model") or child:IsA("Folder") then
+			findDuplicates(child)
+		end
+	end
+end
+findDuplicates(workspace)
+
+local function physicsAllowed(part: Instance): boolean
+	local current: Instance? = part
+	while current ~= nil and current ~= workspace do
+		if current:GetAttribute("Physics") == true or current:FindFirstChildOfClass("Humanoid") ~= nil then
+			return true
+		end
+		current = current.Parent
+	end
+	return false
+end
+
+-- Assemblies: parts joined by welds, joints or constraints move together, and stay put when one is anchored.
+local root: { [Instance]: Instance } = {}
+local function find(part: Instance): Instance
+	local parent = root[part] or part
+	if parent ~= part then
+		parent = find(parent)
+		root[part] = parent
+	end
+	return parent
+end
+local function join(a: any, b: any)
+	if a == nil or b == nil or not a:IsA("BasePart") or not b:IsA("BasePart") then
+		return
+	end
+	local ra, rb = find(a), find(b)
+	if ra ~= rb then
+		root[ra] = rb
+	end
+end
+local function read(instance: any, property: string): any
+	local ok, value = pcall(function()
+		return instance[property]
+	end)
+	return if ok then value else nil
+end
+for _, descendant in workspace:GetDescendants() do
+	if
+		descendant:IsA("JointInstance")
+		or descendant:IsA("WeldConstraint")
+		or descendant:IsA("NoCollisionConstraint")
+	then
+		join(read(descendant, "Part0"), read(descendant, "Part1"))
+	elseif descendant:IsA("Constraint") then
+		local a0, a1 = read(descendant, "Attachment0"), read(descendant, "Attachment1")
+		join(a0 and a0.Parent, a1 and a1.Parent)
+	end
+end
+
+local anchored: { [Instance]: boolean } = {}
+local loose: { [Instance]: { Instance } } = {}
+local fallen = read(workspace, "FallenPartsDestroyHeight") or -500
+for _, part in mapParts do
+	local group = find(part)
+	if (part :: any).Anchored then
+		anchored[group] = true
+	elseif not physicsAllowed(part) then
+		loose[group] = loose[group] or {}
+		table.insert(loose[group], part)
+	end
+	if (part :: any).CFrame.Position.Y < fallen then
+		table.insert(
+			problems,
+			`{part:GetFullName()} is below Workspace.FallenPartsDestroyHeight ({fallen}), so Roblox deletes it when the game starts: move it up in Studio and sync.`
+		)
+	end
+end
+for group, parts in loose do
+	if not anchored[group] then
+		local more = if #parts > 1 then ` and {#parts - 1} part(s) joined to it` else ""
+		table.insert(
+			problems,
+			`{parts[1]:GetFullName()}{more} isn't anchored or joined to an anchored part, so it falls when the game starts: anchor it in Studio and sync (or, if it should move by physics, set the attribute Physics = true on it or its model).`
+		)
 	end
 end
 

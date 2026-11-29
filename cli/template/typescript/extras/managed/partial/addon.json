@@ -7,6 +7,8 @@
 		"scripts/world-merge.ts",
 		"scripts/world-tidy.ts",
 		"scripts/world-tidy.test.ts",
+		"scripts/world-changes.ts",
+		"scripts/world-changes.test.ts",
 		"scripts/world-merge.test.ts",
 		"scripts/shared-world.test.ts",
 		"scripts/world-scan.luau",

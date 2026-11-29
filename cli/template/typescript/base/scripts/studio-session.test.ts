@@ -1,16 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	dev,
-	type Host,
-	open,
-	parseResult,
-	type Result,
-	restart,
-	running,
-	stop,
-	studiosWith,
-} from "./studio-session.ts";
+import { dev, type Host, open, parseResult, type Result, restart, stop, studiosWith, sync } from "./studio-session.ts";
 
 const PLACE = "/home/me/my-game/build/my-game.world.rbxl";
 
@@ -182,9 +172,30 @@ test("studiosWith picks the Studios that have the place open", () => {
 	assert.deepEqual(studiosWith("not json", "x"), []);
 });
 
-test("running says how to start a session when none is", () => {
-	assert.equal(running(fakeHost({ status: [session("s1")] }).host), 0);
+test("sync says how to start a session when none is, and prints only what stopped it", () => {
 	const none = fakeHost({ status: [{ status: 3, ok: false }] });
-	assert.equal(running(none.host), 1);
+	assert.equal(sync(none.host), 1);
 	assert.match(none.lines.join("\n"), /mise run studio/);
+
+	const fine = fakeHost({ status: [session("s1")], save: [{ status: 0, ok: true }], sync: [{ status: 0, ok: true }] });
+	assert.equal(sync(fine.host), 0);
+	assert.deepEqual(fine.lines, []);
+
+	const refused = fakeHost({
+		status: [session("s1")],
+		save: [{ status: 0, ok: true }],
+		sync: [
+			{
+				status: 1,
+				ok: false,
+				error: {
+					code: "hook_failed",
+					hint: "Fix the hook, or remove it from hooks in the config.",
+					details: { hooks: [{ ok: true }, { ok: false, outputTail: ["names must be unique:", "  Workspace.Tower"] }] },
+				},
+			},
+		],
+	});
+	assert.equal(sync(refused.host), 1);
+	assert.equal(refused.lines.join("\n"), "names must be unique:\n  Workspace.Tower");
 });

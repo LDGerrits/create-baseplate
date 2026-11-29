@@ -33,7 +33,12 @@ export interface Result {
 	status: number;
 	ok: boolean;
 	data?: Session;
-	error?: { code?: string; message?: string; hint?: string };
+	error?: {
+		code?: string;
+		message?: string;
+		hint?: string;
+		details?: { hooks?: { ok?: boolean; outputTail?: string[] }[]; outputTail?: string[] };
+	};
 }
 
 export interface Host {
@@ -271,13 +276,30 @@ export async function restart(host: Host): Promise<number> {
 	return announce(host, path.basename(status.data?.services?.studio?.place ?? ""));
 }
 
-/** Before `mise run sync`: fails, saying how to start one, when no session is running. */
-export function running(host: Host): number {
+/**
+ * `mise run sync`: saves Studio's place and syncs it into world/, printing only what went wrong, in
+ * the words of the step that stopped it, rather than forge's JSON (whose hint to remove a failing
+ * hook is wrong here: the hooks are what keep the sync from losing work).
+ */
+export function sync(host: Host): number {
 	const status = host.forge(["status"]);
-	if (status.ok) return 0;
-	host.log(
-		"No forge session is running here, so there's no Studio to sync from: `mise run studio` opens one (agents), `mise run dev` (people).",
-	);
+	if (!status.ok) {
+		host.log(
+			"No forge session is running here, so there's no Studio to sync from: `mise run studio` opens one (agents), `mise run dev` (people).",
+		);
+		return 1;
+	}
+	const saved = host.forge(["save"]);
+	if (!saved.ok) {
+		host.log(`Couldn't save Studio's place: ${failure(saved)}`);
+		return 1;
+	}
+	const synced = host.forge(["sync"]);
+	if (synced.ok) return 0;
+	const hooks = synced.error?.details?.hooks?.filter((hook) => hook.ok === false) ?? [];
+	const said = hooks.flatMap((hook) => hook.outputTail ?? []);
+	const rojo = synced.error?.details?.outputTail ?? [];
+	host.log(said.length > 0 ? said.join("\n") : rojo.length > 0 ? rojo.join("\n") : failure(synced));
 	return 1;
 }
 
@@ -298,7 +320,7 @@ export function dev(host: Host): number {
 }
 
 if (import.meta.main) {
-	const commands = { open, stop, restart, dev, running };
+	const commands = { open, stop, restart, dev, sync };
 	const name = process.argv[2] as keyof typeof commands;
 	if (!(name in commands)) {
 		console.error(`usage: node scripts/studio-session.ts ${Object.keys(commands).join("|")}`);

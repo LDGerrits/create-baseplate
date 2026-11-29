@@ -141,6 +141,19 @@ export function unmappedMessage(lines: string[], shared = false): string {
 	].join("\n");
 }
 
+/** The "duplicate" lines of the scan, as a message that says how to sync. */
+export function duplicateMessage(lines: string[]): string {
+	const names = lines.map((line) => {
+		const [, name = "", count = "2"] = line.split("\t");
+		return `  ${name} (${count} of them)`;
+	});
+	return [
+		"Syncback writes each of these as a file named after it, so names in a world folder must be unique, and these repeat:",
+		...names,
+		"Rename or delete the extras in Studio (a build script that ran twice makes a second copy), or group them in a Model, then sync again.",
+	].join("\n");
+}
+
 function unmapped(): string[] {
 	if (process.env.BASEPLATE_NO_WORLD_SCAN !== undefined) return [];
 	if (!fs.existsSync("game.project.json")) {
@@ -339,6 +352,8 @@ export function beforeSyncback() {
 	} catch (error) {
 		return release((error as Error).message);
 	}
+	const repeated = lines.filter((line) => line.startsWith("duplicate\t"));
+	if (repeated.length > 0) release(duplicateMessage(repeated));
 	if (lines.length > 0) release(unmappedMessage(lines, worldDirs().length > 1));
 	if (problem === undefined) {
 		const { merging: _, ...rest } = stamp;

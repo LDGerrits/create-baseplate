@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { gitEnv } from "./world-merge.ts";
 import { worldPlace } from "./world-place.ts";
-import { hashDirectory, hashWorlds, ownersOf, staleness, unmappedMessage } from "./world-session.ts";
+import { duplicateMessage, hashDirectory, hashWorlds, ownersOf, staleness, unmappedMessage } from "./world-session.ts";
 
 const SCRIPT = path.join(import.meta.dirname, "world-session.ts");
 
@@ -380,4 +380,10 @@ test("a syncback that fires right after a session's build, before the build's ho
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("duplicateMessage names each repeated name and how to sync", () => {
+	const message = duplicateMessage(["duplicate\tWorkspace.Tower\t2"]);
+	assert.match(message, /Workspace\.Tower \(2 of them\)/);
+	assert.match(message, /Rename or delete the extras in Studio/);
 });

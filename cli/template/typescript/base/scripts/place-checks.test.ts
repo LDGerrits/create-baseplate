@@ -154,3 +154,79 @@ test("the release place has no DevPackages, specs, stories or Rojo attributes", 
 	const after = run("lune", ["run", luneScript("check-release"), "build/release.rbxl"], root);
 	assert.equal(after.status, 0, after.output);
 });
+
+const at = (x: number, y: number, z: number) => ({
+	CFrame: {
+		CFrame: {
+			position: [x, y, z],
+			orientation: [
+				[1, 0, 0],
+				[0, 1, 0],
+				[0, 0, 1],
+			],
+		},
+	},
+});
+const part = (properties: object) => ({ $className: "Part", $properties: { Size: [4, 1, 4], ...properties } });
+
+test("check-world fails on a part or model built twice, a loose part and a part below the kill height", () => {
+	const tower = { $className: "Model", Base: part({ Anchored: true, ...at(0, 5, 0) }) };
+	const root = game(
+		{},
+		{
+			Workspace: {
+				$className: "Workspace",
+				TowerA: tower,
+				TowerB: tower,
+				Floor: part({ Anchored: true, ...at(20, 0, 0) }),
+				FloorAgain: part({ Anchored: true, ...at(20, 0, 0) }),
+				Crate: part({ ...at(40, 2, 0) }),
+				Pit: part({ Anchored: true, ...at(0, -600, 0) }),
+			},
+		},
+	);
+	const result = run("lune", ["run", luneScript("check-world"), build(root)], root);
+	assert.equal(result.status, 1, result.output);
+	assert.match(result.output, /Workspace\.TowerB is a copy of Workspace\.TowerA/);
+	assert.match(result.output, /Workspace\.FloorAgain is a copy of Workspace\.Floor/);
+	assert.match(result.output, /Workspace\.Crate isn't anchored or joined to an anchored part/);
+	assert.match(result.output, /Workspace\.Pit is below Workspace\.FallenPartsDestroyHeight/);
+});
+
+test("check-world accepts a part welded to an anchored one, a Physics part and a character", () => {
+	const root = game(
+		{},
+		{
+			Workspace: {
+				$className: "Workspace",
+				Door: {
+					$className: "Model",
+					Frame: part({ Anchored: true, ...at(0, 5, 0) }),
+					Panel: part({ ...at(0, 5, 2) }),
+					Weld: { $className: "WeldConstraint" },
+				},
+				Ball: part({ ...at(10, 2, 0) }),
+				Npc: { $className: "Model", Humanoid: { $className: "Humanoid" }, Torso: part({ ...at(20, 3, 0) }) },
+			},
+		},
+	);
+	const place = build(root);
+	// Rojo can't set a reference from a project file, so the weld's parts and the attribute are set here.
+	const script = path.join(root, "prepare.luau");
+	fs.writeFileSync(
+		script,
+		`local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local game = roblox.deserializePlace(fs.readFile("${place}"))
+local door = game.Workspace.Door
+door.Weld.Part0 = door.Frame
+door.Weld.Part1 = door.Panel
+game.Workspace.Ball:SetAttribute("Physics", true)
+fs.writeFile("${place}", roblox.serializePlace(game))
+`,
+	);
+	const prepared = run("lune", ["run", script], root);
+	assert.equal(prepared.status, 0, prepared.output);
+	const result = run("lune", ["run", luneScript("check-world"), place], root);
+	assert.equal(result.status, 0, result.output);
+});

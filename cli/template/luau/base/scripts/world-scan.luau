@@ -2,7 +2,9 @@
 -- Lists what a place holds that neither the code nor world/ maps, which syncback would drop. The
 -- map says, per service and folder, who owns it: "world" (syncback writes it to world/), "code"
 -- (Rojo serves it from src/) or a table of the children it names. Prints one tab-separated line
--- per unmapped instance: its full name, its class and how many instances it holds.
+-- per unmapped instance: its full name, its class and how many instances it holds. It also prints
+-- "duplicate", a full name and a count for each name shared by children of the world's folders,
+-- which syncback refuses, since each child is a file named after it.
 --
 -- Usage: lune run scripts/world-scan <place.rbxl> <map.json>
 
@@ -42,10 +44,31 @@ local function report(instance: Instance)
 	print(`{instance:GetFullName()}\t{instance.ClassName}\t{#instance:GetDescendants()}`)
 end
 
+-- Syncback writes each child of a world folder as a file named after it, and a Folder as a folder.
+local function duplicates(instance: Instance)
+	local counts: { [string]: number } = {}
+	for _, child in instance:GetChildren() do
+		counts[child.Name] = (counts[child.Name] or 0) + 1
+	end
+	for name, count in counts do
+		if count > 1 then
+			print(`duplicate\t{instance:GetFullName()}.{name}\t{count}`)
+		end
+	end
+	for _, child in instance:GetChildren() do
+		if child.ClassName == "Folder" then
+			duplicates(child)
+		end
+	end
+end
+
 local function walk(instance: Instance, node: { [string]: Node })
 	for _, child in instance:GetChildren() do
 		local named = node[child.Name]
-		if named == "world" or named == "code" then
+		if named == "world" then
+			duplicates(child)
+			continue
+		elseif named == "code" then
 			continue
 		elseif type(named) == "table" then
 			walk(child, named)
@@ -57,6 +80,9 @@ end
 
 for _, service in game:GetChildren() do
 	local node = map[service.Name]
+	if node == "world" then
+		duplicates(service)
+	end
 	if table.find(CONTENT_SERVICES, service.Name) == nil then
 		-- A project file may set such a service's properties; what it holds is still Roblox's.
 		continue

@@ -116,9 +116,9 @@ usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts stop"'
 
 [tasks.sync]
-description = "Save the Studio place, then write its world edits into world/ (while a forge session runs). A multi-place game names the place: mise run sync lobby"
+description = "Save the Studio place, write its world edits into world/ (while a forge session runs), list what changed since the last commit and check the map. A multi-place game names the place: mise run sync lobby"
 usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts running" "forge save" "forge sync" "node {root}/scripts/world-session.ts report"'
+run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts sync" "node {root}/scripts/world-session.ts report" "node {root}/scripts/world-changes.ts"'
 
 [tasks.build]
 quiet = true
