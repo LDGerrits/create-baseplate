@@ -31,6 +31,7 @@ NODE_COMPILE_CACHE = "{{config_root}}/node_modules/.cache/node-compile-cache"
 NODE_USE_ENV_PROXY = "1"
 
 [tasks.deps]
+hide = true
 quiet = true
 description = "Make node_modules match pnpm-lock.yaml and the Wally packages match wally.toml; instant when they already do, so every task runs on the locked packages"
 run = ["pnpm install --frozen-lockfile --silent", "node scripts/packages.ts"]
@@ -47,8 +48,8 @@ run = [
 ]
 
 [tasks.install]
-description = "Install packages, write the generated files, set up this clone, and bring the agent files up to the create-baseplate version package.json pins"
-run = ["pnpm install --frozen-lockfile", "mise run generate", "mise run setup", "node scripts/agent-files.ts"]
+description = "Install packages, write the generated files, set up this clone (the commit hook, rbx-merge, the editor's language server) and bring the agent files up to the create-baseplate version package.json pins; safe to rerun"
+run = ["pnpm install --frozen-lockfile", "mise run generate", "node scripts/setup.ts", "node scripts/agent-files.ts"]
 
 [tasks.doc]
 description = "Print a page of Baseplate's docs, for this game's create-baseplate version, offline: mise run doc testing. Without a topic, lists them"
@@ -57,10 +58,6 @@ arg "[topic]" help="The page, such as testing, ui or publishing"
 flag "--json" help="Print it as JSON, for tools"
 '''
 run = 'node scripts/doc.ts {{usage.topic}} {% if usage.json %}--json{% endif %}'
-
-[tasks.setup]
-description = "Run the check before each commit, restore the .claude/skills link on Windows clones without symbolic links, and give Claude Code the Luau language server; safe to rerun"
-run = "node scripts/setup.ts"
 
 [tasks.analyze]
 quiet = true
@@ -73,6 +70,7 @@ description = "The one command to run after every change: format, type-check, li
 run = "node scripts/check.ts"
 
 [tasks.ci]
+hide = true
 description = "check, without writing fixes: fails on unformatted code. On CI, and with `-- --all`, it also reruns the tooling's own checks when they haven't changed"
 run = "node scripts/check.ts --ci"
 
@@ -120,6 +118,22 @@ description = "Save the Studio place, write its world edits into world/ (while a
 usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts sync" "node {root}/scripts/world-session.ts report" "node {root}/scripts/world-changes.ts"'
 
+[tasks.render]
+description = "Pictures of the built game, from an angle and from above, framed on an instance or the whole map: mise run render Workspace.Town (a multi-place game names the place after it). Each run keeps the last one and says what changed since"
+depends = ["build"]
+# The example each-place.ts gives when a multi-place game names no place: the instance comes first.
+env = { PLACE_AFTER = "Workspace.Town" }
+usage = '''
+arg "[instance]" help="The instance to frame, such as Workspace.Town; the whole map without one" default=""
+arg "[place]" help="The place, in a multi-place game"
+'''
+run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/render.ts {{usage.instance}}"'
+
+[tasks."studio:show"]
+description = "Show the Studio an agent opened hidden, to watch it build or play (it stays in the agent's session)"
+usage = 'arg "[place]" help="The place, in a multi-place game"'
+run = 'node scripts/each-place.ts --one "{{usage.place}}" "forge show"'
+
 [tasks.build]
 quiet = true
 description = "Build the whole game, code and world, to build/game.rbxl (in each place's folder, in a multi-place game)"
@@ -127,6 +141,7 @@ depends = ["generate"]
 run = 'node scripts/each-place.ts "mkdir build" "rojo build game.project.json --output build/game.rbxl"'
 
 [tasks."publish:build"]
+hide = true
 description = "Build the place that `mise run publish` uploads, build/release.rbxl: the game without its test frameworks, specs and stories; the publish workflow runs it in a step of its own, before the step that holds the key"
 depends = ["build"]
 run = 'node scripts/each-place.ts "lune run {root}/scripts/release-place build/game.rbxl build/release.rbxl"'

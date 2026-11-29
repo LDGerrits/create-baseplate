@@ -17,7 +17,7 @@ A Roblox game in Luau, set up for coding agents: one command checks everything, 
 Install [mise](https://mise.jdx.dev/getting-started.html) once. Day to day:
 
 ```sh
-mise tasks         # every task, with what it does
+mise tasks         # the tasks, with what each does (--hidden adds those other tasks and CI run)
 mise run check     # formats, compiles, lints, tests and renders the UI; should pass
 mise run dev       # open Studio on the world, serve the code
 mise run sync      # write Studio's world edits into world/

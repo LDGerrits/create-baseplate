@@ -38,7 +38,7 @@ if (args[0] === "--one") {
 	args = args.slice(2);
 	if (multi && only === undefined) {
 		console.error(
-			`Name the place: ${places.join(", ")}. For example: mise run ${process.env.MISE_TASK_NAME ?? "dev"} ${places[0] ?? "<place>"}`,
+			`Name the place: ${places.join(", ")}. For example: mise run ${process.env.MISE_TASK_NAME ?? "dev"} ${process.env.PLACE_AFTER ? `${process.env.PLACE_AFTER} ` : ""}${places[0] ?? "<place>"}`,
 		);
 		process.exit(1);
 	}

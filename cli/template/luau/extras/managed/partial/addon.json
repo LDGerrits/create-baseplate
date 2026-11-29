@@ -9,6 +9,8 @@
 		"scripts/world-tidy.test.ts",
 		"scripts/world-changes.ts",
 		"scripts/world-changes.test.ts",
+		"scripts/render.ts",
+		"scripts/render.test.ts",
 		"scripts/world-merge.test.ts",
 		"scripts/shared-world.test.ts",
 		"scripts/world-scan.luau",
@@ -20,6 +22,7 @@
 	],
 	"removeMiseTasks": [
 		"sync",
+		"render",
 		"studio:restart",
 		"publish:build",
 		"publish"
