@@ -13,6 +13,9 @@ export default defineConfig({
 			editLink: { baseUrl: `${REPOSITORY}/edit/main/www/` },
 			sidebar: SIDEBAR.map((group) => ({ label: group.label, items: [...group.items] })),
 			head: [{ tag: "link", attrs: { rel: "alternate", type: "text/plain", href: "/llms.txt", title: "llms.txt" } }],
+			components: {
+				Head: "./src/components/Head.astro",
+			},
 		}),
 	],
 });
