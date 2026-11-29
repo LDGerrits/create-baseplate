@@ -96,7 +96,7 @@ run = 'node scripts/each-place.ts --one "{{usage.place}}" "forge start --syncbac
 [tasks.sync]
 description = "Save the Studio place, then write its world edits into world/ (while a forge session runs). A multi-place game names the place: mise run sync lobby"
 usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "forge save" "forge sync"'
+run = 'node scripts/each-place.ts --one "{{usage.place}}" "forge save" "forge sync" "node {root}/scripts/world-session.ts report"'
 
 [tasks.build]
 quiet = true

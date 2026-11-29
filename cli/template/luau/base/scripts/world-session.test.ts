@@ -262,3 +262,34 @@ test("a rebuild waits for Studio's saved edits to be synced back, and stops when
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
 });
+
+test("after a merge, forge's syncback is undone, the session keeps its base, and the sync reports it once", () => {
+	const dir = makeGame();
+	try {
+		build(dir);
+		const stampFile = path.join(dir, ".forge", "world-stamp.json");
+		const before = JSON.parse(fs.readFileSync(stampFile, "utf8"));
+		// What before-syncback leaves after a merge: the merged world set aside, and the stamp marked.
+		fs.mkdirSync(path.join(dir, ".forge", "world-merged", "0"), { recursive: true });
+		fs.writeFileSync(path.join(dir, ".forge", "world-merged", "0", "a.rbxm"), "merged");
+		fs.writeFileSync(path.join(dir, ".forge", "world-merged", "0", "b.rbxm"), "pulled");
+		fs.writeFileSync(stampFile, JSON.stringify({ ...before, merging: true, report: "Merged a.rbxm" }));
+		// What forge's own syncback does: writes Studio's copy, without the pulled file.
+		fs.writeFileSync(path.join(dir, "world", "a.rbxm"), "studio");
+
+		assert.equal(session(dir, "after-syncback").status, 0);
+		assert.equal(fs.readFileSync(path.join(dir, "world", "a.rbxm"), "utf8"), "merged");
+		assert.equal(fs.readFileSync(path.join(dir, "world", "b.rbxm"), "utf8"), "pulled");
+		assert.equal(fs.existsSync(path.join(dir, ".forge", "world-merged")), false);
+
+		assert.equal(session(dir, "synced").status, 0);
+		const after = JSON.parse(fs.readFileSync(stampFile, "utf8"));
+		assert.equal(after.world, before.world, "Studio's place still lacks the pull, so the next sync merges again");
+		assert.equal(after.merging, undefined);
+
+		assert.match(session(dir, "report").output, /Merged a\.rbxm/);
+		assert.equal(session(dir, "report").output, "");
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});

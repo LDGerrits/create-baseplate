@@ -12,8 +12,8 @@ export default defineConfig({
 	// runOnStart writes each save in Studio back into world/. scripts/world-session.ts keeps that from
 	// losing or reverting work: before a rebuild of build/world.rbxl it syncs back what Studio saved
 	// and nothing synced, and when world/ changed since the place was built (a pull, a branch switch) it
-	// merges Studio's edits into it, and fails the hook so forge's own syncback doesn't undo it. It refuses a
-	// syncback when the place holds content no project file maps.
+	// merges Studio's edits into it, and puts the merge back after forge's own syncback wrote over it.
+	// It refuses a syncback when the place holds content no project file maps.
 	syncback: { inputPath: "build/world.rbxl", projectPath: "world/default.project.json", runOnStart: true },
 	hooks: {
 		compile: { post: ["rogen write --quiet", "node scripts/game-project.ts", "node scripts/world-types.ts"] },
@@ -22,6 +22,7 @@ export default defineConfig({
 		syncback: {
 			pre: ["node scripts/world-session.ts before-syncback"],
 			post: [
+				"node scripts/world-session.ts after-syncback",
 				"biome check --write world",
 				"node scripts/game-project.ts",
 				"node scripts/world-types.ts",
