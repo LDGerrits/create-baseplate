@@ -62,7 +62,13 @@ const steps: Step[] = [
 		? [{ name: "assets", command: "node .baseplate/tooling/scripts/assets.ts --check", needs: ["format"] }]
 		: []),
 	{ name: "agent-files", command: "node .baseplate/tooling/scripts/agent-files.ts --check", needs: ["format"] },
-	{ name: "tooling-types", command: "tsc -p tsconfig.node.json", needs: ["format"], tooling: true },
+	// The game's own TypeScript, by path: a `tsc` earlier on the PATH may be another version.
+	{
+		name: "tooling-types",
+		command: "node node_modules/typescript/bin/tsc -p tsconfig.node.json",
+		needs: ["format"],
+		tooling: true,
+	},
 	// The workflows in .github/workflows: expressions, job and step names, the actions' inputs. Named
 	// one by one: with none named, actionlint looks for them through git, and the game may not be a repo.
 	{ name: "workflows", command: `actionlint ${workflows()}`, needs: ["format"], tooling: true },
@@ -76,7 +82,8 @@ const steps: Step[] = [
 	// In a multi-place game, the shared code alone, so it can't lean on one place's own code or map.
 	{
 		name: "shared-types",
-		command: 'node .baseplate/tooling/scripts/each-place.ts --if-multi "tsc --noEmit -p tsconfig.json"',
+		command:
+			'node .baseplate/tooling/scripts/each-place.ts --if-multi "node {root}/node_modules/typescript/bin/tsc --noEmit -p tsconfig.json"',
 		needs: ["compile"],
 	},
 	// Rogen checks the compiled Luau too: without out/ it reports every source folder as empty.
