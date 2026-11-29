@@ -39,7 +39,7 @@ const STUDIO_TOOL = /(?:^|[_\-:/.])(open_cloud_invoke|execute_luau|multi_edit|cr
 const LIVE_LUAU =
 	/DataStoreService|MemoryStoreService|MessagingService|GetSecret|RequestAsync|PostAsync|HttpService\W[\s\S]*GetAsync/;
 // Read from the call's arguments as JSON, where a quote is escaped: `Instance.new(\"Script\")`.
-const WRITES_CODE = /\.Source\s*=|Instance\.new\(\s*\\?["'](Script|LocalScript|ModuleScript)\\?["']|UpdateSourceAsync/;
+const WRITES_CODE = /\.Source\s*=(?!=)|Instance\.new\(\s*\\?["'](Script|LocalScript|ModuleScript)\\?["']|UpdateSourceAsync/;
 const CODE_IN_FILES =
 	"The code is in files, which Rojo syncs into Studio: edit them on disk (the project file says which folder lands where), not in Studio, where the next sync overwrites it and the check never sees it.";
 

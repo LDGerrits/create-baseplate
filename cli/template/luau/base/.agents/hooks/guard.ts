@@ -182,7 +182,13 @@ export function namedFiles(payload: Payload, input = toolInput(payload)): string
 
 // Roblox Studio's MCP server reaches the live game. Each agent tool names its tools its own way
 // (mcp__Roblox_Studio__execute_luau, Roblox_Studio-execute_luau, execute_luau): the tool is the end.
-const STUDIO_TOOL = /(?:^|[_\-:/.])(open_cloud_invoke|execute_luau|create_skill|edit_skill)$/;
+const STUDIO_TOOL = /(?:^|[_\-:/.])(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)$/;
+// Luau that writes a script: its source, or a new one. Read from the call's arguments as JSON, where
+// a quote is escaped: `Instance.new(\\"Script\\")`.
+const WRITES_CODE =
+	/\.Source\s*=(?!=)|Instance\.new\(\s*\\?["'](Script|LocalScript|ModuleScript)\\?["']|UpdateSourceAsync/;
+const CODE_IN_FILES =
+	"The game's code is Luau files in `src/` (and `projects/`, in a multi-place game), which Rojo serves to Studio: edit the files, not scripts in Studio, where the next sync overwrites the edit and the check never sees it. Build instances (parts, models, lighting) in Studio; write code on disk.";
 const LIVE_LUAU =
 	/DataStoreService|MemoryStoreService|MessagingService|GetSecret|RequestAsync|PostAsync|HttpService\W[\s\S]*GetAsync/;
 
@@ -191,9 +197,11 @@ function checkStudioTool(tool: string, name: string, input: Record<string, unkno
 		return "Studio's skills belong to the user's Roblox account and load in every place they open, so only the user changes them. Put guidance for this game in AGENTS.md or a skill in .agents/skills/, or tell the user what you would change.";
 	}
 	if (tool === "create_skill" || tool === "edit_skill") return undefined;
+	if (tool === "multi_edit") return CODE_IN_FILES;
 	if (tool === "open_cloud_invoke") {
 		return "Open Cloud acts on the live game: publishing, restarting servers, products, player data. Only a person does that: tell the user what you would run and why.";
 	}
+	if (WRITES_CODE.test(JSON.stringify(input))) return CODE_IN_FILES;
 	if (LIVE_LUAU.test(JSON.stringify(input))) {
 		return "Run in Studio, this Luau reaches the published game's real player data or the internet. Test data code in a spec (`mise run test`), or ask the user to run it.";
 	}
