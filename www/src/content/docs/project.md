@@ -26,7 +26,7 @@ Code meets in three ways: a direct import by default; a registry in `game/` when
 
 ## Adding a feature
 
-`mise run feature <name>` writes the first two steps, the service's spec and the end-to-end test: the network file, a service, a controller, their imports in the entry scripts, and `tests/e2e/<name>.luau`, which sends the feature's request through the real server. In a multi-place game the feature goes in the shared code; `mise run feature <name> <place>` keeps it to one place. `--system` writes a system in `game/` instead, and `--server` only the server side (the service and its spec, no network file, controller or end-to-end test), for what has no client side; the two combine. `--component` writes a behaviour for parts with a tag named after the feature, with the game's components library (Flamework Components, Observers or jecs; plain CollectionService with a Janitor for none), a rule a spec can call and its spec, server side only. The `add-feature` skill walks an agent through the rest.
+`mise run feature <name>` starts one: an empty service and controller, and their imports in the entry scripts, so they start with the game. In a multi-place game the feature goes in the shared code; `mise run feature <name> <place>` keeps it to one place. `--system` writes a system in `game/` instead, and `--server` only the service, for what has no client side; the two combine. The rest is the feature's own code, which the `add-feature` skill walks an agent through:
 
 1. Network events in `shared/<feature>-network.ts`.
 2. A Flamework service in `server/` and, if the client takes part, a controller in `client/`. Import each in the matching `main` file.

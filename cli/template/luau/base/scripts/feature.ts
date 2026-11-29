@@ -1,8 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { componentFiles, componentsChoice } from "./feature-component.ts";
-
 const ENTRIES = { server: "app/server/Main.server.luau", client: "app/client/Start.luau" };
 
 const FEATURES_LOCAL =
@@ -11,136 +9,21 @@ const FEATURES_LOCAL =
 const pascal = (name: string) => name.replace(/^./, (letter) => letter.toUpperCase());
 const folderOf = (name: string) => name.toLowerCase();
 
-export type FeatureOptions = { system?: boolean; server?: boolean; component?: boolean };
+export type FeatureOptions = { system?: boolean; server?: boolean };
 
-function specFile(name: string): string {
+/** A feature's modules, empty: a service, and a controller unless it has no client side. */
+export function featureFiles(name: string, server = false): Record<string, string> {
 	const Name = pascal(name);
-	return `local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	const module = (kind: string, entry: string) => `local ${Name}${kind} = {}
 
-local JestGlobals = require(ReplicatedStorage.DevPackages.JestGlobals)
-local beforeEach = JestGlobals.beforeEach
-local describe = JestGlobals.describe
-local expect = JestGlobals.expect
-local it = JestGlobals.it
-local jest = JestGlobals.jest
+-- ${entry} calls this once, after every ${kind.toLowerCase()} has loaded.
+function ${Name}${kind}.start() end
 
-describe("${Name}Service", function()
-	local ${Name}Service
-
-	-- A fresh copy of the service for each test, so state doesn't carry over.
-	beforeEach(function()
-		jest.resetModules()
-		${Name}Service = require(script.Parent.${Name}Service)
-	end)
-
-	it("starts a player at zero", function()
-		expect(${Name}Service.getValue(1)).toBe(0)
-	end)
-end)
+return ${Name}${kind}
 `;
-}
-
-export function serverOnlyFiles(name: string): Record<string, string> {
-	const Name = pascal(name);
 	return {
-		[`server/${Name}Service.luau`]: `-- Owns ${name}'s state on the server.
-local ${Name}Service = {}
-
-local values: { [number]: number } = {}
-
-function ${Name}Service.getValue(userId: number): number
-	return values[userId] or 0
-end
-
--- Main.server.luau calls this once, after every service has loaded.
-function ${Name}Service.start()
-	-- Connect to what ${name} reacts to here.
-end
-
-return ${Name}Service
-`,
-		[`server/${Name}Service.spec.luau`]: specFile(name),
-	};
-}
-
-export function featureFiles(name: string, layer: "features" | "game" = "features"): Record<string, string> {
-	const Name = pascal(name);
-	const folder = folderOf(name);
-	return {
-		[`shared/${Name}Network.luau`]: `-- The ${name} feature's remotes, made with Remo. The type gives both sides each remote's arguments;
--- Remo runs the \`t\` validators on what arrives before any handler sees it, so every argument a
--- client sends gets one, and throttleMiddleware drops a player's floods.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Remo = require(ReplicatedStorage.Packages.Remo)
-local t = require(ReplicatedStorage.Packages.t)
-
-type Remotes = {
-	${name}: {
-		-- Client to server: the player asks for their value. Carries nothing.
-		request: Remo.ClientToServer<()>,
-		-- Server to client: the player's value.
-		changed: Remo.ServerToClient<number>,
-	},
-}
-
--- The namespace keeps these names apart from other features': "${name}.request", "${name}.changed".
-local remotes: Remotes = Remo.createRemotes({
-	${name} = Remo.namespace({
-		request = Remo.remote().middleware(Remo.throttleMiddleware(0.1)),
-		changed = Remo.remote(t.number),
-	}),
-})
-
-return remotes.${name}
-`,
-		[`server/${Name}Service.luau`]: `-- Owns every player's ${name} state. Clients ask; this service decides.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local ${Name}Network = require(ReplicatedStorage.Shared.${layer}.${folder}.${Name}Network)
-
-local ${Name}Service = {}
-
-local values: { [number]: number } = {}
-
-function ${Name}Service.getValue(userId: number): number
-	return values[userId] or 0
-end
-
--- Main.server.luau calls this once, after every service has loaded.
-function ${Name}Service.start()
-	-- The remote's throttle drops floods; the service still checks each request.
-	${Name}Network.request:connect(function(player: Player)
-		${Name}Network.changed:fire(player, ${Name}Service.getValue(player.UserId))
-	end)
-end
-
-return ${Name}Service
-`,
-		[`server/${Name}Service.spec.luau`]: specFile(name),
-		[`client/${Name}Controller.luau`]: `-- Asks the server for the ${name} state, and keeps its latest answer for the UI.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local ${Name}Network = require(ReplicatedStorage.Shared.${layer}.${folder}.${Name}Network)
-
-local ${Name}Controller = {}
-
-local value = 0
-
--- Start.luau calls this once, after every controller has loaded.
-function ${Name}Controller.start()
-	${Name}Network.changed:connect(function(newValue)
-		value = newValue
-	end)
-	${Name}Network.request:fire()
-end
-
-function ${Name}Controller.getValue(): number
-	return value
-end
-
-return ${Name}Controller
-`,
+		[`server/${Name}Service.luau`]: module("Service", "Main.server.luau"),
+		...(server ? {} : { [`client/${Name}Controller.luau`]: module("Controller", "Start.luau") }),
 	};
 }
 
@@ -162,75 +45,15 @@ export function addEntry(source: string, line: string, list: RegExp, declaration
 	return lines.join("\n");
 }
 
-export function e2eFile(name: string): string {
-	return `-- End-to-end: the ${name} feature's requests through the real server and remotes, the way a
--- player's client sends them. Test each request a client sends here; \`scripts/test.ts\` runs every
--- file in this folder.
-
--- A harness replaces the place's own boot, so start the server's entry script ourselves.
-local function bootServer()
-	local main = game:GetService("ServerScriptService").app.Main
-	local run = assert(loadstring(main.Source, "=" .. main:GetFullName()))
-	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }))
-	task.spawn(run)
-end
-
--- Wait for a condition rather than a fixed time: fixed waits make tests slow and flaky.
-local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
-	local deadline = os.clock() + (seconds or 5)
-	while os.clock() < deadline do
-		local value = check()
-		if value then
-			return value
-		end
-		task.wait()
-	end
-	error(\`timed out waiting for {what}\`)
-end
-
--- The server creates the remotes as its services load; Remo names each after its namespace.
-local function remote(name: string): RemoteEvent
-	return waitFor(\`the ${name}.{name} remote\`, function()
-		for _, descendant in game:GetService("ReplicatedStorage"):GetDescendants() do
-			if descendant.Name == \`${name}.{name}\` and descendant:IsA("RemoteEvent") then
-				return descendant
-			end
-		end
-		return nil
-	end)
-end
-
-return {
-	Server = function()
-		bootServer()
-	end,
-
-	Client = function()
-		local values = {}
-		remote("changed").OnClientEvent:Connect(function(value)
-			table.insert(values, value)
-		end)
-		remote("request"):FireServer()
-		waitFor("the server's answer", function()
-			return #values >= 1
-		end)
-		assert(values[1] == 0, \`expected 0, got {values[1]}\`)
-		print("@done")
-	end,
-}
-`;
-}
-
 export function createFeature(
 	cwd: string,
 	name: string,
 	place?: string,
-	{ system = false, server = false, component = false }: FeatureOptions = {},
+	{ system = false, server = false }: FeatureOptions = {},
 ): string[] {
 	if (!/^[a-z][a-zA-Z0-9]*$/.test(name)) {
 		throw new Error(`Name the feature in camelCase, such as "shop" or "dailyReward": not "${name}".`);
 	}
-	const serverOnly = server || component;
 	const Name = pascal(name);
 	const folder = folderOf(name);
 	const at = (...parts: string[]) => path.posix.join(...parts);
@@ -255,46 +78,28 @@ export function createFeature(
 	if (fs.existsSync(path.join(cwd, featureRoot))) throw new Error(`${featureRoot} already exists.`);
 
 	const written: string[] = [];
-	for (const [file, text] of Object.entries(
-		component
-			? componentFiles(name, componentsChoice(cwd))
-			: serverOnly
-				? serverOnlyFiles(name)
-				: featureFiles(name, layer),
-	)) {
+	for (const [file, text] of Object.entries(featureFiles(name, server))) {
 		const target = at(featureRoot, file);
 		fs.mkdirSync(path.dirname(path.join(cwd, target)), { recursive: true });
 		fs.writeFileSync(path.join(cwd, target), text);
 		written.push(target);
 	}
 
-	const testPlace = place ?? (places.includes("game") ? "game" : places[0]);
-	const e2e = at(
-		multi && testPlace !== undefined ? at("projects", testPlace, "tests") : "tests",
-		"e2e",
-		`${folder}.luau`,
-	);
-	if (!serverOnly && !fs.existsSync(path.join(cwd, e2e))) {
-		fs.mkdirSync(path.dirname(path.join(cwd, e2e)), { recursive: true });
-		fs.writeFileSync(path.join(cwd, e2e), e2eFile(name));
-		written.push(e2e);
-	}
-
 	const entryRoots = multi ? (place === undefined ? places : [place]).map((p) => at("projects", p, "src")) : ["src"];
 	for (const root of entryRoots) {
-		const server = at(root, ENTRIES.server);
+		const serverEntry = at(root, ENTRIES.server);
 		fs.writeFileSync(
-			path.join(cwd, server),
+			path.join(cwd, serverEntry),
 			addEntry(
-				fs.readFileSync(path.join(cwd, server), "utf8"),
+				fs.readFileSync(path.join(cwd, serverEntry), "utf8"),
 				`\trequire(ServerScriptService.${layer}.${folder}.${Name}Service),`,
 				/^\trequire\(ServerScriptService\.(?:features|game|platform)\..*\),$/,
 				/^local services\b/,
 				'local ServerScriptService = game:GetService("ServerScriptService")',
 			),
 		);
-		written.push(server);
-		if (serverOnly) continue;
+		written.push(serverEntry);
+		if (server) continue;
 		const client = at(root, ENTRIES.client);
 		fs.writeFileSync(
 			path.join(cwd, client),
@@ -311,7 +116,7 @@ export function createFeature(
 	return written;
 }
 
-export const USAGE = "Usage: mise run feature <name> [<place>] [--system] [--server] [--component]";
+export const USAGE = "Usage: mise run feature <name> [<place>] [--system] [--server]";
 
 export function parseArgs(args: string[]): { name?: string; place?: string; options: FeatureOptions } {
 	const options: FeatureOptions = {};
@@ -319,7 +124,6 @@ export function parseArgs(args: string[]): { name?: string; place?: string; opti
 	for (const arg of args) {
 		if (arg === "--system") options.system = true;
 		else if (arg === "--server") options.server = true;
-		else if (arg === "--component") options.component = true;
 		else if (arg.startsWith("-")) throw new Error(`Unknown option "${arg}". ${USAGE}`);
 		else positional.push(arg);
 	}
@@ -334,11 +138,7 @@ if (import.meta.main) {
 		if (name === undefined || name === "") throw new Error(USAGE);
 		for (const file of createFeature(process.cwd(), name, place, options)) console.log(file);
 		console.log(
-			options.component
-				? `\nRun \`mise run check\`. Next: your rule in place of the placeholder, which kills whoever touches the part (a kill brick), and its spec. The world needs a part tagged "${pascal(name)}" (in Studio, for a game whose world is kept there); test the touch itself in an engine spec.`
-				: options.server
-					? "\nRun `mise run check`. Next: the rules in the service and its tests."
-					: "\nRun `mise run check`. Next: the rules in the service, its tests, and a component with a story.",
+			"\nThe service and controller are listed in the entry scripts, so they start. Next: the feature's code (the add-feature skill). `mise run check` fails until the service has a spec beside it (the write-tests skill).",
 		);
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : error);

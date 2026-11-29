@@ -41,7 +41,7 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 Code in `src/` sits in four layers, and imports only go down: `app`, then `features`, then `game`, then `platform`. The check fails on anything else.
 
 - `app/`: the entry scripts (`app/server/main.server.ts` and `app/client/main.client.ts` import every service and controller and start Flamework) and the UI root. It may import every layer.
-- `features/<feature>/`: what the game could ship without: a shop, quests, a season. `mise run feature <name>` creates one (`--server` for one with no client side, `--component` for a tagged-part behaviour). It may import `game`, `platform` and other features, but the features never import each other in a cycle.
+- `features/<feature>/`: what the game could ship without: a shop, quests, a season. `mise run feature <name>` creates one, an empty service and controller that start with the game (`--server` for one with no client side). It may import `game`, `platform` and other features, but the features never import each other in a cycle.
 - `game/<system>/`: the always-on systems: platform singletons (the one `ProcessReceipt`, the player's saved data), what features build on (currency, teams) and concepts several features write. `mise run feature <name> --system` starts one. It never imports a feature or `app`.
 - `platform/<module>/`: game-agnostic Roblox code that would move unchanged to another game: network middleware, sound playback, UI primitives. It imports none of the other layers.
 

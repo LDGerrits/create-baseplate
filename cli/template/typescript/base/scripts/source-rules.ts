@@ -71,7 +71,7 @@ export function e2eErrors(
 		const test = `${testFolder(file)}/${feature}.luau`;
 		if (present.has(test)) return [];
 		return [
-			`${file}: the ${feature} feature's remotes have no end-to-end test: add ${test}, which sends each request a client sends through the real server (\`mise run feature\` writes one to start from; see .agents/skills/write-tests/SKILL.md).`,
+			`${file}: the ${feature} feature's remotes have no end-to-end test: add ${test}, which sends each request a client sends through the real server (start from the harness in .agents/skills/write-tests/SKILL.md).`,
 		];
 	});
 }

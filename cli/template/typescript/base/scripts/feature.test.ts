@@ -23,12 +23,10 @@ after(() => {
 	for (const dir of temps) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-function game(files: Record<string, string>, limiter = true) {
+function game(files: Record<string, string>) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "feature-"));
 	temps.push(dir);
-	const multi = Object.keys(files).some((file) => file.startsWith("projects/"));
-	const limiterFile = `${multi ? "projects/common/src" : "src"}/platform/network/server/rate-limit.ts`;
-	for (const [file, text] of Object.entries(limiter ? { ...files, [limiterFile]: "" } : files)) {
+	for (const [file, text] of Object.entries(files)) {
 		fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
 		fs.writeFileSync(path.join(dir, file), text);
 	}
@@ -52,22 +50,20 @@ test("adds an import after the last feature import, once", () => {
 	assert.equal(addImport(once, "../../features/quest/server/quest-service"), once);
 });
 
-test("starts a feature in a single-place game and imports it in the entry scripts", () => {
+test("starts a feature in a single-place game: an empty service and controller, imported in the entry scripts", () => {
 	const dir = game({ "src/app/server/main.server.ts": SERVER, "src/app/client/main.client.ts": CLIENT });
-	createFeature(dir, "daily-reward");
-	for (const file of [
-		"shared/daily-reward-network.ts",
-		"server/daily-reward-service.ts",
-		"server/daily-reward-service.spec.ts",
-		"client/daily-reward-controller.ts",
-	]) {
-		assert.ok(fs.existsSync(path.join(dir, "src/features/daily-reward", file)), file);
-	}
-	assert.match(read(dir, "tests/e2e/daily-reward.luau"), /\/daily-reward-network@DailyRewardNetwork/);
-	const service = read(dir, "src/features/daily-reward/server/daily-reward-service.ts");
-	assert.match(service, /export class DailyRewardService/);
-	assert.match(service, /createServer\(\{ middleware: \{ request: \[rateLimit\(0\.2\)\] \} \}\)/);
-	assert.match(service, /from "\.\.\/\.\.\/\.\.\/platform\/network\/server\/rate-limit"/);
+	const written = createFeature(dir, "daily-reward");
+	assert.deepEqual(written.sort(), [
+		"src/app/client/main.client.ts",
+		"src/app/server/main.server.ts",
+		"src/features/daily-reward/client/daily-reward-controller.ts",
+		"src/features/daily-reward/server/daily-reward-service.ts",
+	]);
+	assert.equal(
+		read(dir, "src/features/daily-reward/server/daily-reward-service.ts"),
+		'import { type OnStart, Service } from "@flamework/core";\n\n@Service()\nexport class DailyRewardService implements OnStart {\n\tonStart() {}\n}\n',
+	);
+	assert.ok(!fs.existsSync(path.join(dir, "tests")), "no end-to-end test");
 	assert.match(
 		read(dir, "src/app/server/main.server.ts"),
 		/import "\.\.\/\.\.\/features\/daily-reward\/server\/daily-reward-service";/,
@@ -87,7 +83,6 @@ test("puts a multi-place feature in the shared code and imports it in every plac
 	});
 	createFeature(dir, "shop");
 	assert.ok(fs.existsSync(path.join(dir, "projects/common/src/features/shop/server/shop-service.ts")));
-	assert.ok(fs.existsSync(path.join(dir, "projects/game/tests/e2e/shop.luau")));
 	for (const place of ["lobby", "game"]) {
 		assert.match(
 			read(dir, `projects/${place}/src/app/server/main.server.ts`),
@@ -105,17 +100,8 @@ test("keeps a --place feature to that place", () => {
 	});
 	createFeature(dir, "queue", "lobby");
 	assert.ok(fs.existsSync(path.join(dir, "projects/lobby/src/features/queue/server/queue-service.ts")));
-	assert.match(
-		read(dir, "projects/lobby/src/features/queue/server/queue-service.ts"),
-		/from "\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/common\/src\/platform\/network\/server\/rate-limit"/,
-	);
 	assert.match(read(dir, "projects/lobby/src/app/server/main.server.ts"), /features\/queue\/server\/queue-service/);
 	assert.doesNotMatch(read(dir, "projects/game/src/app/server/main.server.ts"), /queue/);
-});
-
-test("refuses a feature when the game has no rate limiter for its event", () => {
-	const dir = game({ "src/app/server/main.server.ts": SERVER, "src/app/client/main.client.ts": CLIENT }, false);
-	assert.throws(() => createFeature(dir, "shop"), /rate-limit\.ts, which this game doesn't have/);
 });
 
 test("refuses a bad name, a place that isn't there and a feature that exists", () => {
@@ -126,15 +112,10 @@ test("refuses a bad name, a place that isn't there and a feature that exists", (
 	assert.throws(() => createFeature(dir, "shop"), /already exists/);
 });
 
-test("makes a system in game/, with the rate limiter reached from there", () => {
+test("makes a system in game/ and imports its service and controller", () => {
 	const dir = game({ "src/app/server/main.server.ts": SERVER, "src/app/client/main.client.ts": CLIENT });
 	createFeature(dir, "coins", undefined, { system: true });
-	assert.ok(fs.existsSync(path.join(dir, "src/game/coins/server/coins-service.spec.ts")));
-	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/coins.luau")));
-	assert.match(
-		read(dir, "src/game/coins/server/coins-service.ts"),
-		/from "\.\.\/\.\.\/\.\.\/platform\/network\/server\/rate-limit"/,
-	);
+	assert.ok(fs.existsSync(path.join(dir, "src/game/coins/server/coins-service.ts")));
 	assert.match(read(dir, "src/app/server/main.server.ts"), /import "\.\.\/\.\.\/game\/coins\/server\/coins-service";/);
 	assert.match(
 		read(dir, "src/app/client/main.client.ts"),
@@ -142,16 +123,10 @@ test("makes a system in game/, with the rate limiter reached from there", () => 
 	);
 });
 
-test("makes only the server side with server: no network, controller or end-to-end test", () => {
-	const dir = game({ "src/app/server/main.server.ts": SERVER, "src/app/client/main.client.ts": CLIENT }, false);
+test("makes only the server side with server: no controller", () => {
+	const dir = game({ "src/app/server/main.server.ts": SERVER, "src/app/client/main.client.ts": CLIENT });
 	const written = createFeature(dir, "lava", undefined, { server: true });
-	assert.deepEqual(written.sort(), [
-		"src/app/server/main.server.ts",
-		"src/features/lava/server/lava-service.spec.ts",
-		"src/features/lava/server/lava-service.ts",
-	]);
-	assert.ok(!fs.existsSync(path.join(dir, "tests")));
-	assert.doesNotMatch(read(dir, "src/features/lava/server/lava-service.ts"), /Network|rateLimit/);
+	assert.deepEqual(written.sort(), ["src/app/server/main.server.ts", "src/features/lava/server/lava-service.ts"]);
 	assert.match(read(dir, "src/app/server/main.server.ts"), /features\/lava\/server\/lava-service/);
 	assert.doesNotMatch(read(dir, "src/app/client/main.client.ts"), /lava/);
 });
@@ -168,72 +143,16 @@ test("combines system and server, and keeps both to a place", () => {
 });
 
 test("reads the flags and fails on an unknown one in one line", () => {
-	assert.deepEqual(parseArgs(["coins", "--system", "--server", "--component"]), {
+	assert.deepEqual(parseArgs(["coins", "--system", "--server"]), {
 		name: "coins",
 		place: undefined,
-		options: { system: true, server: true, component: true },
+		options: { system: true, server: true },
 	});
 	assert.equal(parseArgs(["shop", "lobby"]).place, "lobby");
 	assert.equal(parseArgs(["shop", ""]).place, undefined);
 	assert.throws(
 		() => parseArgs(["shop", "--sever"]),
-		/^Error: Unknown option "--sever"\. Usage: .*--system.*--server.*--component\]$/,
+		/^Error: Unknown option "--sever"\. Usage: .*--system.*--server\]$/,
 	);
-});
-
-const withComponents = (choice: string | undefined, files: Record<string, string>) =>
-	game(
-		{
-			...files,
-			"package.json": JSON.stringify({ baseplate: { addOns: choice === undefined ? {} : { components: choice } } }),
-		},
-		false,
-	);
-const MAINS = { "src/app/server/main.server.ts": SERVER, "src/app/client/main.client.ts": CLIENT };
-
-test("makes a tagged-part behaviour with Flamework Components: the tag from the name, a rule, cleanup, a spec", () => {
-	const dir = withComponents("flamework", MAINS);
-	const written = createFeature(dir, "daily-lava", undefined, { component: true });
-	assert.deepEqual(written.sort(), [
-		"src/app/server/main.server.ts",
-		"src/features/daily-lava/server/daily-lava-component.ts",
-		"src/features/daily-lava/server/daily-lava-rule.spec.ts",
-		"src/features/daily-lava/server/daily-lava-rule.ts",
-	]);
-	assert.ok(!fs.existsSync(path.join(dir, "tests")));
-	const component = read(dir, "src/features/daily-lava/server/daily-lava-component.ts");
-	assert.match(component, /@Component\(\{ tag: "DailyLava" \}\)/);
-	assert.match(component, /this\.connection\?\.Disconnect\(\)/);
-	assert.match(
-		read(dir, "src/features/daily-lava/server/daily-lava-rule.ts"),
-		/export function victimOf\(hit: BasePart\)/,
-	);
-	assert.match(read(dir, "src/app/server/main.server.ts"), /features\/daily-lava\/server\/daily-lava-component";/);
-	assert.doesNotMatch(read(dir, "src/app/client/main.client.ts"), /lava/);
-});
-
-test("makes a tagged-part behaviour with jecs: a system with the rule and its spec, and a service feeding it", () => {
-	const dir = withComponents("jecs", MAINS);
-	const written = createFeature(dir, "lava", undefined, { component: true, system: true });
-	assert.ok(written.includes("src/game/lava/server/lava-system.ts"), written.join("\n"));
-	assert.ok(written.includes("src/game/lava/server/lava-system.spec.ts"));
-	const service = read(dir, "src/game/lava/server/lava-service.ts");
-	assert.match(service, /^\/\/ no-spec: /);
-	assert.match(service, /GetTagged\("Lava"\)/);
-	assert.match(service, /Destroy\(\)/);
-	assert.match(read(dir, "src/app/server/main.server.ts"), /game\/lava\/server\/lava-service";/);
-});
-
-test("makes a plain CollectionService behaviour with a Janitor per part when the game has no components library", () => {
-	for (const choice of ["none", undefined]) {
-		const dir = withComponents(choice, MAINS);
-		createFeature(dir, "lava", undefined, { component: true });
-		const service = read(dir, "src/features/lava/server/lava-service.ts");
-		assert.match(service, /GetTagged\("Lava"\)/);
-		assert.match(service, /new Janitor\(\)/);
-		assert.match(service, /\.Destroy\(\)/);
-		assert.doesNotMatch(service, /@flamework\/components|jecs/);
-		assert.match(read(dir, "src/features/lava/server/lava-service.spec.ts"), /service\.victimOf\(body\)/);
-		assert.match(read(dir, "src/app/server/main.server.ts"), /features\/lava\/server\/lava-service";/);
-	}
+	assert.throws(() => parseArgs(["lava", "--component"]), /Unknown option "--component"/);
 });
