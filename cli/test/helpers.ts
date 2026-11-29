@@ -22,8 +22,13 @@ export const GIT_IDENTITY = {
 	GIT_COMMITTER_EMAIL: "test@example.com",
 };
 export const create = (cwd: string, ...args: string[]) =>
-	spawnSync("node", [CLI, ...args, "--json", "--no-install"], {
-		cwd,
-		encoding: "utf8",
-		env: { ...process.env, ...GIT_IDENTITY },
-	});
+	// Every agent tool, whichever this machine has installed, so the games are the same everywhere.
+	spawnSync(
+		"node",
+		[CLI, ...args, ...(args.includes("--agents") ? [] : ["--agents", "all"]), "--json", "--no-install"],
+		{
+			cwd,
+			encoding: "utf8",
+			env: { ...process.env, ...GIT_IDENTITY },
+		},
+	);

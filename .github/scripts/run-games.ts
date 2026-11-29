@@ -374,7 +374,7 @@ if (import.meta.main) {
 	const create = async (flags: string, dir: string) => {
 		const { code, stdout } = await run(
 			process.execPath,
-			[cli(), dir, "--json", ...flags.split(" ").filter((flag) => flag !== "")],
+			[cli(), dir, "--json", "--agents", "all", ...flags.split(" ").filter((flag) => flag !== "")],
 			process.cwd(),
 			{ quiet: true, env: { ...process.env, BASEPLATE_TOOLING_TESTS: "1" } },
 		);

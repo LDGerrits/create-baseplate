@@ -59,7 +59,19 @@ for (const language of ["typescript", "luau"]) {
 		] as const) {
 			const run = spawnSync(
 				"node",
-				[CLI, game, "--language", language, "--managed", "partial", "--json", "--no-install", "--no-git"],
+				[
+					CLI,
+					game,
+					"--language",
+					language,
+					"--managed",
+					"partial",
+					"--agents",
+					"all",
+					"--json",
+					"--no-install",
+					"--no-git",
+				],
 				{ cwd, encoding: "utf8", env: keep === undefined ? env : { ...env, BASEPLATE_TOOLING_TESTS: keep } },
 			);
 			assert.equal(run.status, 0, run.stderr);

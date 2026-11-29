@@ -18,6 +18,7 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 | `--no-install` | Don't install the tools and packages (with mise). |
 | `--json`       | Print one JSON result on stdout. Implies `--yes`.                          |
 | `--name <name>` | The game's name, when the folder's name can't be it. Default: the folder's name. |
+| `--agents <list>` | The coding agents to set the game up for, comma-separated: `claude`, `codex`, `cursor`, `copilot`, `gemini`, or `all`. Default: the ones installed on this machine (their commands on the PATH), else all. `AGENTS.md`, the skills and the hooks serve every agent; this picks whose settings the game gets. Recorded in `package.json` as `baseplate.agents`, which `sync` follows. |
 | `--language <language>` | `luau` (default): Luau with Wally, StyLua, Selene and luau-lsp; or `typescript`: roblox-ts with Flamework. Asked first; each language has its own questions. |
 | `--ui <library>` | UI: `vide` (Luau's default) or `react` (TypeScript's default). |
 | `--places <layout>` | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/`. |
@@ -28,7 +29,7 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 | `--assets <tool>` | Assets: `asphalt`, to upload images and sounds and type their IDs (the default when Rojo manages the whole place), or `none` (the default with `--managed partial`). |
 | `-V, --version` | Print the CLI's version. |
 
-In a terminal it asks what no flag answers: the name, the language and the project's shape, then shows the recommended setup to take in one answer or choose part by part, and last whether to make a git repo. It doesn't ask about the install, which `--no-install` turns off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
+In a terminal it asks what no flag answers: the name, the language and the project's shape, then shows the recommended setup to take in one answer or choose part by part, then which coding agents to set up for (the ones installed here picked), and last whether to make a git repo. It doesn't ask about the install, which `--no-install` turns off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
 
 ## For agents
 

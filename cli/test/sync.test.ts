@@ -81,7 +81,7 @@ after(() => {
 const createGame = (...args: string[]) => {
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	temps.push(cwd);
-	const run = spawnSync("node", [CLI, "game", "--json", "--no-install", "--no-git", ...args], {
+	const run = spawnSync("node", [CLI, "game", "--json", "--no-install", "--no-git", "--agents", "all", ...args], {
 		cwd,
 		encoding: "utf8",
 	});

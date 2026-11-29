@@ -90,7 +90,10 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		);
 		return 1;
 	}
-	const theirs = templateAgentFiles({ name, language, choices: settled.choices, version }, keepToolingTests);
+	const theirs = templateAgentFiles(
+		{ name, language, choices: settled.choices, agents: origin.agents, version },
+		keepToolingTests,
+	);
 	return applySync(dir, version, origin.version, theirs, check);
 }
 

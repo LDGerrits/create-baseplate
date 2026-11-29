@@ -26,7 +26,7 @@ In a TypeScript game ESLint also names the Roblox API to use for each JavaScript
 
 ## Hooks
 
-The same hooks are set up for Claude Code, Codex, Cursor, GitHub Copilot (its cloud agent and CLI) and Gemini CLI:
+The same hooks are set up for Claude Code, Codex, Cursor, GitHub Copilot (its cloud agent and CLI) and Gemini CLI, for the ones the game was created for (`--agents`, or the question; `baseplate.agents` in `package.json` records them, and changing it and running `create-baseplate sync` adds or removes a tool's settings):
 
 - **Before the agent ends its turn**, the check runs; a failure goes back to the agent to fix, once. The check records the files it passed on, so when they are the same as at the last pass, whether the agent or the hook ran it, the check is skipped. In Cursor it runs only when the turn finished, not when you pressed Stop.
 - **Before a command or an edit**, a guard blocks what agents get wrong in this project, and says what to do instead: editing generated files (and, in a Luau game, Wally's package folders), skipping the commit hook, npm, yarn or npx in place of pnpm (or, in a Luau game, Wally), printing `.env`, and publishing or touching the live game's data, from the shell or through Studio's MCP server (`open_cloud_invoke`, and `execute_luau` that reaches DataStores or HTTP), and writing scripts in Studio (`multi_edit`, and `execute_luau` that sets a script's source or makes one), since the code is in files and the next sync would overwrite it.

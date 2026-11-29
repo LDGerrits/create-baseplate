@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { oneTypoFrom } from "../src/base/typo.ts";
-import { CLI, tempDir } from "./helpers.ts";
+import { detectAgentTools, parseAgentTools } from "../src/domain/agent-files/agent-tools.ts";
+import { CLI, create, tempDir } from "./helpers.ts";
 
 test("oneTypoFrom counts one letter added, dropped, changed, or a swapped pair", () => {
 	for (const typo of ["adpot", "adop", "adoptt", "adapt"]) assert.ok(oneTypoFrom(typo, "adopt"), typo);
@@ -32,4 +33,49 @@ test("a command typed wrong creates nothing, and help lists the commands", () =>
 	assert.match(sync.stdout, /No game here/);
 	assert.ok(!fs.existsSync(path.join(dir, "sync")), "sync outside a game doesn't create one");
 	assert.match(run(dir, "doc", "--help").stdout, /Read one with create-baseplate doc <topic>/);
+});
+
+test("--agents sets the game up for the tools named, and sync keeps to them", () => {
+	const cwd = tempDir();
+	const game = (name: string, agents: string) => {
+		const result = create(cwd, name, "--no-git", "--agents", agents);
+		assert.equal(result.status, 0, result.stdout + result.stderr);
+		return path.join(cwd, name);
+	};
+	const claude = game("claude-only", "claude");
+	const has = (dir: string, file: string) => fs.existsSync(path.join(dir, file));
+	assert.ok(has(claude, ".claude/settings.json") && has(claude, "AGENTS.md") && has(claude, ".agents/hooks/guard.ts"));
+	for (const file of [
+		".codex",
+		".cursor",
+		".gemini",
+		".github/hooks",
+		".github/instructions",
+		".github/workflows/copilot-setup-steps.yml",
+	]) {
+		assert.ok(!has(claude, file), file);
+	}
+	assert.ok(has(claude, ".github/workflows/ci.yml"), "the game's own workflows stay");
+	assert.deepEqual(JSON.parse(fs.readFileSync(path.join(claude, "package.json"), "utf8")).baseplate.agents, ["claude"]);
+
+	const codex = game("codex-only", "codex");
+	assert.ok(has(codex, ".codex/hooks.json"));
+	assert.ok(has(codex, ".claude/rules/write-tests.md"), "the edit hook reads Codex's skill paths there");
+	assert.ok(!has(codex, ".claude/settings.json") && !has(codex, ".claude/plugins"));
+	const sync = spawnSync("node", [CLI, "sync", "--check"], { cwd: codex, encoding: "utf8" });
+	assert.equal(sync.status, 0, sync.stdout);
+
+	const bad = create(cwd, "bad", "--no-git", "--agents", "claude,vim");
+	assert.equal(bad.status, 1);
+	assert.match(JSON.parse(bad.stdout).error, /--agents takes a comma-separated list of .*; not vim/);
+});
+
+test("detectAgentTools finds the tools on the PATH, and Claude Code running this", () => {
+	const bin = tempDir();
+	fs.writeFileSync(path.join(bin, "cursor-agent"), "");
+	fs.writeFileSync(path.join(bin, "gemini"), "");
+	assert.deepEqual(detectAgentTools({ PATH: bin }, "linux"), ["cursor", "gemini"]);
+	assert.deepEqual(detectAgentTools({ PATH: "", CLAUDECODE: "1" }, "linux"), ["claude"]);
+	assert.deepEqual(parseAgentTools("all"), ["claude", "codex", "cursor", "copilot", "gemini"]);
+	assert.deepEqual(parseAgentTools("Gemini, claude"), ["claude", "gemini"]);
 });

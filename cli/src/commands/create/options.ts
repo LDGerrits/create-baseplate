@@ -18,6 +18,13 @@ import {
 } from "../../domain/add-ons/questions.ts";
 import { ADOPTION_CHOICES, type AdoptRequest, adoptionProblem } from "../../domain/adopt/adopt.ts";
 import { detectProject } from "../../domain/adopt/detect.ts";
+import {
+	AGENT_TOOLS,
+	type AgentTool,
+	ALL_AGENT_TOOLS,
+	detectAgentTools,
+	parseAgentTools,
+} from "../../domain/agent-files/agent-tools.ts";
 import { nameProblem } from "../../domain/game/app-name.ts";
 import { folderProblem } from "../../domain/game/scaffold.ts";
 import { parseNameAndPath, withSluggedName } from "./parse-name-and-path.ts";
@@ -33,6 +40,7 @@ export interface CliResults {
 	json: boolean;
 	language: Language;
 	addOns: AddOnChoices;
+	agents: AgentTool[];
 }
 
 /**
@@ -43,7 +51,7 @@ export interface CliResults {
  */
 function flagsNpmTook(): string[] {
 	if (process.env.npm_command !== "init") return [];
-	const names = ["json", "git", "install", "language", ...allAddOns.map((addOn) => addOn.name)];
+	const names = ["json", "git", "install", "language", "agents", ...allAddOns.map((addOn) => addOn.name)];
 	return names
 		.filter((name) => process.env[`npm_config_${name}`] !== undefined)
 		.map((name) => (name === "git" || name === "install" ? `--no-${name}` : `--${name}`));
@@ -97,6 +105,10 @@ export async function runCli(version: string): Promise<CliResults | AdoptRequest
 		.option("--no-install", "don't install the tools and packages (mise install, mise run install)")
 		.option("--json", "print one JSON result on stdout, for agents and scripts; implies --yes", false)
 		.option("--name <name>", "the game's name, when the folder's name can't be it (default: the folder's name)")
+		.option(
+			"--agents <list>",
+			`the coding agents to set the game up for, comma-separated: ${ALL_AGENT_TOOLS.join(", ")}, or all (default: the ones installed here, else all)`,
+		)
 		.addHelpText(
 			"after",
 			`
@@ -142,6 +154,7 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc 
 		json: boolean;
 		name?: string;
 		language?: Language;
+		agents?: string;
 	}>();
 	const opts = program.opts<Record<string, unknown>>();
 	const givenAddOns: Partial<AddOnChoices> = Object.fromEntries(
@@ -199,6 +212,11 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc 
 		const problem = answerProblem(given, flags.name) ?? flagsConflict(flags.language, givenAddOns);
 		if (problem !== undefined) refuse(problem);
 	}
+	const givenAgents = flags.agents === undefined ? undefined : parseAgentTools(flags.agents);
+	if (typeof givenAgents === "string") refuse(givenAgents);
+	const detected = detectAgentTools();
+	let agents: AgentTool[] =
+		(givenAgents as AgentTool[] | undefined) ?? (detected.length > 0 ? detected : ALL_AGENT_TOOLS);
 	let chosen: AddOnChoices;
 	let git = flags.git;
 	if (ask) {
@@ -274,6 +292,16 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc 
 				for (const addOn of stack) await choose(addOn);
 			}
 		}
+		if (givenAgents === undefined) {
+			const answer = await p.multiselect({
+				message: `Which coding agents will you use? ${detected.length > 0 ? "The ones installed here are picked" : "None found installed here, so all are picked"}; AGENTS.md and the skills serve every agent.`,
+				options: AGENT_TOOLS.map(({ value, label }) => ({ value, label })),
+				initialValues: agents,
+				required: false,
+			});
+			cancelled(answer);
+			agents = answer as AgentTool[];
+		}
 		if (git) {
 			const answer = await p.confirm({ message: "Should we initialize a Git repository and make the first commit?" });
 			cancelled(answer);
@@ -288,5 +316,5 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc 
 	}
 
 	const { name, dir } = parseNameAndPath(input);
-	return { name: flags.name ?? name, dir, git, install, json: flags.json, language, addOns: chosen };
+	return { name: flags.name ?? name, dir, git, install, json: flags.json, language, addOns: chosen, agents };
 }

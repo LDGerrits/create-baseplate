@@ -87,6 +87,7 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 			{ waitFor: /one place, or several/, send: "\r" },
 			{ waitFor: /map live in files in git/, send: "\r" },
 			{ waitFor: /use the recommended setup/, send: "\r" },
+			{ waitFor: /Which coding agents will you use/, send: "\r" },
 			{ waitFor: /initialize a Git repository/, send: "\u001b[C\r" },
 		],
 		{ cols: 160 },
@@ -129,6 +130,7 @@ test("choosing each part offers every UI library, whatever the later questions r
 			{ waitFor: /save player data/, send: "\r" },
 			{ waitFor: /for components/, send: "\r" },
 			{ waitFor: /use Asphalt/, send: "\r" },
+			{ waitFor: /Which coding agents will you use/, send: "\r" },
 		],
 		{ cols: 160 },
 	);

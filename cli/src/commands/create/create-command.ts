@@ -40,7 +40,13 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 
 	let rendered: Rendered;
 	try {
-		const spec = { name: options.name, language: options.language, choices: options.addOns, version };
+		const spec = {
+			name: options.name,
+			language: options.language,
+			choices: options.addOns,
+			agents: options.agents,
+			version,
+		};
 		rendered = renderGame(options.dir, spec, { keepToolingTests });
 	} catch (error) {
 		return fail(error instanceof Error ? error.message : String(error));
@@ -96,6 +102,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 				installed,
 				language: options.language,
 				addOns: options.addOns,
+				agents: options.agents,
 				warnings,
 				nextSteps: nextSteps(options.dir, steps),
 			}),

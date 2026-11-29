@@ -17,6 +17,7 @@ With npm, put the flags after `--`, as in `npm create baseplate@latest my-game -
 | `--no-install`         | Don't install the tools and packages (with mise).                                            |
 | `--json`               | Print one JSON result on stdout, for agents and scripts. Implies `--yes`.                    |
 | `--name <name>`        | The game's name, when the folder's name can't be it. Default: the folder's name.             |
+| `--agents <list>` | The coding agents to set the game up for, comma-separated: `claude`, `codex`, `cursor`, `copilot`, `gemini`, or `all`. Default: the ones installed on this machine (their commands on the PATH), else all. `AGENTS.md`, the skills and the hooks serve every agent; this picks whose settings the game gets. Recorded in `package.json` as `baseplate.agents`, which `sync` follows. |
 | `--language <language>` | `luau` (default): Luau with Wally, StyLua, Selene and luau-lsp; or `typescript`: roblox-ts with Flamework. Asked first; each language has its own questions. |
 | `--ui <library>`       | UI: `vide` (Luau's default) or `react` (TypeScript's default).                               |
 | `--places <layout>`    | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/`.     |
