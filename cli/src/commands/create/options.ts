@@ -96,7 +96,18 @@ export async function runCli(version: string): Promise<CliResults | AdoptRequest
 		.option("--no-git", "don't make the project a git repo")
 		.option("--no-install", "don't install the tools and packages (mise install, mise run install)")
 		.option("--json", "print one JSON result on stdout, for agents and scripts; implies --yes", false)
-		.option("--name <name>", "the game's name, when the folder's name can't be it (default: the folder's name)");
+		.option("--name <name>", "the game's name, when the folder's name can't be it (default: the folder's name)")
+		.addHelpText(
+			"after",
+			`
+Other commands:
+  adopt [dir]   add Baseplate to a Roblox project you already have (create-baseplate adopt --help)
+  sync          in a game, bring its agent files up to this version (create-baseplate sync --help)
+  doc [topic]   print a page of the docs, offline; without a topic, list them
+  help          print this
+
+To create a game in a folder named like a command, write ./adopt, ./sync, ./doc or ./help.`,
+		);
 	program.addOption(
 		new Option("--language <language>", `the game's language (default: ${DEFAULT_LANGUAGE})`).choices(
 			languages.map((language) => language.value),

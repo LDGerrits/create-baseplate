@@ -25,7 +25,7 @@ Specs run in seconds in ree, an emulated engine, but an emulator can be wrong. T
 
 ### The world is files
 
-Studio edits the map, and syncback writes it into readable JSON in `world/`, apart from the code. An agent can read and diff the world, and code reaches it through generated types: `Workspace.SpawnLocation` compiles, or in Luau type-checks, only if it exists.
+With full management (`--managed full`), Studio edits the map and syncback writes it into `world/`, apart from the code: each model a binary `.rbxm`, which rbx-merge shows, diffs and merges as text, and each service's settings as JSON. An agent can read and diff the world, and code reaches it through generated types: `Workspace.SpawnLocation` compiles, or in Luau type-checks, only if it exists.
 
 ## The stack
 
@@ -37,5 +37,5 @@ Studio edits the map, and syncback writes it into readable JSON in `world/`, apa
 | [Rogen](https://github.com/LDGerrits/rogen) | A file's folder (`server/`, `client/`, `shared/`) decides where it runs, so a feature is one folder and server code can't reach clients by mistake. `rogen check` tells an agent when the project file is out of date. |
 | [rbx-forge](https://github.com/christopher-buss/rbx-forge) | Opens Studio on the world, serves the code and syncs Studio's edits back into files, from one command, WSL included. |
 | [ree](https://github.com/Anime-Vanguards/roblox-engine-emulator) and [rur](https://github.com/Anime-Vanguards/roblox-ui-renderer) | Tests, end-to-end tests included, and UI pictures without Studio, in seconds and in CI, so the check can run them on every change and an agent can look at the UI it built. |
-| [mise](https://mise.jdx.dev) | One file pins Node, pnpm, Rojo, the compiler and the rest, with checksums, and runs the same tasks on Linux, macOS, Windows and in cloud agents. Installing mise is the only setup. |
+| [mise](https://mise.jdx.dev) | One file pins Node, pnpm, Rojo, the compiler and the rest, with checksums, and runs the same tasks on Linux, macOS, Windows and in cloud agents. Inside a game, installing mise is the only setup; creating one also runs `pnpm create`, which mise can bring Node and pnpm for. |
 | [pnpm](https://pnpm.io) | The two-week rule (`minimumReleaseAge`), a strict lockfile, and the hoisted layout roblox-ts needs. |

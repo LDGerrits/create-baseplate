@@ -215,6 +215,20 @@ export function planOf(project: ExistingProject, adoption: Adoption, templatePnp
 	};
 }
 
+/**
+ * What the adopted check does, and what a game create-baseplate makes checks besides, which this
+ * one leaves to the project: said plainly, so no one takes it for the same check.
+ */
+export function checkSummary(project: ExistingProject, adoption: Adoption): string {
+	const plan = planOf(project, adoption, undefined);
+	const missing = [
+		...(project.language === "luau" ? ["type-check the Luau (luau-lsp)"] : []),
+		"run tests",
+		"run on each commit (a git hook)",
+	];
+	return `The check here does this: ${sentence(plan.says)}. Unlike a game create-baseplate makes, it doesn't ${missing.slice(0, -1).join(", ")} or ${missing.at(-1)}: add those to the check task in mise.toml when the project has them.`;
+}
+
 /** Whether the project's mise.toml has an install task to run after adopting. */
 export const hasInstallTask = (project: ExistingProject, adoption: Adoption) =>
 	planOf(project, adoption, undefined).install.length > 0;
@@ -319,12 +333,15 @@ export function agentsMd(project: ExistingProject, name: string): string {
 	const dirs = project.sources
 		.map((source) => (/\.luau?$/.test(source) ? `\`${source}\`` : `\`${source}/\``))
 		.join(", ");
+	// The manager's pins usually name Rojo and the linters again.
 	const tools = [
-		"rojo",
-		...(project.wally ? ["wally"] : []),
-		...(lint.stylua ? ["stylua"] : []),
-		...(lint.selene ? ["selene"] : []),
-		...(project.manager?.pins.map((pin) => pin.name) ?? []),
+		...new Set([
+			"rojo",
+			...(project.wally ? ["wally"] : []),
+			...(lint.stylua ? ["stylua"] : []),
+			...(lint.selene ? ["selene"] : []),
+			...(project.manager?.pins.map((pin) => pin.name) ?? []),
+		]),
 	];
 	const managerName = project.manager?.file.replace(".toml", "");
 	const intro = typescript

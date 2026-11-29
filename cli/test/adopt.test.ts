@@ -152,6 +152,19 @@ test("adopt adds the agent setup beside the project's own files, and sync keeps 
 	assert.equal(result.status, 0, result.stderr);
 	const out = JSON.parse(result.stdout) as { added: string[]; clashes: string[]; imported: string };
 	assert.equal(out.imported, "rokit.toml");
+	assert.match(
+		(JSON.parse(result.stdout) as { check: string }).check,
+		/^The check here does this: .*build the place.*\. Unlike a game create-baseplate makes, it doesn't type-check the Luau \(luau-lsp\), run tests or run on each commit/,
+	);
+	assert.match(
+		fs.readFileSync(path.join(dir, "AGENTS.md.baseplate-new"), "utf8"),
+		/`rojo`, `wally`|`rojo`, `stylua`|`rojo`, `selene`/,
+	);
+	assert.doesNotMatch(
+		fs.readFileSync(path.join(dir, "AGENTS.md.baseplate-new"), "utf8"),
+		/`rojo`, `rojo`/,
+		"each tool once",
+	);
 	assert.deepEqual(out.clashes, ["AGENTS.md"]);
 	assert.equal(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), "# Our own notes\n");
 	assert.match(fs.readFileSync(path.join(dir, "AGENTS.md.baseplate-new"), "utf8"), /^# old-game\n/);

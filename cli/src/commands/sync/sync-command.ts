@@ -21,6 +21,15 @@ import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
 
+export const SYNC_HELP = `Usage: create-baseplate sync [--check]
+
+Run in a game create-baseplate made or adopted: brings its agent files (AGENTS.md, skills, hooks,
+the agent tools' settings) up to this version's, keeping the game's own edits. A clash is left
+beside the file as <file>.baseplate-new to merge by hand.
+
+Options:
+  --check  change nothing; exit 1 when the agent files aren't this version's`;
+
 /** Whether `dir` is a game create-baseplate made, where `create-baseplate sync` applies. */
 export const isGame = (dir: string) => readOrigin(dir) !== undefined;
 

@@ -265,10 +265,13 @@ test("keeps a new hook executable, and leaves an agent's worktree inside the gam
 	assert.ok(!(".claude/worktrees/feature/AGENTS.md" in readBase(dir).files));
 });
 
-test("takes `sync` as a new game's folder outside a game", () => {
+test("creates a game in a folder named sync only when written ./sync", () => {
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	temps.push(cwd);
-	const run = spawnSync("node", [CLI, "sync", "--json", "--no-install", "--no-git"], { cwd, encoding: "utf8" });
+	const bare = spawnSync("node", [CLI, "sync"], { cwd, encoding: "utf8" });
+	assert.equal(bare.status, 1, "outside a game, sync says there's none");
+	assert.ok(!fs.existsSync(path.join(cwd, "sync")));
+	const run = spawnSync("node", [CLI, "./sync", "--json", "--no-install", "--no-git"], { cwd, encoding: "utf8" });
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.ok(fs.existsSync(path.join(cwd, "sync", "AGENTS.md")));
 });

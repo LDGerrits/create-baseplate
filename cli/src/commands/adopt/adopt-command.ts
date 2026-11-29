@@ -11,6 +11,7 @@ import {
 	adoptionProblem,
 	adoptProject,
 	asAdopted,
+	checkSummary,
 	configuredLinters,
 	hasInstallTask,
 	placeToAdopt,
@@ -182,6 +183,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 				dir: options.dir,
 				adoption: options.adoption,
 				projectFile: project.projectFile,
+				check: checkSummary(project, options.adoption),
 				...(place === undefined ? {} : { place, services: extracted?.services, outside: extracted?.outside }),
 				imported: project.manager?.file,
 				added: adopted.added,
@@ -197,6 +199,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		`Added Baseplate's ${options.adoption === "agents" ? "tools and agent setup" : "tools"} to ${options.dir}${project.manager === undefined ? "" : `, with ${project.manager.file}'s pins`}`,
 	);
 	for (const warning of warnings) logger.warn(warning);
+	logger.info(checkSummary(project, options.adoption));
 	logger.info(`Next:\n${nextSteps.map((step) => `  ${pc.cyan(step)}`).join("\n")}`);
 	logger.info(pc.dim(`create-baseplate ${version}`));
 	return 0;
