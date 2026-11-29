@@ -105,6 +105,9 @@ function checkCommand(command: string): string | undefined {
 	if (/(^|[\s;&|(])(npx|bunx|pnpm dlx|bun x)\s/.test(bare)) {
 		return "Run the project's tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
 	}
+	if (/(^|[\s;&|(])forge\s+(up|start|down|restart|stop|open)(?=\s|$)/.test(bare)) {
+		return "Open, restart and end Studio with `mise run studio`, `mise run studio:restart` and `mise run studio:stop`: they work out whose session it is, which Studio to drive and how to clear what a killed session left, and never end a session the user runs. `forge status`, `forge logs` and `forge show` are fine.";
+	}
 	if (/\b(rokit|aftman|foreman)\s+(add|install|init|update)\b/.test(command)) {
 		return "This project's tools are mise's: pin a tool in mise.toml, then `mise lock` and `mise install`.";
 	}

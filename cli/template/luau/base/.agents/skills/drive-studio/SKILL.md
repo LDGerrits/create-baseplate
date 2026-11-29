@@ -7,11 +7,10 @@ description: Run and drive the game in real Roblox Studio. Use to playtest, to c
 
 Reach for Studio last: `mise run test` and `mise run ui` answer most questions in seconds without it. Studio is for what they don't emulate: characters and Humanoids, collisions and physics, the whole game running with its UI, and how it feels to play.
 
-## Open Studio through forge
+## Open Studio
 
-`forge up --studio --syncback --json` starts the session, or joins the running one: Studio opens hidden on the world, and Rojo syncs the code into it. The session is yours when `data.started` is `true`; then `forge down --json` ends it when you're done. It closes Studio without saving (`"end": "dialog", "forced": true` means a dialog, such as Studio's save prompt, blocked it and forge ended Studio), so sync the world's edits first (the `edit-world` skill). Leave a session someone else started running. `forge status --json` shows each part.
+`mise run studio` opens Studio hidden on the world with the code synced in, or joins the session already running. It waits until Studio's MCP lists that Studio, then prints the `studio_id` to pass in every MCP call, whether the session is yours, and whether that Studio is the user's own: do what it says. `mise run studio:stop` ends the session when you're done; it ends only a session `mise run studio` started that no `mise run dev` terminal has joined, so it never ends the user's, and it closes Studio without saving, so sync the world's edits first (the `edit-world` skill). A hook blocks forge's own session commands (`forge up`, `forge down`, `forge restart`), so these tasks are the way in and out. `forge status --json` shows each part.
 
-- **The user's Studio:** when forge reports that a Studio already had the place open (`origin: "found"`), it's the user's. Ask before closing it or saving in it.
 - **To change the world** rather than look at it, follow the `edit-world` skill: saving and syncing back happen there, and only when the user asked for the change.
 
 ## Drive it with the Studio MCP
@@ -25,7 +24,7 @@ The MCP can change the place in ways this project doesn't keep, so leave these a
 - **Assets** (`insert_asset`, `generate_*`, `upload_image`): only as part of a world change the user asked for, through `edit-world`.
 - **The live game** (`open_cloud_invoke`, and `execute_luau` that reaches DataStores, MemoryStores, messaging or HTTP): it publishes, restarts servers and changes real players' data, and a hook blocks it. Tell the user what you would run. The hook only sees the names in your code, so Luau that calls the game's own modules, which use DataStores, gets past it: don't run code that saves player data, and in Studio's settings keep API access off unless the user turned it on.
 
-1. `list_roblox_studios` first, and pick the Studio whose place forge opened. Confirm the target before you change anything in it. A Studio forge just opened appears about half a minute later, named after the project, with `file` the name of the `place` file `forge up --json` printed (`<checkout>.world.rbxl`, so each git worktree's Studio has its own; or the code's place): call again until it's there.
+1. Pass the `studio_id` `mise run studio` printed in every call. Leave every other Studio alone: it's the user's or another checkout's.
 2. Inspect without running code: `search_game_tree`, `inspect_instance`, `script_grep`.
 3. Playtest: `start_stop_play`, then play as the user would: `user_mouse_input` and `user_keyboard_input` (`datamodel_type` `Client`), `character_navigation`. Read `get_console_output`, and look with `screen_capture`; the output also holds Studio's own lines (its MCP plugin connecting, an asset of Roblox's that fails to load), so judge the game by what its code prints and errors. To click a button, move to it by its path, which starts with `LocalPlayer`, then click:
 

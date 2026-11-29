@@ -111,7 +111,7 @@ const modified = () => (fs.existsSync(PLACE) ? fs.statSync(PLACE).mtimeMs : unde
 
 const STALE = `world/ changed since Studio's place was built (a pull, a branch switch or an edit by hand), and syncing the place back would undo those changes. Without git here, Studio's edits can't be merged into them.
 Studio's unsynced edits are in ${PLACE}. To keep them, put world/ back as it was, run \`mise run sync\`, then bring the changes in again.
-To drop them instead, delete ${PLACE}; the next \`mise run dev\` or \`forge restart\` builds a place from world/.`;
+To drop them instead, delete ${PLACE}; the next \`mise run dev\` or \`mise run studio:restart\` builds a place from world/.`;
 
 /** The scan runs lune directly, never through a shell, so a path with a space reaches it whole. */
 
@@ -227,8 +227,8 @@ export function mergeStale(stamp: Stamp, place = modified()): { report: string; 
 		empty,
 		report: `${describe(outcome)}\n${
 			conflicted
-				? "The rest of Studio's edits are in world/ (review them with `git diff world/`). Resolve the conflicts above, then sync again, and run `forge restart` so Studio's place shows the merged world."
-				: "Studio's place doesn't show the pulled changes until `forge restart`: run it soon, since each sync until then merges again."
+				? "The rest of Studio's edits are in world/ (review them with `git diff world/`). Resolve the conflicts above, then sync again, and run `mise run studio:restart` so Studio's place shows the merged world."
+				: "Studio's place doesn't show the pulled changes until `mise run studio:restart`: run it soon, since each sync until then merges again."
 		}`,
 		conflicted,
 	};

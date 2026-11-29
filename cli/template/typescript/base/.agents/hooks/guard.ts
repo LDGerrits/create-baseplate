@@ -95,6 +95,9 @@ function checkCommand(command: string): string | undefined {
 	if (/(^|[\s;&|(])(npx|bunx|rbxtsc|pnpm dlx|bun x)\s/.test(bare)) {
 		return "`mise run check` compiles with Sloptor; run other tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
 	}
+	if (/(^|[\s;&|(])forge\s+(up|start|down|restart|stop|open)(?=\s|$)/.test(bare)) {
+		return "Open, restart and end Studio with `mise run studio`, `mise run studio:restart` and `mise run studio:stop`: they work out whose session it is, which Studio to drive and how to clear what a killed session left, and never end a session the user runs. `forge status`, `forge logs` and `forge show` are fine.";
+	}
 	const plain = !/["'`$\\]|\b(python3?|node|bun|deno|ruby|perl|sh|bash|zsh|pwsh)(\s+-\w+)*\s+-[ce]\b/.test(command);
 	const parts = plain ? command.split(/;|&&|\|\||\n/) : [command];
 	if (parts.some((part) => SECRET_IN_COMMAND.test(part) && !leavesSecretUnread(part))) return SECRET;

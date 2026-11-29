@@ -568,6 +568,9 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 		"git config --get core.hooksPath",
 		"git config core.hooksPath .githooks",
 		"grep -rn LINT_STAGED scripts",
+		"forge status --json",
+		"mise x -- forge logs studio",
+		'git commit -m "Run forge up through mise"',
 	]) {
 		assert.equal(bash(allowed), undefined, allowed);
 	}
@@ -578,6 +581,10 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 		"HUSKY=0 git commit -m x",
 		"npm install lodash",
 		"npx eslint src",
+		"forge up --studio --syncback --json",
+		"mise x -- forge down --json",
+		"cd projects/lobby && forge restart",
+		"forge start --syncback",
 	]) {
 		assert.notEqual(bash(blocked), undefined, blocked);
 	}

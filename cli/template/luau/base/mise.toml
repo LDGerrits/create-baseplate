@@ -97,12 +97,28 @@ run = 'node scripts/with-env.ts RUR_* -- node scripts/each-place.ts "node {root}
 description = "Start the dev session: serve code to Studio, open Studio on the world, and sync each Studio save back to world/. A multi-place game names the place: mise run dev lobby"
 depends = ["generate"]
 usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "forge start --syncback"'
+run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts dev"'
+
+[tasks.studio]
+description = "For agents: open Studio hidden on the world with the code synced in, or join the running session, and print which Studio to drive through the MCP. A multi-place game names the place: mise run studio lobby"
+depends = ["generate"]
+usage = 'arg "[place]" help="The place, in a multi-place game"'
+run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts open"'
+
+[tasks."studio:restart"]
+description = "Reopen Studio on a place built from world/ (after a sync that merged a pull), unless a mise run dev terminal holds it. Unsaved edits in Studio are lost: sync first"
+usage = 'arg "[place]" help="The place, in a multi-place game"'
+run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts restart"'
+
+[tasks."studio:stop"]
+description = "End the session mise run studio started, closing its Studio without saving; leaves anyone else's session running"
+usage = 'arg "[place]" help="The place, in a multi-place game"'
+run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts stop"'
 
 [tasks.sync]
 description = "Save the Studio place, then write its world edits into world/ (while a forge session runs). A multi-place game names the place: mise run sync lobby"
 usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "forge save" "forge sync" "node {root}/scripts/world-session.ts report"'
+run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts running" "forge save" "forge sync" "node {root}/scripts/world-session.ts report"'
 
 [tasks.build]
 quiet = true
