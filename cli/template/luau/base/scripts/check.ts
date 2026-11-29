@@ -3,10 +3,11 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../.agents/hooks/fingerprint.ts";
+import { gameRoot, gameSettings } from "../.agents/hooks/game.ts";
 import { readRules } from "./rules.ts";
 
 const deps = spawnSync("mise", ["run", "--quiet", "deps"], {
-	cwd: path.resolve(import.meta.dirname, ".."),
+	cwd: gameRoot(),
 	encoding: "utf8",
 	stdio: process.argv.includes("--quiet") ? "pipe" : "inherit",
 	shell: process.platform === "win32",
@@ -29,7 +30,7 @@ interface Step {
 }
 
 function workflows() {
-	const folder = path.join(import.meta.dirname, "..", ".github", "workflows");
+	const folder = path.join(gameRoot(), ".github", "workflows");
 	const names = fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => /\.ya?ml$/.test(name)) : [];
 	return names.map((name) => `".github/workflows/${name}"`).join(" ");
 }
@@ -47,6 +48,10 @@ const steps: Step[] = [
 	},
 	// Tests named so they never run, services nothing starts, and remotes taken without Remo.
 	{ name: "sources", command: "node scripts/check-sources.ts", needs: FORMATTED },
+	// Fails on a file in assets/ that isn't uploaded yet: `mise run assets` uploads it.
+	...(gameSettings(gameRoot()).assets
+		? [{ name: "assets", command: "node scripts/assets.ts --check", needs: FORMATTED }]
+		: []),
 	{ name: "agent-files", command: "node scripts/agent-files.ts --check", needs: FORMATTED },
 	{ name: "tooling-types", command: "tsc -p tsconfig.node.json", needs: FORMATTED, tooling: true },
 	// The workflows in .github/workflows: expressions, job and step names, the actions' inputs. Named
@@ -64,7 +69,12 @@ const steps: Step[] = [
 		command: 'node scripts/each-place.ts --parallel "node {root}/scripts/analyze.ts"',
 		needs: FORMATTED,
 	},
-	{ name: "selene", command: "selene src tests", needs: FORMATTED },
+	// A multi-place game keeps each place's code and tests under projects/.
+	{
+		name: "selene",
+		command: gameSettings(gameRoot()).multiPlace ? "selene projects" : "selene src tests",
+		needs: FORMATTED,
+	},
 	{
 		name: "place",
 		command:
@@ -113,7 +123,7 @@ function run(step: Step): Promise<Outcome> {
 	});
 }
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const ROOT = gameRoot();
 const ci = process.argv.includes("--ci");
 const verbose = process.argv.includes("--verbose");
 const STEP_LINES = 40;

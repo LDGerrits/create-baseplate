@@ -1,5 +1,5 @@
 // Type-checks the game's Luau with luau-lsp: strict (.luaurc), against every instance in the place
-// (sourcemap.json, which `mise run generate` writes from game.project.json, world included), with
+// (sourcemap.json, which `mise run generate` writes from game.project.json, with the world in a fully managed game), with
 // Roblox's API types (.luau-lsp/, from scripts/packages.ts), and the editor's luau-lsp settings
 // (.vscode/settings.json, which holds no comments: luau-lsp can't read them), so the check and the
 // editor agree: types for every instance (`luau-lsp.diagnostics.strictDatamodelTypes`; without it,

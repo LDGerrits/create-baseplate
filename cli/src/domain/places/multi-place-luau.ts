@@ -100,10 +100,6 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 
 	fs.appendFileSync(at(".gitignore"), gitignore(managed));
 	fs.appendFileSync(at(".styluaignore"), "/projects/*/build\n");
-	fs.writeFileSync(
-		at("scripts/check.ts"),
-		replaceIn(read("scripts/check.ts"), '"selene src tests"', '"selene projects"'),
-	);
 	if (fs.existsSync(at("asphalt.toml"))) {
 		fs.writeFileSync(
 			at("asphalt.toml"),

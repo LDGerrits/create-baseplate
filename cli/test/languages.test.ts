@@ -42,8 +42,14 @@ for (const language of ["typescript", "luau"]) {
 		assert.match(mise, /scripts\/dev\.ts/);
 		assert.doesNotMatch(read(".env.example"), /ROBLOX_PUBLISH/);
 		assert.match(read(".env.example"), /ROBLOX_OPEN_CLOUD_API_KEY/, "the engine tests keep their key");
-		assert.doesNotMatch(read(".agents/hooks/guard.ts"), /publish\.ts|world/);
-		assert.match(read(".agents/hooks/guard.ts"), /rojo\\s\+upload/, "uploading stays blocked");
+		// The guard words itself for the game's settings, which package.json records as partial.
+		const guard = spawnSync("node", [path.join(dir, ".agents/hooks/guard.ts"), "claude"], {
+			cwd: dir,
+			input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "rojo upload --asset_id 1" }, cwd: dir }),
+			encoding: "utf8",
+		});
+		assert.match(guard.stdout, /Only a person publishes, from Studio/, "uploading stays blocked");
+		assert.doesNotMatch(guard.stdout, /mise run publish/);
 
 		const agents = read("AGENTS.md");
 		assert.match(agents, /## World and Studio\n\nStudio owns this game's place and its world/);

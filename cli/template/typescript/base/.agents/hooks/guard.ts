@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { type GameSettings, gameRoot, gameSettings } from "./game.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { isShell, stampShell } from "./written.ts";
 
@@ -19,27 +20,40 @@ export interface Payload {
 
 // Files that only their generator writes, and what to run instead. In a multi-place game each
 // place has its own project files, world types and builds under projects/<place>/.
-export const GENERATED: [RegExp, string][] = [
-	[/^(out|include)\//, "the compiler writes it: edit its TypeScript source and run `mise run check`"],
-	[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
-	[/^node_modules\//, "pnpm writes it: `pnpm add <package>`, or a patch with `pnpm patch`"],
-	[
-		/^\.baseplate\//,
-		"`create-baseplate sync` records in it the agent files as the template wrote them; edit the agent files themselves",
-	],
-	[
-		/^(projects\/[^/]+\/)?default\.project\.json$/,
-		"Rogen writes it from default.rogen.json: change that, or the file layout, and run `mise run check`",
-	],
-	[
-		/^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/,
-		"scripts/game-project.ts writes it from default.project.json and world/: run `mise run check`",
-	],
-	[
-		/^(projects\/[^/]+\/)?src\/world\.d\.ts$/,
-		"scripts/world-types.ts writes it from world/: change world/ and run `mise run check`",
-	],
-];
+/** The generated files, with what to run instead, worded for how the game is managed. */
+export function generatedFiles(settings: GameSettings): [RegExp, string][] {
+	const world = settings.managed === "full";
+	return [
+		[/^(out|include)\//, "the compiler writes it: edit its TypeScript source and run `mise run check`"],
+		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
+		[/^node_modules\//, "pnpm writes it: `pnpm add <package>`, or a patch with `pnpm patch`"],
+		[
+			/^(projects\/common\/)?src\/game\/assets\/shared\/assets\.(luau|d\.ts)$/,
+			"`mise run assets` writes it with Asphalt from assets/: add or change files there and run `mise run assets`",
+		],
+		[
+			/^\.baseplate\//,
+			"`create-baseplate sync` records in it the agent files as the template wrote them; edit the agent files themselves",
+		],
+		[
+			/^(projects\/[^/]+\/)?default\.project\.json$/,
+			"Rogen writes it from default.rogen.json: change that, or the file layout, and run `mise run check`",
+		],
+		[
+			/^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/,
+			`scripts/game-project.ts writes it from default.project.json${world ? " and world/" : ""}: run \`mise run check\``,
+		],
+		[
+			/^(projects\/[^/]+\/)?src\/world\.d\.ts$/,
+			"scripts/world-types.ts writes it from world/: change world/ and run `mise run check`",
+		],
+	];
+}
+
+// The game this hook runs in, from the folder `.agents/hooks/run` starts it in.
+const SETTINGS = gameSettings(gameRoot());
+
+export const GENERATED = generatedFiles(SETTINGS);
 
 const SECRET_IN_COMMAND = /(^|[\s/'"<=`(])\.env(\.(?!example\b)[\w.-]+)?(?=$|[\s'"`\\;|&)])/;
 // A glob counts too, as Gemini's read_many_files takes: `.env*` or `.env.*` reaches the keys.
@@ -71,14 +85,16 @@ function publishes(command: string): boolean {
 	return false;
 }
 
-function checkCommand(command: string): string | undefined {
+function checkCommand(command: string, settings: GameSettings): string | undefined {
 	const bare = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
 	if (/\bgit\b[^|;&]*\bcommit\b[^|;&]*(\s--no-v[a-z-]*|\s-[A-Za-z]*n[A-Za-z]*)(?=\s|$)/.test(bare)) {
 		return "The commit hook runs the check on what you commit; commit without --no-verify, and fix what it reports.";
 	}
 	const unmessaged = command.replace(/(\s(?:-[A-Za-z]*m\s*|--message(?:=|\s+)))("(?:[^"\\]|\\.)*"|'[^']*')/g, '$1""');
 	if (publishes(unmessaged)) {
-		return "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready.";
+		return settings.managed === "full"
+			? "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready."
+			: "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready.";
 	}
 	if (/\b(node|bun|deno|tsx)\b[^|;&\n]*with-env\.ts\b/.test(command)) {
 		return "scripts/with-env.ts hands .env's keys to the command after it; only mise's tasks run it. Run the task that needs them (`mise run test:engine`, `ui`, `errors`), or ask the user.";
@@ -96,7 +112,11 @@ function checkCommand(command: string): string | undefined {
 		return "`mise run check` compiles with Sloptor; run other tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
 	}
 	if (/(^|[\s;&|(/])(rbx-)?forge\s+(up|start|down|restart|stop|open)(?=\s|$)/.test(bare)) {
-		return "Open, restart and end Studio with `mise run studio`, `mise run studio:restart` and `mise run studio:stop`: they work out whose session it is, which Studio to drive and how to clear what a killed session left, and never end a session the user runs. `forge status`, `forge logs` and `forge show` are fine.";
+		const studio =
+			settings.managed === "full"
+				? "Open, restart and end Studio with `mise run studio`, `mise run studio:restart` and `mise run studio:stop`"
+				: "Open and end Studio with `mise run studio` and `mise run studio:stop`";
+		return `${studio}: they work out whose session it is, which Studio to drive and how to clear what a killed session left, and never end a session the user runs. \`forge status\`, \`forge logs\` and \`forge show\` are fine.`;
 	}
 	const plain = !/["'`$\\]|\b(python3?|node|bun|deno|ruby|perl|sh|bash|zsh|pwsh)(\s+-\w+)*\s+-[ce]\b/.test(command);
 	const parts = plain ? command.split(/;|&&|\|\||\n/) : [command];
@@ -234,10 +254,15 @@ function rulesReason(input: Record<string, unknown>, current: () => string): str
 	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (baseplate.rules in package.json).`;
 }
 
-export function guardReason(payload: Payload, root: string, start: string): string | undefined {
+export function guardReason(
+	payload: Payload,
+	root: string,
+	start: string,
+	settings: GameSettings = gameSettings(root),
+): string | undefined {
 	const checkFile = (file: string): string | undefined => {
 		const relative = path.relative(root, path.resolve(start, file)).split(path.sep).join("/");
-		for (const [pattern, fix] of GENERATED) {
+		for (const [pattern, fix] of generatedFiles(settings)) {
 			if (pattern.test(relative)) return `${relative} is generated, so edits to it are overwritten; ${fix}.`;
 		}
 		return undefined;
@@ -278,7 +303,8 @@ export function guardReason(payload: Payload, root: string, start: string): stri
 			.find((r) => r !== undefined);
 	}
 	return (
-		files.map(checkFile).find((r) => r !== undefined) ?? (command === undefined ? undefined : checkCommand(command))
+		files.map(checkFile).find((r) => r !== undefined) ??
+		(command === undefined ? undefined : checkCommand(command, settings))
 	);
 }
 

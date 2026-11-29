@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
+import { gameRoot } from "../.agents/hooks/game.ts";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const ROOT = gameRoot();
 const multi = fs.existsSync(path.join(ROOT, "projects"));
 const places = multi
 	? fs

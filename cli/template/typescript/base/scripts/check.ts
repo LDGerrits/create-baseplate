@@ -4,11 +4,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../.agents/hooks/fingerprint.ts";
+import { gameRoot, gameSettings } from "../.agents/hooks/game.ts";
 import { hintsFor } from "../.agents/hooks/hints.ts";
 import { readRules } from "./rules.ts";
 
 const deps = spawnSync("mise", ["run", "--quiet", "deps"], {
-	cwd: path.resolve(import.meta.dirname, ".."),
+	cwd: gameRoot(),
 	encoding: "utf8",
 	stdio: process.argv.includes("--quiet") ? "pipe" : "inherit",
 	shell: process.platform === "win32",
@@ -32,7 +33,7 @@ interface Step {
 }
 
 function workflows() {
-	const folder = path.join(import.meta.dirname, "..", ".github", "workflows");
+	const folder = path.join(gameRoot(), ".github", "workflows");
 	const names = fs.existsSync(folder) ? fs.readdirSync(folder).filter((name) => /\.ya?ml$/.test(name)) : [];
 	return names.map((name) => `".github/workflows/${name}"`).join(" ");
 }
@@ -56,6 +57,10 @@ const steps: Step[] = [
 	{ name: "compile", command: "mise run --quiet --skip-deps compile", needs: ["format"] },
 	// Tests named so they never run, and services nothing starts.
 	{ name: "sources", command: "node scripts/check-sources.ts", needs: ["format"] },
+	// Fails on a file in assets/ that isn't uploaded yet: `mise run assets` uploads it.
+	...(gameSettings(gameRoot()).assets
+		? [{ name: "assets", command: "node scripts/assets.ts --check", needs: ["format"] }]
+		: []),
 	{ name: "agent-files", command: "node scripts/agent-files.ts --check", needs: ["format"] },
 	{ name: "tooling-types", command: "tsc -p tsconfig.node.json", needs: ["format"], tooling: true },
 	// The workflows in .github/workflows: expressions, job and step names, the actions' inputs. Named
@@ -67,7 +72,7 @@ const steps: Step[] = [
 		needs: ["format"],
 		tooling: true,
 	},
-	// In a multi-place game, the shared code alone, so it can't lean on one place's map.
+	// In a multi-place game, the shared code alone, so it can't lean on one place's own code or map.
 	{
 		name: "shared-types",
 		command: 'node scripts/each-place.ts --if-multi "tsc --noEmit -p tsconfig.json"',
@@ -149,7 +154,7 @@ function start(step: Step): Started {
 	return { done, go, cancel };
 }
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const ROOT = gameRoot();
 const ci = process.argv.includes("--ci");
 const verbose = process.argv.includes("--verbose");
 const STEP_LINES = 40;
