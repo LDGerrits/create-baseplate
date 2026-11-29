@@ -4,7 +4,14 @@ import { Command, CommanderError } from "commander";
 import pc from "picocolors";
 import { logger, logToStderr, printJsonError } from "../../base/logger.ts";
 import { run } from "../../base/run.ts";
-import { type Adopted, type AdoptRequest, adoptionProblem, adoptProject, linted } from "../../domain/adopt/adopt.ts";
+import {
+	type Adopted,
+	type AdoptRequest,
+	adoptionProblem,
+	adoptProject,
+	configuredLinters,
+	hasInstallTask,
+} from "../../domain/adopt/adopt.ts";
 import { detectProject } from "../../domain/adopt/detect.ts";
 import { isMiseInstalled } from "../../domain/game/install-dependencies.ts";
 
@@ -68,7 +75,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	if (options.install && isMiseInstalled()) {
 		const spinner = options.json ? undefined : p.spinner();
 		spinner?.start("Installing the tools with mise");
-		const hasInstall = options.adoption === "agents" || project.wally;
+		const hasInstall = hasInstallTask(project, options.adoption);
 		for (const [step, args] of [
 			...INSTALL_STEPS,
 			...(hasInstall ? [["Setting up", ["run", "install"]] as [string, string[]]] : []),
@@ -89,11 +96,14 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 			(file) =>
 				`${file} was already there, so Baseplate's version is beside it as ${file}.baseplate-new: merge what you want of it, then delete it.`,
 		),
-		...((project.stylua !== undefined && !linted(project).stylua) || (project.selene && !linted(project).selene)
+		...(project.sources.length === 0 && configuredLinters(project).length > 0
 			? [
-					`${project.projectFile} maps no folder or Luau file of the project's own code, so the check doesn't run StyLua or Selene: add their steps to the check task in mise.toml.`,
+					`create-baseplate found none of the project's code to lint (${project.language === "typescript" ? "no src/ folder" : `${project.projectFile} maps no folder or Luau file of it`}), so the check doesn't run ${configuredLinters(project).join(" or ")}: add their steps to the check task in mise.toml.`,
 				]
 			: []),
+		...(project.language !== "typescript" || project.node?.eslintProblem === undefined
+			? []
+			: [project.node.eslintProblem]),
 		...(project.manager?.skipped.map(
 			(skipped) => `${project.manager?.file} pins ${skipped}, so mise.toml doesn't: pin it there by hand.`,
 		) ?? []),
@@ -107,7 +117,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 			? []
 			: [
 					"mise trust && mise lock && mise install",
-					...(options.adoption === "agents" || project.wally ? ["mise run install"] : []),
+					...(hasInstallTask(project, options.adoption) ? ["mise run install"] : []),
 				]),
 		"mise run check",
 		'git add -A && git commit -m "Add Baseplate"',

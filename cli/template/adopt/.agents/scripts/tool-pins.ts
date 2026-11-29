@@ -85,7 +85,9 @@ export function managerPins(dir: string): ({ file: string } & Pins) | undefined 
 export function misePins(mise: string): Map<string, string> {
 	const pins = new Map<string, string>();
 	for (const line of toolLines(mise)) {
-		const match = /^"(?:github|aqua|ubi):([\w.-]+\/[\w.-]+)"\s*=\s*(?:"([^"]+)"|\{.*\bversion\s*=\s*"([^"]+)")/.exec(line);
+		const match = /^"(?:github|aqua|ubi):([\w.-]+\/[\w.-]+)"\s*=\s*(?:"([^"]+)"|\{.*\bversion\s*=\s*"([^"]+)")/.exec(
+			line,
+		);
 		const pinned = match?.[2] ?? match?.[3];
 		if (match?.[1] !== undefined && pinned !== undefined) pins.set(match[1].toLowerCase(), pinned);
 	}
@@ -97,9 +99,14 @@ export function pinDrift(managerFile: string, pins: Pin[], mise: string): string
 	const pinned = misePins(mise);
 	return pins.flatMap((pin) => {
 		const there = pinned.get(pin.repo.toLowerCase());
-		if (there === undefined) return [`${managerFile} pins ${pin.name} (${pin.repo}), which mise.toml doesn't: add "github:${pin.repo}" = "${pin.version}" to its [tools], then \`mise lock\`.`];
-		if (there !== pin.version) return [`${managerFile} pins ${pin.name} at ${pin.version}, mise.toml at ${there}: give both the same version (then \`mise lock\`).`];
+		if (there === undefined)
+			return [
+				`${managerFile} pins ${pin.name} (${pin.repo}), which mise.toml doesn't: add "github:${pin.repo}" = "${pin.version}" to its [tools], then \`mise lock\`.`,
+			];
+		if (there !== pin.version)
+			return [
+				`${managerFile} pins ${pin.name} at ${pin.version}, mise.toml at ${there}: give both the same version (then \`mise lock\`).`,
+			];
 		return [];
 	});
 }
-

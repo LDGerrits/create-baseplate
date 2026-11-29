@@ -110,6 +110,7 @@ test("blocks Studio's MCP from acting on the live game", () => {
 	assert.equal(luau("print(workspace.Door.Script.Source == '')"), undefined, "reading a script's source is fine");
 	assert.equal(luau('Instance.new("Part").Parent = workspace'), undefined);
 	assert.match(reason({ tool_name: "mcp__Roblox_Studio__multi_edit", tool_input: {} }) ?? "", /not scripts in Studio/);
+	assert.equal(reason({ tool_name: "mcp__filesystem__multi_edit", tool_input: { path: "a" } }), undefined);
 	assert.equal(luau('print(game:GetService("HttpService"):JSONEncode({ 1 }))'), undefined);
 	assert.equal(
 		reason({ tool_name: "mcp__Roblox_Studio__inspect_instance", tool_input: { path: "Workspace" } }),

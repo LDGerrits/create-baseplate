@@ -4,17 +4,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { miseToml } from "../src/domain/adopt/adopt.ts";
-import { detectProject } from "../src/domain/adopt/detect.ts";
-import { guardReason } from "../template/luau/adopt/.agents/hooks/guard.ts";
-import { parsePins, pinDrift } from "../template/luau/adopt/.agents/scripts/tool-pins.ts";
+import { detectProject, eslintSetup, packageManagerOf } from "../src/domain/adopt/detect.ts";
+import { guardReason, isCompiled } from "../template/adopt/.agents/hooks/guard.ts";
+import { parsePins, pinDrift } from "../template/adopt/.agents/scripts/tool-pins.ts";
 import { CLI, create, GIT_IDENTITY, tempDir } from "./helpers.ts";
 
-const TEMPLATE = path.join(import.meta.dirname, "..", "template", "luau");
+const TEMPLATE = path.join(import.meta.dirname, "..", "template");
 
 /** An existing Rojo project, managed with Rokit, with StyLua and Selene configured. */
-function rojoProject(files: Record<string, string> = {}): string {
+function rojoProject(files: Record<string, string | undefined> = {}): string {
 	const dir = path.join(tempDir(), "old-game");
-	const all: Record<string, string> = {
+	const all: Record<string, string | undefined> = {
 		"rokit.toml": '[tools]\nrojo = "rojo-rbx/rojo@7.4.4"\nselene = "Kampfkarren/selene@0.27.1" # lint\n',
 		"default.project.json": JSON.stringify({
 			name: "old-game",
@@ -31,6 +31,7 @@ function rojoProject(files: Record<string, string> = {}): string {
 		...files,
 	};
 	for (const [file, text] of Object.entries(all)) {
+		if (text === undefined) continue;
 		fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
 		fs.writeFileSync(path.join(dir, file), text);
 	}
@@ -110,7 +111,7 @@ test("detects a Roblox project by its files, and nothing in a folder without one
 test("mise.toml takes the manager's pins in the template's form, and adds what the check needs", () => {
 	const project = detectProject(rojoProject());
 	assert.ok(project);
-	const mise = miseToml(project, fs.readFileSync(path.join(TEMPLATE, "base", "mise.toml"), "utf8"), "agents");
+	const mise = miseToml(project, fs.readFileSync(path.join(TEMPLATE, "luau", "base", "mise.toml"), "utf8"), "agents");
 	assert.match(mise, /^"github:rojo-rbx\/rojo" = "7\.4\.4"$/m);
 	assert.match(mise, /^"aqua:Kampfkarren\/selene" = "0\.27\.1"$/m, "selene from aqua, as the template has it");
 	assert.match(
@@ -217,8 +218,6 @@ test("adopt --tools-only adds mise and the pin check, and no agent files", () =>
 });
 
 test("adopt refuses what it can't take yet, and create points an existing project to adopt", () => {
-	const ts = rojoProject({ "package.json": JSON.stringify({ devDependencies: { "@rbxts/types": "1.0.0" } }) });
-	assert.match(JSON.parse(adopt(ts).stdout).error, /roblox-ts project/);
 	const mise = rojoProject({ "mise.toml": "[tools]\n" });
 	assert.match(JSON.parse(adopt(mise).stdout).error, /already has a mise\.toml/);
 	assert.match(JSON.parse(adopt(tempDir()).stdout).error, /holds no Roblox project/);
@@ -293,8 +292,164 @@ test("the adopt kit's shared hooks and scripts are the template's", () => {
 	for (const [kit, base] of same) {
 		assert.equal(
 			fs.readFileSync(path.join(TEMPLATE, "adopt", kit ?? ""), "utf8"),
-			fs.readFileSync(path.join(TEMPLATE, "base", base ?? ""), "utf8"),
+			fs.readFileSync(path.join(TEMPLATE, "luau", "base", base ?? ""), "utf8"),
 			`${kit} differs from the template's ${base}: copy the change over`,
 		);
 	}
+});
+
+/** An existing roblox-ts project, as `npm init roblox-ts game` makes one, with pnpm. */
+function robloxTsProject(files: Record<string, string | undefined> = {}): string {
+	return rojoProject({
+		"rokit.toml": '[tools]\nrojo = "rojo-rbx/rojo@7.4.4"\n',
+		"stylua.toml": undefined,
+		"selene.toml": undefined,
+		"default.project.json": JSON.stringify({
+			name: "old-game",
+			tree: {
+				$className: "DataModel",
+				ServerScriptService: { TS: { $path: "out/server" } },
+				ReplicatedStorage: { rbxts_include: { $path: "include", node_modules: { $path: "node_modules/@rbxts" } } },
+			},
+		}),
+		"package.json": JSON.stringify({
+			name: "old-game",
+			packageManager: "pnpm@9.15.0",
+			devDependencies: { "roblox-ts": "3.0.0", "@rbxts/types": "1.0.0", eslint: "9.0.0", prettier: "3.0.0" },
+		}),
+		"pnpm-lock.yaml": "",
+		"tsconfig.json": "{}",
+		"eslint.config.mjs": "export default [];\n",
+		"src/server/main.server.ts": 'print("hi");\n',
+		...files,
+	});
+}
+
+test("detects a roblox-ts project's package manager and code", () => {
+	assert.deepEqual(packageManagerOf("pnpm@9.15.0+sha512.abc", []), { manager: "pnpm", version: "9.15.0" });
+	assert.deepEqual(packageManagerOf(undefined, ["yarn.lock"]), { manager: "yarn", version: undefined });
+	assert.deepEqual(packageManagerOf(undefined, []), { manager: "npm", version: undefined });
+	const project = detectProject(robloxTsProject());
+	assert.equal(project?.language, "typescript");
+	assert.deepEqual(project?.sources, ["src"], "the TypeScript, not out/ or include/");
+	assert.deepEqual(project?.node, {
+		manager: "pnpm",
+		managerVersion: "9.15.0",
+		eslint: true,
+		eslintMajor: 9,
+		eslintProblem: undefined,
+		prettier: true,
+	});
+});
+
+test("ESLint runs in the check only with a config its major reads", () => {
+	assert.deepEqual(eslintSetup("^9.0.0", ["eslint.config.mjs"]), { ok: true, problem: undefined, major: 9 });
+	assert.deepEqual(eslintSetup("^8.57.0", [".eslintrc.json"]), { ok: true, problem: undefined, major: 8 });
+	assert.equal(eslintSetup(undefined, ["eslint.config.js"]).ok, false, "no ESLint package");
+	const broken = eslintSetup("^10.16.0", [".eslintrc"]);
+	assert.equal(broken.ok, false);
+	assert.match(broken.problem ?? "", /ESLint 10 reads only eslint\.config\.\*/);
+});
+
+test("a roblox-ts project's mise.toml compiles before it builds, and lints with its own packages", () => {
+	const project = detectProject(robloxTsProject());
+	assert.ok(project);
+	const mise = miseToml(project, fs.readFileSync(path.join(TEMPLATE, "luau", "base", "mise.toml"), "utf8"), "agents");
+	assert.match(mise, /^pnpm = "9\.15\.0"$/m, "the pnpm package.json names");
+	assert.match(mise, /_\.path = \["\{\{config_root\}\}\/node_modules\/\.bin"\]/);
+	assert.match(mise, /run = \[\n\t"pnpm install",\n\t"node .agents\/scripts\/setup.ts",\n\]/);
+	assert.match(mise, /\t"rbxtsc",\n\t"rojo build default.project.json --output build\/game.rbxl",/);
+	assert.match(mise, /\t"mise run --quiet build",\n\t"eslint src",\n\t"prettier --check src",/);
+	assert.doesNotMatch(mise, /stylua|selene/i);
+	const npm = miseToml(
+		{
+			...project,
+			node: {
+				manager: "npm",
+				managerVersion: undefined,
+				eslint: false,
+				eslintMajor: undefined,
+				eslintProblem: undefined,
+				prettier: false,
+			},
+		},
+		"",
+		"tools",
+	);
+	assert.match(npm, /"npm install"/);
+	assert.doesNotMatch(npm, /^pnpm = |"eslint |"prettier /m);
+});
+
+test("adopt takes a roblox-ts project, and its guard keeps edits out of rbxtsc's output", () => {
+	const dir = robloxTsProject();
+	const result = adopt(dir);
+	assert.equal(result.status, 0, result.stdout);
+	assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).baseplate.language, "typescript");
+	const agents = fs.readFileSync(path.join(dir, "AGENTS.md.baseplate-new"), "utf8");
+	assert.match(agents, /roblox-ts: TypeScript in `src\/`, which `rbxtsc` compiles/);
+	assert.match(agents, /`pnpm add <package>`/);
+	assert.equal(
+		spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" }).status,
+		1,
+		"AGENTS.md clash",
+	);
+	fs.rmSync(path.join(dir, "AGENTS.md.baseplate-new"));
+	assert.equal(spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" }).status, 0);
+
+	assert.ok(isCompiled(dir));
+	const where = { root: dir, start: dir, compiled: true };
+	const edit = (file_path: string, tool_name = "Write") => guardReason({ tool_name, tool_input: { file_path } }, where);
+	assert.match(edit("out/server/main.server.luau") ?? "", /rbxtsc's output/);
+	assert.match(edit(path.join(dir, "include/RuntimeLib.lua")) ?? "", /rbxtsc's output/);
+	assert.equal(edit("out/server/main.server.luau", "Read"), undefined, "reading it is fine");
+	assert.equal(edit("src/server/main.server.ts"), undefined);
+	assert.equal(
+		guardReason({ tool_name: "Write", tool_input: { file_path: "out/x.luau" } }, { ...where, compiled: false }),
+		undefined,
+	);
+	const patch = "*** Begin Patch\n*** Update File: out/server/main.server.luau\n*** End Patch";
+	assert.match(
+		guardReason({ tool_name: "apply_patch", tool_input: { command: patch } }, where) ?? "",
+		/rbxtsc's output/,
+	);
+});
+
+test("roblox-ts adoption follows the project's ESLint, package manager and compiler", () => {
+	const eslint8 = detectProject(
+		robloxTsProject({
+			"eslint.config.mjs": undefined,
+			".eslintrc.json": "{}",
+			"package.json": JSON.stringify({ devDependencies: { "roblox-ts": "3.0.0", eslint: "^8.57.0" } }),
+		}),
+	);
+	assert.ok(eslint8);
+	assert.match(
+		miseToml(eslint8, "", "tools"),
+		/"eslint --ext \.ts,\.tsx src"/,
+		"ESLint 8 finds .ts files only when told",
+	);
+
+	const yarn = robloxTsProject({
+		"pnpm-lock.yaml": undefined,
+		"package.json": JSON.stringify({ packageManager: "yarn@4.5.0", devDependencies: { "roblox-ts": "3.0.0" } }),
+		"AGENTS.md": undefined,
+	});
+	assert.equal(adopt(yarn).status, 0);
+	assert.match(fs.readFileSync(path.join(yarn, "AGENTS.md"), "utf8"), /`corepack yarn add <package>`/);
+	assert.match(fs.readFileSync(path.join(yarn, "mise.toml"), "utf8"), /"corepack yarn install"/);
+
+	const global = robloxTsProject({ "package.json": JSON.stringify({ devDependencies: { "@rbxts/types": "1.0.0" } }) });
+	assert.match(JSON.parse(adopt(global).stdout).error, /doesn't list roblox-ts/);
+
+	const luau = rojoProject({
+		"package.json": JSON.stringify({ name: "tools", devDependencies: { eslint: "^9.0.0" } }),
+		".eslintrc.json": "{}",
+	});
+	const warnings = JSON.parse(adopt(luau).stdout).warnings as string[];
+	assert.ok(!warnings.some((warning) => /ESLint/.test(warning)), "a Luau project's check has no ESLint to warn about");
+});
+
+test("the guards stop Studio's multi_edit, not another server's tool of that name", () => {
+	assert.match(guardReason({ tool_name: "mcp__Roblox_Studio__multi_edit", tool_input: {} }) ?? "", /code is in files/);
+	assert.equal(guardReason({ tool_name: "mcp__filesystem__multi_edit", tool_input: { path: "src/a.ts" } }), undefined);
 });

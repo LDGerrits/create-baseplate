@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { managerPins, type Pins } from "../../../template/luau/adopt/.agents/scripts/tool-pins.ts";
+import { managerPins, type Pins } from "../../../template/adopt/.agents/scripts/tool-pins.ts";
 
 /** A Roblox project that already exists in a folder, as far as its files tell. */
 export interface ExistingProject {
@@ -24,6 +24,66 @@ export interface ExistingProject {
 	mise: boolean;
 	/** Places saved from Studio: *.rbxl and *.rbxlx. */
 	places: string[];
+	/** package.json lists the roblox-ts compiler, so the project compiles with its own version. */
+	compiler: boolean;
+	/** The Node side of a project with a package.json: how it installs its packages, and its linters. */
+	node: NodeSide | undefined;
+}
+
+export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
+
+export interface NodeSide {
+	manager: PackageManager;
+	/** The version package.json's `packageManager` names, if it names one. */
+	managerVersion: string | undefined;
+	/** ESLint is a package and has a config the installed major reads. */
+	eslint: boolean;
+	/** ESLint's major version, which decides how it finds TypeScript files. */
+	eslintMajor: number | undefined;
+	/** Why ESLint is a package but can't run as set up, when it can't. */
+	eslintProblem: string | undefined;
+	prettier: boolean;
+}
+
+/**
+ * Whether the project's ESLint can read its config: ESLint 9 and later read only eslint.config.*,
+ * and earlier ones .eslintrc* (create-roblox-ts writes an .eslintrc beside ESLint 10).
+ */
+export function eslintSetup(
+	range: string | undefined,
+	files: string[],
+): { ok: boolean; problem: string | undefined; major: number | undefined } {
+	if (range === undefined) return { ok: false, problem: undefined, major: undefined };
+	const flat = files.some((file) => /^eslint\.config\.[cm]?[jt]s$/.test(file));
+	const legacy = files.some((file) => /^\.eslintrc(\.(c?js|json|ya?ml))?$/.test(file));
+	const major = Number(/\d+/.exec(range)?.[0] ?? "0");
+	if (major >= 9 ? flat : legacy || flat) return { ok: true, problem: undefined, major };
+	if (major >= 9 && legacy) {
+		return {
+			ok: false,
+			major,
+			problem: `ESLint ${major} reads only eslint.config.*, and the project has an .eslintrc, so ESLint fails as it is set up. Migrate it (\`npx @eslint/migrate-config <its .eslintrc>\`), then add \`eslint src\` to the check task in mise.toml.`,
+		};
+	}
+	return { ok: false, problem: undefined, major };
+}
+
+const LOCKFILES: [string, PackageManager][] = [
+	["pnpm-lock.yaml", "pnpm"],
+	["yarn.lock", "yarn"],
+	["bun.lock", "bun"],
+	["bun.lockb", "bun"],
+	["package-lock.json", "npm"],
+];
+
+/** How the project installs its packages: package.json's `packageManager`, else its lockfile, else npm. */
+export function packageManagerOf(
+	field: unknown,
+	files: string[],
+): { manager: PackageManager; version: string | undefined } {
+	const named = typeof field === "string" ? /^(pnpm|npm|yarn|bun)@(\d[^+\s]*)/.exec(field) : null;
+	if (named?.[1] !== undefined) return { manager: named[1] as PackageManager, version: named[2] };
+	return { manager: LOCKFILES.find(([file]) => files.includes(file))?.[1] ?? "npm", version: undefined };
 }
 
 const PACKAGES = new Set(["Packages", "ServerPackages", "DevPackages", "node_modules", "include", "out", "build"]);
@@ -69,6 +129,7 @@ export function detectProject(dir: string): ExistingProject | undefined {
 	let pkg:
 		| {
 				name?: unknown;
+				packageManager?: unknown;
 				dependencies?: Record<string, string>;
 				devDependencies?: Record<string, string>;
 				baseplate?: { adopted?: unknown };
@@ -91,6 +152,21 @@ export function detectProject(dir: string): ExistingProject | undefined {
 		return undefined;
 	}
 	const project = projectFile === undefined ? undefined : readJson(path.join(dir, projectFile));
+	const { manager: packageManager, version: managerVersion } = packageManagerOf(pkg?.packageManager, files);
+	const eslint = eslintSetup({ ...pkg?.dependencies, ...pkg?.devDependencies }.eslint, files);
+	const node: NodeSide | undefined =
+		pkg === undefined
+			? undefined
+			: {
+					manager: packageManager,
+					managerVersion,
+					eslint: eslint.ok,
+					eslintMajor: eslint.major,
+					eslintProblem: eslint.problem,
+					prettier: deps.includes("prettier"),
+				};
+	// roblox-ts compiles src/ into out/, which the project file maps: the code to lint is the TypeScript.
+	const tsSources = fs.existsSync(path.join(dir, "src")) ? ["src"] : [];
 	return {
 		language: typescript ? "typescript" : "luau",
 		projectFile,
@@ -98,11 +174,13 @@ export function detectProject(dir: string): ExistingProject | undefined {
 		wally,
 		stylua: ["stylua.toml", ".stylua.toml"].find((file) => files.includes(file)),
 		selene: files.includes("selene.toml"),
-		sources: mappedSources(project, dir),
+		sources: typescript ? tsSources : mappedSources(project, dir),
 		name: typeof pkg?.name === "string" && pkg.name !== "" ? pkg.name : undefined,
 		adopted: adopted === "agents" || adopted === "tools" ? adopted : undefined,
 		packageProblem,
 		mise: files.includes("mise.toml") || files.includes(".mise.toml"),
 		places,
+		node,
+		compiler: deps.includes("roblox-ts"),
 	};
 }

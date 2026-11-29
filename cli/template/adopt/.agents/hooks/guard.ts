@@ -1,8 +1,9 @@
 // Stops what an agent must leave to a person in this project: publishing, Studio's tools that reach
 // the live game, code written inside Studio (the code is in files, which Rojo syncs), and reading
-// the keys in .env. Every agent tool runs it before a tool call: .agents/hooks/run guard.ts <format>.
+// the keys in .env, and, in a roblox-ts project, edits to what rbxtsc writes. Every agent tool runs it before a tool call: .agents/hooks/run guard.ts <format>.
 import fs from "node:fs";
-import { type Format, formatArg } from "./project.ts";
+import path from "node:path";
+import { type Format, formatArg, projectRoot } from "./project.ts";
 
 export interface Payload {
 	tool_name?: string; // Claude Code, Codex, Cursor and Gemini CLI
@@ -12,6 +13,41 @@ export interface Payload {
 	command?: string; // Cursor's beforeShellExecution
 	file_path?: string; // Cursor's beforeReadFile
 	hook_event_name?: string;
+	cwd?: string;
+	workspace_roots?: string[]; // Cursor
+}
+
+/** Where the call happens: the project's folder, the session's, and whether rbxtsc compiles the code. */
+export interface Where {
+	root: string;
+	start: string;
+	compiled: boolean;
+}
+
+// rbxtsc compiles src/ into out/ and copies its runtime into include/; an edit there is overwritten.
+const COMPILED = /^(out|include)\//;
+const READS = /read|grep|glob|search|list|^ls$|view|fetch/i;
+
+function compiledReason(files: string[], where: Where): string | undefined {
+	if (!where.compiled) return undefined;
+	const hit = files
+		.map((file) => path.relative(where.root, path.resolve(where.start, file)).split(path.sep).join("/"))
+		.find((file) => COMPILED.test(file));
+	return hit === undefined
+		? undefined
+		: `${hit} is rbxtsc's output, so an edit to it is overwritten on the next compile: edit the TypeScript in src/ and run \`mise run check\`.`;
+}
+
+/** Whether the project in `root` is roblox-ts's, by its package.json. */
+export function isCompiled(root: string): boolean {
+	try {
+		const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as Record<string, unknown>;
+		return ["dependencies", "devDependencies"].some(
+			(field) => typeof pkg[field] === "object" && pkg[field] !== null && "roblox-ts" in (pkg[field] as object),
+		);
+	} catch {
+		return false;
+	}
 }
 
 export function toolInput(payload: Payload): Record<string, unknown> {
@@ -39,18 +75,20 @@ const STUDIO_TOOL = /(?:^|[_\-:/.])(open_cloud_invoke|execute_luau|multi_edit|cr
 const LIVE_LUAU =
 	/DataStoreService|MemoryStoreService|MessagingService|GetSecret|RequestAsync|PostAsync|HttpService\W[\s\S]*GetAsync/;
 // Read from the call's arguments as JSON, where a quote is escaped: `Instance.new(\"Script\")`.
-const WRITES_CODE = /\.Source\s*=(?!=)|Instance\.new\(\s*\\?["'](Script|LocalScript|ModuleScript)\\?["']|UpdateSourceAsync/;
+const WRITES_CODE =
+	/\.Source\s*=(?!=)|Instance\.new\(\s*\\?["'](Script|LocalScript|ModuleScript)\\?["']|UpdateSourceAsync/;
 const CODE_IN_FILES =
 	"The code is in files, which Rojo syncs into Studio: edit them on disk (the project file says which folder lands where), not in Studio, where the next sync overwrites it and the check never sees it.";
 
-function checkStudioTool(tool: string, input: Record<string, unknown>): string | undefined {
+function checkStudioTool(tool: string, name: string, input: Record<string, unknown>): string | undefined {
 	if (tool === "create_skill" || tool === "edit_skill") {
 		return "Studio's skills belong to the user's Roblox account and load in every place they open, so only the user changes them. Put guidance for this project in AGENTS.md, or tell the user what you would change.";
 	}
 	if (tool === "open_cloud_invoke") {
 		return "Open Cloud acts on the live game: publishing, restarting servers, products, player data. Only a person does that: tell the user what you would run and why.";
 	}
-	if (tool === "multi_edit") return CODE_IN_FILES;
+	// Other MCP servers have tools of this common name; only Studio's edits scripts in the place.
+	if (tool === "multi_edit") return /roblox/i.test(name) ? CODE_IN_FILES : undefined;
 	const code = JSON.stringify(input);
 	if (WRITES_CODE.test(code)) return CODE_IN_FILES;
 	if (LIVE_LUAU.test(code)) {
@@ -79,11 +117,14 @@ function checkCommand(full: string): string | undefined {
 	return undefined;
 }
 
-export function guardReason(payload: Payload): string | undefined {
+export function guardReason(
+	payload: Payload,
+	where: Where = { root: ".", start: ".", compiled: false },
+): string | undefined {
 	const toolName = payload.tool_name ?? payload.toolName;
 	const input = toolInput(payload);
 	const studioTool = toolName === undefined ? undefined : STUDIO_TOOL.exec(toolName)?.[1];
-	if (studioTool !== undefined) return checkStudioTool(studioTool, input);
+	if (studioTool !== undefined) return checkStudioTool(studioTool, toolName ?? "", input);
 	if (payload.hook_event_name === "beforeMCPExecution") return undefined;
 	const files = [
 		payload.file_path,
@@ -92,9 +133,17 @@ export function guardReason(payload: Payload): string | undefined {
 			.flatMap(([, value]) => (Array.isArray(value) ? value : [value])),
 	].filter((file): file is string => typeof file === "string" && file !== "");
 	if (files.some(isSecretFile)) return SECRET;
+	const reads = payload.hook_event_name === "beforeReadFile" || (toolName !== undefined && READS.test(toolName));
+	if (!reads) {
+		const compiled = compiledReason(files, where);
+		if (compiled !== undefined) return compiled;
+	}
 	const command = payload.command ?? (typeof input.command === "string" ? input.command : undefined);
 	// A patch's text is the file's, not a command to run; only its file names count.
-	if (toolName === "apply_patch") return command !== undefined && patched(command).some(isSecretFile) ? SECRET : undefined;
+	if (toolName === "apply_patch") {
+		const names = command === undefined ? [] : patched(command);
+		return names.some(isSecretFile) ? SECRET : compiledReason(names, where);
+	}
 	return command === undefined ? undefined : checkCommand(command);
 }
 
@@ -126,6 +175,11 @@ if (import.meta.main) {
 	try {
 		payload = JSON.parse(fs.readFileSync(0, "utf8")) as Payload;
 	} catch {}
-	const output = guardOutput(formatArg(process.argv[2]), guardReason(payload));
+	const start = payload.cwd ?? payload.workspace_roots?.[0] ?? process.cwd();
+	const root = projectRoot(start) ?? start;
+	const output = guardOutput(
+		formatArg(process.argv[2]),
+		guardReason(payload, { root, start, compiled: isCompiled(root) }),
+	);
 	if (output !== undefined) console.log(JSON.stringify(output));
 }

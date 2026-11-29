@@ -197,7 +197,8 @@ function checkStudioTool(tool: string, name: string, input: Record<string, unkno
 		return "Studio's skills belong to the user's Roblox account and load in every place they open, so only the user changes them. Put guidance for this game in AGENTS.md or a skill in .agents/skills/, or tell the user what you would change.";
 	}
 	if (tool === "create_skill" || tool === "edit_skill") return undefined;
-	if (tool === "multi_edit") return CODE_IN_FILES;
+	// Other MCP servers have tools of this common name; only Studio's edits scripts in the place.
+	if (tool === "multi_edit") return /roblox/i.test(name) ? CODE_IN_FILES : undefined;
 	if (tool === "open_cloud_invoke") {
 		return "Open Cloud acts on the live game: publishing, restarting servers, products, player data. Only a person does that: tell the user what you would run and why.";
 	}
