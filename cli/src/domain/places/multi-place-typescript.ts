@@ -67,7 +67,9 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 		if (managed === "full") makePlaceWorld(dir, placeDir, place);
 		copyPlaceTests(dir, placeDir, place);
 		fs.writeFileSync(path.join(placeDir, "jest.config.ts"), extra("jest.config.ts").replaceAll("PLACE", place));
-		let forge = read("rbx-forge.config.ts").replaceAll("node scripts/", "node ../../scripts/");
+		let forge = read("rbx-forge.config.ts")
+			.replaceAll("node scripts/", "node ../../scripts/")
+			.replaceAll('from "./scripts/', 'from "../../scripts/');
 		forge = replaceIn(
 			forge,
 			'import { defineConfig } from "rbx-forge";',

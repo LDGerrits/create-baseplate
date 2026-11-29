@@ -1,7 +1,7 @@
 // Keeps a Studio session from losing or reverting work in world/. rbx-forge runs it as hooks (see
 // rbx-forge.config.ts), in the place's folder:
 //
-//   open          before forge builds build/world.rbxl: syncs back what Studio saved and `mise run
+//   open          before forge builds the place (scripts/world-place.ts): syncs back what Studio saved and `mise run
 //                 sync` didn't, so the rebuild doesn't throw it away
 //   built         after a build: records which world/ the place was built from
 //   before-syncback  before every syncback: when world/ changed since that build (a pull or a
@@ -18,8 +18,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { worldDirs } from "./rojo-project.ts";
 import { type Conflict, describe, isOpen, snapshotWorld, syncStale } from "./world-merge.ts";
+import { worldPlace } from "./world-place.ts";
 
-const PLACE = "build/world.rbxl";
+const PLACE = worldPlace();
 const STAMP = ".forge/world-stamp.json";
 const MAP = ".forge/world-map.json";
 const MERGED = ".forge/world-merged";

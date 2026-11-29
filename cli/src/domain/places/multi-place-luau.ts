@@ -64,7 +64,9 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 		copyPlaceTests(dir, placeDir, place);
 		fs.writeFileSync(path.join(placeDir, "jest.config.ts"), extra("jest.config.ts").replaceAll("PLACE", place));
 		const forge = replaceIn(
-			read("rbx-forge.config.ts").replaceAll("node scripts/", "node ../../scripts/"),
+			read("rbx-forge.config.ts")
+				.replaceAll("node scripts/", "node ../../scripts/")
+				.replaceAll('from "./scripts/', 'from "../../scripts/'),
 			'rojoProjectPath: "default.project.json"',
 			`rojoProjectPath: "../../${place}.project.json"`,
 		);

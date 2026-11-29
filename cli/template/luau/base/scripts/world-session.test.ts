@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { gitEnv } from "./world-merge.ts";
+import { worldPlace } from "./world-place.ts";
 import { hashDirectory, hashWorlds, ownersOf, staleness, unmappedMessage } from "./world-session.ts";
 
 const SCRIPT = path.join(import.meta.dirname, "world-session.ts");
@@ -116,7 +117,7 @@ if process.env.STRAY ~= nil then
 	put("ReplicatedStorage", "Folder", "Stray")
 	put("SoundService", "Sound", "Theme")
 end
-fs.writeFile("build/world.rbxl", roblox.serializePlace(game))
+fs.writeFile(process.env.PLACE, roblox.serializePlace(game))
 `;
 
 function session(dir: string, command: string, env: Record<string, string> = {}) {
@@ -144,7 +145,7 @@ function build(dir: string, stray = false) {
 	const lune = spawnSync("lune", ["run", "make"], {
 		cwd: dir,
 		encoding: "utf8",
-		env: { ...process.env, ...(stray ? { STRAY: "1" } : {}) },
+		env: { ...process.env, PLACE: worldPlace(dir), ...(stray ? { STRAY: "1" } : {}) },
 	});
 	assert.equal(lune.status, 0, lune.stderr);
 	assert.equal(session(dir, "built").status, 0);
@@ -223,7 +224,7 @@ test("in a multi-place game, a build records both worlds, and a change to the sh
 test("a syncback refuses a place no session built", () => {
 	const dir = makeGame();
 	try {
-		fs.writeFileSync(path.join(dir, "build", "world.rbxl"), "");
+		fs.writeFileSync(path.join(dir, worldPlace(dir)), "");
 		const refused = session(dir, "before-syncback");
 		assert.equal(refused.status, 1);
 		assert.match(refused.output, /wasn't built by a forge session/);
@@ -254,10 +255,10 @@ test("a rebuild waits for Studio's saved edits to be synced back, and stops when
 		assert.equal(session(dir, "open").status, 0, "nothing was saved since the build");
 
 		const later = new Date(Date.now() + 60_000);
-		fs.utimesSync(path.join(dir, "build", "world.rbxl"), later, later);
+		fs.utimesSync(path.join(dir, worldPlace(dir)), later, later);
 		const stopped = session(dir, "open", { PATH: path.join(dir, "no-forge") });
 		assert.equal(stopped.status, 1);
-		assert.match(stopped.output, /Not rebuilding build\/world\.rbxl/);
+		assert.match(stopped.output, /Not rebuilding build\/.*\.world\.rbxl/);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
@@ -291,5 +292,18 @@ test("after a merge, forge's syncback is undone, the session keeps its base, and
 		assert.equal(session(dir, "report").output, "");
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("the place is named after the checkout, and the place in a multi-place game, so each worktree's Studio has its own name", () => {
+	const top = fs.mkdtempSync(path.join(os.tmpdir(), "world place "));
+	try {
+		assert.equal(worldPlace(top), `build/${path.basename(top).replaceAll(" ", "-")}.world.rbxl`);
+		fs.mkdirSync(path.join(top, ".git"));
+		const lobby = path.join(top, "projects", "lobby");
+		fs.mkdirSync(lobby, { recursive: true });
+		assert.equal(worldPlace(lobby), `build/${path.basename(top).replaceAll(" ", "-")}-lobby.world.rbxl`);
+	} finally {
+		fs.rmSync(top, { recursive: true, force: true });
 	}
 });
