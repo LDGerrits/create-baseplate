@@ -8,6 +8,8 @@ const TEMPLATE = fs.existsSync(path.join(DIST, "template"))
 	: path.join(DIST, "..", "..", "template");
 /** The game a language's projects start from. */
 export const templateBase = (language: string) => path.join(TEMPLATE, language, "base");
+/** What create-baseplate adds to an existing project of the language (`create-baseplate adopt`). */
+export const templateAdopt = (language: string) => path.join(TEMPLATE, language, "adopt");
 /** A language's add-ons, one folder per question and choice. */
 export const templateExtras = (language: string) => path.join(TEMPLATE, language, "extras");
 /** The docs site's pages, which `create-baseplate doc` prints (scripts/copyDocs.ts writes them). */

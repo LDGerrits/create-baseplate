@@ -14,6 +14,8 @@ export interface Origin {
 	version: string | undefined;
 	language: string;
 	addOns: Partial<AddOnChoices>;
+	/** Set when create-baseplate was added to a project that existed already (`create-baseplate adopt`). */
+	adopted: "agents" | "tools" | undefined;
 }
 
 const LANGUAGE_BEFORE_THE_LANGUAGE_QUESTION = "typescript";
@@ -27,12 +29,18 @@ const packageOf = (dir: string) => {
 export function readOrigin(dir: string): Origin | undefined {
 	const pkg = packageOf(dir);
 	if (typeof pkg?.baseplate !== "object" || pkg.baseplate === null) return undefined;
-	const origin = pkg.baseplate as { version?: string; language?: string; addOns?: Partial<AddOnChoices> };
+	const origin = pkg.baseplate as {
+		version?: string;
+		language?: string;
+		addOns?: Partial<AddOnChoices>;
+		adopted?: unknown;
+	};
 	return {
 		name: typeof pkg.name === "string" ? pkg.name : undefined,
 		version: origin.version,
 		language: origin.language ?? LANGUAGE_BEFORE_THE_LANGUAGE_QUESTION,
 		addOns: renamed(origin.addOns ?? {}),
+		adopted: origin.adopted === "agents" || origin.adopted === "tools" ? origin.adopted : undefined,
 	};
 }
 

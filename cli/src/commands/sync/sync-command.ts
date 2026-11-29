@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { isLanguage } from "../../domain/add-ons/language.ts";
 import { addOnsByLanguage, managedOf, NONE, settleChoices } from "../../domain/add-ons/questions.ts";
+import { adoptionProblem, kitAgentFiles } from "../../domain/adopt/adopt.ts";
+import { detectProject } from "../../domain/adopt/detect.ts";
 import {
 	type AgentFiles,
 	applyPlan,
@@ -45,6 +47,21 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		return 1;
 	}
 	const { name, language } = origin;
+	if (origin.adopted !== undefined) {
+		if (origin.adopted === "tools") {
+			console.log("✓ Baseplate added only its tools here, so there are no agent files to sync.");
+			return 0;
+		}
+		const project = detectProject(dir);
+		const problem =
+			project === undefined ? "it no longer holds a Rojo project" : adoptionProblem({ ...project, mise: false });
+		if (project === undefined || problem !== undefined) {
+			console.log(`✗ create-baseplate can't sync this project's agent files: ${problem}`);
+			return 1;
+		}
+		const theirs = kitAgentFiles(project, { name, adoption: "agents", version });
+		return applySync(dir, version, origin.version, theirs, check);
+	}
 	if (!isLanguage(language)) {
 		console.log(`✗ This create-baseplate has no ${language} template: update create-baseplate first.`);
 		return 1;
@@ -62,12 +79,22 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		);
 		return 1;
 	}
-	const chosen = settled.choices;
-	const base = readBase(dir) ?? { version: origin.version ?? "", files: {} };
+	const theirs = templateAgentFiles({ name, language, choices: settled.choices, version }, keepToolingTests);
+	return applySync(dir, version, origin.version, theirs, check);
+}
+
+/** Merges `theirs`, this version's agent files, into the game's three ways; with `check`, only says whether it would change them. */
+function applySync(
+	dir: string,
+	version: string,
+	pinned: string | undefined,
+	theirs: AgentFiles,
+	check: boolean,
+): number {
+	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
 	const ours = readAgentFiles(dir);
-	const theirs = templateAgentFiles({ name, language, choices: chosen, version }, keepToolingTests);
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
-	const changed = planChanges(plan, base.files) || base.version !== version || origin.version !== version;
+	const changed = planChanges(plan, base.files) || base.version !== version || pinned !== version;
 	const clashes = plan.conflicts.map((file) => file + CLASH_SUFFIX);
 
 	if (check) {
@@ -78,7 +105,7 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 
 	applyPlan(dir, plan, theirs.executable);
 	writeBase(dir, { version, files: plan.base });
-	if (origin.version !== version) pinVersion(dir, version);
+	if (pinned !== version) pinVersion(dir, version);
 	const written = Object.keys(plan.write).filter((file) => !file.endsWith(CLASH_SUFFIX));
 	for (const file of written) console.log(`updated ${file}`);
 	for (const file of plan.remove.filter((file) => !file.endsWith(CLASH_SUFFIX))) console.log(`removed ${file}`);

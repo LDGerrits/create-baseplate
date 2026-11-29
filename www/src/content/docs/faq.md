@@ -23,6 +23,14 @@ To take a later improvement, create a game with the same add-ons from the old an
 
 To create a game, yes: `npm create baseplate@latest my-game -- --yes`. Inside the game, no. It's built on pnpm: the lockfile is `pnpm-lock.yaml`, `pnpm-workspace.yaml` holds the two-week rule, the overrides and the hoisted layout roblox-ts needs, and the tasks run pnpm. npm or yarn would ignore all of that and install versions the lockfile doesn't name. mise installs the pinned pnpm, so there's nothing to set up, and the agents' guard blocks npm, yarn and npx, saying to use pnpm.
 
+## Can I use Rokit, Aftman or Foreman?
+
+Baseplate's tools come from mise, in both languages: it also brings Node and pnpm, which the hooks and the check run on, runs the tasks (`mise run check`), and locks each tool's download with checksums for six platforms in `mise.lock`. Rokit installs only the tools, without a lock. A project that already uses one keeps its file: [`create-baseplate adopt`](/cli/#adding-baseplate-to-an-existing-project) copies its pins into `mise.toml`, and the check fails when the two drift apart. Rokit's shims answer for any tool they know of and fail outside a project that lists it; mise's tools come first in mise's tasks and in a shell where mise is active, and `mise x -- <tool>` runs mise's anywhere.
+
+## Can I add Baseplate to a game I already have?
+
+Yes, to a Luau game that Rojo builds: `pnpm dlx create-baseplate adopt` in its folder adds the tools, the check and the agent setup and leaves the code as it is. See [the CLI](/cli/#adding-baseplate-to-an-existing-project).
+
 ## Does it need Roblox Studio?
 
 Not for the loop: `mise run check`, the tests (in ree) and the UI pictures (with rur) run without it, on Linux, macOS, Windows and in cloud agents. Studio is needed to edit the map and play the game (`mise run dev`), to run the specs in a real engine locally (`mise run test:engine`; CI uses Open Cloud instead), and for text in the UI pictures, which rur draws with Studio's fonts. See [the world and Studio](/world-and-studio/).

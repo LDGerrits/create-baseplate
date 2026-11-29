@@ -1,0 +1,36 @@
+{
+	"permissions": {
+		"allow": ["Bash(mise run *)", "Bash(mise tasks *)"],
+		"deny": [
+			"Read(./.env)",
+			"Read(./.env.local)",
+			"Read(./.env.development)",
+			"Read(./.env.production)",
+			"Read(./.env.*.local)"
+		]
+	},
+	"hooks": {
+		"PreToolUse": [
+			{
+				"matcher": "Bash|Read|Edit|MultiEdit|Write|mcp__.*__(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "sh \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/run guard.ts claude"
+					}
+				]
+			}
+		],
+		"Stop": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "sh \"$CLAUDE_PROJECT_DIR\"/.agents/hooks/run check.ts claude",
+						"timeout": 180
+					}
+				]
+			}
+		]
+	}
+}

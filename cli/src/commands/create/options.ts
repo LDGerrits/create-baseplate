@@ -16,6 +16,8 @@ import {
 	NONE,
 	settleChoices,
 } from "../../domain/add-ons/questions.ts";
+import { ADOPTION_CHOICES, type AdoptRequest, adoptionProblem } from "../../domain/adopt/adopt.ts";
+import { detectProject } from "../../domain/adopt/detect.ts";
 import { nameProblem } from "../../domain/game/app-name.ts";
 import { folderProblem } from "../../domain/game/scaffold.ts";
 import { parseNameAndPath, withSluggedName } from "./parse-name-and-path.ts";
@@ -86,7 +88,7 @@ function answerProblem(input: string, name: string | undefined): string | undefi
  * Reads the options from flags, and asks for what's missing when a person runs it in a terminal.
  * With --yes, --json or no terminal (an agent, CI), it asks nothing and takes the defaults.
  */
-export async function runCli(version: string): Promise<CliResults | undefined> {
+export async function runCli(version: string): Promise<CliResults | AdoptRequest | undefined> {
 	const program = new Command("create-baseplate")
 		.description("Create a Roblox game, in roblox-ts or Luau, set up for coding agents")
 		.argument("[dir]", `the folder to create, which also names the game (default: ${DEFAULT_APP_NAME})`)
@@ -162,6 +164,20 @@ export async function runCli(version: string): Promise<CliResults | undefined> {
 			givenAddOns,
 		);
 		if (problem !== undefined) refuse(problem);
+	}
+	const existing = given === undefined ? undefined : detectProject(parseNameAndPath(given).dir);
+	if (ask && given !== undefined && existing !== undefined && adoptionProblem(existing) === undefined) {
+		const { dir } = parseNameAndPath(given);
+		p.intro(pc.inverse(" create-baseplate "));
+		const answer = await p.select({
+			message: `${dir} already holds a Roblox project. What should Baseplate do?`,
+			options: ADOPTION_CHOICES.map((choice) => ({ ...choice })),
+		});
+		if (p.isCancel(answer) || answer === "new") {
+			p.cancel("Run create-baseplate again with a new folder for the game.");
+			process.exit(p.isCancel(answer) ? 1 : 0);
+		}
+		return { dir, adoption: answer as "agents" | "tools", install: flags.install, json: false };
 	}
 	if (ask && given !== undefined) {
 		const problem = answerProblem(given, flags.name) ?? flagsConflict(flags.language, givenAddOns);

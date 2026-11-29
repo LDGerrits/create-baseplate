@@ -56,6 +56,24 @@ If the first commit fails (its hook runs the game's check), the game stays in it
 
 On any other failure it prints `{ "ok": false, "error": "..." }` and exits with 1, or with 2 when npm kept the flags for itself (put them after `--`).
 
+## Adding Baseplate to an existing project
+
+```sh
+pnpm dlx create-baseplate adopt [dir]               # the tools, the check and the agent setup
+pnpm dlx create-baseplate adopt [dir] --tools-only  # the tools and the check alone
+```
+
+`adopt` adds Baseplate to a Luau project that Rojo already builds, and leaves its code and layout as they are. Given a folder that holds a Roblox project (a `*.project.json`, a Rokit, Aftman or Foreman file, `wally.toml`, roblox-ts in `package.json` or a saved place), `create-baseplate` asks whether to add the agent setup, the tools only, or create a new game in another folder; without a terminal it stops and names `adopt`.
+
+It writes:
+
+- `mise.toml`, locked in `mise.lock`: Node for the hooks, the pins of `rokit.toml`, `aftman.toml` or `foreman.toml` at the same versions, and Rojo, StyLua, Selene and Wally at the template's versions where the project uses one its manager didn't pin. A pin mise can't take (a GitLab source, a version range) is named in a warning, to pin by hand. The manager's file stays, for whoever uses it, and the check fails when the two pin a tool at different versions.
+- The check, `mise run check`: the place's build from the project file, StyLua and Selene over the folders and Luau files the project file maps, when the project configures them (a warning says when there's nothing mapped to lint), and the pin comparison. Its steps are a list in `mise.toml`, for the project's own tests and type check.
+- With the agent setup: `AGENTS.md`, written from what the project's files say, for the team to grow; the stop hook that runs the check, and the guard, which stops publishing (`rojo upload`, a `publish` task), Studio's Open Cloud tools, editing scripts in Studio and reading `.env`; and `mise run install`, which registers Roblox Studio's MCP server with each agent tool found.
+- `/build/` in `.gitignore`, and `baseplate` in `package.json` (made when there is none, and given the folder's name when it has no `name`, which names the project): the version and `"adopted": "agents"` or `"tools"`.
+
+A file the project has already, such as its own `AGENTS.md` or `.claude/settings.json`, stays, with Baseplate's version beside it as `<file>.baseplate-new` to merge by hand. `sync` keeps the agent setup current as it does a created game's. A project given the tools alone takes the agent setup with a second `adopt`, its `mise.toml` gaining the setup beside it. It doesn't yet take a roblox-ts project, a place without a project file, or a project with a `mise.toml` of its own; it says so and writes nothing, and a new game in another folder is the way for those. `--json` prints `{ "ok": true, "added": [...], "clashes": [...], "imported": "rokit.toml", "nextSteps": [...] }`.
+
 ## Updating a game's agent files
 
 ```sh
