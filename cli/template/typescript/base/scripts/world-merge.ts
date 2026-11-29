@@ -25,10 +25,16 @@ export const gitEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
 	...extra,
 });
 
+/** Tools that are executables everywhere, run without a shell; the rest (rogen, forge) are npm's .cmd shims on Windows. */
+const EXECUTABLES = new Set(["git", "rbx-merge", "rojo", "lune"]);
+
 export const realRun: Run = (command, args, options) => {
-	const result = spawnSync(command, args, {
+	// Windows runs a .cmd shim only through a shell, which splits unquoted arguments at spaces (a
+	// path under a user name like "John Smith"), so each argument is quoted there.
+	const shell = process.platform === "win32" && !EXECUTABLES.has(command);
+	const result = spawnSync(command, shell ? args.map((arg) => `"${arg.replaceAll('"', '""')}"`) : args, {
 		encoding: "utf8",
-		shell: process.platform === "win32",
+		shell,
 		maxBuffer: 256 * 1024 * 1024,
 		...options,
 		env: options?.env ?? (command === "git" ? gitEnv() : process.env),
@@ -177,8 +183,12 @@ export interface MergeInput {
 	/** The world's path from the repository's root, and the root. */
 	rel: string;
 	top: string;
-	/** Files whose conflict was resolved by hand: left as they are. */
-	settled?: string[];
+	/**
+	 * A folder that keeps Studio's version of each file at its last conflict. Once the conflict is
+	 * resolved, a later merge of that file starts from it, so only what Studio changed since is
+	 * merged, and the resolution stands.
+	 */
+	settled?: string;
 	run?: Run;
 }
 
@@ -207,7 +217,11 @@ export function mergeWorlds(input: MergeInput): Outcome {
 	const studio = listFiles(input.studio);
 	const current = listFiles(input.current);
 	const outcome = emptyOutcome();
-	const settled = new Set(input.settled ?? []);
+	const atConflict = (file: string): Buffer | undefined => {
+		if (input.settled === undefined) return undefined;
+		const kept = path.join(input.settled, ...file.split("/"));
+		return fs.existsSync(kept) ? fs.readFileSync(kept) : undefined;
+	};
 	const names = [...new Set([...base.keys(), ...studio.keys(), ...current.keys()])].sort();
 	const equal = (a: Buffer | undefined, b: Buffer | undefined, file: string) => {
 		if (a === undefined || b === undefined) return a === b;
@@ -233,10 +247,10 @@ export function mergeWorlds(input: MergeInput): Outcome {
 	};
 
 	for (const file of names) {
-		const b = base.get(file);
 		const s = studio.get(file);
+		const b = atConflict(file) ?? base.get(file);
 		const c = current.get(file);
-		if (settled.has(file) || equal(b, s, file) || equal(c, s, file)) continue;
+		if (equal(b, s, file) || equal(c, s, file)) continue;
 		if (equal(b, c, file)) {
 			if (s === undefined) {
 				remove(file);
@@ -251,14 +265,17 @@ export function mergeWorlds(input: MergeInput): Outcome {
 			outcome.kept.push(`${file}: Studio deleted it, but the pull changed it, so it stays`);
 			continue;
 		}
-		if (c === undefined) {
-			outcome.kept.push(`${file}: Studio changed it, but the pull deleted it, so it stays deleted`);
-			continue;
-		}
 		const repoFile = `${input.rel === "" ? "" : `${input.rel}/`}${file}`;
 		const stash = `.rbxmerge/${repoFile}`;
 		const stashDir = path.join(input.top, ".rbxmerge", ...repoFile.split("/"));
-		const conflict = (steps: string) => outcome.conflicts.push({ file, steps, stash: stashDir });
+		const conflict = (steps: string) => {
+			outcome.conflicts.push({ file, steps, stash: stashDir });
+			if (input.settled !== undefined) {
+				const kept = path.join(input.settled, ...file.split("/"));
+				fs.mkdirSync(path.dirname(kept), { recursive: true });
+				fs.writeFileSync(kept, s);
+			}
+		};
 		const keepSides = (extra: Record<string, Buffer | undefined>) => {
 			fs.rmSync(stashDir, { recursive: true, force: true });
 			fs.mkdirSync(stashDir, { recursive: true });
@@ -266,6 +283,13 @@ export function mergeWorlds(input: MergeInput): Outcome {
 				if (content !== undefined) fs.writeFileSync(path.join(stashDir, name), content);
 			}
 		};
+		if (c === undefined) {
+			keepSides({});
+			conflict(
+				`the pull deleted it and Studio changed it: to keep Studio's version, copy ${stash}/theirs to ${repoFile}; then delete ${stash}`,
+			);
+			continue;
+		}
 
 		if (isRoblox(file) && b !== undefined) {
 			const work = fs.mkdtempSync(path.join(os.tmpdir(), "world-merge-"));
@@ -382,8 +406,8 @@ export interface SyncInput {
 	place: string;
 	/** The command that runs Rojo's syncback. */
 	rojo: string;
-	/** Files whose conflict was resolved: the first world's by their path in it, the others' with their folder from `from`. */
-	settled?: string[];
+	/** A folder that keeps Studio's side of each conflict (see MergeInput), a subfolder per world. */
+	settled?: string;
 	run?: Run;
 }
 
@@ -436,7 +460,7 @@ export function syncStale(input: SyncInput): Outcome {
 				world: path.resolve(world),
 				rel: found.rel,
 				top: found.top,
-				settled: (input.settled ?? []).filter((file) => file.startsWith(label)).map((file) => file.slice(label.length)),
+				settled: input.settled === undefined ? undefined : path.join(input.settled, String(index)),
 				run,
 			});
 			outcome.taken.push(...part.taken.map((file) => label + file));

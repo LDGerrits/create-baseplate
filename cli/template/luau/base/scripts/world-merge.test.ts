@@ -73,7 +73,7 @@ function mergeFrom(
 		studio: Record<string, string | null>;
 		current: Record<string, string | null>;
 	},
-	settled: string[] = [],
+	settled?: string,
 ) {
 	const baseCopy = folder();
 	for (const [name, content] of Object.entries(files.base)) put(baseCopy, { [name]: content });
@@ -122,7 +122,7 @@ test("a file only the pull changed stays, and so does one both made the same", (
 	assert.equal(describe(outcome), "  Studio's place held no changes that world/ lacked.");
 });
 
-test("a file Studio deleted and the pull changed stays, and one the pull deleted and Studio changed stays deleted", () => {
+test("a file Studio deleted and the pull changed stays; one the pull deleted and Studio changed is a conflict that keeps Studio's version", () => {
 	const { outcome, world } = mergeFrom({
 		base: { "a.txt": "one\n", "b.txt": "one\n" },
 		studio: { "a.txt": null, "b.txt": "studio\n" },
@@ -130,10 +130,12 @@ test("a file Studio deleted and the pull changed stays, and one the pull deleted
 	});
 	assert.equal(read(world, "a.txt"), "pulled\n");
 	assert.equal(read(world, "b.txt"), undefined);
-	assert.equal(outcome.kept.length, 2);
+	assert.equal(outcome.kept.length, 1);
 	assert.match(outcome.kept[0] ?? "", /a\.txt: Studio deleted it, but the pull changed it/);
-	assert.match(outcome.kept[1] ?? "", /b\.txt: Studio changed it, but the pull deleted it/);
-	assert.deepEqual(outcome.conflicts, []);
+	const [conflict] = outcome.conflicts;
+	assert.equal(conflict?.file, "b.txt");
+	assert.match(conflict?.steps ?? "", /the pull deleted it and Studio changed it/);
+	assert.equal(fs.readFileSync(path.join(conflict?.stash ?? "", "theirs"), "utf8"), "studio\n");
 });
 
 test("text both changed merges apart edits and conflicts on the same line, leaving the file as the pull had it", () => {
@@ -235,13 +237,32 @@ test("Roblox files go through rbx-merge: a clean merge is written, a conflict st
 	assert.ok(!isOpen(conflict as NonNullable<typeof conflict>), "once the report is filled in, it is no longer open");
 });
 
-test("a file whose conflict was settled by hand is left alone", () => {
+test("a conflict keeps Studio's side; once resolved, the file is left alone until Studio changes it again, and then only that change merges", () => {
+	const sides = folder();
+	const clash = mergeFrom(
+		{ base: { "Fort.rbxm": "base" }, studio: { "Fort.rbxm": "CONFLICT" }, current: { "Fort.rbxm": "pulled" } },
+		sides,
+	);
+	assert.equal(clash.outcome.conflicts.length, 1);
+	assert.equal(read(sides, "Fort.rbxm"), "CONFLICT");
+
 	const settled = mergeFrom(
-		{ base: { "Fort.rbxm": "base" }, studio: { "Fort.rbxm": "studio" }, current: { "Fort.rbxm": "resolved" } },
-		["Fort.rbxm"],
+		{ base: { "Fort.rbxm": "base" }, studio: { "Fort.rbxm": "CONFLICT" }, current: { "Fort.rbxm": "resolved" } },
+		sides,
 	);
 	assert.equal(read(settled.world, "Fort.rbxm"), "resolved");
 	assert.deepEqual(settled.outcome, { taken: [], merged: [], removed: [], kept: [], conflicts: [] } satisfies Outcome);
+
+	const later = mergeFrom(
+		{ base: { "Fort.rbxm": "base" }, studio: { "Fort.rbxm": "studio again" }, current: { "Fort.rbxm": "resolved" } },
+		sides,
+	);
+	assert.equal(
+		read(later.world, "Fort.rbxm"),
+		"resolved+studio again",
+		"merged from Studio's side at the conflict, not the build's base",
+	);
+	assert.deepEqual(later.outcome.merged, ["Fort.rbxm"]);
 });
 
 test("a snapshot restores every file, untracked ones too, and leaves the repository's own index alone", () => {

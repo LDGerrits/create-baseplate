@@ -307,3 +307,56 @@ test("the place is named after the checkout, and the place in a multi-place game
 		fs.rmSync(top, { recursive: true, force: true });
 	}
 });
+
+test("a merged world a stopped sync left behind is put back before a rebuild, without deleting files added since", () => {
+	const dir = makeGame();
+	try {
+		build(dir);
+		fs.mkdirSync(path.join(dir, ".forge", "world-merged", "0"), { recursive: true });
+		fs.writeFileSync(path.join(dir, ".forge", "world-merged", "0", "a.rbxm"), "merged");
+		fs.writeFileSync(path.join(dir, ".forge", "world-merged", "0", "pulled.rbxm"), "pulled");
+		fs.writeFileSync(path.join(dir, "world", "a.rbxm"), "studio");
+		fs.writeFileSync(path.join(dir, "world", "added.rbxm"), "added since");
+
+		const opened = session(dir, "open");
+		assert.equal(opened.status, 0, opened.output);
+		assert.match(opened.output, /putting the merged world back/);
+		assert.equal(fs.readFileSync(path.join(dir, "world", "a.rbxm"), "utf8"), "merged");
+		assert.equal(fs.readFileSync(path.join(dir, "world", "pulled.rbxm"), "utf8"), "pulled");
+		assert.equal(fs.readFileSync(path.join(dir, "world", "added.rbxm"), "utf8"), "added since");
+		assert.equal(fs.existsSync(path.join(dir, ".forge", "world-merged")), false);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("in a multi-place game, a place's sync waits for another place's to finish, and takes over a lock left behind", () => {
+	const top = fs.mkdtempSync(path.join(os.tmpdir(), "world-session-"));
+	try {
+		const dir = path.join(top, "projects", "lobby");
+		const shared = path.join(top, "projects", "common", "world");
+		fs.mkdirSync(path.join(dir, "world"), { recursive: true });
+		fs.mkdirSync(path.join(dir, "build"));
+		fs.mkdirSync(shared, { recursive: true });
+		fs.writeFileSync(path.join(dir, "world", "a.rbxm"), "a");
+		fs.writeFileSync(path.join(shared, "default.project.json"), "{}");
+		fs.writeFileSync(path.join(dir, "game.project.json"), JSON.stringify(GAME));
+		fs.writeFileSync(path.join(dir, "make.luau"), MAKE_PLACE);
+		build(dir);
+		const lockFile = path.join(top, ".forge", "world-sync.lock");
+		fs.mkdirSync(path.dirname(lockFile), { recursive: true });
+		const arena = path.join(top, "projects", "arena");
+		fs.writeFileSync(lockFile, JSON.stringify({ owner: arena, at: Date.now() }));
+		const waited = session(dir, "before-syncback");
+		assert.equal(waited.status, 1);
+		assert.match(waited.output, /Another place \(arena\) is syncing the shared world/);
+
+		fs.writeFileSync(lockFile, JSON.stringify({ owner: arena, at: Date.now() - 10 * 60_000 }));
+		assert.equal(session(dir, "before-syncback").status, 0, "a lock left by a sync that died is taken over");
+		assert.equal(JSON.parse(fs.readFileSync(lockFile, "utf8")).owner, dir);
+		assert.equal(session(dir, "synced").status, 0);
+		assert.equal(fs.existsSync(lockFile), false, "the sync lets go of the lock when it's done");
+	} finally {
+		fs.rmSync(top, { recursive: true, force: true });
+	}
+});

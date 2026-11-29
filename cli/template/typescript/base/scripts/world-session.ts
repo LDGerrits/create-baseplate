@@ -24,6 +24,10 @@ const PLACE = worldPlace();
 const STAMP = ".forge/world-stamp.json";
 const MAP = ".forge/world-map.json";
 const MERGED = ".forge/world-merged";
+/** Studio's side of each conflict, which a merge after the conflict is resolved starts from. */
+const SETTLED = ".forge/world-settled";
+/** How long a multi-place game's shared-world lock holds before another place may take it. */
+const LOCK_MS = 120_000;
 
 interface Stamp {
 	/** The hash of world/ the place was built from, or synced into. */
@@ -36,8 +40,6 @@ interface Stamp {
 	pending?: { at: number; world: string; base?: string };
 	/** Files a merge left in conflict, until they are resolved. */
 	conflicts?: Conflict[];
-	/** Files whose conflict was resolved: later merges leave them alone, until a rebuild. */
-	settled?: string[];
 	/** A syncback is running: the place file's modification time when it began. */
 	syncing?: number;
 	/** This syncback merged a moved world/: the session keeps its base, so the next sync merges again. */
@@ -111,6 +113,8 @@ const STALE = `world/ changed since Studio's place was built (a pull, a branch s
 Studio's unsynced edits are in ${PLACE}. To keep them, put world/ back as it was, run \`mise run sync\`, then bring the changes in again.
 To drop them instead, delete ${PLACE}; the next \`mise run dev\` or \`forge restart\` builds a place from world/.`;
 
+/** The scan runs lune directly, never through a shell, so a path with a space reaches it whole. */
+
 /**
  * Why a syncback must not run now, or undefined when it may. When world/ changed and the stamp
  * has a base to merge from, it is `"merge"`.
@@ -147,7 +151,6 @@ function unmapped(): string[] {
 	fs.writeFileSync(MAP, JSON.stringify(ownersOf(game.tree)));
 	const scan = spawnSync("lune", ["run", path.join(import.meta.dirname, "world-scan"), PLACE, MAP], {
 		encoding: "utf8",
-		shell: process.platform === "win32",
 		maxBuffer: 256 * 1024 * 1024,
 	});
 	if (scan.status !== 0) {
@@ -189,17 +192,16 @@ interface ForgeConfig {
  * place's base, so a later sync merges again from the same base, and what an earlier one merged is
  * no conflict. Returns what it did, and whether a conflict waits for a person.
  */
-export function mergeStale(stamp: Stamp): { report: string; conflicted: boolean } {
+export function mergeStale(stamp: Stamp, place = modified()): { report: string; conflicted: boolean } {
 	if (stamp.base === undefined) throw new Error(STALE);
 	const waiting = (stamp.conflicts ?? []).filter(isOpen);
 	if (waiting.length > 0) {
 		const steps = waiting.map(({ file, steps }) => `  ${file}: ${steps}`).join("\n");
 		return {
-			report: `Conflicts from the last merge are still open:\n${steps}\nResolve them, then run \`forge restart\`; a sync before that would merge them again.`,
+			report: `Conflicts from the last merge are still open, so nothing was synced:\n${steps}\nResolve them, then sync again: it merges only what Studio changed since the conflict.`,
 			conflicted: true,
 		};
 	}
-	const settled = [...new Set([...(stamp.settled ?? []), ...(stamp.conflicts ?? []).map(({ file }) => file)])];
 	const config = forgeConfig();
 	const outcome = syncStale({
 		worlds: worldDirs(),
@@ -208,7 +210,7 @@ export function mergeStale(stamp: Stamp): { report: string; conflicted: boolean 
 		project: config.project,
 		place: PLACE,
 		rojo: config.rojo,
-		settled,
+		settled: SETTLED,
 	});
 	if (outcome.taken.length + outcome.merged.length + outcome.removed.length > 0) {
 		for (const command of config.after) {
@@ -218,23 +220,23 @@ export function mergeStale(stamp: Stamp): { report: string; conflicted: boolean 
 			}
 		}
 	}
-	write({ ...stamp, place: modified(), conflicts: outcome.conflicts, settled });
+	write({ ...stamp, place, conflicts: outcome.conflicts });
 	const conflicted = outcome.conflicts.length > 0;
 	return {
 		report: `${describe(outcome)}\n${
 			conflicted
-				? "Resolve the conflicts above, then run `forge restart`; Studio's place shows the merged world after it."
+				? "The rest of Studio's edits are in world/ (review them with `git diff world/`). Resolve the conflicts above, then sync again, and run `forge restart` so Studio's place shows the merged world."
 				: "Studio's place doesn't show the pulled changes until `forge restart`: run it soon, since each sync until then merges again."
 		}`,
 		conflicted,
 	};
 }
 
-function mergeOrFail(stamp: Stamp): { report: string; conflicted: boolean } {
+function mergeOrFail(stamp: Stamp, place?: number): { report: string; conflicted: boolean } {
 	try {
-		return mergeStale(stamp);
+		return mergeStale(stamp, place);
 	} catch (error) {
-		return fail(`Couldn't merge Studio's edits into world/: ${(error as Error).message}`);
+		return release(`Couldn't merge Studio's edits into world/: ${(error as Error).message}`);
 	}
 }
 
@@ -246,51 +248,104 @@ function setAside(dirs: string[]) {
 	});
 }
 
-/** Puts the worlds `setAside` kept back in place; false when none were kept. */
-export function putBack(dirs: string[] = worldDirs()): boolean {
+/**
+ * Puts the worlds `setAside` kept back in place; false when none were kept. Right after forge's
+ * syncback (`exact`), the kept world replaces what it wrote. A copy left by a syncback that failed
+ * or was stopped is put back over the world without deleting anything, since files may have been
+ * added since.
+ */
+export function putBack(exact: boolean, dirs: string[] = worldDirs()): boolean {
 	if (!fs.existsSync(MERGED)) return false;
+	if (!exact) {
+		console.error(
+			`A sync that merged a pull stopped before it finished: putting the merged world back from ${MERGED}.`,
+		);
+	}
 	dirs.forEach((dir, index) => {
 		const kept = path.join(MERGED, String(index));
 		if (!fs.existsSync(kept)) return;
-		fs.rmSync(dir, { recursive: true, force: true });
+		if (exact) fs.rmSync(dir, { recursive: true, force: true });
 		fs.cpSync(kept, dir, { recursive: true });
 	});
 	fs.rmSync(MERGED, { recursive: true, force: true });
 	return true;
 }
 
+/** A multi-place game's lock on its shared world, in the repository's .forge folder; undefined in a game of one place. */
+function lockFile(dirs: string[] = worldDirs()): string | undefined {
+	const shared = dirs[1];
+	return shared === undefined
+		? undefined
+		: path.join(path.resolve(shared, "..", "..", ".."), ".forge", "world-sync.lock");
+}
+
+/**
+ * Takes the shared world's lock for this place's sync: two places syncing at once would each write
+ * their Studio's copy of the shared world over the other's edits.
+ */
+function lock() {
+	const file = lockFile();
+	if (file === undefined) return;
+	try {
+		const held = JSON.parse(fs.readFileSync(file, "utf8")) as { owner: string; at: number };
+		if (held.owner !== process.cwd() && Date.now() - held.at < LOCK_MS) {
+			fail(
+				`Another place (${path.basename(held.owner)}) is syncing the shared world right now: sync again in a moment. A lock older than ${LOCK_MS / 1000} seconds is taken over.`,
+			);
+		}
+	} catch {}
+	fs.mkdirSync(path.dirname(file), { recursive: true });
+	fs.writeFileSync(file, JSON.stringify({ owner: process.cwd(), at: Date.now() }));
+}
+
+function unlock() {
+	const file = lockFile();
+	if (file === undefined || !fs.existsSync(file)) return;
+	try {
+		if ((JSON.parse(fs.readFileSync(file, "utf8")) as { owner: string }).owner === process.cwd()) fs.rmSync(file);
+	} catch {}
+}
+
+function release(message: string): never {
+	unlock();
+	return fail(message);
+}
+
 /** The place's syncback, before forge's own: exits with why it mustn't run, or merges a moved world/. */
 export function beforeSyncback() {
+	// The save this syncback reads, before anything else runs: a later save is synced next time.
+	const place = modified();
+	lock();
 	// A syncback that failed after a merge left Studio's copy in world/: the merged one comes first.
-	putBack();
+	putBack(false);
 	const stamp = read();
 	const problem = staleness(stamp, hashWorlds());
-	if (problem !== undefined && problem !== "merge") fail(problem);
-	if (!fs.existsSync(PLACE)) fail(`${PLACE} doesn't exist: save the place in Studio first.`);
+	if (problem !== undefined && problem !== "merge") release(problem);
+	if (!fs.existsSync(PLACE)) release(`${PLACE} doesn't exist: save the place in Studio first.`);
 	let lines: string[];
 	try {
 		lines = unmapped();
 	} catch (error) {
-		return fail((error as Error).message);
+		return release((error as Error).message);
 	}
-	if (lines.length > 0) fail(unmappedMessage(lines, worldDirs().length > 1));
+	if (lines.length > 0) release(unmappedMessage(lines, worldDirs().length > 1));
 	if (problem === undefined) {
 		const { merging: _, ...rest } = stamp;
-		write({ ...rest, syncing: modified() });
+		write({ ...rest, syncing: place });
 		return;
 	}
-	const merged = mergeOrFail(stamp);
-	if (merged.conflicted) fail(`Merged what could be merged; a conflict needs you:\n${merged.report}`);
+	const merged = mergeOrFail(stamp, place);
+	if (merged.conflicted) release(`Merged what could be merged; a conflict needs you:\n${merged.report}`);
 	// forge's own syncback runs next and writes Studio's older copy over what the pull changed;
 	// after-syncback puts this merged world back.
 	setAside(worldDirs());
-	write({ ...read(), syncing: modified(), merging: true, report: merged.report });
+	write({ ...read(), syncing: place, merging: true, report: merged.report });
 	console.error(merged.report);
 }
 
 /** First after forge's syncback: the merged world replaces what it wrote. */
 export function afterSyncback() {
-	putBack();
+	putBack(true);
 }
 
 export function synced() {
@@ -299,9 +354,13 @@ export function synced() {
 		// Studio's place still lacks the pulled changes, so the session keeps the base it was built from.
 		const { merging: _, syncing, ...rest } = stamp;
 		write({ ...rest, place: syncing ?? modified() });
+		unlock();
 		return;
 	}
+	// world/ is now what Studio holds, so no conflict's side is needed to merge from.
+	fs.rmSync(SETTLED, { recursive: true, force: true });
 	write({ world: hashWorlds(), base: snapshotWorld(worldDirs()), place: stamp.syncing ?? modified() });
+	unlock();
 }
 
 /** Prints what the last sync merged, once. */
@@ -325,6 +384,7 @@ function reasonOf(output: string): string | undefined {
 
 /** Before forge builds the place: sync back what Studio saved since the last build or sync. */
 export function beforeOpen() {
+	putBack(false);
 	const stamp = read();
 	const now = modified();
 	if (now !== undefined && now !== stamp.place) {
@@ -332,7 +392,7 @@ export function beforeOpen() {
 		const sync = spawnSync("forge", ["syncback"], { encoding: "utf8", shell: process.platform === "win32" });
 		if (sync.status !== 0) {
 			fail(
-				`${reasonOf(sync.stdout ?? "") ?? sync.error?.message ?? sync.stderr?.trim()}\nNot rebuilding ${PLACE}: Studio's saved edits aren't in world/. Fix the above, or delete ${PLACE} to drop them.`,
+				`${reasonOf(sync.stdout ?? "") ?? sync.error?.message ?? sync.stderr?.trim()}\nNot rebuilding ${PLACE}: Studio's saved edits aren't all in world/. Fix the above, or delete ${PLACE} to drop the ones that aren't (what a merge already wrote into world/ stays: see \`git diff world/\`).`,
 			);
 		}
 	}
@@ -344,7 +404,13 @@ export function built() {
 	const { pending, ...stamp } = read();
 	if (pending === undefined) return;
 	const now = modified();
-	write(now !== undefined && now >= pending.at ? { world: pending.world, base: pending.base, place: now } : stamp);
+	if (now === undefined || now < pending.at) {
+		write(stamp);
+		return;
+	}
+	// A new place, from the world as it is: the conflicts' sides were Studio's old place.
+	fs.rmSync(SETTLED, { recursive: true, force: true });
+	write({ world: pending.world, base: pending.base, place: now, report: stamp.report });
 }
 
 if (import.meta.main) {
