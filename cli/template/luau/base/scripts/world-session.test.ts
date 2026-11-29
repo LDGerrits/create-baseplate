@@ -48,9 +48,10 @@ test("hashDirectory changes with a file's content and name, and not between two 
 	}
 });
 
-test("staleness refuses a place nothing built, and one built from another world/", () => {
+test("staleness refuses a place nothing built, merges a changed world/ when there is a base, and refuses it without one", () => {
 	assert.match(staleness({}, "x") ?? "", /wasn't built by a forge session/);
 	assert.match(staleness({ world: "a" }, "b") ?? "", /world\/ changed since Studio's place was built/);
+	assert.equal(staleness({ world: "a", base: "tree" }, "b"), "merge");
 	assert.equal(staleness({ world: "a" }, "a"), undefined);
 });
 
@@ -126,6 +127,30 @@ test("a session builds the place, syncs it, and refuses a syncback once world/ m
 		const refused = session(dir, "before-syncback");
 		assert.equal(refused.status, 1);
 		assert.match(refused.output, /world\/ changed since Studio's place was built/);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("in a repository, a build records the world's tree, and a moved world/ is merged, not refused", () => {
+	const dir = makeGame();
+	try {
+		assert.equal(spawnSync("git", ["init", "-q"], { cwd: dir }).status, 0);
+		build(dir);
+		const stamp = JSON.parse(fs.readFileSync(path.join(dir, ".forge", "world-stamp.json"), "utf8"));
+		assert.match(stamp.base, /^[0-9a-f]{40}$/);
+		assert.equal(
+			spawnSync("git", ["cat-file", "-t", stamp.base], { cwd: dir, encoding: "utf8" }).stdout.trim(),
+			"tree",
+		);
+
+		fs.writeFileSync(path.join(dir, "world", "b.rbxm"), "pulled");
+		// No forge on the path: the merge can't read its config, and says so instead of syncing.
+		const stopped = session(dir, "before-syncback", { PATH: path.join(dir, "no-forge"), BASEPLATE_NO_WORLD_SCAN: "1" });
+		assert.equal(stopped.status, 1);
+		assert.match(stopped.output, /Couldn't merge Studio's edits into world\/: Couldn't read forge's config/);
+		assert.doesNotMatch(stopped.output, /would undo those changes/);
+		assert.equal(fs.readFileSync(path.join(dir, "world", "b.rbxm"), "utf8"), "pulled");
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}

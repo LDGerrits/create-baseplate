@@ -4,26 +4,35 @@
 //   open          before forge builds build/world.rbxl: syncs back what Studio saved and `mise run
 //                 sync` didn't, so the rebuild doesn't throw it away
 //   built         after a build: records which world/ the place was built from
-//   before-syncback  before every syncback: refuses when world/ changed since that build (a pull or
-//                 a branch switch), which syncback would undo, or when the place holds content
-//                 that no project file maps, which syncback would drop
+//   before-syncback  before every syncback: when world/ changed since that build (a pull or a
+//                 branch switch), merges Studio's edits into it instead (scripts/world-merge.ts)
+//                 and stops forge's own syncback, which would undo those changes; refuses when
+//                 the place holds content that no project file maps, which syncback would drop
 //   synced        after a syncback: records the new state
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { type Conflict, describe, isOpen, snapshotWorld, syncStale } from "./world-merge.ts";
 
 const PLACE = "build/world.rbxl";
 const STAMP = ".forge/world-stamp.json";
 const MAP = ".forge/world-map.json";
+const WORLD = "world";
 
 interface Stamp {
 	/** The hash of world/ the place was built from, or synced into. */
 	world?: string;
+	/** A git tree of world/ then, which a stale syncback restores to see what Studio changed. */
+	base?: string;
 	/** The place file's modification time then. */
 	place?: number;
 	/** A build is about to start: when, and the hash of world/ then. */
-	pending?: { at: number; world: string };
+	pending?: { at: number; world: string; base?: string };
+	/** Files a merge left in conflict, until they are resolved. */
+	conflicts?: Conflict[];
+	/** Files whose conflict was resolved: later merges leave them alone, until a rebuild. */
+	settled?: string[];
 	/** A syncback is running: the place file's modification time when it began. */
 	syncing?: number;
 }
@@ -83,16 +92,20 @@ const write = (stamp: Stamp) => {
 };
 const modified = () => (fs.existsSync(PLACE) ? fs.statSync(PLACE).mtimeMs : undefined);
 
-const STALE = `world/ changed since Studio's place was built (a pull, a branch switch or an edit by hand), and syncing the place back would undo those changes.
-Studio's unsynced edits are in ${PLACE}. To keep them, put world/ back as it was (git stash, or switch back), run \`mise run sync\`, then bring the changes in again.
+const STALE = `world/ changed since Studio's place was built (a pull, a branch switch or an edit by hand), and syncing the place back would undo those changes. Without git here, Studio's edits can't be merged into them.
+Studio's unsynced edits are in ${PLACE}. To keep them, put world/ back as it was, run \`mise run sync\`, then bring the changes in again.
 To drop them instead, delete ${PLACE}; the next \`mise run dev\` or \`forge restart\` builds a place from world/.`;
 
-/** Why a syncback must not run now, or undefined when it may. */
-export function staleness(stamp: Stamp, world: string): string | undefined {
+/**
+ * Why a syncback must not run now, or undefined when it may. When world/ changed and the stamp
+ * has a base to merge from, it is `"merge"`.
+ */
+export function staleness(stamp: Stamp, world: string): string | "merge" | undefined {
 	if (stamp.world === undefined) {
 		return `${PLACE} wasn't built by a forge session of this game (there is no ${STAMP}), so syncing it back could undo changes in world/. Delete ${PLACE}; the next \`mise run dev\` builds a place from world/.`;
 	}
-	return stamp.world === world ? undefined : STALE;
+	if (stamp.world === world) return undefined;
+	return stamp.base === undefined ? STALE : "merge";
 }
 
 /** The lines `unmapped` found, as a message that says how to keep what they name. */
@@ -135,10 +148,85 @@ function fail(message: string): never {
 	process.exit(1);
 }
 
+/** What forge is set to do: the Rojo command, the project to sync into, and the hooks that follow a syncback. */
+function forgeConfig(): { rojo: string; project: string; after: string[] } {
+	const run = spawnSync("forge", ["config", "--json"], { encoding: "utf8", shell: process.platform === "win32" });
+	const line = (run.stdout ?? "").split("\n").findLast((text) => text.includes('"config"'));
+	if (run.status !== 0 || line === undefined) {
+		throw new Error(`Couldn't read forge's config: ${run.error?.message ?? run.stderr?.trim()}`);
+	}
+	const { config } = (JSON.parse(line) as { data: { config: ForgeConfig } }).data;
+	return {
+		rojo: config.rojoAlias ?? "rojo",
+		project: path.relative(WORLD, config.syncback.projectPath),
+		after: (config.hooks?.syncback?.post ?? []).filter((command) => !command.includes("world-session")),
+	};
+}
+
+interface ForgeConfig {
+	rojoAlias?: string;
+	syncback: { projectPath: string };
+	hooks?: { syncback?: { post?: string[] } };
+}
+
+/**
+ * Merges Studio's edits into a world/ that changed since the place was built. The stamp keeps the
+ * place's base, so a later sync merges again from the same base, and what an earlier one merged is
+ * no conflict. Returns what it did, and whether a conflict waits for a person.
+ */
+export function mergeStale(stamp: Stamp): { report: string; conflicted: boolean } {
+	if (stamp.base === undefined) throw new Error(STALE);
+	const waiting = (stamp.conflicts ?? []).filter(isOpen);
+	if (waiting.length > 0) {
+		const steps = waiting.map(({ file, steps }) => `  ${file}: ${steps}`).join("\n");
+		return {
+			report: `Conflicts from the last merge are still open:\n${steps}\nResolve them, then run \`forge restart\`; a sync before that would merge them again.`,
+			conflicted: true,
+		};
+	}
+	const settled = [...new Set([...(stamp.settled ?? []), ...(stamp.conflicts ?? []).map(({ file }) => file)])];
+	const config = forgeConfig();
+	const outcome = syncStale({
+		world: WORLD,
+		base: stamp.base,
+		project: config.project,
+		place: PLACE,
+		rojo: config.rojo,
+		settled,
+	});
+	if (outcome.taken.length + outcome.merged.length + outcome.removed.length > 0) {
+		for (const command of config.after) {
+			const done = spawnSync(command, { encoding: "utf8", shell: true });
+			if (done.status !== 0) {
+				throw new Error(`\`${command}\` failed after the merge: ${(done.stderr || done.stdout).trim()}`);
+			}
+		}
+	}
+	write({ ...stamp, place: modified(), conflicts: outcome.conflicts, settled });
+	const conflicted = outcome.conflicts.length > 0;
+	return {
+		report: `${describe(outcome)}\n${
+			conflicted
+				? "Resolve the conflicts above, then run `forge restart`; Studio's place shows the merged world after it."
+				: "Studio's place doesn't show the pulled changes until `forge restart`: run it after this sync, so nothing is lost."
+		}`,
+		conflicted,
+	};
+}
+
+function mergeOrFail(stamp: Stamp): { report: string; conflicted: boolean } {
+	try {
+		return mergeStale(stamp);
+	} catch (error) {
+		return fail(`Couldn't merge Studio's edits into world/: ${(error as Error).message}`);
+	}
+}
+
+/** The place's syncback, before forge's own: exits with why it mustn't run, or with a merge's report. */
 export function beforeSyncback() {
 	const stamp = read();
-	const problem = staleness(stamp, hashDirectory("world"));
-	if (problem !== undefined) fail(problem);
+	const problem = staleness(stamp, hashDirectory(WORLD));
+	if (problem !== undefined && problem !== "merge") fail(problem);
 	if (!fs.existsSync(PLACE)) fail(`${PLACE} doesn't exist: save the place in Studio first.`);
 	let lines: string[];
 	try {
@@ -147,12 +235,21 @@ export function beforeSyncback() {
 		return fail((error as Error).message);
 	}
 	if (lines.length > 0) fail(unmappedMessage(lines));
-	write({ ...stamp, syncing: modified() });
+	if (problem === undefined) {
+		write({ ...stamp, syncing: modified() });
+		return;
+	}
+	const merged = mergeOrFail(stamp);
+	// forge's own syncback would write Studio's older copy over what the pull changed, so this
+	// stops it by failing, even when the merge went through.
+	fail(
+		`${merged.conflicted ? "Merged what could be merged; a conflict needs you" : "Merged Studio's edits into world/ (this exits with an error only to stop forge's own syncback, which would undo the pull)"}:\n${merged.report}`,
+	);
 }
 
 export function synced() {
 	const stamp = read();
-	write({ world: hashDirectory("world"), place: stamp.syncing ?? modified() });
+	write({ world: hashDirectory(WORLD), base: snapshotWorld(WORLD), place: stamp.syncing ?? modified() });
 }
 
 /** The error message in forge's JSON output, which is one object per line. */
@@ -172,6 +269,16 @@ export function beforeOpen() {
 	const now = modified();
 	if (now !== undefined && now !== stamp.place) {
 		console.error(`${PLACE} holds edits Studio saved and nothing synced: syncing them into world/ before the rebuild.`);
+		if (staleness(stamp, hashDirectory(WORLD)) === "merge") {
+			// forge's syncback would stop at the hook, which merges and then fails by design.
+			const merged = mergeOrFail(stamp);
+			console.error(merged.report);
+			if (merged.conflicted) {
+				fail(`Not rebuilding ${PLACE}: resolve the conflicts above first, or delete ${PLACE} to drop Studio's edits.`);
+			}
+			write({ ...read(), pending: { at: Date.now(), world: hashDirectory(WORLD), base: snapshotWorld(WORLD) } });
+			return;
+		}
 		const sync = spawnSync("forge", ["syncback"], { encoding: "utf8", shell: process.platform === "win32" });
 		if (sync.status !== 0) {
 			fail(
@@ -179,7 +286,7 @@ export function beforeOpen() {
 			);
 		}
 	}
-	write({ ...read(), pending: { at: Date.now(), world: hashDirectory("world") } });
+	write({ ...read(), pending: { at: Date.now(), world: hashDirectory(WORLD), base: snapshotWorld(WORLD) } });
 }
 
 /** After a build: if it rebuilt the place, record what it was built from. */
@@ -187,7 +294,7 @@ export function built() {
 	const { pending, ...stamp } = read();
 	if (pending === undefined) return;
 	const now = modified();
-	write(now !== undefined && now >= pending.at ? { world: pending.world, place: now } : stamp);
+	write(now !== undefined && now >= pending.at ? { world: pending.world, base: pending.base, place: now } : stamp);
 }
 
 if (import.meta.main) {

@@ -34,7 +34,12 @@
 		},
 		"StarterPlayer": {
 			"$className": "StarterPlayer",
-			"$path": "StarterPlayer"
+			"$path": "StarterPlayer",
+			"$properties": {
+				"UseImprovedCharacterEvents": {
+					"Enum": 0
+				}
+			}
 		},
 		"Teams": {
 			"$path": "Teams"

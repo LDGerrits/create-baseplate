@@ -42,6 +42,9 @@ function checkWorld(world: string) {
 	assert.ok(project.syncbackRules.ignoreTrees.includes("StarterPlayer/StarterPlayerScripts"));
 	const workspace = JSON.parse(fs.readFileSync(path.join(world, "workspace.project.json"), "utf8"));
 	assert.equal(workspace.tree.$properties.StreamingEnabled, true);
+	// What Studio adds to a new place, so that a first sync of an untouched game changes nothing.
+	assert.deepEqual(project.tree.StarterPlayer.$properties, { UseImprovedCharacterEvents: { Enum: 0 } });
+	assert.ok(fs.existsSync(path.join(world, "StarterPlayer", "StarterCharacterScripts.rbxm")));
 }
 
 function checkForge(config: string, scripts: string) {
