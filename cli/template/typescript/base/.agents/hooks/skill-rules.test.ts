@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { forgetSkills, globPattern, newSkills, readRules, skillsRead } from "./skill-rules.ts";
+import { forgetSkills, globPattern, newSkills, readRules, skillsRead, skillsReadIn } from "./skill-rules.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
@@ -58,4 +58,23 @@ test("finds the skills a shell command reads", () => {
 		"write-tests",
 	]);
 	assert.deepEqual(skillsRead("mise run check"), []);
+});
+
+test("skillsReadIn finds the skills the transcript shows read by a file tool or a shell, not those the hook's notes name", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "skills-read-"));
+	try {
+		const transcript = path.join(dir, "session.jsonl");
+		const lines = [
+			{ type: "tool_use", name: "Read", input: { file_path: "/game/.agents/skills/edit-world/SKILL.md" } },
+			{ type: "tool_use", name: "Read", input: { file_path: "C:\\game\\.claude\\skills\\build-ui\\SKILL.md" } },
+			{ type: "tool_use", name: "Bash", input: { command: "cat .agents/skills/write-tests/SKILL.md" } },
+			{ type: "tool_result", content: "If you haven't read it in this session, read .agents/skills/release/SKILL.md" },
+		];
+		fs.writeFileSync(transcript, lines.map((line) => JSON.stringify(line)).join("\n"));
+		assert.deepEqual(skillsReadIn(transcript).sort(), ["build-ui", "edit-world", "write-tests"]);
+		assert.deepEqual(skillsReadIn(path.join(dir, "missing.jsonl")), []);
+		assert.deepEqual(skillsReadIn(undefined), []);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
 });

@@ -44,6 +44,24 @@ const recordOf = (root: string, session: string) =>
 export const skillsRead = (command: string): string[] =>
 	[...command.matchAll(/(?:\.agents|\.claude)\/skills\/([\w-]+)\/SKILL\.md/g)].map(([, skill = ""]) => skill);
 
+/**
+ * The skills the session's transcript shows the agent read, with its file tool (`"file_path":
+ * ".../.agents/skills/edit-world/SKILL.md"`) or a shell command. The hook's own notes name skills
+ * too, but in a tool's output, not its input, so they don't count.
+ */
+export function skillsReadIn(transcript: string | undefined): string[] {
+	if (transcript === undefined) return [];
+	let text: string;
+	try {
+		text = fs.readFileSync(transcript, "utf8");
+	} catch {
+		return [];
+	}
+	const pattern =
+		/"(?:file_path|path|absolute_path|command|cmd)"\s*:\s*"[^"]*?(?:\.agents|\.claude)(?:\/|\\\\)skills(?:\/|\\\\)([\w-]+)(?:\/|\\\\)SKILL\.md/g;
+	return [...new Set([...text.matchAll(pattern)].map(([, skill = ""]) => skill))];
+}
+
 /** The skills to name for these files, once a session; a skill the agent just read counts as named. */
 export function newSkills(root: string, files: string[], session: string | undefined, read: string[] = []): string[] {
 	if (session === undefined || session === "") return [];
