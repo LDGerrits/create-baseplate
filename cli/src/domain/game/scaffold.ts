@@ -14,7 +14,7 @@ export function folderProblem(dir: string): string | undefined {
 	if (!fs.statSync(dir).isDirectory()) return `${dir} is a file. Pick a folder.`;
 	const project = detectProject(dir);
 	if (project !== undefined) {
-		const problem = adoptionProblem(project);
+		const problem = adoptionProblem(project, undefined, dir);
 		if (problem !== undefined) return `${dir} already holds a Roblox project. ${problem}`;
 		return `${dir} already holds a Roblox project. To add Baseplate to it, run create-baseplate adopt ${dir} (--tools-only for the tools without the agent setup); for a new game, pick a new folder.`;
 	}

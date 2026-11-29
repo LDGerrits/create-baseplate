@@ -166,7 +166,12 @@ export async function runCli(version: string): Promise<CliResults | AdoptRequest
 		if (problem !== undefined) refuse(problem);
 	}
 	const existing = given === undefined ? undefined : detectProject(parseNameAndPath(given).dir);
-	if (ask && given !== undefined && existing !== undefined && adoptionProblem(existing) === undefined) {
+	if (
+		ask &&
+		given !== undefined &&
+		existing !== undefined &&
+		adoptionProblem(existing, undefined, parseNameAndPath(given).dir) === undefined
+	) {
 		const { dir } = parseNameAndPath(given);
 		p.intro(pc.inverse(" create-baseplate "));
 		const answer = await p.select({

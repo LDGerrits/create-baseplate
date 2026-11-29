@@ -54,7 +54,9 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		}
 		const project = detectProject(dir);
 		const problem =
-			project === undefined ? "it no longer holds a Rojo project" : adoptionProblem({ ...project, mise: false });
+			project === undefined || project.projectFile === undefined
+				? "it has no Rojo project file: run create-baseplate adopt to finish adding Baseplate"
+				: adoptionProblem({ ...project, mise: false });
 		if (project === undefined || problem !== undefined) {
 			console.log(`✗ create-baseplate can't sync this project's agent files: ${problem}`);
 			return 1;

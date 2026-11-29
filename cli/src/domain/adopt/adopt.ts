@@ -11,6 +11,8 @@ export type Adoption = "agents" | "tools";
 /** A request to add Baseplate to the project in `dir`, from `create-baseplate adopt` or create's question. */
 export interface AdoptRequest {
 	dir: string;
+	/** The saved place to start from, in a folder with several and no project file. */
+	place?: string | undefined;
 	adoption: Adoption;
 	install: boolean;
 	json: boolean;
@@ -34,14 +36,76 @@ export interface AdoptSpec {
 	version: string;
 }
 
+/**
+ * The place a project without a Rojo project file starts from: the one named, or the only one.
+ * Undefined for a project with a project file.
+ */
+export function placeToAdopt(project: ExistingProject, named?: string): string | undefined {
+	if (project.projectFile !== undefined) return undefined;
+	if (named !== undefined) return project.places.includes(path.basename(named)) ? path.basename(named) : undefined;
+	return project.places.length === 1 ? project.places[0] : undefined;
+}
+
+/** The project as adoption leaves it: a place's adoption writes default.project.json, mapping src/. */
+export function asAdopted(project: ExistingProject, named?: string): ExistingProject {
+	const place = placeToAdopt(project, named);
+	return place === undefined
+		? project
+		: { ...project, projectFile: "default.project.json", sources: ["src"], fromPlace: place };
+}
+
+/** The version the template pins a GitHub tool at, such as Lune's. */
+export function templatePin(repo: string): string | undefined {
+	const mise = fs.readFileSync(path.join(templateBase("luau"), "mise.toml"), "utf8");
+	for (const [key, value] of toolLines(mise)) {
+		if (repoOf(key) === repo.toLowerCase()) return /"([^"]+)"/.exec(value)?.[1];
+	}
+	return undefined;
+}
+
+// Rojo's syncback, which makes a project from a place, came in Rojo 7.5.
+const SYNCBACK_SINCE = [7, 5];
+
+/** The Rojo the project's tool manager pins, when it pins one older than syncback. */
+function rojoBeforeSyncback(project: ExistingProject): string | undefined {
+	const pin = project.manager?.pins.find((one) => one.repo.toLowerCase() === "rojo-rbx/rojo");
+	if (pin === undefined) return undefined;
+	const [major = 0, minor = 0] = pin.version.split(".").map(Number);
+	const [needMajor = 0, needMinor = 0] = SYNCBACK_SINCE;
+	return major < needMajor || (major === needMajor && minor < needMinor) ? pin.version : undefined;
+}
+
 /** Why Baseplate can't be added to the project yet, if it can't. */
-export function adoptionProblem(project: ExistingProject): string | undefined {
+export function adoptionProblem(project: ExistingProject, named?: string, dir?: string): string | undefined {
 	if (project.packageProblem !== undefined) return project.packageProblem;
+	if (named !== undefined && project.projectFile !== undefined) {
+		return `It has a Rojo project file already (${project.projectFile}), so there's no place to start from: leave out --place.`;
+	}
+	if (project.projectFile === undefined && project.places.length > 0) {
+		if (project.language === "typescript") {
+			return "It's a roblox-ts project without a Rojo project file. Add one (create-roblox-ts writes one: default.project.json), then add Baseplate.";
+		}
+		const inFolder =
+			named === undefined || dir === undefined || path.dirname(path.resolve(dir, named)) === path.resolve(dir);
+		if (named !== undefined && (!inFolder || !project.places.includes(path.basename(named)))) {
+			return `It has no place ${named} in its folder; its places: ${project.places.join(", ")}.`;
+		}
+		if (placeToAdopt(project, named) === undefined) {
+			return `It has several places (${project.places.join(", ")}) and no Rojo project file: name the one to start from, as in create-baseplate adopt <folder> --place ${project.places[0]}.`;
+		}
+		const old = rojoBeforeSyncback(project);
+		if (old !== undefined) {
+			return `${project.manager?.file} pins Rojo ${old}, and making a project from a place needs Rojo's syncback, which came in Rojo 7.5. Update the pin, then add Baseplate.`;
+		}
+		if (dir !== undefined && fs.existsSync(path.join(dir, "src"))) {
+			return "It has a src folder already, where Baseplate would write the place's scripts. Move it aside, then add Baseplate.";
+		}
+	}
 	if (project.language === "typescript" && !project.compiler) {
 		return "It uses roblox-ts packages but package.json doesn't list roblox-ts, so the check would compile with whatever rbxtsc is installed. Add it as a dev dependency (`npm install -D roblox-ts`, or your package manager's), then add Baseplate.";
 	}
-	if (project.projectFile === undefined) {
-		return "It has no Rojo project file (*.project.json), and create-baseplate adds itself only to Rojo projects so far. Create a new game in another folder and move the place's contents into it.";
+	if (project.projectFile === undefined && project.places.length === 0) {
+		return "It has no Rojo project file (*.project.json) and no saved place (*.rbxl) to make one from. Add either, then add Baseplate.";
 	}
 	// A mise.toml create-baseplate wrote, adding the tools before, is the one it may take the place of.
 	if (project.mise && project.adopted === undefined) {
@@ -288,7 +352,7 @@ The tools come from mise (\`mise.toml\`, locked in \`mise.lock\`): ${tools.map((
 
 ## Studio
 
-The code is in files and Rojo syncs it into Studio: write and change code on disk, never in Studio, where the next sync overwrites it. To see it run, ask the user to open the place in Studio and start ${typescript ? "`rbxtsc -w` (compiles each change) and " : ""}\`rojo serve ${project.projectFile}\` (or run ${typescript ? "them" : "it"} yourself in the background) and connect Rojo's plugin. Then drive Studio through Roblox Studio's MCP server, which \`mise run install\` registers with your agent tool: read its output, play, take screenshots, inspect instances. A hook stops edits to scripts in Studio, Open Cloud calls, and Luau run in Studio that reaches the live game's data.
+${project.fromPlace === undefined ? "" : `Studio keeps the world in \`${project.fromPlace}\`: Rojo manages only the services \`${project.projectFile}\` maps, and the rest of the place stays as Studio saved it. A script outside those services stays in the place, where the hook stops you editing it: to change one, ask the user, or move it into a mapped service's folder under \`src/\` with their go-ahead. `}The code is in files and Rojo syncs it into Studio: write and change code on disk, never in Studio, where the next sync overwrites it. To see it run, ask the user to open the place in Studio and start ${typescript ? "`rbxtsc -w` (compiles each change) and " : ""}\`rojo serve ${project.projectFile}\` (or run ${typescript ? "them" : "it"} yourself in the background) and connect Rojo's plugin. Then drive Studio through Roblox Studio's MCP server, which \`mise run install\` registers with your agent tool: read its output, play, take screenshots, inspect instances. A hook stops edits to scripts in Studio, Open Cloud calls, and Luau run in Studio that reaches the live game's data.
 
 ## Releases
 
@@ -388,6 +452,13 @@ function writeAdoption(dir: string, project: ExistingProject, spec: AdoptSpec) {
 	// `create-baseplate sync` names the project from here, as adopt did.
 	pkg.name ??= spec.name;
 	const kept = typeof pkg.baseplate === "object" && pkg.baseplate !== null ? pkg.baseplate : {};
-	pkg.baseplate = { ...kept, version: spec.version, language: project.language, adopted: spec.adoption };
+	pkg.baseplate = {
+		...kept,
+		version: spec.version,
+		language: project.language,
+		adopted: spec.adoption,
+		// The place the project was made from, which Studio keeps the world in.
+		...(project.fromPlace === undefined ? {} : { place: project.fromPlace }),
+	};
 	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
 }

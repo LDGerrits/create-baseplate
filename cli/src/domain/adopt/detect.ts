@@ -14,6 +14,8 @@ export interface ExistingProject {
 	selene: boolean;
 	/** The folders and files of the project's own Luau code that the project file maps, at the top. */
 	sources: string[];
+	/** The place an adoption made the project from (package.json's baseplate.place), which keeps its world. */
+	fromPlace: string | undefined;
 	/** package.json's name, when it has one. */
 	name: string | undefined;
 	/** How much of Baseplate a create-baseplate added to it before, if one did. */
@@ -132,7 +134,7 @@ export function detectProject(dir: string): ExistingProject | undefined {
 				packageManager?: unknown;
 				dependencies?: Record<string, string>;
 				devDependencies?: Record<string, string>;
-				baseplate?: { adopted?: unknown };
+				baseplate?: { adopted?: unknown; place?: unknown };
 		  }
 		| undefined;
 	let packageProblem: string | undefined;
@@ -177,6 +179,7 @@ export function detectProject(dir: string): ExistingProject | undefined {
 		sources: typescript ? tsSources : mappedSources(project, dir),
 		name: typeof pkg?.name === "string" && pkg.name !== "" ? pkg.name : undefined,
 		adopted: adopted === "agents" || adopted === "tools" ? adopted : undefined,
+		fromPlace: typeof pkg?.baseplate?.place === "string" ? pkg.baseplate.place : undefined,
 		packageProblem,
 		mise: files.includes("mise.toml") || files.includes(".mise.toml"),
 		places,
