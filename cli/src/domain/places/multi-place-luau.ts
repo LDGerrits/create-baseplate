@@ -155,7 +155,7 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 	fs.writeFileSync(at("AGENTS.md"), agents);
 
 	const readme = multiPlaceReadme(read("README.md"), extra("README-layout.md"), managed);
-	fs.writeFileSync(at("README.md"), replaceIn(readme, "builds the place", "builds every place"));
+	fs.writeFileSync(at("README.md"), readme);
 
 	addSkillNotes(dir, skillNote(managed));
 }

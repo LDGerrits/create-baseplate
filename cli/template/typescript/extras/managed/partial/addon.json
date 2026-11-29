@@ -99,18 +99,8 @@
 		},
 		{
 			"file": "README.md",
-			"from": "- **The world is files, apart from the code.** Studio edits the map and [rbx-forge](https://github.com/christopher-buss/rbx-forge) syncs it back into `world/` as `.rbxm` files that [rbx-merge](https://github.com/kennethloeffler/rbx-merge) diffs and merges as text, while Rojo serves only code. The map is typed: `Workspace.SpawnLocation` compiles only if it exists.",
-			"to": "- **Studio owns the world.** The map and lighting stay in your place in Studio, and Rojo serves it only the code (`mise run dev`). The repo holds no `world/` and nothing here publishes: you publish from Studio. Instances in the workspace aren't typed, so code reaches them with `WaitForChild` and checks what it finds."
-		},
-		{
-			"file": "README.md",
 			"from": "the commit hook, git diff and merge of the world (rbx-merge), Claude Code",
 			"to": "the commit hook, Claude Code"
-		},
-		{
-			"file": "README.md",
-			"from": "covers tests, the world and Studio.",
-			"to": "covers tests and Studio."
 		},
 		{
 			"file": "README.md",
@@ -121,11 +111,6 @@
 			"file": "README.md",
 			"from": "mise run dev       # compile on save, open Studio on the world, serve the code\nmise run sync      # write Studio's world edits into world/\n",
 			"to": "mise run dev       # compile on save, serve the code to Studio\n"
-		},
-		{
-			"file": "README.md",
-			"from": "The first version goes out from Studio, which also creates the experience: `mise run build`, open `build/game.rbxl` in Studio, and use **File > Publish to Roblox**. After that, publish from git: `mise run doc publishing` covers the keys, and `mise run publish` publishes from your machine.\n\n`.github/workflows/publish.yml` publishes the game through Open Cloud from git, never from a place edited by hand: main to a dev place each time CI passes on it, a version tag (`v1.2.0`) to the live game once someone approves it, after an optional stable place for testers. Each target is a GitHub environment (`dev`, `stable`, `prod`) holding the secret `ROBLOX_PUBLISH_API_KEY`, a key with `universe-places:write` on that target's experience (`prod`'s also needs `universe-datastores.control:snapshot`, because the workflow snapshots the DataStores before it publishes), and its places are the variables `ROBLOX_<TARGET>_UNIVERSE_ID` and `ROBLOX_<TARGET>_PLACE_ID`; a target without them is skipped. Give `prod` required reviewers, or every tag goes live. `mise run publish` publishes the same way from your machine, with the keys in `.env`, but takes no snapshot.\n\nWhat ships is a release build (`mise run publish:build`, `build/release.rbxl`): the place of `mise run build` without `DevPackages` (Jest and the other test frameworks), the specs, stories and storybooks, and Rojo's link attributes, none of which players need and all of which a client would download. `mise run check` builds it too and fails if any of them is still in. Open Cloud's place publishing doesn't update unions, so the check fails on one: export it from Studio (right-click > Export Selection) and import it as a `MeshPart` with the 3D Importer. It doesn't update `SurfaceAppearance`, wrap layers or editable images and meshes either, but the check only warns about those: after a CI publish that changed one, check it in the published place, and if it didn't update, publish that version from Studio (`mise run build`, open `build/game.rbxl`, **File > Publish to Roblox**). The dev job publishes only the commit that is still main's head, and says so in its log when it skips an older one.\n\n### Rolling back\n\nEvery published version comes from a commit, so to put an earlier version live, publish that commit again. Tag it with a new version tag (`git tag v1.2.1 <earlier commit> && git push origin v1.2.1`; a tag is only ever new, so you can't reuse `v1.2.0`), and the workflow publishes it to stable and prod once someone approves it; the commit must have passed CI on main. For dev, which follows main, revert the change on main and let the revert publish: dev skips a commit that is no longer main's head, so re-running an old run doesn't put it live. In an emergency, `mise run publish` from a checkout of the earlier commit publishes it from your machine, with the keys in `.env`.\n\nPublishing restores nothing but the place. The DataStore snapshot prod's publish takes (`.baseplate/tooling/scripts/snapshot.ts`) copies nothing and restores nothing by itself: after it, Roblox keeps the value each key's next write replaces as a version, for at least 30 days. To undo data a release corrupted, read the affected keys' older versions through Open Cloud's data store API (or the Data Stores Manager in Creator Hub) and write the good values back; see Roblox's [data store versioning](https://create.roblox.com/docs/cloud/guides/data-store-api-handling) docs.\n",
-			"to": "Nothing here publishes the game: Rojo syncs the code into your place in Studio, and you publish from Studio. Install Rojo's plugin in Studio once with `mise x -- rojo plugin install`; then, after `mise run dev`, open your place and press Connect in the plugin.\n"
 		},
 		{
 			"file": "README.md",
@@ -181,16 +166,6 @@
 			"file": "AGENTS.md",
 			"from": "- `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.\n",
 			"to": "- `edit-world`: the map, lighting or placed models in the user's place in Studio: looking at them and changing them through Studio's MCP.\n"
-		},
-		{
-			"file": "README.md",
-			"from": "## Changing the world\n\nThe map, lighting and the assets the code uses live in `world/` and change in Studio. `world/` maps `Workspace`, `Lighting`, `ReplicatedStorage.Assets`, `ServerStorage`, `StarterGui`, `StarterPack`, `StarterPlayer` (its settings and `StarterCharacter`), `SoundService`, `Teams`, `TextChatService` (its settings) and `MaterialService`: put what clients need in `ReplicatedStorage.Assets`, what only the server needs in `ServerStorage`, and UI you design in Studio in `StarterGui`. The rest of `ReplicatedStorage`, `ServerScriptService` and `StarterPlayerScripts` are the code's.\n\n1. `mise run dev` opens Studio on the world, with the code synced in. Before it rebuilds the place, it syncs back what you saved in Studio and didn't sync, so a session isn't lost; when `world/` changed since the place was built (a pull, a branch switch), it merges Studio's edits into it first, as below.\n2. Build in Studio, by hand or through your agent (Studio's MCP). Keep each area or asset in one `Model` or `Folder`, named for what it is: each becomes one `.rbxm` in `world/`, and names may repeat inside it. Two loose instances directly in `Workspace`, or directly in a folder such as `ReplicatedStorage.Assets`, with the same name stop the sync until one is renamed or grouped.\n3. Save in Studio, then `mise run sync`: it writes what changed into `world/`, and deletes what you removed. It stops, and lists them, when the place holds instances neither the code nor `world/` maps, which the sync would drop: move them under a mapped folder, or map their service in `world/default.project.json`.\n4. `git diff` shows each changed `.rbxm` as its instances and properties (rbx-merge, set up by `mise run install`). Commit the world with the code it goes with.\n\nPulling or switching branch while Studio is open is fine: `mise run sync` merges what Studio changed into the new `world/` as git would, rbx-merge for the `.rbxm` files, and lists what merged and any conflict with the steps to resolve it. Studio's place doesn't show the pulled changes until it restarts: after the sync, press Ctrl+C in the `mise run dev` terminal and run it again (`mise run studio:restart` does it for a session an agent started). Without git here, the sync refuses instead. Branches that changed different instances merge by themselves; when both changed the same property, rbx-merge writes `.rbxmerge/<file>/conflicts.txt` to pick a side in, then `rbx-merge resolve --stash-dir .rbxmerge/<file> --out <file>`. GitHub's merge button can't run rbx-merge, so it calls any `.rbxm` both sides changed a conflict: merge the base into your branch locally (`git merge origin/main`), where rbx-merge combines them, and push. Each git worktree gets its own Studio, so you and your agents can build in parallel. Terrain is one file that can't be merged: one person changes it at a time.\n\nOn a pull request, CI writes what changed in each `.rbxm` (rbx-merge's text, base against branch) to the job's summary, because GitHub shows a binary file as \"not shown\": open the check's **Summary** to review the world. A pull request that leaves the world alone, and a game created with `--managed partial`, which keeps no world files, get no such section.\n\n",
-			"to": ""
-		},
-		{
-			"file": "README.md",
-			"from": "To try a branch on Roblox's servers before it reaches main, with friends or on a phone, publish it to a test place of your own: create an experience for it (or a place in the group's), put its IDs and a key for it in `.env` (`.env.example` lists them), and run `mise run publish`. Never point `.env` at the dev or live place: CI publishes those.\n\n",
-			"to": ""
 		},
 		{
 			"file": "mise.toml",
