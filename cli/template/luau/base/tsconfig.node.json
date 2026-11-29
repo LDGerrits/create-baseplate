@@ -1,6 +1,8 @@
 {
 	// The project's Node tooling: scripts, agent hooks and config files. Node runs these .ts files
 	// directly by stripping the types, so only erasable syntax is allowed; `mise run check` type-checks them.
+	// tsconfig.json references it, so editors find it; a referenced project has to emit, so it writes
+	// only declarations, out of the way.
 	"compilerOptions": {
 		"target": "ESNext",
 		"module": "NodeNext",
@@ -13,7 +15,10 @@
 		"verbatimModuleSyntax": true,
 		"allowImportingTsExtensions": true,
 		"skipLibCheck": true,
-		"noEmit": true
+		"composite": true,
+		"emitDeclarationOnly": true,
+		"outDir": "node_modules/.cache/tsconfig.node",
+		"tsBuildInfoFile": "node_modules/.cache/tsconfig.node/tsconfig.tsbuildinfo"
 	},
 	"include": [".baseplate/tooling/scripts/**/*.ts", ".baseplate/tooling/hooks/*.ts", "*.config.ts"]
 }

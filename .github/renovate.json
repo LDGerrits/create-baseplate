@@ -41,6 +41,12 @@
 	],
 	"packageRules": [
 		{
+			"description": "The templates keep TypeScript 5, the version VS Code runs unless told otherwise. TypeScript 6 deprecates moduleResolution node10 and downlevelIteration, which roblox-ts's types need to type a Map in for...of without a standard library, and the setting that allows them in 6 (ignoreDeprecations 6.0) is an error in 5, so a game's tsconfig.json can't suit both.",
+			"matchFileNames": ["cli/template/**"],
+			"matchPackageNames": ["typescript"],
+			"allowedVersions": "<6"
+		},
+		{
 			"description": "The templates' npm packages wait two weeks: a created game installs with pnpm's minimumReleaseAge of two weeks, which would refuse a newer one",
 			"matchFileNames": ["cli/template/**"],
 			"matchDatasources": ["npm"],

@@ -68,6 +68,8 @@ const run = spawn.sync(
 	"luau-lsp",
 	[
 		"analyze",
+		// The solver .vscode/settings.json pins: jest-lua 3.10's types reject every test under the new one.
+		"--flag:LuauSolverV2=false",
 		"--platform=roblox",
 		`--settings=${path.join(ROOT, ".vscode", "settings.json")}`,
 		"--sourcemap=sourcemap.json",

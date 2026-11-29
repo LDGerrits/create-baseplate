@@ -16,6 +16,16 @@ local function always(): boolean
 	return true
 end
 
+-- Vide's `create` types only the classes it lists, and UIPadding isn't one: make it directly.
+local function padding(): UIPadding
+	local instance = Instance.new("UIPadding")
+	instance.PaddingTop = UDim.new(0, 8)
+	instance.PaddingBottom = UDim.new(0, 8)
+	instance.PaddingLeft = UDim.new(0, 12)
+	instance.PaddingRight = UDim.new(0, 12)
+	return instance
+end
+
 -- The game's button: one look for every screen.
 local function Button(props: Props)
 	local enabled: () -> boolean = props.enabled or always
@@ -36,12 +46,7 @@ local function Button(props: Props)
 			end
 		end,
 		create("UICorner")({ CornerRadius = UDim.new(0, 8) }),
-		create("UIPadding")({
-			PaddingTop = UDim.new(0, 8),
-			PaddingBottom = UDim.new(0, 8),
-			PaddingLeft = UDim.new(0, 12),
-			PaddingRight = UDim.new(0, 12),
-		}),
+		padding(),
 	})
 end
 

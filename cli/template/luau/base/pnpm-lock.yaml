@@ -171,7 +171,7 @@ importers:
         version: 2.6.6
       '@isentinel/jest-roblox':
         specifier: 0.4.12
-        version: 0.4.12(jiti@2.7.0)(typescript@6.0.3)
+        version: 0.4.12(jiti@2.7.0)(typescript@5.9.3)
       '@ldgerrits/rogen':
         specifier: 2.0.0-rc.2
         version: 2.0.0-rc.2
@@ -191,8 +191,8 @@ importers:
         specifier: 2.4.1
         version: 2.4.1
       typescript:
-        specifier: 6.0.3
-        version: 6.0.3
+        specifier: 5.9.3
+        version: 5.9.3
 
 packages:
 
@@ -757,8 +757,8 @@ packages:
     resolution: {integrity: sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ==}
     engines: {node: '>=8.0'}
 
-  typescript@6.0.3:
-    resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -858,7 +858,7 @@ snapshots:
       fast-wrap-ansi: 0.2.2
       sisteransi: 1.0.5
 
-  '@isentinel/jest-roblox@0.4.12(jiti@2.7.0)(typescript@6.0.3)':
+  '@isentinel/jest-roblox@0.4.12(jiti@2.7.0)(typescript@5.9.3)':
     dependencies:
       '@bedrock-rbx/ocale': 0.3.4
       '@jridgewell/trace-mapping': 0.3.31
@@ -877,7 +877,7 @@ snapshots:
       tinyrainbow: 3.1.1
       ws: 8.21.3
     optionalDependencies:
-      typescript: 6.0.3
+      typescript: 5.9.3
     transitivePeerDependencies:
       - bufferutil
       - chokidar
@@ -1252,7 +1252,7 @@ snapshots:
     dependencies:
       is-number: 7.0.0
 
-  typescript@6.0.3: {}
+  typescript@5.9.3: {}
 
   undici-types@7.24.6: {}
 
