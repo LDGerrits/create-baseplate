@@ -10,7 +10,7 @@ description: Create a game, install its tools, and run its check.
 - git.
 - Roblox Studio, to play the game and edit the world. Checks and tests don't need it.
 
-Games work on Windows, macOS and Linux, and in WSL. ree, ror and rbx-merge, which run the tests, render 3D and diff and merge the world as text, ship builds only for linux-x64, macos-arm64 and windows-x64: on an Intel Mac, Windows on ARM or Linux on ARM `mise install` fails with `No lockfile URL found for <tool> on platform <platform> (--locked mode)`, because `mise.lock` is locked and has no download for them, and the tests can't run there. On Windows, install mise with `winget install jdx.mise`, and git with [Git for Windows](https://git-scm.com/download/win), whose shell runs the commit hook; the game's tasks run in any terminal.
+Games run on Linux on x64 (and in WSL), macOS on Apple silicon, and Windows on x64. Those are the platforms ree, ror and rbx-merge, which run the tests, render 3D and diff and merge the world as text, ship builds for, so `create-baseplate` refuses to make a game anywhere else (an Intel Mac, Linux or Windows on ARM); `create-baseplate adopt` works everywhere. On Windows, install mise with `winget install jdx.mise`, and git with [Git for Windows](https://git-scm.com/download/win), whose shell runs the commit hook; the game's tasks run in any terminal.
 
 ## Create a game
 

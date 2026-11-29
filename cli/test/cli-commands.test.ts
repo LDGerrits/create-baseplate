@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { platformProblem } from "../src/base/platform.ts";
 import { oneTypoFrom } from "../src/base/typo.ts";
 import { detectAgentTools, parseAgentTools } from "../src/domain/agent-files/agent-tools.ts";
 import { CLI, create, tempDir } from "./helpers.ts";
@@ -82,4 +83,17 @@ test("detectAgentTools finds the tools on the PATH, and Claude Code running this
 	assert.deepEqual(detectAgentTools({ PATH: "", CLAUDECODE: "1" }, "linux"), ["claude"]);
 	assert.deepEqual(parseAgentTools("all"), ["claude", "codex", "cursor", "copilot", "gemini"]);
 	assert.deepEqual(parseAgentTools("Gemini, claude"), ["claude", "gemini"]);
+});
+
+test("a game is made only on the platforms ree, ror and rbx-merge ship builds for", () => {
+	assert.equal(platformProblem("linux", "x64"), undefined);
+	assert.equal(platformProblem("darwin", "arm64"), undefined);
+	assert.equal(platformProblem("win32", "x64"), undefined);
+	for (const [platform, arch] of [
+		["darwin", "x64"],
+		["linux", "arm64"],
+		["win32", "arm64"],
+	]) {
+		assert.match(platformProblem(platform, arch) ?? "", new RegExp(`no build for ${platform}-${arch}`));
+	}
 });

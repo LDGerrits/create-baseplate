@@ -2,6 +2,7 @@ import * as p from "@clack/prompts";
 import { Command, CommanderError, Option } from "commander";
 import pc from "picocolors";
 import { printJsonError } from "../../base/logger.ts";
+import { platformProblem } from "../../base/platform.ts";
 import { DEFAULT_LANGUAGE, type Language, languages } from "../../domain/add-ons/language.ts";
 import {
 	type AddOn,
@@ -208,6 +209,9 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc 
 		}
 		return { dir, adoption: answer as "agents" | "tools", install: flags.install, json: false };
 	}
+	// Adopting an existing project needs none of the tools that limit the platforms; a new game does.
+	const unsupported = platformProblem();
+	if (unsupported !== undefined) refuse(unsupported);
 	if (ask && given !== undefined) {
 		const problem = answerProblem(given, flags.name) ?? flagsConflict(flags.language, givenAddOns);
 		if (problem !== undefined) refuse(problem);
