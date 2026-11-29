@@ -52,25 +52,46 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: dev
-    # A newer commit replaces one still waiting to publish.
+    # A newer commit replaces one still waiting to publish; the first step skips one that is no longer main's head.
     concurrency:
       group: publish-dev
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # CI runs of different commits finish in any order, and a run can be started again, so the
+      # commit being published may be older than main's head: publishing it would put the game back.
+      - id: head
+        run: |
+          head=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [ "$head" = "$SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not publishing $SHA to dev: main has moved on to $head, which publishes itself."
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+      - if: steps.head.outputs.current == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
-      - id: mise
+      - if: steps.head.outputs.current == 'true'
+        id: mise
         run: bash .agents/hooks/cloud-setup.sh --pin >> "$GITHUB_OUTPUT"
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - if: steps.head.outputs.current == 'true'
+        uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
           version: ${{ steps.mise.outputs.version }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - run: mise run install
-      - run: mise run publish:build
-      - run: mise run --skip-deps publish
+      - if: steps.head.outputs.current == 'true'
+        run: mise run install
+      - if: steps.head.outputs.current == 'true'
+        run: mise run publish:build
+      - if: steps.head.outputs.current == 'true'
+        run: mise run --skip-deps publish
         env:
           ROBLOX_PUBLISH_API_KEY: ${{ secrets.ROBLOX_PUBLISH_API_KEY }}
           ROBLOX_PUBLISH_UNIVERSE_ID: ${{ vars.ROBLOX_DEV_UNIVERSE_ID }}

@@ -67,7 +67,7 @@ const steps: Step[] = [
 	{
 		name: "place",
 		command:
-			'node scripts/each-place.ts --parallel "mkdir build" "rojo build game.project.json --output build/game.rbxl" "lune run {root}/scripts/check-place build/game.rbxl"',
+			'node scripts/each-place.ts --parallel "mkdir build" "rojo build game.project.json --output build/game.rbxl" "lune run {root}/scripts/check-place build/game.rbxl" "lune run {root}/scripts/check-world build/game.rbxl" "lune run {root}/scripts/release-place build/game.rbxl build/release.rbxl" "lune run {root}/scripts/check-release build/release.rbxl"',
 		needs: FORMATTED,
 	},
 	{ name: "test", command: 'node scripts/each-place.ts --parallel "node {root}/scripts/test.ts"', needs: FORMATTED },

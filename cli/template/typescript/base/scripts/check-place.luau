@@ -2,7 +2,7 @@
 -- Opens a built place and checks that every roblox-ts import in it resolves to
 -- an instance, the way RuntimeLib resolves it in game. A missing package mount or
 -- a file routed to the wrong side compiles fine but errors in Studio; this finds
--- it without opening Studio. It also warns of instances Open Cloud's place publishing doesn't
+-- it without opening Studio. It also fails on unions and warns of other instances Open Cloud's place publishing doesn't
 -- update.
 --
 -- Usage: lune run scripts/check-place <place.rbxl>
@@ -187,14 +187,25 @@ for _, script in game:GetDescendants() do
 	end
 end
 
--- Open Cloud's place publishing doesn't update these classes, so after changing one, publish from
--- Studio. Unions are PartOperations; WrapLayer, WrapTarget and WrapDeformer are BaseWraps.
-local UNPUBLISHABLE = { "PartOperation", "BaseWrap", "SurfaceAppearance", "EditableImage", "EditableMesh" }
+-- Open Cloud's place publishing doesn't update PartOperation (unions), WrapLayer, WrapTarget and
+-- WrapDeformer (BaseWraps), SurfaceAppearance, EditableImage and EditableMesh
+-- (create.roblox.com/docs/cloud/guides/usage-place-publishing), and releases publish only from CI.
+-- A union fails the check: export it and import it as a MeshPart, which Open Cloud publishes. The
+-- others warn, since modern PBR art and layered clothing use them and it's unverified that CI
+-- publishing breaks them.
+local WARNED = { "BaseWrap", "SurfaceAppearance", "EditableImage", "EditableMesh" }
 for _, descendant in game:GetDescendants() do
-	for _, class in UNPUBLISHABLE do
+	if descendant:IsA("PartOperation") then
+		table.insert(
+			problems,
+			`{descendant:GetFullName()} is a {descendant.ClassName}, which Open Cloud's place publishing doesn't update, and releases publish from CI. Export it (Studio: right-click > Export Selection) and import it as a MeshPart with the 3D Importer, which Open Cloud publishes.`
+		)
+		continue
+	end
+	for _, class in WARNED do
 		if descendant:IsA(class) then
 			print(
-				`! {descendant:GetFullName()} is a {descendant.ClassName}: Open Cloud's place publishing doesn't update these, so after changing it, publish from Studio (create.roblox.com/docs/cloud/guides/usage-place-publishing).`
+				`! {descendant:GetFullName()} is a {descendant.ClassName}, which Open Cloud's place publishing is documented not to update (create.roblox.com/docs/cloud/guides/usage-place-publishing). After a CI publish that changed it, check it in the published place; if it didn't update, publish that version from Studio (mise run build, open build/game.rbxl, File > Publish to Roblox).`
 			)
 			break
 		end
@@ -205,7 +216,7 @@ if #problems > 0 then
 	for _, problem in problems do
 		print(problem)
 	end
-	print(`\n{#problems} of {checked} imports don't resolve in {placePath}`)
+	print(`\n{#problems} problems in {placePath} ({checked} imports checked)`)
 end
 if #problems > 0 then
 	process.exit(1)

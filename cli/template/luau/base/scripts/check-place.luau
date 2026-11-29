@@ -3,7 +3,7 @@
 -- reaches for a server-only service. luau-lsp resolves every require through sourcemap.json, but
 -- `require(ServerScriptService.X)` type-checks in a client module too, and only fails in game,
 -- where ServerScriptService and ServerStorage are empty on clients. Packages are left out. It also
--- warns of instances Open Cloud's place publishing doesn't update.
+-- fails on unions and warns of other instances Open Cloud's place publishing doesn't update.
 --
 -- Usage: lune run scripts/check-place <place.rbxl>
 
@@ -48,8 +48,8 @@ for _, serviceName in CLIENT_VISIBLE do
 		if not descendant:IsA("LuaSourceContainer") or inPackages(descendant) then
 			continue
 		end
-		local isServerScript = descendant.ClassName == "Script"
-			and (descendant :: any).RunContext ~= Enum.RunContext.Client
+		-- Lune has no Enum global; a Script's RunContext is an EnumItem, which has a Name.
+		local isServerScript = descendant.ClassName == "Script" and (descendant :: any).RunContext.Name ~= "Client"
 		if isServerScript then
 			continue
 		end
@@ -69,14 +69,25 @@ for _, serviceName in CLIENT_VISIBLE do
 	end
 end
 
--- Open Cloud's place publishing doesn't update these classes, so after changing one, publish from
--- Studio. Unions are PartOperations; WrapLayer, WrapTarget and WrapDeformer are BaseWraps.
-local UNPUBLISHABLE = { "PartOperation", "BaseWrap", "SurfaceAppearance", "EditableImage", "EditableMesh" }
+-- Open Cloud's place publishing doesn't update PartOperation (unions), WrapLayer, WrapTarget and
+-- WrapDeformer (BaseWraps), SurfaceAppearance, EditableImage and EditableMesh
+-- (create.roblox.com/docs/cloud/guides/usage-place-publishing), and releases publish only from CI.
+-- A union fails the check: export it and import it as a MeshPart, which Open Cloud publishes. The
+-- others warn, since modern PBR art and layered clothing use them and it's unverified that CI
+-- publishing breaks them.
+local WARNED = { "BaseWrap", "SurfaceAppearance", "EditableImage", "EditableMesh" }
 for _, descendant in game:GetDescendants() do
-	for _, class in UNPUBLISHABLE do
+	if descendant:IsA("PartOperation") then
+		table.insert(
+			problems,
+			`{descendant:GetFullName()} is a {descendant.ClassName}, which Open Cloud's place publishing doesn't update, and releases publish from CI. Export it (Studio: right-click > Export Selection) and import it as a MeshPart with the 3D Importer, which Open Cloud publishes.`
+		)
+		continue
+	end
+	for _, class in WARNED do
 		if descendant:IsA(class) then
 			print(
-				`! {descendant:GetFullName()} is a {descendant.ClassName}: Open Cloud's place publishing doesn't update these, so after changing it, publish from Studio (create.roblox.com/docs/cloud/guides/usage-place-publishing).`
+				`! {descendant:GetFullName()} is a {descendant.ClassName}, which Open Cloud's place publishing is documented not to update (create.roblox.com/docs/cloud/guides/usage-place-publishing). After a CI publish that changed it, check it in the published place; if it didn't update, publish that version from Studio (mise run build, open build/game.rbxl, File > Publish to Roblox).`
 			)
 			break
 		end

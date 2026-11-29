@@ -11,7 +11,7 @@ This page is about a game Rojo manages in full, the default. A game created with
 mise run build
 ```
 
-compiles the code and builds `build/game.rbxl`: the code and the world, as Studio would open it. In a multi-place game, each place builds its own, in `projects/<place>/build/game.rbxl`.
+compiles the code and builds `build/game.rbxl`: the code and the world, as Studio would open it. `mise run publish:build` makes `build/release.rbxl` from it, the place that ships: without `DevPackages` (Jest and the other test frameworks), without specs, stories and storybooks, and without Rojo's link attributes, none of which players need. `mise run check` builds it too and fails if any is still in. In a multi-place game, each place builds its own, in `projects/<place>/build/game.rbxl`.
 
 ## Publish from Studio
 
@@ -31,7 +31,7 @@ In a multi-place game, `ROBLOX_PUBLISH_PLACE_ID` names each place's ID: `lobby=1
 
 Keep this key apart from the test key the CI uses (`ROBLOX_OPEN_CLOUD_API_KEY`, see [environment variables](/environment/)): a key reaches every place of its experience, and the test key should only reach an experience made for tests.
 
-Agents don't publish: a hook stops them running `mise run publish` or publishing through Studio's MCP server, and they tell you when a change is ready. Open Cloud's place publishing doesn't update unions, `SurfaceAppearance`, wrap layers or editable images and meshes, so the check warns about each: after changing one, publish from Studio.
+Agents don't publish: a hook stops them running `mise run publish` or publishing through Studio's MCP server, and they tell you when a change is ready. Open Cloud's place publishing doesn't update unions, so the check fails on one: export it from Studio (right-click > Export Selection) and import it as a `MeshPart` with the 3D Importer. It doesn't update `SurfaceAppearance`, wrap layers or editable images and meshes either, but the check only warns about those: after a CI publish that changed one, check it in the published place, and if it didn't update, publish that version from Studio (`mise run build`, open `build/game.rbxl`, **File > Publish to Roblox**).
 
 ## Read the errors of a version
 
@@ -47,6 +47,8 @@ Every published version should come from a commit, so you can publish any of the
 | stable (optional) | a version tag, `git tag v1.2.0 && git push origin v1.2.0` | testers playing the release before players do |
 | prod | the same tag, after stable if you use it (a stable publish that fails or is cancelled holds it back), once someone approves it | the game players join |
 
+The dev job publishes only the commit that is still main's head: CI runs of several commits finish in any order, and a run can be started again, so a job for an older commit logs that main has moved on and publishes nothing.
+
 A tag publishes only a commit whose CI passed on main: the workflow waits for that commit's run if it is still going, and stops when there is none or it failed. Tag a commit that has merged to main.
 
 Each publish builds the place in a step of its own (`mise run publish:build`) and uploads it in the next (`mise run --skip-deps publish`), the only step that gets the key: the compiler and the other build tools never run with it.
@@ -61,3 +63,9 @@ Set up each target you use:
 4. For prod, give the environment **required reviewers**, so a tag waits for someone to approve it; without them, every tag goes live. Limit its deployments to tags matching `v*`.
 
 A target without its place variable shows as skipped. Never edit dev, stable or prod in Studio: the next publish replaces the place with what's in git, and the edit is lost. Edit the world in your own place and sync it back to `world/` (see [World and Studio](/world-and-studio/)).
+
+## Roll back
+
+Every published version comes from a commit, so to put an earlier version live, publish that commit again. Tag it with a new version tag (`git tag v1.2.1 <earlier commit> && git push origin v1.2.1`; a tag is only ever new, so you can't reuse `v1.2.0`), and the workflow publishes it to stable and prod once someone approves it; the commit must have passed CI on main. For dev, which follows main, revert the change on main and let the revert publish: dev skips a commit that is no longer main's head, so re-running an old run doesn't put it live. In an emergency, `mise run publish` from a checkout of the earlier commit publishes it from your machine, with the keys in `.env`.
+
+Publishing restores nothing but the place. The DataStore snapshot prod's publish takes (`scripts/snapshot.ts`) copies nothing and restores nothing by itself: after it, Roblox keeps the value each key's next write replaces as a version, for at least 30 days. To undo data a release corrupted, read the affected keys' older versions through Open Cloud's data store API (or the Data Stores Manager in Creator Hub) and write the good values back; see Roblox's [data store versioning](https://create.roblox.com/docs/cloud/guides/data-store-api-handling) docs.

@@ -111,13 +111,14 @@ depends = ["generate"]
 run = 'node scripts/each-place.ts "mkdir build" "rojo build game.project.json --output build/game.rbxl"'
 
 [tasks."publish:build"]
-description = "Build the place that `mise run publish` uploads; the publish workflow runs it in a step of its own, before the step that holds the key"
+description = "Build the place that `mise run publish` uploads, build/release.rbxl: the game without its test frameworks, specs and stories; the publish workflow runs it in a step of its own, before the step that holds the key"
 depends = ["build"]
+run = 'node scripts/each-place.ts "lune run {root}/scripts/release-place build/game.rbxl build/release.rbxl"'
 
 [tasks.publish]
 description = "Build the game and publish it to Roblox through Open Cloud, to the place in ROBLOX_PUBLISH_PLACE_ID (see .env.example); .github/workflows/publish.yml runs it for dev, stable and prod"
 depends = ["publish:build"]
-run = 'node scripts/with-env.ts ROBLOX_PUBLISH_* -- node scripts/each-place.ts "node {root}/scripts/publish.ts build/game.rbxl"'
+run = 'node scripts/with-env.ts ROBLOX_PUBLISH_* -- node scripts/each-place.ts "node {root}/scripts/publish.ts build/release.rbxl"'
 
 [tasks.errors]
 description = "Read-only: the errors first seen in a place version, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors -- 42, or -- --hours 6"
