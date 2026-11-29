@@ -86,6 +86,12 @@ const steps: Step[] = [
 		needs: ["compile"],
 	},
 	{ name: "luau-lsp", command: "node .baseplate/tooling/scripts/luau.ts analyze", needs: ["format"] },
+	{
+		name: "luau-lsp-tooling",
+		command: "node .baseplate/tooling/scripts/luau.ts analyze --tooling",
+		needs: ["format"],
+		tooling: true,
+	},
 	{ name: "selene", command: "node .baseplate/tooling/scripts/luau.ts selene", needs: ["format"] },
 	// No --cache: type-aware rules depend on other files, which the cache doesn't track.
 	{

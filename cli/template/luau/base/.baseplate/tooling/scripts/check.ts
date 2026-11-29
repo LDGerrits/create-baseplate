@@ -78,6 +78,12 @@ const steps: Step[] = [
 			'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/analyze.ts"',
 		needs: FORMATTED,
 	},
+	{
+		name: "analyze-tooling",
+		command: "node .baseplate/tooling/scripts/analyze.ts --tooling",
+		needs: FORMATTED,
+		tooling: true,
+	},
 	// A multi-place game keeps each place's code and tests under projects/.
 	{
 		name: "selene",

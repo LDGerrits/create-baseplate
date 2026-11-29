@@ -32,7 +32,8 @@ return function(filter)
 		verbose = true,
 		passWithNoTests = true,
 		-- Jest's regex library matches only the first branch of a top-level `a|b`; a group takes them all.
-		testPathPattern = if filter.testPathPattern then `(?:{filter.testPathPattern})` else nil,
+		-- Jest types it as a list, as its CLI collects it, but runCLI takes the one pattern.
+		testPathPattern = (if filter.testPathPattern then `(?:{filter.testPathPattern})` else nil) :: any,
 		testNamePattern = filter.testNamePattern,
 	}, roots):await()
 	if not ok then

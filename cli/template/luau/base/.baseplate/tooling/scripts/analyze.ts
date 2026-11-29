@@ -4,7 +4,7 @@
 // (.vscode/settings.json, which holds no comments: luau-lsp can't read them), so the check and the
 // editor agree: types for every instance (`luau-lsp.diagnostics.strictDatamodelTypes`; without it,
 // `game`, `script` and `workspace` are untyped). Reports problems in the game's own
-// code; the packages' are theirs. Runs in a place's folder, as `mise run check` runs it. Given
+// code and tests; the packages' are theirs. Runs in a place's folder, as `mise run check` runs it. Given
 // files, it type-checks only those, as the edit hook asks after a shell command.
 import fs from "node:fs";
 import path from "node:path";
@@ -17,8 +17,12 @@ if (!fs.existsSync(definitions)) {
 	console.error("Roblox's types for luau-lsp are missing: run `mise run generate`.");
 	process.exit(1);
 }
-const placeSources = ["src", path.join(ROOT, "projects", "common", "src")].filter((dir) => fs.existsSync(dir));
-const given = process.argv.slice(2).map((file) => path.resolve(ROOT, file));
+// With --tooling, the tooling's own Luau (its Lune scripts and the test harness), from the root.
+const tooling = process.argv[2] === "--tooling";
+const placeSources = tooling
+	? [path.join(".baseplate", "tooling", "scripts")]
+	: ["src", "tests", path.join(ROOT, "projects", "common", "src")].filter((dir) => fs.existsSync(dir));
+const given = tooling ? [] : process.argv.slice(2).map((file) => path.resolve(ROOT, file));
 const sources =
 	given.length === 0
 		? placeSources
@@ -29,7 +33,9 @@ const sources =
 				)
 				.map((file) => path.relative(process.cwd(), file));
 if (sources.length === 0) process.exit(0);
-const project = JSON.parse(fs.readFileSync("game.project.json", "utf8")) as { globIgnorePaths?: string[] };
+const project = (
+	fs.existsSync("game.project.json") ? JSON.parse(fs.readFileSync("game.project.json", "utf8")) : {}
+) as { globIgnorePaths?: string[] };
 // luau-lsp matches its globs against paths from here, as the project file's are.
 const ignored = (project.globIgnorePaths ?? []).map((glob) => `--ignore=${glob}`);
 

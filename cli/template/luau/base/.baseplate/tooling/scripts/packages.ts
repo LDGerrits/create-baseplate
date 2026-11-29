@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const FOLDERS = ["Packages", "ServerPackages", "DevPackages"];
@@ -10,6 +11,8 @@ const CACHE = ".luau-lsp";
 const MARKER = path.join(CACHE, "packages.json");
 const DEFINITIONS = path.join(CACHE, "globalTypes.d.luau");
 const DEFINITIONS_VERSION = path.join(CACHE, "version");
+// Lune's types, for the tooling's Lune scripts: .baseplate/tooling/scripts/.luaurc aliases @lune here.
+const LUNE_TYPES = path.join(CACHE, "lune");
 
 /** The packages of one manifest: installed, then typed. A typing that stops halfway leaves "typing". */
 interface Packages {
@@ -243,6 +246,27 @@ if (!process.argv.includes("--types")) {
 		fs.mkdirSync(path.dirname(DEFINITIONS), { recursive: true });
 		fs.writeFileSync(DEFINITIONS, await response.text());
 		fs.writeFileSync(DEFINITIONS_VERSION, version);
+	}
+	// `lune setup` writes Lune's types to ~/.lune/.typedefs/<version>/; copy them where the alias points.
+	// It also writes an alias into the .luaurc where it runs, so it runs in an empty folder.
+	const lune = spawnSync("lune", ["--version"], { encoding: "utf8", shell: process.platform === "win32" })
+		.stdout?.trim()
+		.replace(/^.*?(\d+\.\d+\.\d+).*$/s, "$1");
+	if (lune && read(path.join(LUNE_TYPES, "version")) !== lune) {
+		const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lune-setup-"));
+		const setup = spawnSync("lune", ["setup"], {
+			cwd: scratch,
+			encoding: "utf8",
+			shell: process.platform === "win32",
+		});
+		fs.rmSync(scratch, { recursive: true, force: true });
+		if (setup.status !== 0) {
+			console.error(`lune setup: ${setup.error?.message ?? `${setup.stdout}${setup.stderr}`.trim()}`);
+			process.exit(1);
+		}
+		fs.rmSync(LUNE_TYPES, { recursive: true, force: true });
+		fs.cpSync(path.join(os.homedir(), ".lune", ".typedefs", lune), LUNE_TYPES, { recursive: true });
+		fs.writeFileSync(path.join(LUNE_TYPES, "version"), lune);
 	}
 	// Selene's Roblox standard library, written here once so the lint runs offline afterwards, as in a
 	// cloud session without the network. Selene would otherwise fetch it on its first run.

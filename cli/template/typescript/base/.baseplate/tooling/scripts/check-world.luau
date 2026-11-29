@@ -28,7 +28,7 @@ if placePath == nil then
 	print("usage: lune run .baseplate/tooling/scripts/check-world <place.rbxl> [world folder]")
 	process.exit(2)
 end
-local worldPaths = if process.args[2] ~= nil then { process.args[2] } else { "world" }
+local worldPaths: { string } = if process.args[2] ~= nil then { process.args[2] } else { "world" }
 if process.args[2] == nil and fs.isDir("../common/world") and fs.isDir("../../projects") then
 	table.insert(worldPaths, "../common/world")
 end
@@ -179,7 +179,7 @@ local function findDuplicates(parent: Instance)
 		local key = shape(child)
 		if key ~= nil then
 			local first = seen[key]
-			if first ~= nil then
+			if first then
 				table.insert(
 					problems,
 					`{child:GetFullName()} is a copy of {first:GetFullName()} in the same place, as when a build script runs twice: delete one in Studio and sync.`

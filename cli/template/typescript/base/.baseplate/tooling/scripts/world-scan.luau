@@ -71,7 +71,7 @@ local function walk(instance: Instance, node: { [string]: Node })
 		elseif named == "code" then
 			continue
 		elseif type(named) == "table" then
-			walk(child, named)
+			walk(child, named :: { [string]: Node })
 		else
 			report(child)
 		end
@@ -87,7 +87,7 @@ for _, service in game:GetChildren() do
 		-- A project file may set such a service's properties; what it holds is still Roblox's.
 		continue
 	elseif type(node) == "table" then
-		walk(service, node)
+		walk(service, node :: { [string]: Node })
 	elseif node == nil then
 		for _, child in service:GetChildren() do
 			report(child)

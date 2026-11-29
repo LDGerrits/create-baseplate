@@ -1,9 +1,10 @@
+--!nolint DeprecatedApi
 -- ree never fires `Touched`; the engine spec beside the service covers the touch.
 
 local function bootServer()
 	local main = game:GetService("ServerScriptService").app.main
 	local run = assert(loadstring(main.Source, "=" .. main:GetFullName()))
-	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }))
+	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
 

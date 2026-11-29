@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import spawn from "cross-spawn";
 
@@ -48,6 +49,23 @@ async function definitions(version: string) {
 	return file;
 }
 
+// Lune's types, for the tooling's Lune scripts: .baseplate/tooling/scripts/.luaurc aliases @lune here.
+// `lune setup` writes them to ~/.lune/.typedefs/<version>/, and an alias into the .luaurc where it
+// runs, so it runs in an empty folder.
+function luneTypes() {
+	const folder = path.join(".luau-lsp", "lune");
+	const probe = spawn.sync("lune", ["--version"], { encoding: "utf8" });
+	const version = probe.stdout?.trim().replace(/^.*?(\d+\.\d+\.\d+).*$/s, "$1") ?? "";
+	const stamp = path.join(folder, "version");
+	if (version === "" || (fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === version)) return;
+	const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lune-setup-"));
+	spawn.sync("lune", ["setup"], { cwd: scratch, stdio: "ignore" });
+	fs.rmSync(scratch, { recursive: true, force: true });
+	fs.rmSync(folder, { recursive: true, force: true });
+	fs.cpSync(path.join(os.homedir(), ".lune", ".typedefs", version), folder, { recursive: true });
+	fs.writeFileSync(stamp, version);
+}
+
 if (import.meta.main) {
 	const ROOT = process.cwd();
 	const [tool, flag] = process.argv.slice(2);
@@ -59,8 +77,18 @@ if (import.meta.main) {
 		if (tool === "selene") exec("selene", folders);
 		exec("stylua", flag === "--fix" ? folders : ["--check", ...folders]);
 	} else if (tool === "analyze") {
-		const folders = luauFolders(ROOT, ["src"]);
+		// With --tooling, the tooling's Lune scripts. The test harness beside them requires what only a
+		// built place holds, which luau-lsp can't see without a sourcemap.
+		const scripts = path.join(".baseplate", "tooling", "scripts");
+		const folders =
+			flag === "--tooling"
+				? fs
+						.readdirSync(scripts)
+						.filter((file) => file.endsWith(".luau"))
+						.map((file) => path.join(scripts, file))
+				: luauFolders(ROOT, ["src"]);
 		if (folders.length === 0) process.exit(0);
+		if (flag === "--tooling") luneTypes();
 		const probe = spawn.sync("luau-lsp", ["--version"], { encoding: "utf8" });
 		const version = probe.stdout?.trim().replace(/^.*?(\d+\.\d+\.\d+).*$/s, "$1") ?? "";
 		if (probe.error || version === "") {
@@ -87,7 +115,7 @@ if (import.meta.main) {
 		for (const problem of problems) console.log(problem);
 		process.exit(problems.length > 0 ? 1 : (run.status ?? 1));
 	} else {
-		console.error("usage: node .baseplate/tooling/scripts/luau.ts stylua [--fix] | selene | analyze");
+		console.error("usage: node .baseplate/tooling/scripts/luau.ts stylua [--fix] | selene | analyze [--tooling]");
 		process.exit(2);
 	}
 }
