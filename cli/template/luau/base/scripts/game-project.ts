@@ -3,7 +3,15 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { mapPaths, mergeTrees, type ProjectNode, testProjectOf, writeIfChanged } from "./rojo-project.ts";
+import {
+	combineWorlds,
+	mapPaths,
+	mergeTrees,
+	type ProjectNode,
+	sharedWorldProject,
+	testProjectOf,
+	writeIfChanged,
+} from "./rojo-project.ts";
 
 const placesDir = path.dirname(process.cwd());
 const multi = path.basename(placesDir) === "projects";
@@ -16,18 +24,30 @@ const code = multi
 			(p) => path.posix.relative(path.posix.join("projects", place), p) || ".",
 		)
 	: JSON.parse(fs.readFileSync("default.project.json", "utf8"));
-const world = JSON.parse(fs.readFileSync("world/default.project.json", "utf8"));
+
+// The world is the place's world/, and in a multi-place game the shared world's too: world.project.json
+// holds both as one project, for forge to open Studio on and sync back to (rbx-forge.config.ts).
+const sharedFile = sharedWorldProject(process.cwd());
+const shared =
+	sharedFile !== undefined && fs.existsSync(sharedFile) ? JSON.parse(fs.readFileSync(sharedFile, "utf8")) : undefined;
+let world: ProjectNode;
+try {
+	world = combineWorlds(shared, JSON.parse(fs.readFileSync("world/default.project.json", "utf8")), "../common/world");
+} catch (error) {
+	console.error(`game-project: ${(error as Error).message}`);
+	process.exit(1);
+}
+if (shared !== undefined) writeIfChanged("world.project.json", `${JSON.stringify(world, undefined, "\t")}\n`);
 
 const tree: ProjectNode = { ...(code.tree as ProjectNode) };
-for (const [service, node] of Object.entries(world.tree as Record<string, ProjectNode>)) {
-	if (service.startsWith("$")) continue;
-	const mapped = mapPaths(node, (p) => path.posix.join("world", p));
-	try {
-		tree[service] = service in tree ? mergeTrees(tree[service] as ProjectNode, mapped, service) : mapped;
-	} catch (error) {
-		console.error(`game-project: ${(error as Error).message}`);
-		process.exit(1);
+try {
+	for (const [service, node] of Object.entries(world.tree as Record<string, ProjectNode>)) {
+		if (service.startsWith("$")) continue;
+		tree[service] = service in tree ? mergeTrees(tree[service] as ProjectNode, node, service) : node;
 	}
+} catch (error) {
+	console.error(`game-project: ${(error as Error).message}`);
+	process.exit(1);
 }
 
 const game = { ...code, name: "game", tree };

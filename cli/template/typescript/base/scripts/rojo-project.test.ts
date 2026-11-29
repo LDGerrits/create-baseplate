@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
-import { mapPaths, mergeTrees, pathsIn, testProjectOf } from "./rojo-project.ts";
+import { combineWorlds, mapPaths, mergeTrees, pathsIn, testProjectOf, worldDirs } from "./rojo-project.ts";
 
 const project = {
 	name: "game",
@@ -83,4 +86,110 @@ test("mergeTrees names the node when both claim a key, or the world adds to a fo
 		/ServerStorage has \$className in both/,
 	);
 	assert.doesNotThrow(() => mergeTrees({ $className: "Folder" }, { $className: "Folder" }, "ServerStorage"));
+});
+
+const sharedWorld = {
+	name: "shared-world",
+	syncbackRules: { ignoreProperties: { Instance: ["ScriptGuid"] }, ignoreTrees: ["Workspace/Camera"] },
+	tree: {
+		$className: "DataModel",
+		MaterialService: { $path: "material-service.project.json" },
+		ReplicatedStorage: { $className: "ReplicatedStorage", Assets: { $path: "ReplicatedStorage/Assets" } },
+		ServerStorage: { $path: "ServerStorage" },
+	},
+};
+const placeWorld = {
+	name: "world",
+	syncbackRules: {
+		ignoreProperties: { Instance: ["ExplorerIconContent"] },
+		ignoreTrees: ["Workspace/Camera", "Teams/X"],
+	},
+	tree: {
+		$className: "DataModel",
+		Workspace: { $path: "workspace.project.json" },
+		ReplicatedStorage: {
+			$className: "ReplicatedStorage",
+			Assets: { $className: "Folder", Lobby: { $path: "ReplicatedStorage/Assets/Lobby" } },
+		},
+		ServerStorage: { Lobby: { $path: "ServerStorage/Lobby" } },
+	},
+};
+
+test("combineWorlds lays the shared world into the place's, each with paths from the place's folder", () => {
+	const combined = combineWorlds(sharedWorld, placeWorld, "../common/world", { entries: () => [] });
+	assert.deepEqual(combined, {
+		name: "world",
+		syncbackRules: {
+			ignoreProperties: { Instance: ["ExplorerIconContent", "ScriptGuid"] },
+			ignoreTrees: ["Workspace/Camera", "Teams/X"],
+		},
+		tree: {
+			$className: "DataModel",
+			Workspace: { $path: "world/workspace.project.json" },
+			ReplicatedStorage: {
+				$className: "ReplicatedStorage",
+				Assets: {
+					$className: "Folder",
+					Lobby: { $path: "world/ReplicatedStorage/Assets/Lobby" },
+					$path: "../common/world/ReplicatedStorage/Assets",
+				},
+			},
+			ServerStorage: {
+				Lobby: { $path: "world/ServerStorage/Lobby" },
+				$path: "../common/world/ServerStorage",
+			},
+			MaterialService: { $path: "../common/world/material-service.project.json" },
+		},
+	});
+});
+
+test("combineWorlds without a shared world is the place's alone", () => {
+	assert.deepEqual(combineWorlds(undefined, placeWorld, "../common/world").tree, {
+		$className: "DataModel",
+		Workspace: { $path: "world/workspace.project.json" },
+		ReplicatedStorage: {
+			$className: "ReplicatedStorage",
+			Assets: { $className: "Folder", Lobby: { $path: "world/ReplicatedStorage/Assets/Lobby" } },
+		},
+		ServerStorage: { Lobby: { $path: "world/ServerStorage/Lobby" } },
+	});
+});
+
+test("combineWorlds fails when both worlds claim a key, naming both", () => {
+	const both = {
+		...placeWorld,
+		tree: { ...placeWorld.tree, MaterialService: { $path: "material-service.project.json" } },
+	};
+	assert.throws(
+		() => combineWorlds(sharedWorld, both, "../common/world"),
+		/MaterialService has \$path in both the place's world and the shared world/,
+	);
+	const asFolder = { ...placeWorld, tree: { ...placeWorld.tree, ServerStorage: { $path: "ServerStorage" } } };
+	assert.throws(
+		() => combineWorlds(sharedWorld, asFolder, "../common/world"),
+		/ServerStorage has \$path in both the place's world and the shared world/,
+	);
+});
+
+test("mergeTrees fails when a child the place adds is also a file or folder of the shared world's folder", () => {
+	const folder = fs.mkdtempSync(path.join(os.tmpdir(), "rojo-project-"));
+	fs.mkdirSync(path.join(folder, "Lobby"));
+	fs.writeFileSync(path.join(folder, "Rock.rbxm"), "");
+	assert.throws(
+		() => mergeTrees({ Lobby: { $path: "x" } }, { $path: folder }, "ServerStorage"),
+		/ServerStorage\.Lobby is in the code's and in .*, which world\/ maps ServerStorage to/,
+	);
+	assert.doesNotThrow(() => mergeTrees({ Chair: { $path: "x" } }, { $path: folder }, "ServerStorage"));
+	assert.throws(() => mergeTrees({ Rock: { $path: "x" } }, { $path: folder }, "ServerStorage"), /ServerStorage\.Rock/);
+});
+
+test("worldDirs adds the shared world to a place of a multi-place game", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "rojo-project-"));
+	const lobby = path.join(root, "projects", "lobby");
+	fs.mkdirSync(lobby, { recursive: true });
+	assert.deepEqual(worldDirs(lobby), [path.join(lobby, "world")]);
+	fs.mkdirSync(path.join(root, "projects", "common", "world"), { recursive: true });
+	fs.writeFileSync(path.join(root, "projects", "common", "world", "default.project.json"), "{}");
+	assert.deepEqual(worldDirs(lobby), [path.join(lobby, "world"), path.join(lobby, "..", "common", "world")]);
+	assert.deepEqual(worldDirs(root), [path.join(root, "world")], "a game of one place has no shared world");
 });

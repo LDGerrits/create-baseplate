@@ -13,7 +13,7 @@ const MAX_BYTES = 800_000;
 
 export type Change = { status: "A" | "M" | "D"; file: string };
 
-/** The world's models among `git diff --name-status` lines: world/ in the game, projects/<place>/world/ in a multi-place game. */
+/** The world's models among `git diff --name-status` lines: world/ in the game, projects/<place>/world/ in a multi-place game, with projects/common/world/, its shared world. */
 export function worldChanges(nameStatus: string): Change[] {
 	return nameStatus
 		.split("\n")

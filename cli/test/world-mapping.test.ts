@@ -23,14 +23,20 @@ function pathsOf(node: unknown): string[] {
 	return Object.entries(node).flatMap(([key, value]) => (key === "$path" ? [String(value)] : pathsOf(value)));
 }
 
-function checkWorld(world: string) {
+/** The children of a node a project file names, not its settings. */
+const childrenOf = (node: object) => Object.keys(node).filter((key) => !key.startsWith("$"));
+
+function checkWorld(world: string, place?: string) {
 	const project = JSON.parse(fs.readFileSync(path.join(world, "default.project.json"), "utf8"));
-	const services = Object.keys(project.tree).filter((key) => !key.startsWith("$"));
-	assert.deepEqual(services.sort(), MAPPED);
-	assert.deepEqual(
-		Object.keys(project.tree.ReplicatedStorage).filter((key) => !key.startsWith("$")),
-		["Assets"],
-	);
+	const services = childrenOf(project.tree);
+	// A place of a multi-place game leaves MaterialService to the shared world.
+	assert.deepEqual(services.sort(), place === undefined ? MAPPED : MAPPED.filter((name) => name !== "MaterialService"));
+	assert.deepEqual(childrenOf(project.tree.ReplicatedStorage), ["Assets"]);
+	if (place !== undefined) {
+		const folder = place.charAt(0).toUpperCase() + place.slice(1);
+		assert.deepEqual(project.tree.ReplicatedStorage.Assets[folder], { $path: `ReplicatedStorage/Assets/${folder}` });
+		assert.deepEqual(project.tree.ServerStorage, { [folder]: { $path: `ServerStorage/${folder}` } });
+	}
 	for (const file of pathsOf(project.tree)) {
 		assert.ok(fs.existsSync(path.join(world, file)), `${world}: ${file} exists`);
 	}
@@ -76,10 +82,53 @@ for (const language of ["luau", "typescript"]) {
 		assert.equal(run.status, 0, run.stderr);
 		const dir = path.join(cwd, "my-game");
 		for (const place of ["lobby", "game"]) {
-			checkWorld(path.join(dir, "projects", place, "world"));
-			checkForge(fs.readFileSync(path.join(dir, "projects", place, "rbx-forge.config.ts"), "utf8"), "../../scripts/");
+			checkWorld(path.join(dir, "projects", place, "world"), place);
+			const config = fs.readFileSync(path.join(dir, "projects", place, "rbx-forge.config.ts"), "utf8");
+			checkForge(config, "../../scripts/");
+			assert.equal(
+				config.match(/projectPath: "world\.project\.json"/g)?.length,
+				2,
+				"forge opens and syncs the joined world",
+			);
+			assert.match(config, /"biome check --write world \.\.\/common\/world"/);
 		}
 		assert.ok(fs.existsSync(path.join(dir, "scripts", "world-session.ts")));
+	});
+
+	test(`${language}: a multi-place game has a world its places share`, () => {
+		const cwd = tempDir();
+		const run = create(cwd, "my-game", "--no-git", "--language", language, "--places", "multi");
+		assert.equal(run.status, 0, run.stderr);
+		const dir = path.join(cwd, "my-game");
+		const shared = path.join(dir, "projects", "common", "world");
+		const project = JSON.parse(fs.readFileSync(path.join(shared, "default.project.json"), "utf8"));
+		assert.deepEqual(childrenOf(project.tree).sort(), ["MaterialService", "ReplicatedStorage", "ServerStorage"]);
+		assert.deepEqual(project.tree.ReplicatedStorage.Assets, { $path: "ReplicatedStorage/Assets" });
+		for (const file of pathsOf(project.tree))
+			assert.ok(fs.existsSync(path.join(shared, file)), `shared world: ${file} exists`);
+		assert.ok(!fs.existsSync(path.join(dir, "world")), "the template's world moved into the places");
+		for (const place of ["lobby", "game"]) {
+			assert.ok(
+				!fs.existsSync(path.join(dir, "projects", place, "world", "MaterialService")),
+				`${place} leaves MaterialService to the shared world`,
+			);
+		}
+		const agents = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+		assert.match(agents, /`projects\/common\/world\/`: the world every place shares/);
+		const skill = fs.readFileSync(path.join(dir, ".agents", "skills", "edit-world", "SKILL.md"), "utf8");
+		assert.match(skill, /the shared `projects\/common\/world\/`/);
+		assert.match(fs.readFileSync(path.join(dir, "README.md"), "utf8"), /common\/world\/ +the world every place shares/);
+		assert.match(
+			fs.readFileSync(path.join(dir, ".gitignore"), "utf8"),
+			/\*\.project\.json\n[\s\S]*!\/projects\/\*\/world\/\*\*\/\*\.project\.json/,
+		);
+	});
+
+	test(`${language}: a partially managed multi-place game has no shared world either`, () => {
+		const cwd = tempDir();
+		const run = create(cwd, "my-game", "--no-git", "--language", language, "--places", "multi", "--managed", "partial");
+		assert.equal(run.status, 0, run.stderr);
+		assert.ok(!fs.existsSync(path.join(cwd, "my-game", "projects", "common", "world")));
 	});
 
 	test(`${language}: a partially managed game has no world scripts and leaves streaming to the user's place`, () => {

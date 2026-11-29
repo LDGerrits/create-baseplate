@@ -25,6 +25,7 @@ test("blocks edits to generated files, whatever the tool calls its path", () => 
 	const edits: Payload[] = [
 		{ tool_name: "Edit", tool_input: { file_path: "/game/Packages/React.lua" } }, // Claude Code
 		{ tool_name: "Write", tool_input: { path: "default.project.json" } }, // Cursor
+		{ tool_name: "Write", tool_input: { path: "projects/lobby/world.project.json" } },
 		{ toolName: "edit", toolArgs: '{"path":"/game/sourcemap.json","old_str":"a","new_str":"b"}' }, // Copilot
 		{ toolName: "create", toolArgs: { path: "build/game.rbxl", file_text: "" } }, // Copilot
 		{ tool_name: "write_file", tool_input: { file_path: "game.project.json", content: "{}" } }, // Gemini CLI
@@ -35,6 +36,10 @@ test("blocks edits to generated files, whatever the tool calls its path", () => 
 	assert.equal(reason({ tool_name: "Edit", tool_input: { file_path: "/game/src/app/client/Start.luau" } }), undefined);
 	assert.equal(reason({ toolName: "edit", toolArgs: { path: "src/features/shop/server/X.luau" } }), undefined);
 	assert.equal(reason({ tool_name: "Edit", tool_input: { file_path: "/game/wally.toml" } }), undefined);
+	assert.equal(
+		reason({ tool_name: "Edit", tool_input: { file_path: "projects/common/world/default.project.json" } }),
+		undefined,
+	);
 });
 
 test("blocks commands that skip the rules, from each tool's shell", () => {

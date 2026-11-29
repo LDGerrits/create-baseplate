@@ -21,6 +21,12 @@ The game is built from git, never edited in place: `mise run build` makes the pl
 
 `ror` renders the world to pictures without Studio, and compares two renders.
 
+### Several places
+
+In a multi-place game each place has its own `world/`, `projects/<place>/world/`, for its map: `Workspace`, `Lighting`, `StarterGui` and the rest. A world they share, `projects/common/world/`, holds `ReplicatedStorage.Assets` (a library of assets), `ServerStorage` (props) and `MaterialService`, and is merged into every place's build, so a prop or a material made once is in every place. A place's own assets and props go in folders named after it, `Assets.Lobby` and `ServerStorage.Lobby`.
+
+The merge is the one the world already makes with the code: a node takes children from both worlds as long as they never claim the same key. A service or folder is mapped in one of them, or each gives it its own children, as the place folders are; otherwise `mise run generate` fails and names the node, and so does a place folder that the shared world already holds a file of. Studio opens a place built from both (`projects/<place>/world.project.json`, written by `mise run generate`), and `mise run sync lobby` writes each edit to the folder of the node it is in: what Studio puts directly under `Assets`, `ServerStorage` or `MaterialService` goes to `projects/common/world/`, what it puts in `Assets.Lobby` or `Workspace` goes to the place's. The world types, the check and the pull request summary of changed `.rbxm` files cover both.
+
 ## Studio
 
 `mise run dev` starts a session with [rbx-forge](https://github.com/christopher-buss/rbx-forge): the compiler on watch, Studio open on the world, and Rojo syncing the code in. `mise run sync` writes Studio's world edits into `world/`. An edit to `world/`'s files reaches a running Studio only through `forge restart`, which rebuilds the place: Rojo serves only the code, and its live sync can't set a MeshId, Terrain or unions anyway.

@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { section, worldChanges } from "./world-summary.ts";
 
-test("keeps the world's models, in a game and in each place of a multi-place game", () => {
+test("keeps the world's models, in a game and in each place of a multi-place game and its shared world", () => {
 	const changes = worldChanges(
 		[
 			"M\tworld/Workspace/Spinner.rbxm",
 			"A\tprojects/lobby/world/Workspace/Door.rbxm",
+			"M\tprojects/common/world/ReplicatedStorage/Assets/Rock.rbxm",
 			"D\tworld/Workspace/Old.rbxmx",
 			"M\tworld/workspace.project.json",
 			"M\tsrc/world/Thing.rbxm",
@@ -17,6 +18,7 @@ test("keeps the world's models, in a game and in each place of a multi-place gam
 	assert.deepEqual(changes, [
 		{ status: "M", file: "world/Workspace/Spinner.rbxm" },
 		{ status: "A", file: "projects/lobby/world/Workspace/Door.rbxm" },
+		{ status: "M", file: "projects/common/world/ReplicatedStorage/Assets/Rock.rbxm" },
 		{ status: "D", file: "world/Workspace/Old.rbxmx" },
 	]);
 });

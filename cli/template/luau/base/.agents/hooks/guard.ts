@@ -37,7 +37,7 @@ export const GENERATED: [RegExp, string][] = [
 		"Rogen writes it from default.rogen.json: change that, or the file layout, and run `mise run check`",
 	],
 	[
-		/^((projects\/[^/]+\/)?(game|test)|test\.[^/]+)\.project\.json$/,
+		/^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/,
 		"scripts/game-project.ts writes it from the code's project file and world/ (Rogen writes a place's code as `<place>.project.json`): run `mise run check`",
 	],
 	[

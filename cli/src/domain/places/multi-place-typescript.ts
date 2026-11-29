@@ -5,10 +5,13 @@ import { type AddOnChoices, type Managed, managedOf } from "../add-ons/questions
 import {
 	addSkillNotes,
 	copyPlaceTests,
+	makePlaceWorld,
+	makeSharedWorld,
 	multiPlaceReadme,
 	PLACES,
 	placesExtra,
 	SHARED_TESTS_PLACE,
+	worldForgeConfig,
 } from "./place-steps.ts";
 
 const gitignore = (managed: Managed) => `
@@ -48,6 +51,7 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 	if (fs.readdirSync(common).length === 0) throw new Error("places: the template has no shared code to move");
 
 	const rogen = JSON.parse(read("default.rogen.json")) as Record<string, unknown>;
+	if (managed === "full") makeSharedWorld(dir);
 	for (const place of PLACES) {
 		const placeDir = at("projects", place);
 		fs.cpSync(at("src", "app"), path.join(placeDir, "src", "app"), { recursive: true });
@@ -60,7 +64,7 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 				code.replace(/^((?:import|export)\b[^"\n]*")\.\.\/\.\.\/(?!\.\.)/gm, "$1../../../../common/src/"),
 			);
 		}
-		if (managed === "full") fs.cpSync(at("world"), path.join(placeDir, "world"), { recursive: true });
+		if (managed === "full") makePlaceWorld(dir, placeDir, place);
 		copyPlaceTests(dir, placeDir, place);
 		fs.writeFileSync(path.join(placeDir, "jest.config.ts"), extra("jest.config.ts").replaceAll("PLACE", place));
 		let forge = read("rbx-forge.config.ts").replaceAll("node scripts/", "node ../../scripts/");
@@ -69,15 +73,13 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 			'import { defineConfig } from "rbx-forge";',
 			'import { fileURLToPath } from "node:url";\nimport { defineConfig } from "rbx-forge";',
 		);
-		fs.writeFileSync(
-			path.join(placeDir, "rbx-forge.config.ts"),
-			replaceIn(
-				forge,
-				'args: ["build", "--json"], project: "tsconfig.json"',
-				// Sloptor reads --rojo from the tsconfig's folder, the root, so the path is absolute.
-				`args: ["build", "--json", "--rojo", fileURLToPath(new URL("default.project.json", import.meta.url)), "--includePath", "../../include"], project: "../../tsconfig.${place}.json"`,
-			),
+		forge = replaceIn(
+			forge,
+			'args: ["build", "--json"], project: "tsconfig.json"',
+			// Sloptor reads --rojo from the tsconfig's folder, the root, so the path is absolute.
+			`args: ["build", "--json", "--rojo", fileURLToPath(new URL("default.project.json", import.meta.url)), "--includePath", "../../include"], project: "../../tsconfig.${place}.json"`,
 		);
+		fs.writeFileSync(path.join(placeDir, "rbx-forge.config.ts"), managed === "full" ? worldForgeConfig(forge) : forge);
 		const config = {
 			...rogen,
 			name: `${name}-${place}`,
@@ -179,5 +181,5 @@ const PATHS: [string, string][] = [
 
 const skillNote = (managed: Managed) =>
 	managed === "full"
-		? "> This game has several places (see `AGENTS.md`). Below, `world/`, `src/app/`, `src/world.d.ts`, `tests/e2e/`, `build/` and `game.project.json` are each place's, under `projects/<place>/`, and shared features are in `projects/common/src/features/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`, `mise run sync <place>`."
+		? "> This game has several places (see `AGENTS.md`). Below, `world/`, `src/app/`, `src/world.d.ts`, `tests/e2e/`, `build/` and `game.project.json` are each place's, under `projects/<place>/`, and shared features are in `projects/common/src/features/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`, `mise run sync <place>`. The world is the place's `world/` and the shared `projects/common/world/` (`ReplicatedStorage.Assets`, `ServerStorage`, `MaterialService`), merged: `mise run sync <place>` writes an edit to the folder of the node it is in, so a place's own assets and props go in its `Assets.<Place>` and `ServerStorage.<Place>` folders (`projects/<place>/world/ReplicatedStorage/Assets/<Place>/`, `.../ServerStorage/<Place>/`)."
 		: "> This game has several places (see `AGENTS.md`). Below, `src/app/`, `tests/e2e/`, `build/` and `game.project.json` are each place's, under `projects/<place>/`, and shared features are in `projects/common/src/features/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`.";

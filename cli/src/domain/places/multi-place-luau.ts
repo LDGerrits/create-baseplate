@@ -5,10 +5,13 @@ import { type AddOnChoices, type Managed, managedOf } from "../add-ons/questions
 import {
 	addSkillNotes,
 	copyPlaceTests,
+	makePlaceWorld,
+	makeSharedWorld,
 	multiPlaceReadme,
 	PLACES,
 	placesExtra,
 	SHARED_TESTS_PLACE,
+	worldForgeConfig,
 } from "./place-steps.ts";
 
 const gitignore = (managed: Managed) => `
@@ -53,20 +56,19 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 		globIgnorePaths,
 		...rogen
 	} = JSON.parse(read("default.rogen.json")) as Record<string, unknown>;
+	if (managed === "full") makeSharedWorld(dir);
 	for (const place of PLACES) {
 		const placeDir = at("projects", place);
 		fs.cpSync(at("src", "app"), path.join(placeDir, "src", "app"), { recursive: true });
-		if (managed === "full") fs.cpSync(at("world"), path.join(placeDir, "world"), { recursive: true });
+		if (managed === "full") makePlaceWorld(dir, placeDir, place);
 		copyPlaceTests(dir, placeDir, place);
 		fs.writeFileSync(path.join(placeDir, "jest.config.ts"), extra("jest.config.ts").replaceAll("PLACE", place));
-		fs.writeFileSync(
-			path.join(placeDir, "rbx-forge.config.ts"),
-			replaceIn(
-				read("rbx-forge.config.ts").replaceAll("node scripts/", "node ../../scripts/"),
-				'rojoProjectPath: "default.project.json"',
-				`rojoProjectPath: "../../${place}.project.json"`,
-			),
+		const forge = replaceIn(
+			read("rbx-forge.config.ts").replaceAll("node scripts/", "node ../../scripts/"),
+			'rojoProjectPath: "default.project.json"',
+			`rojoProjectPath: "../../${place}.project.json"`,
 		);
+		fs.writeFileSync(path.join(placeDir, "rbx-forge.config.ts"), managed === "full" ? worldForgeConfig(forge) : forge);
 		const ignored = [...((globIgnorePaths as string[] | undefined) ?? []), "projects/common/src/**/*.spec.luau"];
 		fs.writeFileSync(
 			at(`${place}.rogen.json`),
@@ -162,5 +164,5 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 
 const skillNote = (managed: Managed) =>
 	managed === "full"
-		? "> This game has several places (see `AGENTS.md`). Below, `world/`, `src/app/`, `tests/e2e/`, `build/`, `game.project.json` and `sourcemap.json` are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`, `mise run sync <place>`."
+		? "> This game has several places (see `AGENTS.md`). Below, `world/`, `src/app/`, `tests/e2e/`, `build/`, `game.project.json` and `sourcemap.json` are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`, `mise run sync <place>`. The world is the place's `world/` and the shared `projects/common/world/` (`ReplicatedStorage.Assets`, `ServerStorage`, `MaterialService`), merged: `mise run sync <place>` writes an edit to the folder of the node it is in, so a place's own assets and props go in its `Assets.<Place>` and `ServerStorage.<Place>` folders (`projects/<place>/world/ReplicatedStorage/Assets/<Place>/`, `.../ServerStorage/<Place>/`)."
 		: "> This game has several places (see `AGENTS.md`). Below, `src/app/`, `tests/e2e/`, `build/`, `game.project.json` and `sourcemap.json` are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`.";

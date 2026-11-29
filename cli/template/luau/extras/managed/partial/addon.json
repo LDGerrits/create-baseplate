@@ -5,6 +5,7 @@
 		"scripts/world-session.test.ts",
 		"scripts/world-merge.ts",
 		"scripts/world-merge.test.ts",
+		"scripts/shared-world.test.ts",
 		"scripts/world-scan.luau",
 		"scripts/publish.ts",
 		"scripts/publish.test.ts",
@@ -66,6 +67,11 @@
 		},
 		{
 			"file": ".agents/hooks/guard.ts",
+			"from": "(game|test|world)|test",
+			"to": "(game|test)|test"
+		},
+		{
+			"file": ".agents/hooks/guard.ts",
 			"from": "scripts/game-project.ts writes it from the code's project file and world/ (Rogen writes",
 			"to": "scripts/game-project.ts writes it from the code's project file (Rogen writes"
 		},
@@ -88,6 +94,11 @@
 			"file": ".agents/hooks/guard.ts",
 			"from": "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready.",
 			"to": "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready."
+		},
+		{
+			"file": ".agents/hooks/hooks.test.ts",
+			"from": "\t\t{ tool_name: \"Write\", tool_input: { path: \"projects/lobby/world.project.json\" } },\n",
+			"to": ""
 		},
 		{
 			"file": ".agents/hooks/hooks.test.ts",

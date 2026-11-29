@@ -5,6 +5,7 @@
 		"scripts/world-session.test.ts",
 		"scripts/world-merge.ts",
 		"scripts/world-merge.test.ts",
+		"scripts/shared-world.test.ts",
 		"scripts/world-scan.luau",
 		"scripts/world-types.ts",
 		"scripts/publish.ts",
@@ -77,6 +78,11 @@
 		},
 		{
 			"file": ".agents/hooks/guard.ts",
+			"from": "(game|test|world)|test",
+			"to": "(game|test)|test"
+		},
+		{
+			"file": ".agents/hooks/guard.ts",
 			"from": "scripts/game-project.ts writes it from default.project.json and world/: run `mise run check`",
 			"to": "scripts/game-project.ts writes it from default.project.json: run `mise run check`"
 		},
@@ -84,6 +90,11 @@
 			"file": ".agents/hooks/guard.ts",
 			"from": "project files, world types and builds",
 			"to": "project files and builds"
+		},
+		{
+			"file": ".agents/hooks/hooks.test.ts",
+			"from": "\t\t{ tool_name: \"Write\", tool_input: { path: \"projects/lobby/world.project.json\" } },\n",
+			"to": ""
 		},
 		{
 			"file": ".agents/hooks/hooks.test.ts",

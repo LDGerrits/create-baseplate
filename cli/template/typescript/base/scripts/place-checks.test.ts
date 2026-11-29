@@ -103,6 +103,21 @@ test("check-world fails on a script a project file makes in the world", () => {
 	assert.match(result.output, /world\/other\.project\.json makes a Script in the world/);
 });
 
+test("check-world also checks the shared world of a multi-place game, from a place's folder", () => {
+	const root = game({ "projects/common/world/ServerStorage/Bad.server.luau": "print(1)\n" });
+	const lobby = path.join(root, "projects", "lobby");
+	fs.mkdirSync(lobby, { recursive: true });
+	const place = path.resolve(root, build(root));
+	const result = run("lune", ["run", luneScript("check-world"), place], lobby);
+	assert.equal(result.status, 1, result.output);
+	assert.match(result.output, /\.\.\/common\/world\/ServerStorage\/Bad\.server\.luau is a script in the world/);
+	assert.equal(
+		run("lune", ["run", luneScript("check-world"), place], root).status,
+		0,
+		"a single-place game scans its own world",
+	);
+});
+
 test("check-world fails on require of an asset ID in the code, but not in the packages", () => {
 	const root = game({ "src/Loader.luau": "return require(123456)\n", "DevPackages/Jest.luau": "return require(1)\n" });
 	const result = run("lune", ["run", luneScript("check-world"), build(root)], root);

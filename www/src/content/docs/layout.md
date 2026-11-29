@@ -46,12 +46,13 @@ With `--places multi`, laid out as [Rogen](https://github.com/LDGerrits/rogen) d
 ```
 projects/
   common/src/            code every place shares: features/, game/ and platform/
+  common/world/          the world every place shares: ReplicatedStorage/Assets, ServerStorage, MaterialService
   lobby/                 a place: default.rogen.json, src/app (its entry scripts), world/, tests/e2e/
   game/                  another place, laid out the same
 tsconfig.<place>.json    compiles each place into out/<place>/
 ```
 
-Below, `src/features/`, `src/game/` and `src/platform/` are in `projects/common/src/` in a multi-place game; the shared code never imports a place, and `app/` is each place's own, and `world/` and `tests/e2e/` are each place's.
+Below, `src/features/`, `src/game/` and `src/platform/` are in `projects/common/src/` in a multi-place game; the shared code never imports a place, and `app/` is each place's own, and `world/` and `tests/e2e/` are each place's, joined by the shared `projects/common/world/`.
 
 ## What each add-on adds
 

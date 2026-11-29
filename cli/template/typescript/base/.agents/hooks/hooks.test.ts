@@ -16,6 +16,7 @@ test("blocks edits to generated files, whatever the tool calls its path", () => 
 	const edits: Payload[] = [
 		{ tool_name: "Edit", tool_input: { file_path: "/game/out/app/main.server.luau" } }, // Claude Code
 		{ tool_name: "Write", tool_input: { path: "default.project.json" } }, // Cursor
+		{ tool_name: "Write", tool_input: { path: "projects/lobby/world.project.json" } },
 		{ toolName: "edit", toolArgs: '{"path":"/game/src/world.d.ts","old_str":"a","new_str":"b"}' }, // Copilot
 		{ toolName: "create", toolArgs: { path: "build/game.rbxl", file_text: "" } }, // Copilot
 		{ tool_name: "write_file", tool_input: { file_path: "game.project.json", content: "{}" } }, // Gemini CLI
@@ -24,6 +25,10 @@ test("blocks edits to generated files, whatever the tool calls its path", () => 
 	];
 	for (const payload of edits) assert.match(reason(payload) ?? "", /is generated/, JSON.stringify(payload));
 	assert.equal(reason({ tool_name: "Edit", tool_input: { file_path: "/game/src/app/app.tsx" } }), undefined);
+	assert.equal(
+		reason({ tool_name: "Edit", tool_input: { file_path: "projects/common/world/default.project.json" } }),
+		undefined,
+	);
 	assert.equal(reason({ toolName: "edit", toolArgs: { path: "src/features/shop/server/x.ts" } }), undefined);
 });
 

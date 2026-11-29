@@ -6,6 +6,8 @@
 -- model's .rbxm, and nothing checks it there. `require(123456)` loads a Roblox asset's code, which
 -- is how a free model hides a backdoor.
 --
+-- A multi-place game's shared world, ../common/world from a place's folder, is checked too.
+--
 -- Usage: lune run scripts/check-world <place.rbxl> [world folder, default world]
 
 local fs = require("@lune/fs")
@@ -20,7 +22,10 @@ if placePath == nil then
 	print("usage: lune run scripts/check-world <place.rbxl> [world folder]")
 	process.exit(2)
 end
-local worldPath = process.args[2] or "world"
+local worldPaths = if process.args[2] ~= nil then { process.args[2] } else { "world" }
+if process.args[2] == nil and fs.isDir("../common/world") and fs.isDir("../../projects") then
+	table.insert(worldPaths, "../common/world")
+end
 
 local PACKAGES = { Packages = true, DevPackages = true, ServerPackages = true }
 local SCRIPT_CLASSES = { Script = true, LocalScript = true, ModuleScript = true }
@@ -108,8 +113,10 @@ local function scan(folder: string)
 	end
 end
 
-if fs.isDir(worldPath) then
-	scan(worldPath)
+for _, worldPath in worldPaths do
+	if fs.isDir(worldPath) then
+		scan(worldPath)
+	end
 end
 
 if #problems > 0 then
