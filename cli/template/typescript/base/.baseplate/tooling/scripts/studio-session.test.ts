@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dev, type Host, open, parseResult, type Result, restart, stop, studiosWith, sync } from "./studio-session.ts";
+import {
+	dev,
+	type Host,
+	open,
+	parseResult,
+	type Result,
+	restart,
+	stop,
+	studiosWith,
+	studiosWithout,
+	sync,
+} from "./studio-session.ts";
 
 const PLACE = "/home/me/my-game/build/my-game.world.rbxl";
 
@@ -21,6 +32,7 @@ function fakeHost(
 	record?: { sessionId: string },
 	attach: number[] = [0],
 	studios: string[] | null = ["id-1"],
+	others: { id: string; name?: string }[] = [],
 ) {
 	const calls: string[][] = [];
 	const lines: string[] = [];
@@ -38,7 +50,7 @@ function fakeHost(
 			attached.push(args);
 			return attach.shift() ?? 0;
 		},
-		findStudio: async () => studios ?? undefined,
+		findStudio: async () => (studios === null ? undefined : { ids: studios, others }),
 		read: () => saved,
 		write: (value) => {
 			saved = value;
@@ -198,4 +210,33 @@ test("sync says how to start a session when none is, and prints only what stoppe
 	});
 	assert.equal(sync(refused.host), 1);
 	assert.equal(refused.lines.join("\n"), "names must be unique:\n  Workspace.Tower");
+});
+
+test("in a game Studio keeps the world of, open names the user's places as where the map is", async () => {
+	const fake = fakeHost(
+		{ "up --studio": [session("s7", null, { started: true })] },
+		undefined,
+		[0],
+		["id-1"],
+		[{ id: "u1", name: "Coin Rush" }],
+	);
+	fake.host.hasWorld = false;
+	assert.equal(await open(fake.host), 0);
+	assert.match(fake.lines.join("\n"), /no map: .* Open now: Coin Rush \(studio_id "u1"\)/);
+	const none = fakeHost({ "up --studio": [session("s8", null, { started: true })] });
+	none.host.hasWorld = false;
+	assert.equal(await open(none.host), 0);
+	assert.match(none.lines.join("\n"), /ask the user to open their place in Studio/);
+	assert.deepEqual(
+		studiosWithout(
+			JSON.stringify({
+				studios: [
+					{ id: "a", file: "x.rbxl" },
+					{ id: "b", name: "Place1" },
+				],
+			}),
+			"x.rbxl",
+		),
+		[{ id: "b", name: "Place1" }],
+	);
 });

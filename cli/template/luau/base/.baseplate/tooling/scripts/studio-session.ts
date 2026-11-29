@@ -47,8 +47,11 @@ export interface Host {
 	attach: (args: string[]) => number;
 	read: () => { sessionId: string } | undefined;
 	write: (record: { sessionId: string } | undefined) => void;
-	/** The ids of the Studios the Studio MCP lists with this place file, once one is listed; [] if none in time. */
-	findStudio: (file: string) => Promise<string[] | undefined>;
+	/**
+	 * The ids of the Studios the Studio MCP lists with this place file, once one is listed ([] if none
+	 * in time), and the other Studios it lists: the user's own places.
+	 */
+	findStudio: (file: string) => Promise<{ ids: string[]; others: Studio[] } | undefined>;
 	hasWorld: boolean;
 	log: (line: string) => void;
 }
@@ -100,17 +103,18 @@ const ATTACH_MS = 120_000;
  * Asks Studio's MCP server, as the agent's own client would, which Studios have `file` open, until
  * one does. Undefined when the server can't be started here (no Studio installed, or its MCP off).
  */
-function findStudio(file: string): Promise<string[] | undefined> {
+function findStudio(file: string): Promise<{ ids: string[]; others: Studio[] } | undefined> {
 	const launcher = studioLauncher(machine);
 	if (launcher === undefined) return Promise.resolve(undefined);
 	return new Promise((resolve) => {
 		const server = spawn(launcher.command, launcher.args, { stdio: ["pipe", "pipe", "ignore"] });
 		let pending = "";
 		let asked = 0;
+		let others: Studio[] = [];
 		const finish = (ids: string[] | undefined) => {
 			clearTimeout(timer);
 			server.kill();
-			resolve(ids);
+			resolve(ids === undefined ? undefined : { ids, others });
 		};
 		const timer = setTimeout(() => finish(asked > 0 ? [] : undefined), ATTACH_MS);
 		const send = (message: object) => server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
@@ -132,7 +136,9 @@ function findStudio(file: string): Promise<string[] | undefined> {
 					send({ method: "notifications/initialized" });
 					ask();
 				} else if (message.id !== undefined) {
-					const ids = studiosWith(message.result?.content?.[0]?.text, file);
+					const answer = message.result?.content?.[0]?.text;
+					others = studiosWithout(answer, file);
+					const ids = studiosWith(answer, file);
 					if (ids.length > 0) finish(ids);
 					else setTimeout(ask, 2000);
 				}
@@ -144,6 +150,22 @@ function findStudio(file: string): Promise<string[] | undefined> {
 			params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "studio-session", version: "1" } },
 		});
 	});
+}
+
+export interface Studio {
+	id: string;
+	name?: string;
+	file?: string;
+}
+
+/** The Studios in a `list_roblox_studios` answer that don't have `file` open: the user's own. */
+export function studiosWithout(answer: string | undefined, file: string): Studio[] {
+	try {
+		const { studios } = JSON.parse(answer ?? "") as { studios?: Partial<Studio>[] };
+		return (studios ?? []).filter((studio): studio is Studio => typeof studio.id === "string" && studio.file !== file);
+	} catch {
+		return [];
+	}
 }
 
 /** The ids of the Studios in a `list_roblox_studios` answer that have `file` open. */
@@ -176,7 +198,8 @@ function failure(result: Result): string {
 
 /** Waits for the Studio with `file` to show up in Studio's MCP, and says which one to drive. */
 async function announce(host: Host, file: string): Promise<number> {
-	const ids = await host.findStudio(file);
+	const found = await host.findStudio(file);
+	const ids = found?.ids;
 	if (ids === undefined) {
 		host.log(
 			`In the Studio MCP, drive only the Studio whose \`file\` is "${file}": call \`list_roblox_studios\` until it is listed (about half a minute after Studio opens) and use its \`id\`. Every other Studio is the user's or another checkout's.`,
@@ -192,7 +215,18 @@ async function announce(host: Host, file: string): Promise<number> {
 		);
 		if (ids.length > 1) host.log(`(${ids.length} Studios have ${file} open; the others: ${ids.slice(1).join(", ")}.)`);
 	}
+	// Studio keeps a partially managed game's map in the user's own place, not in this one.
+	if (!host.hasWorld) host.log(mapNote(found?.others));
 	return 0;
+}
+
+/** Where the map of a game Studio keeps is: the user's own place, open in their Studio or not. */
+export function mapNote(others: Studio[] | undefined): string {
+	const named = (studio: Studio) => `${studio.name ?? studio.file ?? "a place"} (studio_id "${studio.id}")`;
+	if (others === undefined || others.length === 0) {
+		return "This place holds the code but no map: Studio keeps the map in the user's own place. To look at or change it, ask the user to open their place in Studio (with `mise run dev` running), then use that Studio.";
+	}
+	return `This place holds the code but no map: Studio keeps the map in the user's own place. Open now: ${others.map(named).join(", ")}. To look at or change the map, ask the user which is the game's place, then use that Studio (the edit-world skill).`;
 }
 
 /** `mise run studio`: opens Studio (hidden) or joins the running session, and says what to do next. */

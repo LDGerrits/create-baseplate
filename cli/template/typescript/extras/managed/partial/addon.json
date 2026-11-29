@@ -140,7 +140,7 @@
 		{
 			"file": ".agents/skills/drive-studio/SKILL.md",
 			"from": "1. Pass the `studio_id` `mise run studio` printed in every call.",
-			"to": "1. Pick the Studio you mean: the one `mise run studio` printed the `studio_id` of (a place of the code alone), or the user's own place from `list_roblox_studios`, when you were asked to look at the map; confirm that one with the user first. Use its id in every call."
+			"to": "1. Pick the Studio you mean: the one `mise run studio` printed the `studio_id` of (a place of the code alone), or the user's own place, which `mise run studio` names when it is open, when you were asked to look at the map; confirm that one with the user first. Use its id in every call."
 		},
 		{
 			"file": ".agents/skills/drive-studio/SKILL.md",
