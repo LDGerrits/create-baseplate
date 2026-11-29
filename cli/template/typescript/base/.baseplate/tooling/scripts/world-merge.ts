@@ -49,8 +49,17 @@ const posix = (file: string) => file.replaceAll("\\", "/");
 function locate(dir: string, run: Run): { top: string; rel: string } | undefined {
 	const top = run("git", ["rev-parse", "--show-toplevel"], { cwd: dir });
 	if (top.status !== 0 || top.stdout.trim() === "") return undefined;
-	const root = path.resolve(top.stdout.trim());
-	return { top: root, rel: posix(path.relative(root, path.resolve(dir))) };
+	// Both sides as their real, long paths: Windows can give the temp folder in its 8.3 short form
+	// (C:\Users\RUNNER~1), which git prints in full, and the two would never share a prefix.
+	const real = (file: string) => {
+		try {
+			return fs.realpathSync.native(path.resolve(file));
+		} catch {
+			return path.resolve(file);
+		}
+	};
+	const root = real(top.stdout.trim());
+	return { top: root, rel: posix(path.relative(root, real(dir))) };
 }
 
 // Snapshots keep each file's bytes: Git for Windows' default core.autocrlf would write the base

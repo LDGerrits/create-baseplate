@@ -341,7 +341,7 @@ async function probeEditHook(dir: string): Promise<EditHookProbe> {
 	try {
 		const first = call();
 		const { socketPath } = (await import(
-			pathToFileURL(path.join(dir, ".agents", "hooks", "eslint-server.ts")).href
+			pathToFileURL(path.join(dir, ".baseplate", "tooling", "hooks", "eslint-server.ts")).href
 		)) as {
 			socketPath(root: string): string;
 		};
