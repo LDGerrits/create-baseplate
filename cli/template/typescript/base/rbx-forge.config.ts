@@ -26,6 +26,7 @@ export default defineConfig({
 			pre: ["node scripts/world-session.ts before-syncback"],
 			post: [
 				"node scripts/world-session.ts after-syncback",
+				"node scripts/world-tidy.ts",
 				"biome check --write world",
 				"node scripts/game-project.ts",
 				"node scripts/world-types.ts",

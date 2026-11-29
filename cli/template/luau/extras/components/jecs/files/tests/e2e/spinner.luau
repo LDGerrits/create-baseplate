@@ -22,10 +22,11 @@ return {
 		bootServer()
 		local spinner = workspace:WaitForChild("Spinner") :: BasePart
 		local start = spinner.CFrame.LookVector
+		local origin = spinner.Position
 		waitFor("the spinner to turn", function()
 			return spinner.CFrame.LookVector:Dot(start) < 0.99
 		end)
-		assert((spinner.Position - Vector3.new(0, 6, -16)).Magnitude < 0.01, "the spinner turned in place")
+		assert((spinner.Position - origin).Magnitude < 0.01, "the spinner turned in place")
 		print("@done")
 	end,
 	Client = function() end,

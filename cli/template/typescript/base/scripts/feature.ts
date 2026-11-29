@@ -296,7 +296,7 @@ if (import.meta.main) {
 		for (const file of createFeature(process.cwd(), name, place, options)) console.log(file);
 		console.log(
 			options.component
-				? `\nRun \`mise run check\`. Next: your rule and its spec. The world needs a part tagged "${pascal(name)}" (in Studio, for a game whose world is kept there); test the touch itself in an engine spec.`
+				? `\nRun \`mise run check\`. Next: your rule in place of the placeholder, which kills whoever touches the part (a kill brick), and its spec. The world needs a part tagged "${pascal(name)}" (in Studio, for a game whose world is kept there); test the touch itself in an engine spec.`
 				: options.server
 					? "\nRun `mise run check`. Next: the rules in the service and its tests."
 					: "\nRun `mise run check`. Next: the rules in the service, its tests, and a component with a story.",

@@ -4,9 +4,6 @@
 		"$className": "Workspace",
 		"$path": "Workspace",
 		"$properties": {
-			"ExplorerIconContent": {
-				"Content": "None"
-			},
 			"InputSinkEnabled": {
 				"Enum": 0
 			},
@@ -21,9 +18,6 @@
 			},
 			"ReplicationThroughput": {
 				"Enum": 0
-			},
-			"SerializedOverrides": {
-				"BinaryString": ""
 			},
 			"StreamingEnabled": true
 		}

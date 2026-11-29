@@ -44,7 +44,7 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 
 ### Change a value
 
-Make a change in Studio, as above, and sync it back; a hand edit can't touch an `.rbxm`. For a service's own settings, such as a light's brightness or the workspace's gravity, edit `$properties` in `world/lighting.project.json` or `world/workspace.project.json` and run `mise run check`. If a forge session is running, `forge restart` rebuilds Studio's place from `world/`; it first syncs back what Studio saved, but not what it didn't save: run `mise run sync` first.
+Make a change in Studio, as above, and sync it back; a hand edit can't touch an `.rbxm`. A service's own settings, such as the time of day or the workspace's gravity, are `$properties` in `world/lighting.project.json` or `world/workspace.project.json`: set them in Studio during a session, and the sync writes them there (as typed: `0.6`, not the float Studio stores); or, with no session running, edit the file and run `mise run check`. If a forge session is running, `forge restart` rebuilds Studio's place from `world/`; it first syncs back what Studio saved, but not what it didn't save: run `mise run sync` first.
 
 ## Art and large models
 

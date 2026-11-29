@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { tidyWorld } from "./world-tidy.ts";
 
 export type Run = (
 	command: string,
@@ -422,6 +423,7 @@ export function syncStale(input: SyncInput): Outcome {
 				`Rojo couldn't sync ${input.place} against the base world: ${(syncback.stderr || syncback.stdout).trim()}`,
 			);
 		}
+		for (const found of where) tidyWorld(path.join(studioRoot, ...(found?.rel ?? "").split("/").filter(Boolean)));
 		const outcome = emptyOutcome();
 		input.worlds.forEach((world, index) => {
 			const found = where[index] as { top: string; rel: string };
