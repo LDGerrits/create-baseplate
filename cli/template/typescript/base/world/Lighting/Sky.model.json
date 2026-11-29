@@ -1,0 +1,15 @@
+{
+	"className": "Sky",
+	"properties": {
+		"MoonTextureContent": "rbxassetid://6444320592",
+		"SkyboxBackContent": "rbxassetid://6444884337",
+		"SkyboxDownContent": "rbxassetid://6444884785",
+		"SkyboxFrontContent": "rbxassetid://6444884337",
+		"SkyboxLeftContent": "rbxassetid://6444884337",
+		"SkyboxRightContent": "rbxassetid://6444884337",
+		"SkyboxUpContent": "rbxassetid://6412503613",
+		"SourceAssetId": 332039975,
+		"SunAngularSize": 11,
+		"SunTextureContent": "rbxassetid://6196665106"
+	}
+}

@@ -2,7 +2,8 @@
 // typed. Rojo writes each 32-bit float as the 64-bit number nearest it (0.6 as 0.6000000238418579):
 // this writes the shortest number that reads back as the same float. Rojo's ignoreProperties rule
 // leaves a service's own properties alone (SerializedOverrides came back in every project file):
-// this drops them there too, and a Lighting TimeOfDay that only repeats its ClockTime. forge runs it
+// this drops them there too. Studio saves Lighting's time as TimeOfDay, and syncback can keep a stale
+// ClockTime beside it: this keeps the time as ClockTime, from TimeOfDay when they differ. forge runs it
 // after each syncback (rbx-forge.config.ts), and scripts/world-merge.ts on Studio's side of a merge.
 import fs from "node:fs";
 import path from "node:path";
@@ -20,6 +21,15 @@ export function shortFloat(value: number): number {
 
 const PROPERTY_KEYS = new Set(["$properties", "properties"]);
 
+/** The hours in a TimeOfDay such as "14:30:00", or undefined when it isn't one. */
+function hours(timeOfDay: unknown): number | undefined {
+	if (typeof timeOfDay !== "string") return undefined;
+	const match = /^(-?\d+):(\d+):(\d+)$/.exec(timeOfDay);
+	if (match === null) return undefined;
+	const [h, m, s] = match.slice(1).map(Number) as [number, number, number];
+	return Number((h + m / 60 + s / 3600).toFixed(6));
+}
+
 /** `value` with its floats shortened and the `ignored` properties dropped. */
 export function tidyJson(value: unknown, ignored: ReadonlySet<string>): unknown {
 	if (typeof value === "number") return shortFloat(value);
@@ -32,7 +42,14 @@ export function tidyJson(value: unknown, ignored: ReadonlySet<string>): unknown 
 			const kept: Record<string, unknown> = {};
 			for (const [name, property] of Object.entries(properties)) {
 				if (ignored.has(name)) continue;
-				if (name === "TimeOfDay" && "ClockTime" in properties) continue;
+				if (name === "TimeOfDay" && "ClockTime" in properties) {
+					const time = hours(property);
+					const clock = properties.ClockTime;
+					if (time !== undefined && typeof clock === "number" && Math.abs(time - clock) > 1 / 7200)
+						kept.ClockTime = time;
+					continue;
+				}
+				if (name === "ClockTime" && "ClockTime" in kept) continue;
 				kept[name] = tidyJson(property, ignored);
 			}
 			result[key] = kept;

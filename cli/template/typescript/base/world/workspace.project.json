@@ -13,13 +13,24 @@
 			"ParticlesUseDynamicWind": {
 				"Enum": 0
 			},
+			"PlayerCharacterDestroyBehavior": "Enabled",
+			"PlayerScriptsUseInputActionSystem": "Enabled",
 			"ReplicationFrequency": {
 				"Enum": 0
 			},
 			"ReplicationThroughput": {
 				"Enum": 0
 			},
-			"StreamingEnabled": true
+			"SignalBehavior": "Deferred",
+			"StreamingEnabled": true,
+			"StreamingIntegrityMode": "PauseOutsideLoadedArea",
+			"StreamOutBehavior": "Opportunistic",
+			"WorldPivotData": {
+				"OptionalCFrame": {
+					"orientation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+					"position": [0.0, 0.0, 0.0]
+				}
+			}
 		}
 	}
 }

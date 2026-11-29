@@ -4,14 +4,22 @@
 		"$className": "Lighting",
 		"$path": "Lighting",
 		"$properties": {
-			"Brightness": 1,
-			"ClockTime": 14,
+			"Ambient": [0.27450982, 0.27450982, 0.27450982],
+			"Brightness": 3,
+			"ClockTime": 14.5,
+			"EnvironmentDiffuseScale": 1,
+			"EnvironmentSpecularScale": 1,
+			"FogColor": [0.75294125, 0.75294125, 0.75294125],
+			"GeographicLatitude": 0,
+			"GlobalShadows": true,
 			"LightAttenuationMode": {
 				"Enum": 0
 			},
-			"LightingStyle": "Realistic",
+			"OutdoorAmbient": [0.27450982, 0.27450982, 0.27450982],
+			"Outlines": false,
 			"PrioritizeLightingQuality": true,
-			"Technology": "Future"
+			"ShadowSoftness": 0.2,
+			"Technology": "ShadowMap"
 		}
 	}
 }

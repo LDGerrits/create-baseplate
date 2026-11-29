@@ -57,9 +57,12 @@ end
 
 for _, service in game:GetChildren() do
 	local node = map[service.Name]
-	if type(node) == "table" then
+	if table.find(CONTENT_SERVICES, service.Name) == nil then
+		-- A project file may set such a service's properties; what it holds is still Roblox's.
+		continue
+	elseif type(node) == "table" then
 		walk(service, node)
-	elseif node == nil and table.find(CONTENT_SERVICES, service.Name) ~= nil then
+	elseif node == nil then
 		for _, child in service:GetChildren() do
 			report(child)
 		end

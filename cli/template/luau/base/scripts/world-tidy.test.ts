@@ -33,6 +33,14 @@ test("tidyJson drops ignored properties and a TimeOfDay that repeats ClockTime, 
 		),
 		{ tree: { $properties: { ClockTime: 17.6 }, Sky: { $properties: { TimeOfDay: "12:00:00" } } } },
 	);
+	assert.deepEqual(
+		tidyJson({ $properties: { ClockTime: 14, TimeOfDay: "14:30:00" } }, ignored),
+		{ $properties: { ClockTime: 14.5 } },
+		"Studio saves the time as TimeOfDay, so a stale ClockTime beside it gives way",
+	);
+	assert.deepEqual(tidyJson({ $properties: { TimeOfDay: "14:30:00", ClockTime: 14 } }, ignored), {
+		$properties: { ClockTime: 14.5 },
+	});
 	assert.deepEqual(tidyJson({ className: "Atmosphere", properties: { Density: 0.27000001072883606 } }, ignored), {
 		className: "Atmosphere",
 		properties: { Density: 0.27 },

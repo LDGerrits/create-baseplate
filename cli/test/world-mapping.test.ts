@@ -14,6 +14,7 @@ const MAPPED = [
 	"StarterPack",
 	"StarterPlayer",
 	"Teams",
+	"TextChatService",
 	"Workspace",
 ];
 
@@ -48,8 +49,17 @@ function checkWorld(world: string, place?: string) {
 	assert.ok(project.syncbackRules.ignoreTrees.includes("StarterPlayer/StarterPlayerScripts"));
 	const workspace = JSON.parse(fs.readFileSync(path.join(world, "workspace.project.json"), "utf8"));
 	assert.equal(workspace.tree.$properties.StreamingEnabled, true);
-	// What Studio adds to a new place, so that a first sync of an untouched game changes nothing.
-	assert.deepEqual(project.tree.StarterPlayer.$properties, { UseImprovedCharacterEvents: { Enum: 0 } });
+	// What Studio's Baseplate template sets, so that a first sync of an untouched game changes nothing.
+	assert.deepEqual(project.tree.StarterPlayer.$properties, {
+		AvatarJointUpgrade: "Enabled",
+		CameraMaxZoomDistance: 128,
+		CharacterBreakJointsOnDeath: false,
+		CharacterUseJumpPower: false,
+		UseImprovedCharacterEvents: { Enum: 0 },
+	});
+	// The place has StarterPlayerScripts before Rojo serves the code into it.
+	assert.deepEqual(project.tree.StarterPlayer.StarterPlayerScripts, { $className: "StarterPlayerScripts" });
+	assert.equal(project.tree.TextChatService.$properties.ChatVersion, "TextChatService");
 	assert.ok(fs.existsSync(path.join(world, "StarterPlayer", "StarterCharacterScripts.rbxm")));
 }
 

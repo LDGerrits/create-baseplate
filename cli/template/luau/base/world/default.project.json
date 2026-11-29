@@ -36,13 +36,27 @@
 			"$className": "StarterPlayer",
 			"$path": "StarterPlayer",
 			"$properties": {
+				"AvatarJointUpgrade": "Enabled",
+				"CameraMaxZoomDistance": 128,
+				"CharacterBreakJointsOnDeath": false,
+				"CharacterUseJumpPower": false,
 				"UseImprovedCharacterEvents": {
 					"Enum": 0
 				}
+			},
+			"StarterPlayerScripts": {
+				"$className": "StarterPlayerScripts"
 			}
 		},
 		"Teams": {
 			"$path": "Teams"
+		},
+		"TextChatService": {
+			"$className": "TextChatService",
+			"$properties": {
+				"ChatVersion": "TextChatService",
+				"IsLegacyChatDisabled": true
+			}
 		},
 		"Workspace": {
 			"$path": "workspace.project.json"
