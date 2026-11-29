@@ -3,7 +3,7 @@ title: UI
 description: React or Vide components, stories, and checking them as pictures without Studio.
 ---
 
-In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--ui vide`. A [Luau game](/luau/) starts with Vide, and takes react-lua from Wally with `--ui react`, written with `React.createElement`. A new game mounts no UI: the `build-ui` skill (`.agents/skills/build-ui/SKILL.md`) shows how to mount a root. Each component worth looking at has a story beside it, `<component>.story.tsx`, in UI Labs' format, so it shows in the UI Labs plugin in Studio too. In a Luau game, stories are `<Component>.story.luau`; the commands below are the same.
+In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--ui vide`. A [Luau game](/luau/) starts with Vide, and takes react-lua from Wally with `--ui react`, written with `React.createElement`. A new game mounts an empty root, `src/app/client/app.tsx` (`App.luau` in a Luau game), where its screens go, and ships one UI primitive with its story, a button in `src/platform/ui/client/`, so `mise run ui` draws a picture from the start; the `build-ui` skill (`.agents/skills/build-ui/SKILL.md`) covers the rest. Each component worth looking at has a story beside it, `<component>.story.tsx`, in UI Labs' format, so it shows in the UI Labs plugin in Studio too. In a Luau game, stories are `<Component>.story.luau`; the commands below are the same.
 
 - `mise run ui` renders every story to a picture, offline, and prints each picture's path.
 - `mise run ui -- --story <path>.story.tsx --actions '<json>'` (`.story.luau` in a Luau game) clicks or types into a story and prints what it printed, to check a component responds.

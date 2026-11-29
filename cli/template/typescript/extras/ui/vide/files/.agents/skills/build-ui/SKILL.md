@@ -7,7 +7,7 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 Vide from `@rbxts/vide`. Components are functions that run once and return instances. State lives in sources, read by calling them (`clicks()`), and a prop given a function updates when the sources it reads change (`` Text={() => `Clicks: ${clicks()}`} ``). Make state with `source`, derive values with `derive`, run code when sources change with `effect`, and dispose of subscriptions with `cleanup`. Each component has a story beside it, `<component>.story.tsx`, made with `CreateVideStory` from `@rbxts/ui-labs`. A story renders the component alone, so pass in through props what comes from controllers.
 
-The game starts with no UI mounted. To add one, write the root component (`src/app/client/app.tsx`, a `<screengui ResetOnSpawn={false}>` holding your components) and mount it from a controller, such as `src/app/client/ui-controller.tsx`, which `main.client.ts` starts because of its file name:
+The UI root is `src/app/client/app.tsx`, a `<screengui ResetOnSpawn={false}>` holding the screens, which `src/app/client/ui-controller.tsx` mounts (`main.client.ts` starts it because of its file name). A new screen goes in the root. The game's UI primitives are in `src/platform/ui/client/`, starting with `button.tsx`: use them, so every screen looks the same, and add a primitive there (with its story) when a second screen needs the same piece. The controller:
 
 ```tsx
 // src/app/client/ui-controller.tsx

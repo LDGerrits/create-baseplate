@@ -5,7 +5,7 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 # Build UI
 
-React from `@rbxts/react`. The game starts with no UI mounted. To add one, write the root component and mount it from a controller, such as `src/app/client/ui-controller.tsx`: `main.client.ts` starts every controller in a `client/` file named `<name>-controller.ts` or `.tsx`. The root is a `<screengui>` with `ResetOnSpawn={false}`, or it vanishes each time the character respawns:
+React from `@rbxts/react`. The UI root is `src/app/client/app.tsx`, a `<screengui>` with `ResetOnSpawn={false}` (or it would vanish each time the character respawns), which `src/app/client/ui-controller.tsx` mounts: `main.client.ts` starts every controller in a `client/` file named `<name>-controller.ts` or `.tsx`. A new screen goes in the root, as a feature's panel does here:
 
 ```tsx
 // src/app/client/app.tsx
@@ -30,6 +30,8 @@ export function App() {
 	);
 }
 ```
+
+The game's UI primitives are in `src/platform/ui/client/`, starting with `button.tsx`: use them, so every screen looks the same, and add a primitive there (with its story) when a second screen needs the same piece. The controller that mounts the root:
 
 ```tsx
 // src/app/client/ui-controller.tsx

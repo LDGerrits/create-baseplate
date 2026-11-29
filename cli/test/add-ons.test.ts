@@ -156,9 +156,11 @@ test("creates a Luau game from the Luau template", () => {
 	assert.match(read("src/app/server/Main.server.luau"), /Loader\.MatchesName\("Service\$"\)/);
 	assert.match(read("src/app/client/Start.luau"), /Loader\.MatchesName\("Controller\$"\)/);
 	assert.deepEqual(fs.readdirSync(path.join(dir, "src/features")), ["spinner"], "only the components example");
-	for (const example of ["src/app/client/App.luau", "tests/e2e/clicker.luau"]) {
-		assert.ok(!fs.existsSync(path.join(dir, example)), `${example} isn't in the starting game`);
-	}
+	assert.ok(!fs.existsSync(path.join(dir, "tests/e2e/clicker.luau")), "no example end-to-end test");
+	// The UI starts as an empty root and one primitive with its story, in Vide.
+	assert.match(read("src/app/client/App.luau"), /create\("ScreenGui"\)/);
+	assert.match(read("src/app/client/Start.luau"), /Vide\.mount\(App/);
+	assert.match(read("src/platform/ui/client/Button.story.luau"), /CreateVideStory/);
 	assert.ok(fs.existsSync(path.join(dir, ".claude/plugins/luau/.claude-plugin/plugin.json")));
 	assert.ok(fs.lstatSync(path.join(dir, ".claude/skills")).isSymbolicLink());
 	assert.ok(fs.existsSync(path.join(dir, ".gitignore")), ".gitignore restored from _gitignore");
@@ -220,7 +222,13 @@ test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () =
 	for (const vide of ["Vide =", "VideRipple =", "VideCharm ="]) {
 		assert.doesNotMatch(wally, new RegExp(`^${vide}`, "m"), `${vide} is gone`);
 	}
-	assert.ok(!fs.existsSync(path.join(dir, "src/app/client/App.luau")), "no UI root to start with");
+	// The starting UI is react-lua's, with nothing of Vide left.
+	assert.match(read("src/app/client/App.luau"), /React\.createElement\("ScreenGui"/);
+	assert.match(read("src/app/client/Start.luau"), /ReactRoblox\.createRoot/);
+	assert.match(read("src/platform/ui/client/Button.story.luau"), /CreateReactStory/);
+	for (const file of ["src/app/client/App.luau", "src/app/client/Start.luau", "src/platform/ui/client/Button.luau"]) {
+		assert.doesNotMatch(read(file), /Vide/, file);
+	}
 	const agents = read("AGENTS.md");
 	assert.match(agents, /## UI\n\nReact/);
 	assert.doesNotMatch(agents, /\bVide\b/, "AGENTS.md names no Vide package");
@@ -320,7 +328,16 @@ test("swaps React for Vide", () => {
 	}
 	assert.match(read("tsconfig.json"), /"jsxFactory": "Vide\.jsx"/);
 	assert.doesNotMatch(read("eslint.config.ts"), /react/);
-	assert.ok(!fs.existsSync(path.join(dir, "src/app/client/app.tsx")), "no UI is mounted");
+	// The starting UI is Vide's, with nothing of React left.
+	assert.match(read("src/app/client/ui-controller.tsx"), /mount\(\(\) => <App \/>/);
+	assert.match(read("src/platform/ui/client/button.story.tsx"), /CreateVideStory/);
+	for (const file of [
+		"src/app/client/app.tsx",
+		"src/app/client/ui-controller.tsx",
+		"src/platform/ui/client/button.tsx",
+	]) {
+		assert.doesNotMatch(read(file), /React/, file);
+	}
 	const buildUi = read(".agents/skills/build-ui/SKILL.md");
 	assert.match(buildUi, /CreateVideStory/, "the build-ui skill is Vide's");
 	assert.doesNotMatch(buildUi, /\bReact\b|@rbxts\/react/, "the build-ui skill names no React package");
