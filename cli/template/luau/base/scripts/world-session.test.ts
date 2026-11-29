@@ -360,3 +360,24 @@ test("in a multi-place game, a place's sync waits for another place's to finish,
 		fs.rmSync(top, { recursive: true, force: true });
 	}
 });
+
+test("a syncback that fires right after a session's build, before the build's hook ran, syncs instead of refusing", () => {
+	const dir = makeGame();
+	try {
+		assert.equal(session(dir, "open").status, 0);
+		const early = session(dir, "before-syncback");
+		assert.equal(early.status, 1, "nothing is built yet");
+		assert.match(early.output, /still being built/);
+		const lune = spawnSync("lune", ["run", "make"], {
+			cwd: dir,
+			encoding: "utf8",
+			env: { ...process.env, PLACE: worldPlace(dir) },
+		});
+		assert.equal(lune.status, 0, lune.stderr);
+		const synced = session(dir, "before-syncback");
+		assert.equal(synced.status, 0, synced.output);
+		assert.match(fs.readFileSync(path.join(dir, ".forge", "world-stamp.json"), "utf8"), /"world":/);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});

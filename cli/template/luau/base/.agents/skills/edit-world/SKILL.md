@@ -27,6 +27,7 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 - **One `execute_luau` call per piece**, with `datamodel_type` `Edit`: a script that makes a whole platform run, room or row of trees, not a call per part. Group what you build into one `Model` per area or asset, named for what it is, under `Workspace` (or a folder of related models); assets the game clones go in `ReplicatedStorage.Assets` (what clients need) or `ServerStorage` (server only), and UI designed in Studio in `StarterGui`: each becomes one `.rbxm` (`world/Workspace/Town.rbxm`), so a change shows in one small diff and two people on different areas don't collide. Name the parts that matter; syncback names the files after them. Loose parts in `Workspace` are one file each.
 - **Undo:** each `execute_luau` call is one step in Studio's history, so `game:GetService("ChangeHistoryService"):Undo()` in the next call takes back the last one.
 - **Many instances** (a few hundred and up): build in chunks of up to about 1000, each in a container that isn't parented yet; parent the chunk, then `task.wait()` once before the next. Studio is frozen until the script yields, and the MCP connection can drop.
+- **Performance:** keep scenery anchored; turn off `CanCollide`, `CanTouch` and `CastShadow` on small decoration nobody walks into; give a light `Shadows` only where it shows. To measure, use Roblox's own skills in Studio (`list_roblox_skills`: profiling and scene analysis), and playtest on the slowest device the game targets.
 - **What code reacts to** (lava, checkpoints, doors) gets a tag (`CollectionService:AddTag` in Studio) rather than a special name, as the game's components look for tags.
 - **Assets made by AI or taken from the store** (`generate_scene`, `generate_procedural_model`, `generate_mesh`, `generate_material`, `generate_texture`, `insert_asset`): only when the user asked for them, since each uploads a permanent asset to their account or puts someone else's in the game. Start the generation tools with `async` `true` and wait with `wait_job_finished` when you need the result. A mesh comes back as a `MeshPart` that points to its asset ID, so it stays small in `world/`.
 
@@ -57,18 +58,18 @@ Make a change in Studio, as above, and sync it back; a hand edit can't touch an 
 
 A copy placed by hand is a separate instance: changing the original leaves it as it was. To place an asset many times, keep it once and place markers:
 
-1. Keep the asset in `world/ServerStorage/Props/`, as a model named after it.
+1. Keep the asset in `world/ServerStorage/Props/`, as a model named after it, with its `WorldPivot` at its base, where it stands on the ground.
 2. Where it stands, place a marker: an anchored, invisible, non-colliding Part named after the asset, tagged `Prop`, its pivot where the asset's goes.
 3. A server service swaps each marker for the asset when the game starts: for each part `CollectionService` tags `Prop`, clone the model of its name, `PivotTo` the marker's pivot, parent it where the marker was, and destroy the marker. Give it a spec, and fail loudly on a marker whose asset is missing.
 
-Changing the asset then changes every place it stands, and the world's files stay small. A render of `build/game.rbxl` shows the markers, not the assets: they're swapped in only when the game runs.
+Changing the asset then changes every place it stands, and the world's files stay small. A render of `build/game.rbxl` shows the markers, not the assets: they're swapped in only when the game runs. To see them while you build, clone each asset to its marker's pivot under `workspace.CurrentCamera`: syncback ignores the camera, so the copies never reach `world/`, and they're gone after `forge restart`.
 
 ## Gotchas
 
 - Syncback stops, writing nothing, when two instances directly under a mapped service or folder (`Workspace`, `Lighting`, `ReplicatedStorage.Assets`, `ServerStorage`, `StarterGui`, ...) share a name, or when a name can't be a file name (a trailing space, `/`, `:`). Group what repeats instead of renaming it: a `Model` or `Folder` (a forest, a row of lamps) becomes one `.rbxm`, and names repeat freely inside it.
 - Sync with `mise run sync`, which saves before it syncs: without a save, syncback reads the last saved place.
 - Syncback picks the file type for a new instance (an `.rbxm` for a part or a model, a `.model.json` for a `Sky`, `Sound` or `ParticleEmitter`), and an instance keeps the type it has. A link between two files, such as a weld's `Part0` in another model, is a `Rojo_Target_<Property>` attribute holding the target's `Rojo_Id`, which textconv shows as an attribute.
-- Studio joins touching parts with a `Snap` when it opens the place; syncback keeps the joint, with `Rojo_Id` attributes to link it.
+- Studio joins touching parts with a `Snap` when it opens the place; syncback keeps the joint, with `Rojo_Id` attributes to link it. That, and Studio writing a file back with properties the original left out, can grow an `.rbxm` whose textconv diff shows little: the diff is what changed.
 - `forge restart` rebuilds Studio's place from `world/`: it syncs back what Studio saved first, and drops what it didn't save, so run `mise run sync` first. When `world/` changed since the place was built, it merges them into it first and stops at a conflict: resolve it, run `mise run sync` (it merges only what Studio changed since the conflict), then restart. To drop Studio's edits instead, delete the place file (`build/<checkout>.world.rbxl`); what the merge already wrote into `world/` stays, so check `git diff world/`.
 - An edit to `world/`'s files reaches Studio only through `forge restart`. Rojo serves just the code, and its live sync couldn't set a MeshId, Terrain or a union anyway.
 - Terrain is one blob that rbx-merge can't merge inside, so one person changes it at a time. When two branches both changed it, keep one side and redo the other's edit in Studio.

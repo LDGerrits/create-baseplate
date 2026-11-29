@@ -320,6 +320,15 @@ export function beforeSyncback() {
 	lock();
 	// A syncback that failed after a merge left Studio's copy in world/: the merged one comes first.
 	putBack(false);
+	const building = read();
+	if (building.world === undefined && building.pending !== undefined) {
+		// forge's save watcher can fire on the place a starting session just built, before the build's
+		// own hook recorded it.
+		if (place === undefined || place < building.pending.at) {
+			release(`${PLACE} is still being built, so there is nothing to sync yet; the next save syncs.`);
+		}
+		built();
+	}
 	const stamp = read();
 	const problem = staleness(stamp, hashWorlds());
 	if (problem !== undefined && problem !== "merge") release(problem);
