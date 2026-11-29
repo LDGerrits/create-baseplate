@@ -32,5 +32,7 @@
 		"ignoreDeprecations": "6.0",
 		"skipLibCheck": true
 	},
-	"include": ["src"]
+	"include": ["src"],
+	// The Node tooling and config files, so editors type them with tsconfig.node.json.
+	"references": [{ "path": "./tsconfig.node.json" }]
 }

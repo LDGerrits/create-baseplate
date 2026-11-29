@@ -52,7 +52,7 @@ end
 
 -- The server creates the remotes as its services load; Remo names each after its namespace.
 local function remote(name: string): RemoteEvent
-	return waitFor(`the dailyReward.{name} remote`, function()
+	return waitFor(`the dailyReward.{name} remote`, function(): RemoteEvent?
 		for _, descendant in game:GetService("ReplicatedStorage"):GetDescendants() do
 			if descendant.Name == `dailyReward.{name}` and descendant:IsA("RemoteEvent") then
 				return descendant

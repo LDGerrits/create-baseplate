@@ -85,11 +85,12 @@ const steps: Step[] = [
 		command: 'node .baseplate/tooling/scripts/each-place.ts --parallel "rogen check"',
 		needs: ["compile"],
 	},
-	{ name: "luau-lsp", command: "node .baseplate/tooling/scripts/luau.ts analyze", needs: ["format"] },
+	// After compile: the sourcemap holds the compiled TypeScript, which Luau modules may require.
+	{ name: "luau-lsp", command: "node .baseplate/tooling/scripts/luau.ts analyze", needs: ["compile"] },
 	{
 		name: "luau-lsp-tooling",
 		command: "node .baseplate/tooling/scripts/luau.ts analyze --tooling",
-		needs: ["format"],
+		needs: ["compile"],
 		tooling: true,
 	},
 	{ name: "selene", command: "node .baseplate/tooling/scripts/luau.ts selene", needs: ["format"] },

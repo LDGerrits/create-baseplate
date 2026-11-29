@@ -4,6 +4,9 @@
 		"roblox-ts.vscode-roblox-ts",
 		"biomejs.biome",
 		"dbaeumer.vscode-eslint",
-		"evaera.vscode-rojo"
+		"evaera.vscode-rojo",
+		"johnnymorganz.luau-lsp",
+		"johnnymorganz.stylua",
+		"kampfkarren.selene-vscode"
 	]
 }

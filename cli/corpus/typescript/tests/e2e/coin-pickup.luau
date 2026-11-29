@@ -29,9 +29,10 @@ return {
 
 	Client = function()
 		local player = game:GetService("Players").LocalPlayer
-		local counter = waitFor("the coin counter", function()
+		local counter = waitFor("the coin counter", function(): IntValue?
 			local leaderstats = player:FindFirstChild("leaderstats")
-			return leaderstats and leaderstats:FindFirstChild("Coins")
+			local coins = leaderstats and leaderstats:FindFirstChild("Coins")
+			return if coins and coins:IsA("IntValue") then coins else nil
 		end)
 		assert(counter.Value == 0, `expected 0, got {counter.Value}`)
 		print("@done")

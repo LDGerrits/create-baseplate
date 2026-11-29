@@ -69,7 +69,7 @@
 		},
 		{
 			"file": "eslint.config.ts",
-			"from": ", \"**/world.d.ts\"",
+			"from": "\t\t\t\"**/world.d.ts\",\n",
 			"to": ""
 		},
 		{

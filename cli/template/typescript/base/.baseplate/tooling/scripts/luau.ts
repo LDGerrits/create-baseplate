@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import spawn from "cross-spawn";
+import { placeDirs, writeSourcemap } from "./luau-sourcemap.ts";
 
 export function luauFolders(root: string, names: string[]): string[] {
 	const places = ["", ...(fs.existsSync(path.join(root, "projects")) ? subfolders(path.join(root, "projects")) : [])];
@@ -77,17 +78,33 @@ if (import.meta.main) {
 		if (tool === "selene") exec("selene", folders);
 		exec("stylua", flag === "--fix" ? folders : ["--check", ...folders]);
 	} else if (tool === "analyze") {
-		// With --tooling, the tooling's Lune scripts. The test harness beside them requires what only a
-		// built place holds, which luau-lsp can't see without a sourcemap.
+		// Each place with its own sourcemap (luau-sourcemap.ts), and the editor's luau-lsp settings, so the
+		// check and the editor agree. With --tooling, the tooling's Luau instead (its Lune scripts and the
+		// test harness), typed against the first place.
 		const scripts = path.join(".baseplate", "tooling", "scripts");
-		const folders =
-			flag === "--tooling"
-				? fs
-						.readdirSync(scripts)
-						.filter((file) => file.endsWith(".luau"))
-						.map((file) => path.join(scripts, file))
-				: luauFolders(ROOT, ["src"]);
-		if (folders.length === 0) process.exit(0);
+		const toolingFiles = fs
+			.readdirSync(scripts, { recursive: true, encoding: "utf8" })
+			.filter((file) => file.endsWith(".luau"))
+			.map((file) => path.join(scripts, file));
+		const runs = placeDirs(ROOT)
+			.map((dir) => {
+				const place = path.relative(ROOT, dir);
+				const names = place === "" ? ["src", "tests"] : [`${place}/src`, `${place}/tests`, "projects/common/src"];
+				const files =
+					flag === "--tooling"
+						? toolingFiles
+						: names.filter((name) => {
+								const full = path.join(ROOT, name);
+								return (
+									fs.existsSync(full) &&
+									fs.readdirSync(full, { recursive: true, encoding: "utf8" }).some((file) => /\.luau$/.test(file))
+								);
+							});
+				return { dir, files };
+			})
+			.filter(({ files }) => files.length > 0)
+			.slice(0, flag === "--tooling" ? 1 : undefined);
+		if (runs.length === 0) process.exit(0);
 		if (flag === "--tooling") luneTypes();
 		const probe = spawn.sync("luau-lsp", ["--version"], { encoding: "utf8" });
 		const version = probe.stdout?.trim().replace(/^.*?(\d+\.\d+\.\d+).*$/s, "$1") ?? "";
@@ -96,24 +113,38 @@ if (import.meta.main) {
 			process.exit(1);
 		}
 		const types = await definitions(version);
-		const run = spawn.sync(
-			"luau-lsp",
-			[
-				"analyze",
-				"--flag:LuauSolverV2=true",
-				"--platform=roblox",
-				`--definitions=@roblox=${types}`,
-				"--base-luaurc=.luaurc",
-				...folders,
-			],
-			{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-		);
-		// luau-lsp also logs what it loads; only the problems matter. It exits 0 when it can't read a file.
-		const problems = `${run.stdout}${run.stderr}`
-			.split(/\r?\n/)
-			.filter((line) => line.trim() !== "" && !/^\[(INFO|WARN)\]/.test(line));
+		const problems = new Set<string>();
+		let status = 0;
+		for (const { dir, files } of runs) {
+			const sourcemap = path.join(dir, "sourcemap.json");
+			const problem = writeSourcemap(dir, sourcemap);
+			if (problem !== undefined) {
+				console.error(problem);
+				process.exit(1);
+			}
+			const run = spawn.sync(
+				"luau-lsp",
+				[
+					"analyze",
+					"--flag:LuauSolverV2=true",
+					"--platform=roblox",
+					`--settings=${path.join(".vscode", "settings.json")}`,
+					`--sourcemap=${sourcemap}`,
+					`--definitions=@roblox=${types}`,
+					"--base-luaurc=.luaurc",
+					...files,
+				],
+				{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+			);
+			// luau-lsp also logs what it loads; only the problems matter. It exits 0 when it can't read a file.
+			// The sourcemap's paths are absolute, so luau-lsp names files by them: shorten them to the root's.
+			for (const line of `${run.stdout}${run.stderr}`.split(/\r?\n/))
+				if (line.trim() !== "" && !/^\[(INFO|WARN)\]/.test(line))
+					problems.add(line.replace(`${path.resolve(ROOT)}${path.sep}`, ""));
+			if (run.status !== 0) status = run.status ?? 1;
+		}
 		for (const problem of problems) console.log(problem);
-		process.exit(problems.length > 0 ? 1 : (run.status ?? 1));
+		process.exit(problems.size > 0 ? 1 : status);
 	} else {
 		console.error("usage: node .baseplate/tooling/scripts/luau.ts stylua [--fix] | selene | analyze [--tooling]");
 		process.exit(2);

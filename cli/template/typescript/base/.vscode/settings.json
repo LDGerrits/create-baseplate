@@ -5,6 +5,13 @@
 	"files.eol": "\n",
 	"typescript.tsdk": "node_modules/typescript/lib",
 	"typescript.enablePromptUseWorkspaceTsdk": true,
+	"[luau]": { "editor.defaultFormatter": "JohnnyMorganz.stylua" },
+	"luau-lsp.platform.type": "roblox",
+	"luau-lsp.fflags.enableNewSolver": true,
+	"luau-lsp.diagnostics.strictDatamodelTypes": true,
+	"luau-lsp.sourcemap.generatorCommand": "mise exec -- node .baseplate/tooling/scripts/luau-sourcemap.ts",
+	"luau-lsp.sourcemap.useVSCodeWatcher": true,
+	"luau-lsp.ignoreGlobs": ["**/node_modules/**", "**/out/**", "**/include/**", "**/.luau-lsp/**"],
 	"explorer.fileNesting.enabled": true,
 	"explorer.fileNesting.expand": false,
 	"explorer.fileNesting.patterns": {
@@ -19,6 +26,7 @@
 		".env.example": ".env, .env.*"
 	},
 	"files.exclude": {
+		"**/.luau-lsp": true,
 		".rotor": true,
 		"include": true,
 		"flamework.build": true,
@@ -30,6 +38,8 @@
 		"out": true,
 		"build": true,
 		"dist": true,
+		"sourcemap.json": true,
+		"projects/*/sourcemap.json": true,
 		"projects/*/build": true,
 		"*.project.json": true,
 		"projects/*/*.project.json": true
