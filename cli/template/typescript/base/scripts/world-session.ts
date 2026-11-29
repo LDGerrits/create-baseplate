@@ -192,7 +192,7 @@ interface ForgeConfig {
  * place's base, so a later sync merges again from the same base, and what an earlier one merged is
  * no conflict. Returns what it did, and whether a conflict waits for a person.
  */
-export function mergeStale(stamp: Stamp, place = modified()): { report: string; conflicted: boolean } {
+export function mergeStale(stamp: Stamp, place = modified()): { report: string; conflicted: boolean; empty?: boolean } {
 	if (stamp.base === undefined) throw new Error(STALE);
 	const waiting = (stamp.conflicts ?? []).filter(isOpen);
 	if (waiting.length > 0) {
@@ -222,7 +222,9 @@ export function mergeStale(stamp: Stamp, place = modified()): { report: string; 
 	}
 	write({ ...stamp, place, conflicts: outcome.conflicts });
 	const conflicted = outcome.conflicts.length > 0;
+	const empty = Object.values(outcome).every((list) => list.length === 0);
 	return {
+		empty,
 		report: `${describe(outcome)}\n${
 			conflicted
 				? "The rest of Studio's edits are in world/ (review them with `git diff world/`). Resolve the conflicts above, then sync again, and run `forge restart` so Studio's place shows the merged world."
@@ -232,7 +234,7 @@ export function mergeStale(stamp: Stamp, place = modified()): { report: string; 
 	};
 }
 
-function mergeOrFail(stamp: Stamp, place?: number): { report: string; conflicted: boolean } {
+function mergeOrFail(stamp: Stamp, place?: number): { report: string; conflicted: boolean; empty?: boolean } {
 	try {
 		return mergeStale(stamp, place);
 	} catch (error) {
@@ -339,7 +341,9 @@ export function beforeSyncback() {
 	// forge's own syncback runs next and writes Studio's older copy over what the pull changed;
 	// after-syncback puts this merged world back.
 	setAside(worldDirs());
-	write({ ...read(), syncing: place, merging: true, report: merged.report });
+	// A sync that found nothing new (Studio's save watcher merged first) keeps the report of the one that did.
+	const now = read();
+	write({ ...now, syncing: place, merging: true, report: merged.empty && now.report ? now.report : merged.report });
 	console.error(merged.report);
 }
 
