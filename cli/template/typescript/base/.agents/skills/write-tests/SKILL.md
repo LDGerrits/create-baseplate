@@ -28,10 +28,11 @@ When a decision depends on the time, take `now` as a parameter, so a spec passes
 A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player's client in one process; `.baseplate/tooling/scripts/test.ts` runs every file there. Start one from this one, a daily reward's, which asks the server for the seconds left through the feature's remotes as a client would and checks the answer; put a test in it for each request a client sends:
 
 ```luau
+--!nolint DeprecatedApi
 local function bootServer()
 	local main = game:GetService("ServerScriptService").app.main
 	local run = assert(loadstring(main.Source, "=" .. main:GetFullName()))
-	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }))
+	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
 
@@ -51,7 +52,7 @@ end
 local NETWORK = "/daily-reward-network@DailyRewardNetwork"
 
 local function remote(name: string): RemoteEvent
-	return waitFor(`the daily-reward {name} remote`, function()
+	return waitFor(`the daily-reward {name} remote`, function(): RemoteEvent?
 		for _, folder in game:GetService("ReplicatedStorage"):GetChildren() do
 			if folder:IsA("Folder") and string.find(folder.Name, NETWORK, 1, true) then
 				local found = folder:FindFirstChild(name)

@@ -1,9 +1,10 @@
+--!nolint DeprecatedApi
 -- ree never fires `Touched`; the engine spec beside the service covers the touch.
 
 local function bootServer()
 	local main = game:GetService("ServerScriptService").app.main
 	local run = assert(loadstring(main.Source, "=" .. main:GetFullName()))
-	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }))
+	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
 
@@ -28,9 +29,10 @@ return {
 
 	Client = function()
 		local player = game:GetService("Players").LocalPlayer
-		local counter = waitFor("the coin counter", function()
+		local counter = waitFor("the coin counter", function(): IntValue?
 			local leaderstats = player:FindFirstChild("leaderstats")
-			return leaderstats and leaderstats:FindFirstChild("Coins")
+			local coins = leaderstats and leaderstats:FindFirstChild("Coins")
+			return if coins and coins:IsA("IntValue") then coins else nil
 		end)
 		assert(counter.Value == 0, `expected 0, got {counter.Value}`)
 		print("@done")

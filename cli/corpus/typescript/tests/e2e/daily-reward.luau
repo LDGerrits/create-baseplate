@@ -1,7 +1,8 @@
+--!nolint DeprecatedApi
 local function bootServer()
 	local main = game:GetService("ServerScriptService").app.main
 	local run = assert(loadstring(main.Source, "=" .. main:GetFullName()))
-	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }))
+	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
 
@@ -21,7 +22,7 @@ end
 local NETWORK = "/daily-reward-network@DailyRewardNetwork"
 
 local function remote(name: string): RemoteEvent
-	return waitFor(`the daily-reward {name} remote`, function()
+	return waitFor(`the daily-reward {name} remote`, function(): RemoteEvent?
 		for _, folder in game:GetService("ReplicatedStorage"):GetChildren() do
 			if folder:IsA("Folder") and string.find(folder.Name, NETWORK, 1, true) then
 				local found = folder:FindFirstChild(name)

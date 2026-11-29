@@ -92,7 +92,7 @@ The compiler and ESLint catch the differences (`null`, `.length`, truthiness, `f
 
 ## Luau in a TypeScript game
 
-A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeScript imports it through a `.d.ts` beside it. The check formats it with StyLua, lints it with Selene and type-checks it with luau-lsp, strict. Give each Luau module a `.d.ts` beside it that declares what it returns, and a spec that calls it through those types.
+A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeScript imports it through a `.d.ts` beside it. The check formats it with StyLua, lints it with Selene and type-checks it with luau-lsp, strict, against every instance in the game: `sourcemap.json` places it where its copy lands, so `require(script.Parent.Other)` is typed, and a require of compiled TypeScript gets its Luau. Give each Luau module a `.d.ts` beside it that declares what it returns, and a spec that calls it through those types.
 
 ## Player data
 

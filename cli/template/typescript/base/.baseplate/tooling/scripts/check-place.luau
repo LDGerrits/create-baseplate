@@ -74,7 +74,7 @@ local SERVER_ONLY = { ServerScriptService = true, ServerStorage = true }
 
 local function serviceOf(instance: Instance): string
 	local current = instance
-	while current.Parent ~= nil and current.Parent ~= game do
+	while current.Parent ~= nil and current.Parent ~= (game :: any) do
 		current = current.Parent :: Instance
 	end
 	return current.Name
@@ -106,7 +106,7 @@ for _, script in game:GetDescendants() do
 			report(`imports from missing service {service}`)
 			continue
 		end
-		local target, problem = child(root, quoted(rest))
+		local target, problem = child(root, quoted(rest :: string))
 		if problem ~= nil then
 			report(`import doesn't resolve: {problem}`)
 		elseif target ~= nil and crossesToServer(script, target) then
@@ -117,12 +117,12 @@ for _, script in game:GetDescendants() do
 	-- TS.getModule(script, "@rbxts", "react").path.inside
 	for scope, name, rest in string.gmatch(source, 'TS%.getModule%(script, "([^"]+)", "([^"]+)"%)([%w_%.]*)') do
 		checked += 1
-		local module = getModule(script, scope, name)
+		local module = getModule(script, scope :: string, name :: string)
 		if module == nil then
 			report(`package {scope}/{name} isn't in any node_modules above it; mount its scope in default.rogen.json`)
 			continue
 		end
-		local _, problem = child(module, dotted(rest))
+		local _, problem = child(module, dotted(rest :: string))
 		if problem ~= nil then
 			report(`package import doesn't resolve: {problem}`)
 		end
@@ -144,12 +144,13 @@ for _, script in game:GetDescendants() do
 		if string.match(line, "^%s*%-%-") then
 			continue
 		end
-		for start, chain in string.gmatch(line, "()require%(script([%.%[:][^%)]*%)?)") do
+		for start, matched in string.gmatch(line, "()require%(script([%.%[:][^%)]*%)?)") do
 			-- `option and require(...)` runs only when the option is on; packages ship without those modules.
 			if string.match(string.sub(line, 1, start - 1), "%f[%w]and%s*$") then
 				continue
 			end
 			checked += 1
+			local chain = matched :: string
 			local current: Instance? = script
 			local position = 1
 			while current ~= nil and position <= #chain do
@@ -169,7 +170,7 @@ for _, script in game:GetDescendants() do
 				position = nextPosition :: any
 				local from: Instance = current
 				current = if step == "Parent" then from.Parent else from:FindFirstChild(step)
-				if current == nil and not isLayoutFallback(step) then
+				if not current and not isLayoutFallback(step) then
 					report(`require doesn't resolve: {pathOf(from)} has no {if step == "Parent" then "parent" else `child "{step}"`}`)
 				end
 			end
@@ -180,7 +181,7 @@ for _, script in game:GetDescendants() do
 	for service, rest in string.gmatch(source, 'require%(game:GetService%("(%w+)"%)((:WaitForChild%("[^"]+"%))+)%)') do
 		checked += 1
 		local root = game:FindFirstChildOfClass(service :: any) or game:FindFirstChild(service)
-		local _, problem = if root ~= nil then child(root, quoted(rest)) else nil, `missing service {service}`
+		local _, problem = if root ~= nil then child(root, quoted(rest :: string)) else nil, `missing service {service}`
 		if problem ~= nil then
 			report(`require doesn't resolve: {problem}`)
 		end

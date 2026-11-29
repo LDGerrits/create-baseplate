@@ -59,7 +59,19 @@ const robloxValidExpect: Rule.RuleModule = {
 const zones = [...sideZones, ...(readRules().off.has("layers") ? [] : layerZones(roots, places))];
 
 export default defineConfig(
-	{ ignores: ["**/out/", "**/include/", "**/build/", "node_modules/", "**/*.config.ts", ".agents/", "**/world.d.ts"] },
+	// The game's code only: the tooling and config files are Node's, which tsconfig.node.json type-checks.
+	{
+		ignores: [
+			"**/out/",
+			"**/include/",
+			"**/build/",
+			"node_modules/",
+			"**/*.config.ts",
+			".agents/",
+			".baseplate/",
+			"**/world.d.ts",
+		],
+	},
 	tseslint.configs.strictTypeChecked,
 	// The plugin types its presets as an open record; `recommended` exists.
 	roblox.configs.recommended!,
