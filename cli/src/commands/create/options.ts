@@ -230,7 +230,7 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc 
 		const dir =
 			given ??
 			(await p.text({
-				message: "What will your game be called?",
+				message: "Which folder should your game go in? (. for this one)",
 				placeholder: DEFAULT_APP_NAME,
 				defaultValue: DEFAULT_APP_NAME,
 				validate: (value) => answerProblem(named(value || DEFAULT_APP_NAME), flags.name),
@@ -242,7 +242,9 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc 
 		};
 		cancelled(dir);
 		const typed = (dir as string) || DEFAULT_APP_NAME;
-		if (named(typed) !== typed) p.log.info(`Creating it as ${parseNameAndPath(named(typed)).name}`);
+		const { name, dir: folder } = parseNameAndPath(named(typed));
+		if (folder === process.cwd()) p.log.info(`Creating ${name} in this folder`);
+		else if (named(typed) !== typed) p.log.info(`Creating it as ${name}`);
 		if (!languageGiven) {
 			const answer = await p.select({
 				message: "Will you be using Luau or TypeScript?",

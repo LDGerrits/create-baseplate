@@ -57,10 +57,20 @@ const atTerminal = (cwd: string, args: string, turns: Turn[], { cols = 120, time
 test("takes a folder typed at the prompt that only --name can name", { skip: !hasScript }, async () => {
 	const cwd = tempDir();
 	const { shown } = await atTerminal(cwd, "--name coin-rush", [
-		{ waitFor: /What will your game be called/, send: "Coin Rush\r" },
+		{ waitFor: /Which folder should your game go in/, send: "Coin Rush\r" },
 		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
 	]);
 	assert.doesNotMatch(shown, /can't name the game/);
+});
+
+test("takes . at the prompt as the current folder, named after it", { skip: !hasScript }, async () => {
+	const cwd = path.join(tempDir(), "coin-rush");
+	fs.mkdirSync(cwd);
+	const { shown } = await atTerminal(cwd, "", [
+		{ waitFor: /Which folder should your game go in/, send: ".\r" },
+		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
+	]);
+	assert.match(shown, /Creating coin-rush in this folder/);
 });
 
 test("refuses a folder with files at the prompt, before the other questions", { skip: !hasScript }, async () => {
@@ -68,7 +78,7 @@ test("refuses a folder with files at the prompt, before the other questions", { 
 	fs.mkdirSync(path.join(cwd, "taken"));
 	fs.writeFileSync(path.join(cwd, "taken/file.txt"), "");
 	const { shown } = await atTerminal(cwd, "", [
-		{ waitFor: /What will your game be called/, send: "taken\r" },
+		{ waitFor: /Which folder should your game go in/, send: "taken\r" },
 		{ waitFor: /already has files in it/, send: "\u0003" },
 	]);
 	assert.doesNotMatch(shown, /Luau or TypeScript/);
@@ -82,7 +92,7 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 		cwd,
 		"--no-install",
 		[
-			{ waitFor: /What will your game be called/, send: "Coin Rush\r" },
+			{ waitFor: /Which folder should your game go in/, send: "Coin Rush\r" },
 			{ waitFor: /Will you be using Luau or TypeScript/, send: "\r" },
 			{ waitFor: /one place, or several/, send: "\r" },
 			{ waitFor: /map live in files in git/, send: "\r" },
@@ -153,7 +163,7 @@ test("refuses flags that can't go together at the prompt, before asking a questi
 	assert.match(withFolder.shown, /Reflex has no Vide binding/);
 	assert.doesNotMatch(withFolder.shown, /TypeError|Luau or TypeScript/);
 	const { shown } = await atTerminal(cwd, "--ui vide --state reflex --no-install --no-git", [
-		{ waitFor: /What will your game be called/, send: "g2\r" },
+		{ waitFor: /Which folder should your game go in/, send: "g2\r" },
 		{ waitFor: /Luau or TypeScript/, send: "\r" },
 	]);
 	assert.match(shown, /Reflex has no Vide binding/);

@@ -21,7 +21,7 @@ export function folderProblem(dir: string): string | undefined {
 	const others = fs.readdirSync(dir).filter((file) => !KEPT.has(file) && !REPLACED.has(file));
 	return others.length === 0
 		? undefined
-		: `${dir} already has files in it (${others.join(", ")}). Pick a new folder, or empty this one.`;
+		: `${dir} already has files in it (${others.join(", ")}). Move them out, or pick a new folder: a game starts in an empty one, since its first commit holds every file in it.`;
 }
 
 /**
