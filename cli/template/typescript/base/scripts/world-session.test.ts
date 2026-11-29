@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { gitEnv } from "./world-merge.ts";
 import { hashDirectory, ownersOf, staleness, unmappedMessage } from "./world-session.ts";
 
 const SCRIPT = path.join(import.meta.dirname, "world-session.ts");
@@ -135,12 +136,12 @@ test("a session builds the place, syncs it, and refuses a syncback once world/ m
 test("in a repository, a build records the world's tree, and a moved world/ is merged, not refused", () => {
 	const dir = makeGame();
 	try {
-		assert.equal(spawnSync("git", ["init", "-q"], { cwd: dir }).status, 0);
+		assert.equal(spawnSync("git", ["init", "-q"], { cwd: dir, env: gitEnv() }).status, 0);
 		build(dir);
 		const stamp = JSON.parse(fs.readFileSync(path.join(dir, ".forge", "world-stamp.json"), "utf8"));
 		assert.match(stamp.base, /^[0-9a-f]{40}$/);
 		assert.equal(
-			spawnSync("git", ["cat-file", "-t", stamp.base], { cwd: dir, encoding: "utf8" }).stdout.trim(),
+			spawnSync("git", ["cat-file", "-t", stamp.base], { cwd: dir, encoding: "utf8", env: gitEnv() }).stdout.trim(),
 			"tree",
 		);
 

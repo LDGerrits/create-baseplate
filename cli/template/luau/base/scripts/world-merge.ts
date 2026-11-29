@@ -18,12 +18,19 @@ export type Run = (
 	options?: { cwd?: string; env?: NodeJS.ProcessEnv },
 ) => { status: number | null; stdout: string; stderr: string };
 
+/** The environment without a git hook's variables (GIT_DIR, GIT_INDEX_FILE), which would point git at another repository. */
+export const gitEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
+	...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+	...extra,
+});
+
 export const realRun: Run = (command, args, options) => {
 	const result = spawnSync(command, args, {
 		encoding: "utf8",
 		shell: process.platform === "win32",
 		maxBuffer: 256 * 1024 * 1024,
 		...options,
+		env: options?.env ?? (command === "git" ? gitEnv() : process.env),
 	});
 	return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr || result.error?.message || "" };
 };
@@ -41,7 +48,7 @@ function locate(dir: string, run: Run): { top: string; rel: string } | undefined
 function withIndex<T>(use: (env: NodeJS.ProcessEnv) => T): T {
 	const folder = fs.mkdtempSync(path.join(os.tmpdir(), "world-index-"));
 	try {
-		return use({ ...process.env, GIT_INDEX_FILE: path.join(folder, "index") });
+		return use(gitEnv({ GIT_INDEX_FILE: path.join(folder, "index") }));
 	} finally {
 		fs.rmSync(folder, { recursive: true, force: true });
 	}
