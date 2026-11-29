@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { create, tempDir } from "./helpers.ts";
 
 for (const language of ["typescript", "luau"]) {
-	test(`${language}: a partially managed game has no world, publishing or edit-world skill`, () => {
+	test(`${language}: a partially managed game has no world or publishing, and its edit-world skill builds in the user's Studio`, () => {
 		const cwd = tempDir();
 		const run = create(
 			cwd,
@@ -27,11 +27,13 @@ for (const language of ["typescript", "luau"]) {
 
 		for (const gone of [
 			"world",
-			"scripts/publish.ts",
-			"scripts/publish.test.ts",
-			"scripts/world-types.ts",
+			".baseplate/tooling/scripts/publish.ts",
+			".baseplate/tooling/scripts/publish.test.ts",
+			".baseplate/tooling/scripts/world-types.ts",
+			".baseplate/tooling/scripts/world-session.ts",
+			".baseplate/tooling/scripts/world-scan.luau",
 			".github/workflows/publish.yml",
-			".agents/skills/edit-world",
+			".claude/rules/edit-world.md",
 		]) {
 			assert.ok(!exists(gone), `${gone} is gone`);
 		}
@@ -40,16 +42,25 @@ for (const language of ["typescript", "luau"]) {
 		assert.match(mise, /scripts\/dev\.ts/);
 		assert.doesNotMatch(read(".env.example"), /ROBLOX_PUBLISH/);
 		assert.match(read(".env.example"), /ROBLOX_OPEN_CLOUD_API_KEY/, "the engine tests keep their key");
-		assert.doesNotMatch(read(".agents/hooks/guard.ts"), /publish\.ts|world/);
-		assert.match(read(".agents/hooks/guard.ts"), /rojo\\s\+upload/, "uploading stays blocked");
+		// The guard words itself for the game's settings, which package.json records as partial.
+		const guard = spawnSync("node", [path.join(dir, ".baseplate/tooling/hooks/guard.ts"), "claude"], {
+			cwd: dir,
+			input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "rojo upload --asset_id 1" }, cwd: dir }),
+			encoding: "utf8",
+		});
+		assert.match(guard.stdout, /Only a person publishes, from Studio/, "uploading stays blocked");
+		assert.doesNotMatch(guard.stdout, /mise run publish/);
 
 		const agents = read("AGENTS.md");
 		assert.match(agents, /## World and Studio\n\nStudio owns this game's place and its world/);
 		assert.match(agents, /WaitForChild/);
-		assert.match(agents, /drive-studio/);
-		assert.doesNotMatch(agents, /edit-world|`mise run publish`|world\.d\.ts|Spinner\.model\.json/);
+		assert.match(agents, /edit-world skill, which builds in the user's Studio/);
+		assert.doesNotMatch(agents, /`mise run publish`|world\.d\.ts|Spinner\.model\.json/);
+		const editWorld = read(".agents/skills/edit-world/SKILL.md");
+		assert.match(editWorld, /in the user's place in Studio/);
+		assert.doesNotMatch(editWorld, /world\/|syncback|mise run sync/);
 		assert.match(read(".agents/skills/release/SKILL.md"), /published from Studio/);
-		assert.doesNotMatch(read(".agents/skills/drive-studio/SKILL.md"), /edit-world|--syncback/);
+		assert.doesNotMatch(read(".agents/skills/drive-studio/SKILL.md"), /--syncback/);
 		assert.match(read("tests/e2e/spinner.luau"), /Instance\.new\("Part"\)/);
 	});
 
@@ -60,14 +71,21 @@ for (const language of ["typescript", "luau"]) {
 		const dir = path.join(cwd, "my-game");
 		for (const kept of [
 			"world/default.project.json",
-			"world/Workspace/Spinner.model.json",
-			"scripts/publish.ts",
+			"world/Workspace/Spinner.rbxm",
+			"world/Workspace/Baseplate.rbxm",
+			".baseplate/tooling/scripts/rbx-merge.ts",
+			".baseplate/tooling/scripts/publish.ts",
 			".github/workflows/publish.yml",
 			".agents/skills/edit-world/SKILL.md",
 		]) {
 			assert.ok(fs.existsSync(path.join(dir, kept)), `${kept} is kept`);
 		}
-		assert.match(fs.readFileSync(path.join(dir, "mise.toml"), "utf8"), /\[tasks\.sync\]/);
+		const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
+		assert.match(mise, /\[tasks\.sync\]/);
+		assert.match(mise, /"github:kennethloeffler\/rbx-merge" = "/);
+		assert.doesNotMatch(mise, /ROJO_SYNCBACK_DEBUG/, "syncback writes Rojo's own file types");
+		assert.ok(!fs.readdirSync(path.join(dir, "world/Workspace")).some((file) => file.endsWith(".model.json")));
+		assert.match(fs.readFileSync(path.join(dir, ".gitattributes"), "utf8"), /^\*\.rbxm binary$/m);
 	});
 
 	test(`${language}: a partially managed multi-place game has no world in any place`, () => {
@@ -132,7 +150,7 @@ for (const [label, args] of [
 		const script = `
 			import fs from "node:fs";
 			import path from "node:path";
-			import { structureErrors } from "./scripts/layers.ts";
+			import { structureErrors } from "./.baseplate/tooling/scripts/layers.ts";
 			const multi = fs.existsSync("projects");
 			const roots = multi
 				? ["projects/common/src", ...fs.readdirSync("projects").filter((p) => fs.existsSync("projects/" + p + "/src")).map((p) => "projects/" + p + "/src")]

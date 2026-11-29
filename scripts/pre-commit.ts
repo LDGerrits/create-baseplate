@@ -10,7 +10,7 @@ if (top === "") process.exit(0);
 process.chdir(top);
 
 for (const base of templatesOf(stagedFiles(top))) {
-	const run = spawnSync("mise", ["exec", "--", "node", "scripts/pre-commit.ts"], {
+	const run = spawnSync("mise", ["exec", "--", "node", ".baseplate/tooling/scripts/pre-commit.ts"], {
 		cwd: path.join(top, base),
 		encoding: "utf8",
 		shell: process.platform === "win32",

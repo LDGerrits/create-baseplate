@@ -1,0 +1,48 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Vide = require(ReplicatedStorage.Packages.Vide)
+
+local create = Vide.create
+
+export type Props = {
+	text: string | () -> string,
+	onClick: () -> (),
+	-- Whether it can be pressed now; dimmed while it can't.
+	enabled: (() -> boolean)?,
+	layoutOrder: number?,
+}
+
+local function always(): boolean
+	return true
+end
+
+-- The game's button: one look for every screen.
+local function Button(props: Props)
+	local enabled: () -> boolean = props.enabled or always
+	return create("TextButton")({
+		Name = "Button",
+		Size = UDim2.fromOffset(200, 48),
+		LayoutOrder = props.layoutOrder,
+		Text = props.text,
+		TextScaled = true,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		AutoButtonColor = enabled,
+		BackgroundColor3 = function()
+			return if enabled() then Color3.fromRGB(60, 130, 220) else Color3.fromRGB(90, 90, 90)
+		end,
+		Activated = function()
+			if enabled() then
+				props.onClick()
+			end
+		end,
+		create("UICorner")({ CornerRadius = UDim.new(0, 8) }),
+		create("UIPadding")({
+			PaddingTop = UDim.new(0, 8),
+			PaddingBottom = UDim.new(0, 8),
+			PaddingLeft = UDim.new(0, 12),
+			PaddingRight = UDim.new(0, 12),
+		}),
+	})
+end
+
+return Button

@@ -11,11 +11,6 @@ export interface Manifest {
 	dependencies?: Record<string, string>;
 	/** Luau: Wally packages only the server loads, for wally.toml's [server-dependencies]. */
 	serverDependencies?: Record<string, string>;
-	/**
-	 * What a main file starts. TypeScript: side-effect imports, so Flamework starts what they define.
-	 * Luau: require expressions added to the main script's list of services or controllers.
-	 */
-	imports?: Record<string, string[]>;
 	/** Tasks of the game's mise.toml the choice removes, whatever other add-ons have done to them. */
 	removeMiseTasks?: string[];
 	/** Packages the choice replaces, from dependencies or devDependencies (by alias, in wally.toml). */

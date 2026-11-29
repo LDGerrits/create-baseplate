@@ -1,24 +1,36 @@
 {
 	"removeFiles": [
 		"world",
-		"scripts/publish.ts",
-		"scripts/publish.test.ts",
-		"scripts/snapshot.ts",
+		".baseplate/tooling/scripts/world-session.ts",
+		".baseplate/tooling/scripts/world-place.ts",
+		".baseplate/tooling/scripts/world-session.test.ts",
+		".baseplate/tooling/scripts/world-merge.ts",
+		".baseplate/tooling/scripts/world-tidy.ts",
+		".baseplate/tooling/scripts/world-tidy.test.ts",
+		".baseplate/tooling/scripts/world-changes.ts",
+		".baseplate/tooling/scripts/world-changes.test.ts",
+		".baseplate/tooling/scripts/render.ts",
+		".baseplate/tooling/scripts/render.test.ts",
+		".baseplate/tooling/scripts/world-merge.test.ts",
+		".baseplate/tooling/scripts/shared-world.test.ts",
+		".baseplate/tooling/scripts/world-scan.luau",
+		".baseplate/tooling/scripts/publish.ts",
+		".baseplate/tooling/scripts/publish.test.ts",
+		".baseplate/tooling/scripts/snapshot.ts",
 		".github/workflows/publish.yml",
-		".agents/skills/edit-world", ".claude/rules/edit-world.md", ".cursor/rules/edit-world.mdc", ".github/instructions/edit-world.instructions.md"
+		".claude/rules/edit-world.md",
+		".cursor/rules/edit-world.mdc",
+		".github/instructions/edit-world.instructions.md"
 	],
 	"removeMiseTasks": [
 		"sync",
+		"render",
+		"studio:restart",
 		"publish:build",
 		"publish"
 	],
 	"replaceAgentsSection": "World and Studio",
 	"replaceText": [
-		{
-			"file": "mise.toml",
-			"from": "# Syncback writes each new world instance as a readable .model.json instead of a binary .rbxm.\n# Set for every task so forge's sync on save gets it too. It's Rojo's undocumented debug switch\n# (src/syncback/mod.rs), not a stable option: check it still works when upgrading Rojo.\nROJO_SYNCBACK_DEBUG = \"2\"\n",
-			"to": ""
-		},
 		{
 			"file": "mise.toml",
 			"from": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types\"",
@@ -31,8 +43,8 @@
 		},
 		{
 			"file": "mise.toml",
-			"from": "\"forge start --syncback\"",
-			"to": "\"node {root}/scripts/dev.ts\""
+			"from": "\"node {root}/.baseplate/tooling/scripts/studio-session.ts dev\"",
+			"to": "\"node {root}/.baseplate/tooling/scripts/dev.ts\""
 		},
 		{
 			"file": "mise.toml",
@@ -41,7 +53,7 @@
 		},
 		{
 			"file": ".env.example",
-			"from": "# Open Cloud, for `mise run publish` from your machine; CI's publish workflow has its own, per\n# environment. A key with universe-places:write on the experience you publish to, its ID, and the\n# place's ID (in a multi-place game, each place's: lobby=123,game=456). Keep it apart from the test\n# key above.\nROBLOX_PUBLISH_API_KEY=\nROBLOX_PUBLISH_UNIVERSE_ID=\nROBLOX_PUBLISH_PLACE_ID=\n\n",
+			"from": "# Open Cloud, for `mise run publish` from your machine, to a test place of your own; never the dev\n# or live place, which CI's publish workflow publishes with keys of its own per environment. A key\n# with universe-places:write on the experience you publish to, its ID, and the place's ID (in a\n# multi-place game, each place's: lobby=123,game=456). Keep it apart from the test key above.\nROBLOX_PUBLISH_API_KEY=\nROBLOX_PUBLISH_UNIVERSE_ID=\nROBLOX_PUBLISH_PLACE_ID=\n\n",
 			"to": ""
 		},
 		{
@@ -55,49 +67,9 @@
 			"to": ""
 		},
 		{
-			"file": "scripts/analyze.ts",
-			"from": "(sourcemap.json, which `mise run generate` writes from game.project.json, world included)",
-			"to": "(sourcemap.json, which `mise run generate` writes from game.project.json)"
-		},
-		{
 			"file": "biome.json",
 			"from": ",\n\t\"overrides\": [\n\t\t{\n\t\t\t\"includes\": [\"**/world/**\"],\n\t\t\t\"assist\": {\n\t\t\t\t\"actions\": {\n\t\t\t\t\t\"source\": {\n\t\t\t\t\t\t\"useSortedKeys\": \"on\"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t]",
 			"to": ""
-		},
-		{
-			"file": ".agents/hooks/guard.ts",
-			"from": "scripts/game-project.ts writes it from the code's project file and world/ (Rogen writes",
-			"to": "scripts/game-project.ts writes it from the code's project file (Rogen writes"
-		},
-		{
-			"file": ".agents/hooks/guard.ts",
-			"from": "Rojo writes it from game.project.json for luau-lsp: change the code or world/ and run `mise run generate`",
-			"to": "Rojo writes it from game.project.json for luau-lsp: change the code and run `mise run generate`"
-		},
-		{
-			"file": ".agents/hooks/guard.ts",
-			"from": "project files, world types and builds",
-			"to": "project files and builds"
-		},
-		{
-			"file": ".agents/hooks/guard.ts",
-			"from": "// Publishing: the publish script under any runtime, and Rojo's own upload.\nconst PUBLISH_SCRIPT = /\\b(node|bun|deno|tsx)\\b[^|;&\\n]*publish\\.ts\\b|\\brojo\\s+upload\\b/;\n\n/**\n * Whether a command publishes: the script, or the task however mise is asked to run it\n * (`mise run -q publish`, `mise r 'publish'`, `mise publish`, a pattern such as `publi*`). Only\n * mise's own arguments count, not those after `--`, which go to the task.\n */\nfunction publishes(command: string): boolean {\n\tif (PUBLISH_SCRIPT.test(command)) return true;\n\tfor (const [, args = \"\"] of command.matchAll(/\\bmise\\b([^|;&\\n]*)/g)) {\n\t\tconst words = (args.split(/\\s--(?=\\s|$)/)[0] ?? \"\").split(/\\s+/).map((word) => word.replace(/^[\"']+|[\"']+$/g, \"\"));\n\t\tconst matches = (word: string) =>\n\t\t\tnew RegExp(\n\t\t\t\t`^${word\n\t\t\t\t\t.replace(/[.+^${}()|[\\]\\\\]/g, \"\\\\$&\")\n\t\t\t\t\t.replaceAll(\"*\", \".*\")\n\t\t\t\t\t.replaceAll(\"?\", \".\")}$`,\n\t\t\t).test(\"publish\");\n\t\tif (words.some((word) => word === \"publish\" || (/[*?]/.test(word) && matches(word)))) return true;\n\t}\n\treturn false;\n}\n\n",
-			"to": "// Publishing: this game is published from Studio, so only Rojo's own upload.\nconst publishes = (command: string) => /\\brojo\\s+upload\\b/.test(command);\n\n"
-		},
-		{
-			"file": ".agents/hooks/guard.ts",
-			"from": "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready.",
-			"to": "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready."
-		},
-		{
-			"file": ".agents/hooks/hooks.test.ts",
-			"from": "\t\t{ tool_name: \"Bash\", tool_input: { command: \"mise run publish\" } },\n\t\t{ tool_name: \"Bash\", tool_input: { command: \"mise x -- node scripts/publish.ts build/game.rbxl\" } },\n\t\t{ tool_name: \"Bash\", tool_input: { command: \"mise run --quiet publish\" } },\n\t\t{ tool_name: \"Bash\", tool_input: { command: \"mise r publish\" } },\n\t\t{ tool_name: \"Bash\", tool_input: { command: \"mise publish\" } },\n\t\t{ tool_name: \"Bash\", tool_input: { command: \"mise tasks run publish\" } },\n\t\t{ tool_name: \"Bash\", tool_input: { command: \"cd scripts && node publish.ts ../build/game.rbxl\" } },\n\t\t{ tool_name: \"Bash\", tool_input: { command: 'sh -c \"mise run publish\"' } },\n\t\t{ tool_name: \"Bash\", tool_input: { command: \"mise run 'publish'\" } },\n\t\t{ tool_name: \"Bash\", tool_input: { command: 'mise run \"publi*\"' } },\n",
-			"to": "\t\t{ tool_name: \"Bash\", tool_input: { command: \"mise x -- rojo upload --asset 1 default.project.json\" } },\n"
-		},
-		{
-			"file": ".agents/hooks/hooks.test.ts",
-			"from": "git diff scripts/publish.ts",
-			"to": "git diff default.project.json"
 		},
 		{
 			"file": "AGENTS.md",
@@ -121,13 +93,8 @@
 		},
 		{
 			"file": "README.md",
-			"from": "- **The world is files, apart from the code.** Studio edits the map and [rbx-forge](https://github.com/christopher-buss/rbx-forge) syncs it back into `world/` as readable JSON, while Rojo serves only code.",
-			"to": "- **Studio owns the world.** The map and lighting stay in your place in Studio, and Rojo serves it only the code (`mise run dev`). The repo holds no `world/` and nothing here publishes: you publish from Studio. Instances in the workspace aren't typed, so code reaches them with `WaitForChild` and checks what it finds."
-		},
-		{
-			"file": "README.md",
-			"from": "covers tests, the world and Studio.",
-			"to": "covers tests and Studio."
+			"from": "the commit hook, git diff and merge of the world (rbx-merge), Claude Code",
+			"to": "the commit hook, Claude Code"
 		},
 		{
 			"file": "README.md",
@@ -141,18 +108,8 @@
 		},
 		{
 			"file": "README.md",
-			"from": "The first version goes out from Studio, which also creates the experience: `mise run build`, open `build/game.rbxl` in Studio, and use **File > Publish to Roblox**. After that, publish from git: `mise run doc publishing` covers the keys, and `mise run publish` publishes from your machine.\n\n`.github/workflows/publish.yml` publishes the game through Open Cloud from git, never from a place edited by hand: main to a dev place each time CI passes on it, a version tag (`v1.2.0`) to the live game once someone approves it, after an optional stable place for testers. Each target is a GitHub environment (`dev`, `stable`, `prod`) holding the secret `ROBLOX_PUBLISH_API_KEY`, a key with `universe-places:write` on that target's experience (`prod`'s also needs `universe-datastores.control:snapshot`, because the workflow snapshots the DataStores before it publishes), and its places are the variables `ROBLOX_<TARGET>_UNIVERSE_ID` and `ROBLOX_<TARGET>_PLACE_ID`; a target without them is skipped. Give `prod` required reviewers, or every tag goes live. `mise run publish` publishes the same way from your machine, with the keys in `.env`, but takes no snapshot.\n",
-			"to": "Nothing here publishes the game: Rojo syncs the code into your place in Studio, and you publish from Studio. Install Rojo's plugin in Studio once with `mise x -- rojo plugin install`; then, after `mise run dev`, open your place and press Connect in the plugin.\n"
-		},
-		{
-			"file": "README.md",
 			"from": "world/                 the map and lighting, edited in Studio and synced back\n",
 			"to": ""
-		},
-		{
-			"file": "README.md",
-			"from": "type-checks it against every instance in the game, world included, and the packages' own types: `require(ReplicatedStorage.Shared.features.shop.ShopNetwork)` and `workspace.SpawnLocation` are typed, and a wrong name fails the check.",
-			"to": "type-checks it against every instance the code mounts, and the packages' own types: `require(ReplicatedStorage.Shared.features.shop.ShopNetwork)` is typed, and a wrong name fails the check."
 		},
 		{
 			"file": ".github/workflows/ci.yml",
@@ -161,13 +118,13 @@
 		},
 		{
 			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "`forge up --studio --syncback --json` starts the session, or joins the running one: Studio opens hidden on the world, and Rojo syncs the code into it.",
-			"to": "`forge up --studio --json` starts the session, or joins the running one: Studio opens hidden on a place made of the code alone, with no map, and Rojo syncs the code into it."
+			"from": "`mise run studio` opens Studio hidden on the world with the code synced in, or joins the session already running.",
+			"to": "`mise run studio` opens Studio hidden on a place made of the code alone, with no map, with the code synced in, or joins the session already running."
 		},
 		{
 			"file": ".agents/skills/drive-studio/SKILL.md",
 			"from": "- **To change the world** rather than look at it, follow the `edit-world` skill: saving and syncing back happen there, and only when the user asked for the change.",
-			"to": "- **The world** is in the user's place, not in this repo. To look at the map or change it, ask the user to open their place in Studio and connect the Rojo plugin (`mise run dev`), then drive that Studio with the MCP below. Change the world only when the user asked for it."
+			"to": "- **The world** is in the user's place, not in this repo. To look at the map or change it, follow the `edit-world` skill, which drives the user's own Studio. Change the world only when the user asked for it."
 		},
 		{
 			"file": ".agents/skills/drive-studio/SKILL.md",
@@ -176,8 +133,8 @@
 		},
 		{
 			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "1. `list_roblox_studios` first, and pick the Studio whose place forge opened. Confirm the target before you change anything in it.",
-			"to": "1. `list_roblox_studios` first, and pick the Studio you mean: the one forge opened (a place of the code alone), or the user's own place, when you were asked to look at the map. Confirm the target before you change anything in it."
+			"from": "1. Pass the `studio_id` `mise run studio` printed in every call.",
+			"to": "1. Pick the Studio you mean: the one `mise run studio` printed the `studio_id` of (a place of the code alone), or the user's own place, which `mise run studio` names when it is open, when you were asked to look at the map; confirm that one with the user first. Use its id in every call."
 		},
 		{
 			"file": ".agents/skills/drive-studio/SKILL.md",
@@ -201,8 +158,13 @@
 		},
 		{
 			"file": "AGENTS.md",
-			"from": "- `edit-world`: the map, lighting or placed models in `world/`: looking at them, changing them, syncing Studio's edits back.\n",
-			"to": ""
+			"from": "- `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.\n",
+			"to": "- `edit-world`: the map, lighting or placed models in the user's place in Studio: looking at them and changing them through Studio's MCP.\n"
+		},
+		{
+			"file": "mise.toml",
+			"from": "For agents: open Studio hidden on the world with the code synced in,",
+			"to": "For agents: open Studio hidden on a place of the code alone (no map),"
 		}
 	]
 }

@@ -2,8 +2,8 @@
 
 This game has several places: each place is a folder in `projects/`, and the code they share is `projects/common/src`.
 
-- `projects/common/src/`: the layers' folders for what several places use: `features/<feature>/` (`mise run feature <name>` starts one), `game/<system>/` and `platform/<module>/`.
-- `projects/<place>/src/`: what only that place has. Its `app/` holds the entry scripts: `app/server/main.server.ts` and `app/client/main.client.ts` import every service and controller the place uses, shared ones included, and start Flamework. Its own features, systems and modules sit beside `app/`, in the same layers.
+- `projects/common/src/`: the layers' folders for what several places use: `features/<feature>/`, `game/<system>/` and `platform/<module>/`.
+- `projects/<place>/src/`: what only that place has. Its `app/` holds the entry scripts, which start every service, controller and component the place has, shared ones included, by file name. Its own features, systems and modules sit beside `app/`, in the same layers.
 - The shared code's specs and end-to-end tests run in the `game` place only (its `tsconfig.game.json` compiles them; the others exclude them), so each runs once. Put a test of shared code in `projects/game/tests/e2e/`, and a test of one place's own code in that place.
 - Each place has its own `default.rogen.json` (`sourcePaths` `["../common/src", "src"]`), `tsconfig.json`, `tests/e2e/` and forge config.
 - To send players to another place, look its ID up by name on the server, with `AssetService.GetGamePlacesAsync()` (pages of `Name` and `PlaceId`), and teleport with `TeleportService`. Don't write the IDs down: each place has another ID in dev, stable and prod. ree doesn't emulate either, so test the lookup in an engine spec.

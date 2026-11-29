@@ -1,0 +1,26 @@
+{
+	"hooks": {
+		"PreToolUse": [
+			{
+				"matcher": "Bash|apply_patch|mcp__.*__(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "d=\"$PWD\"; while [ ! -f \"$d/.agents/hooks/run\" ] && [ \"$d\" != / ]; do d=$(dirname \"$d\"); done; sh \"$d/.agents/hooks/run\" guard.ts claude"
+					}
+				]
+			}
+		],
+		"Stop": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "d=\"$PWD\"; while [ ! -f \"$d/.agents/hooks/run\" ] && [ \"$d\" != / ]; do d=$(dirname \"$d\"); done; sh \"$d/.agents/hooks/run\" check.ts claude",
+						"timeout": 180
+					}
+				]
+			}
+		]
+	}
+}

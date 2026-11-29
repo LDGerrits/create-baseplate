@@ -3,4 +3,4 @@
 
 [tasks.assets]
 description = "Upload the new and changed files in assets/ to Roblox and write their IDs as typed code; needs asphalt.toml's creator and ASPHALT_API_KEY in .env"
-run = "node scripts/with-env.ts ASPHALT_API_KEY -- node scripts/assets.ts"
+run = "node .baseplate/tooling/scripts/with-env.ts ASPHALT_API_KEY -- node .baseplate/tooling/scripts/assets.ts"

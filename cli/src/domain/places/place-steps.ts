@@ -40,15 +40,76 @@ export function multiPlaceReadme(readme: string, layout: string, managed: Manage
 	const replaceIn = (text: string, from: string, to: string) => replaceExact(text, from, to, "places: README.md");
 	let text = replaceSection(readme, "Layout", layout, "places: README.md");
 	text = replaceIn(text, "mise run dev       #", "mise run dev lobby #");
-	if (managed === "full") {
-		text = replaceIn(text, "mise run sync      #", "mise run sync lobby #");
-		text = replaceIn(
-			text,
-			"`mise run build`, open `build/game.rbxl` in Studio",
-			"`mise run build`, open a place's `projects/<place>/build/game.rbxl` in Studio",
-		);
-	}
+	if (managed === "full") text = replaceIn(text, "mise run sync      #", "mise run sync lobby #");
 	return text;
+}
+
+/** The folder a place's own instances go in under a shared one: `Assets.Lobby`, `ServerStorage.Lobby`. */
+export const placeFolder = (place: string) => place.charAt(0).toUpperCase() + place.slice(1);
+
+/**
+ * The shared world, projects/common/world: what every place has the same, merged into each place's
+ * world (.baseplate/tooling/scripts/rojo-project.ts). It maps `ReplicatedStorage.Assets` (a library of assets),
+ * `ServerStorage` (props) and `MaterialService`; Workspace, Lighting and the rest stay each
+ * place's own, since each place has its own map.
+ */
+export function makeSharedWorld(dir: string) {
+	const world = path.join(dir, "projects", "common", "world");
+	const from = path.join(dir, "world");
+	const project = JSON.parse(fs.readFileSync(path.join(from, "default.project.json"), "utf8")) as {
+		tree: Record<string, unknown>;
+	};
+	const tree = Object.fromEntries(
+		["MaterialService", "ReplicatedStorage", "ServerStorage"].map((service) => [service, project.tree[service]]),
+	);
+	fs.mkdirSync(world, { recursive: true });
+	fs.writeFileSync(
+		path.join(world, "default.project.json"),
+		`${JSON.stringify({ name: "shared-world", tree: { $className: "DataModel", ...tree } }, undefined, "\t")}\n`,
+	);
+	fs.cpSync(path.join(from, "material-service.project.json"), path.join(world, "material-service.project.json"));
+	for (const folder of ["MaterialService", "ReplicatedStorage/Assets", "ServerStorage"]) {
+		fs.cpSync(path.join(from, folder), path.join(world, folder), { recursive: true });
+	}
+}
+
+/**
+ * A place's world: the template's, less what the shared world has (MaterialService), and with its
+ * own assets and props in a folder named after it inside the shared `Assets` and `ServerStorage`.
+ */
+export function makePlaceWorld(dir: string, placeDir: string, place: string) {
+	const world = path.join(placeDir, "world");
+	fs.cpSync(path.join(dir, "world"), world, { recursive: true });
+	fs.rmSync(path.join(world, "MaterialService"), { recursive: true });
+	fs.rmSync(path.join(world, "material-service.project.json"));
+	const folder = placeFolder(place);
+	for (const parent of ["ReplicatedStorage/Assets", "ServerStorage"]) {
+		const inside = path.join(world, parent, folder);
+		fs.rmSync(path.join(world, parent, ".gitkeep"));
+		fs.mkdirSync(inside, { recursive: true });
+		fs.writeFileSync(path.join(inside, ".gitkeep"), "");
+	}
+	const file = path.join(world, "default.project.json");
+	const project = JSON.parse(fs.readFileSync(file, "utf8")) as { tree: Record<string, Record<string, unknown>> };
+	delete project.tree.MaterialService;
+	project.tree.ReplicatedStorage = {
+		$className: "ReplicatedStorage",
+		Assets: { $className: "Folder", [folder]: { $path: `ReplicatedStorage/Assets/${folder}` } },
+	};
+	project.tree.ServerStorage = { [folder]: { $path: `ServerStorage/${folder}` } };
+	fs.writeFileSync(file, `${JSON.stringify(project, undefined, "\t")}\n`);
+}
+
+/**
+ * A place's forge config, with the world it opens in Studio and syncs back to being the place's
+ * world and the shared one as game-project.ts writes them, world.project.json.
+ */
+export function worldForgeConfig(config: string) {
+	const where = "places: rbx-forge.config.ts";
+	const from = 'projectPath: "world/default.project.json"';
+	let text = replaceExact(config, from, 'projectPath: "world.project.json"', where);
+	text = replaceExact(text, from, 'projectPath: "world.project.json"', where);
+	return replaceExact(text, '"biome check --write world"', '"biome check --write world ../common/world"', where);
 }
 
 /** Skills describe one place: a note under each one's title says how their paths map. */

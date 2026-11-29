@@ -4,13 +4,33 @@
 		"$className": "Workspace",
 		"$path": "Workspace",
 		"$properties": {
-			"ExplorerIconContent": { "Content": "None" },
-			"InputSinkEnabled": { "Enum": 0 },
-			"NextGenerationPhysicsSolver": { "Enum": 0 },
-			"ParticlesUseDynamicWind": { "Enum": 0 },
-			"ReplicationFrequency": { "Enum": 0 },
-			"ReplicationThroughput": { "Enum": 0 },
-			"SerializedOverrides": { "BinaryString": "" }
+			"InputSinkEnabled": {
+				"Enum": 0
+			},
+			"NextGenerationPhysicsSolver": {
+				"Enum": 0
+			},
+			"ParticlesUseDynamicWind": {
+				"Enum": 0
+			},
+			"PlayerCharacterDestroyBehavior": "Enabled",
+			"PlayerScriptsUseInputActionSystem": "Enabled",
+			"ReplicationFrequency": {
+				"Enum": 0
+			},
+			"ReplicationThroughput": {
+				"Enum": 0
+			},
+			"SignalBehavior": "Deferred",
+			"StreamingEnabled": true,
+			"StreamingIntegrityMode": "PauseOutsideLoadedArea",
+			"StreamOutBehavior": "Opportunistic",
+			"WorldPivotData": {
+				"OptionalCFrame": {
+					"orientation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+					"position": [0.0, 0.0, 0.0]
+				}
+			}
 		}
 	}
 }

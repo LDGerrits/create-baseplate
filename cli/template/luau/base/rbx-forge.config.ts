@@ -1,4 +1,7 @@
 import { defineConfig } from "rbx-forge";
+import { worldPlace } from "./.baseplate/tooling/scripts/world-place.ts";
+
+const world = worldPlace();
 
 export default defineConfig({
 	projectType: "luau",
@@ -6,15 +9,25 @@ export default defineConfig({
 	rojoProjectPath: "default.project.json",
 	buildOutputPath: "build/code.rbxl",
 	studio: { saveMethod: "capture" },
-	open: { projectPath: "world/default.project.json", buildOutputPath: "build/world.rbxl" },
-	// On start, first sync back what was saved in Studio last time, so a rebuild of world/ keeps it.
-	syncback: { inputPath: "build/world.rbxl", projectPath: "world/default.project.json", runOnStart: true },
+	open: { projectPath: "world/default.project.json", buildOutputPath: world },
+	// runOnStart writes each save in Studio back into world/. .baseplate/tooling/scripts/world-session.ts keeps that from
+	// losing or reverting work: before a rebuild of the place it syncs back what Studio saved
+	// and nothing synced, and when world/ changed since the place was built (a pull, a branch switch) it
+	// merges Studio's edits into it, and puts the merge back after forge's own syncback wrote over it.
+	// It refuses a syncback when the place holds content no project file maps.
+	syncback: { inputPath: world, projectPath: "world/default.project.json", runOnStart: true },
 	hooks: {
+		open: { pre: ["node .baseplate/tooling/scripts/world-session.ts open"] },
+		build: { post: ["node .baseplate/tooling/scripts/world-session.ts built"] },
 		syncback: {
+			pre: ["node .baseplate/tooling/scripts/world-session.ts before-syncback"],
 			post: [
+				"node .baseplate/tooling/scripts/world-session.ts after-syncback",
+				"node .baseplate/tooling/scripts/world-tidy.ts",
 				"biome check --write world",
-				"node scripts/game-project.ts",
+				"node .baseplate/tooling/scripts/game-project.ts",
 				"rojo sourcemap game.project.json --include-non-scripts --output sourcemap.json",
+				"node .baseplate/tooling/scripts/world-session.ts synced",
 			],
 		},
 	},

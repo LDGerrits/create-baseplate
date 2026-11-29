@@ -332,7 +332,7 @@ async function probeEditHook(dir: string): Promise<EditHookProbe> {
 	fs.writeFileSync(full, "export const value = 1;\nlet total = 2;\nexport const sum = total + value;\n");
 	const payload = JSON.stringify({ tool_name: "Write", tool_input: { file_path: file }, cwd: dir });
 	const call = () =>
-		spawnSync("mise", ["exec", "--", "node", ".agents/hooks/edited.ts", "claude"], {
+		spawnSync("mise", ["exec", "--", "node", ".baseplate/tooling/hooks/edited.ts", "claude"], {
 			cwd: dir,
 			input: payload,
 			encoding: "utf8",
@@ -341,7 +341,7 @@ async function probeEditHook(dir: string): Promise<EditHookProbe> {
 	try {
 		const first = call();
 		const { socketPath } = (await import(
-			pathToFileURL(path.join(dir, ".agents", "hooks", "eslint-server.ts")).href
+			pathToFileURL(path.join(dir, ".baseplate", "tooling", "hooks", "eslint-server.ts")).href
 		)) as {
 			socketPath(root: string): string;
 		};
@@ -374,7 +374,7 @@ if (import.meta.main) {
 	const create = async (flags: string, dir: string) => {
 		const { code, stdout } = await run(
 			process.execPath,
-			[cli(), dir, "--json", ...flags.split(" ").filter((flag) => flag !== "")],
+			[cli(), dir, "--json", "--agents", "all", ...flags.split(" ").filter((flag) => flag !== "")],
 			process.cwd(),
 			{ quiet: true, env: { ...process.env, BASEPLATE_TOOLING_TESTS: "1" } },
 		);

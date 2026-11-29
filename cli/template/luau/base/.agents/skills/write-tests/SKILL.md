@@ -13,11 +13,13 @@ Every test runs in one of two engines:
 
 When the two disagree, the real engine is right. ree lets a call to a member it doesn't emulate return nothing, so `mise run test` fails any run that reaches one and names the member and where the game first used it: prove that behaviour in an engine spec instead.
 
+ree runs on simulated time: an end-to-end test's `task.wait(10)` takes milliseconds, so a long wait that passes quickly did wait. In a spec, pass the time in (`now`) rather than waiting: Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`. Damaging or killing a Humanoid (setting `Health`, `TakeDamage`) reaches `Died` and `HealthChanged`, which ree doesn't emulate: test that in an engine spec.
+
 AGENTS.md says which kind of test fits what you test. How to write each:
 
 ## Specs
 
-Jest tests, `<Name>.spec.luau` beside the code (in a feature, game system or platform module), with `describe`, `it`, `expect` and `jest` from `ReplicatedStorage.DevPackages.JestGlobals`. `mise run feature <name>` writes one to start from, `server/<Name>Service.spec.luau`: it requires a fresh copy of the service before each test (`jest.resetModules()`, then `require(script.Parent.<Name>Service)`), so state doesn't carry from one test to the next, and calls its functions.
+Jest tests, `<Name>.spec.luau` beside the code (in a feature, game system or platform module), with `describe`, `it`, `expect` and `jest` from `ReplicatedStorage.DevPackages.JestGlobals`. A service's spec, `server/<Name>Service.spec.luau`, requires the service and calls its functions. So that state doesn't carry from one test to the next, require a fresh copy before each test (`jest.resetModules()`, then `require(script.Parent.<Name>Service)`), unless `AGENTS.md` says otherwise for a module it uses.
 
 When a decision depends on the time, take `now: number?` as a parameter, as in `function Service.claim(userId: number, now: number?)`, so a spec passes its own times instead of waiting. Fall back to `os.time()` for anything saved or compared across servers (a daily reward, a cooldown that outlives a session): `os.clock()` counts from each server's own start and means nothing on another. Fall back to `os.clock()` only for durations within one server.
 
@@ -25,7 +27,60 @@ jest-lua follows Jest's API with Luau names: `expect(x).toBe(y)`, `toEqual`, `to
 
 ## End-to-end tests
 
-A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player's client in one process; `scripts/test.ts` runs every file there. `mise run feature <name>` writes one that asks the new feature for its value through its remotes, as a client would: add a test there for each request a client sends, and copy it for a feature made by hand.
+A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player's client in one process; `.baseplate/tooling/scripts/test.ts` runs every file there. Start one from this one, a daily reward's, which asks the server for the seconds left through the feature's remotes as a client would and checks the answer; put a test in it for each request a client sends:
+
+```luau
+local function bootServer()
+	local main = game:GetService("ServerScriptService").app.Main
+	local run = assert(loadstring(main.Source, "=" .. main:GetFullName()))
+	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }))
+	task.spawn(run)
+end
+
+local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
+	local deadline = os.clock() + (seconds or 5)
+	while os.clock() < deadline do
+		local value = check()
+		if value then
+			return value
+		end
+		task.wait()
+	end
+	error(`timed out waiting for {what}`)
+end
+
+-- The server creates the remotes as its services load; Remo names each after its namespace.
+local function remote(name: string): RemoteEvent
+	return waitFor(`the dailyReward.{name} remote`, function()
+		for _, descendant in game:GetService("ReplicatedStorage"):GetDescendants() do
+			if descendant.Name == `dailyReward.{name}` and descendant:IsA("RemoteEvent") then
+				return descendant
+			end
+		end
+		return nil
+	end)
+end
+
+return {
+	Server = function()
+		bootServer()
+	end,
+
+	Client = function()
+		local values = {}
+		remote("changed").OnClientEvent:Connect(function(value)
+			table.insert(values, value)
+		end)
+		remote("request"):FireServer()
+		waitFor("the server's answer", function()
+			return #values >= 1
+		end)
+		assert(values[1] == 0, `expected 0, got {values[1]}`)
+		print("@done")
+	end,
+}
+```
+
 
 - `Server` boots the game's own server script; keep `bootServer` as it is.
 - `Client` talks to the server through the game's remotes, the way the real client would, and `assert`s on what comes back. Wait for what you expect with `waitFor`, not a fixed `task.wait`; to check that the server dropped something, wait a moment after the last answer you do expect.

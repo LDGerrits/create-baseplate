@@ -8,7 +8,7 @@ import { validateAppName } from "../src/domain/game/app-name.ts";
 import { create, tempDir } from "./helpers.ts";
 
 async function guardsEdit(dir: string, file: string): Promise<string | undefined> {
-	const guard = (await import(pathToFileURL(path.join(dir, ".agents/hooks/guard.ts")).href)) as {
+	const guard = (await import(pathToFileURL(path.join(dir, ".baseplate/tooling/hooks/guard.ts")).href)) as {
 		guardReason: (payload: object, root: string, start: string) => string | undefined;
 	};
 	return guard.guardReason({ tool_name: "Edit", tool_input: { file_path: file } }, dir, dir);
@@ -78,7 +78,7 @@ test("applies the chosen add-ons", () => {
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
 		places: "single",
-		managed: "full",
+		managed: "partial",
 		state: "charm",
 		data: "lapis",
 		components: "jecs",
@@ -95,12 +95,10 @@ test("applies the chosen add-ons", () => {
 	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/spinner.luau")));
 	assert.ok(!fs.existsSync(path.join(dir, "src/features/clicker")), "no example feature");
 
-	const main = read("src/app/server/main.server.ts");
-	assert.match(
-		main,
-		/import "\.\.\/\.\.\/game\/player-data\/server\/player-data-service";\n[\s\S]*Flamework\.ignite\(\)/,
-	);
-	assert.match(main, /features\/spinner\/server\/spinner-service/);
+	// The entry scripts find the add-ons' services by file name, so their files must be named for it.
+	assert.match(read("src/app/server/main.server.ts"), /Flamework\.addPathsGlob\("src\/\*\*\/server\/\*-service\.ts"\)/);
+	assert.ok(fs.existsSync(path.join(dir, "src/game/player-data/server/player-data-service.ts")));
+	assert.ok(fs.existsSync(path.join(dir, "src/features/spinner/server/spinner-service.ts")));
 
 	const agents = read("AGENTS.md");
 	assert.ok(agents.indexOf("## Player data") < agents.indexOf("<!-- rogen -->"), "add-on notes come before Rogen's");
@@ -108,28 +106,28 @@ test("applies the chosen add-ons", () => {
 	assert.match(agents, /## Components/);
 });
 
-test("takes Reflex, Lapis, Flamework Components and Asphalt by default, and Asphalt only when Rojo manages the whole place", () => {
+test("takes Reflex, Lapis and Flamework Components by default, partially managed, and Asphalt only when Rojo manages the whole place", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
 		places: "single",
-		managed: "full",
+		managed: "partial",
 		state: "reflex",
 		data: "lapis",
 		components: "flamework",
-		assets: "asphalt",
+		assets: "none",
 	});
-	const mise = fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8");
-	assert.match(mise, /asphalt/);
+	assert.doesNotMatch(fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8"), /asphalt/);
 	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/game/player-data")));
-	const partial = create(cwd, "partial", "--no-git", "--language", "typescript", "--managed", "partial");
-	assert.equal(JSON.parse(partial.stdout).addOns.assets, "none");
+	const full = create(cwd, "full", "--no-git", "--language", "typescript", "--managed", "full");
+	assert.equal(JSON.parse(full.stdout).addOns.assets, "asphalt");
+	assert.match(fs.readFileSync(path.join(cwd, "full/mise.toml"), "utf8"), /asphalt/);
 });
 
 test("creates a Luau game from the Luau template", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "coin-rush", "--no-git", "--language", "luau");
+	const run = create(cwd, "coin-rush", "--no-git", "--language", "luau", "--managed", "full");
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as { language: string; addOns: Record<string, string> };
 	assert.equal(result.language, "luau");
@@ -154,15 +152,15 @@ test("creates a Luau game from the Luau template", () => {
 	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
 	assert.match(read("src/app/client/Game.storybook.luau"), /name = "coin-rush"/);
 	assert.match(read("AGENTS.md"), /^# coin-rush\n\nA Roblox game in Luau/);
-	assert.match(
-		read("src/app/server/Main.server.luau"),
-		/^local services: .* = \{\n\trequire\(.*PlayerDataService\),\n\trequire\(.*SpinnerService\),\n\}$/m,
-	);
-	assert.match(read("src/app/client/Start.luau"), /^local controllers: .* = \{\}$/m);
+	// The entry scripts start every …Service and …Controller by name.
+	assert.match(read("src/app/server/Main.server.luau"), /Loader\.MatchesName\("Service\$"\)/);
+	assert.match(read("src/app/client/Start.luau"), /Loader\.MatchesName\("Controller\$"\)/);
 	assert.deepEqual(fs.readdirSync(path.join(dir, "src/features")), ["spinner"], "only the components example");
-	for (const example of ["src/app/client/App.luau", "tests/e2e/clicker.luau"]) {
-		assert.ok(!fs.existsSync(path.join(dir, example)), `${example} isn't in the starting game`);
-	}
+	assert.ok(!fs.existsSync(path.join(dir, "tests/e2e/clicker.luau")), "no example end-to-end test");
+	// The UI starts as an empty root and one primitive with its story, in Vide.
+	assert.match(read("src/app/client/App.luau"), /create\("ScreenGui"\)/);
+	assert.match(read("src/app/client/Start.luau"), /Vide\.mount\(App/);
+	assert.match(read("src/platform/ui/client/Button.story.luau"), /CreateVideStory/);
 	assert.ok(fs.existsSync(path.join(dir, ".claude/plugins/luau/.claude-plugin/plugin.json")));
 	assert.ok(fs.lstatSync(path.join(dir, ".claude/skills")).isSymbolicLink());
 	assert.ok(fs.existsSync(path.join(dir, ".gitignore")), ".gitignore restored from _gitignore");
@@ -200,11 +198,8 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 	assert.match(wally, /\[server-dependencies\]\nProfileStore = "lm-loleris\/profilestore@=/);
 	assert.equal(JSON.parse(read("package.json")).dependencies, undefined, "no npm packages for the game");
 
-	const main = read("src/app/server/Main.server.luau");
-	assert.match(
-		main,
-		/local ServerScriptService = game:GetService\("ServerScriptService"\)\n\nlocal services: .* = \{\n\trequire\(ServerScriptService\.game\.playerdata\.PlayerDataService\),\n\trequire\(ServerScriptService\.features\.spinner\.SpinnerService\),\n\}/,
-	);
+	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.luau")));
+	assert.ok(fs.existsSync(path.join(dir, "src/features/spinner/server/SpinnerService.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.spec.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/spinner.luau")));
 
@@ -227,7 +222,13 @@ test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () =
 	for (const vide of ["Vide =", "VideRipple =", "VideCharm ="]) {
 		assert.doesNotMatch(wally, new RegExp(`^${vide}`, "m"), `${vide} is gone`);
 	}
-	assert.ok(!fs.existsSync(path.join(dir, "src/app/client/App.luau")), "no UI root to start with");
+	// The starting UI is react-lua's, with nothing of Vide left.
+	assert.match(read("src/app/client/App.luau"), /React\.createElement\("ScreenGui"/);
+	assert.match(read("src/app/client/Start.luau"), /ReactRoblox\.createRoot/);
+	assert.match(read("src/platform/ui/client/Button.story.luau"), /CreateReactStory/);
+	for (const file of ["src/app/client/App.luau", "src/app/client/Start.luau", "src/platform/ui/client/Button.luau"]) {
+		assert.doesNotMatch(read(file), /Vide/, file);
+	}
 	const agents = read("AGENTS.md");
 	assert.match(agents, /## UI\n\nReact/);
 	assert.doesNotMatch(agents, /\bVide\b/, "AGENTS.md names no Vide package");
@@ -258,6 +259,8 @@ test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () =
 		"luau",
 		"--places",
 		"multi",
+		"--managed",
+		"full",
 		"--assets",
 		"asphalt",
 		"--data",
@@ -275,7 +278,7 @@ test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () =
 		assert.ok(exists(`projects/${place}/src/app/server/Main.server.luau`));
 		assert.ok(exists(`projects/${place}/world/default.project.json`));
 	}
-	assert.ok(exists("projects/common/src/.gitkeep"), "the shared code's folder stays, empty");
+	assert.ok(exists("projects/common/src/platform/loader/shared/Loader.luau"), "the shared code holds the loader");
 	assert.ok(!exists("projects/common/src/features"), "no feature to start with");
 	assert.ok(exists("projects/game/tests/e2e/.gitkeep"));
 	assert.ok(exists("projects/lobby/tests/e2e/.gitkeep"));
@@ -325,7 +328,16 @@ test("swaps React for Vide", () => {
 	}
 	assert.match(read("tsconfig.json"), /"jsxFactory": "Vide\.jsx"/);
 	assert.doesNotMatch(read("eslint.config.ts"), /react/);
-	assert.ok(!fs.existsSync(path.join(dir, "src/app/client/app.tsx")), "no UI is mounted");
+	// The starting UI is Vide's, with nothing of React left.
+	assert.match(read("src/app/client/ui-controller.tsx"), /mount\(\(\) => <App \/>/);
+	assert.match(read("src/platform/ui/client/button.story.tsx"), /CreateVideStory/);
+	for (const file of [
+		"src/app/client/app.tsx",
+		"src/app/client/ui-controller.tsx",
+		"src/platform/ui/client/button.tsx",
+	]) {
+		assert.doesNotMatch(read(file), /React/, file);
+	}
 	const buildUi = read(".agents/skills/build-ui/SKILL.md");
 	assert.match(buildUi, /CreateVideStory/, "the build-ui skill is Vide's");
 	assert.doesNotMatch(buildUi, /\bReact\b|@rbxts\/react/, "the build-ui skill names no React package");
@@ -359,7 +371,19 @@ test("refuses Reflex with Vide", () => {
 
 test("lays out a multi-place game in projects/", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--places", "multi", "--data", "lapis");
+	const run = create(
+		cwd,
+		"my-game",
+		"--no-git",
+		"--language",
+		"typescript",
+		"--places",
+		"multi",
+		"--managed",
+		"full",
+		"--data",
+		"lapis",
+	);
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -387,7 +411,10 @@ test("lays out a multi-place game in projects/", () => {
 			assert.ok(exists(`projects/${place}/${file}`), `${place} has ${file}`);
 		}
 		assert.match(read(`projects/${place}/jest.config.ts`), new RegExp(`test\\.${place}\\.project\\.json`));
-		assert.match(read(`projects/${place}/rbx-forge.config.ts`), /node \.\.\/\.\.\/scripts\/game-project\.ts/);
+		assert.match(
+			read(`projects/${place}/rbx-forge.config.ts`),
+			/node \.\.\/\.\.\/\.baseplate\/tooling\/scripts\/game-project\.ts/,
+		);
 	}
 	assert.match(read(".gitignore"), /\/projects\/\*\/build/);
 	assert.ok(exists("projects/game/tests/e2e/.gitkeep"));
@@ -431,7 +458,11 @@ test("uploads assets with Asphalt", async () => {
 	const mise = read("mise.toml");
 	assert.match(mise, /\[tools\][^[]*"github:jackTabsCode\/asphalt" = "\d[^"]*"\n/, "the tool joins [tools]");
 	assert.match(mise, /\n\[tasks\.assets\]\n/);
-	assert.equal(read("scripts/check.ts").match(/node scripts\/assets\.ts --check/g)?.length, 1);
+	assert.equal(
+		read(".baseplate/tooling/scripts/check.ts").match(/node \.baseplate\/tooling\/scripts\/assets\.ts --check/g)
+			?.length,
+		1,
+	);
 	assert.match(read("biome.json"), /src\/game\/assets\/shared\/assets\.d\.ts/, "Biome leaves Asphalt's code alone");
 	assert.match(read("eslint.config.ts"), /src\/game\/assets\/shared\/assets\.d\.ts/);
 	assert.match(read(".env.example"), /^ASPHALT_API_KEY=$/m);

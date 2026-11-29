@@ -10,7 +10,7 @@ description: Create a game, install its tools, and run its check.
 - git.
 - Roblox Studio, to play the game and edit the world. Checks and tests don't need it.
 
-Games work on Windows, macOS and Linux, and in WSL. ree and ror, which run the tests and render 3D, ship builds only for x64 Windows and Linux and Apple-silicon macOS: on an Intel Mac, Windows on ARM or Linux on ARM mise skips them (`mise.lock` lists the other tools for those machines), so the tests can't run there. On Windows, install mise with `winget install jdx.mise`, and git with [Git for Windows](https://git-scm.com/download/win), whose shell runs the commit hook; the game's tasks run in any terminal.
+Games run on Linux on x64 (and in WSL), macOS on Apple silicon, and Windows on x64. Those are the platforms ree, ror and rbx-merge, which run the tests, render 3D and diff and merge the world as text, ship builds for, so `create-baseplate` refuses to make a game anywhere else (an Intel Mac, Linux or Windows on ARM); `create-baseplate adopt` works everywhere. On Windows, install mise with `winget install jdx.mise`, and git with [Git for Windows](https://git-scm.com/download/win), whose shell runs the commit hook; the game's tasks run in any terminal.
 
 ## Create a game
 
@@ -36,7 +36,7 @@ To create a game for a user, run `pnpm create baseplate <name> --json`. It asks 
 ```sh
 cd my-game
 mise run check   # everything should pass
-mise run dev     # open Studio on the world, sync the code into it (and compile on save, in TypeScript)
+mise run dev     # serve the code to your place in Studio, through the Rojo plugin (and compile on save, in TypeScript)
 ```
 
 Open the folder with your coding agent. Its `AGENTS.md` tells the agent how the project works, and the agent's hooks run the check for it.

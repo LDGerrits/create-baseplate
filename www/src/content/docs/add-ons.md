@@ -10,7 +10,7 @@ The base game brings a UI library, networking, `t`, Janitor and Signal, and asks
 | Language | `--language` | `luau` (default), `typescript` (roblox-ts) |
 | UI | `--ui` | `react` ([React](https://react.dev) for Roblox; TypeScript's default), `vide` ([Vide](https://github.com/centau/vide); Luau's default) |
 | Places | `--places` | `single` (default), `multi` |
-| Managed | `--managed` | `full` (default), `partial` |
+| Managed | `--managed` | `partial` (default), `full` |
 | Client state | `--state` | `charm` ([Charm](https://github.com/littensy/charm); Luau's default), `reflex` ([Reflex](https://github.com/littensy/reflex); TypeScript's default; React only), `none` |
 | Player data | `--data` | `profilestore` ([ProfileStore](https://github.com/MadStudioRoblox/ProfileStore); Luau's default), `lapis` ([Lapis](https://github.com/nezuo/lapis); TypeScript's default), `none` |
 | Components | `--components` | `flamework` ([Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components); TypeScript only, its default), `observers` ([Observers](https://sleitnick.github.io/RbxObservers/); Luau only, its default), `jecs` ([Jecs](https://github.com/Ukendio/jecs)), `none` |
@@ -28,11 +28,11 @@ Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md
 
 ## Places: several
 
-`--places multi` lays the game out as [Rogen](https://github.com/LDGerrits/rogen) does for roblox-ts: shared code in `projects/common/src`, and a lobby and a game in `projects/`, each with its own entry scripts, world, end-to-end tests, Rogen config and `tsconfig.<place>.json`. `mise run check` builds and tests every place; Studio commands name one: `mise run dev lobby`. The other add-ons follow it, so Asphalt writes its code into the shared code. There's no switch back; to move to one place, create a game without the flag and move the features into it.
+`--places multi` lays the game out as [Rogen](https://github.com/LDGerrits/rogen) does for roblox-ts: shared code in `projects/common/src`, and a lobby and a game in `projects/`, each with its own entry scripts, world, end-to-end tests, Rogen config and `tsconfig.<place>.json`, plus a world they share in `projects/common/world` (see [the world](/world-and-studio/#several-places)). `mise run check` builds and tests every place; Studio commands name one: `mise run dev lobby`. The other add-ons follow it, so Asphalt writes its code into the shared code. There's no switch back; to move to one place, create a game without the flag and move the features into it.
 
-## Managed: partial
+## Managed: partial or full
 
-By default Rojo manages the whole place, as Roblox's [fully managed](https://create.roblox.com/docs/projects/rojo/fully-managed) workflow has it: the map and lighting are files in `world/`, Studio's edits sync back into them, the game builds from git and `mise run publish` uploads the tested build. `--managed partial` is Roblox's [partially managed](https://create.roblox.com/docs/projects/rojo/partially-managed) workflow: Studio owns the place and its world, and files hold only the code. The game has no `world/`, no `mise run sync`, no `edit-world` skill and no world types, and nothing publishes from the command line or CI: `mise run dev` serves the code, you connect the Rojo plugin in Studio to it, and you publish from Studio. Instances in the workspace aren't typed, so code reaches them with `WaitForChild` or `FindFirstChild` and checks what it finds. The check and the tests are the same, and run in a place made of the code alone. It combines with every other choice; with `--places multi`, each place is still a folder of code. To go from `partial` to `full`, create a game with `full` and move the code into it.
+By default, a game follows Roblox's [partially managed](https://create.roblox.com/docs/projects/rojo/partially-managed) workflow, which Roblox recommends for most teams and which works with Team Create. `--managed full` is Roblox's [fully managed](https://create.roblox.com/docs/projects/rojo/fully-managed) workflow: the map and lighting are files in `world/`, Studio's edits sync back into them, the game builds from git and `mise run publish` uploads the tested build; Team Create can't edit such a place. Partially managed: Studio owns the place and its world, and files hold only the code. The game has no `world/`, no `mise run sync`, no `edit-world` skill and no world types, and nothing publishes from the command line or CI: `mise run dev` serves the code, you connect the Rojo plugin in Studio to it, and you publish from Studio. Instances in the workspace aren't typed, so code reaches them with `WaitForChild` or `FindFirstChild` and checks what it finds. The check and the tests are the same, and run in a place made of the code alone. It combines with every other choice; with `--places multi`, each place is still a folder of code. To go from `partial` to `full`, create a game with `full` and move the code into it.
 
 ## State: Charm
 
@@ -48,31 +48,31 @@ To remove it, delete `src/game/store/` if you wrote it and its section of `AGENT
 
 ## Player data: ProfileStore
 
-`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`. New fields go in `player-data.ts`; `Reconcile` gives old saves the new defaults. Studio and the specs use ProfileStore's mock store. Package: `@rbxts/profile-store`; the service is imported in `main.server.ts`.
+`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`. New fields go in `player-data.ts`; `Reconcile` gives old saves the new defaults. Studio and the specs use ProfileStore's mock store. Package: `@rbxts/profile-store`; `main.server.ts` starts the service by its file name.
 
-To remove it, delete `src/game/player-data/`, its import in `main.server.ts`, and `pnpm remove @rbxts/profile-store`.
+To remove it, delete `src/game/player-data/` and run `pnpm remove @rbxts/profile-store`.
 
 ## Player data: Lapis
 
 `--data lapis` adds the same `PlayerDataService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. Lapis rejects data `validate` doesn't accept. Studio and the specs use `@rbxts/lapis-mockdatastore`; specs that load data skip in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
-To remove it, delete `src/game/player-data/`, its import in `main.server.ts`, and `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
+To remove it, delete `src/game/player-data/` and run `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
 
 ## Components: Flamework Components
 
-`--components flamework` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.model.json` is one (with `--managed partial`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; the component is imported in `main.server.ts`.
+`--components flamework` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.rbxm` is one (with `--managed partial`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; `main.server.ts` starts the component by its file name.
 
-To remove it, delete `src/features/spinner/`, the model, the end-to-end test and the import, and `pnpm remove @flamework/components`.
+To remove it, delete `src/features/spinner/`, the model and the end-to-end test, and run `pnpm remove @flamework/components`.
 
 ## Components: Jecs
 
 `--components jecs` adds `SpinnerService`, which makes a [Jecs](https://github.com/Ukendio/jecs) entity for each part tagged `Spinner` and runs `spinnerSystem` each frame. Systems are functions of the world and the time, so `spinner-system.spec.ts` runs one on its own world. The same world part and end-to-end test come with it (with `--managed partial`, the test makes its own part). Package: `@rbxts/jecs`.
 
-To remove it, delete `src/features/spinner/`, the model, the end-to-end test and the import in `main.server.ts`, and `pnpm remove @rbxts/jecs`.
+To remove it, delete `src/features/spinner/`, the model, and the end-to-end test, and `pnpm remove @rbxts/jecs`.
 
 ## Assets: Asphalt
 
-`--assets asphalt` adds [Asphalt](https://github.com/jackTabsCode/asphalt): files in `assets/` upload to Roblox with `mise run assets`, which writes their IDs to `src/game/assets/shared/assets.luau`, typed by `assets.d.ts`: `assets.icons.coin` for `assets/icons/coin.png`. You set who owns the uploads, your account or a group, in `asphalt.toml`, and the key `ASPHALT_API_KEY` in `.env`. `mise run check` fails while a file isn't uploaded, so a commit can't ship an asset the game can't load. Files: `asphalt.toml`, `assets/`, `scripts/assets.ts`; the tool and the `assets` task in `mise.toml`, and a step in `check` and `ci`.
+`--assets asphalt` adds [Asphalt](https://github.com/jackTabsCode/asphalt): files in `assets/` upload to Roblox with `mise run assets`, which writes their IDs to `src/game/assets/shared/assets.luau`, typed by `assets.d.ts`: `assets.icons.coin` for `assets/icons/coin.png`. You set who owns the uploads, your account or a group, in `asphalt.toml`, and the key `ASPHALT_API_KEY` in `.env`. `mise run check` fails while a file isn't uploaded, so a commit can't ship an asset the game can't load. Files: `asphalt.toml`, `assets/`, `.baseplate/tooling/scripts/assets.ts`; the tool and the `assets` task in `mise.toml`, and a step in `check` and `ci`.
 
 To remove it, delete those files and the generated ones, the Asphalt lines in `mise.toml` (then `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
 
@@ -92,9 +92,9 @@ A [Luau game](/luau/) asks the same questions, with what Luau games use, and eac
 | `--data lapis` | `nezuo/lapis`, `nezuo/data-store-service-mock`, server packages | the same three files, on Lapis |
 | `--components observers` | `sleitnick/observers` | `src/features/spinner/server/`: `SpinnerService.luau`, which spins each part tagged `Spinner` with `Observers.observeTag`, and its spec; the world part and `tests/e2e/spinner.luau` |
 | `--components jecs` | `ukendio/jecs` | `src/features/spinner/server/`: `SpinnerSystem.luau` and its spec, `SpinnerService.luau`; the world part and `tests/e2e/spinner.luau` |
-| `--assets asphalt` | | `assets/`, `asphalt.toml`, `scripts/assets.ts`; uploads write `src/game/assets/shared/Assets.luau`, which luau-lsp types from its table |
+| `--assets asphalt` | | `assets/`, `asphalt.toml`, `.baseplate/tooling/scripts/assets.ts`; uploads write `src/game/assets/shared/Assets.luau`, which luau-lsp types from its table |
 
-A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines there and run `mise run install`. Services an add-on starts are listed in `src/app/server/Main.server.luau`. Flamework Components is a roblox-ts choice; Reflex needs `--ui react`.
+A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines there and run `mise run install`. The entry scripts start an add-on's services by name, so deleting its folder stops them. Flamework Components is a roblox-ts choice; Reflex needs `--ui react`.
 
 ## Removing an add-on
 

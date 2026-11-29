@@ -6,5 +6,5 @@ export default defineConfig({
 	rojoAlias: "rogen",
 	rojoProjectPath: "default.project.json",
 	buildOutputPath: "build/code.rbxl",
-	hooks: { compile: { post: ["rogen write --quiet", "node scripts/game-project.ts"] } },
+	hooks: { compile: { post: ["rogen write --quiet", "node .baseplate/tooling/scripts/game-project.ts"] } },
 });

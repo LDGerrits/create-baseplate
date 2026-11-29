@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { defineConfig } from "@isentinel/jest-roblox";
-import { pathsIn } from "../../scripts/rojo-project.ts";
+import { pathsIn } from "../../.baseplate/tooling/scripts/rojo-project.ts";
 
 // jest-roblox matches the folders it runs against the project's $path strings as written, which in
 // this place's own project files start with ../. So it runs from the repo root, on the root's copy of

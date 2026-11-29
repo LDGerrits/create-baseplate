@@ -1,0 +1,10 @@
+{
+	"name": "material-service",
+	"tree": {
+		"$className": "MaterialService",
+		"$path": "MaterialService",
+		"$properties": {
+			"Use2022MaterialsXml": true
+		}
+	}
+}

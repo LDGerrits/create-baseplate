@@ -1,7 +1,7 @@
 // jest-roblox picks Roblox Studio when installed and Open Cloud otherwise.
 import fs from "node:fs";
 import { defineConfig } from "@isentinel/jest-roblox";
-import { pathsIn } from "./scripts/rojo-project.ts";
+import { pathsIn } from "./.baseplate/tooling/scripts/rojo-project.ts";
 
 const project = fs.existsSync("test.project.json") ? JSON.parse(fs.readFileSync("test.project.json", "utf8")) : {};
 const sourceFolders = pathsIn(project).filter(

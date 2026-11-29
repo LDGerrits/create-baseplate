@@ -2,6 +2,7 @@ import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { logger, logToStderr, printJsonError } from "../../base/logger.ts";
 import { isMultiPlace } from "../../domain/add-ons/questions.ts";
+import type { AdoptRequest } from "../../domain/adopt/adopt.ts";
 import { recordAgentFiles } from "../../domain/agent-files/agent-files.ts";
 import { commitAll, initGit } from "../../domain/game/git.ts";
 import { installDependencies, isMiseInstalled } from "../../domain/game/install-dependencies.ts";
@@ -14,9 +15,9 @@ import { type Commit, firstCommit, type Git, type Install } from "./outcome.ts";
 let json = false;
 
 /** `create-baseplate [folder]`: asks what to create, unless the flags say, and creates the game. */
-export async function runCreate(version: string, keepToolingTests: boolean) {
+export async function runCreate(version: string, keepToolingTests: boolean): Promise<AdoptRequest | undefined> {
 	try {
-		await create(version, keepToolingTests);
+		return await create(version, keepToolingTests);
 	} catch (error) {
 		if (json) printJsonError(error instanceof Error ? error.message : String(error));
 		logger.error(error instanceof Error ? (error.stack ?? error.message) : String(error));
@@ -24,9 +25,11 @@ export async function runCreate(version: string, keepToolingTests: boolean) {
 	}
 }
 
-async function create(version: string, keepToolingTests: boolean) {
+/** Creates the game, or hands back the request to add Baseplate to the project the folder already holds. */
+async function create(version: string, keepToolingTests: boolean): Promise<AdoptRequest | undefined> {
 	const options = await runCli(version);
 	if (options === undefined) return;
+	if ("adoption" in options) return options;
 	json = options.json;
 	if (options.json) logToStderr();
 	const fail = (message: string): never => {
@@ -37,7 +40,13 @@ async function create(version: string, keepToolingTests: boolean) {
 
 	let rendered: Rendered;
 	try {
-		const spec = { name: options.name, language: options.language, choices: options.addOns, version };
+		const spec = {
+			name: options.name,
+			language: options.language,
+			choices: options.addOns,
+			agents: options.agents,
+			version,
+		};
 		rendered = renderGame(options.dir, spec, { keepToolingTests });
 	} catch (error) {
 		return fail(error instanceof Error ? error.message : String(error));
@@ -93,6 +102,7 @@ async function create(version: string, keepToolingTests: boolean) {
 				installed,
 				language: options.language,
 				addOns: options.addOns,
+				agents: options.agents,
 				warnings,
 				nextSteps: nextSteps(options.dir, steps),
 			}),
@@ -106,6 +116,7 @@ async function create(version: string, keepToolingTests: boolean) {
 		}
 	}
 	if (failure !== undefined) process.exitCode = 1;
+	return undefined;
 }
 
 function makeRepo(dir: string, wanted: boolean): Git {

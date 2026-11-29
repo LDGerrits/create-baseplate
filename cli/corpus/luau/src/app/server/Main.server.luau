@@ -1,16 +1,7 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local services: { { start: () -> () } } = {
-	require(ServerScriptService.game.playerdata.PlayerDataService),
-	require(ServerScriptService.game.currency.CurrencyService),
-	require(ServerScriptService.features.coinpickup.CoinPickupService),
-	require(ServerScriptService.features.dailyreward.DailyRewardService),
-	require(ServerScriptService.features.roundtimer.RoundTimerService),
-	require(ServerScriptService.features.leaderboard.LeaderboardService),
-	require(ServerScriptService.features.coinbadge.CoinBadgeService),
-	require(ServerScriptService.features.spinner.SpinnerService),
-}
+local Loader = require(ReplicatedStorage.Shared.platform.loader.Loader)
 
-for _, service in services do
-	service.start()
-end
+-- Starts every module named …Service in the server's layers, platform first, then game, then features.
+Loader.SpawnAll(Loader.LoadLayers(ServerScriptService, Loader.MatchesName("Service$")), "start")

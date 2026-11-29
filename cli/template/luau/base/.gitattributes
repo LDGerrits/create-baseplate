@@ -1,6 +1,16 @@
 * text=auto eol=lf
+
+# BEGIN rbx-merge (managed) — edit install flags and re-run, or delete to uninstall
+# Safe default: a clone that has not run `rbx-merge install` treats these
+# as binary, so Git refuses to line-merge them (conflict + keep ours)
+# instead of silently corrupting structured Roblox files. `install`
+# writes a higher-precedence override into .git/info/attributes.
 *.rbxl binary
+*.rbxlx binary
 *.rbxm binary
+*.rbxmx binary
+# END rbx-merge
+
 *.png binary
 *.jpg binary
 *.ogg binary
@@ -14,3 +24,5 @@
 *.glb filter=lfs diff=lfs merge=lfs -text
 *.blend filter=lfs diff=lfs merge=lfs -text
 *.psd filter=lfs diff=lfs merge=lfs -text
+# Baseplate's tooling, which `create-baseplate sync` replaces whole: collapsed in reviews.
+.baseplate/tooling/** linguist-generated=true

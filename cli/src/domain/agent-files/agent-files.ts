@@ -24,8 +24,6 @@ const AGENT_FILES = [
 	/^\.github\/hooks\//,
 	/^\.github\/instructions\//,
 	/^\.devcontainer\//,
-	/^scripts\/agent-files\.ts$/,
-	/^scripts\/doc\.ts$/,
 ];
 const AGENT_FOLDERS = [
 	".agents",
@@ -36,8 +34,43 @@ const AGENT_FOLDERS = [
 	".github/hooks",
 	".github/instructions",
 	".devcontainer",
-	"scripts",
 ];
+
+/**
+ * Baseplate's tooling in a game (its scripts and the hooks' code). Unlike the agent files, which a
+ * game may edit and a sync merges, the guard keeps agents out of it and a sync replaces it whole.
+ */
+export const TOOLING_DIR = ".baseplate/tooling";
+
+/** The tooling's files in `dir`, by path from the game's root, and which are executable. */
+export function readTooling(dir: string): { files: Files; executable: Set<string> } {
+	const found = { files: {} as Files, executable: new Set<string>() };
+	const root = path.join(dir, TOOLING_DIR);
+	if (!fs.existsSync(root)) return found;
+	for (const entry of fs.readdirSync(root, { recursive: true, encoding: "utf8" })) {
+		const at = path.join(root, entry);
+		if (!fs.statSync(at).isFile()) continue;
+		const relative = `${TOOLING_DIR}/${entry.split(path.sep).join("/")}`;
+		found.files[relative] = fs.readFileSync(at, "utf8");
+		if ((fs.statSync(at).mode & 0o111) !== 0) found.executable.add(relative);
+	}
+	return found;
+}
+
+/** Whether two sets of tooling files are the same. */
+export const sameTooling = (a: Files, b: Files) =>
+	Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([file, text]) => b[file] === text);
+
+/** Replaces the game's tooling with `tooling`, whole. */
+export function writeTooling(dir: string, tooling: { files: Files; executable: Set<string> }) {
+	fs.rmSync(path.join(dir, TOOLING_DIR), { recursive: true, force: true });
+	for (const [file, text] of Object.entries(tooling.files)) {
+		const at = path.join(dir, file);
+		fs.mkdirSync(path.dirname(at), { recursive: true });
+		fs.writeFileSync(at, text);
+		if (tooling.executable.has(file)) fs.chmodSync(at, 0o755);
+	}
+}
 
 /** Where a game records its agent files as the template last wrote them, the base of a three-way update. */
 export const BASE_FILE = ".baseplate/agent-files.json";

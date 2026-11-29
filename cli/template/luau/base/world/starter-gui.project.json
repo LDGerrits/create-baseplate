@@ -1,0 +1,10 @@
+{
+	"name": "starter-gui",
+	"tree": {
+		"$className": "StarterGui",
+		"$path": "StarterGui",
+		"$properties": {
+			"ScreenOrientation": "Sensor"
+		}
+	}
+}

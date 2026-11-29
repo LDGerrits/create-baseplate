@@ -1,12 +1,8 @@
 import { Flamework } from "@flamework/core";
 
-import "../../game/player-data/server/player-data-service";
-import "../../game/currency/server/currency-service";
-import "../../features/coin-pickup/server/coin-pickup-service";
-import "../../features/daily-reward/server/daily-reward-service";
-import "../../features/round-timer/server/round-timer-service";
-import "../../features/leaderboard/server/leaderboard-service";
-import "../../features/coin-badge/server/coin-badge-service";
-import "../../features/spinner/server/spinner-component";
+// Flamework starts every service and component in files named like these, so a new one starts by its
+// file's name. Sloptor turns each glob into an import of every file it matches.
+Flamework.addPathsGlob("src/**/server/*-service.ts");
+Flamework.addPathsGlob("src/**/server/*-component.ts");
 
 Flamework.ignite();

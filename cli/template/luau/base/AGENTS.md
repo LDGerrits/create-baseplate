@@ -17,10 +17,12 @@ Before you change something, look at what's there: the code that calls it, where
 
 ## Checking your work
 
-`mise run check` is the check: it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, runs the tests and renders the UI stories, in about three seconds, and prints only what failed. Hooks run it for you: after each file you write, from an edit tool or the shell, they hand you the problems left in that file (not in Cursor, which shows that output to no one), and when you stop, and on each commit, they run the whole check and hand you what failed. In a tool without hooks, run it yourself before you finish.
+`mise run check` is the check: it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, runs the tests and renders the UI stories, in about three seconds, and prints only what failed. Hooks run it for you: after each file you write, from an edit tool or the shell, they hand you the problems left in that file, and say nothing when it has none (not in Cursor, which shows that output to no one), and when you stop, and on each commit, they run the whole check and hand you what failed. In a tool without hooks, run it yourself before you finish.
 
-- For one question, narrower commands answer sooner: `mise run analyze` for type errors, `mise run test -- shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui -- --filter <name>` for one story's picture.
+- For one question, narrower commands answer sooner: `mise run analyze` for type errors, `mise run test -- shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui -- --filter <name>` for one story's picture. They print only their own result: the packages, generated files they need first run silently, and show their output only when they fail.
+- Some of the check's rules are this template's conventions, each named in its failure: `layers`, `naming` and `startByName` are on; `specs`, `stories` and `e2e` are off until `package.json` turns them on (`"baseplate": { "rules": { "specs": true } }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules (which side code runs on, unguarded remotes, saving player data by hand) are always on.
 - The project's tools come from mise: `rogen`, `forge`, `ror`, `ree`, `rojo`, `wally`, `stylua`, `selene`, `luau-lsp`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rogen where <path>`, and so on for the commands below and in the skills.
+- The tasks run Baseplate's tooling, in `.baseplate/tooling/` (its scripts, and the hooks' code). Read it when a check's message isn't enough, but don't change it: a hook stops edits there, and `create-baseplate sync` replaces it whole. To change what the game checks, ask the user: the rules are in `package.json`'s `baseplate.rules`, and a task can be overridden in `mise.toml`.
 - `mise run dev` serves the code to Studio: it is the "serve script" that Rogen's section below refers to.
 
 ## Skills
@@ -30,7 +32,7 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 - `add-feature`: a new mechanic, system or screen (a shop, a quest, a daily reward).
 - `write-tests`: a spec, an end-to-end test or an engine spec, or a test that fails.
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong.
-- `edit-world`: the map, lighting or placed models in `world/`: looking at them, changing them, syncing Studio's edits back.
+- `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
 - `drive-studio`: playing the game in real Studio: characters, physics, its output, a screenshot.
 - `release`: preparing a release or a publish.
 - `upgrade`: a Renovate update, a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update.
@@ -39,8 +41,8 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 Code in `src/` sits in four layers, and a module requires only down: `app`, then `features`, then `game`, then `platform`. The check reads every `require` through `sourcemap.json` and fails on anything else.
 
-- `app/`: the entry scripts: `app/server/Main.server.luau` lists every service and starts each, `app/client/Start.luau` (which `Main.client.luau` runs) does the same for controllers. Both lists start with only the services and controllers the add-ons bring, and the game has no UI root yet: `.agents/skills/build-ui/SKILL.md` shows how to add one. It may require every layer.
-- `features/<feature>/`: what the game could ship without: a shop, quests, a season. `mise run feature <name>` creates one. It may require `game`, `platform` and other features, but the features never require each other in a cycle.
+- `app/`: the entry scripts: `app/server/Main.server.luau` starts every service, a module named `…Service` in a `server/` folder, and `app/client/Start.luau` (which `Main.client.luau` runs) every controller, a module named `…Controller` in a `client/` folder, each by calling its `start` function: lower layers first (`platform`, then `game`, then `features`). They find them by name (`platform/loader`), so a new one starts without being listed. It may require every layer. `app/client/App.luau` is the UI root, which `Start.luau` mounts; a screen goes in it (`.agents/skills/build-ui/SKILL.md`).
+- `features/<feature>/`: what the game could ship without: a shop, quests, a season. Its service is `server/<Name>Service.luau` and its controller `client/<Name>Controller.luau`, each a module with a `start` function. It may require `game`, `platform` and other features, but the features never require each other in a cycle.
 - `game/<system>/`: the always-on systems: platform singletons (the one `ProcessReceipt`, the player's saved data), what features build on (currency, teams) and concepts several features write. It never requires a feature or `app`.
 - `platform/<module>/`: game-agnostic Roblox code that would move unchanged to another game: network middleware, sound playback, UI primitives. It requires none of the other layers.
 
@@ -84,7 +86,11 @@ Vide from `ReplicatedStorage.Packages.Vide`. Look at each component's picture: `
 
 ## World and Studio
 
-The map and lighting live in `world/` as files; luau-lsp types them from `sourcemap.json`, so `workspace.SpawnLocation` is a `SpawnLocation` and a part that isn't there fails the check.
+The map and lighting live in `world/` as files; luau-lsp types them from `sourcemap.json`, so `workspace.SpawnLocation` is a `SpawnLocation` and a part that isn't there fails the check. Each instance is an `.rbxm`, one `Model` per area or asset. Build and change them in Studio through its MCP, and sync the edits back (`.agents/skills/edit-world/SKILL.md`); read one with `rbx-merge textconv <file>`, and review a change with `git diff` once `mise run install` has set up rbx-merge. Edit a file by hand only for a service's settings, in `world/*.project.json`.
+
+Which services `world/` maps, where to put what (what clients need in `ReplicatedStorage.Assets`, the server's in `ServerStorage`), and the map checks the check and `mise run sync` run are in the edit-world skill.
+
+`Workspace` streams (`StreamingEnabled`), so the client may not have a part yet: client code waits for it (`WaitForChild` with a timeout, or reacts to tagged instances through the components pattern), while server code indexes the world directly, as the generated types allow. A model the client must have whole gets `ModelStreamingMode` `Atomic` (streams in whole) or `Persistent` (always present).
 
 ## Luau gotchas
 
@@ -93,6 +99,7 @@ luau-lsp and Selene catch most mistakes. These they don't explain:
 - `#` is unreliable on a table with `nil` holes: setting an array element to `nil` leaves a hole, so remove it with `table.remove`.
 - Only `nil` and `false` are falsy: `0` and `""` are true.
 - A function passed to `pcall` must return the same types on every path; `pcall` returns `ok`, then those values or the error.
+- Calling `(given or fallback)(x)` fails as a call on a union type: assign the function to a local typed as one function type, `local check: (Model) -> boolean = given or fallback`, then call that.
 
 ## Player data
 

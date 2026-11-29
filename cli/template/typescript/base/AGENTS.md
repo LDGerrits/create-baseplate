@@ -18,10 +18,12 @@ Before you change something, look at what's there: the code that calls it, where
 
 ## Checking your work
 
-`mise run check` is the check: it formats, compiles, lints (applying the fixes ESLint can make), builds the place, runs the tests and renders the UI stories, in about three seconds, and prints only what failed. Hooks run it for you: after each file you write, from an edit tool or the shell, they hand you the problems left in that file (not in Cursor, which shows that output to no one), and when you stop, and on each commit, they run the whole check and hand you what failed. In a tool without hooks, run it yourself before you finish.
+`mise run check` is the check: it formats, compiles, lints (applying the fixes ESLint can make), builds the place, runs the tests and renders the UI stories, in about three seconds, and prints only what failed. Hooks run it for you: after each file you write, from an edit tool or the shell, they hand you the problems left in that file, and say nothing when it has none (not in Cursor, which shows that output to no one), and when you stop, and on each commit, they run the whole check and hand you what failed. In a tool without hooks, run it yourself before you finish.
 
-- For one question, narrower commands answer sooner: `mise run compile` for type errors, `mise run test -- shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui -- --filter <name>` for one story's picture.
+- For one question, narrower commands answer sooner: `mise run compile` for type errors, `mise run test -- shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui -- --filter <name>` for one story's picture. They print only their own result: the packages, generated files and compiling they need first run silently, and show their output only when they fail.
+- Some of the check's rules are this template's conventions, each named in its failure: `layers`, `naming` and `startByName` are on; `specs`, `stories` and `e2e` are off until `package.json` turns them on (`"baseplate": { "rules": { "specs": true } }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules (which side code runs on, unguarded remotes, saving player data by hand) are always on.
 - The project's tools come from mise: `rogen`, `forge`, `ror`, `ree`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rogen where <path>`, and so on for the commands below and in the skills.
+- The tasks run Baseplate's tooling, in `.baseplate/tooling/` (its scripts, and the hooks' code). Read it when a check's message isn't enough, but don't change it: a hook stops edits there, and `create-baseplate sync` replaces it whole. To change what the game checks, ask the user: the rules are in `package.json`'s `baseplate.rules`, and a task can be overridden in `mise.toml`.
 - `mise run dev` serves the code to Studio: it is the "serve script" that Rogen's section below refers to.
 
 ## Skills
@@ -31,7 +33,7 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 - `add-feature`: a new mechanic, system or screen (a shop, a quest, a daily reward).
 - `write-tests`: a spec, an end-to-end test or an engine spec, or a test that fails.
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong.
-- `edit-world`: the map, lighting or placed models in `world/`: looking at them, changing them, syncing Studio's edits back.
+- `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
 - `drive-studio`: playing the game in real Studio: characters, physics, its output, a screenshot.
 - `release`: preparing a release or a publish.
 - `upgrade`: a Renovate update, a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update.
@@ -40,8 +42,8 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 Code in `src/` sits in four layers, and imports only go down: `app`, then `features`, then `game`, then `platform`. The check fails on anything else.
 
-- `app/`: the entry scripts (`app/server/main.server.ts` and `app/client/main.client.ts` import every service and controller and start Flamework) and the UI root. It may import every layer.
-- `features/<feature>/`: what the game could ship without: a shop, quests, a season. `mise run feature <name>` creates one. It may import `game`, `platform` and other features, but the features never import each other in a cycle.
+- `app/`: the entry scripts and the UI root. `app/server/main.server.ts` starts every Flamework service and component in a file named `<name>-service.ts` or `<name>-component.ts` in a `server/` folder, and `app/client/main.client.ts` every controller and component in a `client/` folder named `<name>-controller.ts` or `<name>-component.ts`: their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported. It may import every layer.
+- `features/<feature>/`: what the game could ship without: a shop, quests, a season. Its service is `server/<name>-service.ts` and its controller `client/<name>-controller.ts`. It may import `game`, `platform` and other features, but the features never import each other in a cycle.
 - `game/<system>/`: the always-on systems: platform singletons (the one `ProcessReceipt`, the player's saved data), what features build on (currency, teams) and concepts several features write. It never imports a feature or `app`.
 - `platform/<module>/`: game-agnostic Roblox code that would move unchanged to another game: network middleware, sound playback, UI primitives. It imports none of the other layers.
 
@@ -59,7 +61,7 @@ Code meets in three ways. Import directly by default: a feature imports the serv
 
 ## Server and client
 
-- **Never trust the client.** Clients ask; services decide. Check every request on the server: rate limits, ownership, cost, distance, cooldowns. Flamework checks the types of remote arguments, not whether the request is allowed. Limit how often each client-to-server remote may come with `rateLimit` (events) or `rateLimitFunction` from `src/platform/network/server/rate-limit.ts`, as the service `mise run feature` writes does.
+- **Never trust the client.** Clients ask; services decide. Check every request on the server: rate limits, ownership, cost, distance, cooldowns. Flamework checks the types of remote arguments, not whether the request is allowed. Limit how often each client-to-server remote may come with `rateLimit` (events) or `rateLimitFunction` from `src/platform/network/server/rate-limit.ts`; the `add-feature` skill shows one.
 - **Services own server state.** Only a service changes its state; other code calls its methods. Depend on another service through the constructor: `constructor(private readonly data: PlayerDataService) {}`.
 - **Controllers run the client side.** A controller handles input and the server's events and keeps what the UI shows; the root component subscribes to it.
 - **Clean up what you start.** What lives as long as something else (a tagged part, a player, a round) goes in a `Janitor` from `@rbxts/janitor`: its connections, the threads `task.delay` returns, the instances it made. Destroy the Janitor when that thing ends. Connections to an instance end when it is destroyed.
@@ -78,7 +80,11 @@ React from `@rbxts/react`. Look at each component's picture: `mise run ui` rende
 
 ## World and Studio
 
-The map and lighting live in `world/` as files; code reaches them through the types in `src/world.d.ts`, such as `Workspace.SpawnLocation`.
+The map and lighting live in `world/` as files; code reaches them through the types in `src/world.d.ts`, such as `Workspace.SpawnLocation`. Each instance is an `.rbxm`, one `Model` per area or asset. Build and change them in Studio through its MCP, and sync the edits back (`.agents/skills/edit-world/SKILL.md`); read one with `rbx-merge textconv <file>`, and review a change with `git diff` once `mise run install` has set up rbx-merge. Edit a file by hand only for a service's settings, in `world/*.project.json`.
+
+Which services `world/` maps, where to put what (what clients need in `ReplicatedStorage.Assets`, the server's in `ServerStorage`), and the map checks the check and `mise run sync` run are in the edit-world skill.
+
+`Workspace` streams (`StreamingEnabled`), so the client may not have a part yet: client code waits for it (`WaitForChild` with a timeout, or reacts to tagged instances through the components pattern), while server code indexes the world directly, as the generated types allow. A model the client must have whole gets `ModelStreamingMode` `Atomic` (streams in whole) or `Persistent` (always present).
 
 ## roblox-ts is not JavaScript
 

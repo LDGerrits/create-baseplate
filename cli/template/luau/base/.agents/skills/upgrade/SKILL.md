@@ -13,7 +13,7 @@ description: Update the game's tools and packages, or bring its agent files up t
 2. Keep the game's own lines, take the template's change, and write the merged result to `<file>`. When the two disagree about the same rule, the game's wins; when the template's text is plainly newer, such as a command or flag that was renamed, take it.
 3. Delete the `.baseplate-new` file, then run `mise run check`. Don't edit `.baseplate/agent-files.json`: the sync records what the template wrote.
 
-`node scripts/agent-files.ts --check` says whether the files lag the pin or a clash is left, and changes nothing; `mise run install` brings them up to the pin.
+`node .baseplate/tooling/scripts/agent-files.ts --check` says whether the files lag the pin or a clash is left, and changes nothing; `mise run install` brings them up to the pin.
 
 ## Tools
 

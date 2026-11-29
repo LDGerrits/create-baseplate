@@ -22,7 +22,7 @@ sourcemap.json
 # The world's project files are written by hand and by syncback; keep them
 !/world/**/*.project.json
 
-# Generated from world/ by scripts/world-types.ts
+# Generated from world/ by .baseplate/tooling/scripts/world-types.ts
 /src/world.d.ts
 
 # forge's session state and logs
@@ -41,3 +41,6 @@ sourcemap.json
 /.gemini/worktrees/
 
 /roblox.yml
+
+# rbx-merge keeps a conflict here until it is resolved.
+/.rbxmerge/

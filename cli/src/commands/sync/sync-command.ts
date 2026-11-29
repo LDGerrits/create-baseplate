@@ -2,7 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isLanguage } from "../../domain/add-ons/language.ts";
-import { addOnsByLanguage, NONE, settleChoices } from "../../domain/add-ons/questions.ts";
+import { addOnsByLanguage, managedOf, NONE, settleChoices } from "../../domain/add-ons/questions.ts";
+import { adoptionProblem, kitAgentFiles } from "../../domain/adopt/adopt.ts";
+import { detectProject } from "../../domain/adopt/detect.ts";
 import {
 	type AgentFiles,
 	applyPlan,
@@ -13,21 +15,37 @@ import {
 	planSync,
 	readAgentFiles,
 	readBase,
+	readTooling,
+	sameTooling,
+	TOOLING_DIR,
 	writeBase,
+	writeTooling,
 } from "../../domain/agent-files/agent-files.ts";
 import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
 
+export const SYNC_HELP = `Usage: create-baseplate sync [--check]
+
+Run in a game create-baseplate made or adopted: brings its agent files (AGENTS.md, skills, the
+agent tools' settings) up to this version's, keeping the game's own edits, and replaces its tooling
+(.baseplate/tooling) with this version's. A clash is left
+beside the file as <file>.baseplate-new to merge by hand.
+
+Options:
+  --check  change nothing; exit 1 when the agent files aren't this version's`;
+
 /** Whether `dir` is a game create-baseplate made, where `create-baseplate sync` applies. */
 export const isGame = (dir: string) => readOrigin(dir) !== undefined;
 
-function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFiles {
+type Tooling = ReturnType<typeof readTooling>;
+
+function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFiles & { tooling: Tooling } {
 	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	try {
 		const dir = path.join(temp, "game");
 		renderGame(dir, spec, { keepToolingTests });
-		return readAgentFiles(dir);
+		return { ...readAgentFiles(dir), tooling: readTooling(dir) };
 	} finally {
 		fs.rmSync(temp, { recursive: true, force: true });
 	}
@@ -45,6 +63,31 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		return 1;
 	}
 	const { name, language } = origin;
+	if (origin.adopted !== undefined) {
+		if (origin.adopted === "tools") {
+			console.log("✓ Baseplate added only its tools here, so there are no agent files to sync.");
+			return 0;
+		}
+		const project = detectProject(dir);
+		const problem =
+			project === undefined || project.projectFile === undefined
+				? "it has no Rojo project file: run create-baseplate adopt to finish adding Baseplate"
+				: adoptionProblem({ ...project, mise: false });
+		if (project === undefined || problem !== undefined) {
+			console.log(`✗ create-baseplate can't sync this project's agent files: ${problem}`);
+			return 1;
+		}
+		const theirs = kitAgentFiles(project, { name, adoption: "agents", version });
+		return applySync(dir, version, origin.version, theirs, check);
+	}
+	// A game from before the tooling moved into .baseplate/tooling still runs it from scripts/, which
+	// its mise.toml, configs and commit hook name: replacing the hooks alone would break its check.
+	if (fs.existsSync(path.join(dir, "scripts", "check.ts")) && !fs.existsSync(path.join(dir, TOOLING_DIR))) {
+		console.log(
+			`✗ This game keeps its tooling in scripts/ and .agents/hooks/, from before create-baseplate moved it into ${TOOLING_DIR}: sync can't update it. Create a new game with this version and move the game's code into it.`,
+		);
+		return 1;
+	}
 	if (!isLanguage(language)) {
 		console.log(`✗ This create-baseplate has no ${language} template: update create-baseplate first.`);
 		return 1;
@@ -54,30 +97,55 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 	const recorded = Object.fromEntries(
 		Object.entries(origin.addOns).filter(([name, value]) => asked.has(name) || value !== NONE),
 	);
-	const settled = settleChoices(language, recorded);
+	// A game made before the managed question had its world in files, whatever the default is now.
+	const settled = settleChoices(language, { ...recorded, managed: managedOf(recorded) });
 	if ("problem" in settled) {
 		console.log(
 			`✗ This create-baseplate can't sync the game's add-ons: ${settled.problem} Use the version the game pins.`,
 		);
 		return 1;
 	}
-	const chosen = settled.choices;
-	const base = readBase(dir) ?? { version: origin.version ?? "", files: {} };
+	const theirs = templateAgentFiles(
+		{ name, language, choices: settled.choices, agents: origin.agents, version },
+		keepToolingTests,
+	);
+	return applySync(dir, version, origin.version, theirs, check);
+}
+
+/** Merges `theirs`, this version's agent files, into the game's three ways; with `check`, only says whether it would change them. */
+function applySync(
+	dir: string,
+	version: string,
+	pinned: string | undefined,
+	theirs: AgentFiles & { tooling?: Tooling },
+	check: boolean,
+): number {
+	const tooling = theirs.tooling;
+	const toolingStale = tooling !== undefined && !sameTooling(readTooling(dir).files, tooling.files);
+	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
 	const ours = readAgentFiles(dir);
-	const theirs = templateAgentFiles({ name, language, choices: chosen, version }, keepToolingTests);
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
-	const changed = planChanges(plan, base.files) || base.version !== version || origin.version !== version;
+	const changed = planChanges(plan, base.files) || base.version !== version || pinned !== version;
 	const clashes = plan.conflicts.map((file) => file + CLASH_SUFFIX);
 
 	if (check) {
 		if (changed) console.log(`✗ The agent files aren't create-baseplate ${version}'s yet: run create-baseplate sync.`);
+		if (toolingStale) {
+			console.log(
+				`✗ ${TOOLING_DIR} isn't create-baseplate ${version}'s: run create-baseplate sync, which replaces it.`,
+			);
+		}
 		for (const clash of clashes) console.log(`✗ ${clash} isn't merged yet: merge it by hand, then delete it.`);
-		return changed || clashes.length > 0 ? 1 : 0;
+		return changed || toolingStale || clashes.length > 0 ? 1 : 0;
 	}
 
 	applyPlan(dir, plan, theirs.executable);
+	if (tooling !== undefined && toolingStale) {
+		writeTooling(dir, tooling);
+		console.log(`replaced ${TOOLING_DIR}`);
+	}
 	writeBase(dir, { version, files: plan.base });
-	if (origin.version !== version) pinVersion(dir, version);
+	if (pinned !== version) pinVersion(dir, version);
 	const written = Object.keys(plan.write).filter((file) => !file.endsWith(CLASH_SUFFIX));
 	for (const file of written) console.log(`updated ${file}`);
 	for (const file of plan.remove.filter((file) => !file.endsWith(CLASH_SUFFIX))) console.log(`removed ${file}`);

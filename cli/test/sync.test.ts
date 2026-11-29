@@ -81,7 +81,7 @@ after(() => {
 const createGame = (...args: string[]) => {
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	temps.push(cwd);
-	const run = spawnSync("node", [CLI, "game", "--json", "--no-install", "--no-git", ...args], {
+	const run = spawnSync("node", [CLI, "game", "--json", "--no-install", "--no-git", "--agents", "all", ...args], {
 		cwd,
 		encoding: "utf8",
 	});
@@ -129,16 +129,33 @@ test("a partially managed game's sync doesn't bring back the world's files", () 
 	for (const language of ["typescript", "luau"]) {
 		const dir = createGame("--language", language, "--managed", "partial");
 		const { files } = readBase(dir);
-		assert.ok(!files[".agents/skills/edit-world/SKILL.md"], "no edit-world skill recorded");
-		assert.doesNotMatch(files["AGENTS.md"] ?? "", /edit-world|mise run publish/);
+		assert.match(files[".agents/skills/edit-world/SKILL.md"] ?? "", /in the user's place in Studio/);
+		assert.doesNotMatch(files["AGENTS.md"] ?? "", /mise run publish/);
 		fs.rmSync(path.join(dir, BASE));
 		const run = sync(dir);
 		assert.equal(run.status, 0, run.stdout + run.stderr);
-		assert.ok(!fs.existsSync(path.join(dir, ".agents/skills/edit-world")), `${language}: edit-world stays gone`);
+		assert.doesNotMatch(
+			fs.readFileSync(path.join(dir, ".agents/skills/edit-world/SKILL.md"), "utf8"),
+			/syncback/,
+			`${language}: edit-world stays the Studio one`,
+		);
 		assert.ok(!fs.existsSync(path.join(dir, "world")));
 		const check = sync(dir, "--check");
 		assert.equal(check.status, 0, check.stdout + check.stderr);
 	}
+});
+
+test("a game made before the managed question syncs as fully managed", () => {
+	const dir = createGame("--managed", "full");
+	const file = path.join(dir, "package.json");
+	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+	delete pkg.baseplate.addOns.managed;
+	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	fs.rmSync(path.join(dir, BASE));
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.ok(fs.existsSync(path.join(dir, ".agents/skills/edit-world/SKILL.md")), "the world's skill stays");
+	assert.equal(sync(dir, "--check").status, 0);
 });
 
 test("a game made before the language question syncs as TypeScript", () => {
@@ -248,16 +265,19 @@ test("keeps a new hook executable, and leaves an agent's worktree inside the gam
 	assert.ok(!(".claude/worktrees/feature/AGENTS.md" in readBase(dir).files));
 });
 
-test("takes `sync` as a new game's folder outside a game", () => {
+test("creates a game in a folder named sync only when written ./sync", () => {
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	temps.push(cwd);
-	const run = spawnSync("node", [CLI, "sync", "--json", "--no-install", "--no-git"], { cwd, encoding: "utf8" });
+	const bare = spawnSync("node", [CLI, "sync"], { cwd, encoding: "utf8" });
+	assert.equal(bare.status, 1, "outside a game, sync says there's none");
+	assert.ok(!fs.existsSync(path.join(cwd, "sync")));
+	const run = spawnSync("node", [CLI, "./sync", "--json", "--no-install", "--no-git"], { cwd, encoding: "utf8" });
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.ok(fs.existsSync(path.join(cwd, "sync", "AGENTS.md")));
 });
 
 test("stops on a clash, leaving the template's version beside the game's", () => {
-	const dir = createGame();
+	const dir = createGame("--managed", "full");
 	const base = readBase(dir);
 	const file = ".agents/skills/edit-world/SKILL.md";
 	const current = base.files[file] ?? "";
@@ -271,4 +291,34 @@ test("stops on a clash, leaving the template's version beside the game's", () =>
 	assert.match(run.stdout, /edit-world\/SKILL\.md/);
 	assert.equal(fs.readFileSync(path.join(dir, `${file}.baseplate-new`), "utf8"), current);
 	assert.equal(sync(dir, "--check").status, 1, "the clash stays until a person settles it");
+});
+
+test("replaces the tooling whole, whatever was changed in it, and --check names it", () => {
+	const dir = createGame();
+	const check = path.join(dir, ".baseplate/tooling/scripts/check.ts");
+	const original = fs.readFileSync(check, "utf8");
+	fs.writeFileSync(check, `${original}\n// changed by hand\n`);
+	fs.writeFileSync(path.join(dir, ".baseplate/tooling/scripts/extra.ts"), "export {};\n");
+	const stale = spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" });
+	assert.equal(stale.status, 1);
+	assert.match(
+		stale.stdout,
+		/\.baseplate\/tooling isn't create-baseplate .*'s: run create-baseplate sync, which replaces it/,
+	);
+	const run = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
+	assert.equal(run.status, 0, run.stdout);
+	assert.equal(fs.readFileSync(check, "utf8"), original);
+	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/scripts/extra.ts")));
+	assert.equal(spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" }).status, 0);
+});
+
+test("refuses a game whose tooling is still in scripts/, rather than break its check", () => {
+	const dir = createGame();
+	fs.rmSync(path.join(dir, ".baseplate/tooling"), { recursive: true });
+	fs.mkdirSync(path.join(dir, "scripts"));
+	fs.writeFileSync(path.join(dir, "scripts/check.ts"), "");
+	const run = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
+	assert.equal(run.status, 1);
+	assert.match(run.stdout, /keeps its tooling in scripts\/ .* sync can't update it/);
+	assert.ok(fs.existsSync(path.join(dir, "scripts/check.ts")), "nothing touched");
 });

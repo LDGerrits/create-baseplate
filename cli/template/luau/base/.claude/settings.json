@@ -9,10 +9,9 @@
 			"Bash(rogen doc *)",
 			"Bash(rogen help *)",
 			"Bash(rogen serve *)",
-			"Bash(forge up *)",
-			"Bash(forge down *)",
+			"Bash(forge logs *)",
+			"Bash(forge show *)",
 			"Bash(forge status *)",
-			"Bash(forge restart *)",
 			"Bash(ror render *)",
 			"Bash(ror diff *)",
 			"Bash(mise x -- rogen check *)",
@@ -21,10 +20,9 @@
 			"Bash(mise x -- rogen doc *)",
 			"Bash(mise x -- rogen help *)",
 			"Bash(mise x -- rogen serve *)",
-			"Bash(mise x -- forge up *)",
-			"Bash(mise x -- forge down *)",
+			"Bash(mise x -- forge logs *)",
+			"Bash(mise x -- forge show *)",
 			"Bash(mise x -- forge status *)",
-			"Bash(mise x -- forge restart *)",
 			"Bash(mise x -- ror render *)",
 			"Bash(mise x -- ror diff *)"
 		],
@@ -64,7 +62,7 @@
 		],
 		"PreToolUse": [
 			{
-				"matcher": "Bash|Edit|MultiEdit|Write|NotebookEdit|mcp__.*__(open_cloud_invoke|execute_luau)",
+				"matcher": "Bash|Edit|MultiEdit|Write|NotebookEdit|mcp__.*__(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)",
 				"hooks": [
 					{
 						"type": "command",

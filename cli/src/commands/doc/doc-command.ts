@@ -44,7 +44,8 @@ export function closestTopic(name: string, topics: readonly string[]): string | 
  */
 export function runDoc(docsDir: string, args: readonly string[]): number {
 	const json = args.includes("--json");
-	const [given, ...extra] = args.filter((arg) => arg !== "--json");
+	// Help is the list of topics, which says how to read one.
+	const [given, ...extra] = args.filter((arg) => arg !== "--json" && arg !== "--help" && arg !== "-h");
 	const index = JSON.parse(fs.readFileSync(path.join(docsDir, "topics.json"), "utf8")) as Index;
 	const names = index.topics.map((topic) => topic.topic);
 	const fail = (message: string) => {

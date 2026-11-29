@@ -7,23 +7,9 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 React from `ReplicatedStorage.Packages.React` (react-lua), written with `React.createElement`. Each component has a story beside it, `<Component>.story.luau`, made with `CreateReactStory` from `ReplicatedStorage.DevPackages.UILabs`. A story renders the component alone, so pass in through props what comes from controllers.
 
-The game starts without a UI. To add one, write a root component in `src/app/client/App.luau` (a `ScreenGui` holding the screens) and mount it from `Start.start()` in `src/app/client/Start.luau`, after the controllers start:
+The UI root is `src/app/client/App.luau`: a `ScreenGui` with `ResetOnSpawn = false` (so it survives a respawn), which `Start.start()` mounts after the controllers start. A new screen goes in it. App.luau reaches a feature's client components from `script`, since client code is cloned into each player: `require(script.Parent.Parent.features.shop.ShopPanel)`, and a system's as `require(script.Parent.Parent.game.coins.CoinsCounter)` (not a local named `game`, which would hide the global).
 
-App.luau reaches a feature's client components the way `Start.luau` reaches its controllers: `require(script.Parent.Parent.features.shop.ShopPanel)`.
-
-```lua
--- At the top of Start.luau: React reads this flag once, when it first loads. In Studio, React checks
--- hooks and keys and gives readable errors; live servers skip that cost.
--- selene: allow(global_usage) -- react-lua reads its dev flag from _G
-_G.__DEV__ = RunService:IsStudio()
-
--- In Start.start(), after the controllers:
-local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-local root = ReactRoblox.createRoot(Instance.new("Folder"))
-root:render(
-	React.createElement(React.StrictMode, nil, ReactRoblox.createPortal(React.createElement(App), playerGui))
-)
-```
+The game's UI primitives are in `src/platform/ui/client/`, starting with `Button.luau`: use them, so every screen looks the same, and add a primitive there (with its story) when a second screen needs the same piece.
 
 A story is a module that returns `CreateReactStory` with its controls and a function that renders the component:
 

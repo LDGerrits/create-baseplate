@@ -49,7 +49,7 @@ for (const language of ["typescript", "luau"]) {
 	test(`${language}: leaves the tooling's own tests out of the game, unless BASEPLATE_TOOLING_TESTS=1 keeps them`, () => {
 		const cwd = tempDir();
 		const testsIn = (game: string) =>
-			[".agents/hooks", "scripts"].flatMap((folder) =>
+			[".baseplate/tooling/hooks", ".baseplate/tooling/scripts"].flatMap((folder) =>
 				fs.readdirSync(path.join(cwd, game, folder)).filter((file) => file.endsWith(".test.ts")),
 			);
 		const { BASEPLATE_TOOLING_TESTS: _, ...env } = process.env;
@@ -59,7 +59,19 @@ for (const language of ["typescript", "luau"]) {
 		] as const) {
 			const run = spawnSync(
 				"node",
-				[CLI, game, "--language", language, "--managed", "partial", "--json", "--no-install", "--no-git"],
+				[
+					CLI,
+					game,
+					"--language",
+					language,
+					"--managed",
+					"partial",
+					"--agents",
+					"all",
+					"--json",
+					"--no-install",
+					"--no-git",
+				],
 				{ cwd, encoding: "utf8", env: keep === undefined ? env : { ...env, BASEPLATE_TOOLING_TESTS: keep } },
 			);
 			assert.equal(run.status, 0, run.stderr);
@@ -118,7 +130,7 @@ test("locks the tools an add-on brings before installing them", () => {
 		assert.equal(run.status, 0, run.stderr);
 		return JSON.parse(run.stdout).nextSteps as string[];
 	};
-	assert.deepEqual(steps("asphalt-by-default").slice(1, 3), ["mise lock", "mise install"]);
+	assert.deepEqual(steps("asphalt-by-default", "--managed", "full").slice(1, 3), ["mise lock", "mise install"]);
 	assert.ok(
 		!steps("plain", "--data", "none", "--components", "none", "--assets", "none").includes("mise lock"),
 		"the template's mise.lock already covers its own tools",

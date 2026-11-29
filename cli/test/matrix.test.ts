@@ -297,7 +297,8 @@ test("the plan's outputs say which jobs run, so a pull request of only docs stil
 test("every question answered: partially managed gets a game, with and without Asphalt", () => {
 	for (const language of ["typescript", "luau"] as const) {
 		const { matrices, flagsOf } = generators[language];
-		const partial = matrices.pull.map(flagsOf).filter((flags) => flags.includes("--managed partial"));
+		// Partial is the default, so a game without `--managed full` is partially managed.
+		const partial = matrices.pull.map(flagsOf).filter((flags) => !flags.includes("--managed full"));
 		assert.ok(
 			partial.some((flags) => flags.includes("--assets asphalt")),
 			language,

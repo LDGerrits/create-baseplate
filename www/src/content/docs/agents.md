@@ -11,7 +11,7 @@ Models know roblox-ts, Flamework and Rogen poorly, and the Roblox API changes fa
 
 ## The check
 
-`mise run check` formats, compiles, lints, builds the place, verifies every import in it resolves, runs the tests and renders the UI stories, in about three seconds. The hooks run it when the agent stops and hand back what failed, so nothing depends on the agent remembering to; while it writes, they check each file it writes. The steps that don't need each other's result run at the same time (in a multi-place game, the places too), and only a failed step's output is printed. The tooling's own type-check (of `scripts/` and `.agents/hooks/`) runs when those files changed since it last passed, and always on CI. Baseplate tests the hooks and scripts themselves before each release, so a game doesn't carry those tests.
+`mise run check` formats, compiles, lints, builds the place, verifies every import in it resolves, runs the tests and renders the UI stories, in about three seconds. The hooks run it when the agent stops and hand back what failed, so nothing depends on the agent remembering to; while it writes, they check each file it writes. The steps that don't need each other's result run at the same time (in a multi-place game, the places too), and only a failed step's output is printed. The tooling's own type-check (of `.baseplate/tooling/`) runs when those files changed since it last passed, and always on CI. Baseplate tests the hooks and scripts themselves before each release, so a game doesn't carry those tests.
 
 Rules an agent would otherwise have to remember are part of the check, each failing with the fix in its message:
 
@@ -26,14 +26,14 @@ In a TypeScript game ESLint also names the Roblox API to use for each JavaScript
 
 ## Hooks
 
-The same hooks are set up for Claude Code, Codex, Cursor, GitHub Copilot (its cloud agent and CLI) and Gemini CLI:
+The same hooks are set up for Claude Code, Codex, Cursor, GitHub Copilot (its cloud agent and CLI) and Gemini CLI, for the ones the game was created for (`--agents`, or the question; `baseplate.agents` in `package.json` records them, and changing it and running `create-baseplate sync` adds or removes a tool's settings):
 
 - **Before the agent ends its turn**, the check runs; a failure goes back to the agent to fix, once. The check records the files it passed on, so when they are the same as at the last pass, whether the agent or the hook ran it, the check is skipped. In Cursor it runs only when the turn finished, not when you pressed Stop.
-- **Before a command or an edit**, a guard blocks what agents get wrong in this project, and says what to do instead: editing generated files (and, in a Luau game, Wally's package folders), skipping the commit hook, npm, yarn or npx in place of pnpm (or, in a Luau game, Wally), printing `.env`, and publishing or touching the live game's data, from the shell or through Studio's MCP server (`open_cloud_invoke`, and `execute_luau` that reaches DataStores or HTTP).
+- **Before a command or an edit**, a guard blocks what agents get wrong in this project, and says what to do instead: editing generated files (and, in a Luau game, Wally's package folders), skipping the commit hook, npm, yarn or npx in place of pnpm (or, in a Luau game, Wally), printing `.env`, and publishing or touching the live game's data, from the shell or through Studio's MCP server (`open_cloud_invoke`, and `execute_luau` that reaches DataStores or HTTP), and writing scripts in Studio (`multi_edit`, and `execute_luau` that sets a script's source or makes one), since the code is in files and the next sync would overwrite it.
 - **After each file edit, and after each shell command that writes the game's files** (agents often write from the shell, with heredocs or sed), Biome formats the files and ESLint applies its fixes to them, then the problems left go back to the agent at once, instead of at the end of the turn. When no language server saw the write, because a shell command wrote it, the tool has none, or Claude Code's plugin isn't installed, the hook also type-checks: the compiler in a TypeScript game (about half a second), luau-lsp on the written files in a Luau game (one to two seconds). A command that runs a `mise` task, such as the check, reports for itself, so the hook stays out of it. In a TypeScript game the first edit starts a small server that keeps ESLint loaded (it stops after ten idle minutes, and restarts when anything but the edited file changed), so each edit after it takes about a fifth of a second; if the server can't be used, the hook lints in its own process. Set `BASEPLATE_ESLINT_SERVER=0` to never start it. After a change to `mise.toml` it runs `mise lock`, so the new pin installs; after a shell command, it reports a generated file the command wrote by hand, such as `src/world.d.ts` or a project file. Fixes that would undo what the agent is still writing are reported but not applied: removing an import not used yet, `let` to `const`, an import made type-only. Only the written files are linted; the check at the end of the turn covers the rest. Cursor doesn't show the agent what this hook says, so there it only applies the fixes. In a Luau game, StyLua formats the file and Selene lints it.
 - **Each commit** runs `mise run ci`, the check without its fixes, on exactly what is being committed, whoever commits. It skips the check when it already passed on exactly the staged files, and when only Markdown is staged.
 
-Each tool's config runs the same scripts in `.agents/hooks/`:
+Each tool's config runs the same hooks, in `.baseplate/tooling/hooks/`, through the shim `.agents/hooks/run`:
 
 | Tool | Config |
 | --- | --- |
@@ -53,7 +53,7 @@ Skills in `.agents/skills/` cover what only some tasks need. `AGENTS.md` says wh
 
 | Skill | For |
 | --- | --- |
-| `add-feature` | A new mechanic or screen: `mise run feature <name>` starts it, the skill walks through the rules, the network, the UI and the tests. |
+| `add-feature` | A new mechanic or screen: the skill walks through the rules, the network, the UI and the tests. |
 | `write-tests` | A spec, an end-to-end test or an engine spec, and choosing between ree and real Studio. |
 | `build-ui` | A component, a screen or the UI root: writing stories, looking at their pictures on any screen size, clicking into them, before and after a change. |
 | `edit-world` | (Not with `--managed partial`.) The map and lighting in `world/`: looking at it, changing it in Studio or in files, syncing back. |

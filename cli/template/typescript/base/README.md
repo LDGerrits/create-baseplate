@@ -17,6 +17,7 @@ A Roblox game in roblox-ts, set up for coding agents: one command checks everyth
 Install [mise](https://mise.jdx.dev/getting-started.html) once. Day to day:
 
 ```sh
+mise tasks         # the tasks, with what each does (--hidden adds those other tasks and CI run)
 mise run check     # formats, compiles, lints, tests and renders the UI; should pass
 mise run dev       # compile on save, open Studio on the world, serve the code
 mise run sync      # write Studio's world edits into world/
@@ -25,18 +26,20 @@ mise run sync      # write Studio's world edits into world/
 After a fresh clone of the repo, install the tools and packages first:
 
 ```sh
-mise install       # Node, pnpm, Rojo, Sloptor, Lune, ree, rur, ror
-mise run install   # packages, generated files, the commit hook, Claude Code's language server
+mise install       # Node, pnpm, Rojo, Sloptor, Lune, ree, rur, ror, rbx-merge
+mise run install   # packages, generated files, the commit hook, git diff and merge of the world (rbx-merge), Claude Code's language server, Studio's MCP server for the agent tools
 ```
 
-Keys and local paths go in `.env`: copy `.env.example`, which lists each one. `mise tasks` lists every task with what it does.
+Platforms: ree, ror and rbx-merge ship builds only for linux-x64, macos-arm64 and windows-x64, so an Intel Mac, Linux on ARM and Windows on ARM can't use them: the tests, `mise run ui` and the world's text diff and merge need them. mise.lock is locked, so `mise install` doesn't skip them there: it fails with `No lockfile URL found for <tool> on platform <platform> (--locked mode)`. Work on an x64 Linux machine, Windows x64 or an Apple-silicon Mac instead.
+
+Keys and local paths go in `.env`: copy `.env.example`, which lists each one.
 
 ## Layout
 
 ```
 src/
   app/                 entry scripts: start Flamework
-  features/            one folder per feature, started by `mise run feature <name>`
+  features/            one folder per feature
   game/                the always-on systems features build on, one folder each
   platform/            game-agnostic code that would move unchanged to another game
 tests/e2e/             end-to-end tests
@@ -52,31 +55,15 @@ world/                 the map and lighting, edited in Studio and synced back
 - **Tooling in TypeScript:** scripts, hooks and configs are `.ts`. Node runs them directly, ESLint loads its config through jiti, and `tsconfig.node.json` type-checks them in `mise run check`.
 - **Snippets:** in VS Code, type `service` or `controller` in a new file for a Flamework skeleton named after the file.
 
-## Publishing
+## More
 
-The first version goes out from Studio, which also creates the experience: `mise run build`, open `build/game.rbxl` in Studio, and use **File > Publish to Roblox**. After that, publish from git: `mise run doc publishing` covers the keys, and `mise run publish` publishes from your machine.
+The docs for this game's create-baseplate version are offline, in `mise run doc <topic>` (`mise run doc` lists them):
 
-`.github/workflows/publish.yml` publishes the game through Open Cloud from git, never from a place edited by hand: main to a dev place each time CI passes on it, a version tag (`v1.2.0`) to the live game once someone approves it, after an optional stable place for testers. Each target is a GitHub environment (`dev`, `stable`, `prod`) holding the secret `ROBLOX_PUBLISH_API_KEY`, a key with `universe-places:write` on that target's experience (`prod`'s also needs `universe-datastores.control:snapshot`, because the workflow snapshots the DataStores before it publishes), and its places are the variables `ROBLOX_<TARGET>_UNIVERSE_ID` and `ROBLOX_<TARGET>_PLACE_ID`; a target without them is skipped. Give `prod` required reviewers, or every tag goes live. `mise run publish` publishes the same way from your machine, with the keys in `.env`, but takes no snapshot.
-
-## CI and updates
-
-`.github/workflows/ci.yml` runs `mise run ci` on Linux for every push and pull request: formatting, compile, lint, the place check, and the tests in ree. A second job runs every spec in real Roblox through Open Cloud, on pushes to main and when you run CI by hand but not on pull requests, once you add the repository secret `ROBLOX_OPEN_CLOUD_API_KEY` and the variables `ROBLOX_UNIVERSE_ID` and `ROBLOX_PLACE_ID` (Settings > Secrets and variables > Actions); with the variables but no key it fails. Use an experience made only for tests, never the live game's: each run uploads to its place, and the key can write every place of the experience it's made for. The key needs the `universe-places:write` and `universe.place.luau-execution-session:write` scopes on that experience; [jest-roblox's README](https://github.com/christopher-buss/jest-roblox-cli) has the details.
-
-`.github/renovate.json` keeps packages and tools up to date. A tool's pin also needs its checksums in `mise.lock`, which `.github/workflows/renovate-fixups.yml` adds on Renovate's branches. The agent files (`AGENTS.md`, the skills, the hooks and the agent tools' settings) follow the create-baseplate version in `package.json`'s `baseplate.version`: when Renovate moves it, the same workflow runs `create-baseplate sync`, which brings them up to that version's template and keeps your own edits, merging them as git would (`.baseplate/agent-files.json` records what the template last wrote). Where your edit and the template's change touch the same lines, it leaves the template's version beside yours as `<file>.baseplate-new`, and the check fails until you merge it and delete that file. If you move the pin yourself, `mise run install` runs the sync. For CI to run again on that commit, create a GitHub App with Contents read and write, install it on the repository, and add its client ID and private key as the secrets `BOT_APP_CLIENT_ID` and `BOT_APP_PRIVATE_KEY`.
-
-## What it gives an agent
-
-- **One command checks everything.** `mise run check` formats, compiles, type-checks, lints, builds the place, verifies every import in it resolves, runs the tests and renders the UI stories, in about three seconds.
-- **Tests run without Studio.** Jest specs and end-to-end tests, with the real server and a client talking through remotes, run in [ree](https://github.com/Anime-Vanguards/roblox-engine-emulator), an emulated Roblox engine, in a few seconds. The same specs run in real Studio or Open Cloud through [jest-roblox](https://github.com/christopher-buss/jest-roblox-cli) (`mise run test:engine`).
-- **It can see the UI.** `mise run ui` renders every story offline with [rur](https://github.com/Anime-Vanguards/roblox-ui-renderer) and prints where each picture is.
-- **roblox-ts mistakes fail early.** Strict TypeScript, typed networking and ESLint's roblox-ts rules catch the JavaScript habits agents bring (`.length`, `null`, truthiness) and server code imported on the client.
-- **The world is files, apart from the code.** Studio edits the map and [rbx-forge](https://github.com/christopher-buss/rbx-forge) syncs it back into `world/` as readable JSON, while Rojo serves only code. The map is typed: `Workspace.SpawnLocation` compiles only if it exists.
-- **Each feature is one folder.** [Rogen](https://github.com/LDGerrits/rogen) routes its `server/`, `client/` and `shared/` folders to the right place in the game.
-- **Instructions where agents look.** `AGENTS.md` covers the layout, adding a feature and the rules; `.agents/skills/` (linked as `.claude/skills/`) covers tests, the world and Studio.
-- **Hooks hold the rules, in Claude Code, Codex, Cursor, GitHub Copilot and Gemini CLI.** Before the agent ends its turn, a stop hook runs `mise run check` and hands back any failure; it skips the check when nothing changed since the last pass. After each edit, and after each shell command that writes the game's files, a hook formats them, applies ESLint's safe fixes, type-checks them when no language server saw the write, and hands the problems left to the agent right away (in Claude Code, Codex, Copilot and Gemini CLI; in Cursor it only fixes). A guard blocks what agents get wrong here, and says what to do instead: editing generated files, skipping the commit hook, npm or yarn, printing `.env`, publishing, and Studio's `open_cloud_invoke` and `execute_luau` that reaches the live game's data. Each tool's config (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`, `.github/hooks/checks.json`, `.gemini/settings.json`) runs the same scripts in `.agents/hooks/`, and a hook that can't find mise lets the agent carry on, except the guard, which still blocks publishing and Studio's live tools. Codex runs project hooks once you trust them with `/hooks`, Gemini CLI once you trust the folder.
-- **Type errors as it edits.** In Claude Code, the project's own TypeScript language server reports errors after every edit and answers go-to-definition and hover, with the roblox-ts types.
-- **Every commit is checked.** A git hook runs `mise run ci` on exactly what is being committed, whichever agent or person commits.
-- **Ready for parallel and cloud agents.** In a git worktree, the check installs the packages it needs and the keys come from the main checkout's `.env`; each worktree gets its own Studio session. `.agents/hooks/cloud-setup.sh` installs mise, the tools and the packages on a fresh Linux machine: Claude Code's cloud sessions run it as a SessionStart hook, Cursor's cloud agents from `.cursor/environment.json`, and Codespaces from `.devcontainer/devcontainer.json`. For Codex cloud, set the environment's setup script to `bash .agents/hooks/cloud-setup.sh --force`. GitHub Copilot's cloud agent gets the same from `.github/workflows/copilot-setup-steps.yml`. None of them has Roblox Studio, so story pictures there have no text.
+- `world-and-studio`: building the map in Studio, syncing it back into `world/`, and merging it in git.
+- `publishing`: publishing to dev, stable and prod, and rolling back.
+- `agents`: what the hooks, the guard and the skills do for a coding agent, and keeping them up to date.
+- `environment`: the keys a game reads and the CI secrets.
+- `faq` and `troubleshooting`: updates, other package managers, and what goes wrong.
 
 ## Stack
 

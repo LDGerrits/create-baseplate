@@ -18,17 +18,18 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 | `--no-install` | Don't install the tools and packages (with mise). |
 | `--json`       | Print one JSON result on stdout. Implies `--yes`.                          |
 | `--name <name>` | The game's name, when the folder's name can't be it. Default: the folder's name. |
+| `--agents <list>` | The coding agents to set the game up for, comma-separated: `claude`, `codex`, `cursor`, `copilot`, `gemini`, or `all`. Default: the ones installed on this machine (their commands on the PATH), else all. `AGENTS.md`, the skills and the hooks serve every agent; this picks whose settings the game gets. Recorded in `package.json` as `baseplate.agents`, which `sync` follows. |
 | `--language <language>` | `luau` (default): Luau with Wally, StyLua, Selene and luau-lsp; or `typescript`: roblox-ts with Flamework. Asked first; each language has its own questions. |
 | `--ui <library>` | UI: `vide` (Luau's default) or `react` (TypeScript's default). |
 | `--places <layout>` | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/`. |
-| `--managed <mode>` | `full` (default): Rojo manages the whole place, code and world as files, built and published from git; or `partial`: Rojo manages only the code, and Studio keeps the place and its world. |
+| `--managed <mode>` | `partial` (default): Rojo manages only the code, and Studio keeps the place and its world, which works with Team Create; or `full`: Rojo manages the whole place, code and world as files, built and published from git. |
 | `--state <library>` | Client state: `reflex` (TypeScript's default; with React only), `charm` (Luau's default, and the default with Vide) or `none`. |
 | `--data <library>` | Player data: `profilestore` (Luau's default), `lapis` (TypeScript's default) or `none`. |
 | `--components <library>` | Components on tagged instances: `flamework` (TypeScript only, its default), `observers` (Luau only, its default), `jecs` or `none`. |
 | `--assets <tool>` | Assets: `asphalt`, to upload images and sounds and type their IDs (the default when Rojo manages the whole place), or `none` (the default with `--managed partial`). |
 | `-V, --version` | Print the CLI's version. |
 
-In a terminal it asks what no flag answers: the name, the language and the project's shape, then shows the recommended setup to take in one answer or choose part by part, and last whether to make a git repo. It doesn't ask about the install, which `--no-install` turns off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
+In a terminal it asks what no flag answers: the name, the language and the project's shape, then shows the recommended setup to take in one answer or choose part by part, then which coding agents to set up for (the ones installed here picked), and last whether to make a git repo. It doesn't ask about the install, which `--no-install` turns off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
 
 ## For agents
 
@@ -55,6 +56,24 @@ In a terminal it asks what no flag answers: the name, the language and the proje
 If the first commit fails (its hook runs the game's check), the game stays in its folder, uncommitted, and the CLI exits with 1: the JSON has `"ok": false`, `"created": true`, an `error` with what the hook printed, and `nextSteps` ending in the commit command to run once the check passes.
 
 On any other failure it prints `{ "ok": false, "error": "..." }` and exits with 1, or with 2 when npm kept the flags for itself (put them after `--`).
+
+## Adding Baseplate to an existing project
+
+```sh
+pnpm dlx create-baseplate adopt [dir]               # the tools, the check and the agent setup
+pnpm dlx create-baseplate adopt [dir] --tools-only  # the tools and the check alone
+```
+
+`adopt` adds Baseplate to a project that Rojo already builds, in Luau or roblox-ts, and leaves its code and layout as they are. A Luau place saved in Studio without a project file becomes one, partially managed: Rojo's syncback writes the scripts (and whatever else is there) of `ServerScriptService`, `ReplicatedStorage`, `ReplicatedFirst` and StarterPlayer's script folders into `src/`, `default.project.json` maps the ones that hold anything, and the place keeps the world, as Studio saved it. Scripts elsewhere (in `Workspace`, `StarterGui`, any other service) stay in the place, and a warning lists them, as Lune reads them from the place; another lists the scripts syncback kept inside a binary `.rbxm`, as it does a model whose children share names, with how to have them as files. That needs Rojo 7.5 or later (syncback), so not with `--no-install` or an older Rojo pinned; two children of the same name straight in a code service stop it, with which to rename. With several places, `--place <file>` names the one in the folder; `package.json` records it as `baseplate.place`. Given a folder that holds a Roblox project (a `*.project.json`, a Rokit, Aftman or Foreman file, `wally.toml`, roblox-ts in `package.json` or a saved place), `create-baseplate` asks whether to add the agent setup, the tools only, or create a new game in another folder; without a terminal it stops and names `adopt`.
+
+It writes:
+
+- `mise.toml`, locked in `mise.lock`: Node for the hooks (and, in a roblox-ts project, pnpm or Bun at the version `packageManager` names, when the project uses one; npm comes with Node, and yarn runs as `corepack yarn`; a roblox-ts project lists `roblox-ts` in its `package.json`, so the check compiles with the project's own version), the pins of `rokit.toml`, `aftman.toml` or `foreman.toml` at the same versions, and Rojo, StyLua, Selene and Wally at the template's versions where the project uses one its manager didn't pin. A pin mise can't take (a GitLab source, a version range) is named in a warning, to pin by hand. The manager's file stays, for whoever uses it, and the check fails when the two pin a tool at different versions.
+- The check, `mise run check`: the pin comparison; the place's build from the project file, after `rbxtsc` compiles (and type-checks) the TypeScript in a roblox-ts project; then the linters the project configures, over its own code: StyLua and Selene over the folders and Luau files the project file maps, or ESLint and Prettier over `src/`. A warning says when there's nothing to lint, and when ESLint can't read the project's config (ESLint 9 and later read only `eslint.config.*`), in which case the check leaves ESLint out. Its steps are a list in `mise.toml`, for the project's own tests and type check. It is less than a created game's check, and adopt says so: it doesn't type-check Luau with luau-lsp, run tests, or run on each commit.
+- With the agent setup: `AGENTS.md`, written from what the project's files say, for the team to grow; the stop hook that runs the check, and the guard, which stops publishing (`rojo upload`, a `publish` task), Studio's Open Cloud tools, editing scripts in Studio and reading `.env`; in a roblox-ts project, edits to `out/` and `include/`, which `rbxtsc` writes; and `mise run install`, which installs the packages (with the project's package manager, and Wally) and registers Roblox Studio's MCP server with each agent tool found.
+- `/build/` in `.gitignore`, and `baseplate` in `package.json` (made when there is none, and given the folder's name when it has no `name`, which names the project): the version and `"adopted": "agents"` or `"tools"`.
+
+A file the project has already, such as its own `AGENTS.md` or `.claude/settings.json`, stays, with Baseplate's version beside it as `<file>.baseplate-new` to merge by hand. `sync` keeps the agent setup current as it does a created game's. A project given the tools alone takes the agent setup with a second `adopt`, its `mise.toml` gaining the setup beside it. It doesn't yet take a project with a `mise.toml` of its own, or a roblox-ts project without a project file; it says so and writes nothing, and a new game in another folder is the way for those. `--json` prints `{ "ok": true, "added": [...], "clashes": [...], "imported": "rokit.toml", "nextSteps": [...] }`, and for a place also `"place"`, the `"services"` mapped and the scripts left `"outside"` them. When making the project from a place fails, it exits with 1 and says so; Baseplate's files are in place, and running `adopt` again picks up from there.
 
 ## Updating a game's agent files
 

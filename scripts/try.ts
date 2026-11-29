@@ -41,10 +41,15 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 	const dir = path.join(base, `game-${index + 1}`);
 	const name = variant.join(" ") || "the defaults";
 	const started = performance.now();
-	const created = await run("node", [path.join(ROOT, "cli/dist/index.js"), dir, "--json", ...variant], ROOT, {
-		env,
-		echo: "none",
-	});
+	const created = await run(
+		"node",
+		[path.join(ROOT, "cli/dist/index.js"), dir, "--json", "--agents", "all", ...variant],
+		ROOT,
+		{
+			env,
+			echo: "none",
+		},
+	);
 	let seconds = ((performance.now() - started) / 1000).toFixed(1);
 	let result: { ok?: boolean; error?: string } = {};
 	try {

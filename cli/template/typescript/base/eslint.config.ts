@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import type { Rule } from "eslint";
 import { defineConfig } from "eslint/config";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 import importX from "eslint-plugin-import-x";
@@ -7,8 +8,9 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactX from "eslint-plugin-react-x";
 import roblox from "eslint-plugin-roblox-ts";
 import tseslint from "typescript-eslint";
-import { layerZones } from "./scripts/layers.ts";
-import { sideRestrictions } from "./scripts/sides.ts";
+import { layerZones } from "./.baseplate/tooling/scripts/layers.ts";
+import { readRules } from "./.baseplate/tooling/scripts/rules.ts";
+import { sideRestrictions } from "./.baseplate/tooling/scripts/sides.ts";
 
 const places = fs.existsSync("projects")
 	? fs.readdirSync("projects").filter((place) => place !== "common" && fs.existsSync(`projects/${place}/src`))
@@ -33,7 +35,28 @@ const sideZones = [
 	},
 ];
 
-const zones = [...sideZones, ...layerZones(roots, places)];
+// roblox-ts Jest spells `.not` as `.never`, which jest/valid-expect doesn't know. Its other checks stay.
+const validExpect = jest.rules["valid-expect"] as unknown as Rule.RuleModule;
+const robloxValidExpect: Rule.RuleModule = {
+	...validExpect,
+	create: (context) => {
+		const wrapped: Rule.RuleContext = Object.create(context, {
+			report: {
+				value: (descriptor: Rule.ReportDescriptor) => {
+					const parent = "node" in descriptor ? (descriptor.node as Rule.Node).parent : undefined;
+					const chain = parent == null ? "" : context.sourceCode.getText(parent);
+					if ("messageId" in descriptor && descriptor.messageId === "modifierUnknown" && /\.never\b/.test(chain))
+						return;
+					context.report(descriptor);
+				},
+			},
+		});
+		return validExpect.create(wrapped);
+	},
+};
+
+// The layers rule is a convention a game can turn off (.baseplate/tooling/scripts/rules.ts); which side code runs on isn't.
+const zones = [...sideZones, ...(readRules().off.has("layers") ? [] : layerZones(roots, places))];
 
 export default defineConfig(
 	{ ignores: ["**/out/", "**/include/", "**/build/", "node_modules/", "**/*.config.ts", ".agents/", "**/world.d.ts"] },
@@ -103,6 +126,11 @@ export default defineConfig(
 			// roblox-ts's Promise isn't the built-in one, so without checkThenables the rule sees no promises:
 			// an unhandled rejection then only logs, and a fire-and-forget save fails silently.
 			"@typescript-eslint/no-floating-promises": ["error", { checkThenables: true }],
+			// A game loop is `while (true) { task.wait(1) }`.
+			"@typescript-eslint/no-unnecessary-condition": [
+				"error",
+				{ allowConstantLoopConditions: "only-allowed-literals" },
+			],
 			"@typescript-eslint/no-unnecessary-type-parameters": "off",
 			"@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
 		},
@@ -116,6 +144,7 @@ export default defineConfig(
 	{
 		files: roots.flatMap((root) => [`${root}/**/*.spec.ts`, `${root}/**/*.spec.tsx`]),
 		...jest.configs["flat/recommended"],
+		plugins: { jest: { ...jest, rules: { ...jest.rules, "valid-expect": robloxValidExpect } } },
 		settings: { jest: { globalPackage: "@rbxts/jest-globals", version: 29 } },
 		rules: {
 			...jest.configs["flat/recommended"].rules,
