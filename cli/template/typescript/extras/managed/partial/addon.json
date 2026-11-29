@@ -254,6 +254,11 @@
 			"file": "mise.toml",
 			"from": "For agents: open Studio hidden on the world with the code synced in,",
 			"to": "For agents: open Studio hidden on a place of the code alone (no map),"
+		},
+		{
+			"file": ".agents/hooks/guard.ts",
+			"from": "Open, restart and end Studio with `mise run studio`, `mise run studio:restart` and `mise run studio:stop`:",
+			"to": "Open and end Studio with `mise run studio` and `mise run studio:stop`:"
 		}
 	]
 }

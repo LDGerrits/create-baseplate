@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { cycleErrors, layerErrors, requireEdges, type SourcemapNode, structureErrors } from "./layers.ts";
+import { readRules, underRule, unknownRuleErrors } from "./rules.ts";
 import { type Side, sideErrors } from "./sides.ts";
 import {
 	dataStoreErrors,
@@ -33,6 +34,8 @@ const places = multi
 const sourceRoots = multi ? ["projects/common/src", ...places.map((place) => `projects/${place}/src`)] : ["src"];
 
 const errors: string[] = [];
+const rules = readRules();
+errors.push(...unknownRuleErrors(rules.unknown));
 
 function filesUnder(dir: string): string[] {
 	if (!fs.existsSync(dir)) return [];
@@ -95,10 +98,11 @@ function routeOf(file: string): { side: string; names: string[] } | undefined {
 
 for (const file of sources) {
 	const route = routeOf(file);
-	if (route !== undefined) errors.push(...startErrors(file, route.side, route.names, code(file)));
+	if (route !== undefined)
+		errors.push(...underRule("startByName", rules.off, startErrors(file, route.side, route.names, code(file))));
 }
 
-errors.push(...structureErrors(sources, sourceRoots));
+errors.push(...underRule("layers", rules.off, structureErrors(sources, sourceRoots)));
 
 for (const file of sources) {
 	const side = routeOf(file)?.side;
@@ -124,7 +128,7 @@ for (const place of places) {
 		edges.push(edge);
 	}
 }
-errors.push(...layerErrors(edges, sourceRoots), ...cycleErrors(edges, sourceRoots));
+errors.push(...underRule("layers", rules.off, layerErrors(edges, sourceRoots)), ...cycleErrors(edges, sourceRoots));
 
 errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));
 const read = (file: string) => fs.readFileSync(file, "utf8");
@@ -138,15 +142,15 @@ const e2eTests = testDirs.flatMap((dir) =>
 	fs.existsSync(dir) ? fs.readdirSync(dir).map((file) => path.posix.join(dir, file)) : [],
 );
 errors.push(
-	...namingErrors(sources),
+	...underRule("naming", rules.off, namingErrors(sources)),
 	...sources.flatMap((file) => [
 		...silencedErrors(file, read(file)),
 		...dataStoreErrors(file, read(file)),
 		...focusedErrors(file, read(file)),
 	]),
-	...specErrors(sources, read),
-	...e2eErrors(sources, e2eTests, read, testFolder),
-	...storyErrors(sources, read),
+	...underRule("specs", rules.off, specErrors(sources, read)),
+	...underRule("e2e", rules.off, e2eErrors(sources, e2eTests, read, testFolder)),
+	...underRule("stories", rules.off, storyErrors(sources, read)),
 	...(fs.existsSync("wally.lock") ? duplicateErrors(read("wally.lock")) : []),
 );
 

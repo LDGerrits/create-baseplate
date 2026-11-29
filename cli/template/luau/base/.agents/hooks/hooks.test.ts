@@ -15,7 +15,7 @@ import {
 	sourcemapStale,
 	styluaProblems,
 } from "./edited.ts";
-import { guardOutput, guardReason, type Payload } from "./guard.ts";
+import { guardOutput, guardReason, type Payload, RULE_NAMES } from "./guard.ts";
 import { isShell, movesFiles, runsTask, writtenSince } from "./written.ts";
 
 const root = "/game";
@@ -588,7 +588,51 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 		"mise x -- forge down --json",
 		"cd projects/lobby && forge restart",
 		"forge start --syncback",
+		"rbx-forge down",
+		"pnpm rbx-forge up --studio",
+		"node_modules/.bin/forge down",
 	]) {
 		assert.notEqual(bash(blocked), undefined, blocked);
 	}
+});
+
+test("an agent can't turn off one of the check's rules, but can edit package.json otherwise", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-rules-"));
+	fs.writeFileSync(path.join(root, "package.json"), '{ "baseplate": { "rules": { "stories": false } } }\n');
+	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") =>
+		guardReason({ tool_name, tool_input: { file_path: "package.json", ...tool_input } }, root, root);
+	assert.match(
+		edit({ old_string: '"stories": false', new_string: '"stories": false, "specs": false' }) ?? "",
+		/`specs` is the user's call/,
+	);
+	assert.equal(edit({ old_string: '"stories": false', new_string: '"stories": false, "private": false' }), undefined);
+	assert.equal(
+		edit({ content: '{ "baseplate": { "rules": { "stories": false } }, "name": "x" }\n' }, "Write"),
+		undefined,
+		"a rule already off stays off",
+	);
+	assert.match(
+		edit({ content: '{ "baseplate": { "rules": { "stories": false, "layers": false } } }\n' }, "Write") ?? "",
+		/`layers`/,
+	);
+	assert.match(
+		guardReason(
+			{
+				tool_name: "apply_patch",
+				tool_input: {
+					command:
+						'*** Begin Patch\n*** Update File: package.json\n-\t\t"rules": {}\n+\t\t"rules": { "e2e": false }\n*** End Patch',
+				},
+			},
+			root,
+			root,
+		) ?? "",
+		/`e2e`/,
+	);
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("the guard knows the same rules as the check", async () => {
+	const { RULES } = await import("../../scripts/rules.ts");
+	assert.deepEqual([...RULE_NAMES].sort(), Object.keys(RULES).sort());
 });

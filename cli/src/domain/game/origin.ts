@@ -46,7 +46,9 @@ function renamed(addOns: Partial<AddOnChoices>): Partial<AddOnChoices> {
 export function writeOrigin(dir: string, spec: GameSpec) {
 	const file = path.join(dir, "package.json");
 	const pkg = packageOf(dir) ?? {};
-	pkg.baseplate = { version: spec.version, language: spec.language, addOns: spec.choices };
+	// Keeps what else the game set there, such as the check rules it turned off (baseplate.rules).
+	const kept = typeof pkg.baseplate === "object" && pkg.baseplate !== null ? pkg.baseplate : {};
+	pkg.baseplate = { ...kept, version: spec.version, language: spec.language, addOns: spec.choices };
 	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
 }
 

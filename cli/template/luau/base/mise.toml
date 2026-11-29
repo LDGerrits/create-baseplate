@@ -119,15 +119,13 @@ usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/studio-session.ts sync" "node {root}/scripts/world-session.ts report" "node {root}/scripts/world-changes.ts"'
 
 [tasks.render]
-description = "Pictures of the built game, from an angle and from above, framed on an instance or the whole map: mise run render Workspace.Town (a multi-place game names the place after it). Each run keeps the last one and says what changed since"
+description = "Pictures of the built game, from an angle and from above, framed on the whole map or one instance: mise run render --focus Workspace.Town (a multi-place game names the place: mise run render lobby). Each run takes the last one's camera and says what changed since"
 depends = ["build"]
-# The example each-place.ts gives when a multi-place game names no place: the instance comes first.
-env = { PLACE_AFTER = "Workspace.Town" }
 usage = '''
-arg "[instance]" help="The instance to frame, such as Workspace.Town; the whole map without one" default=""
 arg "[place]" help="The place, in a multi-place game"
+flag "--focus <instance>" help="The instance to frame, such as Workspace.Town; the whole map without it" default=""
 '''
-run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/render.ts {{usage.instance}}"'
+run = 'node scripts/each-place.ts --one "{{usage.place}}" "node {root}/scripts/render.ts {{usage.focus}}"'
 
 [tasks."studio:show"]
 description = "Show the Studio an agent opened hidden, to watch it build or play (it stays in the agent's session)"

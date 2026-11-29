@@ -48,7 +48,7 @@ To remove it, delete `src/game/store/` if you wrote it and its section of `AGENT
 
 ## Player data: ProfileStore
 
-`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`. New fields go in `player-data.ts`; `Reconcile` gives old saves the new defaults. Studio and the specs use ProfileStore's mock store. Package: `@rbxts/profile-store`; the service is imported in `main.server.ts`.
+`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`. New fields go in `player-data.ts`; `Reconcile` gives old saves the new defaults. Studio and the specs use ProfileStore's mock store. Package: `@rbxts/profile-store`; `main.server.ts` starts the service by its file name.
 
 To remove it, delete `src/game/player-data/` and run `pnpm remove @rbxts/profile-store`.
 
@@ -60,7 +60,7 @@ To remove it, delete `src/game/player-data/` and run `pnpm remove @rbxts/lapis @
 
 ## Components: Flamework Components
 
-`--components flamework` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.rbxm` is one (with `--managed partial`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; the component is imported in `main.server.ts`.
+`--components flamework` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.rbxm` is one (with `--managed partial`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; `main.server.ts` starts the component by its file name.
 
 To remove it, delete `src/features/spinner/`, the model and the end-to-end test, and run `pnpm remove @flamework/components`.
 

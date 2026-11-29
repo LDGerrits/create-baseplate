@@ -105,7 +105,7 @@ function checkCommand(command: string): string | undefined {
 	if (/(^|[\s;&|(])(npx|bunx|pnpm dlx|bun x)\s/.test(bare)) {
 		return "Run the project's tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
 	}
-	if (/(^|[\s;&|(])forge\s+(up|start|down|restart|stop|open)(?=\s|$)/.test(bare)) {
+	if (/(^|[\s;&|(/])(rbx-)?forge\s+(up|start|down|restart|stop|open)(?=\s|$)/.test(bare)) {
 		return "Open, restart and end Studio with `mise run studio`, `mise run studio:restart` and `mise run studio:stop`: they work out whose session it is, which Studio to drive and how to clear what a killed session left, and never end a session the user runs. `forge status`, `forge logs` and `forge show` are fine.";
 	}
 	if (/\b(rokit|aftman|foreman)\s+(add|install|init|update)\b/.test(command)) {
@@ -200,6 +200,36 @@ function checkStudioTool(tool: string, name: string, input: Record<string, unkno
 	return undefined;
 }
 
+// The check's convention rules (scripts/rules.ts, whose names the hooks' tests keep the same as
+// these). Turning one off in package.json is the user's call, not a way to pass the check.
+export const RULE_NAMES = ["layers", "naming", "startByName", "specs", "stories", "e2e"];
+
+/** The rules an edit turns off: `"<rule>": false` in the new text that the old text didn't have. */
+export function rulesTurnedOff(before: string, after: string): string[] {
+	const offIn = (text: string) =>
+		new Set(
+			[...text.matchAll(/"(\w+)"\s*:\s*false/g)]
+				.map((match) => match[1] ?? "")
+				.filter((name) => RULE_NAMES.includes(name)),
+		);
+	const had = offIn(before);
+	return [...offIn(after)].filter((rule) => !had.has(rule));
+}
+
+function rulesReason(input: Record<string, unknown>, current: () => string): string | undefined {
+	const pairs: [string, string][] = [];
+	if (typeof input.content === "string") pairs.push([current(), input.content]);
+	if (typeof input.new_string === "string") pairs.push([String(input.old_string ?? ""), input.new_string]);
+	if (Array.isArray(input.edits)) {
+		for (const edit of input.edits as { old_string?: unknown; new_string?: unknown }[]) {
+			if (typeof edit.new_string === "string") pairs.push([String(edit.old_string ?? ""), edit.new_string]);
+		}
+	}
+	const off = [...new Set(pairs.flatMap(([before, after]) => rulesTurnedOff(before, after)))];
+	if (off.length === 0) return undefined;
+	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (baseplate.rules in package.json).`;
+}
+
 export function guardReason(payload: Payload, root: string, start: string): string | undefined {
 	const checkFile = (file: string): string | undefined => {
 		const relative = path.relative(root, path.resolve(start, file)).split(path.sep).join("/");
@@ -220,6 +250,23 @@ export function guardReason(payload: Payload, root: string, start: string): stri
 
 	if (payload.hook_event_name === "beforeReadFile" || (toolName !== undefined && READS.test(toolName))) {
 		return files.some(isSecretFile) ? SECRET : undefined;
+	}
+	const packageJson = path.join(root, "package.json");
+	if (files.some((file) => path.resolve(start, file) === packageJson)) {
+		const reason = rulesReason(input, () => (fs.existsSync(packageJson) ? fs.readFileSync(packageJson, "utf8") : ""));
+		if (reason !== undefined) return reason;
+	}
+	if (toolName === "apply_patch" && command !== undefined && patched(command).some((file) => file === "package.json")) {
+		const removed = command
+			.split("\n")
+			.filter((line) => line.startsWith("-"))
+			.join("\n");
+		const added = command
+			.split("\n")
+			.filter((line) => line.startsWith("+"))
+			.join("\n");
+		const reason = rulesReason({ old_string: removed, new_string: added }, () => "");
+		if (reason !== undefined) return reason;
 	}
 	if (toolName === "apply_patch" && command !== undefined) {
 		return patched(command)

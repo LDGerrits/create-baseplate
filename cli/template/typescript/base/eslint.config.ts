@@ -9,6 +9,7 @@ import reactX from "eslint-plugin-react-x";
 import roblox from "eslint-plugin-roblox-ts";
 import tseslint from "typescript-eslint";
 import { layerZones } from "./scripts/layers.ts";
+import { readRules } from "./scripts/rules.ts";
 import { sideRestrictions } from "./scripts/sides.ts";
 
 const places = fs.existsSync("projects")
@@ -54,7 +55,8 @@ const robloxValidExpect: Rule.RuleModule = {
 	},
 };
 
-const zones = [...sideZones, ...layerZones(roots, places)];
+// The layers rule is a convention a game can turn off (scripts/rules.ts); which side code runs on isn't.
+const zones = [...sideZones, ...(readRules().off.has("layers") ? [] : layerZones(roots, places))];
 
 export default defineConfig(
 	{ ignores: ["**/out/", "**/include/", "**/build/", "node_modules/", "**/*.config.ts", ".agents/", "**/world.d.ts"] },

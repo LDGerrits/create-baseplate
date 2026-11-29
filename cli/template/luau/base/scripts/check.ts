@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../.agents/hooks/fingerprint.ts";
+import { readRules } from "./rules.ts";
 
 const deps = spawnSync("mise", ["run", "--quiet", "deps"], {
 	cwd: path.resolve(import.meta.dirname, ".."),
@@ -256,7 +257,8 @@ if (files.state === "settled") {
 	writeRecord(ROOT, CHECK_RECORD, files.id);
 	if (formatted?.tooling !== undefined) writeRecord(ROOT, TOOLING_RECORD, formatted.tooling);
 }
+const rulesOff = readRules().off;
 const skipped = list.filter((step) => outcomes.get(step.name)?.skipped !== undefined).map((step) => step.name);
 console.log(
-	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length} steps${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""})`,
+	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length} steps${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 ? `; rules off in package.json: ${[...rulesOff].join(", ")}` : ""})`,
 );

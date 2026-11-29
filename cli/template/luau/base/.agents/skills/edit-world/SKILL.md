@@ -34,7 +34,7 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 ### Look at it
 
 - **In Studio:** `screen_capture` with a `capture_id`, a `camera_position` and a `look_at_position`, from two or three angles that frame what you built. It works on forge's hidden Studio; if it times out, try once more, then render offline. Take a few pictures, not a series: each one is large in your context.
-- **Offline:** `mise run render Workspace.<Model>` builds the game and prints the paths of two pictures framed on it (from an angle and from above); open them. Without an instance it frames the whole map. Run it again after a change: it keeps the last pictures, takes the same camera, and says which parts changed.
+- **Offline:** `mise run render --focus Workspace.<Model>` builds the game and prints the paths of two pictures framed on it (from an angle and from above); open them. Without an instance it frames the whole map. Run it again after a change: it keeps the last pictures, takes the same camera, and says which parts changed.
 - **In play:** for a course or anything players move through, playtest it with the `drive-studio` skill.
 
 ### Read and review

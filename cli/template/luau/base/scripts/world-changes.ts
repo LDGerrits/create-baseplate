@@ -70,7 +70,8 @@ function git(args: string[], cwd: string): { status: number; stdout: Buffer } {
 	return { status: run.status ?? 1, stdout: run.stdout ?? Buffer.alloc(0) };
 }
 
-function textOf(bytes: Buffer, name: string): string {
+/** The model as rbx-merge's text, or undefined when rbx-merge can't read it (not installed, say). */
+function textOf(bytes: Buffer, name: string): string | undefined {
 	fs.mkdirSync(".forge", { recursive: true });
 	const file = path.join(fs.mkdtempSync(path.join(".forge", "changes-")), name);
 	try {
@@ -80,7 +81,7 @@ function textOf(bytes: Buffer, name: string): string {
 			maxBuffer: 256 * 1024 * 1024,
 			shell: process.platform === "win32",
 		});
-		return run.stdout ?? "";
+		return run.status === 0 ? run.stdout : undefined;
 	} finally {
 		fs.rmSync(path.dirname(file), { recursive: true, force: true });
 	}
@@ -90,7 +91,10 @@ function textOf(bytes: Buffer, name: string): string {
 export function changes(dirs: string[] = worldDirs()): string[] {
 	const root = git(["rev-parse", "--show-toplevel"], process.cwd()).stdout.toString().trim();
 	if (root === "") return [];
-	const listed = git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ...dirs], process.cwd());
+	const listed = git(
+		["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", ...dirs],
+		process.cwd(),
+	);
 	const entries = listed.stdout
 		.toString()
 		.split("\0")
@@ -106,9 +110,13 @@ export function changes(dirs: string[] = worldDirs()): string[] {
 		const after = fs.existsSync(onDisk) ? fs.readFileSync(onDisk) : undefined;
 		const mark = after === undefined ? "-" : before === undefined || code.includes("?") ? "+" : "~";
 		if (/\.rbxmx?$/.test(file)) {
-			const counts = (bytes: Buffer | undefined) =>
-				bytes === undefined ? new Map<string, number>() : classCounts(textOf(bytes, path.basename(file)));
-			const delta = countChange(counts(before), counts(after));
+			const text = (bytes: Buffer | undefined) => (bytes === undefined ? "" : textOf(bytes, path.basename(file)));
+			const [a, b] = [text(before), text(after)];
+			if (a === undefined || b === undefined) {
+				lines.push(`  ${mark} ${shown}  (rbx-merge can't read it here: run \`mise run install\`)`);
+				continue;
+			}
+			const delta = countChange(classCounts(a), classCounts(b));
 			lines.push(`  ${mark} ${shown}  ${delta === "" ? "same instances, properties changed" : delta}`);
 		} else if (file.endsWith(".json")) {
 			const parse = (bytes: Buffer | undefined) => {

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { cycleErrors, importEdges, structureErrors } from "./layers.ts";
+import { readRules, underRule, unknownRuleErrors } from "./rules.ts";
 import {
 	disableErrors,
 	duplicateErrors,
@@ -23,6 +24,8 @@ const places = multi
 const sourceRoots = multi ? ["projects/common/src", ...places.map((place) => `projects/${place}/src`)] : ["src"];
 
 const errors: string[] = [];
+const rules = readRules();
+errors.push(...unknownRuleErrors(rules.unknown));
 
 function filesUnder(dir: string): string[] {
 	if (!fs.existsSync(dir)) return [];
@@ -52,10 +55,10 @@ for (const file of filesUnder(".")) {
 }
 
 for (const file of sources) {
-	errors.push(...startErrors(file, fs.readFileSync(file, "utf8")));
+	errors.push(...underRule("startByName", rules.off, startErrors(file, fs.readFileSync(file, "utf8"))));
 }
 
-errors.push(...structureErrors(sources, sourceRoots));
+errors.push(...underRule("layers", rules.off, structureErrors(sources, sourceRoots)));
 errors.push(
 	...cycleErrors(
 		importEdges(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")])), path.posix.join),
@@ -75,11 +78,11 @@ const e2eTests = testDirs.flatMap((dir) =>
 	fs.existsSync(dir) ? fs.readdirSync(dir).map((file) => path.posix.join(dir, file)) : [],
 );
 errors.push(
-	...namingErrors(sources),
+	...underRule("naming", rules.off, namingErrors(sources)),
 	...sources.flatMap((file) => disableErrors(file, read(file))),
-	...specErrors(sources, read),
-	...e2eErrors(sources, e2eTests, read, testFolder),
-	...storyErrors(sources, read),
+	...underRule("specs", rules.off, specErrors(sources, read)),
+	...underRule("e2e", rules.off, e2eErrors(sources, e2eTests, read, testFolder)),
+	...underRule("stories", rules.off, storyErrors(sources, read)),
 	...packageErrors(
 		read("package.json"),
 		mountedScopes(

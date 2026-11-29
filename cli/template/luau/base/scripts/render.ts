@@ -1,7 +1,8 @@
-// `mise run render [instance]`: pictures of the built game, from above at an angle and straight down,
-// framed on an instance (`Workspace.Town`) or on the whole map. Each picture goes in
-// build/render/<instance>/; the previous one of the same instance moves to <folder>.before and the new
-// one takes its camera, so ror's diff of the two says what changed and where.
+// `mise run render [--focus <instance>]`: pictures of the built game, from above at an angle and
+// straight down, framed on an instance (`Workspace.Town`) or on the whole map. Each picture goes in
+// build/render/<instance>/; a new one takes the last one's camera, and once it is drawn the last one
+// moves to <folder>.before, so ror's diff of the two says what changed and where. A render that fails
+// leaves the last one as it was.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,23 +30,27 @@ if (import.meta.main) {
 	}
 	const out = renderFolder(target);
 	const before = `${out}.before`;
-	fs.rmSync(before, { recursive: true, force: true });
+	const fresh = `${out}.new`;
 	const hadOne = fs.existsSync(path.join(out, "summary.json"));
-	if (hadOne) fs.renameSync(out, before);
-	else fs.rmSync(out, { recursive: true, force: true });
+	fs.rmSync(fresh, { recursive: true, force: true });
 	const shell = process.platform === "win32";
 	// ror draws Roblox's built-in textures (the spawn's decal, skies) from an installed Studio.
 	const content = process.env.ROR_ROBLOX_CONTENT ?? studioDefaults().RUR_ROBLOX_CONTENT;
 	const env = content === undefined ? process.env : { ...process.env, ROR_ROBLOX_CONTENT: content };
-	const run = spawnSync("ror", renderArgs(place, out, target, hadOne ? before : undefined), {
+	const run = spawnSync("ror", renderArgs(place, fresh, target, hadOne ? out : undefined), {
 		encoding: "utf8",
 		shell,
 		env,
 	});
 	if (run.status !== 0) {
+		fs.rmSync(fresh, { recursive: true, force: true });
 		console.error(run.stderr || run.stdout || run.error?.message);
 		process.exit(run.status ?? 1);
 	}
+	fs.rmSync(before, { recursive: true, force: true });
+	if (hadOne) fs.renameSync(out, before);
+	else fs.rmSync(out, { recursive: true, force: true });
+	fs.renameSync(fresh, out);
 	const pictures = fs
 		.readdirSync(out)
 		.filter((file) => file.endsWith(".png") && !file.endsWith(".ids.png"))
