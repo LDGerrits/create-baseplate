@@ -13,12 +13,12 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { worldDirs } from "./rojo-project.ts";
 import { type Conflict, describe, isOpen, snapshotWorld, syncStale } from "./world-merge.ts";
 
 const PLACE = "build/world.rbxl";
 const STAMP = ".forge/world-stamp.json";
 const MAP = ".forge/world-map.json";
-const WORLD = "world";
 
 interface Stamp {
 	/** The hash of world/ the place was built from, or synced into. */
@@ -59,8 +59,14 @@ export function hashDirectory(dir: string): string {
 	return hash.digest("hex");
 }
 
+/** One hash of the worlds the place is built from: the same as `hashDirectory` when there is one. */
+export function hashWorlds(dirs: string[] = worldDirs()): string {
+	const hashes = dirs.map((dir) => hashDirectory(dir));
+	return hashes.length === 1 ? (hashes[0] as string) : createHash("sha1").update(hashes.join("\0")).digest("hex");
+}
+
 /**
- * Who owns each node of game.project.json's tree: a `$path` into world/ is the world's, any other
+ * Who owns each node of game.project.json's tree: a `$path` into world/ (or the shared world, ../common/world/) is the world's, any other
  * `$path` is the code's, and a node without one holds the children it names.
  */
 export function ownersOf(tree: Record<string, unknown>): Record<string, Owner> {
@@ -73,7 +79,7 @@ export function ownersOf(tree: Record<string, unknown>): Record<string, Owner> {
 			owners[name] = ownersOf(node);
 		} else {
 			const file = typeof $path === "string" ? $path : $path.optional;
-			owners[name] = /^(\.\/)?world(\/|$)/.test(file) ? "world" : "code";
+			owners[name] = /^(\.\/)?(\.\.\/common\/)?world(\/|$)/.test(file) ? "world" : "code";
 		}
 	}
 	return owners;
@@ -109,7 +115,7 @@ export function staleness(stamp: Stamp, world: string): string | "merge" | undef
 }
 
 /** The lines `unmapped` found, as a message that says how to keep what they name. */
-export function unmappedMessage(lines: string[]): string {
+export function unmappedMessage(lines: string[], shared = false): string {
 	const shown = lines.slice(0, 5).map((line) => {
 		const [name, className, count] = line.split("\t");
 		return `  ${name} (${className}${Number(count) > 0 ? `, ${count} inside` : ""})`;
@@ -118,7 +124,7 @@ export function unmappedMessage(lines: string[]): string {
 	return [
 		`The saved place holds content that neither world/ nor the code maps, so syncback would drop it:`,
 		...shown,
-		"Move it under a mapped folder in Studio (ReplicatedStorage.Assets, ServerStorage, StarterGui, ...), or map its service in world/default.project.json, then sync again.",
+		`Move it under a mapped folder in Studio (ReplicatedStorage.Assets, ServerStorage, StarterGui, ...), or map its service in ${shared ? "world/default.project.json (or ../common/world/default.project.json, for every place)" : "world/default.project.json"}, then sync again.`,
 	].join("\n");
 }
 
@@ -158,7 +164,7 @@ function forgeConfig(): { rojo: string; project: string; after: string[] } {
 	const { config } = (JSON.parse(line) as { data: { config: ForgeConfig } }).data;
 	return {
 		rojo: config.rojoAlias ?? "rojo",
-		project: path.relative(WORLD, config.syncback.projectPath),
+		project: config.syncback.projectPath,
 		after: (config.hooks?.syncback?.post ?? []).filter((command) => !command.includes("world-session")),
 	};
 }
@@ -187,7 +193,8 @@ export function mergeStale(stamp: Stamp): { report: string; conflicted: boolean 
 	const settled = [...new Set([...(stamp.settled ?? []), ...(stamp.conflicts ?? []).map(({ file }) => file)])];
 	const config = forgeConfig();
 	const outcome = syncStale({
-		world: WORLD,
+		worlds: worldDirs(),
+		from: process.cwd(),
 		base: stamp.base,
 		project: config.project,
 		place: PLACE,
@@ -225,7 +232,7 @@ function mergeOrFail(stamp: Stamp): { report: string; conflicted: boolean } {
 /** The place's syncback, before forge's own: exits with why it mustn't run, or with a merge's report. */
 export function beforeSyncback() {
 	const stamp = read();
-	const problem = staleness(stamp, hashDirectory(WORLD));
+	const problem = staleness(stamp, hashWorlds());
 	if (problem !== undefined && problem !== "merge") fail(problem);
 	if (!fs.existsSync(PLACE)) fail(`${PLACE} doesn't exist: save the place in Studio first.`);
 	let lines: string[];
@@ -234,7 +241,7 @@ export function beforeSyncback() {
 	} catch (error) {
 		return fail((error as Error).message);
 	}
-	if (lines.length > 0) fail(unmappedMessage(lines));
+	if (lines.length > 0) fail(unmappedMessage(lines, worldDirs().length > 1));
 	if (problem === undefined) {
 		write({ ...stamp, syncing: modified() });
 		return;
@@ -249,7 +256,7 @@ export function beforeSyncback() {
 
 export function synced() {
 	const stamp = read();
-	write({ world: hashDirectory(WORLD), base: snapshotWorld(WORLD), place: stamp.syncing ?? modified() });
+	write({ world: hashWorlds(), base: snapshotWorld(worldDirs()), place: stamp.syncing ?? modified() });
 }
 
 /** The error message in forge's JSON output, which is one object per line. */
@@ -269,14 +276,14 @@ export function beforeOpen() {
 	const now = modified();
 	if (now !== undefined && now !== stamp.place) {
 		console.error(`${PLACE} holds edits Studio saved and nothing synced: syncing them into world/ before the rebuild.`);
-		if (staleness(stamp, hashDirectory(WORLD)) === "merge") {
+		if (staleness(stamp, hashWorlds()) === "merge") {
 			// forge's syncback would stop at the hook, which merges and then fails by design.
 			const merged = mergeOrFail(stamp);
 			console.error(merged.report);
 			if (merged.conflicted) {
 				fail(`Not rebuilding ${PLACE}: resolve the conflicts above first, or delete ${PLACE} to drop Studio's edits.`);
 			}
-			write({ ...read(), pending: { at: Date.now(), world: hashDirectory(WORLD), base: snapshotWorld(WORLD) } });
+			write({ ...read(), pending: { at: Date.now(), world: hashWorlds(), base: snapshotWorld(worldDirs()) } });
 			return;
 		}
 		const sync = spawnSync("forge", ["syncback"], { encoding: "utf8", shell: process.platform === "win32" });
@@ -286,7 +293,7 @@ export function beforeOpen() {
 			);
 		}
 	}
-	write({ ...read(), pending: { at: Date.now(), world: hashDirectory(WORLD), base: snapshotWorld(WORLD) } });
+	write({ ...read(), pending: { at: Date.now(), world: hashWorlds(), base: snapshotWorld(worldDirs()) } });
 }
 
 /** After a build: if it rebuilt the place, record what it was built from. */

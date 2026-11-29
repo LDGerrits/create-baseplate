@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { gitEnv } from "./world-merge.ts";
-import { hashDirectory, ownersOf, staleness, unmappedMessage } from "./world-session.ts";
+import { hashDirectory, hashWorlds, ownersOf, staleness, unmappedMessage } from "./world-session.ts";
 
 const SCRIPT = path.join(import.meta.dirname, "world-session.ts");
 
@@ -29,6 +29,34 @@ test("ownersOf says who owns each node: a path into world/, any other path, or t
 		Workspace: "world",
 		StarterPlayer: "world",
 	});
+});
+
+test("ownersOf counts the shared world's paths as the world's", () => {
+	assert.deepEqual(
+		ownersOf({
+			ReplicatedStorage: { $path: "../common/world/ReplicatedStorage", Packages: { $path: "Packages" } },
+			ServerStorage: { $path: "./world/ServerStorage" },
+			Lighting: { $path: "../common/worldly" },
+		}),
+		{ ReplicatedStorage: "world", ServerStorage: "world", Lighting: "code" },
+	);
+});
+
+test("hashWorlds is one hash that changes with any of the worlds", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "world-hash-"));
+	try {
+		const [place, shared] = [path.join(dir, "place"), path.join(dir, "shared")];
+		fs.mkdirSync(place);
+		fs.mkdirSync(shared);
+		fs.writeFileSync(path.join(place, "a"), "1");
+		fs.writeFileSync(path.join(shared, "b"), "2");
+		assert.equal(hashWorlds([place]), hashDirectory(place));
+		const both = hashWorlds([place, shared]);
+		fs.writeFileSync(path.join(shared, "b"), "3");
+		assert.notEqual(hashWorlds([place, shared]), both);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("hashDirectory changes with a file's content and name, and not between two reads", () => {
@@ -64,6 +92,11 @@ test("unmappedMessage names what would be dropped and how to keep it, and caps t
 	assert.match(message, /and 2 more/);
 	assert.doesNotMatch(message, /Item5/);
 	assert.match(message, /Move it under a mapped folder/);
+	assert.doesNotMatch(message, /common/);
+	assert.match(
+		unmappedMessage(lines, true),
+		/world\/default\.project\.json \(or \.\.\/common\/world\/default\.project\.json/,
+	);
 });
 
 const MAKE_PLACE = `
@@ -154,6 +187,36 @@ test("in a repository, a build records the world's tree, and a moved world/ is m
 		assert.equal(fs.readFileSync(path.join(dir, "world", "b.rbxm"), "utf8"), "pulled");
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("in a multi-place game, a build records both worlds, and a change to the shared one is noticed", () => {
+	const top = fs.mkdtempSync(path.join(os.tmpdir(), "world-session-"));
+	try {
+		assert.equal(spawnSync("git", ["init", "-q"], { cwd: top, env: gitEnv() }).status, 0);
+		const dir = path.join(top, "projects", "lobby");
+		const shared = path.join(top, "projects", "common", "world");
+		fs.mkdirSync(path.join(dir, "world"), { recursive: true });
+		fs.mkdirSync(path.join(dir, "build"));
+		fs.mkdirSync(shared, { recursive: true });
+		fs.writeFileSync(path.join(dir, "world", "a.rbxm"), "a");
+		fs.writeFileSync(path.join(shared, "default.project.json"), "{}");
+		fs.writeFileSync(path.join(shared, "s.rbxm"), "s");
+		fs.writeFileSync(path.join(dir, "game.project.json"), JSON.stringify(GAME));
+		fs.writeFileSync(path.join(dir, "make.luau"), MAKE_PLACE);
+		build(dir);
+		const stamp = JSON.parse(fs.readFileSync(path.join(dir, ".forge", "world-stamp.json"), "utf8"));
+		const tree = (args: string[]) =>
+			spawnSync("git", args, { cwd: top, encoding: "utf8", env: gitEnv() }).stdout.trim();
+		assert.match(tree(["ls-tree", "-r", "--name-only", stamp.base]), /projects\/common\/world\/s\.rbxm/);
+		assert.equal(session(dir, "before-syncback").status, 0, "nothing changed since the build");
+
+		fs.writeFileSync(path.join(shared, "s.rbxm"), "pulled");
+		const stopped = session(dir, "before-syncback", { PATH: path.join(dir, "no-forge"), BASEPLATE_NO_WORLD_SCAN: "1" });
+		assert.equal(stopped.status, 1);
+		assert.match(stopped.output, /Couldn't merge Studio's edits into world\/: Couldn't read forge's config/);
+	} finally {
+		fs.rmSync(top, { recursive: true, force: true });
 	}
 });
 

@@ -55,16 +55,18 @@ function withIndex<T>(use: (env: NodeJS.ProcessEnv) => T): T {
 }
 
 /**
- * A git tree id for everything in `dir` that git doesn't ignore, untracked files included, made
- * with a temporary index so the repository's own index and history stay as they were. Undefined
- * outside a repository.
+ * A git tree id for everything in `dirs` (one folder, or several of one repository) that git
+ * doesn't ignore, untracked files included, made with a temporary index so the repository's own
+ * index and history stay as they were. Undefined outside a repository.
  */
-export function snapshotWorld(dir: string, run: Run = realRun): string | undefined {
-	const place = locate(dir, run);
-	if (place === undefined) return undefined;
+export function snapshotWorld(dirs: string | string[], run: Run = realRun): string | undefined {
+	const places = [dirs].flat().map((dir) => locate(dir, run));
+	const [first] = places;
+	if (first === undefined || places.some((place) => place === undefined || place.top !== first.top)) return undefined;
 	return withIndex((env) => {
-		const options = { cwd: place.top, env };
-		if (run("git", ["add", "-A", "--", place.rel === "" ? "." : place.rel], options).status !== 0) return undefined;
+		const options = { cwd: first.top, env };
+		const paths = places.map((place) => (place?.rel === "" ? "." : (place?.rel as string)));
+		if (run("git", ["add", "-A", "--", ...paths], options).status !== 0) return undefined;
 		const tree = run("git", ["write-tree"], options);
 		return tree.status === 0 ? tree.stdout.trim() : undefined;
 	});
@@ -368,57 +370,80 @@ export function describe(outcome: Outcome): string {
 }
 
 export interface SyncInput {
-	/** The world folder (as the place's syncback project is in it) and the git tree it was built from. */
-	world: string;
+	/** The world folders (a multi-place game's shared world is one) and the git tree they were built from. */
+	worlds: string[];
 	base: string;
-	/** The project file in `world` that syncback reads, relative to `world`. */
+	/** The project file that syncback reads, relative to `from`. */
 	project: string;
+	/** The place's folder, which `project`'s paths are relative to; the first world by default. */
+	from?: string;
 	/** The place to read. */
 	place: string;
 	/** The command that runs Rojo's syncback. */
 	rojo: string;
+	/** Files whose conflict was resolved: the first world's by their path in it, the others' with their folder from `from`. */
 	settled?: string[];
 	run?: Run;
 }
 
 /**
- * Syncs the place into the world when world/ changed since the place was built: syncback against
- * the base the place was built from, then Studio's changes onto the world as it is now.
+ * Syncs the place into the worlds when they changed since the place was built: syncback against
+ * the base the place was built from, then Studio's changes onto the worlds as they are now. The
+ * base is restored whole, each folder at its path in the repository, so the project that maps
+ * several of them reaches each as it does in the game.
  */
 export function syncStale(input: SyncInput): Outcome {
 	const run = input.run ?? realRun;
-	const place = locate(input.world, run);
-	if (place === undefined) throw new Error("not in a git repository");
+	const [first] = input.worlds;
+	if (first === undefined) throw new Error("no world folder to sync");
+	const from = path.resolve(input.from ?? first);
+	const place = locate(from, run);
+	const where = input.worlds.map((world) => locate(world, run));
+	if (place === undefined || where.some((found) => found === undefined)) throw new Error("not in a git repository");
 	const work = fs.mkdtempSync(path.join(os.tmpdir(), "world-merge-"));
 	try {
-		const base = restoreWorld(input.base, input.world, path.join(work, "base"), run);
-		const nowTree = snapshotWorld(input.world, run);
-		if (nowTree === undefined) throw new Error("git couldn't record world/'s current files");
-		const current = restoreWorld(nowTree, input.world, path.join(work, "current"), run);
-		const studio = path.join(work, "studio");
-		fs.cpSync(base, studio, { recursive: true });
-		const syncback = run(input.rojo, [
-			"syncback",
-			path.join(studio, input.project),
-			"--input",
-			path.resolve(input.place),
-			"--non-interactive",
-		]);
+		const baseRoot = path.join(work, "base");
+		restoreWorld(input.base, first, baseRoot, run);
+		const nowTree = snapshotWorld(input.worlds, run);
+		if (nowTree === undefined) throw new Error("git couldn't record the worlds' current files");
+		const currentRoot = path.join(work, "current");
+		restoreWorld(nowTree, first, currentRoot, run);
+		const studioRoot = path.join(work, "studio");
+		fs.cpSync(baseRoot, studioRoot, { recursive: true });
+		const project = path.join(studioRoot, ...place.rel.split("/").filter(Boolean), input.project);
+		// A generated project (world.project.json) isn't part of the worlds' files.
+		if (!fs.existsSync(project)) {
+			fs.mkdirSync(path.dirname(project), { recursive: true });
+			fs.copyFileSync(path.resolve(from, input.project), project);
+		}
+		const syncback = run(input.rojo, ["syncback", project, "--input", path.resolve(input.place), "--non-interactive"]);
 		if (syncback.status !== 0) {
 			throw new Error(
 				`Rojo couldn't sync ${input.place} against the base world: ${(syncback.stderr || syncback.stdout).trim()}`,
 			);
 		}
-		return mergeWorlds({
-			base,
-			studio,
-			current,
-			world: path.resolve(input.world),
-			rel: place.rel,
-			top: place.top,
-			settled: input.settled,
-			run,
+		const outcome = emptyOutcome();
+		input.worlds.forEach((world, index) => {
+			const found = where[index] as { top: string; rel: string };
+			const label = index === 0 ? "" : `${posix(path.relative(from, world))}/`;
+			const under = (root: string) => path.join(root, ...found.rel.split("/").filter(Boolean));
+			const part = mergeWorlds({
+				base: under(baseRoot),
+				studio: under(studioRoot),
+				current: under(currentRoot),
+				world: path.resolve(world),
+				rel: found.rel,
+				top: found.top,
+				settled: (input.settled ?? []).filter((file) => file.startsWith(label)).map((file) => file.slice(label.length)),
+				run,
+			});
+			outcome.taken.push(...part.taken.map((file) => label + file));
+			outcome.merged.push(...part.merged.map((file) => label + file));
+			outcome.removed.push(...part.removed.map((file) => label + file));
+			outcome.kept.push(...part.kept.map((note) => label + note));
+			outcome.conflicts.push(...part.conflicts.map((conflict) => ({ ...conflict, file: label + conflict.file })));
 		});
+		return outcome;
 	} finally {
 		fs.rmSync(work, { recursive: true, force: true });
 	}

@@ -305,7 +305,14 @@ test("syncStale takes Studio's edits against the build's base and puts them on t
 		});
 		return { status: 0, stdout: "", stderr: "" };
 	};
-	const outcome = syncStale({ world, base, project: "default.project.json", place, rojo: "fake-rojo", run: run2 });
+	const outcome = syncStale({
+		worlds: [world],
+		base,
+		project: "default.project.json",
+		place,
+		rojo: "fake-rojo",
+		run: run2,
+	});
 	assert.equal(calls.length, 1);
 	assert.deepEqual(calls[0]?.slice(2), ["--input", place, "--non-interactive"]);
 	assert.equal(read(world, "a.txt"), "1\nstudio\n3\n4\n5\n6\n7\npull\n9\n");
@@ -326,8 +333,71 @@ test("syncStale fails visibly when Rojo does, and writes nothing", () => {
 	const failing: Run = (command, args, options) =>
 		command === "fake-rojo" ? { status: 1, stdout: "", stderr: "boom" } : realRun(command, args, options);
 	assert.throws(
-		() => syncStale({ world, base, project: "default.project.json", place: "p.rbxl", rojo: "fake-rojo", run: failing }),
+		() =>
+			syncStale({
+				worlds: [world],
+				base,
+				project: "default.project.json",
+				place: "p.rbxl",
+				rojo: "fake-rojo",
+				run: failing,
+			}),
 		/Rojo couldn't sync p\.rbxl against the base world: boom/,
 	);
 	assert.equal(read(world, "a.txt"), "2\n");
+});
+
+test("syncStale merges Studio's edits into a place's world and the shared world alongside it", () => {
+	const { top, world, run } = repository(
+		{ "a.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n", "default.project.json": "{}" },
+		"projects/lobby",
+	);
+	const shared = path.join(top, "projects", "common", "world");
+	put(shared, { "s.txt": "1\n2\n3\n4\n5\n6\n7\n8\n9\n", "Rock.rbxm": "rock", "default.project.json": "{}" });
+	run("add", "-A");
+	const lobby = path.join(top, "projects", "lobby");
+	const worlds = [world, shared];
+	const base = snapshotWorld(worlds) as string;
+	assert.notEqual(base, snapshotWorld(world), "the tree holds the shared world too");
+
+	// The pull changes the shared world; Studio edits both worlds.
+	put(shared, { "s.txt": "1\n2\n3\n4\n5\n6\n7\npull\n9\n", "New.rbxm": "new" });
+	put(lobby, { "world.project.json": "{}" });
+	const place = path.join(top, "place.rbxl");
+	fs.writeFileSync(place, "place");
+	const seen: string[] = [];
+	const run2: Run = (command, args, options) => {
+		if (command !== "fake-rojo") return fakeRbxMerge(command, args, options);
+		const project = args[1] as string;
+		seen.push(project);
+		const studioLobby = path.dirname(project);
+		const studioShared = path.join(studioLobby, "..", "common", "world");
+		assert.ok(
+			fs.existsSync(path.join(studioShared, "s.txt")),
+			"the shared world is where the project's paths reach it",
+		);
+		put(path.join(studioLobby, "world"), { "a.txt": "1\n2\n3\n4\n5\n6\n7\nstudio\n9\n", "Lobby.rbxm": "lobby" });
+		put(studioShared, { "s.txt": "1\nstudio\n3\n4\n5\n6\n7\n8\n9\n", "Rock.rbxm": null });
+		return { status: 0, stdout: "", stderr: "" };
+	};
+	const outcome = syncStale({
+		worlds,
+		from: lobby,
+		base,
+		project: "world.project.json",
+		place,
+		rojo: "fake-rojo",
+		run: run2,
+	});
+	assert.equal(seen.length, 1);
+	assert.equal(path.basename(seen[0] as string), "world.project.json");
+	assert.equal(read(world, "a.txt"), "1\n2\n3\n4\n5\n6\n7\nstudio\n9\n");
+	assert.equal(read(world, "Lobby.rbxm"), "lobby");
+	assert.equal(read(shared, "s.txt"), "1\nstudio\n3\n4\n5\n6\n7\npull\n9\n");
+	assert.equal(read(shared, "New.rbxm"), "new");
+	assert.equal(read(shared, "Rock.rbxm"), undefined);
+	assert.equal(read(world, "New.rbxm"), undefined);
+	assert.deepEqual(outcome.merged, ["../common/world/s.txt"]);
+	assert.deepEqual(outcome.taken, ["Lobby.rbxm", "a.txt"]);
+	assert.deepEqual(outcome.removed, ["../common/world/Rock.rbxm"]);
 });
