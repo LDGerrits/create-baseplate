@@ -2,6 +2,7 @@
 // The home page, on its own rather than in Starlight's layout. The docs' index.md is a draft so
 // Starlight leaves this route alone; it is still the home page's Markdown copy for agents
 // (/index.md, and first in llms.txt).
+import Analytics from "@vercel/analytics/astro";
 import Act from "../home/Act.astro";
 import Agents from "../home/Agents.astro";
 import "../home/home.css";
@@ -38,6 +39,7 @@ const description =
 				document.documentElement.dataset.lang = "luau";
 			}
 		</script>
+		<Analytics />
 	</head>
 	<body>
 		<PlateDefs />
