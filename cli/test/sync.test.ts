@@ -311,3 +311,14 @@ test("replaces the tooling whole, whatever was changed in it, and --check names 
 	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/scripts/extra.ts")));
 	assert.equal(spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" }).status, 0);
 });
+
+test("refuses a game whose tooling is still in scripts/, rather than break its check", () => {
+	const dir = createGame();
+	fs.rmSync(path.join(dir, ".baseplate/tooling"), { recursive: true });
+	fs.mkdirSync(path.join(dir, "scripts"));
+	fs.writeFileSync(path.join(dir, "scripts/check.ts"), "");
+	const run = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
+	assert.equal(run.status, 1);
+	assert.match(run.stdout, /keeps its tooling in scripts\/ .* sync can't update it/);
+	assert.ok(fs.existsSync(path.join(dir, "scripts/check.ts")), "nothing touched");
+});

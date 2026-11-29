@@ -15,5 +15,5 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": [".baseplate/tooling/scripts/**/*.ts", ".agents/hooks/*.ts", "*.config.ts"]
+	"include": [".baseplate/tooling/scripts/**/*.ts", ".baseplate/tooling/hooks/*.ts", "*.config.ts"]
 }

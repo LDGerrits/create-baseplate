@@ -31,7 +31,7 @@ export const shellStarted = (root: string) => fs.statSync(stampFile(root), { thr
 
 export const runsTask = (command: string) =>
 	/(^|[;&|(]|\n)\s*mise\s+(run|r)\b/.test(command) ||
-	/(^|[;&|(]|\n)\s*mise\s+x\s+--\s+node\s+scripts\/check/.test(command);
+	/(^|[;&|(]|\n)\s*mise\s+x\s+--\s+node\s+\.baseplate\/tooling\/scripts\/check/.test(command);
 
 export const movesFiles = (command: string) => /(^|[;&|(]|\n)\s*(git\s+)?(mv|rm)\s/.test(command);
 const SOURCES = ["src", "tests", "world", "projects", "scripts", ".agents"];

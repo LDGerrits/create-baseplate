@@ -80,6 +80,14 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		const theirs = kitAgentFiles(project, { name, adoption: "agents", version });
 		return applySync(dir, version, origin.version, theirs, check);
 	}
+	// A game from before the tooling moved into .baseplate/tooling still runs it from scripts/, which
+	// its mise.toml, configs and commit hook name: replacing the hooks alone would break its check.
+	if (fs.existsSync(path.join(dir, "scripts", "check.ts")) && !fs.existsSync(path.join(dir, TOOLING_DIR))) {
+		console.log(
+			`✗ This game keeps its tooling in scripts/ and .agents/hooks/, from before create-baseplate moved it into ${TOOLING_DIR}: sync can't update it. Create a new game with this version and move the game's code into it.`,
+		);
+		return 1;
+	}
 	if (!isLanguage(language)) {
 		console.log(`✗ This create-baseplate has no ${language} template: update create-baseplate first.`);
 		return 1;

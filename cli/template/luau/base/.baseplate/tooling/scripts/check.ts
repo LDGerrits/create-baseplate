@@ -38,7 +38,14 @@ function workflows() {
 const FORMATTED = ["stylua", "format"];
 const steps: Step[] = [
 	{ name: "generate", command: "mise run --quiet --skip-deps generate", needs: [] },
-	{ name: "stylua", command: "stylua --check .", fixCommand: "stylua .", needs: ["generate"], format: true },
+	// StyLua skips hidden folders, so the tooling's own Luau (the Lune scripts) is named.
+	{
+		name: "stylua",
+		command: "stylua --check . .baseplate/tooling",
+		fixCommand: "stylua . .baseplate/tooling",
+		needs: ["generate"],
+		format: true,
+	},
 	{
 		name: "format",
 		command: "biome ci .",

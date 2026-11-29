@@ -41,7 +41,8 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 			".baseplate/tooling/scripts/packages.ts fetches it for the pinned luau-lsp: run `mise run generate`",
 		],
 		[
-			/^\.baseplate\//,
+			// The template itself is where the tooling is written: only a game leaves it to Baseplate.
+			settings.template ? /^\.baseplate\/(?!tooling\/)/ : /^\.baseplate\//,
 			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are package.json's `baseplate` block and the tasks in mise.toml",
 		],
 		[
@@ -49,7 +50,9 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 			"Rogen writes it from default.rogen.json: change that, or the file layout, and run `mise run check`",
 		],
 		[
-			/^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/,
+			world
+				? /^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/
+				: /^((projects\/[^/]+\/)?(game|test)|test\.[^/]+)\.project\.json$/,
 			`.baseplate/tooling/scripts/game-project.ts writes it from the code's project file${world ? " and world/" : ""} (Rogen writes a place's code as \`<place>.project.json\`): run \`mise run check\``,
 		],
 		[

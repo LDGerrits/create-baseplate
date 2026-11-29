@@ -195,8 +195,6 @@ test("checks only the project's own files that Biome formats, not generated ones
 		"out/app/main.server.luau",
 		"include/Promise.ts",
 		"default.project.json",
-		"src/world.d.ts",
-		"projects/lobby/src/world.d.ts",
 		"node_modules/x/index.js",
 	];
 	assert.deepEqual(filesToCheck(files, root, root), ["src/a.ts", "src/app/app.tsx", "tsconfig.json"]);
@@ -620,4 +618,28 @@ test("turning a rule off counts removing the true that turned on one that is off
 	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "naming": false }'), ["naming"]);
 	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "specs": true }'), [], "turning one on is fine");
 	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "specs": false }'), [], "already off");
+});
+
+test("a partial game writes its own world files, and the template edits its own tooling", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-settings-"));
+	const write = (file_path: string, settings: Parameters<typeof guardReason>[3]) =>
+		guardReason({ tool_name: "Write", tool_input: { file_path } }, root, root, settings);
+	const full = { managed: "full", multiPlace: false, assets: false, template: false } as const;
+	const partial = { ...full, managed: "partial" } as const;
+	assert.match(write("projects/lobby/world.project.json", full) ?? "", /is generated/);
+	assert.equal(
+		write("projects/lobby/world.project.json", partial),
+		undefined,
+		"a partial game has no world/ to write it from",
+	);
+	assert.match(write("game.project.json", partial) ?? "", /is generated/);
+	assert.match(write(".baseplate/tooling/scripts/check.ts", full) ?? "", /it is Baseplate's/);
+	assert.equal(write(".baseplate/tooling/scripts/check.ts", { ...full, template: true }), undefined);
+	assert.match(write(".baseplate/agent-files.json", { ...full, template: true }) ?? "", /is generated/);
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("running the check through mise x counts as the check, at the tooling's path", () => {
+	assert.ok(runsTask("mise x -- node .baseplate/tooling/scripts/check.ts"));
+	assert.ok(!runsTask("mise x -- node scripts/check.ts"));
 });

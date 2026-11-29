@@ -23,6 +23,8 @@ export interface GameSettings {
 	multiPlace: boolean;
 	/** Asphalt uploads the game's images and sounds. */
 	assets: boolean;
+	/** This is the template itself, whose package.json records no game: its tooling is written here. */
+	template: boolean;
 }
 
 /**
@@ -31,15 +33,18 @@ export interface GameSettings {
  */
 export function gameSettings(root: string = gameRoot()): GameSettings {
 	let addOns: Record<string, unknown> = {};
+	let template = true;
 	try {
 		const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as {
 			baseplate?: { addOns?: Record<string, unknown> };
 		};
 		addOns = pkg.baseplate?.addOns ?? {};
+		template = pkg.baseplate === undefined;
 	} catch {}
 	return {
 		managed: addOns.managed === "partial" ? "partial" : "full",
 		multiPlace: addOns.places === "multi",
 		assets: addOns.assets === "asphalt",
+		template,
 	};
 }
