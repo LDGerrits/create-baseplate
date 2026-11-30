@@ -15,7 +15,7 @@ Open an issue before you build one: say which library or tool, which question it
 Add-ons belong to a language: a TypeScript choice and a Luau one are separate folders, each with the libraries and tools that language's developers use. A choice is a folder, `cli/template/<language>/extras/<question>/<choice>/`, holding:
 
 - `addon.json`: the manifest, below.
-- `AGENTS.md`: its section for the game's `AGENTS.md`, starting with a `## ` heading; it goes before the Rogen section.
+- `AGENTS.md`: its section for the game's `AGENTS.md`, starting with a `## ` heading; it goes with the sections on the game's code, before "Releases and updates".
 - `files/`: copied over the game, in place. An add-on that is only packages and an `AGENTS.md` section has none.
 - `mise.toml` (a tool only): its pinned tools, added to the game's `[tools]`, and its tasks, added at the end.
 
@@ -36,7 +36,7 @@ A new question, or a choice of an existing one, also goes in its language's list
 | `byManaged` | no | What changes with the managed question: `{ "partial": { "files": "files-partial", "agents": "AGENTS.partial.md" } }` copies that folder over `files/` and uses that file in place of `AGENTS.md` when Rojo manages only the code. |
 | `conflicts` | no | Choices of other questions this one can't go with, and why: `{ "ui": { "vide": "Reflex has no Vide binding: with --ui vide, choose --state charm or none." } }`. The CLI refuses the pair with that message, the prompts hide it, and CI leaves it out. |
 
-The managed question's `partial` choice is the one add-on that changes the others: it is applied last, so its `replaceText` sees the game as the other add-ons left it, and an add-on whose files or notes name the world gives `byManaged` a variant. `--places multi` takes a variant of its notes (`AGENTS.partial.md`, `README-layout.partial.md`) and skips the world in `makeMultiPlace.ts` and `makeMultiPlaceLuau.ts` too.
+The managed question's `partial` choice is the one add-on that changes the others: it is applied last, so its `replaceText` sees the game as the other add-ons left it, and an add-on whose files or notes name the world gives `byManaged` a variant. `--places multi` takes a variant of its notes (`AGENTS.partial.md`, `README-layout.partial.md`) and skips the world in `multi-place-typescript.ts` and `multi-place-luau.ts` too.
 
 Pin packages in `addon.json` and tools in the add-on's `mise.toml`, where Renovate finds them; Renovate reads Wally pins (`@=`) from Wally's registry. An npm package in a template waits two weeks, as a created game's pnpm requires; one that must skip the wait goes in both `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` and Renovate's rule.
 
