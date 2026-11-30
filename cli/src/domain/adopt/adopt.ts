@@ -8,6 +8,7 @@ import { CLASH_SUFFIX, type Files, readAgentFiles, writeBase } from "../agent-fi
 import { type AgentTool, removeAgentTools } from "../agent-files/agent-tools.ts";
 import { RECORD_FILE, readRecord, writeRecord } from "../game/origin.ts";
 import { composeAgentsFile } from "../kit/agents.ts";
+import { ownsBiome, withoutBiomePin } from "../kit/biome-pin.ts";
 import { composeKit, copyTemplateFile, makeLink } from "../kit/compose.ts";
 import { kitOf, type Model, modelOf } from "../kit/kit.ts";
 import { kitMise } from "../kit/project-files.ts";
@@ -208,6 +209,8 @@ export function miseToml(project: ExistingProject, model: Model, adoption: Adopt
 		}),
 	);
 	let text = kitMise(language, kitOf(language), model);
+	// A Biome of the project's own, in its node_modules, answers first; mise would download a second.
+	if (project.node?.biome === true) text = withoutBiomePin(text);
 	const node = project.node;
 	// The package manager the project uses: pnpm at its version, or bun besides pnpm (npm and yarn come with Node).
 	// pnpm is pinned whichever the project uses, since the kit's own packages install with it.
@@ -385,6 +388,13 @@ export function ensureEditorFiles(dir: string, language: string): string[] {
 			settings,
 			fs.readFileSync(settings, "utf8").replace('"game.project.json"', `"${generatedProjects(true).game}"`),
 		);
+		// The shim finds the Biome mise pins, which a project with its own doesn't have.
+		if (ownsBiome(dir)) {
+			fs.writeFileSync(
+				settings,
+				fs.readFileSync(settings, "utf8").replace(/\t"biome\.lsp\.bin": \{[\s\S]*?\n\t\},\n/, ""),
+			);
+		}
 		written.push(".vscode/settings.json");
 	}
 	if (!fs.existsSync(path.join(dir, ".luaurc"))) {

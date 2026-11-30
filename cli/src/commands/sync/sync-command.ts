@@ -35,6 +35,7 @@ import { hasOldLayout, migrateLayout } from "../../domain/game/migrate-layout.ts
 import { pinVersion, readOrigin, readRecord, writeRecord } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
+import { withBiomePin } from "../../domain/kit/biome-pin.ts";
 import { makeLink } from "../../domain/kit/compose.ts";
 import { baseLinks, kitOf, modelOf, TASKS_FILE } from "../../domain/kit/kit.ts";
 import { migrateMise } from "../../domain/kit/tasks.ts";
@@ -301,6 +302,12 @@ function applySync(
 		tooling !== undefined && fs.existsSync(miseFile)
 			? withGroupPaths(mise ?? fs.readFileSync(miseFile, "utf8"), groupsOf(tooling.files))
 			: undefined;
+	// Biome comes through mise where the project has a biome.json.
+	const language = readOrigin(dir)?.language;
+	const biome =
+		tooling !== undefined && language !== undefined && isLanguage(language)
+			? withBiomePin(dir, language, pathed ?? mise)
+			: {};
 	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
 	const ours = readAgentFiles(dir);
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
@@ -332,8 +339,21 @@ function applySync(
 				"✗ mise.toml's _.path lacks the binaries of the tooling's packages the project has: run create-baseplate sync, which adds them.",
 			);
 		}
+		if (biome.mise !== undefined || biome.lock !== undefined) {
+			console.log(
+				"✗ The project has a biome.json but mise.toml or mise.lock lacks Biome: run create-baseplate sync, which adds it.",
+			);
+		}
 		for (const clash of clashes) console.log(`✗ ${clash} isn't merged yet: merge it by hand, then delete it.`);
-		return changed || toolingStale || mise !== undefined || pathed !== undefined || clashes.length > 0 ? 1 : 0;
+		return changed ||
+			toolingStale ||
+			mise !== undefined ||
+			pathed !== undefined ||
+			biome.mise !== undefined ||
+			biome.lock !== undefined ||
+			clashes.length > 0
+			? 1
+			: 0;
 	}
 
 	applyPlan(dir, plan, theirs.executable);
@@ -353,6 +373,14 @@ function applySync(
 	if (pathed !== undefined) {
 		fs.writeFileSync(miseFile, pathed);
 		console.log("updated mise.toml: the binaries of the tooling's packages are on its _.path");
+	}
+	if (biome.mise !== undefined) {
+		fs.writeFileSync(miseFile, biome.mise);
+		console.log("updated mise.toml: pinned Biome, which mise installs now");
+	}
+	if (biome.lock !== undefined) {
+		fs.writeFileSync(path.join(dir, "mise.lock"), biome.lock);
+		console.log("updated mise.lock: locked Biome");
 	}
 	if (record) writeBase(dir, { version, files: plan.base });
 	if (pinned !== version) pinVersion(dir, version);

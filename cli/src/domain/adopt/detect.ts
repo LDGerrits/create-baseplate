@@ -46,6 +46,8 @@ export interface NodeSide {
 	/** Why ESLint is a package but can't run as set up, when it can't. */
 	eslintProblem: string | undefined;
 	prettier: boolean;
+	/** Biome is a package of the project's own, which its `node_modules/.bin` puts ahead of mise's. */
+	biome: boolean;
 }
 
 /**
@@ -170,6 +172,7 @@ export function detectProject(dir: string): ExistingProject | undefined {
 					eslintMajor: eslint.major,
 					eslintProblem: eslint.problem,
 					prettier: deps.includes("prettier"),
+					biome: deps.includes("@biomejs/biome"),
 				};
 	// roblox-ts compiles src/ into out/, which the project file maps: the code to lint is the TypeScript.
 	const tsSources = fs.existsSync(path.join(dir, "src")) ? ["src"] : [];

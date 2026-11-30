@@ -476,14 +476,10 @@ test("a Luau game from before the kit's packages moved loses its package.json an
 	assert.match(forge, /^import type \{ ForgeConfig \} from "rbx-forge";/);
 	assert.match(forge, /\} satisfies ForgeConfig;\n$/);
 	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
-	for (const bin of [
-		"node_modules",
-		"packages/biome/node_modules",
-		"packages/rogen/node_modules",
-		"packages/starter/node_modules",
-	]) {
+	for (const bin of ["node_modules", "packages/rogen/node_modules", "packages/starter/node_modules"]) {
 		assert.ok(mise.includes(`\t"{{config_root}}/.baseplate/tooling/${bin}/.bin",\n`), `${bin} is on the path`);
 	}
+	assert.doesNotMatch(mise, /packages\/biome/);
 	assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /^\/\.baseplate\/tooling\/\*\*\/node_modules$/m);
 	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/pnpm-lock.yaml")));
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
@@ -509,6 +505,36 @@ test("a TypeScript game from before the kit's packages moved keeps its own packa
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 
+/** Plays a game made while Biome was an npm package of the tooling: its schema and editor path, no pin, no lock entry. */
+function playNpmBiome(
+	dir: string,
+	bin = "tooling/packages/biome/node_modules/.bin/biome",
+	schema = "./.baseplate/tooling/packages/biome/node_modules/@biomejs/biome",
+) {
+	const edit = (file: string, change: (text: string) => string) => {
+		const at = path.join(dir, file);
+		fs.writeFileSync(at, change(fs.readFileSync(at, "utf8")));
+	};
+	edit("biome.json", (text) => text.replace(/"\$schema": "[^"]*"/, `"$schema": "${schema}/configuration_schema.json"`));
+	edit(".vscode/settings.json", (text) =>
+		text.replace(/"biome\.lsp\.bin": \{[\s\S]*?\n\t\},/, `"biome.lsp.bin": "\${workspaceFolder}/.baseplate/${bin}",`),
+	);
+	edit("mise.toml", (text) =>
+		text
+			.replace(/^(# [^\n]*\n)?"aqua:biomejs\/biome" = "[^"]*"\n/m, "")
+			.replace(
+				/^(\t"[^"]*\/tooling\/node_modules\/\.bin",\n)/m,
+				`$1\t"{{config_root}}/.baseplate/tooling/packages/biome/node_modules/.bin",\n`,
+			),
+	);
+	edit("mise.lock", (text) => text.replace(/\[\[tools\."aqua:biomejs\/biome"\]\][\s\S]*?(?=\n\[\[tools\.)/, ""));
+	edit(".github/renovate.json", (text) =>
+		text.replace(/\t\t\{\n\t\t\t"description": "Biome's tags[\s\S]*?\n\t\t\},\n/, ""),
+	);
+	fs.mkdirSync(path.join(dir, ".baseplate/tooling/packages/biome"), { recursive: true });
+	fs.writeFileSync(path.join(dir, ".baseplate/tooling/packages/biome/package.json"), "{}\n");
+}
+
 /** Plays a game made while the kit's packages were all in .baseplate/tooling's one node_modules. */
 function playOneFolder(dir: string) {
 	const mise = path.join(dir, "mise.toml");
@@ -521,12 +547,11 @@ function playOneFolder(dir: string) {
 	for (const [file, from, to] of [
 		[".gitignore", "/.baseplate/tooling/**/node_modules", "/.baseplate/tooling/node_modules"],
 		[".styluaignore", "/.baseplate/tooling/**/node_modules", "/.baseplate/tooling/node_modules"],
-		["biome.json", "tooling/packages/biome/node_modules/@biomejs", "tooling/node_modules/@biomejs"],
-		[".vscode/settings.json", "tooling/packages/biome/node_modules/.bin", "tooling/node_modules/.bin"],
 	] as const) {
 		const at = path.join(dir, file);
 		fs.writeFileSync(at, fs.readFileSync(at, "utf8").replace(from, to));
 	}
+	playNpmBiome(dir, "tooling/node_modules/.bin/biome", "./.baseplate/tooling/node_modules/@biomejs/biome");
 	fs.rmSync(path.join(dir, ".baseplate/tooling/packages"), { recursive: true });
 	fs.writeFileSync(path.join(dir, ".baseplate/tooling/package.json"), '{ "name": "baseplate-tooling" }\n');
 }
@@ -541,7 +566,7 @@ test("a game whose kit packages were in one folder moves to the groups: the path
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.match(run.stdout, /Its packages changed: run `mise run install`/);
 	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
-	for (const group of ["biome", "rogen", "starter"]) {
+	for (const group of ["rogen", "starter"]) {
 		assert.ok(mise.includes(`\t"{{config_root}}/.baseplate/tooling/packages/${group}/node_modules/.bin",\n`), group);
 		assert.ok(fs.existsSync(path.join(dir, `.baseplate/tooling/packages/${group}/package.json`)), group);
 	}
@@ -552,15 +577,57 @@ test("a game whose kit packages were in one folder moves to the groups: the path
 			ignored,
 		);
 	}
-	assert.match(
-		fs.readFileSync(path.join(dir, "biome.json"), "utf8"),
-		/tooling\/packages\/biome\/node_modules\/@biomejs/,
-	);
-	assert.match(
-		fs.readFileSync(path.join(dir, ".vscode/settings.json"), "utf8"),
-		/tooling\/packages\/biome\/node_modules\/\.bin\/biome/,
-	);
+	assert.doesNotMatch(mise, /packages\/biome/);
+	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/packages/biome")));
+	assert.match(mise, /^"aqua:biomejs\/biome" = /m);
+	assert.match(fs.readFileSync(path.join(dir, "mise.lock"), "utf8"), /^\[\[tools\."aqua:biomejs\/biome"\]\]$/m);
+	assert.match(fs.readFileSync(path.join(dir, "biome.json"), "utf8"), /"\$schema": "https:\/\/biomejs\.dev\/schemas\//);
+	assert.match(fs.readFileSync(path.join(dir, ".vscode/settings.json"), "utf8"), /"biome\.lsp\.bin": \{/);
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});
+
+test("a game whose Biome was an npm package gets it from mise: the pin and its lock, the schema and the editor's path", () => {
+	for (const language of ["luau", "typescript"]) {
+		const dir = createGame("--language", language, "--layout", "rogen");
+		const lock = fs.readFileSync(path.join(dir, "mise.lock"), "utf8");
+		playNpmBiome(dir);
+		const check = sync(dir, "--check");
+		assert.equal(check.status, 1, language);
+		assert.match(check.stdout, /moves them/);
+		const run = sync(dir);
+		assert.equal(run.status, 0, run.stdout + run.stderr);
+		assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/packages/biome")), language);
+		const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
+		assert.doesNotMatch(mise, /packages\/biome/);
+		assert.match(mise, /^"aqua:biomejs\/biome" = "/m);
+		assert.equal(fs.readFileSync(path.join(dir, "mise.lock"), "utf8"), lock, "the lock is as the template locks it");
+		assert.match(
+			fs.readFileSync(path.join(dir, "biome.json"), "utf8"),
+			/"\$schema": "https:\/\/biomejs\.dev\/schemas\/latest\/schema\.json"/,
+		);
+		assert.match(fs.readFileSync(path.join(dir, ".vscode/settings.json"), "utf8"), /shims\/biome/);
+		assert.match(
+			fs.readFileSync(path.join(dir, ".github/renovate.json"), "utf8"),
+			/"matchPackageNames": \["biomejs\/biome"\]/,
+		);
+		assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+	}
+});
+
+test("sync leaves a schema and an editor path of the game's own where Biome moved to mise", () => {
+	const dir = createGame("--language", "luau", "--layout", "rogen");
+	playNpmBiome(dir);
+	const own = '"$schema": "./my-schema.json"';
+	const biome = path.join(dir, "biome.json");
+	fs.writeFileSync(biome, fs.readFileSync(biome, "utf8").replace(/"\$schema": "[^"]*"/, own));
+	const settings = path.join(dir, ".vscode/settings.json");
+	fs.writeFileSync(
+		settings,
+		fs.readFileSync(settings, "utf8").replace(/"biome\.lsp\.bin": "[^"]*"/, '"biome.lsp.bin": "/opt/biome"'),
+	);
+	assert.equal(sync(dir).status, 0);
+	assert.ok(fs.readFileSync(biome, "utf8").includes(own));
+	assert.ok(fs.readFileSync(settings, "utf8").includes('"/opt/biome"'));
 });
 
 test("sync adds a group's binaries to the path when the project comes to have the group", () => {
@@ -570,17 +637,32 @@ test("sync adds a group's binaries to the path when the project comes to have th
 		/packages\//,
 		"an empty project has no groups",
 	);
-	fs.writeFileSync(path.join(dir, "biome.json"), "{}\n");
+	fs.writeFileSync(path.join(dir, "default.rogen.json"), "{}\n");
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 1);
 	assert.match(check.stdout, /_\.path lacks the binaries/);
 	const run = sync(dir);
 	assert.equal(run.status, 0, run.stdout + run.stderr);
-	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/packages/biome/package.json")));
-	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/packages/rogen")));
+	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/packages/rogen/package.json")));
+	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/packages/starter")));
 	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
-	assert.ok(mise.includes('\t"{{config_root}}/.baseplate/tooling/packages/biome/node_modules/.bin",\n'));
-	assert.doesNotMatch(mise, /packages\/(rogen|starter)/);
+	assert.ok(mise.includes('\t"{{config_root}}/.baseplate/tooling/packages/rogen/node_modules/.bin",\n'));
+	assert.doesNotMatch(mise, /packages\/starter/);
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});
+
+test("sync pins and locks Biome when the project comes to have a biome.json", () => {
+	const dir = createGame("--language", "luau", "--start", "empty");
+	assert.doesNotMatch(fs.readFileSync(path.join(dir, "mise.toml"), "utf8"), /biome/);
+	fs.writeFileSync(path.join(dir, "biome.json"), "{}\n");
+	const check = sync(dir, "--check");
+	assert.equal(check.status, 1);
+	assert.match(check.stdout, /lacks Biome/);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.match(fs.readFileSync(path.join(dir, "mise.toml"), "utf8"), /^"aqua:biomejs\/biome" = "\d/m);
+	const lock = fs.readFileSync(path.join(dir, "mise.lock"), "utf8");
+	assert.match(lock, /^\[tools\."aqua:biomejs\/biome"\."platforms\.windows-x64"\]$/m);
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 

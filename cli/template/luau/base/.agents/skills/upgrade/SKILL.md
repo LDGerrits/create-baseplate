@@ -20,7 +20,7 @@ description: Update the game's tools and packages, or bring its agent files up t
 A tool's pin in `mise.toml` is locked: `mise install` refuses a tool the lock doesn't list. The edit hook runs `mise lock` after each change to `mise.toml` (in a tool without hooks, run it yourself), and Renovate's branches do it in CI.
 
 - **Rojo** is pinned to a version rbx-forge supports, because forge patches Rojo's Studio plugin. Before a Rojo update, check forge's release notes for support of the new version, and test `mise run dev`.
-- **Rogen, rbx-forge, Biome, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand, and Renovate leaves them alone. After a sync, run `mise run install` and `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.
+- **Rogen, rbx-forge, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand, and Renovate leaves them alone. After a sync, run `mise run install` and `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.
 
 ## Packages
 

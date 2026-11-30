@@ -66,10 +66,10 @@ const LUAU: TextEdit[] = [
 	edit("AGENTS.md", "run them as `mise x -- rogen where <path>`, and", "run them as `mise x -- rojo --help`, and"),
 	edit(
 		"AGENTS.md",
-		"(Rogen, rbx-forge, jest-roblox, Biome) are Baseplate's own",
-		"(rbx-forge, jest-roblox, Biome) are Baseplate's own",
+		"(Rogen, rbx-forge, jest-roblox) are Baseplate's own",
+		"(rbx-forge, jest-roblox) are Baseplate's own",
 	),
-	edit(UPGRADE, "**Rogen, rbx-forge, Biome, jest-roblox**", "**rbx-forge, Biome, jest-roblox**"),
+	edit(UPGRADE, "**Rogen, rbx-forge, jest-roblox**", "**rbx-forge, jest-roblox**"),
 	edit(
 		UPGRADE,
 		" Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.",
@@ -127,7 +127,7 @@ const TYPESCRIPT: TextEdit[] = [
 	edit("AGENTS.md", "placed in the game by Rogen, with Flamework", "placed in the game by Rojo, with Flamework"),
 	edit("AGENTS.md", "`rogen`, `forge`, `ror`,", "`forge`, `ror`,"),
 	edit("AGENTS.md", "run them as `mise x -- rogen where <path>`, and", "run them as `mise x -- rojo --help`, and"),
-	edit(UPGRADE, "**Rogen, rbx-forge, Biome, jest-roblox**", "**rbx-forge, Biome, jest-roblox**"),
+	edit(UPGRADE, "**Rogen, rbx-forge, jest-roblox**", "**rbx-forge, jest-roblox**"),
 	edit(
 		UPGRADE,
 		" Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.",

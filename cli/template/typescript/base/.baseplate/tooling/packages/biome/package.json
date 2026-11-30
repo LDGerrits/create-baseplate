@@ -1,9 +1,0 @@
-{
-	"name": "baseplate-tooling-biome",
-	"private": true,
-	"type": "module",
-	"description": "Biome, which formats the game's JSON and TypeScript: installed where the game has a biome.json.",
-	"devDependencies": {
-		"@biomejs/biome": "2.6.6"
-	}
-}

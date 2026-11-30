@@ -36,8 +36,8 @@ test("creates a named project an agent can read", () => {
 	assert.equal(JSON.parse(read("package.json")).name, "coin-rush");
 	assert.deepEqual(
 		fs.readdirSync(path.join(dir, ".baseplate/tooling/packages")).sort(),
-		["biome", "rogen", "starter"],
-		"a starter has every group of the kit's packages",
+		["rogen", "starter"],
+		"a starter has every group of the kit's packages, and gets Biome from mise",
 	);
 	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
 	assert.match(read("AGENTS.md"), /^# coin-rush\n/);

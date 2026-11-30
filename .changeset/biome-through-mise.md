@@ -1,0 +1,5 @@
+---
+"create-baseplate": patch
+---
+
+Biome comes from mise instead of npm: its binary is installed once per machine, not into each project's `.baseplate/tooling/node_modules` (a roblox-ts starter's drops from 170 MB to 76 MB). It is pinned as `aqua:biomejs/biome` in `mise.toml` and locked in `mise.lock` (with checksums and attestations for Linux, macOS and Windows) only where the project has a `biome.json`, and Renovate updates it like the other tools; a project whose `package.json` lists its own Biome keeps it and gets no pin. `biome.json`'s `$schema` points at biomejs.dev, which needs nothing installed, and `.vscode/settings.json`'s `biome.lsp.bin` names mise's shim, which the Biome extension resolves to the pinned binary. `create-baseplate sync` moves a game made before this: it removes `.baseplate/tooling/packages/biome` and its `mise.toml` path, adds the pin and its lock entry wherever there is a `biome.json`, adds the Renovate rule that reads Biome's tags, and updates the schema and the editor path where they are still the kit's; run `mise install` and `mise run install` after it, and `pnpm --dir .baseplate/tooling prune` to free Biome's old packages.

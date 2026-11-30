@@ -77,12 +77,11 @@ for (const { value: language } of languages) {
 		const tooling = JSON.parse(read(dir, ".baseplate/tooling/package.json")).devDependencies;
 		assert.ok(tooling["cross-spawn"] && tooling["lint-staged"] && tooling["rbx-forge"], "the kit's packages");
 		assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/pnpm-lock.yaml")));
-		// It installs only what it uses: Biome where it has a biome.json, never Rogen or the starter's checks.
-		const groups = fs.existsSync(path.join(dir, ".baseplate/tooling/packages"))
-			? fs.readdirSync(path.join(dir, ".baseplate/tooling/packages"))
-			: [];
-		assert.deepEqual(groups, language === "typescript" ? ["biome"] : [], `${language}: the groups it installs`);
-		assert.equal(fs.existsSync(path.join(dir, "biome.json")), groups.includes("biome"));
+		// It installs only what it uses, never Rogen or the starter's checks; Biome comes from mise, where it has a biome.json.
+		assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/packages")), `${language}: the groups it installs`);
+		assert.equal(fs.existsSync(path.join(dir, "biome.json")), language === "typescript");
+		assert.equal(/^"aqua:biomejs\/biome" = /m.test(read(dir, "mise.toml")), language === "typescript");
+		assert.equal(read(dir, "mise.lock").includes('[[tools."aqua:biomejs/biome"]]'), language === "typescript");
 		assert.match(read(dir, ".baseplate/tooling/pnpm-workspace.yaml"), /^minimumReleaseAge: 20160$/m);
 		if (language === "luau") {
 			for (const file of [

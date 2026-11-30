@@ -6,6 +6,8 @@ pnpm = "12.18.0"
 "github:rojo-rbx/rojo" = "7.7.1"
 "github:howmanyslop/sloptor" = "2.8.3"
 "github:lune-org/lune" = "0.11.1"
+# Formats the game's JSON and TypeScript; one binary for the platform, instead of npm's.
+"aqua:biomejs/biome" = "2.6.6"
 "aqua:rhysd/actionlint" = "1.7.12"
 "github:JohnnyMorganz/luau-lsp" = "1.70.1"
 "github:JohnnyMorganz/StyLua" = "2.6.0"
@@ -30,7 +32,6 @@ lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]
 _.path = [
 	"{{config_root}}/node_modules/.bin",
 	"{{config_root}}/.baseplate/tooling/node_modules/.bin",
-	"{{config_root}}/.baseplate/tooling/packages/biome/node_modules/.bin",
 	"{{config_root}}/.baseplate/tooling/packages/rogen/node_modules/.bin",
 	"{{config_root}}/.baseplate/tooling/packages/starter/node_modules/.bin",
 ]
