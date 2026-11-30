@@ -322,3 +322,51 @@ test("refuses a game whose tooling is still in scripts/, rather than break its c
 	assert.match(run.stdout, /keeps its tooling in scripts\/ .* sync can't update it/);
 	assert.ok(fs.existsSync(path.join(dir, "scripts/check.ts")), "nothing touched");
 });
+
+/** A game's mise.toml as it was when the kit's tasks lived in it: the tasks of tasks.toml, headed `[tasks.<name>]`. */
+function withTasksInMise(dir: string, change: (tasks: string) => string = (tasks) => tasks) {
+	const mise = path.join(dir, "mise.toml");
+	const tasks = fs.readFileSync(path.join(dir, ".baseplate/tooling/tasks.toml"), "utf8");
+	const own = change(tasks.slice(tasks.indexOf("\n[") + 1)).replace(/^\[(.*)\]$/gm, "[tasks.$1]");
+	const head = fs.readFileSync(mise, "utf8");
+	fs.writeFileSync(mise, `${head.slice(0, head.indexOf("[task_config]"))}${own}`);
+}
+
+test("moves the kit's tasks out of an older game's mise.toml, and --check names it", () => {
+	const dir = createGame("--assets", "asphalt");
+	const current = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
+	withTasksInMise(dir);
+	const stale = sync(dir, "--check");
+	assert.equal(stale.status, 1);
+	assert.match(stale.stdout, /mise\.toml still holds Baseplate's tasks/);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout);
+	assert.equal(fs.readFileSync(path.join(dir, "mise.toml"), "utf8"), current);
+	assert.equal(sync(dir, "--check").status, 0);
+});
+
+test("keeps a task the game changed in mise.toml, which takes precedence over the kit's", () => {
+	const dir = createGame();
+	withTasksInMise(dir, (tasks) =>
+		tasks.replace('run = "node .baseplate/tooling/scripts/check.ts"', 'run = "echo mine"'),
+	);
+	assert.equal(sync(dir).status, 0);
+	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
+	assert.match(mise, /^\[task_config\]$/m);
+	assert.match(mise, /^\[tasks\.check\]$/m, "its own check stays");
+	assert.match(mise, /run = "echo mine"/);
+	assert.doesNotMatch(mise, /^\[tasks\.deps\]$/m, "the tasks it left alone are the kit's now");
+	assert.ok(mise.indexOf("[task_config]") < mise.indexOf("[tasks.check]"));
+});
+
+test("takes a kit file back out when the game no longer qualifies for it", () => {
+	const dir = createGame("--managed", "full");
+	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/scripts/world-session.ts")));
+	const file = path.join(dir, "package.json");
+	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+	pkg.baseplate.addOns.managed = "partial";
+	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	assert.equal(sync(dir).status, 0);
+	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/scripts/world-session.ts")));
+	assert.doesNotMatch(fs.readFileSync(path.join(dir, ".baseplate/tooling/tasks.toml"), "utf8"), /^\[sync\]$/m);
+});

@@ -17,7 +17,7 @@ Add-ons belong to a language: a TypeScript choice and a Luau one are separate fo
 - `addon.json`: the manifest, below.
 - `AGENTS.md`: its section for the game's `AGENTS.md`, starting with a `## ` heading; it goes before the Rogen section.
 - `files/`: copied over the game, in place. An add-on that is only packages and an `AGENTS.md` section has none.
-- `mise.toml` (a tool only): its pinned tools, added to the game's `[tools]`, and its tasks, added at the end.
+- `mise.toml` (a tool only): its pinned tools, added to the game's `[tools]`. A task, and the script it runs, belong to the kit (below), not to an add-on.
 
 A new question, or a choice of an existing one, also goes in its language's list in `addOnsByLanguage` in `cli/src/domain/add-ons/questions.ts` (its flag, question, choices with label and hint, default and whether it allows `none`), in `www/src/content/docs/cli.md`, `add-ons.md` and `layout.md`, and in both READMEs; a test fails until the docs name it. CI creates games with every choice, alone and with the others, from that list.
 
@@ -29,7 +29,6 @@ A new question, or a choice of an existing one, also goes in its language's list
 | `serverDependencies` | no | Luau: Wally packages only the server loads, for `wally.toml`'s `[server-dependencies]`, such as ProfileStore. |
 | `removeDependencies` | no | Packages the choice replaces, removed from `dependencies` or `devDependencies` (in Luau, by alias from any table of `wally.toml`). |
 | `removeFiles` | no | Base files or folders the choice replaces or drops, deleted before `files/` is copied. |
-| `removeMiseTasks` | no | Tasks of the game's `mise.toml` the choice removes, by name (`["sync", "publish"]`), whatever other add-ons have done to them. |
 | `replaceAgentsSection` | no | The heading of the game's `AGENTS.md` section that this choice's `AGENTS.md` replaces (`"UI"`), instead of adding a section. |
 | `replaceText` | no | Exact edits to the game's files: `[{ "file": "mise.toml", "from": "…", "to": "…" }]`. The CLI fails if `from` isn't there, so a template change can't silently skip an edit. |
 | `byUi` | no | What changes with the UI choice: `{ "vide": { "dependencies": {…}, "agents": "AGENTS.vide.md" } }` uses those dependencies in place of `dependencies`, and that file in place of `AGENTS.md`, when the game uses Vide. |
@@ -39,5 +38,17 @@ A new question, or a choice of an existing one, also goes in its language's list
 The managed question's `partial` choice is the one add-on that changes the others: it is applied last, so its `replaceText` sees the game as the other add-ons left it, and an add-on whose files or notes name the world gives `byManaged` a variant. `--places multi` takes a variant of its notes (`AGENTS.partial.md`, `README-layout.partial.md`) and skips the world in `makeMultiPlace.ts` and `makeMultiPlaceLuau.ts` too.
 
 Pin packages in `addon.json` and tools in the add-on's `mise.toml`, where Renovate finds them; Renovate reads Wally pins (`@=`) from Wally's registry. An npm package in a template waits two weeks, as a created game's pnpm requires; one that must skip the wait goes in both `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` and Renovate's rule.
+
+An add-on doesn't change `.baseplate/tooling/`: the tooling is one artifact per language that `create-baseplate sync` replaces whole, so it reads what the game has (package.json's `baseplate` block and its files, through `hooks/game.ts`) and switches itself. A task or script for a choice goes in the template's tooling with a condition in `kit.json`.
+
+### The kit
+
+`cli/template/<language>/kit.json` says which files of `base/` are the agent kit (the tooling and its tasks, the hooks' shim, each agent tool's settings, the skills and their rule files, CI); every other file of `base/` is the starter. The CLI writes the starter, then the kit the game qualifies for, then the add-ons, so sync can bring a game's kit up to date, and take out what it no longer qualifies for, without the add-ons.
+
+- `entries`: `{ "name", "paths", "tasks", "when" }`. `paths` are files or folders of `base/`; the entry with the longest path covering a file decides, so an entry can switch off part of a folder another one brings. `tasks` are tasks of `.baseplate/tooling/tasks.toml` that exist only where `when` holds. Without `when` an entry always applies.
+- `edits`: `{ "when", "file", "from", "to" }`, exact text to replace in a kit file once written, failing if `from` is gone.
+- `when`: `{ "managed": "full", "tools.stylua": true }`. Each key is a field of the game's model (`gameModel` in `hooks/game.ts`) and every one must hold; a list of values accepts any. The model is made from the game's files as the kit is written, so it holds the starter and package.json's `baseplate` block but no generated files: a field read from the project file (`mounts`, `hasStories`) is empty then.
+
+`cli/test/kit.test.ts` fails when a path is missing from `base/`, is the starter's, or a condition names no model field. The tasks are `tasks.toml`'s tables (`[check]`, `["test:engine"]`), which `mise.toml` includes; a game's own task of the same name in `mise.toml` takes precedence.
 
 Develop the add-on in a game created by the CLI (`pnpm --filter create-baseplate build`, then `BASEPLATE_TOOLING_TESTS=1 node cli/dist/index.js <folder> --language <language> --<question> <choice>`, which keeps the hooks' and scripts' own tests in the game), where its check runs, and copy the files back. Add a test to `cli/test/create.test.ts` that creates a game with it.

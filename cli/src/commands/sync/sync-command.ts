@@ -24,13 +24,15 @@ import {
 import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
+import { TASKS_FILE } from "../../domain/kit/kit.ts";
+import { migrateMise } from "../../domain/kit/tasks.ts";
 
 export const SYNC_HELP = `Usage: create-baseplate sync [--check]
 
 Run in a game create-baseplate made or adopted: brings its agent files (AGENTS.md, skills, the
 agent tools' settings) up to this version's, keeping the game's own edits, and replaces its tooling
-(.baseplate/tooling) with this version's. A clash is left
-beside the file as <file>.baseplate-new to merge by hand.
+(.baseplate/tooling, which holds Baseplate's tasks) with this version's. A clash is left beside the
+file as <file>.baseplate-new to merge by hand.
 
 Options:
   --check  change nothing; exit 1 when the agent files aren't this version's`;
@@ -122,6 +124,11 @@ function applySync(
 ): number {
 	const tooling = theirs.tooling;
 	const toolingStale = tooling !== undefined && !sameTooling(readTooling(dir).files, tooling.files);
+	// A game made before the kit's tasks moved into the tooling still holds them in its mise.toml.
+	const miseFile = path.join(dir, "mise.toml");
+	const tasks = tooling?.files[TASKS_FILE];
+	const mise =
+		tasks !== undefined && fs.existsSync(miseFile) ? migrateMise(fs.readFileSync(miseFile, "utf8"), tasks) : undefined;
 	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
 	const ours = readAgentFiles(dir);
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
@@ -135,14 +142,23 @@ function applySync(
 				`✗ ${TOOLING_DIR} isn't create-baseplate ${version}'s: run create-baseplate sync, which replaces it.`,
 			);
 		}
+		if (mise !== undefined) {
+			console.log(
+				`✗ mise.toml still holds Baseplate's tasks, which ${TASKS_FILE} has now: run create-baseplate sync, which moves them.`,
+			);
+		}
 		for (const clash of clashes) console.log(`✗ ${clash} isn't merged yet: merge it by hand, then delete it.`);
-		return changed || toolingStale || clashes.length > 0 ? 1 : 0;
+		return changed || toolingStale || mise !== undefined || clashes.length > 0 ? 1 : 0;
 	}
 
 	applyPlan(dir, plan, theirs.executable);
 	if (tooling !== undefined && toolingStale) {
 		writeTooling(dir, tooling);
 		console.log(`replaced ${TOOLING_DIR}`);
+	}
+	if (mise !== undefined) {
+		fs.writeFileSync(miseFile, mise);
+		console.log("updated mise.toml: Baseplate's tasks are in .baseplate/tooling/tasks.toml now");
 	}
 	writeBase(dir, { version, files: plan.base });
 	if (pinned !== version) pinVersion(dir, version);

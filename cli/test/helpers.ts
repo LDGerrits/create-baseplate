@@ -21,6 +21,11 @@ export const GIT_IDENTITY = {
 	GIT_COMMITTER_NAME: "Test",
 	GIT_COMMITTER_EMAIL: "test@example.com",
 };
+/** A game's tasks: the kit's, in .baseplate/tooling/tasks.toml, and any of its own in mise.toml. */
+export const tasksOf = (dir: string) =>
+	["mise.toml", ".baseplate/tooling/tasks.toml"]
+		.map((file) => fs.readFileSync(path.join(dir, file), "utf8"))
+		.join("\n");
 export const create = (cwd: string, ...args: string[]) =>
 	// Every agent tool, whichever this machine has installed, so the games are the same everywhere.
 	spawnSync(

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { parseNameAndPath, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
-import { create, tempDir } from "./helpers.ts";
+import { create, tasksOf, tempDir } from "./helpers.ts";
 
 async function guardsEdit(dir: string, file: string): Promise<string | undefined> {
 	const guard = (await import(pathToFileURL(path.join(dir, ".baseplate/tooling/hooks/guard.ts")).href)) as {
@@ -246,7 +246,7 @@ test("adds Asphalt's Luau module", async () => {
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 	const mise = read("mise.toml");
 	assert.match(mise, /asphalt/);
-	assert.match(mise, /\[tasks\.assets\]/);
+	assert.match(tasksOf(dir), /^\[assets\]$/m);
 	assert.match(read("asphalt.toml"), /src\/game\/assets\/shared/);
 	assert.match((await guardsEdit(dir, "src/game/assets/shared/Assets.luau")) ?? "", /mise run assets/);
 });
@@ -459,7 +459,7 @@ test("uploads assets with Asphalt", async () => {
 	assert.ok(fs.existsSync(path.join(dir, "assets")));
 	const mise = read("mise.toml");
 	assert.match(mise, /\[tools\][^[]*"github:jackTabsCode\/asphalt" = "\d[^"]*"\n/, "the tool joins [tools]");
-	assert.match(mise, /\n\[tasks\.assets\]\n/);
+	assert.match(tasksOf(dir), /\n\[assets\]\n/);
 	assert.equal(
 		read(".baseplate/tooling/scripts/check.ts").match(/node \.baseplate\/tooling\/scripts\/assets\.ts --check/g)
 			?.length,

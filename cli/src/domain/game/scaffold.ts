@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { SYMLINKS_FILE, templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import { adoptionProblem } from "../adopt/adopt.ts";
 import { detectProject } from "../adopt/detect.ts";
+import { copyBaseFile, makeLink } from "../kit/compose.ts";
+import { baseFiles, baseLinks, isKitFile, type Kit, kitOf } from "../kit/kit.ts";
 
 const KEPT = new Set([".git", "LICENSE", "LICENSE.md", "LICENSE.txt", ".DS_Store", "Thumbs.db"]);
 const REPLACED = new Set(["README.md", ".gitignore", ".gitattributes"]);
@@ -25,34 +26,20 @@ export function folderProblem(dir: string): string | undefined {
 }
 
 /**
- * Copies the language's base template into `dir`, which must be missing, empty or a new repo (see
- * KEPT and REPLACED). Returns the files the template replaced.
+ * Copies the language's starter into `dir`, which must be missing, empty or a new repo (see KEPT
+ * and REPLACED): the files of its base template that the kit doesn't list, which `composeKit` adds
+ * next. Returns the files the template replaced.
  */
-export function scaffoldProject(dir: string, language: Language): string[] {
+export function scaffoldProject(dir: string, language: Language, kit: Kit = kitOf(language)): string[] {
 	const problem = folderProblem(dir);
 	if (problem !== undefined) throw new Error(problem);
 	const present = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-	fs.cpSync(templateBase(language), dir, { recursive: true });
-
-	// npm drops .gitignore files from packages, so the template ships them as _gitignore.
-	for (const file of fs.readdirSync(dir, { recursive: true, encoding: "utf8" })) {
-		if (path.basename(file) === "_gitignore") {
-			fs.renameSync(path.join(dir, file), path.join(dir, path.dirname(file), ".gitignore"));
-		}
-	}
-
-	// npm doesn't pack symbolic links either, so they're listed in a file and made here.
-	const listFile = path.join(dir, SYMLINKS_FILE);
-	const links = JSON.parse(fs.readFileSync(listFile, "utf8")) as Record<string, string>;
-	fs.rmSync(listFile);
-	for (const [link, target] of Object.entries(links)) {
-		const at = path.join(dir, link);
-		try {
-			fs.symlinkSync(target, at);
-		} catch {
-			// Windows without the right to make symbolic links: copy what it points at.
-			fs.cpSync(path.resolve(path.dirname(at), target), at, { recursive: true });
-		}
+	const links = baseLinks(language);
+	for (const file of baseFiles(language)) {
+		if (isKitFile(kit, file)) continue;
+		const link = links[file];
+		if (link === undefined) copyBaseFile(language, dir, file);
+		else makeLink(path.join(dir, file), link);
 	}
 	return present.filter((file) => REPLACED.has(file));
 }

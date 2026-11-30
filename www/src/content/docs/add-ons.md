@@ -72,9 +72,9 @@ To remove it, delete `src/features/spinner/`, the model, and the end-to-end test
 
 ## Assets: Asphalt
 
-`--assets asphalt` adds [Asphalt](https://github.com/jackTabsCode/asphalt): files in `assets/` upload to Roblox with `mise run assets`, which writes their IDs to `src/game/assets/shared/assets.luau`, typed by `assets.d.ts`: `assets.icons.coin` for `assets/icons/coin.png`. You set who owns the uploads, your account or a group, in `asphalt.toml`, and the key `ASPHALT_API_KEY` in `.env`. `mise run check` fails while a file isn't uploaded, so a commit can't ship an asset the game can't load. Files: `asphalt.toml`, `assets/`, `.baseplate/tooling/scripts/assets.ts`; the tool and the `assets` task in `mise.toml`, and a step in `check` and `ci`.
+`--assets asphalt` adds [Asphalt](https://github.com/jackTabsCode/asphalt): files in `assets/` upload to Roblox with `mise run assets`, which writes their IDs to `src/game/assets/shared/assets.luau`, typed by `assets.d.ts`: `assets.icons.coin` for `assets/icons/coin.png`. You set who owns the uploads, your account or a group, in `asphalt.toml`, and the key `ASPHALT_API_KEY` in `.env`. `mise run check` fails while a file isn't uploaded, so a commit can't ship an asset the game can't load. Files: `asphalt.toml`, `assets/`; the tool in `mise.toml`; and, in the tooling, the `assets` task, its script `scripts/assets.ts` and a step in `check` and `ci`.
 
-To remove it, delete those files and the generated ones, the Asphalt lines in `mise.toml` (then `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
+To remove it, delete `asphalt.toml`, `assets/` and the generated files, set `assets` to `none` in `package.json`'s `baseplate.addOns` and run `create-baseplate sync`, which takes the task, its script and its check step out of the tooling; then delete the Asphalt line in `mise.toml` (and run `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
 
 
 ## In a Luau game

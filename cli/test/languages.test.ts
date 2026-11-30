@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { create, tempDir } from "./helpers.ts";
+import { create, tasksOf, tempDir } from "./helpers.ts";
 
 for (const language of ["typescript", "luau"]) {
 	test(`${language}: a partially managed game has no world or publishing, and its edit-world skill builds in the user's Studio`, () => {
@@ -37,8 +37,8 @@ for (const language of ["typescript", "luau"]) {
 		]) {
 			assert.ok(!exists(gone), `${gone} is gone`);
 		}
-		const mise = read("mise.toml");
-		assert.doesNotMatch(mise, /\[tasks\.(sync|publish|"publish:build")\]|ROJO_SYNCBACK_DEBUG|syncback/);
+		const mise = tasksOf(dir);
+		assert.doesNotMatch(mise, /\[(tasks\.)?(sync|publish|"publish:build")\]|ROJO_SYNCBACK_DEBUG|syncback/);
 		assert.match(mise, /scripts\/dev\.ts/);
 		assert.doesNotMatch(read(".env.example"), /ROBLOX_PUBLISH/);
 		assert.match(read(".env.example"), /ROBLOX_OPEN_CLOUD_API_KEY/, "the engine tests keep their key");
@@ -80,8 +80,8 @@ for (const language of ["typescript", "luau"]) {
 		]) {
 			assert.ok(fs.existsSync(path.join(dir, kept)), `${kept} is kept`);
 		}
-		const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
-		assert.match(mise, /\[tasks\.sync\]/);
+		const mise = tasksOf(dir);
+		assert.match(mise, /^\[sync\]$/m);
 		assert.match(mise, /"github:kennethloeffler\/rbx-merge" = "/);
 		assert.doesNotMatch(mise, /ROJO_SYNCBACK_DEBUG/, "syncback writes Rojo's own file types");
 		assert.ok(!fs.readdirSync(path.join(dir, "world/Workspace")).some((file) => file.endsWith(".model.json")));

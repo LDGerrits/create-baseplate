@@ -1,0 +1,232 @@
+{
+	"entries": [
+		{
+			"name": "tooling",
+			"paths": [
+				".baseplate/tooling"
+			]
+		},
+		{
+			"name": "hooks",
+			"paths": [
+				".agents/hooks",
+				".githooks"
+			]
+		},
+		{
+			"name": "claude",
+			"paths": [
+				".claude/CLAUDE.md",
+				".claude/settings.json",
+				".claude/plugins",
+				".claude/skills"
+			]
+		},
+		{
+			"name": "codex",
+			"paths": [
+				".codex"
+			]
+		},
+		{
+			"name": "cursor",
+			"paths": [
+				".cursor/environment.json",
+				".cursor/hooks.json"
+			]
+		},
+		{
+			"name": "gemini",
+			"paths": [
+				".gemini"
+			]
+		},
+		{
+			"name": "copilot",
+			"paths": [
+				".github/hooks",
+				".github/workflows/copilot-setup-steps.yml"
+			]
+		},
+		{
+			"name": "devcontainer",
+			"paths": [
+				".devcontainer"
+			]
+		},
+		{
+			"name": "ci",
+			"paths": [
+				".github/workflows/ci.yml",
+				".github/workflows/renovate-fixups.yml"
+			]
+		},
+		{
+			"name": "drive-studio",
+			"paths": [
+				".agents/skills/drive-studio"
+			]
+		},
+		{
+			"name": "release",
+			"paths": [
+				".agents/skills/release"
+			]
+		},
+		{
+			"name": "upgrade",
+			"paths": [
+				".agents/skills/upgrade",
+				".claude/rules/upgrade.md",
+				".cursor/rules/upgrade.mdc",
+				".github/instructions/upgrade.instructions.md"
+			]
+		},
+		{
+			"name": "edit-world",
+			"paths": [
+				".agents/skills/edit-world"
+			]
+		},
+		{
+			"name": "write-tests",
+			"when": {
+				"starter": true
+			},
+			"paths": [
+				".agents/skills/write-tests",
+				".claude/rules/write-tests.md",
+				".cursor/rules/write-tests.mdc",
+				".github/instructions/write-tests.instructions.md"
+			]
+		},
+		{
+			"name": "build-ui",
+			"when": {
+				"starter": true
+			},
+			"paths": [
+				".agents/skills/build-ui",
+				".claude/rules/build-ui.md",
+				".cursor/rules/build-ui.mdc",
+				".github/instructions/build-ui.instructions.md"
+			]
+		},
+		{
+			"name": "add-feature",
+			"when": {
+				"starter": true
+			},
+			"paths": [
+				".agents/skills/add-feature"
+			]
+		},
+		{
+			"name": "world",
+			"when": {
+				"managed": "full"
+			},
+			"paths": [
+				".baseplate/tooling/scripts/world-session.ts",
+				".baseplate/tooling/scripts/world-place.ts",
+				".baseplate/tooling/scripts/world-session.test.ts",
+				".baseplate/tooling/scripts/world-merge.ts",
+				".baseplate/tooling/scripts/world-tidy.ts",
+				".baseplate/tooling/scripts/world-tidy.test.ts",
+				".baseplate/tooling/scripts/world-changes.ts",
+				".baseplate/tooling/scripts/world-changes.test.ts",
+				".baseplate/tooling/scripts/render.ts",
+				".baseplate/tooling/scripts/render.test.ts",
+				".baseplate/tooling/scripts/world-merge.test.ts",
+				".baseplate/tooling/scripts/shared-world.test.ts",
+				".baseplate/tooling/scripts/world-scan.luau",
+				".baseplate/tooling/scripts/publish.ts",
+				".baseplate/tooling/scripts/publish.test.ts",
+				".baseplate/tooling/scripts/snapshot.ts",
+				".github/workflows/publish.yml",
+				".claude/rules/edit-world.md",
+				".cursor/rules/edit-world.mdc",
+				".github/instructions/edit-world.instructions.md"
+			],
+			"tasks": [
+				"sync",
+				"render",
+				"studio:restart",
+				"publish:build",
+				"publish"
+			]
+		},
+		{
+			"name": "dev",
+			"when": {
+				"managed": "partial"
+			},
+			"paths": [
+				".baseplate/tooling/scripts/dev.ts"
+			]
+		},
+		{
+			"name": "assets",
+			"when": {
+				"assets": true
+			},
+			"paths": [
+				".baseplate/tooling/scripts/assets.ts"
+			],
+			"tasks": [
+				"assets"
+			]
+		}
+	],
+	"edits": [
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".baseplate/tooling/tasks.toml",
+			"from": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types\"",
+			"to": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (the code as a game, for builds and tests), sourcemap.json (every instance of it, for luau-lsp); then the packages' and Roblox's types\""
+		},
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".baseplate/tooling/tasks.toml",
+			"from": "description = \"Start the dev session: serve code to Studio, open Studio on the world, and sync each Studio save back to world/. A multi-place game names the place: mise run dev lobby\"",
+			"to": "description = \"Start the dev session: serve the code, for the Rojo plugin in Studio to connect to (install the plugin once: mise x -- rojo plugin install). A multi-place game names the place: mise run dev lobby\""
+		},
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".baseplate/tooling/tasks.toml",
+			"from": "\"node {root}/.baseplate/tooling/scripts/studio-session.ts dev\"",
+			"to": "\"node {root}/.baseplate/tooling/scripts/dev.ts\""
+		},
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".baseplate/tooling/tasks.toml",
+			"from": "Build the whole game, code and world, to build/game.rbxl",
+			"to": "Build the game's code to build/game.rbxl, the place the check and the tests run on"
+		},
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".baseplate/tooling/tasks.toml",
+			"from": "For agents: open Studio hidden on the world with the code synced in,",
+			"to": "For agents: open Studio hidden on a place of the code alone (no map),"
+		},
+		{
+			"when": {
+				"multiPlace": true,
+				"assets": true
+			},
+			"file": ".baseplate/tooling/tasks.toml",
+			"from": "src/game/assets/shared/Assets.luau",
+			"to": "projects/common/src/game/assets/shared/Assets.luau"
+		}
+	]
+}

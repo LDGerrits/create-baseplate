@@ -17,6 +17,9 @@ const SHARED = [
 	".devcontainer",
 ];
 const BY_LANGUAGE = new Set([
+	".baseplate/tooling/scripts/assets.ts",
+	".baseplate/tooling/scripts/dev.ts",
+	".baseplate/tooling/tasks.toml",
 	".baseplate/tooling/hooks/edited.ts",
 	".baseplate/tooling/hooks/guard.ts",
 	".baseplate/tooling/hooks/hooks.test.ts",

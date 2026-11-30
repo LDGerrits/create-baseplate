@@ -44,7 +44,7 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 		[
 			// The template itself is where the tooling is written: only a game leaves it to Baseplate.
 			settings.template ? /^\.baseplate\/(?!tooling\/)/ : /^\.baseplate\//,
-			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are package.json's `baseplate` block and the tasks in mise.toml",
+			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are package.json's `baseplate` block and the game's own tasks in mise.toml, which take precedence over Baseplate's",
 		],
 		// Without Rogen the code's project file is written by hand.
 		...(rogen
