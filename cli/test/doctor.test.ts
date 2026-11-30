@@ -212,7 +212,7 @@ test("in a game, doctor adds the game's own checks and drops the ones the machin
 	fs.rmSync(path.join(game, ".baseplate/tooling/scripts/doctor.ts"));
 	const old = diagnose(host, game, RANGE).find((check) => check.id === "game");
 	assert.match(old?.message ?? "", /without doctor/);
-	assert.equal(old?.fix, "pnpm dlx create-baseplate@latest sync");
+	assert.equal(old?.fix, "create-baseplate sync");
 
 	const plain = diagnose(host, tempDir(), RANGE);
 	assert.ok(

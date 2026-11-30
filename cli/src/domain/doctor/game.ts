@@ -19,7 +19,7 @@ export function gameChecks(host: Host, dir: string, seen: readonly Check[]): Che
 			warn(
 				"game",
 				"This game's tooling is from a version without doctor, so its own checks can't run.",
-				"pnpm dlx create-baseplate@latest sync",
+				"create-baseplate sync",
 			),
 		];
 	}
