@@ -41,6 +41,13 @@ describe("PlayerDataService", function()
 			expect(PlayerDataService.get(1)).toEqual(PlayerData.DEFAULT)
 		end)
 
+		it("loads data saved by an earlier version", function()
+			-- Saved before any migration existed, when a player's data was only this.
+			PlayerDataService.seed(7, { coins = 5 })
+			expect(PlayerDataService.load(7)).toBe(true)
+			expect(PlayerDataService.get(7)).toEqual({ coins = 5 })
+		end)
+
 		it("keeps an update after the player leaves and rejoins", function()
 			PlayerDataService.load(1)
 			PlayerDataService.update(1, function(data)

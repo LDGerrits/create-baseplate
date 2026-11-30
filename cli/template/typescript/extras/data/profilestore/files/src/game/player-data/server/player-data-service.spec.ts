@@ -2,6 +2,7 @@ import { describe, expect, it } from "@rbxts/jest-globals";
 import ProfileStore from "@rbxts/profile-store";
 import { DEFAULT_PLAYER_DATA, type PlayerData } from "./player-data";
 import { PlayerDataService } from "./player-data-service";
+import { seedPlayerData } from "./seed-player-data";
 
 let stores = 0;
 const newService = () => PlayerDataService.withStore(ProfileStore.New(`Test_${++stores}`, DEFAULT_PLAYER_DATA).Mock);
@@ -24,6 +25,15 @@ describe("PlayerDataService", () => {
 		expect(service.get(1)).toBeUndefined();
 		service.load(1);
 		expect(service.get(1)?.coins).toBe(5);
+	});
+
+	it("loads data saved by an earlier version", () => {
+		const store = ProfileStore.New("Test_Earlier", DEFAULT_PLAYER_DATA).Mock;
+		// Saved when a player's data was only coins. A field added since is the default's, from Reconcile.
+		seedPlayerData(store, 4, { coins: 5 });
+		const service = PlayerDataService.withStore(store);
+		expect(service.load(4)).toBe(true);
+		expect(service.get(4)).toEqual({ ...DEFAULT_PLAYER_DATA, coins: 5 });
 	});
 
 	it("changes nothing for a player who isn't loaded", () => {
