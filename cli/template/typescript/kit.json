@@ -7,6 +7,33 @@
 			]
 		},
 		{
+			"name": "tooling-biome",
+			"when": {
+				"tools.biome": true
+			},
+			"paths": [
+				".baseplate/tooling/packages/biome"
+			]
+		},
+		{
+			"name": "tooling-rogen",
+			"when": {
+				"generator": "rogen"
+			},
+			"paths": [
+				".baseplate/tooling/packages/rogen"
+			]
+		},
+		{
+			"name": "tooling-starter",
+			"when": {
+				"starter": true
+			},
+			"paths": [
+				".baseplate/tooling/packages/starter"
+			]
+		},
+		{
 			"name": "hooks",
 			"paths": [
 				".agents/hooks",
@@ -472,8 +499,8 @@
 				"starter": false
 			},
 			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": "- **Rogen, rbx-forge, Biome, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling/package.json` and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand, and Renovate leaves them alone. After a sync, run `mise run install` and `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.",
-			"to": "- **rbx-forge** and the other npm packages the kit runs are in `.baseplate/tooling/package.json` and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand. After a sync, run `mise run install` and `mise run check`."
+			"from": "- **Rogen, rbx-forge, Biome, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand, and Renovate leaves them alone. After a sync, run `mise run install` and `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.",
+			"to": "- **rbx-forge** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand. After a sync, run `mise run install` and `mise run check`."
 		},
 		{
 			"when": {

@@ -8,21 +8,6 @@ importers:
 
   .:
     devDependencies:
-      '@biomejs/biome':
-        specifier: 2.6.6
-        version: 2.6.6
-      '@isentinel/jest-roblox':
-        specifier: 0.4.12
-        version: 0.4.12(jiti@2.7.0)(typescript@5.9.3)
-      '@ldgerrits/rogen':
-        specifier: 2.0.0-rc.2
-        version: 2.0.0-rc.2
-      '@types/cross-spawn':
-        specifier: 6.0.6
-        version: 6.0.6
-      '@types/node':
-        specifier: ^24.19.2
-        version: 24.19.2
       cross-spawn:
         specifier: 7.0.6
         version: 7.0.6
@@ -32,6 +17,30 @@ importers:
       rbx-forge:
         specifier: 2.4.1
         version: 2.4.1
+
+  packages/biome:
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 2.6.6
+        version: 2.6.6
+
+  packages/rogen:
+    devDependencies:
+      '@ldgerrits/rogen':
+        specifier: 2.0.0-rc.2
+        version: 2.0.0-rc.2
+
+  packages/starter:
+    devDependencies:
+      '@isentinel/jest-roblox':
+        specifier: 0.4.12
+        version: 0.4.12(jiti@2.7.0)(typescript@5.9.3)
+      '@types/cross-spawn':
+        specifier: 6.0.6
+        version: 6.0.6
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
       typescript:
         specifier: 5.9.3
         version: 5.9.3

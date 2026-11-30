@@ -111,7 +111,8 @@ const steps: Step[] = [
 	// The tooling's own TypeScript, by path: a `tsc` earlier on the PATH may be the game's, another version.
 	{
 		name: "tooling-types",
-		command: "node .baseplate/tooling/node_modules/typescript/bin/tsc -p .baseplate/tooling/tsconfig.json",
+		command:
+			"node .baseplate/tooling/packages/starter/node_modules/typescript/bin/tsc -p .baseplate/tooling/tsconfig.json",
 		needs: FORMATTED,
 		tooling: true,
 		ownTooling: true,

@@ -74,9 +74,24 @@ export const sameTooling = (a: Files, b: Files) =>
 /** Replaces the game's tooling with `tooling`, whole; the packages installed in it stay, for the install to bring up to date. */
 export function writeTooling(dir: string, tooling: { files: Files; executable: Set<string> }) {
 	const root = path.join(dir, TOOLING_DIR);
-	if (fs.existsSync(root)) {
-		for (const entry of fs.readdirSync(root)) {
-			if (entry !== "node_modules") fs.rmSync(path.join(root, entry), { recursive: true, force: true });
+	// Each folder of installed packages stays: the lockfile's install, not this, says what it holds.
+	const clear = (folder: string) => {
+		if (!fs.existsSync(folder)) return;
+		for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+			if (entry.name === "node_modules") continue;
+			const at = path.join(folder, entry.name);
+			if (entry.isDirectory()) {
+				clear(at);
+				if (fs.readdirSync(at).length === 0) fs.rmdirSync(at);
+			} else fs.rmSync(at, { force: true });
+		}
+	};
+	clear(root);
+	// A group of packages the project no longer qualifies for leaves its installed packages behind.
+	const groups = path.join(root, "packages");
+	for (const group of fs.existsSync(groups) ? fs.readdirSync(groups) : []) {
+		if (!(`${TOOLING_DIR}/packages/${group}/package.json` in tooling.files)) {
+			fs.rmSync(path.join(groups, group), { recursive: true, force: true });
 		}
 	}
 	for (const [file, text] of Object.entries(tooling.files)) {

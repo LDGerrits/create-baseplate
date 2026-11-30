@@ -21,6 +21,7 @@ export interface Migrated {
 	notes: string[];
 }
 
+/** The `_.path` the kit wrote once its packages were in `.baseplate/tooling`; a group's own folder is added to it by `groupPaths`. */
 const NEW_PATH = {
 	luau: `_.path = ["{{config_root}}/.baseplate/tooling/node_modules/.bin"]`,
 	typescript: `_.path = ["{{config_root}}/node_modules/.bin", "{{config_root}}/.baseplate/tooling/node_modules/.bin"]`,
@@ -28,7 +29,13 @@ const NEW_PATH = {
 const OLD_PATH = `_.path = ["{{config_root}}/node_modules/.bin"]`;
 const OLD_CACHE = `NODE_COMPILE_CACHE = "{{config_root}}/node_modules/.cache/node-compile-cache"`;
 const NEW_CACHE = `NODE_COMPILE_CACHE = "{{config_root}}/.baseplate/tooling/node_modules/.cache/node-compile-cache"`;
-const NODE_MODULES_LINE = "/.baseplate/tooling/node_modules";
+const NODE_MODULES_LINE = "/.baseplate/tooling/**/node_modules";
+const ONE_FOLDER_LINE = "/.baseplate/tooling/node_modules";
+/** Where Biome's schema and binary were while the kit's packages were in one folder. */
+const STALE_BIOME = [
+	["biome.json", "./.baseplate/tooling/node_modules/@biomejs/biome/configuration_schema.json"],
+	[".vscode/settings.json", "/.baseplate/tooling/node_modules/.bin/biome"],
+] as const;
 
 /** The packages only the kit used, and those a project may also use on its own. */
 const KIT_ONLY = new Set([
@@ -47,10 +54,22 @@ const OURS = new Set(["name", "version", "private", "description", "type", "pack
 const readText = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined);
 const exact = (version: string) => /^\d/.test(version);
 
+/** The versions the kit pins, in the tooling's package.json and those of its groups. */
 function toolingPins(language: Language): Record<string, string> {
-	const file = path.join(templateBase(language), ".baseplate", "tooling", "package.json");
-	const pkg = JSON.parse(fs.readFileSync(file, "utf8")) as { devDependencies?: Record<string, string> };
-	return pkg.devDependencies ?? {};
+	const folder = path.join(templateBase(language), ".baseplate", "tooling");
+	const files = [
+		path.join(folder, "package.json"),
+		...(fs.existsSync(path.join(folder, "packages")) ? fs.readdirSync(path.join(folder, "packages")) : []).map(
+			(group) => path.join(folder, "packages", group, "package.json"),
+		),
+	];
+	return Object.assign(
+		{},
+		...files.map(
+			(file) =>
+				(JSON.parse(fs.readFileSync(file, "utf8")) as { devDependencies?: Record<string, string> }).devDependencies,
+		),
+	) as Record<string, string>;
 }
 
 /** Whether the game still has the layout from before: its record in package.json, or the kit's packages in it. */
@@ -63,7 +82,12 @@ export function hasOldLayout(dir: string): boolean {
 			if (Object.keys(dev).some((name) => KIT_ONLY.has(name))) return true;
 		} catch {}
 	}
-	return readText(path.join(dir, "mise.toml"))?.includes(OLD_PATH) === true;
+	if (readText(path.join(dir, "mise.toml"))?.includes(OLD_PATH) === true) return true;
+	// From before the groups of packages: the kit's one node_modules, in its ignore line and Biome's paths.
+	const ignored = (readText(path.join(dir, ".gitignore")) ?? "")
+		.split(/\r?\n/)
+		.some((line) => line.trim() === ONE_FOLDER_LINE);
+	return ignored || STALE_BIOME.some(([file, text]) => readText(path.join(dir, file))?.includes(text) === true);
 }
 
 /** Moves package.json's `baseplate` field to `.baseplate/project.json`, with the package's name. */
@@ -245,19 +269,31 @@ function moveMiseEnv(dir: string, language: Language, into: Migrated) {
 	const text = readText(file);
 	if (text === undefined || (!text.includes(OLD_PATH) && !text.includes(OLD_CACHE))) return;
 	fs.writeFileSync(file, text.replace(OLD_PATH, NEW_PATH[language]).replace(OLD_CACHE, NEW_CACHE));
-	into.done.push("mise.toml: the kit's binaries and compile cache are in .baseplate/tooling/node_modules now");
+	into.done.push("mise.toml: the kit's binaries and compile cache are in .baseplate/tooling now");
 }
 
-/** Adds one line to the .gitignore, where it has none like it. */
-function ignore(dir: string, line: string, into: Migrated) {
-	const file = path.join(dir, ".gitignore");
-	const text = readText(file) ?? "";
-	if (text.split(/\r?\n/).some((one) => one.trim().replace(/^\//, "").replace(/\/$/, "") === line.replace(/^\//, "")))
+/**
+ * Makes the .gitignore ignore `node_modules` in the tooling's groups of packages too: the line the kit
+ * wrote before, which named the tooling's own, becomes the new one, and a game with neither gets the
+ * new one. The `.styluaignore` only has that line changed.
+ */
+function ignore(dir: string, into: Migrated, file = ".gitignore") {
+	const at = path.join(dir, file);
+	const text = readText(at);
+	if (text === undefined && file !== ".gitignore") return;
+	const lines = (text ?? "").split(/\r?\n/);
+	const bare = (line: string) => line.trim().replace(/^\//, "").replace(/\/$/, "");
+	if (lines.some((one) => bare(one) === bare(NODE_MODULES_LINE))) return;
+	const eol = text?.includes("\r\n") ? "\r\n" : "\n";
+	if (lines.some((one) => one.trim() === ONE_FOLDER_LINE)) {
+		fs.writeFileSync(at, lines.map((one) => (one.trim() === ONE_FOLDER_LINE ? NODE_MODULES_LINE : one)).join(eol));
+		into.done.push(`${file}: ${NODE_MODULES_LINE} takes in the tooling's groups of packages`);
 		return;
-	const eol = text.includes("\r\n") ? "\r\n" : "\n";
-	const head = text === "" || text.endsWith("\n") ? "" : eol;
-	fs.writeFileSync(file, `${text}${head}${line}${eol}`);
-	into.done.push(`.gitignore: added ${line}`);
+	}
+	if (file !== ".gitignore") return;
+	const head = text === undefined || text === "" || text.endsWith("\n") ? "" : eol;
+	fs.writeFileSync(at, `${text ?? ""}${head}${NODE_MODULES_LINE}${eol}`);
+	into.done.push(`.gitignore: added ${NODE_MODULES_LINE}`);
 }
 
 /** Text edits to the files a game keeps beside the kit, each only where its text is the kit's. */
@@ -266,7 +302,12 @@ function editBesides(dir: string, into: Migrated) {
 		[
 			"biome.json",
 			'"$schema": "./node_modules/@biomejs/biome/configuration_schema.json"',
+			'"$schema": "./.baseplate/tooling/packages/biome/node_modules/@biomejs/biome/configuration_schema.json"',
+		],
+		[
+			"biome.json",
 			'"$schema": "./.baseplate/tooling/node_modules/@biomejs/biome/configuration_schema.json"',
+			'"$schema": "./.baseplate/tooling/packages/biome/node_modules/@biomejs/biome/configuration_schema.json"',
 		],
 		[
 			".github/workflows/renovate-fixups.yml",
@@ -295,7 +336,7 @@ function editBesides(dir: string, into: Migrated) {
 	for (const relative of edited) {
 		into.done.push(
 			relative === "biome.json"
-				? "biome.json: Biome's schema is in .baseplate/tooling/node_modules now"
+				? "biome.json: Biome's schema is in .baseplate/tooling/packages/biome now"
 				: `${relative}: the record is .baseplate/project.json now`,
 		);
 	}
@@ -318,6 +359,15 @@ function editBesides(dir: string, into: Migrated) {
 		);
 	}
 	const settings = path.join(dir, ".vscode", "settings.json");
+	const staleBin = "/.baseplate/tooling/node_modules/.bin/biome";
+	const staleEditor = readText(settings);
+	if (staleEditor?.includes(staleBin)) {
+		fs.writeFileSync(
+			settings,
+			staleEditor.replace(staleBin, "/.baseplate/tooling/packages/biome/node_modules/.bin/biome"),
+		);
+		into.done.push(".vscode/settings.json: Biome's binary is in .baseplate/tooling/packages/biome now");
+	}
 	const editor = readText(settings);
 	if (editor !== undefined && editor.includes("biomejs.biome") && !editor.includes("biome.lsp.bin")) {
 		const anchor = '\t"editor.formatOnSave": true,\n';
@@ -326,10 +376,10 @@ function editBesides(dir: string, into: Migrated) {
 				settings,
 				editor.replace(
 					anchor,
-					`${anchor}\t"biome.lsp.bin": "\${workspaceFolder}/.baseplate/tooling/node_modules/.bin/biome",\n`,
+					`${anchor}\t"biome.lsp.bin": "\${workspaceFolder}/.baseplate/tooling/packages/biome/node_modules/.bin/biome",\n`,
 				),
 			);
-			into.done.push(".vscode/settings.json: Biome's binary is in .baseplate/tooling/node_modules now");
+			into.done.push(".vscode/settings.json: Biome's binary is in .baseplate/tooling/packages/biome now");
 		}
 	}
 }
@@ -407,7 +457,8 @@ export function migrateLayout(dir: string, language: Language, adoption: "agents
 	moveMiseEnv(dir, language, into);
 	moveOverrides(dir, adoption, into);
 	if (language === "typescript" || adoption !== undefined) pinPnpm(dir, language, into);
-	ignore(dir, NODE_MODULES_LINE, into);
+	ignore(dir, into);
+	ignore(dir, into, ".styluaignore");
 	editBesides(dir, into);
 	if (packageChanged) refreshLockfile(dir, into);
 	return into;

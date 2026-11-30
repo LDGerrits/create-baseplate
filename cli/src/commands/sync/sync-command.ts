@@ -38,6 +38,7 @@ import type { GameSpec } from "../../domain/game/spec.ts";
 import { makeLink } from "../../domain/kit/compose.ts";
 import { baseLinks, kitOf, modelOf, TASKS_FILE } from "../../domain/kit/kit.ts";
 import { migrateMise } from "../../domain/kit/tasks.ts";
+import { groupsOf, withGroupPaths } from "../../domain/kit/tooling-paths.ts";
 
 export const SYNC_HELP = `Usage: create-baseplate sync [--check]
 
@@ -54,8 +55,8 @@ export const isGame = (dir: string) => readOrigin(dir) !== undefined;
 
 type Tooling = ReturnType<typeof readTooling>;
 
-const PACKAGE_FILE = `${TOOLING_DIR}/package.json`;
-const LOCK_FILE = `${TOOLING_DIR}/pnpm-lock.yaml`;
+/** The files that say which npm packages the tooling installs: every package.json in it, and its lockfile. */
+const isPackageFile = (file: string) => file === `${TOOLING_DIR}/pnpm-lock.yaml` || /(^|\/)package\.json$/.test(file);
 
 function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFiles & { tooling: Tooling } {
 	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
@@ -186,7 +187,7 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 	if (origin !== undefined && isLanguage(origin.language) && hasOldLayout(dir)) {
 		if (check) {
 			console.log(
-				"✗ This game has its record and the kit's packages where create-baseplate kept them before .baseplate/project.json and .baseplate/tooling/package.json: run create-baseplate sync, which moves them.",
+				"✗ This game has its record and the kit's packages where create-baseplate kept them before .baseplate/project.json and .baseplate/tooling/package.json (or kept the tooling's packages in one folder): run create-baseplate sync, which moves them.",
 			);
 			oldLayout = true;
 		} else {
@@ -290,6 +291,11 @@ function applySync(
 	const tasks = tooling?.files[TASKS_FILE];
 	const mise =
 		tasks !== undefined && fs.existsSync(miseFile) ? migrateMise(fs.readFileSync(miseFile, "utf8"), tasks) : undefined;
+	// Each group of the tooling's packages the project has puts its binaries on mise.toml's path.
+	const pathed =
+		tooling !== undefined && fs.existsSync(miseFile)
+			? withGroupPaths(mise ?? fs.readFileSync(miseFile, "utf8"), groupsOf(tooling.files))
+			: undefined;
 	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
 	const ours = readAgentFiles(dir);
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
@@ -316,14 +322,21 @@ function applySync(
 				`✗ mise.toml still holds Baseplate's tasks, which ${TASKS_FILE} has now: run create-baseplate sync, which moves them.`,
 			);
 		}
+		if (pathed !== undefined) {
+			console.log(
+				"✗ mise.toml's _.path lacks the binaries of the tooling's packages the project has: run create-baseplate sync, which adds them.",
+			);
+		}
 		for (const clash of clashes) console.log(`✗ ${clash} isn't merged yet: merge it by hand, then delete it.`);
-		return changed || toolingStale || mise !== undefined || clashes.length > 0 ? 1 : 0;
+		return changed || toolingStale || mise !== undefined || pathed !== undefined || clashes.length > 0 ? 1 : 0;
 	}
 
 	applyPlan(dir, plan, theirs.executable);
 	if (tooling !== undefined && toolingStale) {
 		const installed = readTooling(dir).files;
-		const packagesChanged = [PACKAGE_FILE, LOCK_FILE].some((file) => installed[file] !== tooling.files[file]);
+		const packagesChanged = [...new Set([...Object.keys(installed), ...Object.keys(tooling.files)])].some(
+			(file) => isPackageFile(file) && installed[file] !== tooling.files[file],
+		);
 		writeTooling(dir, tooling);
 		console.log(`replaced ${TOOLING_DIR}`);
 		if (packagesChanged) console.log("Its packages changed: run `mise run install` to install them.");
@@ -331,6 +344,10 @@ function applySync(
 	if (mise !== undefined) {
 		fs.writeFileSync(miseFile, mise);
 		console.log("updated mise.toml: Baseplate's tasks are in .baseplate/tooling/tasks.toml now");
+	}
+	if (pathed !== undefined) {
+		fs.writeFileSync(miseFile, pathed);
+		console.log("updated mise.toml: the binaries of the tooling's packages are on its _.path");
 	}
 	if (record) writeBase(dir, { version, files: plan.base });
 	if (pinned !== version) pinVersion(dir, version);

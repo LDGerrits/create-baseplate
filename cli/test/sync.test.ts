@@ -427,14 +427,14 @@ function playOldLayout(dir: string, language: "luau" | "typescript") {
 		mise,
 		fs
 			.readFileSync(mise, "utf8")
-			.replace(/^_\.path = .*$/m, '_.path = ["{{config_root}}/node_modules/.bin"]')
+			.replace(/^_\.path = \[[^\]]*\]/m, '_.path = ["{{config_root}}/node_modules/.bin"]')
 			.replace(
 				/^NODE_COMPILE_CACHE = .*$/m,
 				'NODE_COMPILE_CACHE = "{{config_root}}/node_modules/.cache/node-compile-cache"',
 			),
 	);
 	const ignore = path.join(dir, ".gitignore");
-	fs.writeFileSync(ignore, fs.readFileSync(ignore, "utf8").replace("/.baseplate/tooling/node_modules\n", ""));
+	fs.writeFileSync(ignore, fs.readFileSync(ignore, "utf8").replace("/.baseplate/tooling/**/node_modules\n", ""));
 }
 
 test("a Luau game from before the kit's packages moved loses its package.json and root node_modules, and keeps working", () => {
@@ -461,8 +461,15 @@ test("a Luau game from before the kit's packages moved loses its package.json an
 	assert.match(forge, /^import type \{ ForgeConfig \} from "rbx-forge";/);
 	assert.match(forge, /\} satisfies ForgeConfig;\n$/);
 	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
-	assert.match(mise, /^_\.path = \["\{\{config_root\}\}\/\.baseplate\/tooling\/node_modules\/\.bin"\]$/m);
-	assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /^\/\.baseplate\/tooling\/node_modules$/m);
+	for (const bin of [
+		"node_modules",
+		"packages/biome/node_modules",
+		"packages/rogen/node_modules",
+		"packages/starter/node_modules",
+	]) {
+		assert.ok(mise.includes(`\t"{{config_root}}/.baseplate/tooling/${bin}/.bin",\n`), `${bin} is on the path`);
+	}
+	assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /^\/\.baseplate\/tooling\/\*\*\/node_modules$/m);
 	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/pnpm-lock.yaml")));
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
@@ -482,8 +489,83 @@ test("a TypeScript game from before the kit's packages moved keeps its own packa
 	assert.doesNotMatch(fs.readFileSync(path.join(dir, "pnpm-workspace.yaml"), "utf8"), /rbx-forge|rogen/);
 	assert.match(
 		fs.readFileSync(path.join(dir, "mise.toml"), "utf8"),
-		/^_\.path = \["\{\{config_root\}\}\/node_modules\/\.bin", /m,
+		/^_\.path = \[\n\t"\{\{config_root\}\}\/node_modules\/\.bin",\n\t"\{\{config_root\}\}\/\.baseplate\/tooling\/node_modules\/\.bin",/m,
 	);
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});
+
+/** Plays a game made while the kit's packages were all in .baseplate/tooling's one node_modules. */
+function playOneFolder(dir: string) {
+	const mise = path.join(dir, "mise.toml");
+	fs.writeFileSync(
+		mise,
+		fs
+			.readFileSync(mise, "utf8")
+			.replace(/^_\.path = \[[^\]]*\]/m, '_.path = ["{{config_root}}/.baseplate/tooling/node_modules/.bin"]'),
+	);
+	for (const [file, from, to] of [
+		[".gitignore", "/.baseplate/tooling/**/node_modules", "/.baseplate/tooling/node_modules"],
+		[".styluaignore", "/.baseplate/tooling/**/node_modules", "/.baseplate/tooling/node_modules"],
+		["biome.json", "tooling/packages/biome/node_modules/@biomejs", "tooling/node_modules/@biomejs"],
+		[".vscode/settings.json", "tooling/packages/biome/node_modules/.bin", "tooling/node_modules/.bin"],
+	] as const) {
+		const at = path.join(dir, file);
+		fs.writeFileSync(at, fs.readFileSync(at, "utf8").replace(from, to));
+	}
+	fs.rmSync(path.join(dir, ".baseplate/tooling/packages"), { recursive: true });
+	fs.writeFileSync(path.join(dir, ".baseplate/tooling/package.json"), '{ "name": "baseplate-tooling" }\n');
+}
+
+test("a game whose kit packages were in one folder moves to the groups: the path, the ignore lines and Biome's paths", () => {
+	const dir = createGame("--language", "luau");
+	playOneFolder(dir);
+	const check = sync(dir, "--check");
+	assert.equal(check.status, 1);
+	assert.match(check.stdout, /moves them/);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.match(run.stdout, /Its packages changed: run `mise run install`/);
+	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
+	for (const group of ["biome", "rogen", "starter"]) {
+		assert.ok(mise.includes(`\t"{{config_root}}/.baseplate/tooling/packages/${group}/node_modules/.bin",\n`), group);
+		assert.ok(fs.existsSync(path.join(dir, `.baseplate/tooling/packages/${group}/package.json`)), group);
+	}
+	for (const ignored of [".gitignore", ".styluaignore"]) {
+		assert.match(
+			fs.readFileSync(path.join(dir, ignored), "utf8"),
+			/^\/\.baseplate\/tooling\/\*\*\/node_modules$/m,
+			ignored,
+		);
+	}
+	assert.match(
+		fs.readFileSync(path.join(dir, "biome.json"), "utf8"),
+		/tooling\/packages\/biome\/node_modules\/@biomejs/,
+	);
+	assert.match(
+		fs.readFileSync(path.join(dir, ".vscode/settings.json"), "utf8"),
+		/tooling\/packages\/biome\/node_modules\/\.bin\/biome/,
+	);
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});
+
+test("sync adds a group's binaries to the path when the project comes to have the group", () => {
+	const dir = createGame("--language", "luau", "--start", "empty");
+	assert.doesNotMatch(
+		fs.readFileSync(path.join(dir, "mise.toml"), "utf8"),
+		/packages\//,
+		"an empty project has no groups",
+	);
+	fs.writeFileSync(path.join(dir, "biome.json"), "{}\n");
+	const check = sync(dir, "--check");
+	assert.equal(check.status, 1);
+	assert.match(check.stdout, /_\.path lacks the binaries/);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/packages/biome/package.json")));
+	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/packages/rogen")));
+	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
+	assert.ok(mise.includes('\t"{{config_root}}/.baseplate/tooling/packages/biome/node_modules/.bin",\n'));
+	assert.doesNotMatch(mise, /packages\/(rogen|starter)/);
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 

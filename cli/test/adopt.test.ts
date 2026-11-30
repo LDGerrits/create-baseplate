@@ -181,11 +181,13 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 		adopted: "agents",
 		agents: ["claude"],
 	});
-	assert.deepEqual(Object.keys(JSON.parse(read(dir, ".baseplate/tooling/package.json")).devDependencies).slice(0, 3), [
-		"@biomejs/biome",
-		"@isentinel/jest-roblox",
-		"@ldgerrits/rogen",
+	assert.deepEqual(Object.keys(JSON.parse(read(dir, ".baseplate/tooling/package.json")).devDependencies), [
+		"cross-spawn",
+		"lint-staged",
+		"rbx-forge",
 	]);
+	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/packages")), "no group of packages: it uses none");
+	assert.doesNotMatch(mise, /packages\//, "and no path for one");
 	assert.match(mise, /^pnpm = /m, "pnpm installs the kit's packages");
 	assert.match(read(dir, ".gitignore"), /^\/build$/m);
 	assert.match(read(dir, ".gitignore"), /^sourcemap\.json$/m);
@@ -194,6 +196,24 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	assert.match(sync(dir, "--check").stdout, /AGENTS\.md\.baseplate-new isn't merged yet/);
 	fs.rmSync(path.join(dir, "AGENTS.md.baseplate-new"));
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});
+
+test("an adopted project installs the groups of the kit's packages it uses and no others", () => {
+	const groups = (dir: string) => {
+		const folder = path.join(dir, ".baseplate/tooling/packages");
+		return fs.existsSync(folder) ? fs.readdirSync(folder).sort() : [];
+	};
+	const biome = rojoProject({ "biome.json": "{}\n", "AGENTS.md": undefined });
+	assert.equal(adopt(biome, "--agents", "claude").status, 0);
+	assert.deepEqual(groups(biome), ["biome"]);
+	const mise = read(biome, "mise.toml");
+	assert.ok(mise.includes('\t"{{config_root}}/.baseplate/tooling/packages/biome/node_modules/.bin",\n'));
+	assert.doesNotMatch(mise, /packages\/(rogen|starter)/);
+	assert.equal(sync(biome, "--check").status, 0, sync(biome, "--check").stdout);
+
+	const rogen = rojoProject({ "default.rogen.json": "{}\n" });
+	assert.equal(adopt(rogen, "--agents", "claude").status, 0);
+	assert.deepEqual(groups(rogen), ["rogen"]);
 });
 
 test("adopt names the project as package.json does, or names it in the record, so sync agrees", () => {

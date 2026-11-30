@@ -53,7 +53,7 @@ wally.toml             the Roblox packages
 - **Editor:** open the folder in VS Code and install the recommended extensions. The mise extension gives VS Code the pinned tools; luau-lsp reads `.vscode/settings.json` (the check reads it too) and types the game from `sourcemap.json`; StyLua formats on save and Selene underlines lint problems.
 - **Other editors:** `.editorconfig` sets tabs and line endings, and any editor with luau-lsp works: give it `.vscode/settings.json` as its settings. Run `mise run check` to format.
 - **The commit hook** formats the staged files and runs `mise run ci` on exactly what you commit: lint-staged sets unstaged changes and untracked files aside first, so `git add -p` works. It takes a few seconds, and none when the check just passed on exactly what you commit, or when only Markdown is staged. To commit work in progress anyway, `git commit --no-verify`.
-- **Tooling in TypeScript:** scripts, hooks and configs are `.ts`, which Node runs directly; `.baseplate/tooling/tsconfig.json` type-checks them in `mise run check`, and their packages are in `.baseplate/tooling/package.json`, which `create-baseplate sync` replaces: the game has no `package.json`.
+- **Tooling in TypeScript:** scripts, hooks and configs are `.ts`, which Node runs directly; `.baseplate/tooling/tsconfig.json` type-checks them in `mise run check`, and their packages are in `.baseplate/tooling` (`package.json`, and `packages/` for what only some projects use), which `create-baseplate sync` replaces: the game has no `package.json`.
 - **Snippets:** in VS Code, type `service` or `controller` in a new file for a skeleton named after the file.
 
 ## More

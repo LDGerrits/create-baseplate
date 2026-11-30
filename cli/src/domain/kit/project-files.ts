@@ -40,7 +40,14 @@ export function kitMise(language: Language, kit: Kit, model: Model): string {
 			pending = [];
 		}
 	}
-	return out.join("\n").replace(OTHERS_NOTE, "# The platforms Baseplate supports.").replace(RENOVATE_NOTE, ".");
+	let text = out.join("\n").replace(OTHERS_NOTE, "# The platforms Baseplate supports.").replace(RENOVATE_NOTE, ".");
+	// The binaries of a group of the tooling's packages are on the path only where the project has the group.
+	for (const entry of kit.entries) {
+		const group = /^tooling-(.+)$/.exec(entry.name)?.[1];
+		if (group === undefined || holds(model, entry.when)) continue;
+		text = text.replace(new RegExp(`^\\t"[^"]*/packages/${group}/node_modules/\\.bin",\\n`, "m"), "");
+	}
+	return text;
 }
 
 /**

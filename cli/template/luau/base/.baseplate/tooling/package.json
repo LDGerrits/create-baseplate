@@ -2,16 +2,10 @@
 	"name": "baseplate-tooling",
 	"private": true,
 	"type": "module",
-	"description": "The Node packages Baseplate's tasks and hooks run. create-baseplate sync replaces this folder, package.json and lockfile included.",
+	"description": "The Node packages every Baseplate project's tasks and hooks run; the ones only some projects use are in packages/. create-baseplate sync replaces this folder, package.json and lockfile included.",
 	"devDependencies": {
-		"@biomejs/biome": "2.6.6",
-		"@isentinel/jest-roblox": "0.4.12",
-		"@ldgerrits/rogen": "2.0.0-rc.2",
-		"@types/cross-spawn": "6.0.6",
-		"@types/node": "^24.19.2",
 		"cross-spawn": "7.0.6",
 		"lint-staged": "17.6.0",
-		"rbx-forge": "2.4.1",
-		"typescript": "5.9.3"
+		"rbx-forge": "2.4.1"
 	}
 }

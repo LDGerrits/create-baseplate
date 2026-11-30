@@ -1,5 +1,5 @@
 /node_modules
-/.baseplate/tooling/node_modules
+/.baseplate/tooling/**/node_modules
 /out
 /include
 *.tsbuildinfo

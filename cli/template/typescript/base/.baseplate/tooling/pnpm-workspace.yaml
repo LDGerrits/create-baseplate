@@ -1,3 +1,9 @@
+# The kit's packages: the ones every project uses are in this folder's package.json, the rest in
+# packages/*, which a project has only where it needs them (kit.json). One lockfile covers them all,
+# so every install is locked.
+packages:
+  - .
+  - packages/*
 # Install only versions published at least two weeks ago (in minutes), so a fresh, possibly
 # compromised release never lands. Applies to every add and update. A pnpm-workspace.yaml in this
 # folder also keeps the install here from reading one of the game's.

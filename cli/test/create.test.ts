@@ -32,6 +32,11 @@ test("creates a named project an agent can read", () => {
 	const dir = path.join(cwd, "games/coin-rush");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 	assert.equal(JSON.parse(read("package.json")).name, "coin-rush");
+	assert.deepEqual(
+		fs.readdirSync(path.join(dir, ".baseplate/tooling/packages")).sort(),
+		["biome", "rogen", "starter"],
+		"a starter has every group of the kit's packages",
+	);
 	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
 	assert.match(read("AGENTS.md"), /^# coin-rush\n/);
 	assert.doesNotMatch(read("src/app/client/ui.storybook.ts"), /my-game/);
