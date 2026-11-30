@@ -119,19 +119,23 @@ jobs:
             pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-
             pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate pack --pack-destination "$RUNNER_TEMP"
-      # Node 22 before 22.18 strips types only with a flag, which the tests and scripts need.
-      - name: Use the oldest supported Node
+      # Only the CLI and its tests run on the oldest Node `engines` allows. It stays off PATH: games and
+      # the scripts here need a newer one, whose `import.meta.main` 22.12 lacks, so they'd do nothing.
+      - name: Install the oldest supported Node
         if: matrix.node != ''
         run: |
           mise install "node@$MIN_NODE"
-          echo "$(mise where "node@$MIN_NODE")/bin" >> "$GITHUB_PATH"
-          echo "NODE_OPTIONS=--experimental-strip-types --disable-warning=ExperimentalWarning" >> "$GITHUB_ENV"
+          echo "CLI_NODE=$(mise where "node@$MIN_NODE")/bin/node" >> "$GITHUB_ENV"
         env:
           MIN_NODE: ${{ matrix.node }}
+      # Node 22 before 22.18 strips types only with a flag. A workflow can't pass NODE_OPTIONS on
+      # through GITHUB_ENV, so the step sets it.
       - name: CLI tests on the oldest supported Node
         if: matrix.node != ''
-        run: node --version && node --test --test-reporter=spec test/*.test.ts
+        run: '"$CLI_NODE" --version && "$CLI_NODE" --test --test-reporter=spec test/*.test.ts'
         working-directory: cli
+        env:
+          NODE_OPTIONS: --experimental-strip-types --disable-warning=ExperimentalWarning
       - run: npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/cli" "$RUNNER_TEMP"/create-baseplate-*.tgz
       - run: sh .github/scripts/mesa.sh wait
       - run: node .github/scripts/run-games.ts check
@@ -269,6 +273,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: mesa
+        run: sh .github/scripts/mesa.sh key >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/mesa-debs
+          key: ${{ steps.mesa.outputs.key }}
+      - run: sh .github/scripts/mesa.sh start
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
           version: 2026.11.8
@@ -286,6 +297,7 @@ jobs:
             pnpm-${{ runner.os }}-${{ github.job }}-
             pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate build
+      - run: sh .github/scripts/mesa.sh wait
       - run: node .github/scripts/run-games.ts prepare
         env:
           GAMES: ${{ needs.plan.outputs.engine }}
