@@ -119,7 +119,7 @@ run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "fo
 quiet = true
 description = "Build the whole game, code and world, to build/game.rbxl (in each place's folder, in a multi-place game)"
 depends = ["generate"]
-run = 'node .baseplate/tooling/scripts/each-place.ts "mkdir build" "rojo build game.project.json --output build/game.rbxl"'
+run = 'node .baseplate/tooling/scripts/each-place.ts "mkdir build" "rojo build {game} --output build/game.rbxl"'
 
 ["publish:build"]
 hide = true

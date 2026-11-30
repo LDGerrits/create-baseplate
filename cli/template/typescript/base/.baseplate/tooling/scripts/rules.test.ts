@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,6 +10,7 @@ import {
 	readRules,
 	rulesTurnedOff,
 	stackRuleOn,
+	turnedOffSinceCommit,
 	underRule,
 	unknownRuleErrors,
 } from "./rules.ts";
@@ -87,4 +89,43 @@ test("checkOffIn reads the steps a project turns off, and only adding one counts
 	assert.deepEqual(checkOffAdded(before, more), ["selene"]);
 	assert.deepEqual(checkOffAdded(more, before), [], "turning a step back on is fine");
 	assert.deepEqual(checkOffAdded(JSON.stringify({}), before), ["analyze"]);
+});
+
+/** A git repository holding `committed` as package.json, and `working` on disk after it. */
+function repoWith(committed: object | undefined, working: object): string {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "since-commit-"));
+	const git = (...args: string[]) =>
+		spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" });
+	git("init", "-q");
+	if (committed !== undefined) {
+		fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(committed));
+		git("add", "package.json");
+		git("commit", "-qm", "init");
+	}
+	fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(working));
+	return dir;
+}
+
+test("what package.json turns off is judged against the last commit, whatever wrote the file", () => {
+	const adopted = { baseplate: { adopted: "agents", check: { off: { analyze: "failing when adopted" } } } };
+	const more = { baseplate: { adopted: "agents", check: { off: { analyze: "x", place: "y" } } } };
+	const env = {};
+	assert.deepEqual(turnedOffSinceCommit(repoWith(adopted, adopted), env).added, []);
+	assert.deepEqual(turnedOffSinceCommit(repoWith(adopted, more), env).added, ["check.off.place"]);
+	const starter = { baseplate: { addOns: { ui: "vide" } } };
+	const dropped = { baseplate: { addOns: { ui: "vide" }, rules: { naming: false } } };
+	assert.deepEqual(turnedOffSinceCommit(repoWith(starter, dropped), env).added, ["rules.naming"]);
+	assert.deepEqual(turnedOffSinceCommit(repoWith(more, adopted), env).added, [], "turning one back on is fine");
+	// Nothing to compare with: no commit, or a commit before Baseplate's record.
+	assert.match(turnedOffSinceCommit(repoWith(undefined, more), env).note ?? "", /isn't committed yet/);
+	assert.match(turnedOffSinceCommit(repoWith({ name: "x" }, more), env).note ?? "", /no baseplate record yet/);
+	assert.match(
+		turnedOffSinceCommit(fs.mkdtempSync(path.join(os.tmpdir(), "no-git-")), env).note ?? "",
+		/isn't committed yet/,
+	);
+	// In a commit in progress (git sets GIT_INDEX_FILE for its hooks) the index is the reference: the user's own commit of the change passes.
+	const dir = repoWith(adopted, more);
+	spawnSync("git", ["add", "package.json"], { cwd: dir });
+	assert.deepEqual(turnedOffSinceCommit(dir, { GIT_INDEX_FILE: path.join(dir, ".git", "index") }).added, []);
+	assert.deepEqual(turnedOffSinceCommit(dir, env).added, ["check.off.place"], "against HEAD, outside a commit");
 });

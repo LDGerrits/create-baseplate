@@ -2,7 +2,7 @@
 // it, and a live game shouldn't have it, so only the place the engine tests upload gets it.
 import fs from "node:fs";
 import path from "node:path";
-import { gameSettings } from "../hooks/game.ts";
+import { gameSettings, generatedProjects, placesOf } from "../hooks/game.ts";
 import {
 	combineWorlds,
 	mapPaths,
@@ -13,7 +13,10 @@ import {
 	writeIfChanged,
 } from "./rojo-project.ts";
 
-const code = JSON.parse(fs.readFileSync("default.project.json", "utf8"));
+// The project's code, from the file the model finds (an adopted project may name it anything), and
+// the files written beside it, which never take the name of a file the project has.
+const names = generatedProjects(gameSettings().adopted);
+const code = JSON.parse(fs.readFileSync(placesOf(process.cwd())[0]?.codeProject ?? "default.project.json", "utf8"));
 
 // A game whose world is in files (managed: full) has it merged in: the place's world/, and in a
 // multi-place game the shared world's too, as world.project.json, which forge opens Studio on and
@@ -45,10 +48,10 @@ if (gameSettings().managed === "full") {
 }
 
 const game = { ...code, name: "game", tree };
-writeIfChanged("game.project.json", `${JSON.stringify(game, undefined, "\t")}\n`);
+writeIfChanged(names.game, `${JSON.stringify(game, undefined, "\t")}\n`);
 
 const test = testProjectOf(game);
-writeIfChanged("test.project.json", `${JSON.stringify(test, undefined, "\t")}\n`);
+writeIfChanged(names.test, `${JSON.stringify(test, undefined, "\t")}\n`);
 
 // In a multi-place game this runs in projects/<place>/. jest-roblox matches its compiled folders
 // against the project's $path strings as written, which here start with ../../, so it also gets a

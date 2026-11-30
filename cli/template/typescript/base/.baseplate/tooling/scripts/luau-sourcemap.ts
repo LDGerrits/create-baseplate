@@ -10,7 +10,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, placesOf } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, placesOf } from "../hooks/game.ts";
 
 export interface SourcemapNode {
 	name: string;
@@ -44,7 +44,7 @@ export function placeDirs(root: string): string[] {
 /** Writes the sourcemap of the place in `placeDir` to `output`; returns a problem, if any. */
 export function writeSourcemap(placeDir: string, output: string): string | undefined {
 	const root = gameRoot(placeDir);
-	const project = path.join(placeDir, "game.project.json");
+	const project = path.join(placeDir, generatedProjects(gameSettings(root).adopted).game);
 	if (!fs.existsSync(project)) return `${path.relative(root, project)} is missing: run \`mise run generate\`.`;
 	// A multi-place game's place compiles from tsconfig.<place>.json at the root.
 	const tsconfig = path.join(root, placeDir === root ? "tsconfig.json" : `tsconfig.${path.basename(placeDir)}.json`);

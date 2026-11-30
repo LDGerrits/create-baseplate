@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { generatedProjects } from "../../../template/luau/base/.baseplate/tooling/hooks/game.ts";
+import { mergeJson, stringifyLike } from "../../base/json-text.ts";
 import { templateBase, templateEmpty } from "../../base/template.ts";
-import { CLASH_SUFFIX, readAgentFiles, writeBase } from "../agent-files/agent-files.ts";
+import { CLASH_SUFFIX, type Files, readAgentFiles, writeBase } from "../agent-files/agent-files.ts";
 import { type AgentTool, removeAgentTools } from "../agent-files/agent-tools.ts";
 import { composeAgentsFile } from "../kit/agents.ts";
-import { composeKit, copyTemplateFile } from "../kit/compose.ts";
+import { composeKit, copyTemplateFile, makeLink } from "../kit/compose.ts";
 import { kitOf, type Model, modelOf } from "../kit/kit.ts";
 import { addKitPackages, kitMise } from "../kit/project-files.ts";
 import { TASK_CONFIG } from "../kit/tasks.ts";
@@ -290,26 +292,80 @@ export interface Adopted {
 	edited: string[];
 	/** Files the project had already, whose Baseplate version is beside them as `<file>.baseplate-new`. */
 	clashes: string[];
+	/** What the user should know besides: a file of theirs the kit couldn't go beside, a config adopt couldn't read. */
+	notes: string[];
+	/** The agent files as the kit wrote them, which `adoptAgents` records as the base of later syncs. */
+	base?: Files;
+}
+
+/** The tsconfig an `extends` names, from the file that names it: a relative path, or a package (as TypeScript finds one). */
+function extendedConfig(from: string, spec: string): string | undefined {
+	const withJson = (at: string) =>
+		[at, `${at}.json`, path.join(at, "tsconfig.json")].find((one) =>
+			fs.statSync(one, { throwIfNoEntry: false })?.isFile(),
+		);
+	if (spec.startsWith(".") || path.isAbsolute(spec)) return withJson(path.resolve(path.dirname(from), spec));
+	for (let dir = path.dirname(from); ; dir = path.dirname(dir)) {
+		const at = path.join(dir, "node_modules", spec);
+		const field = (() => {
+			try {
+				return (JSON.parse(fs.readFileSync(path.join(at, "package.json"), "utf8")) as { tsconfig?: string }).tsconfig;
+			} catch {
+				return undefined;
+			}
+		})();
+		const found = (field === undefined ? undefined : withJson(path.join(at, field))) ?? withJson(at);
+		if (found !== undefined) return found;
+		if (path.dirname(dir) === dir) return undefined;
+	}
 }
 
 /**
- * Gives a tsconfig.json with neither `include` nor `files` an `include` of its `rootDir` (else `src`), inserted
- * as text so the file's comments stay. Returns whether it changed.
+ * Whether the tsconfig, or one it extends, sets `include` or `files`; and the configs it extends that couldn't
+ * be found, which might.
  */
-export function limitTsconfig(dir: string): boolean {
-	const file = path.join(dir, "tsconfig.json");
-	if (!fs.existsSync(file)) return false;
+function limitsFiles(file: string, seen = new Set<string>()): { limited: boolean; missing: string[] } {
+	if (seen.has(file)) return { limited: false, missing: [] };
+	seen.add(file);
 	const text = fs.readFileSync(file, "utf8");
-	if (/"(include|files)"\s*:/.test(text)) return false;
+	if (/"(include|files)"\s*:/.test(text)) return { limited: true, missing: [] };
+	const extended = /"extends"\s*:\s*(\[[^\]]*\]|"[^"]*")/.exec(text)?.[1];
+	const specs = extended === undefined ? [] : [...extended.matchAll(/"([^"]*)"/g)].map((match) => match[1] ?? "");
+	const missing: string[] = [];
+	for (const spec of specs) {
+		const config = extendedConfig(file, spec);
+		if (config === undefined) {
+			missing.push(spec);
+			continue;
+		}
+		const inner = limitsFiles(config, seen);
+		if (inner.limited) return { limited: true, missing: [] };
+		missing.push(...inner.missing);
+	}
+	return { limited: false, missing };
+}
+
+/**
+ * Gives a tsconfig.json that limits no files, itself or through `extends`, an `include` of its `rootDir`
+ * (else `src`), inserted as text so the file's comments stay. Returns whether it changed, and the configs it
+ * extends that it couldn't read (an uninstalled package's), in which case it leaves the file alone.
+ */
+export function limitTsconfig(dir: string): { changed: boolean; missing: string[] } {
+	const file = path.join(dir, "tsconfig.json");
+	if (!fs.existsSync(file)) return { changed: false, missing: [] };
+	const { limited, missing } = limitsFiles(file);
+	if (limited || missing.length > 0) return { changed: false, missing };
+	const text = fs.readFileSync(file, "utf8");
 	const root = /"rootDir"\s*:\s*"([^"]+)"/.exec(text)?.[1] ?? "src";
 	const open = text.indexOf("{");
-	if (open === -1) return false;
+	if (open === -1) return { changed: false, missing: [] };
 	const indent = /^([ \t]+)"/m.exec(text)?.[1] ?? "\t";
+	const eol = text.includes("\r\n") ? "\r\n" : "\n";
 	fs.writeFileSync(
 		file,
-		`${text.slice(0, open + 1)}\n${indent}"include": [${JSON.stringify(root)}],${text.slice(open + 1)}`,
+		`${text.slice(0, open + 1)}${eol}${indent}"include": [${JSON.stringify(root)}],${text.slice(open + 1)}`,
 	);
-	return true;
+	return { changed: true, missing: [] };
 }
 
 /**
@@ -320,6 +376,12 @@ export function ensureEditorFiles(dir: string, language: string): string[] {
 	const written: string[] = [];
 	if (!fs.existsSync(path.join(dir, ".vscode", "settings.json"))) {
 		copyTemplateFile(templateEmpty(language), dir, ".vscode/settings.json");
+		// The sourcemap is written from the project's generated game file, named apart from its own.
+		const settings = path.join(dir, ".vscode", "settings.json");
+		fs.writeFileSync(
+			settings,
+			fs.readFileSync(settings, "utf8").replace('"game.project.json"', `"${generatedProjects(true).game}"`),
+		);
 		written.push(".vscode/settings.json");
 	}
 	if (!fs.existsSync(path.join(dir, ".luaurc"))) {
@@ -329,7 +391,56 @@ export function ensureEditorFiles(dir: string, language: string): string[] {
 	return written;
 }
 
-/** Writes `text` to `file`, or, where the project has one that differs, beside it as `<file>.baseplate-new`. */
+/** The agent tools' settings files, which Baseplate merges its hooks and permissions into rather than set beside. */
+const SETTINGS_FILES = [
+	".claude/settings.json",
+	".codex/hooks.json",
+	".cursor/hooks.json",
+	".gemini/settings.json",
+	".github/hooks/checks.json",
+];
+
+/**
+ * The user's settings file with Baseplate's hooks and permissions added to it: their keys and values stay,
+ * and Baseplate's entries follow theirs. Undefined when the file isn't plain JSON.
+ */
+function mergedSettings(ours: string, theirs: string): { text: string; added: string } | undefined {
+	let mine: unknown;
+	let kit: unknown;
+	try {
+		mine = JSON.parse(ours);
+		kit = JSON.parse(theirs);
+	} catch {
+		return undefined;
+	}
+	const merged = mergeJson(mine, kit);
+	if (JSON.stringify(merged) === JSON.stringify(mine)) return { text: ours, added: "" };
+	const grew = (key: string) => {
+		const [before, after] = [(mine as Record<string, unknown>)[key], (merged as Record<string, unknown>)[key]];
+		if (typeof after !== "object" || after === null) return [];
+		return Object.keys(after).filter(
+			(name) =>
+				JSON.stringify((before as Record<string, unknown> | undefined)?.[name]) !==
+				JSON.stringify((after as Record<string, unknown>)[name]),
+		);
+	};
+	const parts = Object.keys(merged as object)
+		.filter(
+			(key) =>
+				JSON.stringify((mine as Record<string, unknown>)[key]) !==
+				JSON.stringify((merged as Record<string, unknown>)[key]),
+		)
+		.map((key) => {
+			const names = grew(key);
+			return names.length > 0 ? `${key} (${names.join(", ")})` : key;
+		});
+	return { text: stringifyLike(merged, ours), added: parts.join("; ") };
+}
+
+/** Whether `file` is a symbolic link, or sits under one. */
+const isLink = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+
+/** Writes the file to `relative` in `dir`, or, where the project has one that differs, beside it as `<file>.baseplate-new`. */
 function place(
 	dir: string,
 	relative: string,
@@ -339,7 +450,7 @@ function place(
 ) {
 	const to = path.join(dir, relative);
 	fs.mkdirSync(path.dirname(to), { recursive: true });
-	if (!fs.existsSync(to)) {
+	if (fs.lstatSync(to, { throwIfNoEntry: false }) === undefined) {
 		write(to);
 		into.added.push(relative);
 	} else if (!same(to)) {
@@ -357,16 +468,30 @@ function place(
 export function adoptTools(dir: string, project: ExistingProject, spec: AdoptSpec): Adopted {
 	const problem = adoptionProblem(project);
 	if (problem !== undefined) throw new Error(problem);
-	const result: Adopted = { added: [], edited: [], clashes: [] };
+	const result: Adopted = { added: [], edited: [], clashes: [], notes: [] };
 	const hadPackage = fs.existsSync(path.join(dir, "package.json"));
+	const named = hadPackage && project.name !== undefined;
 	writeAdoption(dir, project, spec);
 	const model = modelOf(dir);
-	addKitPackages(dir, project.language, kitOf(project.language), model, { setManager: !hadPackage });
+	const packages = addKitPackages(dir, project.language, kitOf(project.language), model, { setManager: !hadPackage });
 	if (!hadPackage) result.added.push("package.json");
-	if (model.compiler === "rbxtsc" && limitTsconfig(dir)) {
+	else {
 		result.edited.push(
-			'tsconfig.json: added "include": ["src"], since without it rbxtsc compiles the kit\'s TypeScript (rbx-forge.config.ts, .baseplate/tooling) too',
+			`package.json: added the "baseplate" block${named ? "" : ` and "name": "${spec.name}"`}${packages.length === 0 ? "" : `, and the devDependencies ${packages.join(", ")}`}; its other keys, their order and its formatting are as they were`,
 		);
+	}
+	if (model.compiler === "rbxtsc") {
+		const tsconfig = limitTsconfig(dir);
+		if (tsconfig.changed) {
+			result.edited.push(
+				'tsconfig.json: added "include": ["src"], since without it rbxtsc compiles the kit\'s TypeScript (rbx-forge.config.ts, .baseplate/tooling) too',
+			);
+		}
+		if (tsconfig.missing.length > 0) {
+			result.notes.push(
+				`tsconfig.json extends ${tsconfig.missing.join(", ")}, which isn't installed, so adopt can't tell whether it limits \`include\`. Without one, rbxtsc compiles the kit's TypeScript (rbx-forge.config.ts, .baseplate/tooling) too: add "include": ["src"] if the compile fails on them.`,
+			);
+		}
 	}
 	result.added.push(...ensureEditorFiles(dir, project.language));
 	const mise = miseToml(project, model, spec.adoption);
@@ -380,39 +505,116 @@ export function adoptTools(dir: string, project: ExistingProject, spec: AdoptSpe
 	return result;
 }
 
+/** The kit's file Baseplate writes last, after the check has said which steps the project fails: AGENTS.md names them. */
+const COMPOSED_LAST = "AGENTS.md";
+
 /**
  * The second half: the kit's files, where the project has none; its version beside a file it has
- * (`<file>.baseplate-new`, to merge by hand); the generated and build folders ignored; and the record
- * of the agent files `create-baseplate sync` merges against.
+ * (`<file>.baseplate-new`, to merge by hand); the hooks and permissions of the agent tools merged into
+ * the settings files the project has; the generated and build folders ignored. Everything but AGENTS.md,
+ * which `adoptAgents` composes once the baseline has run.
  */
 export function adoptKit(dir: string, spec: AdoptSpec, result: Adopted): Adopted {
 	const temp = renderKit(dir, spec);
 	try {
-		for (const file of fs.readdirSync(temp, { recursive: true, encoding: "utf8" })) {
+		const linked: string[] = [];
+		for (const file of fs.readdirSync(temp, { recursive: true, encoding: "utf8" }).sort()) {
 			const from = path.join(temp, file);
-			if (!fs.statSync(from).isFile()) continue;
 			const relative = file.split(path.sep).join("/");
+			if (linked.some((folder) => relative.startsWith(`${folder}/`))) continue;
+			const stat = fs.lstatSync(from);
+			if (stat.isSymbolicLink()) {
+				linked.push(relative);
+				placeLink(dir, relative, fs.readlinkSync(from), result);
+				continue;
+			}
+			if (!stat.isFile() || (spec.adoption === "agents" && relative === COMPOSED_LAST)) continue;
+			const to = path.join(dir, relative);
+			const had = fs.existsSync(to);
+			if (had && SETTINGS_FILES.includes(relative)) {
+				const merged = mergedSettings(fs.readFileSync(to, "utf8"), fs.readFileSync(from, "utf8"));
+				if (merged !== undefined) {
+					if (merged.added !== "") {
+						fs.writeFileSync(to, merged.text);
+						result.edited.push(
+							`${relative}: added Baseplate's ${merged.added} after your own entries; everything of yours is as it was`,
+						);
+					}
+					continue;
+				}
+				result.notes.push(
+					`${relative} isn't plain JSON, so Baseplate's version is beside it as ${relative}${CLASH_SUFFIX} and its hooks aren't active yet: merge its "hooks" and "permissions" into your file.`,
+				);
+			}
 			place(
 				dir,
 				relative,
-				(to) => {
-					fs.copyFileSync(from, to);
-					fs.chmodSync(to, fs.statSync(from).mode);
+				(at) => {
+					fs.copyFileSync(from, at);
+					fs.chmodSync(at, stat.mode);
 				},
-				(to) => fs.readFileSync(to, "utf8") === fs.readFileSync(from, "utf8"),
+				(at) => fs.readFileSync(at, "utf8") === fs.readFileSync(from, "utf8"),
 				result,
 			);
 		}
-		if (spec.adoption === "agents") writeBase(dir, { version: spec.version, files: readAgentFiles(temp).files });
+		if (spec.adoption === "agents") result.base = readAgentFiles(temp).files;
 	} finally {
 		fs.rmSync(temp, { recursive: true, force: true });
 	}
-	ignoreGenerated(dir, modelOf(dir).language);
-	return {
-		added: [...new Set(result.added)].sort(),
-		edited: result.edited,
-		clashes: [...new Set(result.clashes)].sort(),
-	};
+	const hadIgnore = fs.existsSync(path.join(dir, ".gitignore"));
+	const ignored = ignoreGenerated(dir, modelOf(dir).language);
+	if (ignored.length > 0 && !hadIgnore) result.added.push(".gitignore");
+	else if (ignored.length > 0)
+		result.edited.push(`.gitignore: added ${ignored.join(", ")}, which the kit's tasks write`);
+	return finished(result);
+}
+
+/** A symbolic link of the kit (`.claude/skills`), made where the project has nothing of that name. */
+function placeLink(dir: string, relative: string, target: string, into: Adopted) {
+	const to = path.join(dir, relative);
+	const there = fs.lstatSync(to, { throwIfNoEntry: false });
+	if (there === undefined) {
+		makeLink(to, target);
+		into.added.push(relative);
+	} else if (!there.isSymbolicLink() || fs.readlinkSync(to) !== target) {
+		into.notes.push(
+			`${relative} is yours, so Baseplate's skills in ${path.posix.normalize(path.posix.join(path.posix.dirname(relative), target))}/ aren't linked into it: link or copy them there, or point your agent tool at that folder.`,
+		);
+	}
+}
+
+const finished = (result: Adopted): Adopted => ({
+	...result,
+	added: [...new Set(result.added)].sort(),
+	clashes: [...new Set(result.clashes)].sort(),
+});
+
+/**
+ * The third step, after the baseline: AGENTS.md composed for the project as the check now sees it (it names
+ * the steps turned off), beside the project's own where it has one, and the record of the agent files
+ * `create-baseplate sync` merges against.
+ */
+export function adoptAgents(dir: string, spec: AdoptSpec, result: Adopted): Adopted {
+	if (spec.adoption !== "agents") return finished(result);
+	const temp = renderKit(dir, spec);
+	try {
+		const from = path.join(temp, COMPOSED_LAST);
+		place(
+			dir,
+			COMPOSED_LAST,
+			(to) => fs.copyFileSync(from, to),
+			(to) => fs.readFileSync(to, "utf8") === fs.readFileSync(from, "utf8"),
+			result,
+		);
+		const kit = readAgentFiles(temp).files;
+		writeBase(dir, {
+			version: spec.version,
+			files: { ...result.base, ...(kit[COMPOSED_LAST] === undefined ? {} : { [COMPOSED_LAST]: kit[COMPOSED_LAST] }) },
+		});
+	} finally {
+		fs.rmSync(temp, { recursive: true, force: true });
+	}
+	return finished(result);
 }
 
 /** The lines of the empty project's .gitignore that name what the kit and its tools write; the Wally folders are the project's own. */
@@ -420,21 +622,47 @@ function ignoredByKit(language: string): string[] {
 	const folder = templateEmpty(language);
 	const file = [".gitignore", "_gitignore"].map((name) => path.join(folder, name)).find((at) => fs.existsSync(at));
 	const lines = file === undefined ? [] : fs.readFileSync(file, "utf8").split(/\r?\n/);
-	return lines.filter((line) => line.trim() !== "" && !line.startsWith("#") && !/^\/(Server|Dev)?Packages$/.test(line));
+	const generated = generatedProjects(true);
+	return lines
+		.filter((line) => line.trim() !== "" && !line.startsWith("#") && !/^\/(Server|Dev)?Packages$/.test(line))
+		.map((line) =>
+			line === "game.project.json" ? generated.game : line === "test.project.json" ? generated.test : line,
+		);
 }
 
-/** Adds to the project's .gitignore what the kit's tasks write and the project doesn't ignore yet. */
-export function ignoreGenerated(dir: string, language: string) {
+/** A .gitignore line as git compares them: without the slashes that anchor it or mark a folder. */
+const normalized = (line: string) => {
+	const negated = line.startsWith("!");
+	const rest = (negated ? line.slice(1) : line)
+		.trim()
+		.replace(/^(\*\*\/|\/)/, "")
+		.replace(/\/$/, "");
+	return `${negated ? "!" : ""}${rest}`;
+};
+
+/**
+ * Adds to the project's .gitignore what the kit's tasks write and the project doesn't ignore yet
+ * (compared without the slashes that anchor a line or mark a folder), never a file the project has as
+ * its own project file. Returns the lines it added.
+ */
+export function ignoreGenerated(dir: string, language: string): string[] {
 	const file = path.join(dir, ".gitignore");
 	const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-	const have = new Set(text.split(/\r?\n/).map((line) => line.trim().replace(/^\//, "")));
-	const missing = ignoredByKit(language).filter((line) => line.startsWith("!") || !have.has(line.replace(/^\//, "")));
-	if (missing.length === 0) return;
-	const head = text === "" || text.endsWith("\n") ? "" : "\n";
+	const have = new Set(text.split(/\r?\n/).map(normalized));
+	const missing = ignoredByKit(language).filter(
+		(line) =>
+			!have.has(normalized(line)) &&
+			// A project file of the project's own is never ignored.
+			!(/\.project\.json$/.test(line) && fs.existsSync(path.join(dir, normalized(line)))),
+	);
+	if (missing.length === 0) return [];
+	const eol = text.includes("\r\n") ? "\r\n" : "\n";
+	const head = text === "" || text.endsWith("\n") ? "" : eol;
 	fs.writeFileSync(
 		file,
-		`${text}${head}${text === "" ? "" : "\n"}# Written by Baseplate's tasks\n${missing.join("\n")}\n`,
+		`${text}${head}${text === "" ? "" : eol}# Written by Baseplate's tasks${eol}${missing.join(eol)}${eol}`,
 	);
+	return missing;
 }
 
 /** Records in package.json which create-baseplate added itself, how much of it, and for which agent tools. */
@@ -454,8 +682,7 @@ function writeAdoption(dir: string, project: ExistingProject, spec: AdoptSpec) {
 		// The place the project was made from, which Studio keeps the world in.
 		...(project.fromPlace === undefined ? {} : { place: project.fromPlace }),
 	};
-	const indent = /^([ \t]+)"/m.exec(text ?? "")?.[1] ?? "\t";
-	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, indent)}\n`);
+	fs.writeFileSync(file, stringifyLike(pkg, text));
 }
 
 /** The template's tests of its own tooling stay out of a project: they test Baseplate's code, not the project's. */

@@ -3,6 +3,7 @@ import path from "node:path";
 import { checkOffAdded, rulesTurnedOff } from "../scripts/rules.ts";
 import { type GameSettings, gameRoot, gameSettings } from "./game.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
+import { runsScript } from "./shell-words.ts";
 import { isShell, stampShell } from "./written.ts";
 
 export interface Payload {
@@ -48,10 +49,12 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 				] as [RegExp, string][])
 			: []),
 		[
-			world
-				? /^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/
-				: /^((projects\/[^/]+\/)?(game|test)|test\.[^/]+)\.project\.json$/,
-			`.baseplate/tooling/scripts/game-project.ts writes it from default.project.json${world ? " and world/" : ""}: run \`mise run check\``,
+			settings.adopted
+				? /^baseplate\.(game|test)\.project\.json$/
+				: world
+					? /^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/
+					: /^((projects\/[^/]+\/)?(game|test)|test\.[^/]+)\.project\.json$/,
+			`.baseplate/tooling/scripts/game-project.ts writes it from ${settings.adopted ? "the project's own project file" : "default.project.json"}${world ? " and world/" : ""}: run \`mise run check\``,
 		],
 		...(world
 			? ([
@@ -112,10 +115,10 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 			? "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready."
 			: "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready.";
 	}
-	if (/\b(node|bun|deno|tsx)\b[^|;&\n]*baseline\.ts\b/.test(command)) {
+	if (runsScript(command, "baseline.ts") || /--baseline(?=\s|$)/.test(bare)) {
 		return ".baseplate/tooling/scripts/baseline.ts turns off the check's failing steps, which is the user's call: fix what the check reports, or ask the user.";
 	}
-	if (/\b(node|bun|deno|tsx)\b[^|;&\n]*with-env\.ts\b/.test(command)) {
+	if (runsScript(command, "with-env.ts")) {
 		return ".baseplate/tooling/scripts/with-env.ts hands .env's keys to the command after it; only mise's tasks run it. Run the task that needs them (`mise run test:engine`, `ui`, `errors`), or ask the user.";
 	}
 	if (
@@ -123,6 +126,9 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 		/core\.hooksPath(?:=|\s+)(?!\.githooks(?=["'\s]|$))[^\s-]/.test(unmessaged)
 	) {
 		return "Leave the commit hook on; commit normally and fix what it reports.";
+	}
+	if (/\b(npm|pnpm|yarn|bun)\s+pkg\s+(set|delete)\b[^|;&\n]*\bbaseplate\b/.test(bare)) {
+		return "package.json's `baseplate` block records what the user chose, including the check's steps and rules they turn off: only the user changes it.";
 	}
 	const manager = settings.packageManager;
 	const others = ["pnpm", "npm", "yarn", "bun"].filter((name) => name !== manager).join("|");
@@ -411,8 +417,10 @@ export function guardReason(
 	}
 	const packageJson = path.join(root, "package.json");
 	const patchesPackage =
-		toolName === "apply_patch" && command !== undefined && patched(command).some((file) => file === "package.json");
-	if (patchesPackage || files.some((file) => path.resolve(start, file) === packageJson)) {
+		toolName === "apply_patch" &&
+		command !== undefined &&
+		patched(command).some((file) => file.toLowerCase() === "package.json");
+	if (patchesPackage || files.some((file) => path.resolve(start, file).toLowerCase() === packageJson.toLowerCase())) {
 		const reason = rulesReason(payload, input, packageJson);
 		if (reason !== undefined) return reason;
 	}

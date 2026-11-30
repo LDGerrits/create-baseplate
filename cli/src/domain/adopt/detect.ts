@@ -125,7 +125,10 @@ export function mappedSources(project: unknown, dir: string): string[] {
 export function detectProject(dir: string): ExistingProject | undefined {
 	if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return undefined;
 	const files = fs.readdirSync(dir);
-	const projects = files.filter((file) => file.endsWith(".project.json")).sort();
+	// The files the tooling writes (baseplate.game.project.json) are not the project's own.
+	const projects = files
+		.filter((file) => file.endsWith(".project.json") && !/^baseplate\.(game|test)\.project\.json$/.test(file))
+		.sort();
 	const projectFile = projects.includes("default.project.json") ? "default.project.json" : projects[0];
 	const manager = managerPins(dir);
 	let pkg:

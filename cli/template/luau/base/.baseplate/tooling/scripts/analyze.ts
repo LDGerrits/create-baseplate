@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 // cross-spawn finds luau-lsp on Windows without a shell, which would split paths with spaces.
 import spawn from "cross-spawn";
-import { gameModel } from "../hooks/game.ts";
+import { gameModel, generatedProjects } from "../hooks/game.ts";
 
 const ROOT = process.env.ROOT ?? process.cwd();
 const definitions = path.join(ROOT, ".luau-lsp", "globalTypes.d.luau");
@@ -42,9 +42,10 @@ const sources =
 				)
 				.map((file) => path.relative(process.cwd(), file));
 if (sources.length === 0) process.exit(0);
-const project = (
-	fs.existsSync("game.project.json") ? JSON.parse(fs.readFileSync("game.project.json", "utf8")) : {}
-) as { globIgnorePaths?: string[] };
+const gameProject = generatedProjects(model.adopted).game;
+const project = (fs.existsSync(gameProject) ? JSON.parse(fs.readFileSync(gameProject, "utf8")) : {}) as {
+	globIgnorePaths?: string[];
+};
 // luau-lsp matches its globs against paths from here, as the project file's are.
 const ignored = (project.globIgnorePaths ?? []).map((glob) => `--ignore=${glob}`);
 

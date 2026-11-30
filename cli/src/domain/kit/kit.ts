@@ -153,8 +153,11 @@ export function baseFiles(language: Language): string[] {
 		const file = path.relative(base, path.join(entry.parentPath, entry.name)).split(path.sep).join("/");
 		if (file !== SYMLINKS_FILE) found.push(file.replace(/(^|\/)_gitignore$/, "$1.gitignore"));
 	}
-	// npm doesn't pack symbolic links, so a built template lists them instead.
-	return [...new Set([...found, ...Object.keys(baseLinks(language))])].sort();
+	// npm doesn't pack symbolic links, so a built template lists them instead. What lies under a link is the
+	// link's target's, which a source checkout's recursive listing also walks into.
+	const links = Object.keys(baseLinks(language));
+	const own = found.filter((file) => !links.some((link) => file.startsWith(`${link}/`)));
+	return [...new Set([...own, ...links])].sort();
 }
 
 /** The symbolic links of the language's `base/` and what each points to, from the root, with `/`. */

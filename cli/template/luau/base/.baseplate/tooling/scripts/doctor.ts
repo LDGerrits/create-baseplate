@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import util from "node:util";
-import { gameRoot, gameSettings } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects } from "../hooks/game.ts";
 import { checkOffIn } from "./rules.ts";
 import { type Host, realHost, SERVER, studioLauncher } from "./studio-mcp.ts";
 import { mainCheckout } from "./worktree.ts";
@@ -167,7 +167,7 @@ export function generatedCheck(host: DoctorHost): Check {
 		gameSettings(host.root).managed === "full" &&
 		host.exists(path.join(host.root, ".baseplate/tooling/scripts/world-types.ts"));
 	const missing = placeFolders(host).flatMap((place) =>
-		["game.project.json", ...(typed ? ["src/world.d.ts"] : [])]
+		[generatedProjects(gameSettings(host.root).adopted).game, ...(typed ? ["src/world.d.ts"] : [])]
 			.map((file) => path.join(place, file))
 			.filter((file) => !host.exists(file))
 			.map((file) => path.relative(host.root, file).replaceAll("\\", "/")),

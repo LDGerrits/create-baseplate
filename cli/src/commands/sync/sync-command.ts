@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { isLanguage } from "../../domain/add-ons/language.ts";
+import { stringifyLike } from "../../base/json-text.ts";
+import { isLanguage, type Language } from "../../domain/add-ons/language.ts";
 import { addOnsByLanguage, managedOf, NONE, settleChoices } from "../../domain/add-ons/questions.ts";
 import {
 	type AdoptSpec,
@@ -33,7 +34,8 @@ import type { AgentTool } from "../../domain/agent-files/agent-tools.ts";
 import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
-import { kitOf, modelOf, TASKS_FILE } from "../../domain/kit/kit.ts";
+import { makeLink } from "../../domain/kit/compose.ts";
+import { baseLinks, kitOf, modelOf, TASKS_FILE } from "../../domain/kit/kit.ts";
 import { addKitPackages } from "../../domain/kit/project-files.ts";
 import { migrateMise } from "../../domain/kit/tasks.ts";
 
@@ -63,6 +65,49 @@ function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFil
 	}
 }
 
+/**
+ * `.claude/skills` as a folder of copies, which an earlier adopt made of the kit's link to .agents/skills, so
+ * sync never updated them: the link again, where the copies are the same as .agents/skills. Returns what it
+ * did, or why it left them.
+ */
+function relinkSkills(dir: string, language: Language, check: boolean): { text: string; stale: boolean } | undefined {
+	const at = path.join(dir, ".claude", "skills");
+	const target = baseLinks(language)[".claude/skills"];
+	if (target === undefined || !fs.lstatSync(at, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+	const source = path.resolve(path.dirname(at), target);
+	const filesOf = (folder: string) =>
+		fs.existsSync(folder)
+			? fs
+					.readdirSync(folder, { recursive: true, encoding: "utf8" })
+					.filter((file) => fs.statSync(path.join(folder, file)).isFile())
+					.sort()
+			: [];
+	const mine = filesOf(at);
+	const same =
+		fs.existsSync(source) &&
+		JSON.stringify(mine) === JSON.stringify(filesOf(source)) &&
+		mine.every(
+			(file) => fs.readFileSync(path.join(at, file), "utf8") === fs.readFileSync(path.join(source, file), "utf8"),
+		);
+	if (!same) {
+		return {
+			text: `! .claude/skills is a folder of copies that differ from .agents/skills, so sync leaves it and its skills stay out of date: move what's yours into .agents/skills, delete .claude/skills, and run create-baseplate sync`,
+			stale: false,
+		};
+	}
+	if (check)
+		return {
+			text: "✗ .claude/skills holds copies of .agents/skills, which sync would replace by a link: run create-baseplate sync.",
+			stale: true,
+		};
+	fs.rmSync(at, { recursive: true, force: true });
+	makeLink(at, target);
+	return {
+		text: "replaced .claude/skills, a copy of .agents/skills, by a link to it, so it stays current",
+		stale: false,
+	};
+}
+
 const THIN_KIT_AGENTS: AgentTool[] = ["claude", "codex"];
 
 /** This version's kit for the project in `dir`, composed from the project's own files. */
@@ -77,30 +122,48 @@ function ownKit(dir: string, spec: AdoptSpec, keepToolingTests: boolean): AgentF
 
 /**
  * A project adopted with the thin kit: the kit's npm packages join package.json and mise.toml is
- * made like a new adoption's, keeping the project's pins. Its old hooks and scripts leave with the
- * agent files merge, since this version's kit doesn't have them.
+ * made like a new adoption's, keeping the project's pins and everything of its own (what Baseplate wrote
+ * is told from what the project added by the exact text). Its old hooks and scripts leave with the
+ * agent files merge, since this version's kit doesn't have them. Says what it changed.
  */
 function migrateThinKit(dir: string, project: NonNullable<ReturnType<typeof detectProject>>, spec: AdoptSpec) {
 	const model = modelOf(dir);
-	addKitPackages(dir, project.language, kitOf(project.language), model, { setManager: false });
+	const packages = addKitPackages(dir, project.language, kitOf(project.language), model, { setManager: false });
 	const miseFile = path.join(dir, "mise.toml");
-	const { text, ownSteps } = migrateThinMise(
+	const { text, ownSteps, notes } = migrateThinMise(
 		fs.readFileSync(miseFile, "utf8"),
 		miseToml({ ...project, mise: false }, model, spec.adoption),
+		project,
 	);
 	fs.writeFileSync(miseFile, text);
-	ensureEditorFiles(dir, project.language);
-	ignoreGenerated(dir, project.language);
+	const written = ensureEditorFiles(dir, project.language);
+	const ignored = ignoreGenerated(dir, project.language);
 	const packageFile = path.join(dir, "package.json");
-	const pkg = JSON.parse(fs.readFileSync(packageFile, "utf8")) as { baseplate?: Record<string, unknown> };
-	pkg.baseplate = { ...pkg.baseplate, agents: spec.agents };
-	const indent = /^([ \t]+)"/m.exec(fs.readFileSync(packageFile, "utf8"))?.[1] ?? "\t";
-	fs.writeFileSync(packageFile, `${JSON.stringify(pkg, undefined, indent)}\n`);
+	const original = fs.readFileSync(packageFile, "utf8");
+	if (spec.adoption === "agents") {
+		const pkg = JSON.parse(original) as { baseplate?: Record<string, unknown> };
+		pkg.baseplate = { ...pkg.baseplate, agents: spec.agents };
+		fs.writeFileSync(packageFile, stringifyLike(pkg, original));
+	}
 	console.log("updated mise.toml and package.json for the full kit");
+	if (packages.length > 0) console.log(`package.json: added the devDependencies ${packages.join(", ")}`);
+	if (written.length > 0) console.log(`added ${written.join(", ")}`);
+	if (ignored.length > 0) console.log(`.gitignore: added ${ignored.join(", ")}`);
+	for (const note of notes) console.log(`! mise.toml: ${note}`);
 	if (ownSteps.length > 0) {
 		console.log(
 			`! Steps you added to the check task are in the task project-check now; the kit's check doesn't run them: ${ownSteps.join("; ")}`,
 		);
+	}
+	if (spec.adoption === "tools") {
+		const left = [".agents/package.json", ".agents/scripts/check-pins.ts", ".agents/scripts/tool-pins.ts"].filter(
+			(file) => fs.existsSync(path.join(dir, file)),
+		);
+		if (left.length > 0) {
+			console.log(
+				`! The thin kit's ${left.join(", ")} aren't used any more (the check is in .baseplate/tooling now): delete them once you've looked.`,
+			);
+		}
 	}
 	console.log(
 		"Next: mise lock && mise install, then your package manager's install, then mise run check. If steps fail on the project's old code: mise exec -- node .baseplate/tooling/scripts/baseline.ts turns them off, named in package.json.",
@@ -139,13 +202,16 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		};
 		if (migrating && check) {
 			console.log(
-				"✗ This project has the agent setup create-baseplate added before the full kit: run create-baseplate sync, which replaces it.",
+				`✗ This project has the ${origin.adopted === "agents" ? "agent setup" : "tooling"} create-baseplate added before the full kit: run create-baseplate sync, which replaces it.`,
 			);
 		}
 		if (migrating && !check) migrateThinKit(dir, project, spec);
+		const relinked =
+			origin.adopted === "agents" && isLanguage(language) ? relinkSkills(dir, language, check) : undefined;
+		if (relinked !== undefined) console.log(relinked.text);
 		const theirs = ownKit(dir, spec, keepToolingTests);
 		const code = applySync(dir, version, origin.version, theirs, check, origin.adopted === "agents");
-		return migrating && check ? 1 : code;
+		return (migrating && check) || relinked?.stale === true ? 1 : code;
 	}
 	// A game from before the tooling moved into .baseplate/tooling still runs it from scripts/, which
 	// its mise.toml, configs and commit hook name: replacing the hooks alone would break its check.
@@ -203,11 +269,19 @@ function applySync(
 	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
 	const ours = readAgentFiles(dir);
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
-	const changed = planChanges(plan, base.files) || base.version !== version || pinned !== version;
+	// A project adopted with the tools alone has no agent files, and records none.
+	const changed = record
+		? planChanges(plan, base.files) || base.version !== version || pinned !== version
+		: pinned !== version;
 	const clashes = plan.conflicts.map((file) => file + CLASH_SUFFIX);
 
 	if (check) {
-		if (changed) console.log(`✗ The agent files aren't create-baseplate ${version}'s yet: run create-baseplate sync.`);
+		if (changed && record)
+			console.log(`✗ The agent files aren't create-baseplate ${version}'s yet: run create-baseplate sync.`);
+		else if (changed)
+			console.log(
+				`✗ package.json pins create-baseplate ${pinned ?? "none"}, not ${version}: run create-baseplate sync.`,
+			);
 		if (toolingStale) {
 			console.log(
 				`✗ ${TOOLING_DIR} isn't create-baseplate ${version}'s: run create-baseplate sync, which replaces it.`,
@@ -241,6 +315,10 @@ function applySync(
 		console.log(`✗ ${file}: your edits and the template's change touch the same lines.`);
 		console.log(`  The template's version is in ${clash}: merge what you want of it into ${file}, then delete it.`);
 	}
-	console.log(`The agent files are create-baseplate ${version}'s (recorded in ${BASE_FILE}).`);
+	console.log(
+		record
+			? `The agent files are create-baseplate ${version}'s (recorded in ${BASE_FILE}).`
+			: `The tooling is create-baseplate ${version}'s.`,
+	);
 	return clashes.length > 0 ? 1 : 0;
 }

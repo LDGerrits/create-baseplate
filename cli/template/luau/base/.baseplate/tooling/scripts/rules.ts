@@ -8,7 +8,9 @@
 // (`"naming": false`), or on (`"specs": true`) one that is off until it does, and the check says
 // which are off each time it passes. Agents follow the rules left on and never turn one off
 // themselves (the guard hook stops them); that is the user's call.
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import { isStarter, type Stack } from "../hooks/game.ts";
 
 export const RULES = {
@@ -126,4 +128,48 @@ export function readCheckOff(packageJson = "package.json"): Record<string, strin
 export function checkOffAdded(before: string, after: string): string[] {
 	const had = checkOffIn(before);
 	return Object.keys(checkOffIn(after)).filter((step) => !(step in had));
+}
+
+/**
+ * What package.json turns off (`baseplate.check.off` steps, `baseplate.rules`) that the version the user
+ * committed doesn't: HEAD's, or the index's while a commit is in progress (git sets GIT_INDEX_FILE for its
+ * hooks), so the user's own commit of the change passes. Turning one off is the user's call, and this is
+ * where it is judged, whatever wrote the file: the guard's edit checks are only the early warning. With no
+ * git, no commit, or no Baseplate record in the committed file yet (the first commit of an adopted project
+ * is the one that records its baseline) nothing is compared, and `note` says why.
+ */
+export function turnedOffSinceCommit(
+	root: string,
+	env: NodeJS.ProcessEnv = process.env,
+): { added: string[]; note?: string } {
+	const from = env.GIT_INDEX_FILE === undefined ? "HEAD" : "";
+	const shown = spawnSync("git", ["show", `${from}:./package.json`], {
+		cwd: root,
+		encoding: "utf8",
+		maxBuffer: 16 * 1024 * 1024,
+	});
+	if (shown.error !== undefined || shown.status !== 0) {
+		return { added: [], note: "package.json isn't committed yet, so what it turns off isn't compared with a commit" };
+	}
+	let committed: { baseplate?: unknown };
+	try {
+		committed = JSON.parse(shown.stdout) as { baseplate?: unknown };
+	} catch {
+		return { added: [], note: "the committed package.json isn't JSON" };
+	}
+	if (committed.baseplate === undefined) {
+		return { added: [], note: "the committed package.json has no baseplate record yet, so nothing is compared" };
+	}
+	let current = "";
+	try {
+		current = fs.readFileSync(path.join(root, "package.json"), "utf8");
+	} catch {
+		return { added: [] };
+	}
+	return {
+		added: [
+			...checkOffAdded(shown.stdout, current).map((step) => `check.off.${step}`),
+			...rulesTurnedOff(shown.stdout, current).map((rule) => `rules.${rule}`),
+		],
+	};
 }

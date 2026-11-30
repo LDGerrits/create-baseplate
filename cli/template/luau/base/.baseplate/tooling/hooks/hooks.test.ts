@@ -27,6 +27,7 @@ const rogenGame = {
 	generator: "rogen",
 	template: false,
 	packageManager: "pnpm",
+	adopted: false,
 	compiler: "none",
 } as const;
 const reason = (payload: Payload) => guardReason(payload, root, root, rogenGame);
@@ -803,6 +804,7 @@ test("a partial game writes its own world files, and the template edits its own 
 		generator: "rogen",
 		template: false,
 		packageManager: "pnpm",
+		adopted: false,
 		compiler: "none",
 	} as const;
 	const partial = { ...full, managed: "partial" } as const;
@@ -830,6 +832,7 @@ test("the code's project file is Rogen's to write, and a game without Rogen writ
 		generator: "rogen",
 		template: false,
 		packageManager: "pnpm",
+		adopted: false,
 		compiler: "none",
 	} as const;
 	const byHand = { ...rogen, generator: "none" } as const;
@@ -844,4 +847,54 @@ test("the code's project file is Rogen's to write, and a game without Rogen writ
 test("running the check through mise x counts as the check, at the tooling's path", () => {
 	assert.ok(runsTask("mise x -- node .baseplate/tooling/scripts/check.ts"));
 	assert.ok(!runsTask("mise x -- node scripts/check.ts"));
+});
+
+test("the baseline guard reads a command as the shell does: it stops a runtime running the script, however it is spelled, and nothing that only names it", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guard-baseline-"));
+	fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "x", baseplate: { adopted: "agents" } }));
+	const reason = (command: string) => guardReason({ tool_name: "Bash", tool_input: { command } }, dir, dir);
+	for (const command of [
+		"node .baseplate/tooling/scripts/baseline.ts",
+		"node .baseplate/tooling/scripts/baselin?.ts",
+		"mise exec -- node .baseplate/tooling/scripts/baseline.ts",
+		"cd .baseplate/tooling/scripts; node baseline.ts",
+		"node .baseplate/tooling/scripts/check.ts --baseline",
+		"npm pkg set baseplate.check.off.place=skip",
+		"pnpm pkg set baseplate.check.off.place=skip",
+	]) {
+		assert.match(reason(command) ?? "", /user's|records what the user chose/, command);
+	}
+	for (const command of [
+		"grep -n node .baseplate/tooling/scripts/baseline.ts",
+		"git commit -m 'explain why node runs baseline.ts once'",
+		"npm pkg get name",
+	]) {
+		assert.equal(reason(command), undefined, command);
+	}
+	// package.json by any case, as on a case-insensitive filesystem.
+	const write = (file: string) =>
+		guardReason(
+			{
+				tool_name: "Write",
+				tool_input: {
+					file_path: file,
+					content: JSON.stringify({ baseplate: { adopted: "agents", check: { off: { place: "x" } } } }),
+				},
+			},
+			dir,
+			dir,
+		);
+	assert.match(write("package.json") ?? "", /step `place` is the user's call/);
+	assert.match(write("PACKAGE.JSON") ?? "", /step `place` is the user's call/);
+});
+
+test("in an adopted project the guard keeps to the files the tooling writes, never the project's own project files", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guard-adopted-"));
+	fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "x", baseplate: { adopted: "agents" } }));
+	const edit = (file: string) =>
+		guardReason({ tool_name: "Edit", tool_input: { file_path: file, old_string: "a", new_string: "b" } }, dir, dir);
+	assert.match(edit("baseplate.game.project.json") ?? "", /is generated/);
+	assert.match(edit("baseplate.test.project.json") ?? "", /is generated/);
+	assert.equal(edit("game.project.json"), undefined, "the project's own game.project.json");
+	assert.equal(edit("test.project.json"), undefined);
 });

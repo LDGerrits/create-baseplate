@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { stringifyLike } from "../../base/json-text.ts";
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import { holds, type Kit, type KitName, type Model } from "./kit.ts";
@@ -80,7 +81,9 @@ const RENOVATE_NOTE = /; on Renovate's updates,\n# \.github\/workflows\/renovate
 
 /**
  * Gives the project's package.json the kit's packages it lacks (devDependencies, at base's
- * versions), and base's `packageManager`; makes the file when the project has none.
+ * versions), and base's `packageManager`; makes the file when the project has none. A file the project
+ * has keeps its keys in their order, its indentation and its line endings; the new packages follow
+ * its own devDependencies unless those are sorted. Returns the names of the packages it added.
  */
 export function addKitPackages(
 	dir: string,
@@ -88,27 +91,33 @@ export function addKitPackages(
 	kit: Kit,
 	model: Model,
 	options: { setManager?: boolean } = {},
-) {
+): string[] {
 	const setManager = options.setManager ?? true;
 	const base = JSON.parse(fs.readFileSync(path.join(templateBase(language), "package.json"), "utf8")) as {
 		packageManager?: string;
 		devDependencies?: Record<string, string>;
 	};
 	const file = path.join(dir, "package.json");
-	const pkg = (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {}) as Record<string, unknown>;
+	const original = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
+	const pkg = (original === undefined ? {} : JSON.parse(original)) as Record<string, unknown>;
 	const wanted = names(kit.packages, model);
 	const have = (pkg.devDependencies ?? {}) as Record<string, string>;
 	const added = Object.entries(base.devDependencies ?? {}).filter(([name]) => wanted.has(name) && !(name in have));
-	if (added.length === 0 && (pkg.packageManager !== undefined || !setManager)) return;
-	const { baseplate, ...rest } = pkg;
-	const next = {
-		...rest,
-		...(setManager && rest.packageManager === undefined && base.packageManager !== undefined
-			? { packageManager: base.packageManager }
-			: {}),
-		devDependencies: Object.fromEntries([...Object.entries(have), ...added].sort(([a], [b]) => a.localeCompare(b))),
-		...(baseplate === undefined ? {} : { baseplate }),
-	};
-	const indent = (fs.existsSync(file) && /^([ \t]+)"/m.exec(fs.readFileSync(file, "utf8"))?.[1]) || "\t";
-	fs.writeFileSync(file, `${JSON.stringify(next, undefined, indent)}\n`);
+	const manager = setManager && pkg.packageManager === undefined ? base.packageManager : undefined;
+	if (added.length === 0 && manager === undefined) return [];
+	const own = Object.entries(have);
+	const sorted = own.every(([name], i) => i === 0 || (own[i - 1]?.[0] ?? "").localeCompare(name) <= 0);
+	const all = [...own, ...added];
+	const devDependencies = Object.fromEntries(sorted ? all.sort(([a], [b]) => a.localeCompare(b)) : all);
+	// A baseplate block that ends the file keeps ending it.
+	const lastIsBaseplate = Object.keys(pkg).at(-1) === "baseplate";
+	const next: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(pkg)) {
+		if (!(lastIsBaseplate && key === "baseplate")) next[key] = key === "devDependencies" ? devDependencies : value;
+	}
+	next.devDependencies ??= devDependencies;
+	if (manager !== undefined) next.packageManager = manager;
+	if (lastIsBaseplate) next.baseplate = pkg.baseplate;
+	fs.writeFileSync(file, stringifyLike(next, original));
+	return added.map(([name]) => name);
 }

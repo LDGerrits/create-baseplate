@@ -277,6 +277,14 @@
 	"edits": [
 		{
 			"when": {
+				"adopted": true
+			},
+			"file": "rbx-forge.config.ts",
+			"from": "rojoProjectPath: \"default.project.json\"",
+			"to": "rojoProjectPath: gameModel().codeProject ?? \"default.project.json\""
+		},
+		{
+			"when": {
 				"managed": "partial",
 				"starter": true
 			},
@@ -564,6 +572,14 @@
 			"file": ".baseplate/tooling/tasks.toml",
 			"from": "Write the generated files of each place: default.project.json (code), game.project.json",
 			"to": "Write the generated files of each place: game.project.json"
+		},
+		{
+			"when": {
+				"adopted": true
+			},
+			"file": ".baseplate/tooling/tasks.toml",
+			"from": "Write the generated files of each place: game.project.json",
+			"to": "Write the generated files of each place: baseplate.game.project.json"
 		},
 		{
 			"when": {

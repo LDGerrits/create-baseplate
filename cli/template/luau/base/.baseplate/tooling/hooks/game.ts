@@ -40,7 +40,23 @@ export interface GameSettings {
 	/** The package manager that installs the project's packages. */
 	packageManager: PackageManager;
 	compiler: Compiler;
+	/** `create-baseplate adopt` added the kit to a project that already existed (package.json's `baseplate.adopted`). */
+	adopted: boolean;
 }
+
+/**
+ * The files the tooling writes beside a place's code project: the code as a game (for builds, tests and
+ * the sourcemap), and its copy for Jest. An adopted project's own project files may be named anything,
+ * `game.project.json` included, so its generated ones are named apart and never overwrite one.
+ */
+export function generatedProjects(adopted: boolean): { game: string; test: string } {
+	return adopted
+		? { game: "baseplate.game.project.json", test: "baseplate.test.project.json" }
+		: { game: "game.project.json", test: "test.project.json" };
+}
+
+/** A file the tooling writes as a project file of its own: never taken for the project's code. */
+const isGeneratedProject = (name: string) => /^baseplate\.(game|test)\.project\.json$/.test(name);
 
 /**
  * The game's settings, from package.json's `baseplate.addOns` and from whether a place has a Rogen
@@ -70,6 +86,7 @@ export function gameSettings(root: string = gameRoot()): GameSettings {
 		template,
 		packageManager: packageManagerOf(root, pkg.packageManager),
 		compiler: languageOf(root) !== "typescript" ? "none" : dependencies.includes("roblox-ts") ? "rbxtsc" : "sloptor",
+		adopted: isAdopted(pkg.baseplate),
 	};
 }
 
@@ -262,8 +279,16 @@ export function placesOf(root: string): Place[] {
 	} catch {}
 	const config = configs.includes("default.rogen.json") ? "default.rogen.json" : configs.sort()[0];
 	const name = path.basename(root);
+	// A project that already existed may keep its Rojo project under another name.
+	let others: string[] = [];
+	try {
+		others = fs
+			.readdirSync(root)
+			.filter((file) => file.endsWith(".project.json") && !isGeneratedProject(file))
+			.sort();
+	} catch {}
 	return [
-		place(name, ".", config === undefined ? [] : [config], ["default.project.json"]) ?? {
+		place(name, ".", config === undefined ? [] : [config], ["default.project.json", ...others]) ?? {
 			name,
 			dir: ".",
 			rogenConfig: undefined,
@@ -389,7 +414,6 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		root,
 		language,
 		starter: isStarter(packageJson(root).baseplate),
-		adopted: isAdopted(packageJson(root).baseplate),
 		places,
 		codeProject: places[0]?.codeProject,
 		mounts,

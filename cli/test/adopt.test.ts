@@ -3,8 +3,9 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { adoptAgents, adoptKit, adoptTools, ignoreGenerated, limitTsconfig } from "../src/domain/adopt/adopt.ts";
 import { detectProject, eslintSetup, packageManagerOf } from "../src/domain/adopt/detect.ts";
-import { migrateThinMise } from "../src/domain/adopt/migrate.ts";
+import { hasThinKit, migrateThinMise } from "../src/domain/adopt/migrate.ts";
 import {
 	extractPlace,
 	missingServices,
@@ -14,6 +15,7 @@ import {
 	scriptsInModels,
 	syncbackProblem,
 } from "../src/domain/adopt/place.ts";
+import { modelOf } from "../src/domain/kit/kit.ts";
 import { parsePins, pinDrift } from "../template/luau/base/.baseplate/tooling/scripts/tool-pins.ts";
 import { CLI, create, GIT_IDENTITY, tempDir } from "./helpers.ts";
 
@@ -220,7 +222,7 @@ test("adopt writes nothing when package.json can't be read, and takes a project 
 	const again = adopt(dir);
 	assert.equal(again.status, 0, again.stdout);
 	const out = JSON.parse(again.stdout) as { added: string[]; clashes: string[] };
-	assert.ok(out.added.includes(".claude/settings.json"));
+	assert.ok(out.added.includes(".claude/CLAUDE.md"), "the agent files come in");
 	assert.deepEqual(out.clashes, ["AGENTS.md", "mise.toml"], "its own mise.toml is the tools-only one, to merge");
 	assert.equal(JSON.parse(read(dir, "package.json")).baseplate.adopted, "agents");
 });
@@ -232,7 +234,7 @@ test("adopt --tools-only adds the tooling and the check, and no agent files", ()
 	const { added } = JSON.parse(result.stdout) as { added: string[] };
 	assert.ok(
 		added.every((file) =>
-			/^\.baseplate\/tooling\/|^(mise\.toml|package\.json|pnpm-workspace\.yaml|\.luaurc|\.vscode\/settings\.json)$/.test(
+			/^\.baseplate\/tooling\/|^(mise\.toml|package\.json|pnpm-workspace\.yaml|\.gitignore|\.luaurc|\.vscode\/settings\.json)$/.test(
 				file,
 			),
 		),
@@ -285,7 +287,10 @@ test("a roblox-ts project keeps its package manager and rbxtsc, and its tsconfig
 	const result = adopt(dir);
 	assert.equal(result.status, 0, result.stdout);
 	assert.match(read(dir, "tsconfig.json"), /^\{\n\t"include": \["src"\],\n\t\/\/ comment/);
-	assert.ok(JSON.parse(result.stdout).edited[0].startsWith("tsconfig.json"));
+	assert.ok(
+		(JSON.parse(result.stdout).edited as string[]).some((change) => change.startsWith("tsconfig.json")),
+		"the tsconfig change is reported",
+	);
 	const mise = read(dir, "mise.toml");
 	assert.match(mise, /\[tasks\.compile\][\s\S]*run = "rbxtsc"/);
 	assert.doesNotMatch(mise, /^pnpm = |sloptor/m);
@@ -372,10 +377,13 @@ test("a project adopted with the thin kit gets the full kit on its first sync", 
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 
+const THIN = { sources: ["src"], projectFile: "default.project.json" };
+
 test("migrateThinMise keeps the project's pins and own tasks, and moves its own check steps aside", () => {
 	const { text, ownSteps } = migrateThinMise(
 		'[tools]\nrojo = "1"\n"x" = "2"\n\n[tasks.check]\nrun = ["selene src", "lune run t"]\n',
 		'# note\n[tools]\nrojo = "9"\nnew = "3"\n\n[settings]\nlocked = true\n',
+		THIN,
 	);
 	assert.deepEqual(ownSteps, ["lune run t"]);
 	assert.match(text, /rojo = "1"/);
@@ -384,6 +392,84 @@ test("migrateThinMise keeps the project's pins and own tasks, and moves its own 
 	assert.match(text, /\[settings\]\nlocked = true/);
 	assert.match(text, /\[tasks\.project-check\]/);
 	assert.doesNotMatch(text, /\[tasks\.check\]/);
+});
+
+test("migrating the thin kit keeps the project's [env], [settings], install and build steps, and a check step that only starts like one adopt wrote", () => {
+	const old = [
+		"[tools]",
+		'node = "24"',
+		"",
+		"[settings]",
+		"locked = true",
+		'lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "windows-x64", "windows-arm64"]',
+		"experimental = true",
+		"",
+		"[env]",
+		'_.path = ["{{config_root}}/node_modules/.bin"]',
+		'MY_FLAG = "1"',
+		"",
+		"[tasks.install]",
+		'description = "Install the packages and set up this clone; safe to rerun"',
+		'run = ["pnpm install", "lune run tools/fetch.luau", "node .agents/scripts/setup.ts"]',
+		"",
+		"[tasks.build]",
+		'description = "My own build"',
+		"run = [",
+		'\t"darklua process src out",',
+		'\t"rojo build default.project.json --output build/game.rbxl",',
+		"]",
+		"",
+		"[tasks.check]",
+		"run = [",
+		'\t"mise run --quiet build",',
+		'\t"stylua --check src",',
+		'\t"stylua --check src --verbose",',
+		'\t"selene src tests",',
+		'\t"node .agents/scripts/check-passed.ts",',
+		"]",
+		"",
+	].join("\n");
+	const fresh = [
+		"[tools]",
+		'node = "24"',
+		"",
+		"[settings]",
+		"locked = true",
+		'lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]',
+		"",
+		"[env]",
+		'_.path = ["{{config_root}}/node_modules/.bin"]',
+		'NODE_USE_ENV_PROXY = "1"',
+		"",
+		"[task_config]",
+		'includes = [".baseplate/tooling/tasks.toml"]',
+		"",
+	].join("\n");
+	const { text, ownSteps, notes } = migrateThinMise(old, fresh, THIN);
+	assert.match(text, /^experimental = true$/m, "the project's [settings] key stays");
+	assert.match(
+		text,
+		/^lockfile_platforms = \["linux-x64", "macos-arm64", "windows-x64"\]$/m,
+		"the one adopt wrote is the kit's now",
+	);
+	assert.match(text, /^MY_FLAG = "1"$/m, "the project's [env] key stays");
+	assert.match(text, /^NODE_USE_ENV_PROXY = "1"$/m, "and the kit's");
+	assert.equal((text.match(/^_\.path/gm) ?? []).length, 1);
+	assert.deepEqual(ownSteps, ["stylua --check src --verbose", "selene src tests"]);
+	assert.match(text, /\[tasks\.project-check\][\s\S]*"stylua --check src --verbose"[\s\S]*"selene src tests"/);
+	assert.doesNotMatch(text, /\[tasks\.project-check\][\s\S]*"mise run --quiet build"/);
+	assert.match(text, /\[tasks\.project-install\][\s\S]*"lune run tools\/fetch\.luau"/);
+	assert.doesNotMatch(text, /\[tasks\.project-install\][\s\S]*(pnpm install|setup\.ts)/);
+	assert.match(text, /\[tasks\.project-build\][\s\S]*"darklua process src out"/);
+	assert.doesNotMatch(text, /\[tasks\.project-build\][\s\S]*rojo build/);
+	assert.match(text, /description = "My own build"/, "a description the project wrote stays");
+	assert.doesNotMatch(text, /^\[tasks\.(check|build|install)\]/m);
+	for (const mentioned of ["MY_FLAG", "experimental", "project-install", "project-build", "project-check"]) {
+		assert.ok(
+			notes.some((note) => note.includes(mentioned)),
+			`reports ${mentioned}`,
+		);
+	}
 });
 
 test("adopt refuses what it can't take yet, and create points an existing project to adopt", () => {
@@ -666,4 +752,280 @@ test("sync refuses a project whose adoption from a place never finished", () => 
 	const sync = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
 	assert.equal(sync.status, 1);
 	assert.match(sync.stdout, /no Rojo project file: run create-baseplate adopt/);
+});
+
+test("the kit never writes over a project file of the project's own, whatever the project calls it", () => {
+	// A project whose only project file is game.project.json, beside a test.project.json of its own.
+	const own = {
+		"default.project.json": undefined,
+		"game.project.json": JSON.stringify({
+			name: "old-game",
+			tree: { $className: "DataModel", ServerScriptService: { $path: "src" } },
+		}),
+		"test.project.json": '{ "name": "mine", "tree": { "$className": "DataModel" } }\n',
+	};
+	const dir = rojoProject(own);
+	const before = { game: read(dir, "game.project.json"), test: read(dir, "test.project.json") };
+	assert.equal(detectProject(dir)?.projectFile, "game.project.json");
+	const result = adopt(dir);
+	assert.equal(result.status, 0, result.stdout);
+	assert.equal(modelOf(dir).codeProject, "game.project.json", "the model reads the project's file, whatever its name");
+	const run = spawnSync("node", [".baseplate/tooling/scripts/game-project.ts"], { cwd: dir, encoding: "utf8" });
+	// It writes the sourcemap with Rojo last, which this machine may not have: the project files come first.
+	assert.ok(run.status === 0 || /rojo sourcemap/.test(run.stderr), `${run.stdout}${run.stderr}`);
+	assert.equal(read(dir, "game.project.json"), before.game, "its own game.project.json is as it was");
+	assert.equal(read(dir, "test.project.json"), before.test, "and its own test.project.json");
+	assert.match(read(dir, "baseplate.game.project.json"), /"\$path": "src"/, "the generated game is named apart");
+	assert.ok(fs.existsSync(path.join(dir, "baseplate.test.project.json")));
+	const ignored = read(dir, ".gitignore").split("\n");
+	assert.ok(ignored.includes("baseplate.game.project.json") && ignored.includes("baseplate.test.project.json"));
+	assert.ok(
+		!ignored.includes("game.project.json") && !ignored.includes("test.project.json"),
+		"never the project's own",
+	);
+	assert.match(
+		read(dir, ".vscode/settings.json"),
+		/"luau-lsp\.sourcemap\.rojoProjectFile": "baseplate\.game\.project\.json"/,
+	);
+	// The guard stops edits to what the tooling writes, not to the project's own files.
+	const probe = (file: string) =>
+		spawnSync("node", [".baseplate/tooling/hooks/guard.ts"], {
+			cwd: dir,
+			input: JSON.stringify({
+				tool_name: "Write",
+				cwd: dir,
+				tool_input: { file_path: path.join(dir, file), content: "{}" },
+			}),
+			encoding: "utf8",
+		}).stdout;
+	assert.match(probe("baseplate.game.project.json"), /generated/);
+	assert.equal(probe("game.project.json"), "", "the project's own file is the agent's to edit");
+});
+
+test("adopt reports every change to the project's own files, and keeps package.json as it is written", () => {
+	const dir = rojoProject({
+		"package.json": '{"name":"one-line","scripts":{"build":"rojo build"}}\n',
+		".gitignore": "build/\n*.rbxl\n!.env.example\n",
+	});
+	const result = adopt(dir);
+	assert.equal(result.status, 0, result.stdout);
+	const out = JSON.parse(result.stdout) as { edited: string[] };
+	const text = read(dir, "package.json");
+	assert.equal(text.trimEnd().split("\n").length, 1, "a one-line file stays on one line");
+	assert.deepEqual(
+		Object.keys(JSON.parse(text)),
+		["name", "scripts", "devDependencies", "baseplate"],
+		"its keys keep their order",
+	);
+	assert.ok(
+		out.edited.some((change) => /^package\.json: .*cross-spawn, lint-staged, rbx-forge/.test(change)),
+		out.edited.join("\n"),
+	);
+	const ignore = out.edited.find((change) => change.startsWith(".gitignore"));
+	assert.ok(
+		ignore !== undefined && !/(^|, )\/build(,|$)/.test(ignore) && !/!\/\.env\.example/.test(ignore),
+		"build/ is /build, and !/.env.example is !.env.example",
+	);
+});
+
+test("ignoreGenerated adds a line once: slashes and negations compare as git reads them", () => {
+	const dir = tempDir();
+	fs.writeFileSync(path.join(dir, ".gitignore"), "build\n.env\n!.env.example\n/.env.*\n");
+	const first = ignoreGenerated(dir, "luau");
+	assert.ok(!first.includes("/build") && !first.includes("/.env") && !first.includes("!/.env.example"), first.join());
+	assert.deepEqual(ignoreGenerated(dir, "luau"), [], "a second run adds nothing");
+	fs.writeFileSync(path.join(dir, "baseplate.game.project.json"), "{}");
+	fs.writeFileSync(path.join(dir, "game.project.json"), "{}");
+	const lines = read(dir, ".gitignore").split("\n");
+	assert.equal(lines.filter((line) => /\.env\.example/.test(line)).length, 1, "the negation is there once");
+	assert.ok(!lines.includes("game.project.json"));
+});
+
+test("adopting a project with its own AGENTS.md and agent settings merges the hooks in and keeps AGENTS.md", () => {
+	const settings =
+		'{\n  "model": "opus",\n  "permissions": { "allow": ["Bash(rojo:*)"], "deny": ["Read(./secret)"] },\n  "hooks": { "Stop": [{ "hooks": [{ "type": "command", "command": "echo mine" }] }] }\n}\n';
+	const dir = rojoProject({ ".claude/settings.json": settings });
+	const result = adopt(dir, "--agents", "claude");
+	assert.equal(result.status, 0, result.stdout);
+	const out = JSON.parse(result.stdout) as { edited: string[]; warnings: string[]; clashes: string[] };
+	const merged = JSON.parse(read(dir, ".claude/settings.json")) as Record<string, any>;
+	assert.equal(merged.model, "opus");
+	assert.deepEqual(
+		merged.permissions.allow.slice(0, 2),
+		["Bash(rojo:*)", "Bash(mise run *)"],
+		"theirs first, ours after",
+	);
+	assert.ok(merged.permissions.deny.includes("Read(./secret)") && merged.permissions.deny.includes("Read(./.env)"));
+	assert.equal(merged.hooks.Stop[0].hooks[0].command, "echo mine", "their hook stays first");
+	assert.match(JSON.stringify(merged.hooks.Stop), /check\.ts claude/, "the check's hook is appended");
+	assert.match(JSON.stringify(merged.hooks.PreToolUse), /guard\.ts claude/, "the guard is active");
+	assert.ok(!fs.existsSync(path.join(dir, ".claude/settings.json.baseplate-new")));
+	assert.ok(out.edited.some((change) => change.startsWith(".claude/settings.json")));
+	assert.deepEqual(out.clashes, ["AGENTS.md"]);
+	assert.ok(
+		out.warnings.some((warning) =>
+			/^AGENTS\.md was already there, so yours stays[\s\S]*merge what you want of it into AGENTS\.md/.test(warning),
+		),
+	);
+	// agent-files.ts doesn't fail the install over the clash, and words it for an adopted project.
+	const script = spawnSync("node", [".baseplate/tooling/scripts/agent-files.ts"], { cwd: dir, encoding: "utf8" });
+	assert.equal(script.status, 0, script.stdout);
+	assert.match(
+		script.stdout,
+		/AGENTS\.md\.baseplate-new holds Baseplate's version of AGENTS\.md, which was there before Baseplate/,
+	);
+	assert.doesNotMatch(script.stdout, /template's update/);
+	const again = adopt(dir, "--agents", "claude");
+	assert.equal(JSON.parse(again.stdout).alreadyAdopted, true, "a rerun is a no-op that points to sync");
+	assert.equal(read(dir, ".claude/settings.json"), read(dir, ".claude/settings.json"));
+	assert.ok(!fs.existsSync(path.join(dir, "AGENTS.md.baseplate-new.baseplate-new")));
+});
+
+test("AGENTS.md is composed after the baseline and recorded as the kit wrote it, so a rerun and sync agree", () => {
+	const dir = rojoProject({ "AGENTS.md": undefined });
+	const project = detectProject(dir);
+	assert.ok(project !== undefined);
+	const spec = { name: "old-game", adoption: "agents" as const, agents: ["claude" as const], version: KIT_VERSION };
+	let result = adoptTools(dir, project, spec);
+	result = adoptKit(dir, spec, result);
+	assert.ok(!fs.existsSync(path.join(dir, "AGENTS.md")), "not written with the kit's other files");
+	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/agent-files.json")), "nor recorded yet");
+	// The baseline turns a step off, as baseline.ts does in package.json.
+	const pkg = JSON.parse(read(dir, "package.json")) as { baseplate: Record<string, unknown> };
+	pkg.baseplate.check = { off: { analyze: "failing when adopted" } };
+	fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(pkg, undefined, "\t"));
+	adoptAgents(dir, spec, result);
+	assert.match(read(dir, "AGENTS.md"), /The check leaves out `analyze` \(failing when adopted\)/);
+	assert.ok(!fs.existsSync(path.join(dir, "AGENTS.md.baseplate-new")));
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+	const rerun = adopt(dir);
+	assert.equal(JSON.parse(rerun.stdout).alreadyAdopted, true);
+	assert.ok(!fs.existsSync(path.join(dir, "AGENTS.md.baseplate-new")), "a rerun writes nothing beside AGENTS.md");
+});
+
+test("a project without ESLint, StyLua or Selene is told of none of them", () => {
+	const luau = rojoProject({ "stylua.toml": undefined, "selene.toml": undefined, "AGENTS.md": undefined });
+	assert.equal(adopt(luau).status, 0);
+	const luauText = read(luau, "AGENTS.md");
+	assert.doesNotMatch(luauText, /selene|stylua/i);
+	const ts = robloxTsProject({ "eslint.config.mjs": undefined, "AGENTS.md": undefined });
+	assert.equal(adopt(ts).status, 0);
+	const tsText = read(ts, "AGENTS.md");
+	assert.doesNotMatch(tsText, /eslint/i);
+	// With the tool, its line stays.
+	const linted = robloxTsProject({ "AGENTS.md": undefined });
+	assert.equal(adopt(linted).status, 0);
+	assert.match(read(linted, "AGENTS.md"), /applying the fixes ESLint can make/);
+});
+
+test("the skills are linked, as in a created game, and sync turns copies of them into the link", () => {
+	const dir = rojoProject({ "AGENTS.md": undefined });
+	assert.equal(adopt(dir, "--agents", "claude").status, 0);
+	const skills = path.join(dir, ".claude", "skills");
+	assert.ok(fs.lstatSync(skills).isSymbolicLink(), ".claude/skills is a link");
+	assert.ok(fs.existsSync(path.join(dir, ".agents/skills/drive-studio/SKILL.md")));
+	// What an earlier adopt left: a folder of copies.
+	fs.rmSync(skills);
+	fs.cpSync(path.join(dir, ".agents", "skills"), skills, { recursive: true });
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout);
+	assert.match(run.stdout, /replaced \.claude\/skills/);
+	assert.ok(fs.lstatSync(skills).isSymbolicLink());
+	// Copies that differ are the user's: left alone, and said so.
+	fs.rmSync(skills);
+	fs.cpSync(path.join(dir, ".agents", "skills"), skills, { recursive: true });
+	fs.appendFileSync(path.join(skills, "drive-studio", "SKILL.md"), "\nMine.\n");
+	const kept = sync(dir);
+	assert.match(kept.stdout, /differ from \.agents\/skills/);
+	assert.ok(fs.lstatSync(skills).isDirectory() && !fs.lstatSync(skills).isSymbolicLink());
+	assert.match(read(dir, ".claude/skills/drive-studio/SKILL.md"), /Mine\./);
+	// A skills folder of the project's own is never replaced by adopt.
+	const own = rojoProject({ ".claude/skills/mine/SKILL.md": "mine\n", "AGENTS.md": undefined });
+	const result = JSON.parse(adopt(own, "--agents", "claude").stdout) as { notes: string[] };
+	assert.equal(read(own, ".claude/skills/mine/SKILL.md"), "mine\n");
+	assert.ok(!fs.lstatSync(path.join(own, ".claude", "skills")).isSymbolicLink());
+	assert.ok(result.notes.some((note) => note.startsWith(".claude/skills is yours")));
+});
+
+test("a project adopted --tools-only with the thin kit is migrated by sync too", () => {
+	const dir = rojoProject({
+		"mise.toml":
+			'[tools]\nnode = "24"\n"github:rojo-rbx/rojo" = "7.4.4"\n\n[settings]\nlocked = true\n\n[tasks.build]\nrun = ["rojo build default.project.json --output build/game.rbxl"]\n\n[tasks.check]\nrun = [\n\t"node .agents/scripts/check-pins.ts",\n\t"mise run --quiet build",\n\t"lune run tests",\n]\n',
+		"package.json": JSON.stringify({
+			name: "old-game",
+			baseplate: { version: "0.2.0", language: "luau", adopted: "tools" },
+		}),
+		".agents/package.json": '{ "type": "module" }\n',
+		".agents/scripts/check-pins.ts": "// old\n",
+		".agents/scripts/tool-pins.ts": "// old\n",
+		"AGENTS.md": undefined,
+	});
+	assert.ok(hasThinKit(dir), "check-pins.ts alone is the sign for a tools-only project");
+	assert.equal(sync(dir, "--check").status, 1);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout);
+	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/scripts/check.ts")));
+	assert.ok(!fs.existsSync(path.join(dir, ".agents/hooks")), "tools-only has no agent files");
+	assert.equal(JSON.parse(read(dir, "package.json")).baseplate.agents, undefined);
+	const mise = read(dir, "mise.toml");
+	assert.doesNotMatch(mise, /check-pins|\[tasks\.check\]/);
+	assert.match(mise, /\[tasks\.project-check\][\s\S]*"lune run tests"/);
+	assert.match(run.stdout, /\.agents\/scripts\/check-pins\.ts[^\n]*aren't used any more/);
+	assert.ok(!hasThinKit(dir) || fs.existsSync(path.join(dir, ".baseplate/tooling")), "the kit is the full one now");
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});
+
+test("limitTsconfig leaves a tsconfig alone that limits its files through extends, and says when it can't tell", () => {
+	const inherited = tempDir();
+	fs.writeFileSync(
+		path.join(inherited, "tsconfig.base.json"),
+		'{ "compilerOptions": { "rootDir": "src" }, "include": ["src", "tests"] }',
+	);
+	fs.writeFileSync(path.join(inherited, "tsconfig.json"), '{ "extends": "./tsconfig.base.json" }\n');
+	assert.deepEqual(limitTsconfig(inherited), { changed: false, missing: [] });
+	assert.equal(read(inherited, "tsconfig.json"), '{ "extends": "./tsconfig.base.json" }\n');
+
+	const packaged = tempDir();
+	fs.mkdirSync(path.join(packaged, "node_modules/@scope/config"), { recursive: true });
+	fs.writeFileSync(path.join(packaged, "node_modules/@scope/config/tsconfig.json"), '{ "files": ["src/index.ts"] }');
+	fs.writeFileSync(path.join(packaged, "tsconfig.json"), '{ "extends": ["@scope/config"] }');
+	assert.equal(limitTsconfig(packaged).changed, false, "an extended package's files stay");
+
+	const missing = tempDir();
+	fs.writeFileSync(path.join(missing, "tsconfig.json"), '{ "extends": "@not/installed" }');
+	assert.deepEqual(limitTsconfig(missing), { changed: false, missing: ["@not/installed"] });
+
+	const plain = tempDir();
+	fs.writeFileSync(path.join(plain, "tsconfig.base.json"), '{ "compilerOptions": { "strict": true } }');
+	fs.writeFileSync(
+		path.join(plain, "tsconfig.json"),
+		'{ "extends": "./tsconfig.base.json", "compilerOptions": { "rootDir": "lib" } }',
+	);
+	assert.equal(limitTsconfig(plain).changed, true, "nothing inherited limits it");
+	assert.match(read(plain, "tsconfig.json"), /"include": \["lib"\]/);
+});
+
+test("adopt says that git add -A would sweep in work that isn't committed, and names Baseplate's files instead", () => {
+	const repo = () => {
+		const dir = rojoProject({ "AGENTS.md": undefined });
+		const git = (...args: string[]) =>
+			spawnSync("git", args, { cwd: dir, encoding: "utf8", env: { ...process.env, ...GIT_IDENTITY } });
+		git("init", "-q");
+		git("add", "-A");
+		git("commit", "-qm", "init");
+		return dir;
+	};
+	const clean = JSON.parse(adopt(repo()).stdout) as { dirtyTree: boolean; nextSteps: string[] };
+	assert.equal(clean.dirtyTree, false);
+	assert.ok(clean.nextSteps.some((step) => step.startsWith("git add -A")));
+
+	const other = repo();
+	fs.writeFileSync(path.join(other, "src", "init.server.luau"), "print('edited, not committed')\n");
+	const dirty = JSON.parse(adopt(other).stdout) as { dirtyTree: boolean; nextSteps: string[]; warnings: string[] };
+	assert.equal(dirty.dirtyTree, true);
+	assert.ok(dirty.warnings.some((warning) => /`git add -A` would commit them with Baseplate's files/.test(warning)));
+	assert.ok(!dirty.nextSteps.some((step) => step.includes("git add -A")));
+	const add = dirty.nextSteps.find((step) => step.startsWith("git add ")) ?? "";
+	assert.match(add, /\.baseplate .*mise\.toml .*package\.json .* && git commit/);
+	assert.ok(!/ src /.test(add), "the project's own folders aren't named");
 });

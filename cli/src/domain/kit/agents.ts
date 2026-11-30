@@ -155,7 +155,7 @@ export function composeAgentsFile(dir: string, language: Language, name: string,
 	const file = path.join(into, "AGENTS.md");
 	let text = fs.readFileSync(model.starter ? file : path.join(templateBase(language), "AGENTS.md"), "utf8");
 	text = composeAgents(text, model, generatedAgents(dir, model, name));
-	if (model.adopted) text = adoptedEdits(text, model.language);
+	if (model.adopted) text = adoptedEdits(text, model);
 	if (!model.starter && model.managed === "partial") {
 		const manifest = manifestOf(language, "managed", "partial");
 		const section = manifest?.replaceAgentsSection;
@@ -195,24 +195,44 @@ export function generatedAgents(dir: string, model: Model, name: string): Genera
 	};
 }
 
-/** What an adopted project's AGENTS.md says in other words than the starter's, where the starter's would be wrong for it. */
-const ADOPTED_EDITS: Record<Model["language"], [from: string, to: string][]> = {
-	luau: [
-		[
-			"it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, and runs the tests the project has, in a few seconds, and prints only what failed.",
-			"it formats and lints with the tools the project configures, type-checks (luau-lsp), builds the place and runs the tests the project has, in a few seconds, and prints only what failed. Its last line names the steps it left out, and why.",
-		],
-	],
-	typescript: [
+/**
+ * What an adopted project's AGENTS.md says in other words than the starter's, where the starter's would be wrong for
+ * it: its check lints with ESLint, StyLua and Selene only where the project has their configs.
+ */
+function adoptedEditsFor(model: Model): [from: string, to: string][] {
+	const { stylua, selene, eslint } = model.tools;
+	if (model.language === "luau") {
+		return [
+			[
+				"it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, and runs the tests the project has, in a few seconds, and prints only what failed.",
+				"it formats and lints with the tools the project configures, type-checks (luau-lsp), builds the place and runs the tests the project has, in a few seconds, and prints only what failed. Its last line names the steps it left out, and why.",
+			],
+			[
+				"`forge`, `rojo`, `stylua`, `selene`, `luau-lsp`",
+				`\`forge\`, \`rojo\`, ${stylua ? "`stylua`, " : ""}${selene ? "`selene`, " : ""}\`luau-lsp\``,
+			],
+			[
+				"luau-lsp and Selene catch most mistakes.",
+				selene ? "luau-lsp and Selene catch most mistakes." : "luau-lsp catches most mistakes.",
+			],
+		];
+	}
+	return [
 		[
 			"it formats, compiles, lints (applying the fixes ESLint can make), builds the place, and runs the tests the project has, in a few seconds, and prints only what failed.",
-			"it formats with the tools the project configures, compiles with rbxtsc, lints (applying the fixes ESLint can make), builds the place and runs the tests the project has, in a few seconds, and prints only what failed. Its last line names the steps it left out, and why.",
+			`it formats with the tools the project configures, compiles with rbxtsc, ${eslint ? "lints (applying the fixes ESLint can make), " : ""}builds the place and runs the tests the project has, in a few seconds, and prints only what failed. Its last line names the steps it left out, and why.`,
 		],
-	],
-};
+		[
+			"The compiler and ESLint catch the differences (`null`, `.length`, truthiness, `for...in`, JavaScript's globals), and the check names the fix for the ones their messages don't explain.",
+			eslint
+				? "The compiler and ESLint catch the differences (`null`, `.length`, truthiness, `for...in`, JavaScript's globals), and the check names the fix for the ones their messages don't explain."
+				: "The compiler catches the differences (`null`, `.length`, truthiness, `for...in`, JavaScript's globals), and the check names the fix for the ones its messages don't explain.",
+		],
+	];
+}
 
-function adoptedEdits(text: string, language: Model["language"]): string {
-	return ADOPTED_EDITS[language].reduce((out, [from, to]) => replaceExact(out, from, to, "AGENTS.md"), text);
+function adoptedEdits(text: string, model: Model): string {
+	return adoptedEditsFor(model).reduce((out, [from, to]) => replaceExact(out, from, to, "AGENTS.md"), text);
 }
 
 /** What package.json records of how the project was adopted. */

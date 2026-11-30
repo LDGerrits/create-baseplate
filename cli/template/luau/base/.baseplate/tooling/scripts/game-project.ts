@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameSettings } from "../hooks/game.ts";
+import { gameSettings, generatedProjects, placesOf } from "../hooks/game.ts";
 import {
 	combineWorlds,
 	mapPaths,
@@ -24,7 +24,10 @@ const code = multi
 			JSON.parse(fs.readFileSync(path.join(root, `${place}.project.json`), "utf8")),
 			(p) => path.posix.relative(path.posix.join("projects", place), p) || ".",
 		)
-	: JSON.parse(fs.readFileSync("default.project.json", "utf8"));
+	: JSON.parse(fs.readFileSync(placesOf(process.cwd())[0]?.codeProject ?? "default.project.json", "utf8"));
+// The files written beside it never take the name of a file the project has (an adopted project's own
+// may be called game.project.json).
+const names = generatedProjects(gameSettings().adopted);
 
 // A game whose world is in files (managed: full) has it merged in: the place's world/, and in a
 // multi-place game the shared world's too, as world.project.json, which forge opens Studio on and
@@ -56,10 +59,10 @@ if (gameSettings().managed === "full") {
 }
 
 const game = { ...code, name: "game", tree };
-writeIfChanged("game.project.json", `${JSON.stringify(game, undefined, "\t")}\n`);
+writeIfChanged(names.game, `${JSON.stringify(game, undefined, "\t")}\n`);
 
 const test = testProjectOf(game);
-writeIfChanged("test.project.json", `${JSON.stringify(test, undefined, "\t")}\n`);
+writeIfChanged(names.test, `${JSON.stringify(test, undefined, "\t")}\n`);
 
 // jest-roblox matches its folders against the project's $path strings as written, which here start
 // with ../, so a place of a multi-place game also gets a copy at the repo root with paths from
@@ -75,7 +78,7 @@ if (multi) {
 	);
 }
 
-const sourcemap = spawnSync("rojo", ["sourcemap", "game.project.json", "--include-non-scripts"], {
+const sourcemap = spawnSync("rojo", ["sourcemap", names.game, "--include-non-scripts"], {
 	encoding: "utf8",
 	shell: process.platform === "win32",
 	maxBuffer: 256 * 1024 * 1024,

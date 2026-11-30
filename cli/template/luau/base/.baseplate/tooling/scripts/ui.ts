@@ -2,7 +2,10 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { gameSettings, generatedProjects } from "../hooks/game.ts";
 import { studioDefaults } from "./studio.ts";
+
+const GAME_PROJECT = generatedProjects(gameSettings().adopted).game;
 
 const OUT = "build/ui";
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
@@ -59,7 +62,7 @@ if (story !== -1) {
 	const command = diff
 		? ["diff", "--git-ref", ref, "--story", storyFile, "--out", dir, ...others]
 		: ["render", "--story", storyFile, "--dir", dir, "--time", "1", ...others];
-	const run = spawnSync("rur-native", [...command, "--rojo", "game.project.json", ...viewport], {
+	const run = spawnSync("rur-native", [...command, "--rojo", GAME_PROJECT, ...viewport], {
 		encoding: "utf8",
 		maxBuffer: 64 * 1024 * 1024,
 	});
@@ -95,7 +98,7 @@ if (story !== -1) {
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });
-const sweep = spawnSync("rur-native", ["sweep", "--rojo", "game.project.json", "--out", OUT, ...viewport, ...args], {
+const sweep = spawnSync("rur-native", ["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...args], {
 	encoding: "utf8",
 	maxBuffer: 64 * 1024 * 1024,
 });

@@ -6,7 +6,8 @@ import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../hooks/fingerprint.ts";
 import { gameModel, gameRoot, gameSettings, mappedIn } from "../hooks/game.ts";
 import { hintsFor } from "../hooks/hints.ts";
-import { ALL_RULES, readCheckOff, readRules } from "./rules.ts";
+import { NEVER_OFF } from "./baseline.ts";
+import { ALL_RULES, readCheckOff, readRules, turnedOffSinceCommit } from "./rules.ts";
 
 const deps = spawnSync("mise", ["run", "--quiet", "deps"], {
 	cwd: gameRoot(),
@@ -181,7 +182,7 @@ const steps: Step[] = [
 	{
 		name: "place",
 		command:
-			'node .baseplate/tooling/scripts/each-place.ts --parallel "mkdir build" "rojo build game.project.json --output build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-place build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-world build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/release-place build/game.rbxl build/release.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-release build/release.rbxl"',
+			'node .baseplate/tooling/scripts/each-place.ts --parallel "mkdir build" "rojo build {game} --output build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-place build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-world build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/release-place build/game.rbxl build/release.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-release build/release.rbxl"',
 		needs: ["compile"],
 	},
 	{
@@ -203,10 +204,31 @@ const steps: Step[] = [
 // Steps package.json's baseplate.check.off turns off, each with its reason. `--include-off` runs them
 // anyway, to see what they report.
 const recordedOff = process.argv.includes("--include-off") ? {} : readCheckOff();
+// compile makes the Luau the other steps check (the place, the type-check, the tests): without it they would
+// pass on a stale out/, so a project whose TypeScript doesn't compile fails the check until it does.
+const impossibleOff = Object.keys(recordedOff).filter((name) => NEVER_OFF.has(name));
+if (impossibleOff.length > 0) {
+	console.log(
+		`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed: package.json's baseplate.check.off turns off ${impossibleOff.join(", ")}, which can't be turned off: the steps after it check what it compiles, and would pass on the output of an earlier compile. Fix what it reports and delete the entry.`,
+	);
+	process.exit(1);
+}
 const unknownOff = Object.keys(recordedOff).filter((name) => !steps.some((step) => step.name === name));
 if (unknownOff.length > 0) {
 	console.log(
 		`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed: package.json's baseplate.check.off names ${unknownOff.join(", ")}, which the check has no step for here. Its steps: ${steps.map((step) => step.name).join(", ")}. Delete the entry.`,
+	);
+	process.exit(1);
+}
+// What package.json turns off must be what the user committed: an agent can edit the file in ways the guard
+// doesn't see (a script, `npm pkg set`), and this is where it is caught. `baseline.ts`, which adopt runs,
+// writes the first entries, which the first commit records.
+const sinceCommit: { added: string[]; note?: string } = process.argv.includes("--baseline")
+	? { added: [] }
+	: turnedOffSinceCommit(gameRoot());
+if (sinceCommit.added.length > 0) {
+	console.log(
+		`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed: package.json turns off ${sinceCommit.added.join(", ")}, which the last commit doesn't. Only the user turns off steps and rules, and commits that change themselves: if you didn't mean to, restore package.json (\`git checkout -- package.json\`), fix what the step or rule reports, and tell the user.`,
 	);
 	process.exit(1);
 }
@@ -458,5 +480,5 @@ if (files.state === "settled") {
 const { off: rulesOff, starter } = readRules();
 const skipped = list.filter((step) => outcomes.get(step.name)?.skipped !== undefined).map((step) => step.name);
 console.log(
-	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 && (starter || rulesOff.size < ALL_RULES.length) ? `; rules off: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""})`,
+	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 && (starter || rulesOff.size < ALL_RULES.length) ? `; rules off: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""}${sinceCommit.note !== undefined && Object.keys(recordedOff).length > 0 ? `; ${sinceCommit.note}` : ""})`,
 );

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
-import { gameRoot, placesOf } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, placesOf } from "../hooks/game.ts";
 
 const ROOT = gameRoot();
 // The places, from the game's files: a game with several keeps each in projects/<place>.
@@ -78,11 +78,15 @@ for (const signal of ["SIGTERM", "SIGHUP"] as const) {
 }
 
 async function runTarget(target: Target, write: (text: string) => void, inherit: boolean): Promise<number> {
-	const placeholders: Record<string, string> = { root: ROOT, ...target };
+	const placeholders: Record<string, string> = {
+		root: ROOT,
+		...target,
+		...generatedProjects(gameSettings(ROOT).adopted),
+	};
 	if (perPlace) write(`── ${target.place}\n`);
 	for (const [index, step] of steps.entries()) {
 		const [command, ...stepArgs] = words(step).map((word) =>
-			word.replaceAll(/\{(root|dir|place)\}/g, (_, name: string) => placeholders[name] ?? ""),
+			word.replaceAll(/\{(root|dir|place|game|test)\}/g, (_, name: string) => placeholders[name] ?? ""),
 		);
 		if (command === undefined) continue;
 		if (index === steps.length - 1) stepArgs.push(...extra);

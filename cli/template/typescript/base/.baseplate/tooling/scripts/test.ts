@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameModel } from "../hooks/game.ts";
+import { gameModel, gameSettings, generatedProjects } from "../hooks/game.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
 
 interface Run {
@@ -44,7 +44,7 @@ try {
 	console.error(`✗ ${(error as Error).message}`);
 	process.exit(2);
 }
-const project = filter.project ?? "game.project.json";
+const project = filter.project ?? generatedProjects(gameSettings().adopted).game;
 collectMounts(JSON.parse(fs.readFileSync(project, "utf8")));
 const hasSpecs = mounts.some(
 	(mount) =>

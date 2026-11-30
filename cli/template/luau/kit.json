@@ -276,6 +276,14 @@
 	"edits": [
 		{
 			"when": {
+				"adopted": true
+			},
+			"file": "rbx-forge.config.ts",
+			"from": "rojoProjectPath: \"default.project.json\"",
+			"to": "rojoProjectPath: gameModel().codeProject ?? \"default.project.json\""
+		},
+		{
+			"when": {
 				"managed": "partial",
 				"starter": true
 			},
@@ -589,6 +597,14 @@
 			"file": ".baseplate/tooling/tasks.toml",
 			"from": "its code's project file (Rogen), game.project.json (the code as a game",
 			"to": "game.project.json (the code as a game"
+		},
+		{
+			"when": {
+				"adopted": true
+			},
+			"file": ".baseplate/tooling/tasks.toml",
+			"from": "game.project.json (the code as a game",
+			"to": "baseplate.game.project.json (the code as a game"
 		},
 		{
 			"when": {
