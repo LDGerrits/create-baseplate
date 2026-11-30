@@ -108,6 +108,9 @@ export function composeAgents(text: string, model: Model, generated: Generated):
 	return `${out.join("\n\n")}\n`;
 }
 
+/** The Studio section of the managed add-on points at the starter's components pattern, which an empty project lacks. */
+const NO_COMPONENTS = { from: ", or react to tagged instances through the components pattern.", to: "." };
+
 /**
  * Writes the project's AGENTS.md from the template's marked one. A starter has it in `dir` already; an
  * empty project takes it from the language's `base/` and has the notes of the managed choice its model
@@ -129,6 +132,7 @@ export function composeAgentsFile(dir: string, language: Language, name: string)
 			if (edit.file === "AGENTS.md" && text.includes(edit.from))
 				text = replaceExact(text, edit.from, edit.to, edit.file);
 		}
+		if (text.includes(NO_COMPONENTS.from)) text = replaceExact(text, NO_COMPONENTS.from, NO_COMPONENTS.to, "AGENTS.md");
 	}
 	fs.writeFileSync(file, text);
 }

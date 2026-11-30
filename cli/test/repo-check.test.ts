@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { exportIndex, scopeOf, shorten, templatesOf, withoutGitEnv } from "../../scripts/repo-check.ts";
+import { emptiesOf, exportIndex, scopeOf, shorten, templatesOf, withoutGitEnv } from "../../scripts/repo-check.ts";
 import { stagedFiles, stateId } from "../../scripts/state.ts";
 import { stateId as templateStateId } from "../template/typescript/base/.baseplate/tooling/hooks/fingerprint.ts";
 
@@ -48,6 +48,26 @@ test("a template's check runs when its code changed, not only its Markdown", () 
 		["cli/template/typescript/base"],
 	);
 	assert.deepEqual(templatesOf(["cli/template/typescript/extras/data/lapis/addon.json"]), [], "add-ons have no check");
+});
+
+test("the empty projects are made again when any code that makes them changes", () => {
+	for (const file of [
+		"cli/src/domain/kit/agents.ts",
+		"cli/src/domain/game/render.ts",
+		"cli/src/domain/agent-files/agent-tools.ts",
+		"cli/src/domain/add-ons/manifest.ts",
+		"cli/src/commands/create/options.ts",
+		"cli/src/base/template.ts",
+	]) {
+		assert.deepEqual(emptiesOf([file]), ["luau", "typescript"], file);
+	}
+	for (const file of [
+		"cli/src/domain/adopt/adopt.ts",
+		"cli/src/domain/places/multi-place.ts",
+		"cli/test/create.test.ts",
+	]) {
+		assert.deepEqual(emptiesOf([file]), [], file);
+	}
 });
 
 test("a failure is shortened to its end, without colors", () => {

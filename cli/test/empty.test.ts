@@ -13,6 +13,21 @@ const TEMPLATE = path.resolve(import.meta.dirname, "../template");
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 const pkgOf = (dir: string) => JSON.parse(read(dir, "package.json")) as Record<string, any>;
 
+/** Every file under `dir`, as a path relative to it, without .git, node_modules and the offline docs' folder walked into. */
+function walk(dir: string, at = ""): string[] {
+	return fs.readdirSync(path.join(dir, at), { withFileTypes: true }).flatMap((entry) => {
+		const file = at === "" ? entry.name : `${at}/${entry.name}`;
+		if (entry.name === ".git" || entry.name === "node_modules" || entry.isSymbolicLink()) return [];
+		return entry.isDirectory() ? walk(dir, file) : [file];
+	});
+}
+
+/** The files of `dir` a pattern names, where `*` stands for part of one name. */
+function filesMatching(dir: string, pattern: string): string[] {
+	const regex = new RegExp(`^${pattern.replace(/[.]/g, "\\.").replace(/\*/g, "[^/]*")}$`);
+	return walk(dir).filter((file) => regex.test(file));
+}
+
 /** The words of the starter, which an empty project's agent docs must not mention. */
 const STARTER_WORDS =
 	/features\/|app\/|game\/|platform\/|Rogen|startByName|Vide|Flamework|Remo\b|ProfileStore|Lapis|Charm|Reflex|Jecs|Janitor|add-feature|write-tests|build-ui/;
@@ -79,6 +94,18 @@ for (const { value: language } of languages) {
 		}
 	});
 
+	test(`${language}: an empty project ships a mise.lock of the tools its mise.toml pins, so mise install works`, () => {
+		const { dir } = made();
+		const lock = read(dir, "mise.lock");
+		const locked = [...lock.matchAll(/^\[\[tools\.(?:"([^"]+)"|(\w+))\]\]$/gm)].map((match) => match[1] ?? match[2]);
+		const tools = /^\[tools\]\n([\s\S]*?)\n\n/m.exec(read(dir, "mise.toml"))?.[1] ?? "";
+		const pinned = [...tools.matchAll(/^(?:"([^"]+)"|(\w+)) = /gm)].map((match) => match[1] ?? match[2]);
+		assert.deepEqual(locked.sort(), pinned.sort());
+		const base = read(path.join(TEMPLATE, language, "base"), "mise.lock");
+		for (const block of lock.split(/\n(?=\[\[tools\.)/).slice(1))
+			assert.ok(base.includes(block.trim()), "as base locks it");
+	});
+
 	test(`${language}: an empty project's tasks leave out what only the starter has`, () => {
 		const { dir } = made();
 		const tasks = read(dir, ".baseplate/tooling/tasks.toml");
@@ -106,6 +133,66 @@ for (const { value: language } of languages) {
 		for (const rule of ["`layers`", "`naming`", "`startByName`"]) assert.ok(!agents.includes(rule), rule);
 	});
 
+	test(`${language}: an empty project's texts name no tool or file it doesn't have`, () => {
+		const { dir } = made();
+		const has = (file: string) => fs.existsSync(path.join(dir, file));
+		const files = [
+			"AGENTS.md",
+			"README.md",
+			".agents/skills/*/SKILL.md",
+			".cursor/rules/*.mdc",
+			".github/instructions/*.md",
+			".github/workflows/*.yml",
+			".devcontainer/devcontainer.json",
+			".agents/hooks/cloud-setup.sh",
+			"mise.toml",
+		].flatMap((pattern) => filesMatching(dir, pattern));
+		// What the project lacks, and the words that name it.
+		const absent: [string, RegExp][] = [
+			["Renovate", /renovate/i],
+			["Mesa", /mesa/i],
+			["Rogen", /rogen/i],
+			["tests, stories and their tools", /\bree\b|\brur\b|\bror\b|jest|\bstor(y|ies)\b/i],
+			...(has("wally.toml") ? [] : ([["Wally", /wally/i]] as [string, RegExp][])),
+			...(has("biome.json") ? [] : ([["Biome", /biome/i]] as [string, RegExp][])),
+			...(has("world") ? [] : ([["rbx-merge", /rbx-merge/i]] as [string, RegExp][])),
+		];
+		const problems: string[] = [];
+		const check = (where: string, text: string) => {
+			for (const [what, pattern] of absent) {
+				const found = pattern.exec(text);
+				if (found !== null) problems.push(`${where} names ${what} (${found[0]})`);
+			}
+		};
+		for (const file of files) {
+			let text = read(dir, file);
+			// AGENTS.md's Tests and Packages sections tell what to propose and add; they name what isn't there yet.
+			// A rule file's front matter holds the globs that bring it in, such as wally.toml.
+			if (/^\.(cursor|github)\//.test(file)) text = text.replace(/^---\n[\s\S]*?\n---\n/, "");
+			if (file === "AGENTS.md") text = text.replace(/^## (Tests|Packages)\n[\s\S]*?(?=^## |(?![\s\S]))/gm, "");
+			check(file, text);
+		}
+		const tasks = read(dir, ".baseplate/tooling/tasks.toml");
+		for (const [, description] of tasks.matchAll(/^description = "(.*)"$/gm))
+			check("a task's description", description ?? "");
+		assert.deepEqual(problems, []);
+	});
+
+	test(`${language}: every file of an empty project's tooling is used by something in the project`, () => {
+		const { dir } = made();
+		const all = walk(dir).filter((file) => !/^(\.baseplate\/docs|node_modules)\//.test(file));
+		const texts = new Map(all.map((file) => [file, read(dir, file)]));
+		const unused = all
+			.filter((file) => file.startsWith(".baseplate/tooling/"))
+			.filter((file) => {
+				const name = path.posix.basename(file);
+				// A script named by its path without the extension, as the check names its Luau files.
+				const stem = file.replace(/^\.baseplate\/tooling\//, "").replace(/\.[^./]+$/, "");
+				return ![...texts].some(([other, text]) => other !== file && (text.includes(name) || text.includes(stem)));
+			});
+		assert.deepEqual(unused, []);
+	});
+
 	test(`${language}: sync changes nothing in an empty project`, () => {
 		const { dir } = made();
 		const run = spawnSync("node", [CLI, "sync", "--check"], {
@@ -114,6 +201,11 @@ for (const { value: language } of languages) {
 			env: { ...process.env, ...GIT_IDENTITY },
 		});
 		assert.equal(run.status, 0, run.stdout + run.stderr);
+	});
+
+	test(`${language}: an empty project takes the answers it already has`, () => {
+		const { result } = made("--managed", "partial", "--places", "single");
+		assert.equal(result.start, "empty");
 	});
 
 	test(`${language}: an empty project refuses the starter's questions, saying why`, () => {
@@ -155,6 +247,8 @@ test("a game made before the start question records add-ons and is a starter: it
 test("an empty project's own flags are checked by emptyProblem alone", () => {
 	assert.equal(emptyProblem({}), undefined);
 	assert.match(emptyProblem({ ui: "react", state: "charm" }) ?? "", /\(--ui, --state\)/);
+	assert.equal(emptyProblem({ managed: "partial", places: "single" }), undefined, "what it has already");
+	assert.match(emptyProblem({ managed: "partial", ui: "vide" }) ?? "", /\(--ui\)/, "only what it can't take");
 });
 
 for (const { value: language } of languages) {

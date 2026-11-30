@@ -16,7 +16,7 @@ import {
 	tasksLeftOut,
 	variantFiles,
 } from "./kit.ts";
-import { addKitPackages, kitMise } from "./project-files.ts";
+import { addKitPackages, kitMise, kitMiseLock } from "./project-files.ts";
 import { removeTasks } from "./tasks.ts";
 
 /** Makes a symbolic link, or, where the system won't let it (Windows without the right), a copy of what it points at. */
@@ -63,6 +63,11 @@ export function composeKit(dir: string, language: Language, kit: Kit = kitOf(lan
 	}
 	const mise = path.join(dir, "mise.toml");
 	if (!fs.existsSync(mise)) fs.writeFileSync(mise, kitMise(language, kit, model));
+	const lock = path.join(dir, "mise.lock");
+	if (!fs.existsSync(lock)) {
+		const locked = kitMiseLock(language, fs.readFileSync(mise, "utf8"));
+		if (locked !== undefined) fs.writeFileSync(lock, locked);
+	}
 	addKitPackages(dir, language, kit, model);
 	const left = tasksLeftOut(kit, model);
 	if (left.length > 0) {

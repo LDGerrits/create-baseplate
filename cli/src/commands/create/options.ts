@@ -276,7 +276,8 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 		}
 		// Flags that cannot go together are refused before the next question.
 		const settled = settle(language);
-		if (flags.start === undefined) {
+		// Flags for a starter's libraries imply the starter, so there is nothing to ask.
+		if (flags.start === undefined && emptyProblem(givenAddOns) === undefined) {
 			const answer = await p.select({
 				message: "Start from a starter game, or an empty project?",
 				initialValue: DEFAULT_START as Start,

@@ -17,7 +17,7 @@ export interface Rendered {
 	/**
 	 * Lockfiles the add-ons left behind until an install: pnpm-lock.yaml (packages), wally.lock
 	 * (a Luau game's Wally packages) and mise.lock (tools). The template's lockfiles lock the base only;
-	 * an empty project has none, so it needs the install to make its packages' and tools'.
+	 * an empty project has a mise.lock of the tools it pins, and needs the install for its packages'.
 	 */
 	stale: { packages: boolean; wally: boolean; tools: boolean };
 }
@@ -60,7 +60,7 @@ export function renderGame(dir: string, spec: GameSpec, options: { keepToolingTe
 		stale: {
 			packages: empty || packages(dir) !== before.packages,
 			wally: wallyPackages(dir) !== before.wally,
-			tools: empty || tools(dir) !== before.tools,
+			tools: tools(dir) !== before.tools,
 		},
 	};
 }

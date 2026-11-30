@@ -15,13 +15,17 @@ export const DEFAULT_START: Start = "starter";
 
 export const isStart = (value: string): value is Start => starts.some((start) => start.value === value);
 
+/** The answers an empty project already has, which a flag may name. */
+const EMPTY_HAS: Record<string, string> = { managed: "partial", places: "single" };
+
 /**
  * Why an empty project can't take the add-on flags given, if it can't. It asks no stack questions: it
- * has no libraries to choose, its map stays in Studio and it is one place.
+ * has no libraries to choose, its map stays in Studio and it is one place, which `--managed partial`
+ * and `--places single` may say.
  */
 export function emptyProblem(given: Partial<AddOnChoices>): string | undefined {
 	const names = Object.entries(given)
-		.filter(([, value]) => value !== undefined)
+		.filter(([name, value]) => value !== undefined && EMPTY_HAS[name] !== value)
 		.map(([name]) => `--${name}`);
 	if (names.length === 0) return undefined;
 	if (given.managed === "full") {

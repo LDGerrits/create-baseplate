@@ -56,7 +56,8 @@ const COMPOSED = new Set(["AGENTS.md", "mise.toml", "package.json"]);
  */
 export function emptiesOf(files: string[]): Language[] {
 	const code = (file: string) =>
-		/^cli\/src\/(domain\/(kit|game)|commands\/(create|sync)|base)\//.test(file) || file === "scripts/check-empty.ts";
+		/^cli\/src\/(domain\/(kit|game|agent-files|add-ons)|commands\/(create|sync)|base)\//.test(file) ||
+		file === "scripts/check-empty.ts";
 	if (files.some(code)) return languages.map((language) => language.value);
 	return languages
 		.map((language) => language.value)

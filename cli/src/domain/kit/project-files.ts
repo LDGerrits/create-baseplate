@@ -42,6 +42,38 @@ export function kitMise(language: Language, kit: Kit, model: Model): string {
 	return out.join("\n").replace(OTHERS_NOTE, "# The platforms Baseplate supports.").replace(RENOVATE_NOTE, ".");
 }
 
+/**
+ * A mise.lock for a project that has none: base's, with only the tools the project's mise.toml
+ * pins, so `mise install` needs no lookup and Renovate's lock workflow, which keeps base's current,
+ * keeps these checksums current too. Returns undefined when base has no lock.
+ */
+export function kitMiseLock(language: Language, mise: string): string | undefined {
+	const file = path.join(templateBase(language), "mise.lock");
+	if (!fs.existsSync(file)) return undefined;
+	const pinned = new Set(miseToolNames(mise));
+	const [head, ...blocks] = fs.readFileSync(file, "utf8").split(/\n(?=\[\[tools\.)/);
+	const kept = blocks.filter((block) => {
+		const header = /^\[\[tools\.(?:"([^"]+)"|([\w:.-]+))\]\]/.exec(block);
+		const name = header?.[1] ?? header?.[2];
+		return name !== undefined && pinned.has(name);
+	});
+	return [head, ...kept].join("\n");
+}
+
+/** The names of the tools in a mise.toml's `[tools]` table. */
+function miseToolNames(mise: string): string[] {
+	const names: string[] = [];
+	let inTools = false;
+	for (const line of mise.split("\n")) {
+		if (/^\[.*\]\s*$/.test(line)) inTools = line.trim() === "[tools]";
+		else if (inTools) {
+			const key = toolKey(line);
+			if (key !== undefined) names.push(key);
+		}
+	}
+	return names;
+}
+
 // What base's comments say about tools and workflows a project made without them doesn't have.
 const OTHERS_NOTE = "# The platforms Baseplate supports: ree, ror and rbx-merge ship builds for these alone.";
 const RENOVATE_NOTE = /; on Renovate's updates,\n# \.github\/workflows\/renovate-fixups\.yml does it\./;

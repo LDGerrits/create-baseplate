@@ -180,6 +180,22 @@ test("an empty project asks no stack questions, and records where it started", {
 	assert.ok(fs.existsSync(path.join(cwd, "coin-rush/default.project.json")));
 });
 
+test("flags for a starter's libraries imply the starter: the start question is skipped", {
+	skip: !hasScript,
+}, async () => {
+	const cwd = tempDir();
+	const { shown, status } = await atTerminal(cwd, "coin-rush --language luau --ui vide --no-install --no-git", [
+		{ waitFor: /one place, or several/, send: "\r" },
+		{ waitFor: /map live in files in git/, send: "\r" },
+		{ waitFor: /use the recommended setup/, send: "\r" },
+		{ waitFor: /Which coding agents will you use/, send: "\r" },
+	]);
+	assert.equal(status, 0, shown);
+	assert.doesNotMatch(shown, /Start from a starter game, or an empty project/);
+	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
+	assert.equal(pkg.baseplate.start, "starter");
+});
+
 test("refuses flags that can't go together at the prompt, before asking a question with no choice", {
 	skip: !hasScript,
 }, async () => {
