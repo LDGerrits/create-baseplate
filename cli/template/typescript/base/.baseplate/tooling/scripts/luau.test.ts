@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { luauFolders } from "./luau.ts";
+import { luauFolders, placeFolders } from "./luau.ts";
 
 function game(files: string[]) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "luau-folders-"));
@@ -41,4 +41,12 @@ test("keeps the folders it is given, such as each place's and the shared code's"
 		"projects/common/src",
 		"projects/lobby/tests",
 	]);
+});
+
+test("a place's folders are found on Windows, where the relative path has backslashes", () => {
+	const folders = ["projects/lobby/src", "projects/lobby/tests", "projects/arena/src", "projects/common/src"];
+	const lobby = ["projects/lobby/src", "projects/lobby/tests", "projects/common/src"];
+	assert.deepEqual(placeFolders("/game", "/game/projects/lobby", folders), lobby);
+	assert.deepEqual(placeFolders("C:\\game", "C:\\game\\projects\\lobby", folders, path.win32), lobby);
+	assert.deepEqual(placeFolders("C:\\game", "C:\\game", folders, path.win32), folders, "the root place has all");
 });

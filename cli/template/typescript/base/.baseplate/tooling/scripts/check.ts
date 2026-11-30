@@ -56,6 +56,24 @@ if (generated.status !== 0) {
 	process.exit(1);
 }
 const model = gameModel(gameRoot());
+// A starter game ships its tools' configs, and a missing one would turn its step off: that fails the
+// check, naming the file. Another project has only the configs it chose.
+const missingConfigs = model.starter
+	? (
+			[
+				["stylua.toml", model.tools.stylua],
+				["biome.json", model.tools.biome],
+				["selene.toml", model.tools.selene],
+				["eslint.config.ts", model.tools.eslint],
+			] as const
+		).flatMap(([file, there]) => (there ? [] : [file]))
+	: [];
+if (missingConfigs.length > 0) {
+	console.log(
+		`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed: this game's starter files are missing: ${missingConfigs.join(", ")}. Without them the check would skip what they configure; restore them (git checkout -- <file>).`,
+	);
+	process.exit(1);
+}
 const steps: Step[] = [
 	{
 		name: "stylua",
@@ -147,7 +165,9 @@ const steps: Step[] = [
 		fixCommand: "node .baseplate/tooling/scripts/lint.ts --wait --fix",
 		needs: ["format"],
 		warm: true,
-		off: model.tools.eslint ? undefined : "no eslint.config",
+		off: model.tools.eslint
+			? undefined
+			: "no eslint.config, so the sides of imports weren't checked; check-place still covers the built place",
 	},
 	{
 		name: "place",

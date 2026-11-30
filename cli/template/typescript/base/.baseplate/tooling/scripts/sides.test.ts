@@ -212,3 +212,22 @@ test("the zones keep each side's code from importing the other's, by mount", () 
 	);
 	assert.equal(sideZones({ mounts, generator: "rogen" }).length, 6, "with Rogen, its folder names count too");
 });
+
+test("a folder mounted with another side inside a mounted folder is not part of it", async () => {
+	const mounts = [mount("out", "shared"), mount("out/server", "server"), mount("out/server/api", "shared")];
+	const zones = sideZones({ mounts, generator: "none" });
+	const { Minimatch } = await import("minimatch");
+	const matches = (globs: string | string[], file: string) =>
+		[globs].flat().some((glob) => new Minimatch(glob).match(`./${file}`));
+	const [shared, api] = zones;
+	assert.ok(shared && api);
+	assert.equal(matches(shared.target, "out/Net.ts"), true);
+	assert.equal(matches(shared.target, "out/util/Net.ts"), true);
+	assert.equal(matches(shared.target, "out/server/Main.ts"), false, "inside the server's folder");
+	assert.equal(matches(shared.target, "out/server/api/Route.ts"), false);
+	assert.equal(matches(shared.from, "out/server/Main.ts"), true, "shared code can't import it");
+	assert.equal(matches(shared.from, "out/server/api/Route.ts"), false, "shared again inside it");
+	assert.equal(matches(shared.from, "out/Net.ts"), false);
+	assert.equal(matches(api.target, "out/server/api/Route.ts"), true, "a shared folder inside it is a zone of its own");
+	assert.equal(matches(api.target, "out/server/Main.ts"), false);
+});

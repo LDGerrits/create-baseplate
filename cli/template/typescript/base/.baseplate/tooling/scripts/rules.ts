@@ -39,13 +39,14 @@ export const stackRuleOn = (rule: keyof typeof STACK_RULES, game: { starter: boo
 	game.starter || STACK_RULES[rule].some((library) => game.stack.includes(library));
 
 /**
- * The rules package.json turns off, and the names in it that aren't rules. Besides what it turns
- * off, a game that isn't a starter has every convention rule off, until it turns one on.
+ * The rules a package.json text turns off, and the names in it that aren't rules. Besides what it
+ * turns off, a game that isn't a starter has every convention rule off, until it turns one on. Text
+ * that isn't JSON reads as the template's own, the defaults.
  */
-export function readRules(packageJson = "package.json"): { off: Set<Rule>; unknown: string[]; starter: boolean } {
+export function rulesIn(text: string): { off: Set<Rule>; unknown: string[]; starter: boolean } {
 	let baseplate: { rules?: unknown } | undefined;
 	try {
-		baseplate = (JSON.parse(fs.readFileSync(packageJson, "utf8")) as { baseplate?: { rules?: unknown } }).baseplate;
+		baseplate = (JSON.parse(text) as { baseplate?: { rules?: unknown } }).baseplate;
 	} catch {
 		return { off: new Set(OFF_BY_DEFAULT), unknown: [], starter: true };
 	}
@@ -60,6 +61,14 @@ export function readRules(packageJson = "package.json"): { off: Set<Rule>; unkno
 		else if (on === true) off.delete(name);
 	}
 	return { off, unknown, starter };
+}
+
+export function readRules(packageJson = "package.json"): { off: Set<Rule>; unknown: string[]; starter: boolean } {
+	let text = "";
+	try {
+		text = fs.readFileSync(packageJson, "utf8");
+	} catch {}
+	return rulesIn(text);
 }
 
 /** `errors` under `rule`: none when the game turns it off, else each naming how to turn it off. */
@@ -78,19 +87,11 @@ export const unknownRuleErrors = (unknown: string[]) =>
 	);
 
 /**
- * The rules an edit to package.json turns off that `before` had on, by writing `false`, by removing
- * the `true` that turned on a rule that is off by default, or by making the game no starter (removing
- * the record of its add-ons): what an agent mustn't do alone.
+ * The rules that are on in the package.json text `before` and off in `after`: written `false`, a
+ * `true` removed from a rule that is off by default, or the game made no starter (the record of its
+ * add-ons removed or renamed). It judges whole files, so the guard applies an edit first.
  */
 export function rulesTurnedOff(before: string, after: string): Rule[] {
-	const offIn = (text: string) => {
-		const starter = !/"baseplate"/.test(text) || /"addOns"\s*:\s*\{|"start"\s*:\s*"starter"/.test(text);
-		const off = new Set<Rule>(starter ? OFF_BY_DEFAULT : ALL_RULES);
-		for (const [, name = "", on] of text.matchAll(/"(\w+)"\s*:\s*(true|false)/g)) {
-			if (isRule(name)) on === "false" ? off.add(name) : off.delete(name);
-		}
-		return off;
-	};
-	const had = offIn(before);
-	return [...offIn(after)].filter((rule) => !had.has(rule));
+	const had = rulesIn(before).off;
+	return [...rulesIn(after).off].filter((rule) => !had.has(rule));
 }

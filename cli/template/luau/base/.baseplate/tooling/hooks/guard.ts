@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { rulesTurnedOff } from "../scripts/rules.ts";
 import { type GameSettings, gameRoot, gameSettings } from "./game.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { isShell, stampShell } from "./written.ts";
@@ -245,42 +246,110 @@ function checkStudioTool(tool: string, name: string, input: Record<string, unkno
 	return undefined;
 }
 
-// The check's convention rules (.baseplate/tooling/scripts/rules.ts, whose names the hooks' tests keep the same as
-// these). Turning one off in package.json is the user's call, not a way to pass the check.
-export const RULE_NAMES = ["layers", "naming", "startByName", "specs", "stories", "e2e"];
-// The ones off until package.json turns them on (`"specs": true`), as in .baseplate/tooling/scripts/rules.ts.
-export const OFF_BY_DEFAULT = ["specs", "stories", "e2e"];
+// The tools' configs: without one the check leaves that tool's step out, so deleting or moving one
+// turns the check off. Editing one is fine.
+const CONFIG_FILE = /^(eslint\.config\.[cm]?[jt]s|selene\.toml|biome\.jsonc?|\.?stylua\.toml)$/;
+const CONFIG_REASON =
+	"is a tool's config, and the check leaves that tool out without it: edit it, but don't delete or move it. Only the user changes which tools the game uses.";
+const removesFiles =
+	/^\s*(sudo\s+)?(git\s+)?(rm|mv|unlink|del|erase|rmdir)(?=\s)|^\s*(Remove-Item|Move-Item|ri|mi)(?=\s)/i;
 
-/**
- * The rules an edit turns off: `"<rule>": false` in the new text that the old text didn't have, or a
- * `"<rule>": true` it removed from a rule that is off by default.
- */
-export function rulesTurnedOff(before: string, after: string): string[] {
-	const offIn = (text: string) => {
-		const off = new Set(OFF_BY_DEFAULT);
-		for (const [, name = "", on] of text.matchAll(/"(\w+)"\s*:\s*(true|false)/g)) {
-			if (!RULE_NAMES.includes(name)) continue;
-			if (on === "false") off.add(name);
-			else off.delete(name);
-		}
-		return off;
-	};
-	const had = offIn(before);
-	return [...offIn(after)].filter((rule) => !had.has(rule));
-}
-
-function rulesReason(input: Record<string, unknown>, current: () => string): string | undefined {
-	const pairs: [string, string][] = [];
-	if (typeof input.content === "string") pairs.push([current(), input.content]);
-	if (typeof input.new_string === "string") pairs.push([String(input.old_string ?? ""), input.new_string]);
-	if (Array.isArray(input.edits)) {
-		for (const edit of input.edits as { old_string?: unknown; new_string?: unknown }[]) {
-			if (typeof edit.new_string === "string") pairs.push([String(edit.old_string ?? ""), edit.new_string]);
+/** The config a shell command deletes or moves, if it names one that exists. */
+function configRemoved(command: string, root: string, start: string): string | undefined {
+	for (const part of command.split(/;|&&|\|\||\||\n/)) {
+		if (!removesFiles.test(part)) continue;
+		for (const word of part.split(/\s+/).slice(1)) {
+			const token = word.replace(/^["']+|["']+$/g, "");
+			if (token.startsWith("-") || token === "") continue;
+			const name = token.split(/[\\/]/).at(-1) ?? "";
+			let named = [name];
+			if (/[*?]/.test(name)) {
+				const glob = new RegExp(
+					`^${name
+						.replace(/[.+^${}()|[\]\\]/g, "\\$&")
+						.replaceAll("*", ".*")
+						.replaceAll("?", ".")}$`,
+				);
+				try {
+					named = fs.readdirSync(path.dirname(path.resolve(start, token))).filter((file) => glob.test(file));
+				} catch {
+					named = [];
+				}
+			}
+			for (const file of named) {
+				const at = path.resolve(start, path.dirname(token), file);
+				if (CONFIG_FILE.test(file) && path.dirname(at) === root && fs.existsSync(at)) return file;
+			}
 		}
 	}
-	const off = [...new Set(pairs.flatMap(([before, after]) => rulesTurnedOff(before, after)))];
+	return undefined;
+}
+
+/** `text` with an Edit's replacement made, as the tool makes it: the first match, or every one. */
+const replaced = (text: string, old: string, now: string, all = false) =>
+	old === "" || !text.includes(old) ? text : all ? text.replaceAll(old, () => now) : text.replace(old, () => now);
+
+/** A Codex patch's hunks for one file, each as the text it removes with its context, and the text that replaces it. */
+function hunksOf(patch: string, file: string): [string, string][] {
+	const hunks: [string, string][] = [];
+	let inFile = false;
+	let old: string[] = [];
+	let now: string[] = [];
+	let open = false;
+	const close = () => {
+		if (open) hunks.push([old.join("\n"), now.join("\n")]);
+		old = [];
+		now = [];
+		open = false;
+	};
+	for (const line of patch.split("\n")) {
+		const header = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/.exec(line);
+		if (header !== null || line.startsWith("*** ")) {
+			close();
+			inFile = header !== null && header[1]?.trim() === file;
+			continue;
+		}
+		if (!inFile) continue;
+		if (line.startsWith("@@")) close();
+		else if (line.startsWith("-")) (open = true), old.push(line.slice(1));
+		else if (line.startsWith("+")) (open = true), now.push(line.slice(1));
+		else if (line.startsWith(" ")) (open = true), old.push(line.slice(1)), now.push(line.slice(1));
+	}
+	close();
+	return hunks;
+}
+
+/** The turned-off rules a tool call leaves in package.json, judged against the file as it is now. */
+function rulesReason(payload: Payload, input: Record<string, unknown>, file: string): string | undefined {
+	let current = "";
+	try {
+		current = fs.readFileSync(file, "utf8");
+	} catch {}
+	const afters: string[] = [];
+	if (typeof input.content === "string") afters.push(input.content);
+	if (typeof input.new_string === "string") {
+		afters.push(replaced(current, String(input.old_string ?? ""), input.new_string, input.replace_all === true));
+	}
+	if (Array.isArray(input.edits)) {
+		let text = current;
+		for (const edit of input.edits as { old_string?: unknown; new_string?: unknown; replace_all?: unknown }[]) {
+			if (typeof edit.new_string === "string") {
+				text = replaced(text, String(edit.old_string ?? ""), edit.new_string, edit.replace_all === true);
+			}
+		}
+		afters.push(text);
+	}
+	const command = payload.command ?? (typeof input.command === "string" ? input.command : undefined);
+	if ((payload.tool_name ?? payload.toolName) === "apply_patch" && command !== undefined) {
+		let text = current;
+		for (const [old, now] of hunksOf(command, path.relative(path.dirname(file), file))) {
+			text = replaced(text, old, now);
+		}
+		afters.push(text);
+	}
+	const off = [...new Set(afters.flatMap((after) => rulesTurnedOff(current, after)))];
 	if (off.length === 0) return undefined;
-	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (baseplate.rules in package.json).`;
+	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (baseplate.rules in package.json). Removing the record of the add-ons in package.json's baseplate block turns off every convention rule too.`;
 }
 
 export function guardReason(
@@ -298,6 +367,12 @@ export function guardReason(
 	};
 	const toolName = payload.tool_name ?? payload.toolName;
 	const input = toolInput(payload);
+	const configAt = (file: string) => {
+		const at = path.resolve(start, file);
+		return path.dirname(at) === root && CONFIG_FILE.test(path.basename(at)) && fs.existsSync(at)
+			? path.basename(at)
+			: undefined;
+	};
 	const command = payload.command ?? (typeof input.command === "string" ? input.command : undefined);
 	const files = namedFiles(payload, input);
 	const studioTool = toolName === undefined ? undefined : STUDIO_TOOL.exec(toolName)?.[1];
@@ -306,24 +381,40 @@ export function guardReason(
 	// Its `command` is the MCP server's launch command, not something the agent runs.
 	if (payload.hook_event_name === "beforeMCPExecution") return undefined;
 
+	if (command !== undefined) {
+		const config = configRemoved(command, root, start);
+		if (config !== undefined) return `${config} ${CONFIG_REASON}`;
+	}
+	if (toolName !== undefined && /delete|remove|move|rename/i.test(toolName) && !READS.test(toolName)) {
+		const config = files.map(configAt).find((file) => file !== undefined);
+		if (config !== undefined) return `${config} ${CONFIG_REASON}`;
+	}
+	if (toolName === "apply_patch" && command !== undefined) {
+		// A file the patch deletes, or the one it moves (the line `*** Move to:` follows its `*** Update File:`).
+		let current = "";
+		const gone = command
+			.split("\n")
+			.flatMap((line) => {
+				const header = /^\*\*\* (Add|Update|Delete) File: (.+)$/.exec(line);
+				if (header !== null) {
+					current = (header[2] ?? "").trim();
+					return header[1] === "Delete" ? [current] : [];
+				}
+				return line.startsWith("*** Move to:") ? [current] : [];
+			})
+			.map(configAt)
+			.find((file) => file !== undefined);
+		if (gone !== undefined) return `${gone} ${CONFIG_REASON}`;
+	}
+
 	if (payload.hook_event_name === "beforeReadFile" || (toolName !== undefined && READS.test(toolName))) {
 		return files.some(isSecretFile) ? SECRET : undefined;
 	}
 	const packageJson = path.join(root, "package.json");
-	if (files.some((file) => path.resolve(start, file) === packageJson)) {
-		const reason = rulesReason(input, () => (fs.existsSync(packageJson) ? fs.readFileSync(packageJson, "utf8") : ""));
-		if (reason !== undefined) return reason;
-	}
-	if (toolName === "apply_patch" && command !== undefined && patched(command).some((file) => file === "package.json")) {
-		const removed = command
-			.split("\n")
-			.filter((line) => line.startsWith("-"))
-			.join("\n");
-		const added = command
-			.split("\n")
-			.filter((line) => line.startsWith("+"))
-			.join("\n");
-		const reason = rulesReason({ old_string: removed, new_string: added }, () => "");
+	const patchesPackage =
+		toolName === "apply_patch" && command !== undefined && patched(command).some((file) => file === "package.json");
+	if (patchesPackage || files.some((file) => path.resolve(start, file) === packageJson)) {
+		const reason = rulesReason(payload, input, packageJson);
 		if (reason !== undefined) return reason;
 	}
 	if (toolName === "apply_patch" && command !== undefined) {
