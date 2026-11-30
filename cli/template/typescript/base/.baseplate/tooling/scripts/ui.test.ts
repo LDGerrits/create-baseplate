@@ -9,6 +9,6 @@ test("--controls and --actions without --story are refused, not ignored", () => 
 			encoding: "utf8",
 		});
 		assert.equal(run.status, 1, run.stdout + run.stderr);
-		assert.match(run.stdout, new RegExp(`${option} sets up one story: add --story <path>\\.story\\.tsx`));
+		assert.match(run.stdout, new RegExp(`${option} sets up one story: add --story <path>\\.story\\.(luau|tsx)`));
 	}
 });
