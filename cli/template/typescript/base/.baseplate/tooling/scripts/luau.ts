@@ -2,28 +2,28 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import spawn from "cross-spawn";
+import { gameModel } from "../hooks/game.ts";
 import { placeDirs, writeSourcemap } from "./luau-sourcemap.ts";
 
-export function luauFolders(root: string, names: string[]): string[] {
-	const places = ["", ...(fs.existsSync(path.join(root, "projects")) ? subfolders(path.join(root, "projects")) : [])];
-	const found: string[] = [];
-	for (const place of places) {
-		for (const name of names) {
-			const folder = path.join(place === "" ? "" : path.join("projects", place), name);
-			const full = path.join(root, folder);
-			if (!fs.existsSync(full) || !fs.statSync(full).isDirectory()) continue;
-			const files = fs.readdirSync(full, { recursive: true, encoding: "utf8" });
-			if (files.some((file) => /\.luau$/.test(file))) found.push(folder);
-		}
-	}
-	return found;
+/** Of these folders (from the game's root), the ones that hold a .luau file, and not the compiler's output. */
+export function luauFolders(root: string, folders: string[]): string[] {
+	return folders.filter((folder) => {
+		const full = path.join(root, folder);
+		if (!fs.existsSync(full) || !fs.statSync(full).isDirectory()) return false;
+		return fs.readdirSync(full, { recursive: true, encoding: "utf8" }).some((file) => /\.luau$/.test(file));
+	});
 }
 
-const subfolders = (dir: string) =>
-	fs
-		.readdirSync(dir, { withFileTypes: true })
-		.filter((entry) => entry.isDirectory())
-		.map((entry) => entry.name);
+/**
+ * Of these folders, which the model gives with `/` on every platform, the ones that belong to the place
+ * in `dir`: the root place has all of them; another has its own and the shared code's under projects/common.
+ */
+export function placeFolders(root: string, dir: string, folders: string[], api: typeof path = path): string[] {
+	const place = api.relative(root, dir).split(api.sep).join("/");
+	return folders.filter(
+		(folder) => place === "" || folder.startsWith(`${place}/`) || folder.startsWith("projects/common/"),
+	);
+}
 
 function exec(command: string, args: string[]) {
 	const run = spawn.sync(command, args, { stdio: "inherit" });
@@ -71,7 +71,8 @@ if (import.meta.main) {
 	const ROOT = process.cwd();
 	const [tool, flag] = process.argv.slice(2);
 	if (tool === "stylua" || tool === "selene") {
-		const folders = luauFolders(ROOT, ["src", "tests"]);
+		const model = gameModel(ROOT);
+		const folders = luauFolders(ROOT, [...model.roots, ...model.tests]);
 		if (folders.length === 0) process.exit(0);
 		if (tool === "selene" && !fs.existsSync("roblox.yml"))
 			spawn.sync("selene", ["generate-roblox-std"], { stdio: "ignore" });
@@ -86,10 +87,10 @@ if (import.meta.main) {
 			.readdirSync(scripts, { recursive: true, encoding: "utf8" })
 			.filter((file) => file.endsWith(".luau"))
 			.map((file) => path.join(scripts, file));
+		const model = gameModel(ROOT);
 		const runs = placeDirs(ROOT)
 			.map((dir) => {
-				const place = path.relative(ROOT, dir);
-				const names = place === "" ? ["src", "tests"] : [`${place}/src`, `${place}/tests`, "projects/common/src"];
+				const names = placeFolders(ROOT, dir, [...model.roots, ...model.tests]);
 				const files =
 					flag === "--tooling"
 						? toolingFiles

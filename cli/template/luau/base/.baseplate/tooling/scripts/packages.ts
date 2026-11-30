@@ -187,10 +187,12 @@ function install() {
 
 if (!process.argv.includes("--types")) {
 	const packages = readPackages();
+	// A project without a wally.toml has no Wally packages to install.
 	if (
-		packages?.hash !== manifestHash() ||
-		packages.state === "typing" ||
-		neededFolders().some((folder) => !fs.existsSync(folder))
+		fs.existsSync("wally.toml") &&
+		(packages?.hash !== manifestHash() ||
+			packages.state === "typing" ||
+			neededFolders().some((folder) => !fs.existsSync(folder)))
 	) {
 		install();
 		writePackages({ hash: manifestHash(), state: "installed" });
@@ -269,8 +271,9 @@ if (!process.argv.includes("--types")) {
 		fs.writeFileSync(path.join(LUNE_TYPES, "version"), lune);
 	}
 	// Selene's Roblox standard library, written here once so the lint runs offline afterwards, as in a
-	// cloud session without the network. Selene would otherwise fetch it on its first run.
-	if (!fs.existsSync("roblox.yml")) {
+	// cloud session without the network. Selene would otherwise fetch it on its first run. A project without
+	// a selene.toml has no Selene pinned here, and its own Rokit or Aftman shim must not answer.
+	if (fs.existsSync("selene.toml") && !fs.existsSync("roblox.yml")) {
 		const std = spawnSync("selene", ["generate-roblox-std"], { encoding: "utf8", shell: process.platform === "win32" });
 		if (std.status !== 0)
 			console.warn(`Couldn't write Selene's Roblox library (roblox.yml): ${std.stderr ?? ""}`.trim());

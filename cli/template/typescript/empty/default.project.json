@@ -1,0 +1,34 @@
+{
+	"name": "my-game",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"rbxts_include": {
+				"$path": {
+					"optional": "include"
+				},
+				"node_modules": {
+					"$className": "Folder",
+					"@rbxts": {
+						"$path": "node_modules/@rbxts"
+					}
+				}
+			},
+			"shared": {
+				"$path": "out/shared"
+			}
+		},
+		"ServerScriptService": {
+			"server": {
+				"$path": "out/server"
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"client": {
+					"$path": "out/client"
+				}
+			}
+		}
+	}
+}

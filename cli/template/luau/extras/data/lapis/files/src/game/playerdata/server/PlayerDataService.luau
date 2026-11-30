@@ -13,8 +13,12 @@ type PlayerData = PlayerData.PlayerData
 type Collection = Lapis.Collection<PlayerData>
 type Document = Lapis.Document<PlayerData>
 
+local mockStore: any = nil -- the mock isn't typed as DataStoreService
+local mockName = ""
+
 local function useMockDataStore()
-	Lapis.setConfig({ dataStoreService = DataStoreServiceMock.new() :: any }) -- the mock isn't typed as DataStoreService
+	mockStore = DataStoreServiceMock.new()
+	Lapis.setConfig({ dataStoreService = mockStore })
 end
 
 if RunService:IsStudio() then
@@ -58,7 +62,19 @@ end
 
 function PlayerDataService.useMockCollection(name: string)
 	useMockDataStore()
+	mockName = name
 	collection = newCollection(name)
+end
+
+-- For specs: saves `saved` for the player in the mock collection, as an earlier version of the game
+-- would have left it, so a spec can load it and read what the migrations made of it. Lapis stores a
+-- document with the number of migrations it had run (`migrationVersion`: 0 before any existed). Call
+-- it after `useMockCollection`, and only while physics runs, as for `load`.
+function PlayerDataService.seed(userId: number, saved: { [string]: any }, migrationVersion: number?)
+	local version = migrationVersion or 0
+	mockStore:GetDataStore(mockName):UpdateAsync(`Player_{userId}`, function()
+		return { data = saved, migrationVersion = version, lastCompatibleVersion = version }
+	end)
 end
 
 function PlayerDataService.load(userId: number): boolean

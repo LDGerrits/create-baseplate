@@ -60,7 +60,8 @@ export function e2eErrors(
 ): string[] {
 	const present = new Set(tests);
 	return files.flatMap((file) => {
-		const feature = /(?:^|\/)features\/([^/]+)\/shared\/[^/]+Network\.luau$/.exec(file)?.[1];
+		const found = /(?:^|\/)(?:features\/([^/]+)\/shared|shared\/features\/([^/]+))\/[^/]+Network\.luau$/.exec(file);
+		const feature = found?.[1] ?? found?.[2];
 		if (
 			feature === undefined ||
 			optedOut(read(file), "no-e2e") ||

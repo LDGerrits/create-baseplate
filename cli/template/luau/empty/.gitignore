@@ -1,0 +1,27 @@
+/.baseplate/tooling/**/node_modules
+/Packages
+/ServerPackages
+/DevPackages
+/.luau-lsp
+
+# Written by mise run generate
+sourcemap.json
+game.project.json
+test.project.json
+
+# Built places
+/build
+
+# forge's session state and logs
+/.forge
+
+/.env
+/.env.*
+!/.env.example
+
+/.claude/settings.local.json
+/.claude/plugins/.claude-plugin/
+/.claude/worktrees/
+/.gemini/worktrees/
+
+/roblox.yml

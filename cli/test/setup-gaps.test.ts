@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { progress } from "../src/base/progress.ts";
+import { nextSteps } from "../src/commands/create/next-steps.ts";
+import { hasGitIdentity } from "../src/domain/game/git.ts";
+import { miseInstallCommand, noMiseMessage } from "../src/domain/game/mise.ts";
+
+test("progress without a terminal writes each step once, not a spinner's frames", (t) => {
+	const lines: string[] = [];
+	t.mock.method(process.stdout, "write", (text: string) => lines.push(text) > 0);
+	const steps = progress(false, false);
+	steps.start("Installing");
+	steps.message("Installing the packages");
+	steps.stop("Installed");
+	t.mock.restoreAll();
+	assert.deepEqual(lines, ["Installing\n", "Installing the packages\n", "Installed\n"]);
+});
+
+test("progress for --json writes nothing", (t) => {
+	const write = t.mock.method(process.stdout, "write", () => true);
+	const steps = progress(true, true);
+	steps.start("a");
+	steps.stop("b");
+	t.mock.restoreAll();
+	assert.equal(write.mock.callCount(), 0);
+});
+
+test("hasGitIdentity needs a name and an email, from git's config or the environment", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-ident-"));
+	spawnSync("git", ["init", "--quiet"], { cwd: dir });
+	const env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(dir, "none"), GIT_CONFIG_NOSYSTEM: "1" };
+	const saved = { ...process.env };
+	Object.assign(process.env, env);
+	try {
+		const bare = { GIT_AUTHOR_NAME: "", GIT_AUTHOR_EMAIL: "" };
+		assert.equal(hasGitIdentity(dir, bare), false);
+		assert.equal(hasGitIdentity(dir, { GIT_AUTHOR_NAME: "Ada", GIT_AUTHOR_EMAIL: "ada@example.com" }), true);
+		spawnSync("git", ["config", "user.name", "Ada"], { cwd: dir });
+		assert.equal(hasGitIdentity(dir, bare), false);
+		spawnSync("git", ["config", "user.email", "ada@example.com"], { cwd: dir });
+		assert.equal(hasGitIdentity(dir, bare), true);
+	} finally {
+		process.env = saved;
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("without a git identity the next steps set one before the first commit", () => {
+	const steps = nextSteps(process.cwd(), {
+		installed: true,
+		packagesChanged: false,
+		toolsChanged: false,
+		commit: true,
+		identity: false,
+		place: "",
+	});
+	const commit = steps.findIndex((step) => step.startsWith("git add"));
+	assert.ok(steps.indexOf('git config --global user.name "Your Name"') < commit);
+	assert.ok(steps.indexOf("git config --global user.email you@example.com") < commit);
+});
+
+test("without mise the message gives the platform's install command", () => {
+	assert.equal(miseInstallCommand("linux"), "curl https://mise.run | sh");
+	assert.equal(miseInstallCommand("win32"), "winget install jdx.mise");
+	assert.match(noMiseMessage("darwin"), /`curl https:\/\/mise\.run \| sh`/);
+});

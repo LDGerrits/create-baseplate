@@ -8,32 +8,19 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactX from "eslint-plugin-react-x";
 import roblox from "eslint-plugin-roblox-ts";
 import tseslint from "typescript-eslint";
+import { gameModel } from "./.baseplate/tooling/hooks/game.ts";
 import { layerZones } from "./.baseplate/tooling/scripts/layers.ts";
 import { readRules } from "./.baseplate/tooling/scripts/rules.ts";
-import { sideRestrictions } from "./.baseplate/tooling/scripts/sides.ts";
+import { sideRestrictions, sideZones } from "./.baseplate/tooling/scripts/sides.ts";
 
+// Which side code runs on comes from where the project file mounts it, the same for a game Rogen writes
+// the project file of and one written by hand. The config is read again whenever a project file changes,
+// since the lint server restarts when any file it watches does.
+const game = gameModel();
 const places = fs.existsSync("projects")
 	? fs.readdirSync("projects").filter((place) => place !== "common" && fs.existsSync(`projects/${place}/src`))
 	: [];
-const roots = places.length > 0 ? ["projects/common/src", ...places.map((place) => `projects/${place}/src`)] : ["src"];
-
-const sideZones = [
-	{
-		target: "./**/shared/**",
-		from: ["./**/server/**", "./**/client/**"],
-		message: "Shared code ships to both sides, so it can't import server or client code.",
-	},
-	{
-		target: "./**/client/**",
-		from: "./**/server/**",
-		message: "Client code can't import server code: it never reaches the client.",
-	},
-	{
-		target: "./**/server/**",
-		from: "./**/client/**",
-		message: "Server code can't import client code.",
-	},
-];
+const roots = game.roots.length > 0 ? game.roots : ["src"];
 
 // roblox-ts Jest spells `.not` as `.never`, which jest/valid-expect doesn't know. Its other checks stay.
 const validExpect = jest.rules["valid-expect"] as unknown as Rule.RuleModule;
@@ -56,7 +43,10 @@ const robloxValidExpect: Rule.RuleModule = {
 };
 
 // The layers rule is a convention a game can turn off (.baseplate/tooling/scripts/rules.ts); which side code runs on isn't.
-const zones = [...sideZones, ...(readRules().off.has("layers") ? [] : layerZones(roots, places))];
+const zones = [
+	...sideZones(game),
+	...(readRules().off.has("layers") ? [] : layerZones(game.layerRoots.length > 0 ? game.layerRoots : roots, places)),
+];
 
 export default defineConfig(
 	// The game's code only: the tooling and config files are Node's, which tsconfig.node.json type-checks.
@@ -149,10 +139,10 @@ export default defineConfig(
 	},
 	{
 		// A network the server only broadcasts on gives Flamework an empty interface for what clients send.
-		files: roots.map((root) => `${root}/**/shared/*-network.ts`),
+		files: roots.flatMap((root) => [`${root}/**/shared/*-network.ts`, `${root}/shared/**/*-network.ts`]),
 		rules: { "@typescript-eslint/no-empty-object-type": ["error", { allowInterfaces: "always" }] },
 	},
-	...sideRestrictions(roots),
+	...sideRestrictions(game),
 	{
 		files: roots.flatMap((root) => [`${root}/**/*.spec.ts`, `${root}/**/*.spec.tsx`]),
 		...jest.configs["flat/recommended"],

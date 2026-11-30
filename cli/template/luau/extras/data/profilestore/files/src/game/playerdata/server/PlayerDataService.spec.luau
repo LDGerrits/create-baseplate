@@ -39,6 +39,13 @@ describe("PlayerDataService", function()
 		expect(PlayerDataService.get(2)).toMatchObject({ coins = 5 })
 	end)
 
+	it("loads data saved by an earlier version", function()
+		-- Saved when a player's data was only coins. A field added since is the default's, from Reconcile.
+		PlayerDataService.seed(4, { coins = 5 })
+		expect(PlayerDataService.load(4)).toBe(true)
+		expect(PlayerDataService.get(4)).toEqual({ coins = 5 })
+	end)
+
 	it("changes nothing for a player who isn't loaded", function()
 		expect(PlayerDataService.update(3, function(data)
 			return data

@@ -75,7 +75,9 @@ export function DailyRewardPanel({ controller }: { controller: DailyRewardContro
 }
 ```
 
-With a Reflex store (the State section of `AGENTS.md`), wrap `<App />` in its `ReflexProvider` and read the store with `useSelector` instead.
+A value only one feature uses stays in its controller, as above. A value several features read goes in the game's client state library instead (the State section of `AGENTS.md`, when the game has one), and a component reads it with that library's hook rather than from a controller.
+
+`exactOptionalPropertyTypes` is on, so a prop that may be passed `undefined`, such as a controller's field before it has loaded, is typed `reward?: Reward | undefined`: `reward?: Reward` rejects an explicit `undefined`.
 
 React reads its dev flags once, when it first loads, so set them in `src/app/client/react-flags.ts` (`ReactGlobals.__DEV__ = RunService.IsStudio()`, with `ReactGlobals` from `@rbxts/react-globals`) and import it first in `main.client.ts` (`import "./react-flags";`), before anything that loads React. For React DevTools, see the README. Each component has a story beside it, `<component>.story.tsx`, made with `CreateReactStory` from `@rbxts/ui-labs`. A story renders the component alone, so pass in through props what comes from controllers.
 

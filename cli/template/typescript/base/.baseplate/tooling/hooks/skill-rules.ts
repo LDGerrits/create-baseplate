@@ -38,7 +38,15 @@ export function readRules(root: string): { skill: string; globs: string[] }[] {
 }
 
 const recordOf = (root: string, session: string) =>
-	path.join(root, "node_modules", ".cache", "baseplate-skills", `${encodeURIComponent(session)}.json`);
+	path.join(
+		root,
+		".baseplate",
+		"tooling",
+		"node_modules",
+		".cache",
+		"baseplate-skills",
+		`${encodeURIComponent(session)}.json`,
+	);
 
 /** The skills a shell command reads, as in `cat .agents/skills/build-ui/SKILL.md`. */
 export const skillsRead = (command: string): string[] =>

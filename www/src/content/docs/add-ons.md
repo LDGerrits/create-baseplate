@@ -3,12 +3,13 @@ title: Add-ons
 description: The UI library, the place layout, and the libraries and tools the CLI can add for state, player data, components and assets; what each wires in, and how to take it out.
 ---
 
-The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and components. The CLI first asks how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), components (Observers in Luau, Flamework Components in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). State, player data, components and assets also take `none`, offered when you choose each part:
+The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and components. The CLI first asks how the code's folders are laid out, then how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), components (Observers in Luau, Flamework Components in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). State, player data, components and assets also take `none`, offered when you choose each part:
 
 | Question | Flag | Choices |
 | --- | --- | --- |
 | Language | `--language` | `luau` (default), `typescript` (roblox-ts) |
 | UI | `--ui` | `react` ([React](https://react.dev) for Roblox; TypeScript's default), `vide` ([Vide](https://github.com/centau/vide); Luau's default) |
+| Layout | `--layout` | `rojo` (default), `rogen` |
 | Places | `--places` | `single` (default), `multi` |
 | Managed | `--managed` | `partial` (default), `full` |
 | Client state | `--state` | `charm` ([Charm](https://github.com/littensy/charm); Luau's default), `reflex` ([Reflex](https://github.com/littensy/reflex); TypeScript's default; React only), `none` |
@@ -25,6 +26,10 @@ Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md
 ## UI: Vide
 
 `--ui vide` swaps React for [Vide](https://github.com/centau/vide), fine-grained reactivity without re-renders. The JSX settings in `tsconfig.json` and the `build-ui` skill, which shows how to mount a root, become Vide's; React, its hooks, Ripple, React DevTools and React's lint rules go. [UI](/ui/#vide) has the differences. Going back to React means changing those settings and the UI's code by hand: create a game without the flag and compare. A Luau game starts with Vide; `--ui react` gives it react-lua instead (see [below](#in-a-luau-game)).
+
+## Layout: by feature or by side
+
+`--layout rojo` (the default) uses Rojo's standard folders, the side first: `src/server`, `src/client` and `src/shared`, each mounted on its service by a `default.project.json` that you edit by hand, with the same four layers inside each (`src/server/features/shop/`, `src/client/features/shop/`). A file's path on disk is its path in the game, so instance paths, requires and tests read the same as in any Rojo project (the TypeScript skills' relative imports follow the layout), and the scripts you keep in Studio's `ServerScriptService` and `StarterPlayerScripts` are left alone, though where the map is in `world/` (`--managed full`) syncing Studio's edits back stops on one, since syncback would drop it. `--layout rogen` keeps each feature's `server/`, `client/` and `shared/` code together in one folder, which [Rogen](https://github.com/LDGerrits/rogen) places in the game from the folder names; the file's path on disk is then not its path in the game (`rogen where <file>` prints it). Several places (below) are always laid out by feature, so `--places multi` takes Rogen's layout: the prompt skips the question and says so, and `--layout rojo` with it is refused. A game made before the layout question has Rogen's, and `create-baseplate sync` keeps it.
 
 ## Places: several
 
@@ -72,9 +77,9 @@ To remove it, delete `src/features/spinner/`, the model, and the end-to-end test
 
 ## Assets: Asphalt
 
-`--assets asphalt` adds [Asphalt](https://github.com/jackTabsCode/asphalt): files in `assets/` upload to Roblox with `mise run assets`, which writes their IDs to `src/game/assets/shared/assets.luau`, typed by `assets.d.ts`: `assets.icons.coin` for `assets/icons/coin.png`. You set who owns the uploads, your account or a group, in `asphalt.toml`, and the key `ASPHALT_API_KEY` in `.env`. `mise run check` fails while a file isn't uploaded, so a commit can't ship an asset the game can't load. Files: `asphalt.toml`, `assets/`, `.baseplate/tooling/scripts/assets.ts`; the tool and the `assets` task in `mise.toml`, and a step in `check` and `ci`.
+`--assets asphalt` adds [Asphalt](https://github.com/jackTabsCode/asphalt): files in `assets/` upload to Roblox with `mise run assets`, which writes their IDs to `src/game/assets/shared/assets.luau`, typed by `assets.d.ts`: `assets.icons.coin` for `assets/icons/coin.png`. You set who owns the uploads, your account or a group, in `asphalt.toml`, and the key `ASPHALT_API_KEY` in `.env`. `mise run check` fails while a file isn't uploaded, so a commit can't ship an asset the game can't load. Files: `asphalt.toml`, `assets/`; the tool in `mise.toml`; and, in the tooling, the `assets` task, its script `scripts/assets.ts` and a step in `check` and `ci`.
 
-To remove it, delete those files and the generated ones, the Asphalt lines in `mise.toml` (then `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
+To remove it, delete `asphalt.toml`, `assets/` and the generated files, set `assets` to `none` in `.baseplate/project.json`'s `addOns` and run `create-baseplate sync`, which takes the task, its script and its check step out of the tooling; then delete the Asphalt line in `mise.toml` (and run `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
 
 
 ## In a Luau game
@@ -101,4 +106,4 @@ A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines th
 There's no command to remove one; the sections above list what each touches. Two things help:
 
 - **See exactly what it changed.** Create two games with the same flags, one without the add-on, and compare them: `pnpm create baseplate /tmp/with --no-git --no-install --data lapis`, the same without `--data lapis`, then `diff -r /tmp/with /tmp/without`.
-- **Finish the same way each time.** Delete the add-on's section in `AGENTS.md`, set its key under `baseplate.addOns` in `package.json` to `none`, and run `mise run check`.
+- **Finish the same way each time.** Delete the add-on's section in `AGENTS.md`, set its key under `addOns` in `.baseplate/project.json` to `none`, and run `mise run check`.

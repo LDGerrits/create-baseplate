@@ -2,6 +2,7 @@
 paths:
   - "**/*.baseplate-new"
   - "package.json"
+  - ".baseplate/project.json"
   - "mise.toml"
 ---
 

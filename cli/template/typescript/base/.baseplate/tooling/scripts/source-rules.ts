@@ -66,7 +66,8 @@ export function e2eErrors(
 ): string[] {
 	const present = new Set(tests);
 	return files.flatMap((file) => {
-		const feature = /(?:^|\/)features\/([^/]+)\/shared\/[^/]+-network\.ts$/.exec(file)?.[1];
+		const found = /(?:^|\/)(?:features\/([^/]+)\/shared|shared\/features\/([^/]+))\/[^/]+-network\.ts$/.exec(file);
+		const feature = found?.[1] ?? found?.[2];
 		if (feature === undefined || optedOut(read(file), "no-e2e") || !clientSends(read(file))) return [];
 		const test = `${testFolder(file)}/${feature}.luau`;
 		if (present.has(test)) return [];
@@ -87,25 +88,22 @@ export function storyErrors(files: string[], read: (file: string) => string): st
 		);
 }
 
-export function mountedScopes(projectFiles: string[]): Set<string> {
-	return new Set(
-		projectFiles.flatMap((text) =>
-			[...text.matchAll(/"\$path"\s*:\s*"[^"]*node_modules\/(@[\w.-]+)"/g)].map(([, scope = ""]) => scope),
-		),
-	);
+/** The scopes the project's package mounts are of: `node_modules/@rbxts`, as the model lists them, gives `@rbxts`. */
+export function mountedScopes(packagePaths: string[]): Set<string> {
+	return new Set(packagePaths.flatMap((mounted) => /^node_modules\/(@[\w.-]+)$/.exec(mounted)?.[1] ?? []));
 }
 
 /**
  * Runtime packages that won't run in Roblox: a package runs only from a scope the project files
  * mount, as they do `@rbxts` and `@flamework`.
  */
-export function packageErrors(packageJson: string, mounted: Set<string>): string[] {
+export function packageErrors(packageJson: string, mounted: Set<string>, projectFile = "default.rogen.json"): string[] {
 	const { dependencies = {} } = JSON.parse(packageJson) as { dependencies?: Record<string, string> };
 	return Object.keys(dependencies)
 		.filter((name) => !mounted.has(name.split("/")[0] ?? ""))
 		.map((name) =>
 			name.startsWith("@")
-				? `package.json: ${name} is from a scope the game doesn't mount. If it's a roblox-ts package, mount ${name.split("/")[0]} under ReplicatedStorage.rbxts_include.node_modules in default.rogen.json and add it to typeRoots in tsconfig.json, like @rbxts; if it's a build tool, move it to devDependencies (pnpm add -D).`
+				? `package.json: ${name} is from a scope the game doesn't mount. If it's a roblox-ts package, mount ${name.split("/")[0]} under ReplicatedStorage.rbxts_include.node_modules in ${projectFile} and add it to typeRoots in tsconfig.json, like @rbxts; if it's a build tool, move it to devDependencies (pnpm add -D).`
 				: `package.json: ${name} is a plain npm package, which doesn't run in Roblox. Use an @rbxts package, or move a build tool to devDependencies (pnpm add -D).`,
 		);
 }
@@ -142,25 +140,35 @@ export function duplicateErrors(lockfile: string): string[] {
 		);
 }
 
-/** Where the entry scripts' `Flamework.addPathsGlob` finds each kind of class, by its file's name. */
-const STARTED: Record<string, { file: RegExp; where: string }> = {
-	Service: { file: /\/server\/[^/]+-service\.ts$/, where: "a server/ file named <name>-service.ts" },
+/**
+ * Where the entry scripts' `Flamework.addPathsGlob` finds each kind of class, by its file's name: in a
+ * `server/` or `client/` folder (`src/**\/server/*-service.ts`), or, in the Rojo layout, anywhere in the
+ * folder of its side (`src/server/**\/*-service.ts`).
+ */
+const STARTED: Record<string, { file: RegExp; whole: RegExp; where: string }> = {
+	Service: {
+		file: /\/server\/[^/]+-service\.ts$/,
+		whole: /(?:^|\/)server\/(?:[^/]+\/)*[^/]+-service\.ts$/,
+		where: "a server/ file named <name>-service.ts",
+	},
 	Controller: {
 		file: /\/client\/[^/]+-controller\.tsx?$/,
+		whole: /(?:^|\/)client\/(?:[^/]+\/)*[^/]+-controller\.tsx?$/,
 		where: "a client/ file named <name>-controller.ts (or .tsx)",
 	},
 	Component: {
 		file: /\/(server|client)\/[^/]+-component\.ts$/,
+		whole: /(?:^|\/)(server|client)\/(?:[^/]+\/)*[^/]+-component\.ts$/,
 		where: "a server/ or client/ file named <name>-component.ts",
 	},
 };
 
 /** A Flamework class the entry scripts won't find, because its file's name or folder doesn't match. */
-export function startErrors(file: string, source: string): string[] {
+export function startErrors(file: string, source: string, sidesFirst = false): string[] {
 	const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
 	const kind = /^\s*@(Service|Controller|Component)\s*\(/m.exec(code)?.[1];
 	const started = kind === undefined ? undefined : STARTED[kind];
-	if (started === undefined || started.file.test(file)) return [];
+	if (started === undefined || (sidesFirst ? started.whole : started.file).test(file)) return [];
 	return [
 		`${file}: the entry scripts start each @${kind} in ${started.where}, so Flamework never starts this one. Move or rename the file.`,
 	];

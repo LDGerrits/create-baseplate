@@ -26,7 +26,7 @@ In a TypeScript game ESLint also names the Roblox API to use for each JavaScript
 
 ## Hooks
 
-The same hooks are set up for Claude Code, Codex, Cursor, GitHub Copilot (its cloud agent and CLI) and Gemini CLI, for the ones the game was created for (`--agents`, or the question; `baseplate.agents` in `package.json` records them, and changing it and running `create-baseplate sync` adds or removes a tool's settings):
+The same hooks are set up for Claude Code, Codex, Cursor, GitHub Copilot (its cloud agent and CLI) and Gemini CLI, for the ones the game was created for (`--agents`, or the question; `agents` in `.baseplate/project.json` records them, and changing it and running `create-baseplate sync` adds or removes a tool's settings):
 
 - **Before the agent ends its turn**, the check runs; a failure goes back to the agent to fix, once. The check records the files it passed on, so when they are the same as at the last pass, whether the agent or the hook ran it, the check is skipped. In Cursor it runs only when the turn finished, not when you pressed Stop.
 - **Before a command or an edit**, a guard blocks what agents get wrong in this project, and says what to do instead: editing generated files (and, in a Luau game, Wally's package folders), skipping the commit hook, npm, yarn or npx in place of pnpm (or, in a Luau game, Wally), printing `.env`, and publishing or touching the live game's data, from the shell or through Studio's MCP server (`open_cloud_invoke`, and `execute_luau` that reaches DataStores or HTTP), and writing scripts in Studio (`multi_edit`, and `execute_luau` that sets a script's source or makes one), since the code is in files and the next sync would overwrite it.
@@ -53,13 +53,15 @@ Skills in `.agents/skills/` cover what only some tasks need. `AGENTS.md` says wh
 
 | Skill | For |
 | --- | --- |
-| `add-feature` | A new mechanic or screen: the skill walks through the rules, the network, the UI and the tests. |
-| `write-tests` | A spec, an end-to-end test or an engine spec, and choosing between ree and real Studio. |
-| `build-ui` | A component, a screen or the UI root: writing stories, looking at their pictures on any screen size, clicking into them, before and after a change. |
+| `add-feature` | (Starter only.) A new mechanic or screen: the skill walks through the rules, the network, the UI and the tests. |
+| `write-tests` | (Starter only.) A spec, an end-to-end test or an engine spec, and choosing between ree and real Studio. |
+| `build-ui` | (Starter only.) A component, a screen or the UI root: writing stories, looking at their pictures on any screen size, clicking into them, before and after a change. |
 | `edit-world` | (Not with `--managed partial`.) The map and lighting in `world/`: looking at it, changing it in Studio or in files, syncing back. |
 | `drive-studio` | Playtesting in real Studio through its MCP server. |
 | `release` | Making a commit ready to publish. Agents don't publish: a hook stops it, and the skill says what to tell you. |
 | `upgrade` | A Renovate update, a `.baseplate-new` file to merge, and the pins that need care (Rojo, Rogen, rbx-forge). |
+
+An [empty project](/cli/#an-empty-project) has the skills that serve any Rojo project, `drive-studio`, `edit-world`, `release` and `upgrade`, and an `AGENTS.md` made of the kit's sections: where to look things up, the check, the skills, where code goes (written from `default.project.json`, with each folder's side), what the check says about tests, the map in Studio, packages and releases. It says nothing of layers, features or the starter's libraries.
 
 ## Type errors as it edits
 
@@ -81,14 +83,14 @@ None of them has Roblox Studio, so story pictures there have no text.
 
 ## Keeping the agent files current
 
-The agent files are `AGENTS.md`, the skills, the hooks and the agent tools' settings. They improve with each create-baseplate release, and a game keeps up with them. `package.json`'s `baseplate.version` pins the create-baseplate they come from, and Renovate updates it like a package, two weeks after a release. On Renovate's branch, `.github/workflows/renovate-fixups.yml` runs `create-baseplate sync`, which writes that version's agent files for the game's add-ons and merges them with the game's own edits the way git merges a branch:
+The agent files are `AGENTS.md`, the skills, the hooks and the agent tools' settings. They improve with each create-baseplate release, and a game keeps up with them. `.baseplate/project.json`'s `version` pins the create-baseplate they come from, and Renovate updates it like a package, two weeks after a release. On Renovate's branch, `.github/workflows/renovate-fixups.yml` runs `create-baseplate sync`, which writes that version's agent files for the game's add-ons and merges them with the game's own edits the way git merges a branch:
 
 - A file the game didn't touch takes the new version, and a file the template dropped goes, unless the game changed it.
 - An edit the template didn't touch stays, and edits to different lines of the same file merge.
 - A file the game deleted stays deleted.
 - Where both changed the same lines, the game's file stays and the template's version goes beside it as `<file>.baseplate-new`. The check fails until someone merges it by hand and deletes that file.
 
-`.baseplate/agent-files.json` records the files as the template last wrote them, the base of the next merge; the guard keeps agents from editing it. The check fails while the agent files lag behind the pin, and `mise run install` runs the sync when the pin moved. To move by hand, change `baseplate.version` in `package.json` and run `mise run install`, which runs the sync (an agent does the same, since the guard blocks `pnpm dlx`). Outside a game, or to only see whether anything would change, people run `pnpm dlx create-baseplate@<version> sync`, with `--check` to change nothing.
+`.baseplate/agent-files.json` records the files as the template last wrote them, the base of the next merge; the guard keeps agents from editing it. The check fails while the agent files lag behind the pin, and `mise run install` runs the sync when the pin moved. To move by hand, change `version` in `.baseplate/project.json` and run `mise run install`, which runs the sync (an agent does the same, since the guard blocks `pnpm dlx`). Outside a game, or to only see whether anything would change, people run `pnpm dlx create-baseplate@<version> sync`, with `--check` to change nothing.
 
 ## Windows
 

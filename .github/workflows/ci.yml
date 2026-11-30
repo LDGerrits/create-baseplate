@@ -114,7 +114,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/base/.baseplate/tooling/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
           restore-keys: |
             pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-
             pnpm-${{ runner.os }}-
@@ -154,7 +154,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/base/.baseplate/tooling/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
 
   windows:
     name: Games on Windows (${{ matrix.name }})
@@ -184,7 +184,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/base/.baseplate/tooling/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
           restore-keys: |
             pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-
             pnpm-${{ runner.os }}-
@@ -206,7 +206,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/base/.baseplate/tooling/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
 
   macos:
     name: Games on macOS (${{ matrix.name }})
@@ -233,7 +233,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/base/.baseplate/tooling/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
           restore-keys: |
             pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-
             pnpm-${{ runner.os }}-
@@ -255,7 +255,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/base/.baseplate/tooling/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
 
   engine:
     # GitHub keeps one waiting job per concurrency group: a third run to ask replaces the second,
@@ -292,7 +292,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/base/.baseplate/tooling/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
           restore-keys: |
             pnpm-${{ runner.os }}-${{ github.job }}-
             pnpm-${{ runner.os }}-
@@ -321,7 +321,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+          key: pnpm-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/base/.baseplate/tooling/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
 
   passed:
     # The jobs above have names that change with the add-on sets, so a branch ruleset can't require them.

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { create, tempDir } from "./helpers.ts";
+import { create, tasksOf, tempDir } from "./helpers.ts";
 import { MAIN_VARIANTS } from "./variants.ts";
 
 const taskNames = (miseToml: string) =>
-	new Set([...miseToml.matchAll(/^\[tasks\.("?)([\w:-]+)\1\]/gm)].map((match) => match[2] ?? ""));
+	new Set([...miseToml.matchAll(/^\[(?:tasks\.)?("?)([\w:-]+)\1\]/gm)].map((match) => match[2] ?? ""));
 
 function docs(dir: string): [string, string][] {
 	const skills = path.join(dir, ".agents", "skills");
@@ -24,7 +24,7 @@ for (const flags of MAIN_VARIANTS) {
 		const run = create(cwd, "game", ...flags);
 		assert.equal(run.status, 0, run.stderr);
 		const dir = path.join(cwd, "game");
-		const tasks = taskNames(fs.readFileSync(path.join(dir, "mise.toml"), "utf8"));
+		const tasks = taskNames(tasksOf(dir));
 		const skills = new Set(fs.readdirSync(path.join(dir, ".agents", "skills")));
 		const missing: string[] = [];
 		for (const [file, text] of docs(dir)) {

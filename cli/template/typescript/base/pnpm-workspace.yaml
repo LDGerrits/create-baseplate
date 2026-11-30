@@ -14,7 +14,3 @@ overrides:
 # Install only versions published at least two weeks ago (in minutes), so a fresh,
 # possibly compromised release never lands. Applies to every add and update.
 minimumReleaseAge: 20160
-minimumReleaseAgeExclude:
-  - rbx-forge
-  - "@rbx-forge/*"
-  - "@ldgerrits/rogen"

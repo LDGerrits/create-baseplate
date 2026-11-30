@@ -251,3 +251,59 @@ local z = require(script.Parent.Parent.Parent.Parent.Parent.Nope)`,
 		["projects/common/src/features/b/server/B.luau", "projects/common/src/game/a/server/A.luau"],
 	]);
 });
+
+const SIDE_ROOTS = ["src/server", "src/client", "src/shared"];
+const sidesFor = (...files: string[]) => structureErrors(files, SIDE_ROOTS);
+
+test("in the Rojo layout, accepts the layers inside each side folder", () => {
+	assert.deepEqual(
+		sidesFor(
+			"src/server/app/Main.server.luau",
+			"src/client/app/Start.luau",
+			"src/server/features/shop/ShopService.luau",
+			"src/server/features/shop/internal/Prices.luau",
+			"src/shared/features/shop/ShopNetwork.luau",
+			"src/server/game/playerdata/PlayerDataService.luau",
+			"src/client/platform/sound/SoundPlayer.luau",
+		),
+		[],
+	);
+});
+
+test("in the Rojo layout, refuses a file that is not in a layer, and a loose file in a layer", () => {
+	assert.match(sidesFor("src/server/Main.luau")[0] ?? "", /src\/server\/ holds four folders/);
+	assert.match(sidesFor("src/shared/assets/Icons.luau")[0] ?? "", /src\/shared\/ holds four folders/);
+	assert.match(sidesFor("src/server/features/Shop.luau")[0] ?? "", /a feature is a folder/);
+	assert.match(sidesFor("src/client/platform/Sound.luau")[0] ?? "", /no loose files directly in platform\//);
+});
+
+test("in the Rojo layout, refuses a side folder inside a side, once per folder", () => {
+	const errors = sidesFor("src/server/features/shop/client/A.luau", "src/server/features/shop/client/B.luau");
+	assert.equal(errors.length, 1);
+	assert.match(errors[0] ?? "", /already the server side.*src\/client\/features\//);
+	assert.match(sidesFor("src/client/app/server/Main.luau")[0] ?? "", /already the client side/);
+});
+
+test("in the Rojo layout, a module's folder is lowercase and says what it holds", () => {
+	assert.match(sidesFor("src/server/game/PlayerData/A.luau")[0] ?? "", /lowercase letters and digits/);
+	assert.match(sidesFor("src/server/platform/utils/A.luau")[0] ?? "", /says nothing/);
+});
+
+test("in the Rojo layout, a feature's server, client and shared files are one feature in the cycle report", () => {
+	const edges: [string, string][] = [
+		["src/server/features/shop/ShopService.luau", "src/server/features/quests/QuestService.luau"],
+		["src/client/features/quests/QuestController.luau", "src/shared/features/shop/ShopNetwork.luau"],
+	];
+	const errors = cycleErrors(edges, SIDE_ROOTS);
+	assert.equal(errors.length, 1);
+	assert.match(errors[0] ?? "", /features\/quests and features\/shop|features\/shop and features\/quests/);
+});
+
+test("in the Rojo layout, a layer requiring one above it is refused whichever side holds each", () => {
+	const errors = layerErrors(
+		[["src/shared/platform/sound/Sound.luau", "src/server/game/playerdata/PlayerData.luau"]],
+		SIDE_ROOTS,
+	);
+	assert.equal(errors.length, 1);
+	assert.match(errors[0] ?? "", /platform\/sound requires game\/playerdata/);
+});

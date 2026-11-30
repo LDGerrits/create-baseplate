@@ -1,21 +1,18 @@
 // Each runs only if the one before it passed. In a step, {root} is the repo root, {dir} the place's
-// folder, {place} its name and {tsconfig} the tsconfig that compiles it (the root's tsconfig.json,
+// folder, {place} its name, {game} and {test} the game project file and its copy for Jest that `mise run generate` writes, and {tsconfig} the tsconfig that compiles it (the root's tsconfig.json,
 // or tsconfig.<place>.json: Sloptor writes only inside its tsconfig's folder). `mkdir <folder>` makes
 // a folder and the folders above it. The steps also get ROOT, PLACE and TSCONFIG as environment
 // variables.
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
-import { gameRoot } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, placesOf } from "../hooks/game.ts";
 
 const ROOT = gameRoot();
-const multi = fs.existsSync(path.join(ROOT, "projects"));
-const places = multi
-	? fs
-			.readdirSync(path.join(ROOT, "projects"))
-			.filter((name) => fs.existsSync(path.join(ROOT, "projects", name, "default.rogen.json")))
-			.sort()
-	: [];
+// The places, from the game's files: a game with several keeps each in projects/<place>.
+const found = placesOf(ROOT);
+const multi = found.some((place) => place.dir !== ".");
+const places = multi ? found.map((place) => place.name) : [];
 
 let args = process.argv.slice(2);
 let only: string | undefined;
@@ -91,11 +88,15 @@ for (const signal of ["SIGTERM", "SIGHUP"] as const) {
 }
 
 async function runTarget(target: Target, write: (text: string) => void, inherit: boolean): Promise<number> {
-	const placeholders: Record<string, string> = { root: ROOT, ...target };
+	const placeholders: Record<string, string> = {
+		root: ROOT,
+		...target,
+		...generatedProjects(gameSettings(ROOT).adopted),
+	};
 	if (perPlace) write(`── ${target.place}\n`);
 	for (const [index, step] of steps.entries()) {
 		const [command, ...stepArgs] = words(step).map((word) =>
-			word.replaceAll(/\{(root|dir|place|tsconfig)\}/g, (_, name: string) => placeholders[name] ?? ""),
+			word.replaceAll(/\{(root|dir|place|tsconfig|game|test)\}/g, (_, name: string) => placeholders[name] ?? ""),
 		);
 		if (command === undefined) continue;
 		if (index === steps.length - 1) stepArgs.push(...extra);

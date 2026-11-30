@@ -27,3 +27,12 @@ The world, the map, lighting and placed models, is in the user's place in Studio
 - `screen_capture` with a `capture_id`, a `camera_position` and a `look_at_position`, from two or three angles that frame what you built; if it times out, try once more. Take a few pictures, not a series: each one is large in your context.
 - `search_game_tree` and `inspect_instance` list what's there and its properties, without running code.
 - For a course or anything players move through, playtest it with the `drive-studio` skill.
+
+## When Studio's tools aren't there
+
+The MCP is the user's Studio, so you can't see or change the map without it: `list_roblox_studios` is missing from your tools (a search for "roblox studio" finds nothing), or it lists no place of theirs. Don't stop there, and don't make the map from game code instead (a script that creates parts when the game starts): the map belongs in the user's place.
+
+1. Find out why: `mise run doctor` says whether Studio's MCP server is registered with your agent tool. If it isn't, ask the user to run `mise run install` (it changes their agent settings, so it is theirs to run) and restart you. If it is, ask them to open their place in Studio, switch on **Enable Studio as MCP server** (Assistant, then Manage MCP Servers) and restart you.
+2. Go on with what doesn't need the map: the code, its tests and the UI. Write the code against tags and attributes (see Build), so it works with the map once it's there.
+3. For the map itself, hand the user a script for Studio's Command Bar (View, then Command Bar) that builds it, written as Build says: one `Model` per piece, tagged, anchored, and run once. Say that you haven't run it and that Ctrl+Z undoes it, and name each tag and attribute the code looks for.
+4. When you report back, say what the user still has to do (connect the MCP, or paste the script), and that you haven't seen the map or played the game.

@@ -18,7 +18,8 @@ export const isShell = (payload: Payload) =>
  * Where the time before this project's last shell command is kept: inside the game, so its time and
  * the written files' come from the same filesystem's clock (a game under /mnt/c on WSL has another).
  */
-const stampFile = (root: string) => path.join(root, "node_modules", ".cache", "baseplate-shell-started");
+const stampFile = (root: string) =>
+	path.join(root, ".baseplate", "tooling", "node_modules", ".cache", "baseplate-shell-started");
 
 export function stampShell(root: string) {
 	try {
@@ -29,8 +30,9 @@ export function stampShell(root: string) {
 
 export const shellStarted = (root: string) => fs.statSync(stampFile(root), { throwIfNoEntry: false })?.mtimeMs;
 
-export const runsTask = (command: string) =>
-	/(^|[;&|(]|\n)\s*mise\s+(run|r)\b/.test(command) ||
+/** Whether the command runs the whole check, which formats, lints and type-checks what it wrote itself. */
+export const runsCheck = (command: string) =>
+	/(^|[;&|(]|\n)\s*mise\s+(run|r)\s+(-q\s+|--quiet\s+)?(check|ci)\b/.test(command) ||
 	/(^|[;&|(]|\n)\s*mise\s+x\s+--\s+node\s+\.baseplate\/tooling\/scripts\/check/.test(command);
 
 export const movesFiles = (command: string) => /(^|[;&|(]|\n)\s*(git\s+)?(mv|rm)\s/.test(command);
@@ -74,7 +76,7 @@ export function writtenSince(root: string, since: number): string[] {
 
 export function lockTools(root: string, written: string[]): string[] {
 	if (!written.includes("mise.toml")) return [];
-	const stamp = path.join(root, "node_modules", ".cache", "baseplate-mise-toml");
+	const stamp = path.join(root, ".baseplate", "tooling", "node_modules", ".cache", "baseplate-mise-toml");
 	let text = "";
 	try {
 		text = fs.readFileSync(path.join(root, "mise.toml"), "utf8");

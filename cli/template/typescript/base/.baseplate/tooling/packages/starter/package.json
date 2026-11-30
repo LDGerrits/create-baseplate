@@ -1,0 +1,12 @@
+{
+	"name": "baseplate-tooling-starter",
+	"private": true,
+	"type": "module",
+	"description": "What a starter game adds: TypeScript and the types that check Baseplate's own tooling, and jest-roblox, which runs the engine specs.",
+	"devDependencies": {
+		"@isentinel/jest-roblox": "0.4.12",
+		"@types/cross-spawn": "6.0.6",
+		"@types/node": "^24.19.2",
+		"typescript": "5.9.3"
+	}
+}

@@ -1,6 +1,0 @@
-{
-	// Editors type a file with the nearest tsconfig.json. A Luau game's TypeScript is its Node tooling
-	// and config files, which tsconfig.node.json types.
-	"files": [],
-	"references": [{ "path": "./tsconfig.node.json" }]
-}

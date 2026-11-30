@@ -3,7 +3,7 @@ title: The project
 description: Where code goes, adding a feature, and the rules the code follows.
 ---
 
-This page describes a TypeScript game. A Luau game has the same shape in Luau's names (`src/features/<feature>/server/`, and the same four layers), with plain modules for services and controllers and remotes declared with Remo: see [Luau games](/luau/).
+This page describes a TypeScript game with `--layout rogen`, where a feature is one folder; by default Rojo's standard folders put the side first (`src/server/features/<feature>/`), with the same layers and rules (see [folder layout](/layout/)). A Luau game has the same shape in Luau's names (`src/features/<feature>/server/`, and the same four layers), with plain modules for services and controllers and remotes declared with Remo: see [Luau games](/luau/).
 
 ## Where code goes
 
@@ -35,7 +35,7 @@ A feature is a folder with a service in `server/` and, if the client takes part,
 
 ## The rules
 
-The check holds two kinds of rules. The safety rules below always run. The template's conventions, `layers` (the four layers and their order), `naming`, `startByName`, `specs` (a spec beside each service), `stories` (a story beside each component) and `e2e` (an end-to-end test for each feature whose clients send remotes), are on by default, and a game turns one off in `package.json`: `"baseplate": { "rules": { "specs": false } }`. A failure names its rule, an unknown name fails the check, and the check's last line lists what is off. Agents can't turn a rule off themselves: a hook stops the edit, so that stays a person's call.
+The check holds two kinds of rules. The safety rules below always run. The template's conventions, `layers` (the four layers and their order), `naming`, `startByName`, `specs` (a spec beside each service), `stories` (a story beside each component) and `e2e` (an end-to-end test for each feature whose clients send remotes), are on by default, and a game turns one off in `.baseplate/project.json`: `"rules": { "specs": false }`. A failure names its rule, an unknown name fails the check, and the check's last line lists what is off. Agents can't turn a rule off themselves: a hook stops the edit, so that stays a person's call.
 
 - **Never trust the client.** Clients ask; services decide, and check every request. `mise run check` fails on a client-to-server event or function the server takes without middleware: give it the template's `rateLimit` middleware (`src/platform/network/server/rate-limit.ts`; `rateLimitFunction` for a function), or mark its handler `// trusts-client: <why>`. A rate limit is a floor; the service still checks the request.
 - **Services own server state.** Other code calls their methods.

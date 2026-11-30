@@ -12,7 +12,13 @@ const run = (command: string, args: string[]) =>
 
 const prefix = run("git", ["rev-parse", "--show-prefix"]);
 if (prefix.status === 0 && prefix.stdout.trim() === "") {
-	run("git", ["config", "core.hooksPath", ".githooks"]);
+	// A project that has hooks of its own (Husky, say) keeps them: the commit hook stays off until its owner chooses.
+	const current = run("git", ["config", "--get", "core.hooksPath"]).stdout.trim();
+	if (current === "" || current === ".githooks") run("git", ["config", "core.hooksPath", ".githooks"]);
+	else
+		console.warn(
+			`git's core.hooksPath is ${current}, so Baseplate's commit hook (.githooks) stays off. To use it: git config core.hooksPath .githooks`,
+		);
 }
 
 // Git diffs and merges the world's .rbxm files as text only once this clone has the drivers.
@@ -40,7 +46,7 @@ if (restored !== undefined) {
 // registers the main checkout's plugin rather than one of its own that would outlive it.
 const root = mainCheckout(".") ?? canonical(".");
 registerStudioMcp(root);
-// A game set up without Claude Code (package.json's baseplate.agents) has no plugin to register.
+// A game set up without Claude Code (the record's agents) has no plugin to register.
 if (!fs.existsSync(path.join(root, ".claude/settings.json"))) process.exit(0);
 if (!fs.existsSync(path.join(root, ".claude/plugins/luau"))) {
 	console.warn(

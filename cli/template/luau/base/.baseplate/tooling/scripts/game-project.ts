@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { gameSettings, generatedProjects, placesOf } from "../hooks/game.ts";
 import {
 	combineWorlds,
 	mapPaths,
@@ -23,38 +24,45 @@ const code = multi
 			JSON.parse(fs.readFileSync(path.join(root, `${place}.project.json`), "utf8")),
 			(p) => path.posix.relative(path.posix.join("projects", place), p) || ".",
 		)
-	: JSON.parse(fs.readFileSync("default.project.json", "utf8"));
+	: JSON.parse(fs.readFileSync(placesOf(process.cwd())[0]?.codeProject ?? "default.project.json", "utf8"));
+// The files written beside it never take the name of a file the project has (an adopted project's own
+// may be called game.project.json).
+const names = generatedProjects(gameSettings().adopted);
 
-// The world is the place's world/, and in a multi-place game the shared world's too: world.project.json
-// holds both as one project, for forge to open Studio on and sync back to (rbx-forge.config.ts).
-const sharedFile = sharedWorldProject(process.cwd());
-const shared =
-	sharedFile !== undefined && fs.existsSync(sharedFile) ? JSON.parse(fs.readFileSync(sharedFile, "utf8")) : undefined;
-let world: ProjectNode;
-try {
-	world = combineWorlds(shared, JSON.parse(fs.readFileSync("world/default.project.json", "utf8")), "../common/world");
-} catch (error) {
-	console.error(`game-project: ${(error as Error).message}`);
-	process.exit(1);
-}
-if (shared !== undefined) writeIfChanged("world.project.json", `${JSON.stringify(world, undefined, "\t")}\n`);
-
-const tree: ProjectNode = { ...(code.tree as ProjectNode) };
-try {
-	for (const [service, node] of Object.entries(world.tree as Record<string, ProjectNode>)) {
-		if (service.startsWith("$")) continue;
-		tree[service] = service in tree ? mergeTrees(tree[service] as ProjectNode, node, service) : node;
+// A game whose world is in files (managed: full) has it merged in: the place's world/, and in a
+// multi-place game the shared world's too, as world.project.json, which forge opens Studio on and
+// syncs back to (rbx-forge.config.ts). Otherwise Studio keeps the world and the game is the code alone.
+let tree = code.tree as ProjectNode;
+if (gameSettings().managed === "full") {
+	const sharedFile = sharedWorldProject(process.cwd());
+	const shared =
+		sharedFile !== undefined && fs.existsSync(sharedFile) ? JSON.parse(fs.readFileSync(sharedFile, "utf8")) : undefined;
+	let world: ProjectNode;
+	try {
+		world = combineWorlds(shared, JSON.parse(fs.readFileSync("world/default.project.json", "utf8")), "../common/world");
+	} catch (error) {
+		console.error(`game-project: ${(error as Error).message}`);
+		process.exit(1);
 	}
-} catch (error) {
-	console.error(`game-project: ${(error as Error).message}`);
-	process.exit(1);
+	if (shared !== undefined) writeIfChanged("world.project.json", `${JSON.stringify(world, undefined, "\t")}\n`);
+
+	tree = { ...(code.tree as ProjectNode) };
+	try {
+		for (const [service, node] of Object.entries(world.tree as Record<string, ProjectNode>)) {
+			if (service.startsWith("$")) continue;
+			tree[service] = service in tree ? mergeTrees(tree[service] as ProjectNode, node, service) : node;
+		}
+	} catch (error) {
+		console.error(`game-project: ${(error as Error).message}`);
+		process.exit(1);
+	}
 }
 
 const game = { ...code, name: "game", tree };
-writeIfChanged("game.project.json", `${JSON.stringify(game, undefined, "\t")}\n`);
+writeIfChanged(names.game, `${JSON.stringify(game, undefined, "\t")}\n`);
 
 const test = testProjectOf(game);
-writeIfChanged("test.project.json", `${JSON.stringify(test, undefined, "\t")}\n`);
+writeIfChanged(names.test, `${JSON.stringify(test, undefined, "\t")}\n`);
 
 // jest-roblox matches its folders against the project's $path strings as written, which here start
 // with ../, so a place of a multi-place game also gets a copy at the repo root with paths from
@@ -70,7 +78,7 @@ if (multi) {
 	);
 }
 
-const sourcemap = spawnSync("rojo", ["sourcemap", "game.project.json", "--include-non-scripts"], {
+const sourcemap = spawnSync("rojo", ["sourcemap", names.game, "--include-non-scripts"], {
 	encoding: "utf8",
 	shell: process.platform === "win32",
 	maxBuffer: 256 * 1024 * 1024,
