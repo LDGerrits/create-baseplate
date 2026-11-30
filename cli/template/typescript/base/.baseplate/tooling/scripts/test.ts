@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { gameModel } from "../hooks/game.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
 
 interface Run {
@@ -55,13 +56,29 @@ const hasSpecs = mounts.some(
 			.some((file) => file.endsWith(".spec.luau") && !file.endsWith(".engine.spec.luau")),
 );
 
+// Where Jest is and where its specs are come from the project file, so a game that mounts them
+// elsewhere than the starter does runs the same.
+const model = gameModel();
+if (hasSpecs && model.jest === undefined) {
+	console.log(
+		`✗ jest: there are specs, but no Jest in the game. Run \`pnpm add -D @rbxts/jest @rbxts/jest-globals\` and mount \`node_modules/@rbxts-js\` under ReplicatedStorage.rbxts_include.node_modules in ${model.codeProject ?? "the project file"}: \`"@rbxts-js": { "$path": "node_modules/@rbxts-js" }\`.`,
+	);
+	process.exit(1);
+}
 const runs: Run[] = [
 	...(hasSpecs
 		? [
 				{
 					name: "jest",
 					harness: path.join(import.meta.dirname, "test/jest.luau"),
-					args: ["--run-context", "server", "--seconds", "60", "--context", JSON.stringify(filter)],
+					args: [
+						"--run-context",
+						"server",
+						"--seconds",
+						"60",
+						"--context",
+						JSON.stringify({ ...filter, jest: model.jest, roots: model.testRoots }),
+					],
 				},
 			]
 		: []),

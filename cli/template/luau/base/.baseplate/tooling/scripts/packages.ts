@@ -187,10 +187,12 @@ function install() {
 
 if (!process.argv.includes("--types")) {
 	const packages = readPackages();
+	// A project without a wally.toml has no Wally packages to install.
 	if (
-		packages?.hash !== manifestHash() ||
-		packages.state === "typing" ||
-		neededFolders().some((folder) => !fs.existsSync(folder))
+		fs.existsSync("wally.toml") &&
+		(packages?.hash !== manifestHash() ||
+			packages.state === "typing" ||
+			neededFolders().some((folder) => !fs.existsSync(folder)))
 	) {
 		install();
 		writePackages({ hash: manifestHash(), state: "installed" });

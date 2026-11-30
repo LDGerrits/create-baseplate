@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { gameModel } from "../hooks/game.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
 
 interface Run {
@@ -60,13 +61,29 @@ const hasSpecs = mounts.some((mount) => {
 		.some((file) => isSpec(path.posix.join(mount, file.split(path.sep).join("/"))));
 });
 
+// Where Jest is and where its specs are come from the project file, so a game that mounts them
+// elsewhere than the starter does runs the same.
+const model = gameModel();
+if (hasSpecs && model.jest === undefined) {
+	console.log(
+		`✗ jest: there are specs, but no Jest in the game. Add \`Jest = "jsdotlua/jest@=3.10.0"\` and \`JestGlobals = "jsdotlua/jest-globals@=3.10.0"\` to [dev-dependencies] in wally.toml, run \`wally install\`, and mount DevPackages in ${model.codeProject ?? "the project file"}: \`"DevPackages": { "$path": "DevPackages" }\` under ReplicatedStorage.`,
+	);
+	process.exit(1);
+}
 const runs: Run[] = [
 	...(hasSpecs
 		? [
 				{
 					name: "jest",
 					harness: path.join(import.meta.dirname, "test/jest.luau"),
-					args: ["--run-context", "server", "--seconds", "60", "--context", JSON.stringify(filter)],
+					args: [
+						"--run-context",
+						"server",
+						"--seconds",
+						"60",
+						"--context",
+						JSON.stringify({ ...filter, jest: model.jest, roots: model.testRoots }),
+					],
 				},
 			]
 		: []),

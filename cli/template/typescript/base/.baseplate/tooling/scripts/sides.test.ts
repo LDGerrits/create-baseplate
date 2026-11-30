@@ -3,26 +3,45 @@ import path from "node:path";
 import { test } from "node:test";
 import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
-import { sideRestrictions } from "./sides.ts";
+import type { Mount } from "../hooks/game.ts";
+import { type SideGame, sideRestrictions, sideZones } from "./sides.ts";
 
-const eslint = new ESLint({
-	cwd: path.resolve(import.meta.dirname, "../../.."),
-	overrideConfigFile: true,
-	baseConfig: [
-		{
-			files: ["**/*.ts"],
-			languageOptions: { parser: tseslint.parser as never },
-			plugins: { "@typescript-eslint": tseslint.plugin as never },
-		},
-		...(sideRestrictions(["src", "projects/common/src"]) as never[]),
-	],
-});
+const linter = (game: SideGame) =>
+	new ESLint({
+		cwd: path.resolve(import.meta.dirname, "../../.."),
+		overrideConfigFile: true,
+		baseConfig: [
+			{
+				files: ["**/*.ts"],
+				languageOptions: { parser: tseslint.parser as never },
+				plugins: { "@typescript-eslint": tseslint.plugin as never },
+			},
+			...(sideRestrictions(game) as never[]),
+		],
+	});
+
+const rogen: SideGame = {
+	mounts: [],
+	roots: ["src", "projects/common/src"],
+	generator: "rogen",
+	starter: true,
+	stack: [],
+};
+const eslint = linter(rogen);
 
 /** The messages ESLint gives code at `file`, which needs no file on disk. */
-async function lint(file: string, code: string) {
-	const [result] = await eslint.lintText(code, { filePath: path.resolve(import.meta.dirname, "../../..", file) });
+async function lint(file: string, code: string, using: ESLint = eslint) {
+	const [result] = await using.lintText(code, { filePath: path.resolve(import.meta.dirname, "../../..", file) });
 	return result?.messages.map((message) => message.message) ?? [];
 }
+
+const mount = (folder: string, side: Mount["side"]): Mount => ({
+	place: "game",
+	path: folder,
+	instance: [],
+	side,
+	optional: false,
+});
 
 test("refuses client-only APIs in server code, whichever way it reaches them", async () => {
 	const server = "src/features/shop/server/shop-service.ts";
@@ -145,4 +164,51 @@ test("leaves folders that are not side folders alone", async () => {
 		await lint(".baseplate/tooling/scripts/a.ts", `import { DataStoreService } from "@rbxts/services";`),
 		[],
 	);
+});
+
+test("a project written by hand has its sides from what it mounts, whatever the folders are called", async () => {
+	const byHand: SideGame = {
+		mounts: [mount("src/backend", "server"), mount("src/frontend", "client"), mount("src/common", "shared")],
+		roots: ["src"],
+		generator: "none",
+		starter: false,
+		stack: [],
+	};
+	const using = linter(byHand);
+	const [client, server, shared] = await Promise.all([
+		lint("src/backend/a.ts", `import { UserInputService } from "@rbxts/services";`, using),
+		lint("src/frontend/a.ts", `import { DataStoreService } from "@rbxts/services";`, using),
+		lint("src/common/a.ts", `const p = Players.LocalPlayer;`, using),
+	]);
+	assert.match(client[0] ?? "", /UserInputService runs only on the client/);
+	assert.match(server[0] ?? "", /DataStoreService runs only on the server/);
+	assert.match(shared[0] ?? "", /LocalPlayer runs only on the client, and shared\/ runs on both sides/);
+	assert.deepEqual(
+		await lint("src/server/a.ts", `const p = Players.LocalPlayer;`, using),
+		[],
+		"a folder's name says nothing",
+	);
+});
+
+test("a data library is asked for only where the game uses one, or is a starter", async () => {
+	const server = (starter: boolean, stack: SideGame["stack"]) =>
+		linter({ mounts: [mount("src/server", "server")], roots: ["src"], generator: "none", starter, stack });
+	const store = `import { DataStoreService } from "@rbxts/services";`;
+	assert.deepEqual(await lint("src/server/a.ts", store, server(false, [])), []);
+	assert.match((await lint("src/server/a.ts", store, server(false, ["lapis"])))[0] ?? "", /data library/);
+	assert.match((await lint("src/server/a.ts", store, server(true, [])))[0] ?? "", /data library/);
+});
+
+test("the zones keep each side's code from importing the other's, by mount", () => {
+	const mounts = [mount("src/backend", "server"), mount("src/frontend", "client"), mount("src/common", "shared")];
+	const zones = sideZones({ mounts, generator: "none" });
+	assert.deepEqual(
+		zones.map(({ target, from }) => [target, from]),
+		[
+			["./src/common/**", ["./src/backend/**", "./src/frontend/**"]],
+			["./src/frontend/**", ["./src/backend/**"]],
+			["./src/backend/**", ["./src/frontend/**"]],
+		],
+	);
+	assert.equal(sideZones({ mounts, generator: "rogen" }).length, 6, "with Rogen, its folder names count too");
 });

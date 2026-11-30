@@ -3,6 +3,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { fixable, type Linted, lintViaServer } from "./eslint-server.ts";
+import { gameModel, mappedIn } from "./game.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { hintsFor } from "./hints.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
@@ -10,7 +11,9 @@ import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts
 import { generatedWrites, isShell, lockTools, movesFiles, runsTask, shellStarted, writtenSince } from "./written.ts";
 
 const FORMATS = /\.(ts|tsx|js|mjs|cjs|json|jsonc)$/;
-const LINTS = /^(src|projects)\/.+\.tsx?$/;
+// The folders the game's project file mounts (as source), where a TypeScript file is linted.
+const lints = (file: string, roots: readonly string[]) =>
+	roots.some((root) => file.startsWith(`${root}/`)) && /\.tsx?$/.test(file);
 
 const MAX_PROBLEMS = 10;
 
@@ -200,7 +203,8 @@ if (import.meta.main) {
 		if (output !== undefined) console.log(JSON.stringify(output));
 		process.exit(0);
 	}
-	const typeChecks = wantsTypes && (moved || files.some((file) => LINTS.test(file)));
+	const roots = gameModel(root).roots;
+	const typeChecks = wantsTypes && (moved || files.some((file) => lints(file, roots)));
 	process.chdir(root);
 	if (process.env.NODE_COMPILE_CACHE === undefined) {
 		module.enableCompileCache?.(path.join(root, "node_modules/.cache/node-compile-cache"));
@@ -208,7 +212,7 @@ if (import.meta.main) {
 
 	const formatted = format(files, root);
 	const problems: string[] = [];
-	const linted = files.filter((file) => LINTS.test(file));
+	const linted = files.filter((file) => lints(file, roots));
 	try {
 		const results = linted.length === 0 ? [] : await lint(linted, root, formatted);
 		const unparsed = results.filter((r) => r.messages.some((m) => m.fatal === true)).map((r) => relative(r.filePath));
@@ -219,7 +223,7 @@ if (import.meta.main) {
 	}
 	if (typeChecks) problems.unshift(...(await typeCheck()));
 	problems.unshift(...locked);
-	if (problems.length > 0) problems.push(...hintsFor(problems.join("\n")));
+	if (problems.length > 0) problems.push(...hintsFor(problems.join("\n"), mappedIn(gameModel(root))));
 	const output = editedOutput(replyFormat, problems, notes);
 	if (output !== undefined) console.log(JSON.stringify(output));
 }

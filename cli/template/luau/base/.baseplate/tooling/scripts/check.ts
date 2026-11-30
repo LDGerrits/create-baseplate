@@ -27,6 +27,8 @@ interface Step {
 	fixCommand?: string;
 	format?: boolean;
 	tooling?: boolean;
+	/** Why the game has no use for this step, which leaves it out of the check. */
+	off?: string;
 }
 
 function workflows() {
@@ -35,10 +37,25 @@ function workflows() {
 	return names.map((name) => `".github/workflows/${name}"`).join(" ");
 }
 
+// The model reads the project file Rogen writes, which a fresh clone doesn't have yet: generate
+// runs before the steps are chosen.
+const generating = performance.now();
+const generated = spawnSync("mise", ["run", "--quiet", "--skip-deps", "generate"], {
+	cwd: gameRoot(),
+	encoding: "utf8",
+	shell: process.platform === "win32",
+});
+const generateSeconds = ((performance.now() - generating) / 1000).toFixed(1);
+if (generated.status !== 0) {
+	const text = `${generated.error?.message ?? ""}${generated.stdout}${generated.stderr}`.trim();
+	console.log(`✗ generate (${generateSeconds}s): mise run --quiet --skip-deps generate\n${text}\n`);
+	console.log(`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed in ${generateSeconds}s: generate`);
+	process.exit(1);
+}
 const FORMATTED = ["stylua", "format"];
 const model = gameModel(gameRoot());
+const luauFolders = [...model.roots, ...model.tests];
 const steps: Step[] = [
-	{ name: "generate", command: "mise run --quiet --skip-deps generate", needs: [] },
 	// StyLua skips hidden folders, so the tooling's own Luau (the Lune scripts) is named.
 	{
 		name: "stylua",
@@ -46,6 +63,7 @@ const steps: Step[] = [
 		fixCommand: "stylua . .baseplate/tooling",
 		needs: ["generate"],
 		format: true,
+		off: model.tools.stylua ? undefined : "no stylua.toml",
 	},
 	{
 		name: "format",
@@ -53,6 +71,7 @@ const steps: Step[] = [
 		fixCommand: "biome check --write --no-errors-on-unmatched .",
 		needs: ["generate"],
 		format: true,
+		off: model.tools.biome ? undefined : "no biome.json",
 	},
 	// Tests named so they never run, services nothing starts, and remotes taken without Remo.
 	{ name: "sources", command: "node .baseplate/tooling/scripts/check-sources.ts", needs: FORMATTED },
@@ -60,7 +79,12 @@ const steps: Step[] = [
 	...(gameSettings(gameRoot()).assets
 		? [{ name: "assets", command: "node .baseplate/tooling/scripts/assets.ts --check", needs: FORMATTED }]
 		: []),
-	{ name: "agent-files", command: "node .baseplate/tooling/scripts/agent-files.ts --check", needs: FORMATTED },
+	{
+		name: "agent-files",
+		command: "node .baseplate/tooling/scripts/agent-files.ts --check",
+		needs: FORMATTED,
+		off: fs.existsSync(path.join(gameRoot(), ".baseplate", "agent-files.json")) ? undefined : "no agent files recorded",
+	},
 	// The game's own TypeScript, by path: a `tsc` earlier on the PATH may be another version.
 	{
 		name: "tooling-types",
@@ -70,7 +94,13 @@ const steps: Step[] = [
 	},
 	// The workflows in .github/workflows: expressions, job and step names, the actions' inputs. Named
 	// one by one: with none named, actionlint looks for them through git, and the game may not be a repo.
-	{ name: "workflows", command: `actionlint ${workflows()}`, needs: FORMATTED, tooling: true },
+	{
+		name: "workflows",
+		command: `actionlint ${workflows()}`,
+		needs: FORMATTED,
+		tooling: true,
+		off: workflows() === "" ? "no workflows" : undefined,
+	},
 	{
 		name: "tooling-tests",
 		command:
@@ -91,11 +121,12 @@ const steps: Step[] = [
 		needs: FORMATTED,
 		tooling: true,
 	},
-	// A multi-place game keeps each place's code and tests under projects/.
+	// The folders the project file mounts, and tests/, which a multi-place game keeps in each place.
 	{
 		name: "selene",
-		command: gameSettings(gameRoot()).multiPlace ? "selene projects" : "selene src tests",
+		command: `selene ${luauFolders.join(" ")}`,
 		needs: FORMATTED,
+		off: !model.tools.selene ? "no selene.toml" : luauFolders.length === 0 ? "no source folders" : undefined,
 	},
 	{
 		name: "place",
@@ -108,12 +139,14 @@ const steps: Step[] = [
 		command:
 			'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/test.ts"',
 		needs: FORMATTED,
+		off: model.hasSpecs || model.hasE2E ? undefined : "no specs",
 	},
 	{
 		name: "ui",
 		command:
 			'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/ui.ts --check"',
 		needs: FORMATTED,
+		off: model.hasStories ? undefined : "no stories",
 	},
 ];
 
@@ -158,7 +191,7 @@ const verbose = process.argv.includes("--verbose");
 const STEP_LINES = 40;
 const everything = process.argv.includes("--all") || (process.env.CI ?? "") !== "";
 
-const SOURCES = ["src", "tests", "projects"];
+const SOURCES = [...new Set(["src", "tests", "projects", ...luauFolders])];
 const GENERATED_SOURCE =
 	/(^|\/)(world\.d\.ts|[^/]*\.project\.json|sourcemap\.json)$|(^|\/)(node_modules|out|include|build|dist|Packages|ServerPackages|DevPackages)\//;
 function sourceHashes(): Map<string, string> {
@@ -192,7 +225,20 @@ function sourceHashes(): Map<string, string> {
 
 const before = ci ? undefined : sourceHashes();
 const started = performance.now();
-const list = steps.map((step) => ({ ...step, command: (!ci && step.fixCommand) || step.command }));
+const used = steps.filter((step) => step.off === undefined);
+const notRun = steps.flatMap((step) => (step.off === undefined ? [] : [`${step.name} (${step.off})`]));
+// A step that waits for one left out waits for what that one waited for.
+const needsOf = (names: string[]): string[] =>
+	names.flatMap((name) => {
+		if (name === "generate") return [];
+		const step = steps.find((one) => one.name === name);
+		return step === undefined || step.off === undefined ? [name] : needsOf(step.needs);
+	});
+const list = used.map((step) => ({
+	...step,
+	needs: needsOf(step.needs),
+	command: (!ci && step.fixCommand) || step.command,
+}));
 
 const outcomes = new Map<string, Outcome>();
 const running = new Map<string, Promise<void>>();
@@ -231,7 +277,11 @@ await new Promise<void>((finish) => {
 				step.name,
 				run(step).then((outcome) => {
 					outcomes.set(step.name, outcome);
-					if (list.every((one) => one.format !== true || outcomes.get(one.name)?.ok === true)) noteFormatted();
+					if (
+						list.some((one) => one.format === true) &&
+						list.every((one) => one.format !== true || outcomes.get(one.name)?.ok === true)
+					)
+						noteFormatted();
 					running.delete(step.name);
 					settle();
 				}),
@@ -296,8 +346,8 @@ if (files.state === "settled") {
 	writeRecord(ROOT, CHECK_RECORD, files.id);
 	if (formatted?.tooling !== undefined) writeRecord(ROOT, TOOLING_RECORD, formatted.tooling);
 }
-const rulesOff = readRules().off;
+const { off: rulesOff, starter } = readRules();
 const skipped = list.filter((step) => outcomes.get(step.name)?.skipped !== undefined).map((step) => step.name);
 console.log(
-	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length} steps${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 ? `; rules off: ${[...rulesOff].join(", ")}` : ""})`,
+	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 ? `; rules off: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""})`,
 );

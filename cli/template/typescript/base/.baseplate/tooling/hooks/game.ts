@@ -83,9 +83,25 @@ export interface Mount {
 	optional: boolean;
 }
 
+/** The libraries the stack rules are about, found in the game's Wally or npm dependencies. */
+export type Stack = "remo" | "flamework-networking" | "profilestore" | "lapis";
+
+/** The tools the game is set up for: each is run only when its config is there. */
+export interface Tools {
+	stylua: boolean;
+	selene: boolean;
+	biome: boolean;
+	eslint: boolean;
+}
+
 export interface GameModel extends GameSettings {
 	root: string;
 	language: "luau" | "typescript";
+	/**
+	 * A game made from the starter: the template itself, or a game that records its add-ons (or
+	 * `start: "starter"`) in package.json. The check's convention rules and the stack rules are on for it.
+	 */
+	starter: boolean;
 	places: Place[];
 	/** The first place's code project. */
 	codeProject: string | undefined;
@@ -93,7 +109,62 @@ export interface GameModel extends GameSettings {
 	mounts: Mount[];
 	/** The package folders it maps, as written in the project: Wally's, or node_modules' scopes and `include/` in roblox-ts. */
 	packages: Mount[];
+	/** The libraries in the dependencies that the stack rules are about. */
+	stack: Stack[];
+	tools: Tools;
+	/** The folders that hold the code that exist: a place's `src`, or the top folder of what its project file mounts. */
+	roots: string[];
+	/** The folders of tests that exist (`tests/`, or a place's). */
+	tests: string[];
+	/** Specs that ree runs (an `*.engine.spec` is for the real engine alone), UI stories and end-to-end tests the game has. */
+	hasSpecs: boolean;
+	hasStories: boolean;
+	hasE2E: boolean;
+	/** Where Jest is in the place, as instance names from the service down, when a package folder the project maps holds it. */
+	jest: string[] | undefined;
+	/** The containers Jest looks for specs in: the services and folders the code is mounted on. */
+	testRoots: string[][];
 }
+
+/**
+ * Whether package.json's `baseplate` block says the game is a starter: it records the add-ons it was
+ * made with, or `start: "starter"`. Without a block the game is the template itself.
+ */
+export function isStarter(baseplate: unknown): boolean {
+	if (baseplate === undefined) return true;
+	if (typeof baseplate !== "object" || baseplate === null) return false;
+	const block = baseplate as { addOns?: unknown; start?: unknown };
+	return (typeof block.addOns === "object" && block.addOns !== null) || block.start === "starter";
+}
+
+/**
+ * The mount that holds a source file, the deepest of those that do, and the file's instance path in
+ * the place as the project gives it (a script's own name without its extension, a folder's `init` file
+ * as the folder).
+ */
+export function mountOfFile(mounts: Mount[], file: string): { mount: Mount; instance: string[] } | undefined {
+	let best: Mount | undefined;
+	for (const mount of mounts) {
+		if (file !== mount.path && !file.startsWith(`${mount.path}/`)) continue;
+		if (best === undefined || mount.path.length > best.path.length) best = mount;
+	}
+	if (best === undefined) return undefined;
+	const below = file === best.path ? [] : file.slice(best.path.length + 1).split("/");
+	const last = below.at(-1)?.replace(/(\.server|\.client)?\.(luau?|tsx?)$/, "");
+	const names =
+		below.length === 0 ? [] : [...below.slice(0, -1), ...(last === "init" || last === undefined ? [] : [last])];
+	return { mount: best, instance: [...best.instance, ...names] };
+}
+
+/** The file to change to map something into the place: the Rogen config where Rogen writes the project file, else the project file. */
+export function mappedIn(model: Pick<GameModel, "generator" | "places" | "codeProject">): string {
+	if (model.generator === "rogen")
+		return model.places.find((place) => place.rogenConfig)?.rogenConfig ?? "default.rogen.json";
+	return model.codeProject ?? "default.project.json";
+}
+
+/** The side a source file runs on: its mount's. */
+export const sideOfFile = (mounts: Mount[], file: string): Side | undefined => mountOfFile(mounts, file)?.mount.side;
 
 const ROGEN_CONFIG = /\.rogen\.json$/;
 
@@ -248,5 +319,154 @@ export function gameModel(root: string = gameRoot()): GameModel {
 			mounts.push({ place: place.name, path: source, instance, side, optional });
 		}
 	}
-	return { ...gameSettings(root), root, language, places, codeProject: places[0]?.codeProject, mounts, packages };
+	const roots = [...new Set(mounts.map((mount) => rootOf(mount.path)))].filter((dir) => isDirectory(root, dir));
+	const tests = places.map((place) => path.posix.join(place.dir, "tests")).filter((dir) => isDirectory(root, dir));
+	const found = filesIn(root, [...roots, ...tests]);
+	const code = mounts.filter((mount) => !mount.optional || fs.existsSync(path.join(root, mount.path)));
+	return {
+		...gameSettings(root),
+		root,
+		language,
+		starter: isStarter(packageJson(root).baseplate),
+		places,
+		codeProject: places[0]?.codeProject,
+		mounts,
+		packages,
+		stack: stackOf(root),
+		tools: toolsOf(root),
+		roots,
+		tests,
+		hasSpecs: found.some((file) => /\.spec\.(luau?|tsx?)$/.test(file) && !/\.engine\.spec\./.test(file)),
+		hasStories: found.some((file) => /\.story\.(luau?|tsx?)$/.test(file)),
+		hasE2E: tests.some((dir) => found.some((file) => file.startsWith(`${dir}/e2e/`))),
+		jest: jestOf(root, packages),
+		testRoots: uniqueNames(code.map((mount) => containerOf(mount.instance))),
+	};
 }
+
+const SKIPPED_FOLDERS = new Set([
+	"node_modules",
+	"out",
+	"include",
+	"build",
+	"dist",
+	"Packages",
+	"ServerPackages",
+	"DevPackages",
+	".git",
+	"world",
+]);
+
+const isDirectory = (root: string, dir: string) => {
+	try {
+		return fs.statSync(path.join(root, dir)).isDirectory();
+	} catch {
+		return false;
+	}
+};
+
+function packageJson(root: string): { baseplate?: unknown; dependencies?: object; devDependencies?: object } {
+	try {
+		return JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as ReturnType<typeof packageJson>;
+	} catch {
+		return {};
+	}
+}
+
+/** The folder that holds the code a mount is in: the `src` folder it sits under, else its top folder. */
+function rootOf(mountPath: string): string {
+	const parts = mountPath.split("/");
+	const src = parts.indexOf("src");
+	return src === -1 ? (parts[0] ?? ".") : parts.slice(0, src + 1).join("/");
+}
+
+/** Every file under these folders, from the game's root, leaving out the packages, build output and the world. */
+function filesIn(root: string, dirs: string[]): string[] {
+	const files: string[] = [];
+	const walk = (dir: string) => {
+		let entries: fs.Dirent[];
+		try {
+			entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true });
+		} catch {
+			return;
+		}
+		for (const entry of entries) {
+			const at = `${dir}/${entry.name}`;
+			if (entry.isDirectory()) {
+				if (!SKIPPED_FOLDERS.has(entry.name)) walk(at);
+			} else files.push(at);
+		}
+	};
+	for (const dir of dirs) walk(dir);
+	return files;
+}
+
+const STACK: [RegExp, Stack][] = [
+	[/^(littensy|@rbxts)\/remo$/, "remo"],
+	[/^@flamework\/networking$/, "flamework-networking"],
+	[
+		/^(lm-loleris\/profilestore|madstudioroblox\/profileservice|@rbxts\/profile-?store|@rbxts\/profileservice)$/,
+		"profilestore",
+	],
+	[/^(nezuo\/lapis|@rbxts\/lapis)$/, "lapis"],
+];
+
+/** The stack's libraries among the game's Wally packages and npm dependencies. */
+function stackOf(root: string): Stack[] {
+	const names: string[] = [];
+	try {
+		const wally = fs.readFileSync(path.join(root, "wally.toml"), "utf8");
+		for (const [, scope = "", name = ""] of wally.matchAll(/"([^"@\s/]+)\/([^"@\s/]+)@/g))
+			names.push(`${scope}/${name}`.toLowerCase());
+	} catch {}
+	const pkg = packageJson(root);
+	names.push(...Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).map((name) => name.toLowerCase()));
+	return STACK.filter(([pattern]) => names.some((name) => pattern.test(name))).map(([, stack]) => stack);
+}
+
+/** The tools whose config the game has. */
+function toolsOf(root: string): Tools {
+	const has = (...files: string[]) => files.some((file) => fs.existsSync(path.join(root, file)));
+	return {
+		stylua: has("stylua.toml", ".stylua.toml"),
+		selene: has("selene.toml"),
+		biome: has("biome.json", "biome.jsonc"),
+		eslint: has(...["ts", "mts", "cts", "js", "mjs", "cjs"].map((ext) => `eslint.config.${ext}`)),
+	};
+}
+
+/**
+ * Where Jest is, from the package folders the project maps: Wally's link file or module in one, or
+ * roblox-ts's `@rbxts-js/jest` folder, whose own project file names it `Jest`.
+ */
+function jestOf(root: string, packages: Mount[]): string[] | undefined {
+	// A module, or a folder Rojo makes one of: `@rbxts/jest` holds only the types.
+	const runs = (folder: string, name: string) => {
+		const at = path.join(root, folder, name);
+		try {
+			if (fs.statSync(at).isFile()) return true;
+		} catch {
+			return false;
+		}
+		return ["default.project.json", "init.lua", "init.luau"].some((file) => fs.existsSync(path.join(at, file)));
+	};
+	const found = packages.find(({ path: folder }) => {
+		try {
+			return fs
+				.readdirSync(path.join(root, folder))
+				.some((name) => /^jest(\.luau?)?$/i.test(name) && runs(folder, name));
+		} catch {
+			return false;
+		}
+	});
+	return found === undefined ? undefined : [...found.instance, "Jest"];
+}
+
+/** The service, or the folder under it, a mount's code runs in: where Jest looks for its specs. */
+function containerOf(instance: string[]): string[] {
+	const client = instance.findIndex((name) => CLIENT_NODES.has(name));
+	if (client !== -1) return instance.slice(0, client + 1);
+	return instance.slice(0, instance[0] === "ReplicatedStorage" ? 2 : 1);
+}
+
+const uniqueNames = (lists: string[][]) => [...new Map(lists.map((names) => [names.join("."), names])).values()];

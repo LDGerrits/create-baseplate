@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { gameModel, sideOfFile } from "../hooks/game.ts";
 import { cycleErrors, layerErrors, requireEdges, type SourcemapNode, structureErrors } from "./layers.ts";
-import { readRules, underRule, unknownRuleErrors } from "./rules.ts";
+import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
 import { type Side, sideErrors } from "./sides.ts";
 import {
 	dataStoreErrors,
@@ -27,11 +28,8 @@ const SKIPPED = new Set([
 	".luau-lsp",
 ]);
 
-const multi = fs.existsSync("projects");
-const places = multi
-	? fs.readdirSync("projects").filter((place) => place !== "common" && fs.existsSync(`projects/${place}/src`))
-	: [""];
-const sourceRoots = multi ? ["projects/common/src", ...places.map((place) => `projects/${place}/src`)] : ["src"];
+const model = gameModel();
+const sourceRoots = model.roots;
 
 const errors: string[] = [];
 const rules = readRules();
@@ -96,16 +94,20 @@ function routeOf(file: string): { side: string; names: string[] } | undefined {
 	return side === undefined ? undefined : { side, names };
 }
 
-for (const file of sources) {
-	const route = routeOf(file);
-	if (route !== undefined)
-		errors.push(...underRule("startByName", rules.off, startErrors(file, route.side, route.names, code(file))));
+if (!rules.off.has("startByName")) {
+	for (const file of sources) {
+		const route = routeOf(file);
+		if (route !== undefined)
+			errors.push(...underRule("startByName", rules.off, startErrors(file, route.side, route.names, code(file))));
+	}
 }
 
 errors.push(...underRule("layers", rules.off, structureErrors(sources, sourceRoots)));
 
+// A file's side is the one of the folder the project file mounts it in. Where Rogen writes the project
+// file, the folder names' meaning also counts, for a folder the project file doesn't map yet.
 for (const file of sources) {
-	const side = routeOf(file)?.side;
+	const side = sideOfFile(model.mounts, file) ?? (model.generator === "rogen" ? routeOf(file)?.side : undefined);
 	if (side === "server" || side === "client" || side === "shared") {
 		errors.push(...sideErrors(file, side as Side, fs.readFileSync(file, "utf8")));
 	}
@@ -114,8 +116,8 @@ for (const file of sources) {
 const sourceSet = new Set(sources);
 const edgeKeys = new Set<string>();
 const edges: [string, string][] = [];
-for (const place of places) {
-	const dir = multi ? `projects/${place}` : ".";
+// The layers are checked through the sourcemap, so a game without them doesn't need it.
+for (const { dir } of model.starter || !rules.off.has("layers") ? model.places : []) {
 	const sourcemap = path.posix.join(dir, "sourcemap.json");
 	if (!fs.existsSync(sourcemap)) {
 		errors.push(`${sourcemap} is missing, and the layers are checked through it: run \`mise run generate\`.`);
@@ -130,9 +132,13 @@ for (const place of places) {
 }
 errors.push(...underRule("layers", rules.off, layerErrors(edges, sourceRoots)), ...cycleErrors(edges, sourceRoots));
 
-errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));
+if (stackRuleOn("remotes", model)) {
+	errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));
+}
 const read = (file: string) => fs.readFileSync(file, "utf8");
-const testDirs = multi ? places.map((place) => `projects/${place}/tests/e2e`) : ["tests/e2e"];
+const multi = fs.existsSync("projects");
+const places = model.places.map((place) => place.name);
+const testDirs = model.tests.map((dir) => `${dir}/e2e`);
 const testFolder = (file: string) => {
 	if (!multi) return "tests/e2e";
 	const place = file.split("/")[1] ?? "";
@@ -145,7 +151,7 @@ errors.push(
 	...underRule("naming", rules.off, namingErrors(sources)),
 	...sources.flatMap((file) => [
 		...silencedErrors(file, read(file)),
-		...dataStoreErrors(file, read(file)),
+		...(stackRuleOn("dataStore", model) ? dataStoreErrors(file, read(file)) : []),
 		...focusedErrors(file, read(file)),
 	]),
 	...underRule("specs", rules.off, specErrors(sources, read)),

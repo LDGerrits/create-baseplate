@@ -581,7 +581,7 @@ test("the sourcemap is stale after an edit that adds code, changes the world or 
 		...sourcemapFiles(sourcemap, ""),
 		...sourcemapFiles({ filePaths: ["src/Place.luau"] }, "projects/lobby"),
 	]);
-	const stale = (...files: string[]) => sourcemapStale(files, known, "/game");
+	const stale = (...files: string[]) => sourcemapStale(files, known, "/game", ["src", "projects/lobby/src"]);
 	assert.equal(stale("src/features/shop/server/Shop.luau"), false, "a file it lists");
 	assert.equal(stale("src/app/client/Ui.luau"), false, "written on Windows");
 	assert.equal(stale("projects/lobby/src/app/server/Main.server.luau"), false, "listed by its absolute path");
@@ -598,7 +598,13 @@ test("the sourcemap is stale after an edit that adds code, changes the world or 
 		false,
 		"outside the game's instances",
 	);
-	assert.equal(sourcemapStale(["src/New.luau"], new Set(), "/game"), false, "no sourcemap to update yet");
+	assert.equal(sourcemapStale(["src/New.luau"], new Set(), "/game", ["src"]), false, "no sourcemap to update yet");
+	assert.equal(
+		sourcemapStale(["lib/New.luau"], known, "/game", ["lib"]),
+		true,
+		"a folder a hand-written project mounts",
+	);
+	assert.equal(sourcemapStale(["src/New.luau"], known, "/game", ["lib"]), false, "a folder it doesn't mount");
 });
 
 test("a commit message or a plain read doesn't trip the guard's rules for tools", () => {

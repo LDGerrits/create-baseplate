@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { gameModel, gameSettings, sideOf } from "./game.ts";
+import { gameModel, gameSettings, isStarter, mountOfFile, sideOf, sideOfFile } from "./game.ts";
 
 /** A game folder holding these files (JSON given as values), with the package.json and mise.toml that make it one. */
 function game(files: Record<string, unknown>, body: (root: string) => void) {
@@ -276,6 +276,134 @@ test("a hand-written project in a multi-place layout is found by its project fil
 				model.mounts.map(({ path: mounted }) => mounted),
 				["projects/lobby/src"],
 			);
+		},
+	);
+});
+
+test("a plain Rojo project: its mounts decide the sides, and what it has decides the rest", () => {
+	game(
+		{
+			"package.json": { name: "plain", dependencies: { "@rbxts/services": "1.0.0" } },
+			"default.project.json": {
+				tree: {
+					$className: "DataModel",
+					ReplicatedStorage: { Shared: { $path: "src/shared" } },
+					ServerScriptService: { Server: { $path: "src/server" } },
+					StarterPlayer: { StarterPlayerScripts: { Client: { $path: "src/client" } } },
+				},
+			},
+			"src/server/Main.server.luau": "",
+			"src/shared/Util.luau": "",
+			"selene.toml": "",
+		},
+		(root) => {
+			const model = gameModel(root);
+			assert.equal(model.starter, true, "a package.json with no baseplate block is the template itself");
+		},
+	);
+	game(
+		{
+			"package.json": { name: "plain", baseplate: { language: "luau", adopted: "tools" } },
+			"default.project.json": {
+				tree: {
+					$className: "DataModel",
+					ReplicatedStorage: { Shared: { $path: "src/shared" } },
+					ServerScriptService: { Server: { $path: "src/server" } },
+					StarterPlayer: { StarterPlayerScripts: { Client: { $path: "src/client" } } },
+				},
+			},
+			"src/server/Main.server.luau": "",
+			"src/shared/Util.luau": "",
+			"selene.toml": "",
+		},
+		(root) => {
+			const model = gameModel(root);
+			assert.equal(model.starter, false);
+			assert.deepEqual(model.roots, ["src"]);
+			assert.deepEqual(model.tests, []);
+			assert.deepEqual(model.stack, []);
+			assert.deepEqual(model.tools, { stylua: false, selene: true, biome: false, eslint: false });
+			assert.deepEqual([model.hasSpecs, model.hasStories, model.hasE2E], [false, false, false]);
+			assert.equal(model.jest, undefined);
+			assert.deepEqual(model.testRoots, [
+				["ReplicatedStorage", "Shared"],
+				["ServerScriptService"],
+				["StarterPlayer", "StarterPlayerScripts"],
+			]);
+			assert.equal(sideOfFile(model.mounts, "src/server/Main.server.luau"), "server");
+			assert.equal(sideOfFile(model.mounts, "src/shared/Util.luau"), "shared");
+			assert.equal(sideOfFile(model.mounts, "src/other/Util.luau"), undefined);
+			assert.deepEqual(mountOfFile(model.mounts, "src/server/jobs/init.luau")?.instance, [
+				"ServerScriptService",
+				"Server",
+				"jobs",
+			]);
+			assert.deepEqual(mountOfFile(model.mounts, "src/server/Main.server.luau")?.instance, [
+				"ServerScriptService",
+				"Server",
+				"Main",
+			]);
+		},
+	);
+});
+
+test("the stack is read from Wally's packages and npm's dependencies", () => {
+	game(
+		{
+			"wally.toml": '[dependencies]\nRemo = "littensy/remo@=1.5.3"\nProfileStore = "lm-loleris/profilestore@=1.0.3"\n',
+			"package.json": { dependencies: { "@flamework/networking": "1.3.2", "@rbxts/lapis": "0.3.8" } },
+		},
+		(root) => {
+			assert.deepEqual(gameModel(root).stack, ["remo", "flamework-networking", "profilestore", "lapis"]);
+		},
+	);
+	game({ "wally.toml": '[dependencies]\nSignal = "sleitnick/signal@=2.0.3"\n' }, (root) => {
+		assert.deepEqual(gameModel(root).stack, []);
+	});
+});
+
+test("a game is a starter when package.json records its add-ons, or says so, or is the template itself", () => {
+	assert.equal(isStarter(undefined), true);
+	assert.equal(isStarter({ addOns: { ui: "vide" } }), true);
+	assert.equal(isStarter({ start: "starter" }), true);
+	assert.equal(isStarter({ adopted: "tools" }), false);
+	assert.equal(isStarter({ start: "empty" }), false);
+});
+
+test("specs, stories, end-to-end tests and Jest are found where the project file puts the code", () => {
+	game(
+		{
+			"package.json": { baseplate: { language: "luau", adopted: "tools" } },
+			"default.project.json": {
+				tree: {
+					$className: "DataModel",
+					ReplicatedStorage: { DevPackages: { $path: "DevPackages" }, Shared: { $path: "lib" } },
+					ServerScriptService: { $path: "server" },
+				},
+			},
+			"DevPackages/Jest.lua": "",
+			"lib/Shop.luau": "",
+			"lib/Shop.spec.luau": "",
+			"lib/Shop.engine.spec.luau": "",
+			"lib/Shop.story.luau": "",
+			"server/Main.server.luau": "",
+			"tests/e2e/shop.luau": "",
+		},
+		(root) => {
+			const model = gameModel(root);
+			assert.deepEqual(model.roots, ["lib", "server"]);
+			assert.deepEqual(model.tests, ["tests"]);
+			assert.deepEqual([model.hasSpecs, model.hasStories, model.hasE2E], [true, true, true]);
+			assert.deepEqual(model.jest, ["ReplicatedStorage", "DevPackages", "Jest"]);
+		},
+	);
+	game(
+		{
+			"default.project.json": { tree: { $className: "DataModel", ServerScriptService: { $path: "src" } } },
+			"src/Shop.engine.spec.luau": "",
+		},
+		(root) => {
+			assert.equal(gameModel(root).hasSpecs, false, "an engine spec runs in Roblox alone, not in ree");
 		},
 	);
 });

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../hooks/fingerprint.ts";
-import { gameModel, gameRoot, gameSettings } from "../hooks/game.ts";
+import { gameModel, gameRoot, gameSettings, mappedIn } from "../hooks/game.ts";
 import { hintsFor } from "../hooks/hints.ts";
 import { readRules } from "./rules.ts";
 
@@ -30,6 +30,8 @@ interface Step {
 	format?: boolean;
 	tooling?: boolean;
 	warm?: boolean;
+	/** Why the game has no use for this step, which leaves it out of the check. */
+	off?: string;
 }
 
 function workflows() {
@@ -38,15 +40,30 @@ function workflows() {
 	return names.map((name) => `".github/workflows/${name}"`).join(" ");
 }
 
+// The model reads the project file Rogen writes, which a fresh clone doesn't have yet: generate
+// runs before the steps are chosen.
+const generating = performance.now();
+const generated = spawnSync("mise", ["run", "--quiet", "--skip-deps", "generate"], {
+	cwd: gameRoot(),
+	encoding: "utf8",
+	shell: process.platform === "win32",
+});
+const generateSeconds = ((performance.now() - generating) / 1000).toFixed(1);
+if (generated.status !== 0) {
+	const text = `${generated.error?.message ?? ""}${generated.stdout}${generated.stderr}`.trim();
+	console.log(`✗ generate (${generateSeconds}s): mise run --quiet --skip-deps generate\n${text}\n`);
+	console.log(`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed in ${generateSeconds}s: generate`);
+	process.exit(1);
+}
 const model = gameModel(gameRoot());
 const steps: Step[] = [
-	{ name: "generate", command: "mise run --quiet --skip-deps generate", needs: [] },
 	{
 		name: "stylua",
 		command: "node .baseplate/tooling/scripts/luau.ts stylua",
 		fixCommand: "node .baseplate/tooling/scripts/luau.ts stylua --fix",
 		needs: ["generate"],
 		format: true,
+		off: model.tools.stylua ? undefined : "no stylua.toml",
 	},
 	{
 		name: "format",
@@ -54,6 +71,7 @@ const steps: Step[] = [
 		fixCommand: "biome check --write --no-errors-on-unmatched .",
 		needs: ["generate", "stylua"],
 		format: true,
+		off: model.tools.biome ? undefined : "no biome.json",
 	},
 	{ name: "compile", command: "mise run --quiet --skip-deps compile", needs: ["format"] },
 	// Tests named so they never run, and services nothing starts.
@@ -62,7 +80,12 @@ const steps: Step[] = [
 	...(gameSettings(gameRoot()).assets
 		? [{ name: "assets", command: "node .baseplate/tooling/scripts/assets.ts --check", needs: ["format"] }]
 		: []),
-	{ name: "agent-files", command: "node .baseplate/tooling/scripts/agent-files.ts --check", needs: ["format"] },
+	{
+		name: "agent-files",
+		command: "node .baseplate/tooling/scripts/agent-files.ts --check",
+		needs: ["format"],
+		off: fs.existsSync(path.join(gameRoot(), ".baseplate", "agent-files.json")) ? undefined : "no agent files recorded",
+	},
 	// The game's own TypeScript, by path: a `tsc` earlier on the PATH may be another version.
 	{
 		name: "tooling-types",
@@ -72,7 +95,13 @@ const steps: Step[] = [
 	},
 	// The workflows in .github/workflows: expressions, job and step names, the actions' inputs. Named
 	// one by one: with none named, actionlint looks for them through git, and the game may not be a repo.
-	{ name: "workflows", command: `actionlint ${workflows()}`, needs: ["format"], tooling: true },
+	{
+		name: "workflows",
+		command: `actionlint ${workflows()}`,
+		needs: ["format"],
+		tooling: true,
+		off: workflows() === "" ? "no workflows" : undefined,
+	},
 	{
 		name: "tooling-tests",
 		command:
@@ -105,7 +134,12 @@ const steps: Step[] = [
 		needs: ["compile"],
 		tooling: true,
 	},
-	{ name: "selene", command: "node .baseplate/tooling/scripts/luau.ts selene", needs: ["format"] },
+	{
+		name: "selene",
+		command: "node .baseplate/tooling/scripts/luau.ts selene",
+		needs: ["format"],
+		off: model.tools.selene ? undefined : "no selene.toml",
+	},
 	// No --cache: type-aware rules depend on other files, which the cache doesn't track.
 	{
 		name: "lint",
@@ -113,6 +147,7 @@ const steps: Step[] = [
 		fixCommand: "node .baseplate/tooling/scripts/lint.ts --wait --fix",
 		needs: ["format"],
 		warm: true,
+		off: model.tools.eslint ? undefined : "no eslint.config",
 	},
 	{
 		name: "place",
@@ -125,12 +160,14 @@ const steps: Step[] = [
 		command:
 			'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/test.ts"',
 		needs: ["compile"],
+		off: model.hasSpecs || model.hasE2E ? undefined : "no specs",
 	},
 	{
 		name: "ui",
 		command:
 			'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/ui.ts --check"',
 		needs: ["compile"],
+		off: model.hasStories ? undefined : "no stories",
 	},
 ];
 
@@ -191,7 +228,7 @@ const verbose = process.argv.includes("--verbose");
 const STEP_LINES = 40;
 const everything = process.argv.includes("--all") || (process.env.CI ?? "") !== "";
 
-const SOURCES = ["src", "tests", "projects"];
+const SOURCES = [...new Set(["src", "tests", "projects", ...model.roots, ...model.tests])];
 const GENERATED_SOURCE =
 	/(^|\/)(world\.d\.ts|[^/]*\.project\.json|sourcemap\.json)$|(^|\/)(node_modules|out|include|build|dist|Packages|ServerPackages|DevPackages)\//;
 function sourceHashes(): Map<string, string> {
@@ -227,7 +264,20 @@ const before = ci ? undefined : sourceHashes();
 const fixedRules = path.join(os.tmpdir(), `baseplate-fixed-${process.pid}.txt`);
 process.env.BASEPLATE_FIXED_RULES = fixedRules;
 const started = performance.now();
-const list = steps.map((step) => ({ ...step, command: (!ci && step.fixCommand) || step.command }));
+const used = steps.filter((step) => step.off === undefined);
+const notRun = steps.flatMap((step) => (step.off === undefined ? [] : [`${step.name} (${step.off})`]));
+// A step that waits for one left out waits for what that one waited for.
+const needsOf = (names: string[]): string[] =>
+	names.flatMap((name) => {
+		if (name === "generate") return [];
+		const step = steps.find((one) => one.name === name);
+		return step === undefined || step.off === undefined ? [name] : needsOf(step.needs);
+	});
+const list = used.map((step) => ({
+	...step,
+	needs: needsOf(step.needs),
+	command: (!ci && step.fixCommand) || step.command,
+}));
 
 const outcomes = new Map<string, Outcome>();
 const running = new Map<string, Promise<void>>();
@@ -271,7 +321,11 @@ await new Promise<void>((finish) => {
 				step.name,
 				launched.done.then((outcome) => {
 					outcomes.set(step.name, outcome);
-					if (list.every((one) => one.format !== true || outcomes.get(one.name)?.ok === true)) noteFormatted();
+					if (
+						list.some((one) => one.format === true) &&
+						list.every((one) => one.format !== true || outcomes.get(one.name)?.ok === true)
+					)
+						noteFormatted();
 					running.delete(step.name);
 					settle();
 				}),
@@ -334,7 +388,7 @@ for (const step of list) {
 	}
 }
 if (failed.length > 0) {
-	const hints = hintsFor(failed.map((step) => outcomes.get(step.name)?.output ?? "").join("\n"));
+	const hints = hintsFor(failed.map((step) => outcomes.get(step.name)?.output ?? "").join("\n"), mappedIn(model));
 	if (hints.length > 0) console.log(`${hints.join("\n")}\n`);
 	const blocked = failed.filter((step) => outcomes.get(step.name)?.skipped !== undefined).map((step) => step.name);
 	const own = failed.filter((step) => !blocked.includes(step.name)).map((step) => step.name);
@@ -352,8 +406,8 @@ if (files.state === "settled") {
 	writeRecord(ROOT, CHECK_RECORD, files.id);
 	if (formatted?.tooling !== undefined) writeRecord(ROOT, TOOLING_RECORD, formatted.tooling);
 }
-const rulesOff = readRules().off;
+const { off: rulesOff, starter } = readRules();
 const skipped = list.filter((step) => outcomes.get(step.name)?.skipped !== undefined).map((step) => step.name);
 console.log(
-	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length} steps${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 ? `; rules off: ${[...rulesOff].join(", ")}` : ""})`,
+	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 ? `; rules off: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""})`,
 );

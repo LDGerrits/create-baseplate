@@ -139,7 +139,7 @@ export function structureErrors(files: string[], roots: string[]): string[] {
 
 function wrongDepth(file: string, root: string, layer: Layer, parts: string[]): string {
 	const at = layer === "app" ? "app/<side>/" : `${layer}/<${layer === "features" ? "feature" : "module"}>/<side>/`;
-	return `${file}: a side folder at the wrong depth. Server, client and shared folders sit only at ${at}, and Rogen routes by the outermost one: move ${parts.filter((part) => SIDES.includes(part)).at(-1)}/'s files up into ${root}/${parts[0]}/${layer === "app" ? "" : `${parts[1]}/`}<side>/.`;
+	return `${file}: a side folder at the wrong depth. Server, client and shared folders sit only at ${at}, and the outermost one decides where its files go: move ${parts.filter((part) => SIDES.includes(part)).at(-1)}/'s files up into ${root}/${parts[0]}/${layer === "app" ? "" : `${parts[1]}/`}<side>/.`;
 }
 
 export function featureOf(file: string, roots: string[]): string | undefined {

@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { gameModel } from "../hooks/game.ts";
+import { gameModel, mappedIn } from "../hooks/game.ts";
 import { cycleErrors, importEdges, structureErrors } from "./layers.ts";
-import { readRules, underRule, unknownRuleErrors } from "./rules.ts";
+import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
 import {
 	disableErrors,
 	duplicateErrors,
@@ -22,9 +22,9 @@ const multi = fs.existsSync("projects");
 const places = multi
 	? fs.readdirSync("projects").filter((place) => place !== "common" && fs.existsSync(`projects/${place}/src`))
 	: [""];
-const sourceRoots = multi ? ["projects/common/src", ...places.map((place) => `projects/${place}/src`)] : ["src"];
 
 const model = gameModel();
+const sourceRoots = model.roots;
 const errors: string[] = [];
 const rules = readRules();
 errors.push(...unknownRuleErrors(rules.unknown));
@@ -68,9 +68,11 @@ errors.push(
 	),
 );
 
-errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));
+if (stackRuleOn("remotes", model)) {
+	errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));
+}
 const read = (file: string) => fs.readFileSync(file, "utf8");
-const testDirs = multi ? places.map((place) => `projects/${place}/tests/e2e`) : ["tests/e2e"];
+const testDirs = model.tests.map((dir) => `${dir}/e2e`);
 const testFolder = (file: string) => {
 	if (!multi) return "tests/e2e";
 	const place = file.split("/")[1] ?? "";
@@ -85,11 +87,7 @@ errors.push(
 	...underRule("specs", rules.off, specErrors(sources, read)),
 	...underRule("e2e", rules.off, e2eErrors(sources, e2eTests, read, testFolder)),
 	...underRule("stories", rules.off, storyErrors(sources, read)),
-	...packageErrors(
-		read("package.json"),
-		mountedScopes(model.packages.map((mount) => mount.path)),
-		model.generator === "rogen" ? "default.rogen.json" : (model.codeProject ?? "default.project.json"),
-	),
+	...packageErrors(read("package.json"), mountedScopes(model.packages.map((mount) => mount.path)), mappedIn(model)),
 	...(fs.existsSync("pnpm-lock.yaml") ? duplicateErrors(read("pnpm-lock.yaml")) : []),
 );
 
