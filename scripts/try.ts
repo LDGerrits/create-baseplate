@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { MAIN_VARIANTS } from "../cli/test/variants.ts";
-import { applyCorpus, corpusFlags, type Language } from "./corpus.ts";
+import { applyCorpus, CORPUS_LAYOUTS, corpusFlags, type Language } from "./corpus.ts";
 import { run } from "./run.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -14,13 +14,15 @@ const matrix = args.includes("--matrix");
 const corpus = args.includes("--corpus");
 const flags = args.filter((arg) => arg !== "--keep" && arg !== "--matrix" && arg !== "--corpus");
 if (corpus && (matrix || flags.length > 0)) {
-	console.log("✗ --corpus makes one game of each language with no add-ons, as CI does; it takes no other flags.");
+	console.log(
+		"✗ --corpus makes one game of each language and layout with no add-ons, as CI does; it takes no other flags.",
+	);
 	process.exit(1);
 }
 const given = new Set(flags.filter((flag) => flag.startsWith("--")));
 const languages: Language[] = ["typescript", "luau"];
 const variants = corpus
-	? languages.map(corpusFlags)
+	? languages.flatMap((language) => CORPUS_LAYOUTS.map((layout) => corpusFlags(language, layout)))
 	: matrix
 		? MAIN_VARIANTS.filter((variant) => !variant.some((flag) => given.has(flag))).map((variant) => [
 				...variant,
@@ -56,7 +58,8 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 		result = JSON.parse(created.stdout.slice(created.stdout.indexOf("{")));
 	} catch {}
 	if (created.code === 0 && result.ok === true && corpus) {
-		applyCorpus(dir, variant.includes("typescript") ? "typescript" : "luau");
+		const layout = variant[variant.indexOf("--layout") + 1] === "rogen" ? "rogen" : "rojo";
+		applyCorpus(dir, variant.includes("typescript") ? "typescript" : "luau", layout);
 		const checked = await run("mise", ["run", "ci"], dir, { env, echo: "none" });
 		seconds = ((performance.now() - started) / 1000).toFixed(1);
 		if (checked.code !== 0) {

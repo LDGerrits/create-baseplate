@@ -72,7 +72,7 @@ for (const [language, generator] of Object.entries(generators) as [Language, (ty
 		for (const games of Object.values(matrices)) {
 			for (const game of games) assert.ok(allowed(game), flagsOf(game));
 		}
-		assert.ok(matrices.pull.length <= 14, `${matrices.pull.length} games`);
+		assert.ok(matrices.pull.length <= 15, `${matrices.pull.length} games`);
 		assert.ok(matrices.full.length <= 20, `${matrices.full.length} games`);
 	});
 
@@ -94,6 +94,14 @@ test("CI creates games of every language", () => {
 		assert.ok(allMatrices[job].includes("--language typescript"));
 	}
 	assert.ok(allMatrices.windows.includes("--language typescript"));
+});
+
+test("every run besides the engine's creates an empty project of each language", () => {
+	for (const job of ["pull", "full", "windows", "macos"] as const) {
+		assert.ok(allMatrices[job].includes("--start empty"), job);
+		assert.ok(allMatrices[job].includes("--language typescript --start empty"), job);
+	}
+	assert.ok(!allMatrices.engine.some((flags) => flags.includes("--start")), "its specs need the starter's");
 });
 
 const games = (batches: { games: string[] }[]) => batches.flatMap((batch) => batch.games);
@@ -199,7 +207,11 @@ test("only the nightly run and a run by hand add the macOS games and the minimum
 	assert.ok(MIN_NODE.startsWith(minimum), "the minimum is what the CLI's engines say");
 	for (const event of ["schedule", "workflow_dispatch"] as const) {
 		const { create, macos } = plan({ event, headRef: "" });
-		assert.deepEqual(games(macos).sort(), ["", "--language typescript"], event);
+		assert.deepEqual(
+			games(macos).sort(),
+			["", "--language typescript", "--language typescript --start empty", "--start empty"],
+			event,
+		);
 		assert.deepEqual(
 			macos.map((batch) => batch.language).sort(),
 			["luau", "typescript"],

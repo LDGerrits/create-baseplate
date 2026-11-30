@@ -31,7 +31,5 @@
 		"sourceMap": true,
 		"skipLibCheck": true
 	},
-	"include": ["src"],
-	// The Node tooling and config files, so editors type them with tsconfig.node.json.
-	"references": [{ "path": "./tsconfig.node.json" }]
+	"include": ["src"]
 }

@@ -1,6 +1,6 @@
 ---
 description: The game's packages, tools and agent files
-globs: **/*.baseplate-new,wally.toml,package.json,mise.toml
+globs: **/*.baseplate-new,wally.toml,.baseplate/project.json,mise.toml
 alwaysApply: false
 ---
 

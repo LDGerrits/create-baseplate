@@ -1,7 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
-import { cycleErrors, layerErrors, requireEdges, type SourcemapNode, structureErrors } from "./layers.ts";
-import { readRules, underRule, unknownRuleErrors } from "./rules.ts";
+import { gameModel, sideOfFile } from "../hooks/game.ts";
+import {
+	cycleErrors,
+	layerErrors,
+	requireEdges,
+	rootOf,
+	type SourcemapNode,
+	sideOfRoot,
+	structureErrors,
+} from "./layers.ts";
+import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
 import { type Side, sideErrors } from "./sides.ts";
 import {
 	dataStoreErrors,
@@ -27,11 +36,9 @@ const SKIPPED = new Set([
 	".luau-lsp",
 ]);
 
-const multi = fs.existsSync("projects");
-const places = multi
-	? fs.readdirSync("projects").filter((place) => place !== "common" && fs.existsSync(`projects/${place}/src`))
-	: [""];
-const sourceRoots = multi ? ["projects/common/src", ...places.map((place) => `projects/${place}/src`)] : ["src"];
+const model = gameModel();
+const sourceRoots = model.roots;
+const layerRoots = model.layerRoots;
 
 const errors: string[] = [];
 const rules = readRules();
@@ -71,11 +78,24 @@ const ROUTE = /^(server|shared|client)$/;
 const SUFFIX = /@(server|client|shared)$/;
 
 /**
- * Where Rogen routes a source file, and its instance names below the route's target: the governing
- * route is the outermost routing folder (`server/`) or `@` suffix (`Bank@server.luau`), and that
- * folder leaves no instance, while the suffix comes off the name.
+ * Where a source file runs, and its instance names below the folder the project file mounts it in. In
+ * Rogen's layout, the governing route is the outermost routing folder (`server/`) or `@` suffix
+ * (`Bank@server.luau`), and that folder leaves no instance, while the suffix comes off the name. In the
+ * Rojo layout the side is the folder under `src/` and the layers are instances.
  */
 function routeOf(file: string): { side: string; names: string[] } | undefined {
+	if (model.layout === "rojo") {
+		const layerRoot = rootOf(file, layerRoots);
+		const side = layerRoot === undefined ? undefined : sideOfRoot(layerRoot);
+		if (layerRoot === undefined || side === undefined) return undefined;
+		return {
+			side,
+			names: file
+				.slice(layerRoot.length + 1)
+				.replace(/\.luau?$/, "")
+				.split("/"),
+		};
+	}
 	const root = sourceRoots.find((dir) => file.startsWith(`${dir}/`)) ?? "";
 	const parts = file
 		.slice(root.length + 1)
@@ -96,16 +116,34 @@ function routeOf(file: string): { side: string; names: string[] } | undefined {
 	return side === undefined ? undefined : { side, names };
 }
 
-for (const file of sources) {
-	const route = routeOf(file);
-	if (route !== undefined)
-		errors.push(...underRule("startByName", rules.off, startErrors(file, route.side, route.names, code(file))));
+if (!rules.off.has("startByName")) {
+	for (const file of sources) {
+		const route = routeOf(file);
+		if (route !== undefined)
+			errors.push(...underRule("startByName", rules.off, startErrors(file, route.side, route.names, code(file))));
+	}
 }
 
-errors.push(...underRule("layers", rules.off, structureErrors(sources, sourceRoots)));
+errors.push(...underRule("layers", rules.off, structureErrors(sources, layerRoots)));
+if (model.layout === "rojo") {
+	errors.push(
+		...underRule(
+			"layers",
+			rules.off,
+			sources
+				.filter((file) => rootOf(file, layerRoots) === undefined)
+				.map(
+					(file) =>
+						`${file}: ${sourceRoots.join(", ")} holds three folders, server/, client/ and shared/, and nothing else: code goes in the one that runs it.`,
+				),
+		),
+	);
+}
 
+// A file's side is the one of the folder the project file mounts it in. Where Rogen writes the project
+// file, the folder names' meaning also counts, for a folder the project file doesn't map yet.
 for (const file of sources) {
-	const side = routeOf(file)?.side;
+	const side = sideOfFile(model.mounts, file) ?? (model.generator === "rogen" ? routeOf(file)?.side : undefined);
 	if (side === "server" || side === "client" || side === "shared") {
 		errors.push(...sideErrors(file, side as Side, fs.readFileSync(file, "utf8")));
 	}
@@ -114,8 +152,8 @@ for (const file of sources) {
 const sourceSet = new Set(sources);
 const edgeKeys = new Set<string>();
 const edges: [string, string][] = [];
-for (const place of places) {
-	const dir = multi ? `projects/${place}` : ".";
+// The layers are checked through the sourcemap, so a game without them doesn't need it.
+for (const { dir } of model.starter || !rules.off.has("layers") ? model.places : []) {
 	const sourcemap = path.posix.join(dir, "sourcemap.json");
 	if (!fs.existsSync(sourcemap)) {
 		errors.push(`${sourcemap} is missing, and the layers are checked through it: run \`mise run generate\`.`);
@@ -128,11 +166,15 @@ for (const place of places) {
 		edges.push(edge);
 	}
 }
-errors.push(...underRule("layers", rules.off, layerErrors(edges, sourceRoots)), ...cycleErrors(edges, sourceRoots));
+errors.push(...underRule("layers", rules.off, layerErrors(edges, layerRoots)), ...cycleErrors(edges, layerRoots));
 
-errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));
+if (stackRuleOn("remotes", model)) {
+	errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));
+}
 const read = (file: string) => fs.readFileSync(file, "utf8");
-const testDirs = multi ? places.map((place) => `projects/${place}/tests/e2e`) : ["tests/e2e"];
+const multi = fs.existsSync("projects");
+const places = model.places.map((place) => place.name);
+const testDirs = model.tests.map((dir) => `${dir}/e2e`);
 const testFolder = (file: string) => {
 	if (!multi) return "tests/e2e";
 	const place = file.split("/")[1] ?? "";
@@ -145,7 +187,7 @@ errors.push(
 	...underRule("naming", rules.off, namingErrors(sources)),
 	...sources.flatMap((file) => [
 		...silencedErrors(file, read(file)),
-		...dataStoreErrors(file, read(file)),
+		...(stackRuleOn("dataStore", model) ? dataStoreErrors(file, read(file)) : []),
 		...focusedErrors(file, read(file)),
 	]),
 	...underRule("specs", rules.off, specErrors(sources, read)),

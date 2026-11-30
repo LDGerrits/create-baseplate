@@ -1,7 +1,7 @@
 --!strict
 -- Lists what a place holds that neither the code nor world/ maps, which syncback would drop. The
 -- map says, per service and folder, who owns it: "world" (syncback writes it to world/), "code"
--- (Rojo serves it from src/) or a table of the children it names. Prints one tab-separated line
+-- (Rojo serves it from src/) or a table of the children it names (its "$rest" says who owns the others). Prints one tab-separated line
 -- per unmapped instance: its full name, its class and how many instances it holds. It also prints
 -- "duplicate", a full name and a count for each name shared by children of the world's folders,
 -- which syncback refuses, since each child is a file named after it.
@@ -64,7 +64,7 @@ end
 
 local function walk(instance: Instance, node: { [string]: Node })
 	for _, child in instance:GetChildren() do
-		local named = node[child.Name]
+		local named = node[child.Name] or node["$rest"]
 		if named == "world" then
 			duplicates(child)
 			continue
@@ -80,7 +80,7 @@ end
 
 for _, service in game:GetChildren() do
 	local node = map[service.Name]
-	if node == "world" then
+	if node == "world" or (type(node) == "table" and node["$rest"] == "world") then
 		duplicates(service)
 	end
 	if table.find(CONTENT_SERVICES, service.Name) == nil then

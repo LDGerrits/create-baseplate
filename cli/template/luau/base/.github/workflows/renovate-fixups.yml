@@ -6,7 +6,7 @@ name: Finish Renovate's updates
 #   checksums. Renovate updates a tool's pin in mise.toml but not mise.lock, so this runs `mise lock`.
 # - wally.lock records what wally.toml's packages resolve to. Renovate updates a package's pin in
 #   wally.toml but not the lock, so this runs `wally install`.
-# - package.json's `baseplate.version` pins the create-baseplate whose agent files (AGENTS.md,
+# - .baseplate/project.json's `version` pins the create-baseplate whose agent files (AGENTS.md,
 #   skills, hooks) the game keeps. When Renovate moves it, `create-baseplate sync` brings them up to
 #   that version, keeping the game's own edits; a clash it can't merge fails the check until a
 #   person merges it.
@@ -18,7 +18,7 @@ name: Finish Renovate's updates
 on:
   push:
     branches: ["renovate/**"]
-    paths: ["**/mise.toml", "**/mise.lock", "package.json", "wally.toml"]
+    paths: ["**/mise.toml", "**/mise.lock", ".baseplate/project.json", "wally.toml"]
 
 permissions:
   contents: write
@@ -67,7 +67,7 @@ jobs:
             mise exec -- wally install
           fi
           if [ -f .baseplate/agent-files.json ]; then
-            pin=$(grep -A1 '"baseplate"' package.json | sed -n 's/.*"version": *"\([^"]*\)".*/\1/p')
+            pin=$(sed -n 's/^\t"version": *"\([^"]*\)".*/\1/p' .baseplate/project.json)
             synced=$(sed -n 's/^\t"version": *"\([^"]*\)".*/\1/p' .baseplate/agent-files.json)
             if [ -n "$pin" ] && [ "$pin" != "$synced" ]; then
               mise install --quiet node pnpm

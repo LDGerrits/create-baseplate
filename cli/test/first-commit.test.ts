@@ -26,9 +26,14 @@ test("firstCommit waits for an install when the add-ons left lockfiles behind", 
 		{
 			state: "waiting",
 			unlocked: [
-				"mise.lock doesn't record the add-ons' tools until `mise lock`",
-				"wally.lock doesn't list the add-ons' packages until `mise run install`",
+				"mise.lock doesn't record the tools until `mise lock`",
+				"wally.lock doesn't list the packages until `mise run install`",
 			],
 		},
 	);
+});
+
+test("firstCommit waits for git to know who commits", () => {
+	assert.deepEqual(firstCommit({ state: "repo" }, { state: "installed" }, fresh, false), { state: "no-identity" });
+	assert.deepEqual(firstCommit({ state: "off" }, { state: "installed" }, fresh, false), { state: "no-repo" });
 });

@@ -1,6 +1,7 @@
 {
 	"editor.defaultFormatter": "biomejs.biome",
 	"editor.formatOnSave": true,
+	"biome.lsp.bin": "${workspaceFolder}/.baseplate/tooling/packages/biome/node_modules/.bin/biome",
 	"editor.codeActionsOnSave": { "source.organizeImports.biome": "explicit", "source.fixAll.eslint": "explicit" },
 	"files.eol": "\n",
 	"typescript.tsdk": "node_modules/typescript/lib",

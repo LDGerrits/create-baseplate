@@ -35,7 +35,7 @@ interface MergeOptions {
 	entries?: (folder: string) => string[];
 }
 
-const folderEntries = (folder: string): string[] => {
+export const folderEntries = (folder: string): string[] => {
 	try {
 		return fs.readdirSync(folder).map((name) => name.split(".")[0] ?? name);
 	} catch {

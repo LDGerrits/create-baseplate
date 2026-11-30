@@ -1,0 +1,11 @@
+{
+	"name": "baseplate-tooling",
+	"private": true,
+	"type": "module",
+	"description": "The Node packages every Baseplate project's tasks and hooks run; the ones only some projects use are in packages/. create-baseplate sync replaces this folder, package.json and lockfile included.",
+	"devDependencies": {
+		"cross-spawn": "7.0.6",
+		"lint-staged": "17.6.0",
+		"rbx-forge": "2.4.1"
+	}
+}

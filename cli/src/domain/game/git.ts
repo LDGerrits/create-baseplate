@@ -22,6 +22,16 @@ export function initGit(dir: string): string | undefined {
 }
 
 /**
+ * Whether git knows who commits here. Without a name and an email git refuses the commit, or makes up
+ * an identity from the machine's user and host names that would then be in the history for good.
+ */
+export function hasGitIdentity(dir: string, env = process.env): boolean {
+	const set = (key: string, variable: string) =>
+		(env[variable] ?? "") !== "" || git(dir, "config", "--get", key).stdout.trim() !== "";
+	return set("user.name", "GIT_AUTHOR_NAME") && set("user.email", "GIT_AUTHOR_EMAIL");
+}
+
+/**
  * The first commit. Once installed, the project's commit hook checks it, which takes a while, so it
  * doesn't block. Returns the error, if any.
  */

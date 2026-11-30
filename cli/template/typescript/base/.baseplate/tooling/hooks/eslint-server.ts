@@ -4,6 +4,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { gameModel } from "./game.ts";
 
 interface Request {
 	files: string[];
@@ -81,6 +82,7 @@ export function snapshot(root: string): Map<string, string> {
 	walk("");
 	walk("src");
 	walk("projects");
+	for (const folder of gameModel(root).roots) walk(folder);
 	note(".baseplate/tooling/scripts/layers.ts");
 	note(".baseplate/tooling/scripts/sides.ts");
 	return seen;

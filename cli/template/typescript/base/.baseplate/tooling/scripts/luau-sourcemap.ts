@@ -10,7 +10,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, placesOf } from "../hooks/game.ts";
 
 export interface SourcemapNode {
 	name: string;
@@ -36,21 +36,15 @@ export function toSources(node: SourcemapNode, outDir: string, rootDir: string):
 	};
 }
 
-/** The places of the game, as folders: the root, or each folder in projects/ with its project file. */
+/** The places of the game, as folders: the root, or each folder in projects/ with its project file or Rogen config. */
 export function placeDirs(root: string): string[] {
-	const projects = path.join(root, "projects");
-	if (!fs.existsSync(projects)) return [root];
-	return fs
-		.readdirSync(projects)
-		.sort()
-		.map((name) => path.join(projects, name))
-		.filter((dir) => fs.existsSync(path.join(dir, "default.rogen.json")));
+	return placesOf(root).map((place) => path.join(root, place.dir));
 }
 
 /** Writes the sourcemap of the place in `placeDir` to `output`; returns a problem, if any. */
 export function writeSourcemap(placeDir: string, output: string): string | undefined {
 	const root = gameRoot(placeDir);
-	const project = path.join(placeDir, "game.project.json");
+	const project = path.join(placeDir, generatedProjects(gameSettings(root).adopted).game);
 	if (!fs.existsSync(project)) return `${path.relative(root, project)} is missing: run \`mise run generate\`.`;
 	// A multi-place game's place compiles from tsconfig.<place>.json at the root.
 	const tsconfig = path.join(root, placeDir === root ? "tsconfig.json" : `tsconfig.${path.basename(placeDir)}.json`);

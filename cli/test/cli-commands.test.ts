@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { platformProblem } from "../src/base/platform.ts";
 import { oneTypoFrom } from "../src/base/typo.ts";
 import { detectAgentTools, parseAgentTools } from "../src/domain/agent-files/agent-tools.ts";
-import { CLI, create, tempDir } from "./helpers.ts";
+import { CLI, create, recordOf, tempDir } from "./helpers.ts";
 
 test("oneTypoFrom counts one letter added, dropped, changed, or a swapped pair", () => {
 	for (const typo of ["adpot", "adop", "adoptt", "adapt"]) assert.ok(oneTypoFrom(typo, "adopt"), typo);
@@ -61,7 +61,7 @@ test("--agents sets the game up for the tools named, and sync keeps to them", ()
 		assert.ok(!has(claude, file), file);
 	}
 	assert.ok(has(claude, ".github/workflows/ci.yml"), "the game's own workflows stay");
-	assert.deepEqual(JSON.parse(fs.readFileSync(path.join(claude, "package.json"), "utf8")).baseplate.agents, ["claude"]);
+	assert.deepEqual(recordOf(claude).agents, ["claude"]);
 
 	const codex = game("codex-only", "codex");
 	assert.ok(has(codex, ".codex/hooks.json"));

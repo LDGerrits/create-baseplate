@@ -31,15 +31,22 @@ const ours = (file: string) => !path.relative(process.cwd(), file).split(path.se
 
 function format(files: readonly string[]) {
 	const present = files.filter((file) => fs.existsSync(file) && ours(file));
+	// Each formatter runs only where the project configures it.
+	const stylua = [".stylua.toml", "stylua.toml"].some((file) => fs.existsSync(file));
+	const biome = ["biome.json", "biome.jsonc"].some((file) => fs.existsSync(file));
 	return [
-		...commands(
-			"stylua",
-			present.filter((file) => /\.luau?$/.test(file)),
-		),
-		...commands(
-			"biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
-			present.filter((file) => !/\.luau?$/.test(file)),
-		),
+		...(stylua
+			? commands(
+					"stylua",
+					present.filter((file) => /\.luau?$/.test(file)),
+				)
+			: []),
+		...(biome
+			? commands(
+					"biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
+					present.filter((file) => !/\.luau?$/.test(file)),
+				)
+			: []),
 	];
 }
 

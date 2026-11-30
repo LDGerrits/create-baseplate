@@ -2,14 +2,9 @@
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
 	"extends": ["config:recommended", ":pinAllExceptPeerDependencies", "helpers:pinGitHubActionDigests"],
 	"minimumReleaseAge": "14 days",
+	"ignorePaths": ["**/node_modules/**", ".baseplate/**"],
 	"schedule": ["before 9am on monday"],
 	"packageRules": [
-		{
-			"description": "Released fixes for the dev tools the game relies on come in at once, as pnpm's minimumReleaseAgeExclude allows",
-			"matchPackageNames": ["rbx-forge", "@rbx-forge/**", "@ldgerrits/rogen"],
-			"minimumReleaseAge": "0 days",
-			"schedule": ["at any time"]
-		},
 		{
 			"matchUpdateTypes": ["patch"],
 			"groupName": "patch updates"
@@ -26,8 +21,8 @@
 			"automerge": false
 		},
 		{
-			"description": "Never merged without a person: the tools above come in on release day, before any wait could catch a hijacked release, and CI's engine job runs them with the Open Cloud key once a commit reaches main; and a Rojo update needs a check that CI can't make, that rbx-forge supports its Studio plugin",
-			"matchPackageNames": ["rbx-forge", "@rbx-forge/**", "@ldgerrits/rogen", "rojo-rbx/rojo", "github:rojo-rbx/rojo"],
+			"description": "Never merged without a person: a Rojo update needs a check that CI can't make, that rbx-forge supports its Studio plugin",
+			"matchPackageNames": ["rojo-rbx/rojo", "github:rojo-rbx/rojo"],
 			"automerge": false
 		},
 		{
@@ -48,8 +43,8 @@
 		{
 			"description": "The create-baseplate whose agent files (AGENTS.md, skills, hooks) the game keeps: .github/workflows/renovate-fixups.yml syncs them on the update's branch",
 			"customType": "regex",
-			"managerFilePatterns": ["/^package\\.json$/"],
-			"matchStrings": ["\"baseplate\":\\s*\\{\\s*\"version\":\\s*\"(?<currentValue>[^\"]+)\""],
+			"managerFilePatterns": ["/^\\.baseplate\\/project\\.json$/"],
+			"matchStrings": ["\"version\":\\s*\"(?<currentValue>[^\"]+)\""],
 			"depNameTemplate": "create-baseplate",
 			"datasourceTemplate": "npm"
 		},

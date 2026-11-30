@@ -4,7 +4,12 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { gameModel, gameSettings, generatedProjects } from "../hooks/game.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
+
+// An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
+// test that never finishes. A timer longer than this is tested in a spec, with the time passed in.
+const E2E_SECONDS = 300;
 
 interface Run {
 	name: string;
@@ -43,7 +48,7 @@ try {
 	console.error(`✗ ${(error as Error).message}`);
 	process.exit(2);
 }
-const project = filter.project ?? "game.project.json";
+const project = filter.project ?? generatedProjects(gameSettings().adopted).game;
 collectMounts(JSON.parse(fs.readFileSync(project, "utf8")));
 const hasSpecs = mounts.some(
 	(mount) =>
@@ -55,13 +60,29 @@ const hasSpecs = mounts.some(
 			.some((file) => file.endsWith(".spec.luau") && !file.endsWith(".engine.spec.luau")),
 );
 
+// Where Jest is and where its specs are come from the project file, so a game that mounts them
+// elsewhere than the starter does runs the same.
+const model = gameModel();
+if (hasSpecs && model.jest === undefined) {
+	console.log(
+		`✗ jest: there are specs, but no Jest in the game. Run \`pnpm add -D @rbxts/jest @rbxts/jest-globals\` and mount \`node_modules/@rbxts-js\` under ReplicatedStorage.rbxts_include.node_modules in ${model.codeProject ?? "the project file"}: \`"@rbxts-js": { "$path": "node_modules/@rbxts-js" }\`.`,
+	);
+	process.exit(1);
+}
 const runs: Run[] = [
 	...(hasSpecs
 		? [
 				{
 					name: "jest",
 					harness: path.join(import.meta.dirname, "test/jest.luau"),
-					args: ["--run-context", "server", "--seconds", "60", "--context", JSON.stringify(filter)],
+					args: [
+						"--run-context",
+						"server",
+						"--seconds",
+						"60",
+						"--context",
+						JSON.stringify({ ...filter, jest: model.jest, roots: model.testRoots }),
+					],
 				},
 			]
 		: []),
@@ -71,7 +92,7 @@ const runs: Run[] = [
 		.map((file) => ({
 			name: `e2e/${path.basename(file, ".luau")}`,
 			harness: path.join("tests/e2e", file),
-			args: ["--run-context", "loopback", "--mode", "play", "--player", "Tester", "--seconds", "30"],
+			args: ["--run-context", "loopback", "--mode", "play", "--player", "Tester", "--seconds", String(E2E_SECONDS)],
 			needsDone: true,
 		})),
 ];
@@ -207,7 +228,10 @@ for (const run of runs) {
 		summary.errors > 0 && `${summary.errors} script error(s)`,
 		(summary.unemulated ?? []).length > 0 &&
 			`reached what ree doesn't emulate (${(summary.unemulated ?? []).map((u) => (u.first === null ? u.member : `${u.member} at ${u.first}`)).join(", ")}); test that in a *.engine.spec`,
-		run.needsDone && !done && summary.status !== "error" && 'the test never printed "@done"',
+		run.needsDone &&
+			!done &&
+			summary.status !== "error" &&
+			`the test never printed "@done" in its ${E2E_SECONDS} simulated seconds`,
 	].filter(Boolean);
 
 	const jestLine = output.find((line) => line.message.startsWith("@jest "));
@@ -235,7 +259,7 @@ for (const run of runs) {
 		(summary.errors === 0 && problems.some((problem) => String(problem).includes("@done")));
 	if (run.name.startsWith("e2e/") && timedOut) {
 		console.log(
-			"  If it waits on a touch, physics or a character: ree doesn't emulate them. Test that in an *.engine.spec, run in Roblox by `mise run test:engine`.",
+			`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.\n  If it waits on a touch, physics or a character instead: ree doesn't emulate them. Test that in an *.engine.spec, run in Roblox by \`mise run test:engine\`.`,
 		);
 	}
 }

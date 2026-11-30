@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { readRecord } from "../hooks/game.ts";
 
 const DOCS = path.join(".baseplate", "docs");
 const args = process.argv.slice(2);
@@ -71,8 +72,7 @@ if (fs.existsSync(path.join(DOCS, "topics.json"))) {
 	process.exit(0);
 }
 
-const pin = (JSON.parse(fs.readFileSync("package.json", "utf8")) as { baseplate?: { version?: string } }).baseplate
-	?.version;
+const pin = (readRecord() as { version?: string } | undefined)?.version;
 const doc = spawnSync("pnpm", ["dlx", `create-baseplate@${pin ?? "latest"}`, "doc", ...args], {
 	encoding: "utf8",
 	stdio: ["inherit", "pipe", "inherit"],

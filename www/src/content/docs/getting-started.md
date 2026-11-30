@@ -5,9 +5,9 @@ description: Create a game, install its tools, and run its check.
 
 ## What you need
 
-- [mise](https://mise.jdx.dev/getting-started.html), which installs every tool the game pins: Node, pnpm, Rojo, Lune, the offline engine and renderers, and the compiler (Sloptor) or the Luau tools (Wally, StyLua, Selene, luau-lsp).
+- [mise](https://mise.jdx.dev/getting-started.html), which installs every tool the game pins: Node, pnpm, Rojo, Lune, the offline engine and renderers, and the compiler (Sloptor) or the Luau tools (Wally, StyLua, Selene, luau-lsp). Without it, `create-baseplate` offers to install it when it asks its questions (`curl https://mise.run | sh`, or `winget install jdx.mise` on Windows), and otherwise says that command.
 - Node and pnpm, to run `pnpm create`. Without them, let mise bring them for that one command: `mise x node@24 pnpm@12 -- pnpm create baseplate my-game`.
-- git.
+- git, with your name and email set (`git config --global user.name` and `user.email`): without them the game is created but not committed, and the next steps say how.
 - Roblox Studio, to play the game and edit the world. Checks and tests don't need it.
 
 Games run on Linux on x64 (and in WSL), macOS on Apple silicon, and Windows on x64. Those are the platforms ree, ror and rbx-merge, which run the tests, render 3D and diff and merge the world as text, ship builds for, so `create-baseplate` refuses to make a game anywhere else (an Intel Mac, Linux or Windows on ARM); `create-baseplate adopt` works everywhere. On Windows, install mise with `winget install jdx.mise`, and git with [Git for Windows](https://git-scm.com/download/win), whose shell runs the commit hook; the game's tasks run in any terminal.
@@ -18,11 +18,12 @@ Games run on Linux on x64 (and in WSL), macOS on Apple silicon, and Windows on x
 pnpm create baseplate my-game
 ```
 
-It asks the game's name, when no folder is given (a name like `Coin Rush` becomes the folder `coin-rush`), then the language: [Luau](/luau/) or TypeScript (roblox-ts). Then it asks the project's shape: one place or several, and whether the map lives in files in git or stays in Studio. Then it shows the recommended setup, every library and tool it would add and what else each question offers: take it in one answer, or choose each part (see [add-ons](/add-ons/)). Last, whether to make a git repo. Then it creates the folder, installs the tools and packages, and makes the first commit. To skip the questions, as an agent would:
+It asks the game's name, when no folder is given (a name like `Coin Rush` becomes the folder `coin-rush`), then the language: [Luau](/luau/) or TypeScript (roblox-ts). Then whether to start from a starter game or an empty project (see [the CLI](/cli/#an-empty-project): it has the agent kit and none of the starter's libraries, and asks nothing more about the stack). For a starter it asks the project's shape: one place or several, how the code's folders are laid out (by side in Rojo's standard folders, or by feature with Rogen; several places always use Rogen's, and the question is skipped), and whether the map lives in files in git or stays in Studio. Then it shows the recommended setup, every library and tool it would add and what else each question offers: take it in one answer, or choose each part (see [add-ons](/add-ons/)). Last, whether to make a git repo. Then it creates the folder, installs the tools and packages, and makes the first commit. Without a terminal, as in an agent's shell or CI, it prints one line per step instead of a spinner. To skip the questions, as an agent would:
 
 ```sh
 pnpm create baseplate my-game --yes
 pnpm create baseplate my-game --yes --language typescript
+pnpm create baseplate my-game --yes --start empty
 ```
 
 See [the CLI](/cli/) for every flag.

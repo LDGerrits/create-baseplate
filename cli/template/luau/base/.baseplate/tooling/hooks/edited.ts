@@ -3,15 +3,20 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gameModel } from "./game.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
 import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
-import { generatedWrites, isShell, lockTools, movesFiles, runsTask, shellStarted, writtenSince } from "./written.ts";
+import { generatedWrites, isShell, lockTools, movesFiles, runsCheck, shellStarted, writtenSince } from "./written.ts";
 
 const LUAU = /\.luau?$/;
-const LINTS = /^(src|projects|tests)\/.+\.luau?$/;
-const MAPPED = /^(projects\/[^/]+\/)?src\/.+\.(luau?|json)$/;
-const RESHAPES = /^(projects\/[^/]+\/)?(world\/|[^/]+\.rogen\.json$)/;
+// The folders the game's project file mounts, and its tests: where Selene lints and where a new module
+// changes the sourcemap.
+const under = (folders: readonly string[], file: string) => folders.some((folder) => file.startsWith(`${folder}/`));
+const lints = (file: string, folders: readonly string[]) => under(folders, file) && /\.luau?$/.test(file);
+const mapped = (file: string, roots: readonly string[]) => under(roots, file) && /\.(luau?|json)$/.test(file);
+// A Rogen config, or a project file written by hand (the generated ones never get here: `filesToCheck` drops them).
+const RESHAPES = /^(projects\/[^/]+\/)?(world\/|[^/]+\.(rogen|project)\.json$)/;
 const BIOME = /\.(ts|js|mjs|cjs|json|jsonc)$/;
 
 const MAX_PROBLEMS = 10;
@@ -49,10 +54,10 @@ export function sourcemapFiles(sourcemap: unknown, from: string): string[] {
 	return files;
 }
 
-export function sourcemapStale(files: string[], known: Set<string>, root: string): boolean {
+export function sourcemapStale(files: string[], known: Set<string>, root: string, roots: readonly string[]): boolean {
 	if (known.size === 0) return false;
 	const listed = (file: string) => known.has(file) || known.has(path.posix.join(root.replaceAll("\\", "/"), file));
-	return files.some((file) => RESHAPES.test(file) || (MAPPED.test(file) && !listed(file)));
+	return files.some((file) => RESHAPES.test(file) || (mapped(file, roots) && !listed(file)));
 }
 
 const regenerateLock = (root: string) =>
@@ -210,8 +215,16 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		const since = shellStarted(root);
 		if (since === undefined) process.exit(0);
 		raw = writtenSince(root, since);
-		if (runsTask(command)) {
-			const output = editedOutput(replyFormat, [], skillNotes(root, raw, payload, true));
+		if (runsCheck(command)) {
+			// The check's own output is the report on these files; say so, or its silence reads as a hook that never ran.
+			const covered = filesToCheck(raw, root, root).filter((file) => fs.existsSync(path.join(root, file)));
+			const ran =
+				covered.length === 0
+					? []
+					: [
+							`This command ran the check, which covers the ${covered.length === 1 ? "file" : `${covered.length} files`} it wrote, so the edit hook left ${covered.length === 1 ? "it" : "them"} to it.`,
+						];
+			const output = editedOutput(replyFormat, [], [...skillNotes(root, raw, payload, true), ...ran]);
 			if (output !== undefined) console.log(JSON.stringify(output));
 			process.exit(0);
 		}
@@ -247,6 +260,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 	}
 	process.chdir(root);
 
+	const model = gameModel(root);
 	const luau = files.filter((file) => LUAU.test(file));
 	const other = files.filter((file) => BIOME.test(file));
 	const problems: string[] = [...locked];
@@ -269,7 +283,9 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 	]);
 	const unparsed = styluaProblems(stylua, root);
 	problems.push(...unparsed, ...biomeProblems(biome, root));
-	const linted = luau.filter((file) => LINTS.test(file) && !unparsed.some((p) => p.startsWith(`${file}:`)));
+	const linted = luau.filter(
+		(file) => lints(file, [...model.roots, ...model.tests]) && !unparsed.some((p) => p.startsWith(`${file}:`)),
+	);
 	if (linted.length > 0) {
 		problems.push(
 			...seleneProblems(await output("selene", ["--display-style=json2", "--no-summary", ...linted], "stdout")),
@@ -286,7 +302,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		} catch {}
 	}
 	if (linted.length > 0 && wantsTypes) {
-		if (sourcemapStale(files, known, root)) regenerate(root);
+		if (sourcemapStale(files, known, root, model.roots)) regenerate(root);
 		await regenerated(root);
 		const analyzed = await output(
 			"node",
@@ -302,7 +318,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		problems.unshift(
 			...new Set(analyzed.split(/\r?\n/).filter((line) => line.trim() !== "" && !line.startsWith("──"))),
 		);
-	} else if (sourcemapStale(files, known, root)) {
+	} else if (sourcemapStale(files, known, root, model.roots)) {
 		spawn(process.execPath, [import.meta.filename, "--regenerate", root], { detached: true, stdio: "ignore" }).unref();
 	}
 	const reply = editedOutput(replyFormat, problems, notes);

@@ -21,6 +21,25 @@ end
 
 local game = roblox.deserializePlace(fs.readFile(placePath))
 
+-- The file that maps the packages' scopes: a Rogen config where Rogen writes the project file, else the project file.
+local function mappedIn(): string
+	local root = process.env.ROOT or "."
+	local folders = { root }
+	if fs.isDir(`{root}/projects`) then
+		for _, name in fs.readDir(`{root}/projects`) do
+			table.insert(folders, `{root}/projects/{name}`)
+		end
+	end
+	for _, folder in folders do
+		for _, name in fs.readDir(folder) do
+			if string.match(name, "%.rogen%.json$") then
+				return string.sub(`{folder}/{name}`, #root + 2)
+			end
+		end
+	end
+	return "the project file"
+end
+
 local function pathOf(instance: Instance): string
 	return instance:GetFullName()
 end
@@ -119,7 +138,7 @@ for _, script in game:GetDescendants() do
 		checked += 1
 		local module = getModule(script, scope :: string, name :: string)
 		if module == nil then
-			report(`package {scope}/{name} isn't in any node_modules above it; mount its scope in default.rogen.json`)
+			report(`package {scope}/{name} isn't in any node_modules above it; mount its scope in {mappedIn()}`)
 			continue
 		end
 		local _, problem = child(module, dotted(rest :: string))

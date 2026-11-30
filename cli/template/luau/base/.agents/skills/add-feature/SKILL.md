@@ -95,3 +95,32 @@ end)
 ```
 
 Where a feature keeps player data or state, follow the section in `AGENTS.md` for the game's data or state library.
+
+## The leaderboard
+
+Roblox lists the value objects in a player's `leaderstats` folder. `FindFirstChild` gives an `Instance?`, so cast what you look up to the class you expect, and create what is missing:
+
+```luau
+local Leaderstats = {}
+
+-- Roblox lists the value objects in a player's `leaderstats` folder on the leaderboard.
+function Leaderstats.set(player: Player, name: string, value: number)
+	local folder = player:FindFirstChild("leaderstats") :: Folder?
+	if not folder then
+		local created = Instance.new("Folder")
+		created.Name = "leaderstats"
+		created.Parent = player
+		folder = created
+	end
+	local stat = (folder :: Folder):FindFirstChild(name) :: IntValue?
+	if not stat then
+		local created = Instance.new("IntValue")
+		created.Name = name
+		created.Parent = folder
+		stat = created
+	end
+	(stat :: IntValue).Value = value
+end
+
+return Leaderstats
+```
