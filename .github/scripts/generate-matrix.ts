@@ -206,7 +206,7 @@ export interface Batch {
 	language: Language;
 	/** The flags that create each game. */
 	games: string[];
-	/** Whether the job checks the language's template (cli/template/<language>/base) too. */
+	/** Whether the job checks the language's template (cli/template/<language>/base) and its corpus, in both layouts, too. */
 	template: boolean;
 	/** The Node this batch runs the CLI under, when it isn't the default one. */
 	node?: string;
@@ -355,7 +355,9 @@ function describe(event: string, result: Plan): string {
 		const games = batches.reduce((sum, batch) => sum + batch.games.length, 0);
 		lines.push(`  ${job}: ${games} games in ${batches.length} jobs`);
 		for (const batch of batches) {
-			lines.push(`    ${batch.name}${batch.template ? " (+ template)" : ""}: ${batch.games.length}`);
+			lines.push(
+				`    ${batch.name}${batch.template ? " (+ template, corpus in both layouts)" : ""}: ${batch.games.length}`,
+			);
 			for (const game of batch.games) lines.push(`      ${game || "(no add-ons)"}`);
 		}
 	}

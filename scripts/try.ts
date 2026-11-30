@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { MAIN_VARIANTS } from "../cli/test/variants.ts";
-import { applyCorpus, corpusFlags, type Language } from "./corpus.ts";
+import { applyCorpus, CORPUS_LAYOUTS, corpusFlags, type Language } from "./corpus.ts";
 import { run } from "./run.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -22,7 +22,7 @@ if (corpus && (matrix || flags.length > 0)) {
 const given = new Set(flags.filter((flag) => flag.startsWith("--")));
 const languages: Language[] = ["typescript", "luau"];
 const variants = corpus
-	? languages.flatMap((language) => [corpusFlags(language), corpusFlags(language, "rojo")])
+	? languages.flatMap((language) => CORPUS_LAYOUTS.map((layout) => corpusFlags(language, layout)))
 	: matrix
 		? MAIN_VARIANTS.filter((variant) => !variant.some((flag) => given.has(flag))).map((variant) => [
 				...variant,
@@ -60,10 +60,6 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 	if (created.code === 0 && result.ok === true && corpus) {
 		const layout = variant[variant.indexOf("--layout") + 1] === "rogen" ? "rogen" : "rojo";
 		applyCorpus(dir, variant.includes("typescript") ? "typescript" : "luau", layout);
-		// Moving the corpus changes how far its imports reach, which Biome sorts by.
-		if (layout === "rojo") {
-			await run("mise", ["exec", "--", "biome", "check", "--write", "src"], dir, { env, echo: "none" });
-		}
 		const checked = await run("mise", ["run", "ci"], dir, { env, echo: "none" });
 		seconds = ((performance.now() - started) / 1000).toFixed(1);
 		if (checked.code !== 0) {
