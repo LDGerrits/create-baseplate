@@ -373,7 +373,8 @@ if (import.meta.main) {
 	const cli = () => path.resolve(need("CLI"));
 	const create = async (flags: string, dir: string) => {
 		const { code, stdout } = await run(
-			process.execPath,
+			// The Node the CLI runs on, when it isn't this one: the oldest it supports.
+			process.env.CLI_NODE || process.execPath,
 			[cli(), dir, "--json", "--agents", "all", ...flags.split(" ").filter((flag) => flag !== "")],
 			process.cwd(),
 			{ quiet: true, env: { ...process.env, BASEPLATE_TOOLING_TESTS: "1" } },
