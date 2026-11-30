@@ -29,6 +29,12 @@ export function gameRoot(from: string = process.cwd()): string {
 
 export type Generator = "rogen" | "none";
 
+/**
+ * How the starter's code folders are laid out: Rogen's, a folder for each feature with its `server/`,
+ * `client/` and `shared/` inside, or Rojo's, the side first (`src/server/features/<feature>`).
+ */
+export type Layout = "rogen" | "rojo";
+
 export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
 
 /** What compiles the game's TypeScript: Sloptor in the starter, `rbxtsc` in a roblox-ts project that has its own. */
@@ -49,6 +55,8 @@ export interface GameSettings {
 	/** The package manager that installs the project's packages. */
 	packageManager: PackageManager;
 	compiler: Compiler;
+	/** The starter's layout, from the record; `rogen` for any project that is not a starter in the Rojo layout. */
+	layout: Layout;
 	/** `create-baseplate adopt` added the kit to a project that already existed (the record's `adopted`). */
 	adopted: boolean;
 }
@@ -120,6 +128,7 @@ export function gameSettings(root: string = gameRoot()): GameSettings {
 		template: record === undefined,
 		packageManager: packageManagerOf(root, pkg.packageManager),
 		compiler: languageOf(root) !== "typescript" ? "none" : dependencies.includes("roblox-ts") ? "rbxtsc" : "sloptor",
+		layout: starter && addOns.layout === "rojo" ? "rojo" : "rogen",
 		adopted: isAdopted(record),
 	};
 }
@@ -199,6 +208,11 @@ export interface GameModel extends GameSettings {
 	tools: Tools;
 	/** The folders that hold the code that exist: a place's `src`, or the top folder of what its project file mounts. */
 	roots: string[];
+	/**
+	 * The folders the layers (`app`, `features`, `game`, `platform`) sit in: each of `roots`, or, in the
+	 * Rojo layout, its `server`, `client` and `shared` folders, the side being the folder.
+	 */
+	layerRoots: string[];
 	/** The folders of tests that exist (`tests/`, or a place's). */
 	tests: string[];
 	/** Specs that ree runs (an `*.engine.spec` is for the real engine alone), UI stories and end-to-end tests the game has. */
@@ -439,8 +453,9 @@ export function gameModel(root: string = gameRoot()): GameModel {
 	const hasE2E = tests.some((dir) => found.some((file) => file.startsWith(`${dir}/e2e/`)));
 	const jest = jestOf(root, packages);
 	const hasJest = jest !== undefined || jestPackage(root);
+	const settings = gameSettings(root);
 	return {
-		...gameSettings(root),
+		...settings,
 		root,
 		language,
 		starter: isStarter(readRecord(root)),
@@ -451,6 +466,7 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		stack: stackOf(root),
 		tools: toolsOf(root),
 		roots,
+		layerRoots: layerRootsOf(roots, settings.layout),
 		tests,
 		hasSpecs,
 		hasStories: found.some((file) => /\.story\.(luau?|tsx?)$/.test(file)),
@@ -506,6 +522,12 @@ function packageJson(root: string): {
 		return {};
 	}
 }
+
+/** The folders the layers sit in: the code folders, or each side folder of them in the Rojo layout. */
+export const layerRootsOf = (roots: string[], layout: Layout): string[] =>
+	layout === "rojo"
+		? roots.flatMap((root) => (["server", "client", "shared"] as const).map((side) => `${root}/${side}`))
+		: roots;
 
 /** The folders a Rogen game's configs name as its code (`sourcePaths`), else `src` and `projects`, that exist. */
 function rogenSources(root: string, places: ReturnType<typeof placesOf>): string[] {

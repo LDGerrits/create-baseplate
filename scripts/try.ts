@@ -14,13 +14,15 @@ const matrix = args.includes("--matrix");
 const corpus = args.includes("--corpus");
 const flags = args.filter((arg) => arg !== "--keep" && arg !== "--matrix" && arg !== "--corpus");
 if (corpus && (matrix || flags.length > 0)) {
-	console.log("✗ --corpus makes one game of each language with no add-ons, as CI does; it takes no other flags.");
+	console.log(
+		"✗ --corpus makes one game of each language and layout with no add-ons, as CI does; it takes no other flags.",
+	);
 	process.exit(1);
 }
 const given = new Set(flags.filter((flag) => flag.startsWith("--")));
 const languages: Language[] = ["typescript", "luau"];
 const variants = corpus
-	? languages.map(corpusFlags)
+	? languages.flatMap((language) => [corpusFlags(language), corpusFlags(language, "rojo")])
 	: matrix
 		? MAIN_VARIANTS.filter((variant) => !variant.some((flag) => given.has(flag))).map((variant) => [
 				...variant,
@@ -56,7 +58,15 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 		result = JSON.parse(created.stdout.slice(created.stdout.indexOf("{")));
 	} catch {}
 	if (created.code === 0 && result.ok === true && corpus) {
-		applyCorpus(dir, variant.includes("typescript") ? "typescript" : "luau");
+		applyCorpus(
+			dir,
+			variant.includes("typescript") ? "typescript" : "luau",
+			variant.includes("rojo") ? "rojo" : "rogen",
+		);
+		// Moving the corpus changes how far its imports reach, which Biome sorts by.
+		if (variant.includes("rojo")) {
+			await run("mise", ["exec", "--", "biome", "check", "--write", "src"], dir, { env, echo: "none" });
+		}
 		const checked = await run("mise", ["run", "ci"], dir, { env, echo: "none" });
 		seconds = ((performance.now() - started) / 1000).toFixed(1);
 		if (checked.code !== 0) {

@@ -21,6 +21,7 @@ const rogenGame = {
 	packageManager: "pnpm",
 	adopted: false,
 	compiler: "none",
+	layout: "rogen",
 } as const;
 const reason = (payload: Payload) => guardReason(payload, root, root, rogenGame);
 
@@ -812,6 +813,7 @@ test("a partial game writes its own world files, and the template edits its own 
 		packageManager: "pnpm",
 		adopted: false,
 		compiler: "none",
+		layout: "rogen",
 	} as const;
 	const partial = { ...full, managed: "partial" } as const;
 	assert.match(write("projects/lobby/world.project.json", full) ?? "", /is generated/);
@@ -840,6 +842,7 @@ test("the code's project file is Rogen's to write, and a game without Rogen writ
 		packageManager: "pnpm",
 		adopted: false,
 		compiler: "none",
+		layout: "rogen",
 	} as const;
 	const byHand = { ...rogen, generator: "none" } as const;
 	assert.match(write("default.project.json", rogen) ?? "", /Rogen writes it/);

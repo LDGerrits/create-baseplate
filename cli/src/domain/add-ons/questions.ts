@@ -25,6 +25,20 @@ export interface AddOn {
 
 export const NONE = "none";
 
+const layout: AddOn = {
+	name: "layout",
+	valueName: "layout",
+	question: "How should the code's folders be laid out?",
+	choices: [
+		{ value: "rogen", label: "By feature, with Rogen: features/<feature>/server, client, shared" },
+		{ value: "rojo", label: "By side, in Rojo's standard folders: src/server, src/client, src/shared" },
+	],
+	defaultValue: "rogen",
+	allowNone: false,
+	group: "shape",
+	topic: "how the code's folders are laid out, by feature with Rogen or by side in Rojo's standard folders",
+};
+
 const places: AddOn = {
 	name: "places",
 	valueName: "layout",
@@ -83,6 +97,7 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			allowNone: false,
 			group: "stack",
 		},
+		layout,
 		places,
 		managed,
 		{
@@ -140,6 +155,7 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			allowNone: false,
 			group: "stack",
 		},
+		layout,
 		places,
 		managed,
 		{
@@ -210,6 +226,9 @@ export const managedOf = (chosen: Partial<AddOnChoices>): Managed =>
 	chosen.managed === "partial" ? "partial" : "full";
 
 export const isMultiPlace = (chosen: AddOnChoices) => chosen.places === "multi";
+
+/** Whether the starter's code is in Rojo's standard folders (`src/server`, `src/client`, `src/shared`) rather than Rogen's feature folders. */
+export const isRojoLayout = (chosen: AddOnChoices) => chosen.layout === "rojo";
 
 /**
  * A flag's --help line: what it picks, then each language's values with its default marked, as

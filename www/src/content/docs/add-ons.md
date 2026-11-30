@@ -3,12 +3,13 @@ title: Add-ons
 description: The UI library, the place layout, and the libraries and tools the CLI can add for state, player data, components and assets; what each wires in, and how to take it out.
 ---
 
-The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and components. The CLI first asks how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), components (Observers in Luau, Flamework Components in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). State, player data, components and assets also take `none`, offered when you choose each part:
+The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and components. The CLI first asks how the code's folders are laid out, then how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), components (Observers in Luau, Flamework Components in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). State, player data, components and assets also take `none`, offered when you choose each part:
 
 | Question | Flag | Choices |
 | --- | --- | --- |
 | Language | `--language` | `luau` (default), `typescript` (roblox-ts) |
 | UI | `--ui` | `react` ([React](https://react.dev) for Roblox; TypeScript's default), `vide` ([Vide](https://github.com/centau/vide); Luau's default) |
+| Layout | `--layout` | `rogen` (default), `rojo` |
 | Places | `--places` | `single` (default), `multi` |
 | Managed | `--managed` | `partial` (default), `full` |
 | Client state | `--state` | `charm` ([Charm](https://github.com/littensy/charm); Luau's default), `reflex` ([Reflex](https://github.com/littensy/reflex); TypeScript's default; React only), `none` |
@@ -25,6 +26,10 @@ Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md
 ## UI: Vide
 
 `--ui vide` swaps React for [Vide](https://github.com/centau/vide), fine-grained reactivity without re-renders. The JSX settings in `tsconfig.json` and the `build-ui` skill, which shows how to mount a root, become Vide's; React, its hooks, Ripple, React DevTools and React's lint rules go. [UI](/ui/#vide) has the differences. Going back to React means changing those settings and the UI's code by hand: create a game without the flag and compare. A Luau game starts with Vide; `--ui react` gives it react-lua instead (see [below](#in-a-luau-game)).
+
+## Layout: by feature or by side
+
+`--layout rogen` (the default) keeps each feature's `server/`, `client/` and `shared/` code together in one folder, which [Rogen](https://github.com/LDGerrits/rogen) places in the game from the folder names. `--layout rojo` uses Rojo's standard folders instead, the side first: `src/server`, `src/client` and `src/shared`, each mounted on its service by a `default.project.json` that you edit by hand, with the same four layers inside each (`src/server/features/shop/`, `src/client/features/shop/`). A file has the same path in the game in both layouts, so requires, tests and the skills' examples stay the same; only the folders on disk differ. The Rojo layout leaves the scripts you keep in Studio's `ServerScriptService` and `StarterPlayerScripts` alone, has no Rogen to install, and can't yet be several places.
 
 ## Places: several
 

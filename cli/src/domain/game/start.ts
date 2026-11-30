@@ -16,7 +16,7 @@ export const DEFAULT_START: Start = "starter";
 export const isStart = (value: string): value is Start => starts.some((start) => start.value === value);
 
 /** The answers an empty project already has, which a flag may name. */
-const EMPTY_HAS: Record<string, string> = { managed: "partial", places: "single" };
+const EMPTY_HAS: Record<string, string> = { managed: "partial", places: "single", layout: "rojo" };
 
 /**
  * Why an empty project can't take the add-on flags given, if it can't. It asks no stack questions: it

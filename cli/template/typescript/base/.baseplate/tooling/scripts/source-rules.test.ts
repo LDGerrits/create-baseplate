@@ -159,3 +159,31 @@ test("a Flamework class is in a file the entry scripts' globs find", () => {
 		"comments don't count",
 	);
 });
+
+test("in the Rojo layout, a Flamework class is anywhere in the folder of its side", () => {
+	const service = "@Service()\nexport class ShopService {}\n";
+	const controller = "@Controller()\nexport class ShopController {}\n";
+	assert.deepEqual(startErrors("src/server/features/shop/shop-service.ts", service, true), []);
+	assert.deepEqual(startErrors("src/server/features/shop/internal/shop-service.ts", service, true), []);
+	assert.deepEqual(startErrors("src/client/app/ui-controller.tsx", controller, true), []);
+	assert.deepEqual(
+		startErrors("src/server/features/spinner/spinner-component.ts", '@Component({ tag: "Spinner" })\n', true),
+		[],
+	);
+	assert.match(startErrors("src/server/features/shop/shop.ts", service, true)[0] ?? "", /never starts/);
+	assert.match(startErrors("src/shared/features/shop/shop-service.ts", service, true)[0] ?? "", /never starts/);
+	assert.match(startErrors("src/client/features/shop/shop-service.ts", service, true)[0] ?? "", /never starts/);
+});
+
+test("in the Rojo layout, a feature's remotes are in its shared folder", () => {
+	const [files, read] = sources({
+		"src/shared/features/bank/bank-network.ts":
+			"interface ClientToServer { deposit(amount: number): void; }\nexport const BankNetwork = Networking.createEvent<ClientToServer, {}>();",
+		"src/shared/features/shop/shop-network.ts":
+			"interface ClientToServer { buy(id: number): void; }\nexport const ShopNetwork = Networking.createEvent<ClientToServer, {}>();",
+	});
+	assert.deepEqual(
+		e2eErrors(files, ["tests/e2e/shop.luau"], read).map((error) => error.split(":")[0]),
+		["src/shared/features/bank/bank-network.ts"],
+	);
+});

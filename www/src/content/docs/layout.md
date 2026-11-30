@@ -54,6 +54,29 @@ selene.toml, stylua.toml, .luaurc   lint, format and strict types
 
 `.baseplate/tooling/` holds Baseplate's tooling: the mise tasks (`tasks.toml`, which `mise.toml` includes), the scripts they run and the hooks' code. It isn't the game's to edit: the guard keeps agents out of it, `create-baseplate sync` replaces it whole with each version (Renovate's update of the `version` in `.baseplate/project.json` runs that sync), and `.gitattributes` marks it generated, so reviews collapse it. To change what a task does, define a task of the same name in `mise.toml`, which takes precedence over Baseplate's; the check's rules are switched in `.baseplate/project.json`'s `rules`. Its `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml` are the kit's npm packages, installed into `node_modules` here, which git ignores.
 
+## The Rojo layout
+
+`--layout rojo` puts the starter's code in Rojo's standard folders, the side first, with the four layers inside each. A Luau game's `src/`:
+
+```
+src/
+  server/
+    app/               entry scripts: start the services
+    features/shop/     ShopService.luau, ShopService.spec.luau
+    game/              the always-on systems
+    platform/          game-agnostic code
+  client/
+    app/               entry scripts and the UI root
+    features/shop/     ShopController.luau
+    platform/ui/       UI primitives and their stories
+  shared/
+    features/shop/     ShopNetwork.luau
+    platform/loader/   the module loader
+default.project.json   mounts src/server, src/client and src/shared on their services; written by hand, tracked
+```
+
+A TypeScript game is the same with `.ts` files, compiled to `out/`, which `default.project.json` mounts. There is no `default.rogen.json`, and Rogen's section of `AGENTS.md` is gone. Each feature is a folder of the same name in each side that has code for it, and the check refuses a `server`, `client` or `shared` folder inside a side.
+
 ## Partially managed
 
 With `--managed partial`, Studio owns the place and its world, and the files hold only the code. Compared with the layouts above, the game has no `world/` (and, in a TypeScript game, no `src/world.d.ts` or `.baseplate/tooling/scripts/world-types.ts`), no `mise run sync` and `mise run publish` tasks, no `.baseplate/tooling/scripts/publish.ts` and its test, `.baseplate/tooling/scripts/snapshot.ts` or `.github/workflows/publish.yml`, and no `edit-world` skill. It adds `.baseplate/tooling/scripts/dev.ts`, which `mise run dev` runs to serve the code to the Rojo plugin in Studio, and replaces `rbx-forge.config.ts`, `.baseplate/tooling/scripts/game-project.ts` and the `release` skill with versions for a place made of the code alone.

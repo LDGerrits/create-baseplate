@@ -133,3 +133,13 @@ test("a service is in server/ and named …Service, a controller in client/ and 
 		[],
 	);
 });
+
+test("in the Rojo layout, a feature's remotes are in its shared folder", () => {
+	const [files, read] = sources({
+		"src/shared/features/shop/ShopNetwork.luau": "request: Remo.ClientToServer<()>",
+		"src/shared/features/bank/BankNetwork.luau": "deposit: Remo.ClientToServer<number>",
+	});
+	assert.deepEqual(e2eErrors(files, ["tests/e2e/shop.luau"], read).map(firstPart), [
+		"src/shared/features/bank/BankNetwork.luau",
+	]);
+});

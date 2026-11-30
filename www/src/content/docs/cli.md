@@ -22,6 +22,7 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 | `--language <language>` | `luau` (default): Luau with Wally, StyLua, Selene and luau-lsp; or `typescript`: roblox-ts with Flamework. Asked first; each language has its own questions. |
 | `--start <kind>` | `starter` (default): the language's starter game, with its libraries, layers, tests and UI stories; or `empty`: a Rojo project in Rojo's standard layout (`src/server`, `src/client`, `src/shared`) with only the agent kit, the check, hooks, skills and tools, and no libraries, tests or world. Asked after the language. An empty project takes none of the add-on flags below, and `--start empty --ui react` stops with a message. Recorded in `package.json` as `baseplate.start`. |
 | `--ui <library>` | UI: `vide` (Luau's default) or `react` (TypeScript's default). |
+| `--layout <layout>` | `rogen` (default): a folder for each feature with its `server`, `client` and `shared` code together, which Rogen places in the game; or `rojo`: Rojo's standard folders, `src/server`, `src/client` and `src/shared`, each mounted on its service, with the layers inside each, and a `default.project.json` you edit by hand. Asked after the start question, for a starter. Not with `--places multi`. |
 | `--places <layout>` | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/`. |
 | `--managed <mode>` | `partial` (default): Rojo manages only the code, and Studio keeps the place and its world, which works with Team Create; or `full`: Rojo manages the whole place, code and world as files, built and published from git. |
 | `--state <library>` | Client state: `reflex` (TypeScript's default; with React only), `charm` (Luau's default, and the default with Vide) or `none`. |
@@ -47,7 +48,7 @@ In a terminal it asks what no flag answers: the name, the language, whether to s
 	"committed": true,
 	"checked": true,
 	"installed": true,
-	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "observers", "assets": "asphalt" },
+	"addOns": { "ui": "vide", "layout": "rogen", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "observers", "assets": "asphalt" },
 	"warnings": [],
 	"nextSteps": ["cd my-game", "mise run check", "mise run dev"]
 }

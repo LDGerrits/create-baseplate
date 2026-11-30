@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gameModel, mappedIn } from "../hooks/game.ts";
-import { cycleErrors, importEdges, structureErrors } from "./layers.ts";
+import { cycleErrors, importEdges, rootOf, structureErrors } from "./layers.ts";
 import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
 import {
 	disableErrors,
@@ -25,6 +25,7 @@ const places = multi
 
 const model = gameModel();
 const sourceRoots = model.roots;
+const layerRoots = model.layerRoots;
 const errors: string[] = [];
 const rules = readRules();
 errors.push(...unknownRuleErrors(rules.unknown));
@@ -57,14 +58,30 @@ for (const file of filesUnder(".")) {
 }
 
 for (const file of sources) {
-	errors.push(...underRule("startByName", rules.off, startErrors(file, fs.readFileSync(file, "utf8"))));
+	errors.push(
+		...underRule("startByName", rules.off, startErrors(file, fs.readFileSync(file, "utf8"), model.layout === "rojo")),
+	);
 }
 
-errors.push(...underRule("layers", rules.off, structureErrors(sources, sourceRoots)));
+errors.push(...underRule("layers", rules.off, structureErrors(sources, layerRoots)));
+if (model.layout === "rojo") {
+	errors.push(
+		...underRule(
+			"layers",
+			rules.off,
+			sources
+				.filter((file) => rootOf(file, layerRoots) === undefined)
+				.map(
+					(file) =>
+						`${file}: ${sourceRoots.join(", ")} holds three folders, server/, client/ and shared/, and nothing else: code goes in the one that runs it.`,
+				),
+		),
+	);
+}
 errors.push(
 	...cycleErrors(
 		importEdges(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")])), path.posix.join),
-		sourceRoots,
+		layerRoots,
 	),
 );
 

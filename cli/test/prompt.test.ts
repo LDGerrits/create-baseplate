@@ -95,6 +95,7 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 			{ waitFor: /Which folder should your game go in/, send: "Coin Rush\r" },
 			{ waitFor: /Will you be using Luau or TypeScript/, send: "\r" },
 			{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
+			{ waitFor: /folders be laid out/, send: "\r" },
 			{ waitFor: /one place, or several/, send: "\r" },
 			{ waitFor: /map live in files in git/, send: "\r" },
 			{ waitFor: /use the recommended setup/, send: "\r" },
@@ -134,6 +135,7 @@ test("choosing each part offers every UI library, whatever the later questions r
 		"coin-rush --language typescript --places single --managed partial --no-install --no-git",
 		[
 			{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
+			{ waitFor: /folders be laid out/, send: "\r" },
 			{ waitFor: /use the recommended setup/, send: "\u001b[C\r" },
 			{ waitFor: /Which UI library/, send: "\u001b[B\r" },
 			{ waitFor: /client state/, send: "\r" },
@@ -183,6 +185,7 @@ test("flags for a starter's libraries imply the starter: the start question is s
 }, async () => {
 	const cwd = tempDir();
 	const { shown, status } = await atTerminal(cwd, "coin-rush --language luau --ui vide --no-install --no-git", [
+		{ waitFor: /folders be laid out/, send: "\r" },
 		{ waitFor: /one place, or several/, send: "\r" },
 		{ waitFor: /map live in files in git/, send: "\r" },
 		{ waitFor: /use the recommended setup/, send: "\r" },

@@ -66,7 +66,8 @@ export function e2eErrors(
 ): string[] {
 	const present = new Set(tests);
 	return files.flatMap((file) => {
-		const feature = /(?:^|\/)features\/([^/]+)\/shared\/[^/]+-network\.ts$/.exec(file)?.[1];
+		const found = /(?:^|\/)(?:features\/([^/]+)\/shared|shared\/features\/([^/]+))\/[^/]+-network\.ts$/.exec(file);
+		const feature = found?.[1] ?? found?.[2];
 		if (feature === undefined || optedOut(read(file), "no-e2e") || !clientSends(read(file))) return [];
 		const test = `${testFolder(file)}/${feature}.luau`;
 		if (present.has(test)) return [];
@@ -139,25 +140,35 @@ export function duplicateErrors(lockfile: string): string[] {
 		);
 }
 
-/** Where the entry scripts' `Flamework.addPathsGlob` finds each kind of class, by its file's name. */
-const STARTED: Record<string, { file: RegExp; where: string }> = {
-	Service: { file: /\/server\/[^/]+-service\.ts$/, where: "a server/ file named <name>-service.ts" },
+/**
+ * Where the entry scripts' `Flamework.addPathsGlob` finds each kind of class, by its file's name: in a
+ * `server/` or `client/` folder (`src/**\/server/*-service.ts`), or, in the Rojo layout, anywhere in the
+ * folder of its side (`src/server/**\/*-service.ts`).
+ */
+const STARTED: Record<string, { file: RegExp; whole: RegExp; where: string }> = {
+	Service: {
+		file: /\/server\/[^/]+-service\.ts$/,
+		whole: /(?:^|\/)server\/(?:[^/]+\/)*[^/]+-service\.ts$/,
+		where: "a server/ file named <name>-service.ts",
+	},
 	Controller: {
 		file: /\/client\/[^/]+-controller\.tsx?$/,
+		whole: /(?:^|\/)client\/(?:[^/]+\/)*[^/]+-controller\.tsx?$/,
 		where: "a client/ file named <name>-controller.ts (or .tsx)",
 	},
 	Component: {
 		file: /\/(server|client)\/[^/]+-component\.ts$/,
+		whole: /(?:^|\/)(server|client)\/(?:[^/]+\/)*[^/]+-component\.ts$/,
 		where: "a server/ or client/ file named <name>-component.ts",
 	},
 };
 
 /** A Flamework class the entry scripts won't find, because its file's name or folder doesn't match. */
-export function startErrors(file: string, source: string): string[] {
+export function startErrors(file: string, source: string, sidesFirst = false): string[] {
 	const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
 	const kind = /^\s*@(Service|Controller|Component)\s*\(/m.exec(code)?.[1];
 	const started = kind === undefined ? undefined : STARTED[kind];
-	if (started === undefined || started.file.test(file)) return [];
+	if (started === undefined || (sidesFirst ? started.whole : started.file).test(file)) return [];
 	return [
 		`${file}: the entry scripts start each @${kind} in ${started.where}, so Flamework never starts this one. Move or rename the file.`,
 	];

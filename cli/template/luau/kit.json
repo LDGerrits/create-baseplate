@@ -390,15 +390,6 @@
 		},
 		{
 			"when": {
-				"multiPlace": true,
-				"assets": true
-			},
-			"file": ".baseplate/tooling/tasks.toml",
-			"from": "src/game/assets/shared/Assets.luau",
-			"to": "projects/common/src/game/assets/shared/Assets.luau"
-		},
-		{
-			"when": {
 				"starter": false
 			},
 			"file": ".github/workflows/ci.yml",

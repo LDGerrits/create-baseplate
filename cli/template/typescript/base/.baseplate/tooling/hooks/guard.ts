@@ -31,7 +31,7 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
 		[/^node_modules\//, "pnpm writes it: `pnpm add <package>`, or a patch with `pnpm patch`"],
 		[
-			/^(projects\/common\/)?src\/game\/assets\/shared\/assets\.(luau|d\.ts)$/,
+			/^(projects\/common\/)?src\/(game\/assets\/shared|shared\/game\/assets)\/assets\.(luau|d\.ts)$/,
 			"`mise run assets` writes it with Asphalt from assets/: add or change files there and run `mise run assets`",
 		],
 		[

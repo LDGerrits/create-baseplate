@@ -43,7 +43,10 @@ const robloxValidExpect: Rule.RuleModule = {
 };
 
 // The layers rule is a convention a game can turn off (.baseplate/tooling/scripts/rules.ts); which side code runs on isn't.
-const zones = [...sideZones(game), ...(readRules().off.has("layers") ? [] : layerZones(roots, places))];
+const zones = [
+	...sideZones(game),
+	...(readRules().off.has("layers") ? [] : layerZones(game.layerRoots.length > 0 ? game.layerRoots : roots, places)),
+];
 
 export default defineConfig(
 	// The game's code only: the tooling and config files are Node's, which tsconfig.node.json type-checks.
@@ -136,7 +139,7 @@ export default defineConfig(
 	},
 	{
 		// A network the server only broadcasts on gives Flamework an empty interface for what clients send.
-		files: roots.map((root) => `${root}/**/shared/*-network.ts`),
+		files: roots.flatMap((root) => [`${root}/**/shared/*-network.ts`, `${root}/shared/**/*-network.ts`]),
 		rules: { "@typescript-eslint/no-empty-object-type": ["error", { allowInterfaces: "always" }] },
 	},
 	...sideRestrictions(game),

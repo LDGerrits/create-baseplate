@@ -1,0 +1,8 @@
+{
+	"replaceAgentsSection": "Where code goes",
+	"conflicts": {
+		"places": {
+			"multi": "--layout rojo can't have several places yet: the shared code of a multi-place game is laid out as Rogen does. Choose --layout rogen with --places multi, or --places single with --layout rojo."
+		}
+	}
+}

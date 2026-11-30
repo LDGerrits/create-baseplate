@@ -1,7 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gameModel, sideOfFile } from "../hooks/game.ts";
-import { cycleErrors, layerErrors, requireEdges, type SourcemapNode, structureErrors } from "./layers.ts";
+import {
+	cycleErrors,
+	layerErrors,
+	requireEdges,
+	rootOf,
+	type SourcemapNode,
+	sideOfRoot,
+	structureErrors,
+} from "./layers.ts";
 import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
 import { type Side, sideErrors } from "./sides.ts";
 import {
@@ -30,6 +38,7 @@ const SKIPPED = new Set([
 
 const model = gameModel();
 const sourceRoots = model.roots;
+const layerRoots = model.layerRoots;
 
 const errors: string[] = [];
 const rules = readRules();
@@ -69,11 +78,24 @@ const ROUTE = /^(server|shared|client)$/;
 const SUFFIX = /@(server|client|shared)$/;
 
 /**
- * Where Rogen routes a source file, and its instance names below the route's target: the governing
- * route is the outermost routing folder (`server/`) or `@` suffix (`Bank@server.luau`), and that
- * folder leaves no instance, while the suffix comes off the name.
+ * Where a source file runs, and its instance names below the folder the project file mounts it in. In
+ * Rogen's layout, the governing route is the outermost routing folder (`server/`) or `@` suffix
+ * (`Bank@server.luau`), and that folder leaves no instance, while the suffix comes off the name. In the
+ * Rojo layout the side is the folder under `src/` and the layers are instances.
  */
 function routeOf(file: string): { side: string; names: string[] } | undefined {
+	if (model.layout === "rojo") {
+		const layerRoot = rootOf(file, layerRoots);
+		const side = layerRoot === undefined ? undefined : sideOfRoot(layerRoot);
+		if (layerRoot === undefined || side === undefined) return undefined;
+		return {
+			side,
+			names: file
+				.slice(layerRoot.length + 1)
+				.replace(/\.luau?$/, "")
+				.split("/"),
+		};
+	}
 	const root = sourceRoots.find((dir) => file.startsWith(`${dir}/`)) ?? "";
 	const parts = file
 		.slice(root.length + 1)
@@ -102,7 +124,21 @@ if (!rules.off.has("startByName")) {
 	}
 }
 
-errors.push(...underRule("layers", rules.off, structureErrors(sources, sourceRoots)));
+errors.push(...underRule("layers", rules.off, structureErrors(sources, layerRoots)));
+if (model.layout === "rojo") {
+	errors.push(
+		...underRule(
+			"layers",
+			rules.off,
+			sources
+				.filter((file) => rootOf(file, layerRoots) === undefined)
+				.map(
+					(file) =>
+						`${file}: ${sourceRoots.join(", ")} holds three folders, server/, client/ and shared/, and nothing else: code goes in the one that runs it.`,
+				),
+		),
+	);
+}
 
 // A file's side is the one of the folder the project file mounts it in. Where Rogen writes the project
 // file, the folder names' meaning also counts, for a folder the project file doesn't map yet.
@@ -130,7 +166,7 @@ for (const { dir } of model.starter || !rules.off.has("layers") ? model.places :
 		edges.push(edge);
 	}
 }
-errors.push(...underRule("layers", rules.off, layerErrors(edges, sourceRoots)), ...cycleErrors(edges, sourceRoots));
+errors.push(...underRule("layers", rules.off, layerErrors(edges, layerRoots)), ...cycleErrors(edges, layerRoots));
 
 if (stackRuleOn("remotes", model)) {
 	errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));

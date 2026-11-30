@@ -1,10 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { installAddOns, miseTools } from "../add-ons/apply.ts";
-import { isMultiPlace } from "../add-ons/questions.ts";
+import { isMultiPlace, isRojoLayout } from "../add-ons/questions.ts";
 import { removeAgentTools } from "../agent-files/agent-tools.ts";
 import { composeAgentsFile } from "../kit/agents.ts";
 import { composeKit } from "../kit/compose.ts";
+import { dropRogenConfig, makeRojoLayout } from "../layout/rojo-layout.ts";
 import { makeMultiPlace } from "../places/multi-place.ts";
 import { writeOrigin } from "./origin.ts";
 import { setProjectName } from "./project-name.ts";
@@ -38,7 +39,8 @@ const tools = (dir: string) => miseTools(fs.readFileSync(path.join(dir, "mise.to
 /**
  * Makes the game `spec` describes in `dir`, which must be missing, empty or a new repo: the
  * language's starter, or its empty project, named, with the kit it qualifies for (kit.json) and its
- * AGENTS.md, then a starter's add-ons, in several places when chosen, and its origin recorded.
+ * AGENTS.md, then a starter's add-ons, in several places or in Rojo's layout when chosen, and its origin
+ * recorded.
  * Creating a game and syncing one's agent files both make it this way.
  *
  * The origin goes in before the kit, since the kit's conditions read the game's model, which reads
@@ -48,6 +50,9 @@ export function renderGame(dir: string, spec: GameSpec, options: { keepToolingTe
 	const empty = spec.start === "empty";
 	const replaced = empty ? scaffoldEmpty(dir, spec.language) : scaffoldProject(dir, spec.language);
 	setProjectName(dir, spec.name);
+	const rojo = !empty && isRojoLayout(spec.choices);
+	// The kit's conditions read a project nobody writes the project file of, as Rojo's layout is.
+	if (rojo) dropRogenConfig(dir);
 	writeOrigin(dir, spec);
 	composeKit(dir, spec.language, undefined, { name: spec.name });
 	composeAgentsFile(dir, spec.language, spec.name);
@@ -55,6 +60,7 @@ export function renderGame(dir: string, spec: GameSpec, options: { keepToolingTe
 	if (!empty) {
 		installAddOns(dir, spec.language, spec.choices);
 		if (isMultiPlace(spec.choices)) makeMultiPlace(dir, spec.name, spec.language, spec.choices);
+		if (rojo) makeRojoLayout(dir, spec.language, spec.name, spec.choices);
 	}
 	removeAgentTools(dir, spec.agents);
 	if (!options.keepToolingTests) dropToolingTests(dir);

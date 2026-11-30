@@ -77,6 +77,7 @@ test("applies the chosen add-ons", () => {
 	assert.equal(run.status, 0, run.stderr);
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
+		layout: "rogen",
 		places: "single",
 		managed: "partial",
 		state: "charm",
@@ -111,6 +112,7 @@ test("takes Reflex, Lapis and Flamework Components by default, partially managed
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
+		layout: "rogen",
 		places: "single",
 		managed: "partial",
 		state: "reflex",
@@ -133,6 +135,7 @@ test("creates a Luau game from the Luau template", () => {
 	assert.equal(result.language, "luau");
 	assert.deepEqual(result.addOns, {
 		ui: "vide",
+		layout: "rogen",
 		places: "single",
 		managed: "full",
 		state: "charm",

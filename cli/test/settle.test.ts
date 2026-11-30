@@ -6,6 +6,7 @@ test("settleChoices fills each question's default", () => {
 	assert.deepEqual(settleChoices("luau", {}), {
 		choices: {
 			ui: "vide",
+			layout: "rogen",
 			places: "single",
 			managed: "partial",
 			state: "charm",

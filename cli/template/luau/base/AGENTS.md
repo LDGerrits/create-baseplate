@@ -16,7 +16,8 @@ What you remember of Luau's type system, this project's libraries and the Roblox
 - How this game is set up (the check, tests, UI, the world, publishing, its keys): `mise run doc <topic>`, Baseplate's docs for the version this game came from; `mise run doc` lists the topics.
 
 Before you change something, look at what's there: the code that calls it, where it lands (`rogen where <path>`), and for the map its file in `world/`. <!-- when: generator=rogen -->
-Before you change something, look at what's there: the code that calls it, and where it lands (`mise run where <path>`). <!-- when: generator=none -->
+Before you change something, look at what's there: the code that calls it, and where it lands (`mise run where <path>`). <!-- when: generator=none, starter=false -->
+Before you change something, look at what's there: the code that calls it, where it lands (`mise run where <path>`), and for the map its file in `world/`. <!-- when: generator=none, starter=true -->
 
 Where this file and the code disagree, the code is right: follow it, and say so when you report back.
 

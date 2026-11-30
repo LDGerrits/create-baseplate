@@ -62,6 +62,59 @@ export function layerZones(roots: string[], places: string[] = []) {
 	return zones;
 }
 
+const SIDE_ROOT = /\/(server|client|shared)$/;
+
+/** The side a layer root is, in the Rojo layout, where the side is the folder the layers sit in. */
+export const sideOfRoot = (root: string): string | undefined => SIDE_ROOT.exec(root)?.[1];
+
+/** The folder a layer root belongs to: itself, or, in the Rojo layout, the folder of its side folders. */
+const placeOf = (root: string) => root.replace(SIDE_ROOT, "");
+
+/**
+ * A file of the Rojo layout, where the side folder (`src/server`) holds the layers: its layer folder
+ * holds modules directly, and a `server`, `client` or `shared` folder anywhere below is a second side.
+ */
+function sideFirstErrors(
+	file: string,
+	root: string,
+	parts: string[],
+	once: (key: string, error: string) => void,
+	errors: string[],
+) {
+	const layer = LAYERS.find((name) => name === parts[0]);
+	if (layer === undefined || parts.length === 1) {
+		errors.push(
+			`${file}: ${root}/ holds four folders, app/, features/, game/ and platform/, and nothing else. Move it into one: a feature if the game could ship without it, game/<system>/ if it is always on, platform/<module>/ if it would move unchanged to another game.`,
+		);
+		return;
+	}
+	const inner = parts.slice(1, -1).find((part) => SIDES.includes(part));
+	if (inner !== undefined) {
+		once(
+			`${root}/${layer}/${inner}`,
+			`${file}: ${root}/ is already the ${sideOfRoot(root)} side, so a ${inner}/ folder inside it has no meaning: code that runs on ${inner} goes in ${placeOf(root)}/${inner}/${layer}/. Move this file's folders up.`,
+		);
+		return;
+	}
+	if (layer === "app") return;
+	const moduleName = parts[1] ?? "";
+	const kind = layer === "features" ? "feature" : "module";
+	if (parts.length === 2) {
+		errors.push(
+			layer === "features"
+				? `${file}: a feature is a folder: put this in ${root}/features/<feature>/.`
+				: `${file}: no loose files directly in ${layer}/. A module is a folder named for what it holds: put this in ${root}/${layer}/<module>/.`,
+		);
+		return;
+	}
+	if (REFUSED_MODULES.includes(moduleName.toLowerCase())) {
+		once(
+			`${root}/${layer}/${moduleName}`,
+			`${root}/${layer}/${moduleName}/: "${moduleName}" says nothing about what the ${kind} holds. Name each folder for the one thing it does (game/currency, platform/sound), and split this one up.`,
+		);
+	}
+}
+
 export function structureErrors(files: string[], roots: string[]): string[] {
 	const errors: string[] = [];
 	const seen = new Set<string>();
@@ -74,6 +127,10 @@ export function structureErrors(files: string[], roots: string[]): string[] {
 		const root = rootOf(file, roots);
 		if (root === undefined) continue;
 		const parts = file.slice(root.length + 1).split("/");
+		if (sideOfRoot(root) !== undefined) {
+			sideFirstErrors(file, root, parts, once, errors);
+			continue;
+		}
 		const layer = LAYERS.find((name) => name === parts[0]);
 		const isCommon = root === "projects/common/src";
 
@@ -146,11 +203,11 @@ export function featureOf(file: string, roots: string[]): string | undefined {
 	const root = rootOf(file, roots);
 	if (root === undefined) return undefined;
 	const [layer, name, side] = file.slice(root.length + 1).split("/");
-	return layer === "features" && name !== undefined && side !== undefined ? `${root}|${name}` : undefined;
+	return layer === "features" && name !== undefined && side !== undefined ? `${placeOf(root)}|${name}` : undefined;
 }
 
 export function cycleErrors(edges: [string, string][], roots: string[]): string[] {
-	const multi = roots.length > 1;
+	const multi = new Set(roots.map(placeOf)).size > 1;
 	const label = (feature: string) => {
 		const [root, name] = feature.split("|");
 		return multi ? `${root}/features/${name}` : `features/${name}`;
