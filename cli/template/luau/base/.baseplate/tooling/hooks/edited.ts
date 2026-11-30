@@ -7,7 +7,7 @@ import { gameModel } from "./game.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
 import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
-import { generatedWrites, isShell, lockTools, movesFiles, runsTask, shellStarted, writtenSince } from "./written.ts";
+import { generatedWrites, isShell, lockTools, movesFiles, runsCheck, shellStarted, writtenSince } from "./written.ts";
 
 const LUAU = /\.luau?$/;
 // The folders the game's project file mounts, and its tests: where Selene lints and where a new module
@@ -215,8 +215,16 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		const since = shellStarted(root);
 		if (since === undefined) process.exit(0);
 		raw = writtenSince(root, since);
-		if (runsTask(command)) {
-			const output = editedOutput(replyFormat, [], skillNotes(root, raw, payload, true));
+		if (runsCheck(command)) {
+			// The check's own output is the report on these files; say so, or its silence reads as a hook that never ran.
+			const covered = filesToCheck(raw, root, root).filter((file) => fs.existsSync(path.join(root, file)));
+			const ran =
+				covered.length === 0
+					? []
+					: [
+							`This command ran the check, which covers the ${covered.length === 1 ? "file" : `${covered.length} files`} it wrote, so the edit hook left ${covered.length === 1 ? "it" : "them"} to it.`,
+						];
+			const output = editedOutput(replyFormat, [], [...skillNotes(root, raw, payload, true), ...ran]);
 			if (output !== undefined) console.log(JSON.stringify(output));
 			process.exit(0);
 		}

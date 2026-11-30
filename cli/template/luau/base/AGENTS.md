@@ -2,6 +2,8 @@
 
 A Roblox game in Luau: Rojo serves it, Rogen places each file in the game, Wally brings the packages, and luau-lsp type-checks it in strict mode against every instance in the game. Services and controllers are plain modules; Vide draws the UI.
 
+Read this file on its own, before any other: printed with other files in one command, it is cut off in the middle.
+
 ## Look it up, don't recall it
 <!-- kit -->
 
@@ -72,7 +74,7 @@ Inside a feature or module, and in `app/`, the folder a file sits in decides whe
 
 Name each file after what it holds: `InventoryService.luau`.
 
-Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.features.shop.ShopNetwork)`.
+Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.features.shop.ShopNetwork)`. A client file's folder on disk (`features/shop/client/`) is not in the instance tree, so a client module requires another by where it lands in `StarterPlayerScripts`: `require(script.Parent.Parent.Parent.platform.ui.Button)` from `features/shop/client/ShopController.luau`.
 
 Code meets in three ways. Require directly by default: a feature requires the service it needs. When one owner has many contributors, put a registry in `game/`: the one `ProcessReceipt` handler lives there, and each feature registers its product handlers with it, so `game/` never requires a feature. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, made with the `Signal` package: `changed = Signal.new() :: Signal.Signal<Player, number>`. Never a string-keyed event bus.
 
@@ -92,7 +94,7 @@ Remotes are [Remo](https://github.com/littensy/remo)'s, as its network module sh
 
 - A service's rules and decisions: a spec, `<Name>.spec.luau` beside the code, with Jest from `ReplicatedStorage.DevPackages.JestGlobals`. Pass time in as a parameter (`now: number?`) so the spec doesn't wait.
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
-- Characters, physics, collisions or real DataStore limits, which ree doesn't emulate: an engine spec, `<Name>.engine.spec.luau`, run in real Roblox by `mise run test:engine`.
+- Characters, physics, `Touched`, a Humanoid's damage and death, or real DataStore limits, which ree doesn't emulate: an engine spec, `<Name>.engine.spec.luau`, run in real Roblox by `mise run test:engine`.
 
 A failing test's trace names the instance and the file: `ServerScriptService.features.shop.ShopService.spec:22 → src/features/shop/server/ShopService.spec.luau:22`.
 

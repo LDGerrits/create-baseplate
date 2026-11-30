@@ -101,6 +101,16 @@ if (story !== -1) {
 	process.exit(lines.some((line) => line.kind === "error") ? 1 : 0);
 }
 
+// The sweep renders every story as it is: these options belong to one story, and would be ignored.
+const oneStoryOnly = args.filter((arg) => /^--(controls|actions)(=|$)/.test(arg));
+if (oneStoryOnly.length > 0) {
+	const names = [...new Set(oneStoryOnly.map((arg) => arg.split("=")[0]))];
+	console.log(
+		`✗ ${names.join(" and ")} set${names.length > 1 ? "" : "s"} up one story: add --story <path>.story.tsx (\`mise run ui -- --help\`).`,
+	);
+	process.exit(1);
+}
+
 fs.rmSync(OUT, { recursive: true, force: true });
 const sweep = spawnSync("rur-native", ["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...args], {
 	encoding: "utf8",

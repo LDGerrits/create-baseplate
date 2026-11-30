@@ -8,7 +8,7 @@ import { changedFiles, failureOutput, wantsCheck } from "./check.ts";
 import { biomeProblems, compilerProblems, editedFiles, editedOutput, filesToCheck } from "./edited.ts";
 import { gameSettings } from "./game.ts";
 import { guardOutput, guardReason, type Payload } from "./guard.ts";
-import { isShell, movesFiles, runsTask, writtenSince } from "./written.ts";
+import { isShell, movesFiles, runsCheck, writtenSince } from "./written.ts";
 
 const root = "/game";
 // A Rogen game, as the template is.
@@ -459,15 +459,16 @@ test("finds the game's files a shell command wrote, not installed or built ones"
 	}
 });
 
-test("knows each tool's shell, and leaves commands that run a mise task to the task", () => {
+test("knows each tool's shell, and leaves commands that run the check to the check", () => {
 	for (const tool_name of ["Bash", "run_shell_command", "Shell"]) assert.equal(isShell({ tool_name }), true, tool_name);
 	assert.equal(isShell({ toolName: "bash" }), true);
 	assert.equal(isShell({ tool_name: "Edit" }), false);
-	assert.equal(runsTask("cat > src/a.ts <<'EOF'\nx\nEOF\nmise run check"), true);
-	assert.equal(runsTask("mise r test -- shop"), true);
-	assert.equal(runsTask("sed -i 's/a/b/' src/a.ts"), false);
+	assert.equal(runsCheck("cat > src/a.ts <<'EOF'\nx\nEOF\nmise run check"), true);
+	assert.equal(runsCheck("mise r --quiet ci"), true);
+	assert.equal(runsCheck("mise r test -- shop"), false, "a task that doesn't lint leaves the files to the hook");
+	assert.equal(runsCheck("sed -i 's/a/b/' src/a.ts"), false);
 	assert.equal(
-		runsTask("cat > .baseplate/tooling/scripts/x.ts <<'EOF'\n// run `mise run check` first\nEOF"),
+		runsCheck("cat > .baseplate/tooling/scripts/x.ts <<'EOF'\n// run `mise run check` first\nEOF"),
 		false,
 		"mise run inside written text",
 	);
@@ -854,8 +855,8 @@ test("the code's project file is Rogen's to write, and a game without Rogen writ
 });
 
 test("running the check through mise x counts as the check, at the tooling's path", () => {
-	assert.ok(runsTask("mise x -- node .baseplate/tooling/scripts/check.ts"));
-	assert.ok(!runsTask("mise x -- node scripts/check.ts"));
+	assert.ok(runsCheck("mise x -- node .baseplate/tooling/scripts/check.ts"));
+	assert.ok(!runsCheck("mise x -- node scripts/check.ts"));
 });
 
 test("the baseline guard reads a command as the shell does: it stops a runtime running the script, however it is spelled, and nothing that only names it", () => {

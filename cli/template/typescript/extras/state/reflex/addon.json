@@ -7,5 +7,12 @@
 		"ui": {
 			"vide": "Reflex has no Vide binding: with --ui vide, choose --state charm or none."
 		}
-	}
+	},
+	"replaceText": [
+		{
+			"file": ".agents/skills/build-ui/SKILL.md",
+			"from": "A value several features read goes in the game's client state library instead (the State section of `AGENTS.md`, when the game has one), and a component reads it with that library's hook rather than from a controller.",
+			"to": "A value several features read goes in the Reflex store (the State section of `AGENTS.md`), and a component reads it with `useSelector`, not from a controller. Wrap the portal in `ui-controller.tsx` in `<ReflexProvider producer={store}>` (`ReflexProvider` from `@rbxts/react-reflex`, `store` from `src/game/store/client/client-store.ts`):\n\n```tsx\n// src/game/currency/client/coins-counter.tsx\nimport React from \"@rbxts/react\";\nimport { useSelector } from \"@rbxts/react-reflex\";\nimport { type RootState } from \"../../store/client/client-store\";\n\nexport function CoinsCounter({ label }: { label?: string | undefined }) {\n\tconst coins = useSelector((state: RootState) => state.currency.coins);\n\treturn <textlabel Text={`${label ?? \"Coins\"}: ${coins ?? \"...\"}`} Size={UDim2.fromOffset(120, 30)} />;\n}\n```"
+		}
+	]
 }

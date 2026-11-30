@@ -2,6 +2,8 @@
 
 A Roblox game in TypeScript: roblox-ts compiled by Sloptor, placed in the game by Rogen, with Flamework for services and controllers and React for the UI. The code runs as Luau, not JavaScript (see roblox-ts is not JavaScript).
 
+Read this file on its own, before any other: printed with other files in one command, it is cut off in the middle.
+
 ## Look it up, don't recall it
 <!-- kit -->
 
@@ -88,7 +90,7 @@ Code meets in three ways. Import directly by default: a feature imports the serv
 
 - A service's rules and decisions: a spec, `<name>.spec.ts` beside the code. Pass time in as a parameter (`now`, see `.agents/skills/write-tests/SKILL.md` for which clock) so the spec doesn't wait.
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
-- Characters, physics, collisions or real DataStore limits, which ree doesn't emulate: an engine spec, `<name>.engine.spec.ts`, run in real Roblox by `mise run test:engine`.
+- Characters, physics, `Touched`, a Humanoid's damage and death, or real DataStore limits, which ree doesn't emulate: an engine spec, `<name>.engine.spec.ts`, run in real Roblox by `mise run test:engine`.
 
 ## UI
 
@@ -111,7 +113,7 @@ To check an instance and its children at runtime, let Flamework build the check 
 
 ## Luau in a TypeScript game
 
-A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeScript imports it through a `.d.ts` beside it. The check formats it with StyLua, lints it with Selene and type-checks it with luau-lsp, strict, against every instance in the game: `sourcemap.json` places it where its copy lands, so `require(script.Parent.Other)` is typed, and a require of compiled TypeScript gets its Luau. Give each Luau module a `.d.ts` beside it that declares what it returns, and a spec that calls it through those types.
+A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeScript imports it through a `.d.ts` beside it that declares what it returns: give each one that, and a spec that calls it through those types. The check formats, lints and type-checks it (`mise run doc roblox-ts`).
 
 ## Player data
 
