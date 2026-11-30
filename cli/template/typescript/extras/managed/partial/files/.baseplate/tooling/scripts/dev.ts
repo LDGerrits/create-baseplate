@@ -1,8 +1,17 @@
+import path from "node:path";
 import spawn from "cross-spawn";
+import { gameModel } from "../hooks/game.ts";
 
+// Compiles on save, and serves the place whose folder this runs in (each-place.ts starts it there):
+// through Rogen, or, in a game whose project file is written by hand, through Rojo.
+const model = gameModel();
+const here = path.relative(model.root, process.cwd()).split(path.sep).join("/") || ".";
+const place = model.places.find(({ dir }) => dir === here);
 const commands = [
 	["forge", "start", "--no-open"],
-	["rogen", "serve"],
+	model.generator === "rogen"
+		? ["rogen", "serve"]
+		: ["rojo", "serve", path.join(model.root, place?.codeProject ?? "default.project.json")],
 ];
 const children = commands.map(([command = "", ...args]) => spawn(command, args, { stdio: "inherit" }));
 

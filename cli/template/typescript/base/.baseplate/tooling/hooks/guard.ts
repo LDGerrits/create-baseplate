@@ -23,6 +23,7 @@ export interface Payload {
 /** The generated files, with what to run instead, worded for how the game is managed. */
 export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 	const world = settings.managed === "full";
+	const rogen = settings.generator === "rogen";
 	return [
 		[/^(out|include)\//, "the compiler writes it: edit its TypeScript source and run `mise run check`"],
 		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
@@ -36,10 +37,15 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 			settings.template ? /^\.baseplate\/(?!tooling\/)/ : /^\.baseplate\//,
 			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are package.json's `baseplate` block and the tasks in mise.toml",
 		],
-		[
-			/^(projects\/[^/]+\/)?default\.project\.json$/,
-			"Rogen writes it from default.rogen.json: change that, or the file layout, and run `mise run check`",
-		],
+		// Without Rogen the code's project file is written by hand.
+		...(rogen
+			? ([
+					[
+						/^(projects\/[^/]+\/)?default\.project\.json$/,
+						"Rogen writes it from default.rogen.json: change that, or the file layout, and run `mise run check`",
+					],
+				] as [RegExp, string][])
+			: []),
 		[
 			world
 				? /^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/

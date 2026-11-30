@@ -87,25 +87,22 @@ export function storyErrors(files: string[], read: (file: string) => string): st
 		);
 }
 
-export function mountedScopes(projectFiles: string[]): Set<string> {
-	return new Set(
-		projectFiles.flatMap((text) =>
-			[...text.matchAll(/"\$path"\s*:\s*"[^"]*node_modules\/(@[\w.-]+)"/g)].map(([, scope = ""]) => scope),
-		),
-	);
+/** The scopes the project's package mounts are of: `node_modules/@rbxts`, as the model lists them, gives `@rbxts`. */
+export function mountedScopes(packagePaths: string[]): Set<string> {
+	return new Set(packagePaths.flatMap((mounted) => /^node_modules\/(@[\w.-]+)$/.exec(mounted)?.[1] ?? []));
 }
 
 /**
  * Runtime packages that won't run in Roblox: a package runs only from a scope the project files
  * mount, as they do `@rbxts` and `@flamework`.
  */
-export function packageErrors(packageJson: string, mounted: Set<string>): string[] {
+export function packageErrors(packageJson: string, mounted: Set<string>, projectFile = "default.rogen.json"): string[] {
 	const { dependencies = {} } = JSON.parse(packageJson) as { dependencies?: Record<string, string> };
 	return Object.keys(dependencies)
 		.filter((name) => !mounted.has(name.split("/")[0] ?? ""))
 		.map((name) =>
 			name.startsWith("@")
-				? `package.json: ${name} is from a scope the game doesn't mount. If it's a roblox-ts package, mount ${name.split("/")[0]} under ReplicatedStorage.rbxts_include.node_modules in default.rogen.json and add it to typeRoots in tsconfig.json, like @rbxts; if it's a build tool, move it to devDependencies (pnpm add -D).`
+				? `package.json: ${name} is from a scope the game doesn't mount. If it's a roblox-ts package, mount ${name.split("/")[0]} under ReplicatedStorage.rbxts_include.node_modules in ${projectFile} and add it to typeRoots in tsconfig.json, like @rbxts; if it's a build tool, move it to devDependencies (pnpm add -D).`
 				: `package.json: ${name} is a plain npm package, which doesn't run in Roblox. Use an @rbxts package, or move a build tool to devDependencies (pnpm add -D).`,
 		);
 }

@@ -11,7 +11,8 @@ import { generatedWrites, isShell, lockTools, movesFiles, runsTask, shellStarted
 const LUAU = /\.luau?$/;
 const LINTS = /^(src|projects|tests)\/.+\.luau?$/;
 const MAPPED = /^(projects\/[^/]+\/)?src\/.+\.(luau?|json)$/;
-const RESHAPES = /^(projects\/[^/]+\/)?(world\/|[^/]+\.rogen\.json$)/;
+// A Rogen config, or a project file written by hand (the generated ones never get here: `filesToCheck` drops them).
+const RESHAPES = /^(projects\/[^/]+\/)?(world\/|[^/]+\.(rogen|project)\.json$)/;
 const BIOME = /\.(ts|js|mjs|cjs|json|jsonc)$/;
 
 const MAX_PROBLEMS = 10;

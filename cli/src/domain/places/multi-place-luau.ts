@@ -66,7 +66,7 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 		const forge = replaceIn(
 			read("rbx-forge.config.ts")
 				.replaceAll("node .baseplate/tooling/scripts/", "node ../../.baseplate/tooling/scripts/")
-				.replaceAll('from "./.baseplate/tooling/scripts/', 'from "../../.baseplate/tooling/scripts/'),
+				.replaceAll('from "./.baseplate/tooling/', 'from "../../.baseplate/tooling/'),
 			'rojoProjectPath: "default.project.json"',
 			`rojoProjectPath: "../../${place}.project.json"`,
 		);

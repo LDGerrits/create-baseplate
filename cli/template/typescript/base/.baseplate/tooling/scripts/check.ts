@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../hooks/fingerprint.ts";
-import { gameRoot, gameSettings } from "../hooks/game.ts";
+import { gameModel, gameRoot, gameSettings } from "../hooks/game.ts";
 import { hintsFor } from "../hooks/hints.ts";
 import { readRules } from "./rules.ts";
 
@@ -38,6 +38,7 @@ function workflows() {
 	return names.map((name) => `".github/workflows/${name}"`).join(" ");
 }
 
+const model = gameModel(gameRoot());
 const steps: Step[] = [
 	{ name: "generate", command: "mise run --quiet --skip-deps generate", needs: [] },
 	{
@@ -87,11 +88,15 @@ const steps: Step[] = [
 		needs: ["compile"],
 	},
 	// Rogen checks the compiled Luau too: without out/ it reports every source folder as empty.
-	{
-		name: "rogen",
-		command: 'node .baseplate/tooling/scripts/each-place.ts --parallel "rogen check"',
-		needs: ["compile"],
-	},
+	...(model.generator === "rogen"
+		? [
+				{
+					name: "rogen",
+					command: 'node .baseplate/tooling/scripts/each-place.ts --parallel "rogen check"',
+					needs: ["compile"],
+				},
+			]
+		: []),
 	// After compile: the sourcemap holds the compiled TypeScript, which Luau modules may require.
 	{ name: "luau-lsp", command: "node .baseplate/tooling/scripts/luau.ts analyze", needs: ["compile"] },
 	{

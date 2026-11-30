@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { gameModel } from "../hooks/game.ts";
 import { cycleErrors, importEdges, structureErrors } from "./layers.ts";
 import { readRules, underRule, unknownRuleErrors } from "./rules.ts";
 import {
@@ -23,6 +24,7 @@ const places = multi
 	: [""];
 const sourceRoots = multi ? ["projects/common/src", ...places.map((place) => `projects/${place}/src`)] : ["src"];
 
+const model = gameModel();
 const errors: string[] = [];
 const rules = readRules();
 errors.push(...unknownRuleErrors(rules.unknown));
@@ -85,16 +87,8 @@ errors.push(
 	...underRule("stories", rules.off, storyErrors(sources, read)),
 	...packageErrors(
 		read("package.json"),
-		mountedScopes(
-			[".", ...places.map((place) => `projects/${place}`)].flatMap((dir) =>
-				fs.existsSync(dir)
-					? fs
-							.readdirSync(dir)
-							.filter((file) => file.endsWith(".rogen.json"))
-							.map((file) => read(path.posix.join(dir, file)))
-					: [],
-			),
-		),
+		mountedScopes(model.packages.map((mount) => mount.path)),
+		model.generator === "rogen" ? "default.rogen.json" : (model.codeProject ?? "default.project.json"),
 	),
 	...(fs.existsSync("pnpm-lock.yaml") ? duplicateErrors(read("pnpm-lock.yaml")) : []),
 );

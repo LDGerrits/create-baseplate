@@ -1,4 +1,5 @@
 import { defineConfig } from "rbx-forge";
+import { gameModel } from "./.baseplate/tooling/hooks/game.ts";
 import { worldPlace } from "./.baseplate/tooling/scripts/world-place.ts";
 
 const world = worldPlace();
@@ -6,7 +7,8 @@ const world = worldPlace();
 export default defineConfig({
 	projectType: "rbxts",
 	rbxts: { command: "sloptor", args: ["build", "--json"], project: "tsconfig.json" },
-	rojoAlias: "rogen",
+	// Rogen wraps Rojo, where the game has Rogen configs.
+	rojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",
 	rojoProjectPath: "default.project.json",
 	buildOutputPath: "build/code.rbxl",
 	// Save through forge's Studio plugin, without showing Studio's File menu or taking keyboard focus.
@@ -21,7 +23,7 @@ export default defineConfig({
 	hooks: {
 		compile: {
 			post: [
-				"rogen write --quiet",
+				"node .baseplate/tooling/scripts/generate.ts",
 				"node .baseplate/tooling/scripts/game-project.ts",
 				"node .baseplate/tooling/scripts/world-types.ts",
 			],

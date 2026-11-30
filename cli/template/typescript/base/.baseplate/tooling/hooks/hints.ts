@@ -13,7 +13,7 @@ export const HINTS: [RegExp, string][] = [
 	],
 	[
 		/Cannot find module '(?!\.)[^']*'/,
-		"packages come from the @rbxts scope (pnpm add @rbxts/<name>); a plain npm package doesn't run in Roblox. A package from a new scope also needs a mount under ReplicatedStorage.rbxts_include.node_modules in default.rogen.json.",
+		"packages come from the @rbxts scope (pnpm add @rbxts/<name>); a plain npm package doesn't run in Roblox. A package from a new scope also needs a mount under ReplicatedStorage.rbxts_include.node_modules in default.rogen.json (default.project.json in a game without Rogen).",
 	],
 ];
 

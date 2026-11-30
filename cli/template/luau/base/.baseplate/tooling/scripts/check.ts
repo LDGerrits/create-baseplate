@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../hooks/fingerprint.ts";
-import { gameRoot, gameSettings } from "../hooks/game.ts";
+import { gameModel, gameRoot, gameSettings } from "../hooks/game.ts";
 import { readRules } from "./rules.ts";
 
 const deps = spawnSync("mise", ["run", "--quiet", "deps"], {
@@ -36,6 +36,7 @@ function workflows() {
 }
 
 const FORMATTED = ["stylua", "format"];
+const model = gameModel(gameRoot());
 const steps: Step[] = [
 	{ name: "generate", command: "mise run --quiet --skip-deps generate", needs: [] },
 	// StyLua skips hidden folders, so the tooling's own Luau (the Lune scripts) is named.
@@ -77,7 +78,7 @@ const steps: Step[] = [
 		needs: FORMATTED,
 		tooling: true,
 	},
-	{ name: "rogen", command: "rogen check", needs: FORMATTED },
+	...(model.generator === "rogen" ? [{ name: "rogen", command: "rogen check", needs: FORMATTED }] : []),
 	{
 		name: "analyze",
 		command:

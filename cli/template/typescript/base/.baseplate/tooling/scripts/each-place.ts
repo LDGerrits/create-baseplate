@@ -6,16 +6,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
-import { gameRoot } from "../hooks/game.ts";
+import { gameRoot, placesOf } from "../hooks/game.ts";
 
 const ROOT = gameRoot();
-const multi = fs.existsSync(path.join(ROOT, "projects"));
-const places = multi
-	? fs
-			.readdirSync(path.join(ROOT, "projects"))
-			.filter((name) => fs.existsSync(path.join(ROOT, "projects", name, "default.rogen.json")))
-			.sort()
-	: [];
+// The places, from the game's files: a game with several keeps each in projects/<place>.
+const found = placesOf(ROOT);
+const multi = found.some((place) => place.dir !== ".");
+const places = multi ? found.map((place) => place.name) : [];
 
 let args = process.argv.slice(2);
 let only: string | undefined;

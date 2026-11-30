@@ -26,7 +26,9 @@ import {
 import { isShell, movesFiles, runsTask, writtenSince } from "./written.ts";
 
 const root = "/game";
-const reason = (payload: Payload) => guardReason(payload, root, root);
+// A Rogen game, as the template is.
+const rogenGame = { managed: "full", multiPlace: false, assets: false, generator: "rogen", template: false } as const;
+const reason = (payload: Payload) => guardReason(payload, root, root, rogenGame);
 
 test("blocks edits to generated files, whatever the tool calls its path", () => {
 	const edits: Payload[] = [
@@ -206,7 +208,7 @@ test("checks only the project's own files that StyLua or Biome formats, not gene
 		"../X.luau",
 		"Packages/React.lua",
 		"DevPackages/_Index/x/init.lua",
-		"default.project.json",
+		"game.project.json",
 		"sourcemap.json",
 		"node_modules/x/index.js",
 	];
@@ -590,6 +592,7 @@ test("the sourcemap is stale after an edit that adds code, changes the world or 
 	assert.equal(stale("world/Workspace/Part.model.json"), true);
 	assert.equal(stale("projects/lobby/world/Workspace/Part.model.json"), true);
 	assert.equal(stale("default.rogen.json"), true, "the routes");
+	assert.equal(stale("default.project.json"), true, "a code project written by hand");
 	assert.equal(
 		stale("tests/e2e/shop.luau", ".baseplate/tooling/scripts/x.ts", "biome.json"),
 		false,
@@ -684,7 +687,7 @@ test("a partial game writes its own world files, and the template edits its own 
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-settings-"));
 	const write = (file_path: string, settings: Parameters<typeof guardReason>[3]) =>
 		guardReason({ tool_name: "Write", tool_input: { file_path } }, root, root, settings);
-	const full = { managed: "full", multiPlace: false, assets: false, template: false } as const;
+	const full = { managed: "full", multiPlace: false, assets: false, generator: "rogen", template: false } as const;
 	const partial = { ...full, managed: "partial" } as const;
 	assert.match(write("projects/lobby/world.project.json", full) ?? "", /is generated/);
 	assert.equal(
@@ -696,6 +699,20 @@ test("a partial game writes its own world files, and the template edits its own 
 	assert.match(write(".baseplate/tooling/scripts/check.ts", full) ?? "", /it is Baseplate's/);
 	assert.equal(write(".baseplate/tooling/scripts/check.ts", { ...full, template: true }), undefined);
 	assert.match(write(".baseplate/agent-files.json", { ...full, template: true }) ?? "", /is generated/);
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("the code's project file is Rogen's to write, and a game without Rogen writes it by hand", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-generator-"));
+	const write = (file_path: string, settings: Parameters<typeof guardReason>[3]) =>
+		guardReason({ tool_name: "Write", tool_input: { file_path } }, root, root, settings);
+	const rogen = { managed: "full", multiPlace: false, assets: false, generator: "rogen", template: false } as const;
+	const byHand = { ...rogen, generator: "none" } as const;
+	assert.match(write("default.project.json", rogen) ?? "", /Rogen writes it/);
+	assert.match(write("lobby.project.json", rogen) ?? "", /Rogen writes it/);
+	assert.equal(write("default.project.json", byHand), undefined);
+	assert.equal(write("lobby.project.json", byHand), undefined);
+	assert.match(write("game.project.json", byHand) ?? "", /is generated/, "game-project.ts still writes it");
 	fs.rmSync(root, { recursive: true, force: true });
 });
 

@@ -7,7 +7,7 @@ import { test } from "node:test";
 const TEMPLATE = path.resolve(import.meta.dirname, "../template");
 const SHARED = [
 	".agents/hooks",
-	"scripts",
+	".baseplate/tooling",
 	".claude",
 	".codex",
 	".cursor",

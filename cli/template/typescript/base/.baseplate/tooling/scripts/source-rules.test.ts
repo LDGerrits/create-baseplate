@@ -97,8 +97,12 @@ test("a component has a story, unless it says why not", () => {
 
 test("runtime packages come from a scope the game mounts", () => {
 	const mounted = mountedScopes([
-		'{ "@rbxts": { "$path": "node_modules/@rbxts" }, "@quenty": { "$path": "node_modules/@quenty" } }',
+		"node_modules/@rbxts",
+		"node_modules/@quenty",
+		"include",
+		"node_modules/@rbxts/react",
 	]);
+	assert.deepEqual([...mounted], ["@rbxts", "@quenty"]);
 	const json = JSON.stringify({
 		dependencies: { "@rbxts/react": "1", "@quenty/loader": "1", "@flamework/core": "1", lodash: "4" },
 	});
@@ -106,7 +110,8 @@ test("runtime packages come from a scope the game mounts", () => {
 		packageErrors(json, mounted).map((error) => error.split(" ")[1]),
 		["@flamework/core", "lodash"],
 	);
-	assert.match(packageErrors(json, mounted)[0] ?? "", /mount @flamework/);
+	assert.match(packageErrors(json, mounted)[0] ?? "", /mount @flamework .* in default\.rogen\.json/);
+	assert.match(packageErrors(json, mounted, "default.project.json")[0] ?? "", /in default\.project\.json/);
 });
 
 test("a package whose state the game shares, in two versions, is an error; a stateless one isn't", () => {
