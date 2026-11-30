@@ -3,6 +3,17 @@ title: Troubleshooting
 description: What goes wrong when setting up or running a game, and how to fix it.
 ---
 
+## Start with doctor
+
+When something doesn't work, or before creating a game, run the doctor:
+
+```sh
+pnpm dlx create-baseplate doctor     # this machine, and the game in the current folder
+mise run doctor                      # in a game: its tools, packages, hook, keys and Studio
+```
+
+It prints one line per check, with the command that fixes each problem under it, and exits with 1 only when something fails; a warning means something limited, not broken. `--json` prints `{ "ok", "checks": [{ "id", "status", "message", "fix" }] }` for agents. See [the CLI](/cli/#checking-a-machine-and-a-game).
+
 ## Creating a game
 
 - **`npm create` ignores the flags.** npm reads flags before a `--` as its own. Put them after it: `npm create baseplate@latest my-game -- --yes`. With pnpm, no `--` is needed.

@@ -93,3 +93,15 @@ pnpm dlx create-baseplate@<version> doc --json     # { "ok": true, "topics": [..
 ```
 
 `doc` prints the pages of this site as that version ships them, so an agent reads the docs for the version a game came from. In a game, `mise run doc <topic>` prints the copy the CLI keeps in `.baseplate/docs` when it creates the game and on each sync, so it works offline; a game without that copy runs `doc` at the version `package.json`'s `baseplate.version` pins. An unknown topic exits with 1 and names the closest one. To create a game in a folder named `doc`, write `./doc`.
+
+## Checking a machine and a game
+
+```sh
+pnpm dlx create-baseplate doctor           # one line per check, a fix under each problem
+pnpm dlx create-baseplate doctor --json    # { "ok": true, "checks": [{ "id", "status", "message", "fix" }] }
+mise run doctor                            # in a game, for the game alone
+```
+
+`doctor` is for when something doesn't work, and before creating a game. On any machine it checks Node against the CLI's `engines`, the platform, git and its name and email, mise (and whether it is installed in a folder this terminal doesn't search yet), the coding agents it finds, and Roblox Studio with Rojo's plugin (on Windows, macOS, and under WSL the Windows one). In a game it also runs the game's own `mise run doctor`: whether mise trusts the folder, the pinned tools and packages are installed, the generated files are there, the commit hook and rbx-merge's git driver are set up, `.env` has all the keys of a task that has some of them (it names the task, and never prints a value), and Studio's MCP server is registered with the agent tools the game was made for. For a missing piece the fix is usually `mise install` or `mise run install`.
+
+Each check is `ok`, `warn` or `fail`. It exits with 1 only when a check fails. A game made before `doctor` has no `mise run doctor` until `create-baseplate sync` brings its tooling up to date. To create a game in a folder named `doctor`, write `./doctor`.

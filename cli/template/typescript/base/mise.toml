@@ -61,6 +61,13 @@ flag "--json" help="Print it as JSON, for tools"
 '''
 run = 'node .baseplate/tooling/scripts/doc.ts {{usage.topic}} {% if usage.json %}--json{% endif %}'
 
+[tasks.doctor]
+description = "Say what on this machine and in this game is ready and, for each problem, the command that fixes it: tools, packages, generated files, the commit hook, .env keys, Studio. Exits 1 only when something fails; --json for tools"
+usage = '''
+flag "--json" help="Print { ok, checks } as JSON, for tools"
+'''
+run = 'node .baseplate/tooling/scripts/doctor.ts {% if usage.json %}--json{% endif %}'
+
 [tasks.check]
 description = "The one command to run after every change: format, compile, type-check the tooling, lint, build, verify each place and run the tests. Runs independent steps at once and prints only a failed step's output"
 run = "node .baseplate/tooling/scripts/check.ts"
