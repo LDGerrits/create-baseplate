@@ -32,3 +32,8 @@ test("firstCommit waits for an install when the add-ons left lockfiles behind", 
 		},
 	);
 });
+
+test("firstCommit waits for git to know who commits", () => {
+	assert.deepEqual(firstCommit({ state: "repo" }, { state: "installed" }, fresh, false), { state: "no-identity" });
+	assert.deepEqual(firstCommit({ state: "off" }, { state: "installed" }, fresh, false), { state: "no-repo" });
+});

@@ -1,9 +1,9 @@
 import path from "node:path";
-import * as p from "@clack/prompts";
 import { Command, CommanderError } from "commander";
 import spawn from "cross-spawn";
 import pc from "picocolors";
 import { logger, logToStderr, printJsonError } from "../../base/logger.ts";
+import { progress } from "../../base/progress.ts";
 import { run } from "../../base/run.ts";
 import {
 	type Adopted,
@@ -19,7 +19,7 @@ import {
 } from "../../domain/adopt/adopt.ts";
 import { detectProject } from "../../domain/adopt/detect.ts";
 import { type Extracted, extractPlace, type Run } from "../../domain/adopt/place.ts";
-import { isMiseInstalled } from "../../domain/game/install-dependencies.ts";
+import { isMiseInstalled, noMiseMessage } from "../../domain/game/mise.ts";
 
 /** `create-baseplate adopt [dir]`: adds Baseplate to the Roblox project already in `dir`. */
 export async function runAdopt(version: string, argv: string[]): Promise<number> {
@@ -111,17 +111,17 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	let extracted: Extracted | undefined;
 	let extractError: string | undefined;
 	if (options.install && isMiseInstalled()) {
-		const spinner = options.json ? undefined : p.spinner();
-		spinner?.start("Installing the tools with mise");
+		const spinner = progress(options.json);
+		spinner.start("Installing the tools with mise");
 		const step = async (message: string, args: string[]) => {
 			if (installError !== undefined) return;
-			spinner?.message(message);
+			spinner.message(message);
 			const error = await run("mise", args, options.dir);
 			if (error !== undefined) installError = `mise ${args.join(" ")} failed:\n${error}`;
 		};
 		for (const [message, args] of INSTALL_STEPS) await step(message, args);
 		if (place !== undefined && installError === undefined) {
-			spinner?.message(`Writing ${place}'s scripts into src/`);
+			spinner.message(`Writing ${place}'s scripts into src/`);
 			try {
 				extracted = extractPlace(options.dir, place, {
 					rojo: miseTool(options.dir, "rojo", "rojo"),
@@ -136,7 +136,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 			await step("Setting up", ["run", "install"]);
 		}
 		installed = installError === undefined && extractError === undefined;
-		spinner?.stop(installed ? "Installed the tools" : "Install failed");
+		spinner.stop(installed ? "Installed the tools" : "Install failed");
 	}
 	if (place !== undefined && extracted === undefined) {
 		return fail(
@@ -162,9 +162,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		) ?? []),
 		...placeWarnings(place, extracted),
 		...(installError === undefined ? [] : [installError]),
-		...(options.install && !isMiseInstalled()
-			? ["mise isn't installed, so nothing was installed: https://mise.jdx.dev/getting-started.html"]
-			: []),
+		...(options.install && !isMiseInstalled() ? [noMiseMessage()] : []),
 	];
 	const nextSteps = [
 		...(installed

@@ -12,6 +12,8 @@ export interface NextStepsState {
 	toolsChanged: boolean;
 	/** The first commit waits for the install, so the lockfiles it holds match package.json and mise.toml. */
 	commit: boolean;
+	/** The first commit waits for git to know who commits. */
+	identity?: boolean;
 	/** In a multi-place game, the place Studio commands name. */
 	place: string;
 }
@@ -31,6 +33,9 @@ export function nextSteps(dir: string, state: NextStepsState): string[] {
 					...(state.packagesChanged ? ["mise exec -- pnpm install --no-frozen-lockfile"] : []),
 					"mise run install",
 				]),
+		...(state.identity === false
+			? ['git config --global user.name "Your Name"', "git config --global user.email you@example.com"]
+			: []),
 		...(state.commit ? ['git add --all && git commit --message "Initial commit from create-baseplate"'] : []),
 		"mise run check",
 		state.place === "" ? "mise run dev" : `mise run dev ${state.place}`,
@@ -39,7 +44,9 @@ export function nextSteps(dir: string, state: NextStepsState): string[] {
 
 /** The next steps inside the prompt's frame, closing it, for a person at a terminal. */
 export function showNextSteps(dir: string, state: NextStepsState, version: string) {
-	const mise = state.installed ? [] : ["", pc.dim("mise installs every tool the project pins: https://mise.jdx.dev")];
+	const mise = state.installed
+		? []
+		: ["", pc.dim("mise installs every tool the project pins: https://mise.jdx.dev/getting-started.html")];
 	p.note([...nextSteps(dir, state).map((step) => pc.cyan(step)), ...mise].join("\n"), "Next steps");
 	p.outro(
 		`Open the folder with your coding agent: AGENTS.md tells it how the project works. ${pc.dim(`create-baseplate ${version}`)}`,

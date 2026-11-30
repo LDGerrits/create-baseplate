@@ -1,7 +1,10 @@
-import spawn from "cross-spawn";
 import { run } from "../../base/run.ts";
+import type { Language } from "../add-ons/language.ts";
 
-export const isMiseInstalled = () => spawn.sync("mise", ["--version"]).status === 0;
+const TOOLS: Record<Language, string> = {
+	luau: "Node, Rojo, Wally, StyLua, Selene, luau-lsp, ree…",
+	typescript: "Node, pnpm, Rojo, Sloptor, ree…",
+};
 
 /**
  * Installs the project's pinned tools and packages with mise: `mise lock` when add-ons brought tools
@@ -13,12 +16,13 @@ export const isMiseInstalled = () => spawn.sync("mise", ["--version"]).status ==
 export async function installDependencies(
 	dir: string,
 	lock: boolean,
+	language: Language,
 	onStep: (step: string) => void = () => {},
 ): Promise<string | undefined> {
 	const steps: [string, string[]][] = [
 		["Trusting the project's mise.toml", ["trust", "--quiet", "."]],
 		...(lock ? ([["Locking the add-ons' tools", ["lock"]]] as [string, string[]][]) : []),
-		["Installing the tools (Node, pnpm, Rojo, Sloptor, ree…)", ["install"]],
+		[`Installing the tools (${TOOLS[language]})`, ["install"]],
 		["Installing the packages", ["exec", "--", "pnpm", "install", "--no-frozen-lockfile", "--silent"]],
 		["Generating files and setting up the hooks", ["run", "install"]],
 		["Formatting", ["exec", "--", "biome", "check", "--write", "--no-errors-on-unmatched", "."]],

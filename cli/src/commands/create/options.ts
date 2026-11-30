@@ -42,6 +42,8 @@ export interface CliResults {
 	language: Language;
 	addOns: AddOnChoices;
 	agents: AgentTool[];
+	/** A person answers at a terminal: the prompt asked, so later steps may ask too. */
+	ask: boolean;
 }
 
 /**
@@ -322,5 +324,5 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc 
 	}
 
 	const { name, dir } = parseNameAndPath(input);
-	return { name: flags.name ?? name, dir, git, install, json: flags.json, language, addOns: chosen, agents };
+	return { name: flags.name ?? name, dir, git, install, json: flags.json, language, addOns: chosen, agents, ask };
 }
