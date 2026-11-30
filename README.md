@@ -2,7 +2,7 @@
 
 The agent-ready way to start a Roblox game, in roblox-ts or Luau.
 
-Baseplate creates a Roblox game, in TypeScript (roblox-ts) or Luau, that coding agents can work on well: one command checks everything, tests and UI run without Studio, hooks keep agents to the rules, and the world lives in files. It works with Claude Code, Codex, Cursor, Copilot and Gemini CLI.
+Baseplate creates a Roblox game, in TypeScript (roblox-ts) or Luau, that coding agents can work on well: one command checks everything, tests and UI run without Studio, hooks keep agents to the rules, and the world can live in files. It works with Claude Code, Codex, Cursor, Copilot and Gemini CLI.
 
 > Not published yet.
 
@@ -13,7 +13,7 @@ pnpm create baseplate my-game --yes  # takes the defaults: what agents and scrip
 
 It creates the game, makes it a git repo, and installs everything with [mise](https://mise.jdx.dev). `--json` prints one machine-readable result; `--no-git` and `--no-install` skip those steps.
 
-The first question is the language, a fork in the road: `--language luau` (the default) makes a Luau game with Wally, StyLua, Selene and luau-lsp, `--language typescript` a roblox-ts game with Flamework. Each has its own template and the tools its developers use, and both get the same checks, hooks, tests and skills. The second is whether to start from the language's starter game or from an empty project: a Rojo project with only the agent kit (`--start empty`), which takes none of the add-on flags below. Each add-on question has a flag; the first choice listed is the default (for the UI, Luau's; TypeScript's is React), and a choice marked TS is for TypeScript games only:
+The first question is the language, a fork in the road: `--language luau` (the default) makes a Luau game with Wally, StyLua, Selene and luau-lsp, `--language typescript` a roblox-ts game with Flamework. Each has its own template and the tools its developers use, and both get the same checks, hooks, tests and skills. The second is whether to start from the language's starter game or from an empty project: a Rojo project with only the agent kit (`--start empty`), which takes none of the add-on flags below. Each add-on question has a flag; the first choice listed is a Luau game's default (a TypeScript game's are React, Reflex, Lapis and Flamework), and a choice marked TS or Luau is for that language only:
 
 | Flag         | Choices                                     |
 | ------------ | ------------------------------------------- |
@@ -22,11 +22,11 @@ The first question is the language, a fork in the road: `--language luau` (the d
 | `--ui`       | `vide`, `react`                             |
 | `--layout`   | `rojo`, `rogen`                             |
 | `--places`   | `single`, `multi`                           |
-| `--managed`  | `full`, `partial`                           |
+| `--managed`  | `partial`, `full`                           |
 | `--state`    | `charm`, `reflex`, `none`                   |
 | `--data`     | `profilestore`, `lapis`, `none`             |
-| `--components` | `flamework` (TS), `observers` (Luau), `jecs`, `none` |
-| `--assets`   | `asphalt`, `none`                           |
+| `--components` | `observers` (Luau), `flamework` (TS), `jecs`, `none` |
+| `--assets`   | `none`, `asphalt` (the default with `--managed full`) |
 
 ## Repo
 
