@@ -60,11 +60,22 @@ export async function installMise(dir: string): Promise<string | undefined> {
 const TRANSIENT =
 	/Checksum mismatch|provenance verification failed|timed out|connection (?:reset|closed|refused)|error sending request|ECONNRESET|ETIMEDOUT|EAI_AGAIN|\b(?:429|502|503|504)\b|rate limit/i;
 
+/** Whether a failed mise step failed the way a bad download does, which running it again can fix. */
+export const isDownloadFailure = (output: string) => TRANSIENT.test(output);
+
 /** The downloads mise kept after a checksum mismatch, which a retry must not reuse. */
 export const mismatchedDownloads = (output: string) =>
 	[...output.matchAll(/Checksum mismatch for file (.+?):?\s*$/gm)].map((match) => (match[1] ?? "").trim());
 
 const expandHome = (file: string) => (file.startsWith("~/") ? path.join(os.homedir(), file.slice(2)) : file);
+
+/** Deletes the downloads a failed step names as failing their checksum. */
+export const dropBadDownloads = (output: string) => {
+	for (const file of mismatchedDownloads(output)) fs.rmSync(expandHome(file), { force: true });
+};
+
+/** The waits before each retry of a step that failed the way a bad download does. */
+export const RETRY_DELAYS_MS = [2000, 6000];
 
 /**
  * Runs `mise <args>`, and runs it again, up to twice more, when it failed the way a bad download
@@ -76,9 +87,9 @@ export async function runMise(
 	wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<string | undefined> {
 	let error = await run("mise", args, dir);
-	for (const delay of [2000, 6000]) {
-		if (error === undefined || !TRANSIENT.test(error)) return error;
-		for (const file of mismatchedDownloads(error)) fs.rmSync(expandHome(file), { force: true });
+	for (const delay of RETRY_DELAYS_MS) {
+		if (error === undefined || !isDownloadFailure(error)) return error;
+		dropBadDownloads(error);
 		await wait(delay);
 		error = await run("mise", args, dir);
 	}

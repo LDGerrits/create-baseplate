@@ -7,6 +7,7 @@ import {
 	isInfrastructureFailure,
 	lastJson,
 	type Outcome,
+	retryingMise,
 	runBatch,
 	runEngine,
 	type Steps,
@@ -313,4 +314,29 @@ test("a TypeScript batch runs the edit hook for its first game only, and fails t
 	const bad = await quietly(() => runBatch(batch([""]), "/g", steps({ ...probed, first: "" }), "/t"));
 	assert.equal(bad.result, 1);
 	assert.match(bad.log, /first call/);
+});
+
+test("retryingMise runs mise again after a download fails its checksum, and stops at a real failure", async (t) => {
+	t.mock.method(console, "log", () => {});
+	const replies = (outputs: [number, string][]) => {
+		let calls = 0;
+		const next = async (): Promise<Outcome> => {
+			const [code, output] = outputs[Math.min(calls++, outputs.length - 1)] ?? [0, ""];
+			return { code, stdout: "", output };
+		};
+		return { next, calls: () => calls };
+	};
+	const noWait = async () => {};
+	const flaky = replies([
+		[1, "Checksum mismatch for file /nowhere/x.zip:"],
+		[0, ""],
+	]);
+	assert.equal(await retryingMise(flaky.next, noWait), 0);
+	assert.equal(flaky.calls(), 2);
+	const broken = replies([[1, "Checksum mismatch for file /nowhere/x.zip:"]]);
+	assert.equal(await retryingMise(broken.next, noWait), 1);
+	assert.equal(broken.calls(), 3);
+	const failing = replies([[1, "✗ ci failed: selene"]]);
+	assert.equal(await retryingMise(failing.next, noWait), 1);
+	assert.equal(failing.calls(), 1);
 });
