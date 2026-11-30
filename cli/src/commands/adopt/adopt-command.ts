@@ -27,7 +27,7 @@ import {
 	detectAgentTools,
 	parseAgentTools,
 } from "../../domain/agent-files/agent-tools.ts";
-import { isMiseInstalled, noMiseMessage } from "../../domain/game/mise.ts";
+import { isMiseInstalled, noMiseMessage, runMise } from "../../domain/game/mise.ts";
 import { modelOf } from "../../domain/kit/kit.ts";
 
 /** `create-baseplate adopt [dir]`: adds Baseplate to the Roblox project already in `dir`. */
@@ -195,7 +195,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const step = async (message: string, command: string, args: string[]) => {
 		if (installError !== undefined) return;
 		spinner.message(message);
-		const error = await run(command, args, options.dir);
+		const error = command === "mise" ? await runMise(args, options.dir) : await run(command, args, options.dir);
 		if (error !== undefined) installError = `${command} ${args.join(" ")} failed:\n${error}`;
 	};
 	if (canInstall) {

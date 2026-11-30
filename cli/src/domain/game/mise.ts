@@ -51,3 +51,36 @@ export async function installMise(dir: string): Promise<string | undefined> {
 			: await run("sh", ["-c", "curl -fsSL https://mise.run | sh"], dir);
 	return error;
 }
+
+/**
+ * What a download gone wrong in flight looks like in mise's or pnpm's output: a truncated or garbled
+ * file fails its checksum, an attestation lookup fails, a connection drops. mise retries HTTP errors
+ * itself but not a body that arrived and doesn't match, so these are worth running again.
+ */
+const TRANSIENT =
+	/Checksum mismatch|provenance verification failed|timed out|connection (?:reset|closed|refused)|error sending request|ECONNRESET|ETIMEDOUT|EAI_AGAIN|\b(?:429|502|503|504)\b|rate limit/i;
+
+/** The downloads mise kept after a checksum mismatch, which a retry must not reuse. */
+export const mismatchedDownloads = (output: string) =>
+	[...output.matchAll(/Checksum mismatch for file (.+?):?\s*$/gm)].map((match) => (match[1] ?? "").trim());
+
+const expandHome = (file: string) => (file.startsWith("~/") ? path.join(os.homedir(), file.slice(2)) : file);
+
+/**
+ * Runs `mise <args>`, and runs it again, up to twice more, when it failed the way a bad download
+ * does, after deleting any download that failed its checksum. Returns the last error, if any.
+ */
+export async function runMise(
+	args: string[],
+	dir: string,
+	wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<string | undefined> {
+	let error = await run("mise", args, dir);
+	for (const delay of [2000, 6000]) {
+		if (error === undefined || !TRANSIENT.test(error)) return error;
+		for (const file of mismatchedDownloads(error)) fs.rmSync(expandHome(file), { force: true });
+		await wait(delay);
+		error = await run("mise", args, dir);
+	}
+	return error;
+}

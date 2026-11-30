@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { run } from "../../base/run.ts";
 import type { Language } from "../add-ons/language.ts";
+import { runMise } from "./mise.ts";
 
 /** The kit's own packages, which install from the lockfile the template ships. */
 const KIT_PACKAGES = ["exec", "--", "pnpm", "install", "--dir", ".baseplate/tooling", "--frozen-lockfile", "--silent"];
@@ -16,7 +16,8 @@ const TOOLS: Record<Language, string> = {
  * (so mise.lock records their checksums too), `mise install` (Node, pnpm, Rojo, Sloptor and the rest),
  * `pnpm install` of the kit's own packages in .baseplate/tooling and, in a roblox-ts game, of the game's (which
  * adds add-ons' packages to the lockfile, even where CI=true would freeze it), then `mise run install`
- * (packages, generated files, hooks). `onStep` hears each step as it starts.
+ * (packages, generated files, hooks). `onStep` hears each step as it starts; a step that fails the way
+ * a bad download does runs again.
  * Returns the failing step and its output, if any.
  */
 export async function installDependencies(
@@ -46,7 +47,7 @@ export async function installDependencies(
 	];
 	for (const [step, args] of steps) {
 		onStep(step);
-		const error = await run("mise", args, dir);
+		const error = await runMise(args, dir);
 		if (error !== undefined) return `mise ${args.join(" ")} failed:\n${error}`;
 	}
 	return undefined;
