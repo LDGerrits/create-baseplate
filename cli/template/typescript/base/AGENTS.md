@@ -2,7 +2,7 @@
 
 A Roblox game in TypeScript: roblox-ts compiled by Sloptor, placed in the game by Rogen, with Flamework for services and controllers and React for the UI. The code runs as Luau, not JavaScript (see roblox-ts is not JavaScript).
 
-Read this file on its own, before any other: printed with other files in one command, it is cut off in the middle.
+Read this file on its own: printed with other files in one command, it is cut off in the middle.
 
 ## Look it up, don't recall it
 <!-- kit -->
@@ -32,7 +32,7 @@ Where this file and the code disagree, the code is right: follow it, and say so 
 
 - For one question, narrower commands answer sooner: `mise run compile` for type errors, `mise run test -- shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui -- --filter <name>` for one story's picture. They print only their own result: the packages, generated files and compiling they need first run silently, and show their output only when they fail. <!-- when: starter=true -->
 - For one question, a narrower command answers sooner: `mise run compile` for type errors. It prints only its own result: the packages, generated files and compiling it needs first run silently, and show their output only when they fail. <!-- when: starter=false -->
-- Some of the check's rules are this template's conventions, each named in its failure: `layers`, `naming` and `startByName` are on; `specs`, `stories` and `e2e` are off until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules (which side code runs on, unguarded remotes, saving player data by hand) are always on. <!-- when: starter=true -->
+- Some of the check's rules are this template's conventions, each named in its failure: `layers`, `naming` and `startByName` are on; `specs`, `stories` and `e2e` are off until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules are always on. <!-- when: starter=true -->
 - The check's safety rules, such as which side code runs on, are always on; its conventions are off here until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Don't turn one on or off yourself (a hook stops it): fix what the check reports, or ask the user. <!-- when: starter=false -->
 - The project's tools come from mise: `rogen`, `forge`, `ror`, `ree`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rogen where <path>`, and so on for the commands below and in the skills. <!-- when: starter=true -->
 - The project's tools come from mise: `forge`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=false -->

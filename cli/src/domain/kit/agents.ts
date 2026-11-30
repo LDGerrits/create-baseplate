@@ -322,7 +322,7 @@ const LANGUAGE_NAME = { luau: "Luau", typescript: "roblox-ts" } as const;
 
 /** The starter's AGENTS.md says it in its own words, since a project's intro is its own. */
 const READ_ALONE =
-	"Read this file on its own, before any other: printed with other files in one command, it is cut off in the middle.";
+	"Read this file on its own: printed with other files in one command, it is cut off in the middle.";
 
 function introOf(model: Model, name: string): string {
 	const typescript = model.language === "typescript";
