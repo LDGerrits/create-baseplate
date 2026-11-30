@@ -4,6 +4,7 @@ import net from "node:net";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { dropBadDownloads, isDownloadFailure, RETRY_DELAYS_MS } from "../../cli/src/domain/game/mise.ts";
 import { applyCorpus, CORPUS_LAYOUTS, corpusFlags, type Layout } from "../../scripts/corpus.ts";
 import { type Outcome, run as runCommand } from "../../scripts/run.ts";
 import type { Batch } from "./generate-matrix.ts";
@@ -362,6 +363,26 @@ async function probeEditHook(dir: string): Promise<EditHookProbe> {
 	}
 }
 
+/**
+ * Runs mise, and runs it again, as the CLI's own install does, when it failed the way a bad download
+ * does: the first install of a job fetches every tool at once, and GitHub sometimes hands one back
+ * garbled.
+ */
+export async function retryingMise(
+	runMise: () => Promise<Outcome>,
+	wait: (ms: number) => Promise<unknown> = sleep,
+): Promise<number | null> {
+	let outcome = await runMise();
+	for (const delay of RETRY_DELAYS_MS) {
+		if (outcome.code === 0 || !isDownloadFailure(outcome.output)) break;
+		console.log("A download failed its checksum or dropped; running it again.");
+		dropBadDownloads(outcome.output);
+		await wait(delay);
+		outcome = await runMise();
+	}
+	return outcome.code;
+}
+
 function need(name: string): string {
 	const value = process.env[name];
 	if (value === undefined || value === "") throw new Error(`${name} isn't set`);
@@ -391,7 +412,7 @@ if (import.meta.main) {
 	};
 	const steps: Steps = {
 		create,
-		mise: async (args, dir) => (await run("mise", args, dir)).code,
+		mise: (args, dir) => retryingMise(() => run("mise", args, dir)),
 		hooksPath: async (dir) => (await run("git", ["config", "core.hooksPath"], dir, { quiet: true })).stdout.trim(),
 		probeEditHook,
 		applyCorpus,
