@@ -407,3 +407,43 @@ test("specs, stories, end-to-end tests and Jest are found where the project file
 		},
 	);
 });
+
+test("a script's suffix decides its side ahead of the mount, and a module takes the mount's", () => {
+	game(
+		{
+			"default.project.json": {
+				name: "x",
+				tree: {
+					$className: "DataModel",
+					StarterPlayer: { StarterCharacterScripts: { $path: "src/character" } },
+					Workspace: { Props: { $path: "src/props" } },
+					ReplicatedStorage: { $path: "src/shared" },
+				},
+			},
+		},
+		(root) => {
+			const model = gameModel(root);
+			const side = (file: string) => sideOfFile(model.mounts, file);
+			assert.equal(side("src/character/Anim.server.luau"), "server");
+			assert.equal(side("src/character/Anim.server.ts"), "server");
+			assert.equal(side("src/character/Anim.luau"), "client");
+			assert.equal(side("src/props/Door.server.luau"), "server");
+			assert.equal(side("src/props/Door.client.tsx"), "client");
+			assert.equal(side("src/props/Door.luau"), "shared");
+			assert.equal(side("src/shared/Net.client.luau"), "client");
+			assert.equal(side("src/shared/Net.luau"), "shared");
+		},
+	);
+});
+
+test("before the first generate a Rogen game's roots come from its config's source paths", () => {
+	game({ "default.rogen.json": { sourcePaths: ["code"] }, "code/a.ts": "", "src/b.ts": "" }, (root) => {
+		assert.deepEqual(gameModel(root).roots, ["code"]);
+	});
+	game({ "default.rogen.json": {}, "src/a.ts": "", "projects/x/y.ts": "" }, (root) => {
+		assert.deepEqual(gameModel(root).roots, ["src", "projects"]);
+	});
+	game({ "src/a.ts": "" }, (root) => {
+		assert.deepEqual(gameModel(root).roots, [], "no Rogen, no project file: nothing is known");
+	});
+});

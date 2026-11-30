@@ -163,8 +163,17 @@ export function mappedIn(model: Pick<GameModel, "generator" | "places" | "codePr
 	return model.codeProject ?? "default.project.json";
 }
 
-/** The side a source file runs on: its mount's. */
-export const sideOfFile = (mounts: Mount[], file: string): Side | undefined => mountOfFile(mounts, file)?.mount.side;
+/**
+ * The side a source file runs on: a script's suffix decides (`.server.*` runs on the server, `.client.*`
+ * on the client, wherever it is mounted: a `.server` script in Workspace or in the character's scripts is
+ * still a server script), else its mount's, which is what modules take.
+ */
+export function sideOfFile(mounts: Mount[], file: string): Side | undefined {
+	const mount = mountOfFile(mounts, file);
+	if (mount === undefined) return undefined;
+	const suffix = /\.(server|client)\.(luau?|tsx?)$/.exec(file)?.[1];
+	return suffix === "server" || suffix === "client" ? suffix : mount.mount.side;
+}
 
 const ROGEN_CONFIG = /\.rogen\.json$/;
 
@@ -319,7 +328,9 @@ export function gameModel(root: string = gameRoot()): GameModel {
 			mounts.push({ place: place.name, path: source, instance, side, optional });
 		}
 	}
-	const roots = [...new Set(mounts.map((mount) => rootOf(mount.path)))].filter((dir) => isDirectory(root, dir));
+	const mounted = [...new Set(mounts.map((mount) => rootOf(mount.path)))].filter((dir) => isDirectory(root, dir));
+	// Before the first generate a Rogen game has no project file: its config says where the code is.
+	const roots = mounted.length > 0 ? mounted : rogenSources(root, places);
 	const tests = places.map((place) => path.posix.join(place.dir, "tests")).filter((dir) => isDirectory(root, dir));
 	const found = filesIn(root, [...roots, ...tests]);
 	const code = mounts.filter((mount) => !mount.optional || fs.existsSync(path.join(root, mount.path)));
@@ -371,6 +382,27 @@ function packageJson(root: string): { baseplate?: unknown; dependencies?: object
 	} catch {
 		return {};
 	}
+}
+
+/** The folders a Rogen game's configs name as its code (`sourcePaths`), else `src` and `projects`, that exist. */
+function rogenSources(root: string, places: ReturnType<typeof placesOf>): string[] {
+	if (!places.some((place) => place.rogenConfig !== undefined)) return [];
+	const named = places.flatMap((place) => {
+		if (place.rogenConfig === undefined) return [];
+		try {
+			const config = JSON.parse(fs.readFileSync(path.join(root, place.rogenConfig), "utf8")) as {
+				sourcePaths?: unknown;
+			};
+			const paths = Array.isArray(config.sourcePaths) ? config.sourcePaths : [];
+			return paths
+				.filter((one): one is string => typeof one === "string")
+				.map((one) => path.posix.join(place.dir, one));
+		} catch {
+			return [];
+		}
+	});
+	const found = named.length > 0 ? named : ["src", "projects"];
+	return [...new Set(found)].filter((dir) => isDirectory(root, dir));
 }
 
 /** The folder that holds the code a mount is in: the `src` folder it sits under, else its top folder. */

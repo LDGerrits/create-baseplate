@@ -14,6 +14,17 @@ export function luauFolders(root: string, folders: string[]): string[] {
 	});
 }
 
+/**
+ * Of these folders, which the model gives with `/` on every platform, the ones that belong to the place
+ * in `dir`: the root place has all of them; another has its own and the shared code's under projects/common.
+ */
+export function placeFolders(root: string, dir: string, folders: string[], api: typeof path = path): string[] {
+	const place = api.relative(root, dir).split(api.sep).join("/");
+	return folders.filter(
+		(folder) => place === "" || folder.startsWith(`${place}/`) || folder.startsWith("projects/common/"),
+	);
+}
+
 function exec(command: string, args: string[]) {
 	const run = spawn.sync(command, args, { stdio: "inherit" });
 	if (run.error) {
@@ -79,10 +90,7 @@ if (import.meta.main) {
 		const model = gameModel(ROOT);
 		const runs = placeDirs(ROOT)
 			.map((dir) => {
-				const place = path.relative(ROOT, dir);
-				const ours = (folder: string) =>
-					place === "" || folder.startsWith(`${place}/`) || folder.startsWith("projects/common/");
-				const names = [...model.roots, ...model.tests].filter(ours);
+				const names = placeFolders(ROOT, dir, [...model.roots, ...model.tests]);
 				const files =
 					flag === "--tooling"
 						? toolingFiles

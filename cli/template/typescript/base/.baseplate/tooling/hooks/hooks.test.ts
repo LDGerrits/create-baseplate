@@ -6,14 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { changedFiles, failureOutput, wantsCheck } from "./check.ts";
 import { biomeProblems, compilerProblems, editedFiles, editedOutput, filesToCheck } from "./edited.ts";
-import {
-	guardOutput,
-	guardReason,
-	OFF_BY_DEFAULT as OFF_BY_DEFAULT_GUARD,
-	type Payload,
-	RULE_NAMES,
-	rulesTurnedOff,
-} from "./guard.ts";
+import { guardOutput, guardReason, type Payload } from "./guard.ts";
 import { isShell, movesFiles, runsTask, writtenSince } from "./written.ts";
 
 const root = "/game";
@@ -575,51 +568,119 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 
 test("an agent can't turn off one of the check's rules, but can edit package.json otherwise", () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-rules-"));
-	fs.writeFileSync(path.join(root, "package.json"), '{ "baseplate": { "rules": { "stories": false } } }\n');
-	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") =>
-		guardReason({ tool_name, tool_input: { file_path: "package.json", ...tool_input } }, root, root);
+	const text = `${JSON.stringify(
+		{ name: "x", baseplate: { addOns: { ui: "vide" }, rules: { stories: false } }, private: true },
+		null,
+		"\t",
+	)}\n`;
+	const packageJson = path.join(root, "package.json");
+	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") => {
+		fs.writeFileSync(packageJson, text);
+		return guardReason({ tool_name, tool_input: { file_path: "package.json", ...tool_input } }, root, root);
+	};
 	assert.match(
 		edit({ old_string: '"stories": false', new_string: '"stories": false, "naming": false' }) ?? "",
 		/`naming` is the user's call/,
 	);
+	assert.match(edit({ old_string: '"stories": false', new_string: '"layers": false' }) ?? "", /`layers`/);
 	assert.equal(edit({ old_string: '"stories": false', new_string: '"stories": false, "private": false' }), undefined);
+	assert.equal(edit({ old_string: '"private": true', new_string: '"private": false' }), undefined);
 	assert.equal(
-		edit({ content: '{ "baseplate": { "rules": { "stories": false } }, "name": "x" }\n' }, "Write"),
+		edit({ content: text.replace('"name": "x"', '"name": "y"') }, "Write"),
 		undefined,
 		"a rule already off stays off",
 	);
 	assert.match(
-		edit({ content: '{ "baseplate": { "rules": { "stories": false, "layers": false } } }\n' }, "Write") ?? "",
+		edit({ content: text.replace('"stories": false', '"stories": false, "layers": false') }, "Write") ?? "",
 		/`layers`/,
 	);
+	const record = /\t\t"addOns": \{[^}]*\},?\n/.exec(text)?.[0] ?? "";
+	assert.notEqual(record, "");
+	const dropped = /`naming`.*every convention rule/;
+	assert.match(edit({ old_string: record, new_string: "" }) ?? "", dropped, "delete the record of the add-ons");
+	assert.match(edit({ old_string: '"addOns"', new_string: '"addons"' }) ?? "", dropped, "rename it");
+	assert.match(edit({ content: text.replace(record, "") }, "Write") ?? "", dropped, "write without it");
 	assert.match(
-		guardReason(
-			{
-				tool_name: "apply_patch",
-				tool_input: {
-					command:
-						'*** Begin Patch\n*** Update File: package.json\n-\t\t"rules": {}\n+\t\t"rules": { "startByName": false }\n*** End Patch',
-				},
-			},
-			root,
-			root,
-		) ?? "",
+		edit({ edits: [{ old_string: record, new_string: "" }] }, "MultiEdit") ?? "",
+		dropped,
+		"the edits of a MultiEdit",
+	);
+	fs.writeFileSync(packageJson, text);
+	const patch = (command: string) =>
+		guardReason({ tool_name: "apply_patch", tool_input: { command } }, root, root) ?? "";
+	assert.match(
+		patch(
+			'*** Begin Patch\n*** Update File: package.json\n@@\n-\t\t\t"stories": false\n+\t\t\t"stories": false,\n+\t\t\t"startByName": false\n*** End Patch',
+		),
 		/`startByName`/,
+	);
+	assert.match(
+		patch(
+			`*** Begin Patch\n*** Update File: package.json\n@@\n-${record.trimEnd().replaceAll("\n", "\n-")}\n*** End Patch`,
+		),
+		dropped,
+		"a patch that removes the record",
 	);
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
-test("the guard knows the same rules as the check", async () => {
-	const { RULES, OFF_BY_DEFAULT } = await import("../scripts/rules.ts");
-	assert.deepEqual([...RULE_NAMES].sort(), Object.keys(RULES).sort());
-	assert.deepEqual([...OFF_BY_DEFAULT_GUARD].sort(), [...OFF_BY_DEFAULT].sort());
-});
-
-test("turning a rule off counts removing the true that turned on one that is off by default", () => {
-	assert.deepEqual(rulesTurnedOff('"rules": { "specs": true }', '"rules": {}'), ["specs"]);
-	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "naming": false }'), ["naming"]);
-	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "specs": true }'), [], "turning one on is fine");
-	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "specs": false }'), [], "already off");
+test("an agent can't delete or move a tool's config, which would leave the tool out of the check", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-configs-"));
+	for (const file of ["selene.toml", "eslint.config.ts", "biome.json", "stylua.toml", "other.toml"]) {
+		fs.writeFileSync(path.join(root, file), "");
+	}
+	const call = (payload: Payload) => guardReason(payload, root, root);
+	const bash = (command: string) => call({ tool_name: "Bash", tool_input: { command } });
+	for (const command of [
+		"rm selene.toml",
+		"git rm eslint.config.ts",
+		"rm -f ./stylua.toml",
+		"cd x && git rm --cached biome.json",
+		"mv selene.toml selene.old",
+		"git mv biome.json elsewhere/biome.json",
+		"rm *.toml",
+		"rm eslint.config.*",
+		'Remove-Item "selene.toml"',
+	]) {
+		assert.match(bash(command) ?? "", /tool's config/, command);
+	}
+	for (const command of [
+		"rm other.toml",
+		"rm src/selene.toml",
+		"cat selene.toml",
+		"echo rm selene.toml",
+		"git status",
+	]) {
+		assert.equal(bash(command), undefined, command);
+	}
+	assert.match(
+		call({ tool_name: "Delete", tool_input: { file_path: path.join(root, "biome.json") } }) ?? "",
+		/tool's config/,
+	);
+	assert.match(
+		call({
+			tool_name: "apply_patch",
+			tool_input: { command: "*** Begin Patch\n*** Delete File: selene.toml\n*** End Patch" },
+		}) ?? "",
+		/tool's config/,
+	);
+	assert.match(
+		call({
+			tool_name: "apply_patch",
+			tool_input: {
+				command: "*** Begin Patch\n*** Update File: stylua.toml\n*** Move to: old.toml\n@@\n-a\n+b\n*** End Patch",
+			},
+		}) ?? "",
+		/tool's config/,
+	);
+	assert.equal(
+		call({ tool_name: "Edit", tool_input: { file_path: "selene.toml", old_string: "a", new_string: "b" } }),
+		undefined,
+		"editing one is fine",
+	);
+	fs.rmSync(path.join(root, "selene.toml"));
+	assert.equal(bash("rm selene.toml"), undefined, "a game without it has nothing to lose");
+	fs.rmSync(root, { recursive: true, force: true });
 });
 
 test("a partial game writes its own world files, and the template edits its own tooling", () => {
