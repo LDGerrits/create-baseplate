@@ -16,7 +16,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { worldDirs } from "./rojo-project.ts";
+import { folderEntries, worldDirs } from "./rojo-project.ts";
 import { type Conflict, describe, isOpen, snapshotWorld, syncStale } from "./world-merge.ts";
 import { worldPlace } from "./world-place.ts";
 
@@ -78,19 +78,32 @@ export function hashWorlds(dirs: string[] = worldDirs()): string {
 
 /**
  * Who owns each node of game.project.json's tree: a `$path` into world/ (or the shared world, ../common/world/) is the world's, any other
- * `$path` is the code's, and a node without one holds the children it names.
+ * `$path` is the code's, and a node without one holds the children it names. A code folder mounted with `$ignoreUnknownInstances`
+ * owns only what it holds (the folder's entries as Rojo maps them, and the children the node names), so another instance in
+ * that service, a script kept in Studio, is not the code's and the scan reports it.
  */
-export function ownersOf(tree: Record<string, unknown>): Record<string, Owner> {
+export function ownersOf(tree: Record<string, unknown>, entries = folderEntries): Record<string, Owner> {
 	const owners: Record<string, Owner> = {};
 	for (const [name, value] of Object.entries(tree)) {
 		if (name.startsWith("$") || typeof value !== "object" || value === null) continue;
 		const node = value as Record<string, unknown>;
 		const $path = node.$path as string | { optional: string } | undefined;
 		if ($path === undefined) {
-			owners[name] = ownersOf(node);
+			owners[name] = ownersOf(node, entries);
 		} else {
 			const file = typeof $path === "string" ? $path : $path.optional;
-			owners[name] = /^(\.\/)?(\.\.\/common\/)?world(\/|$)/.test(file) ? "world" : "code";
+			if (/^(\.\/)?(\.\.\/common\/)?world(\/|$)/.test(file)) {
+				owners[name] = "world";
+			} else if (node.$ignoreUnknownInstances === true) {
+				const held = Object.fromEntries(
+					entries(file)
+						.filter((entry) => entry !== "")
+						.map((entry): [string, Owner] => [entry, "code"]),
+				);
+				owners[name] = { ...held, ...ownersOf(node, entries) };
+			} else {
+				owners[name] = "code";
+			}
 		}
 	}
 	return owners;

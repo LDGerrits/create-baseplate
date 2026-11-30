@@ -43,6 +43,29 @@ test("ownersOf counts the shared world's paths as the world's", () => {
 	);
 });
 
+test("ownersOf gives a folder mounted with $ignoreUnknownInstances only what it holds, so a script kept in Studio is not the code's", () => {
+	const entries = (folder: string) => (folder === "src/server" ? ["Main", "features"] : []);
+	assert.deepEqual(
+		ownersOf(
+			{
+				ServerScriptService: {
+					$path: { optional: "src/server" },
+					$ignoreUnknownInstances: true,
+					ServerPackages: { $path: { optional: "ServerPackages" } },
+				},
+				ReplicatedStorage: { Shared: { $path: { optional: "src/shared" } } },
+				Lighting: { $path: "src/lighting", $ignoreUnknownInstances: true },
+			},
+			entries,
+		),
+		{
+			ServerScriptService: { Main: "code", features: "code", ServerPackages: "code" },
+			ReplicatedStorage: { Shared: "code" },
+			Lighting: {},
+		},
+	);
+});
+
 test("hashWorlds is one hash that changes with any of the worlds", () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "world-hash-"));
 	try {
@@ -113,6 +136,9 @@ end
 put("ReplicatedStorage", "Folder", "Packages")
 put("ReplicatedStorage", "Folder", "Assets")
 put("ServerScriptService", "Script", "Main")
+if process.env.KEPT ~= nil then
+	put("ServerScriptService", "Script", "KeptInStudio")
+end
 if process.env.STRAY ~= nil then
 	put("ReplicatedStorage", "Folder", "Stray")
 	put("SoundService", "Sound", "Theme")
@@ -140,12 +166,12 @@ function makeGame() {
 }
 
 /** What forge does around the hooks: it builds the place. */
-function build(dir: string, stray = false) {
+function build(dir: string, stray = false, env: Record<string, string> = {}) {
 	assert.equal(session(dir, "open").status, 0);
 	const lune = spawnSync("lune", ["run", "make"], {
 		cwd: dir,
 		encoding: "utf8",
-		env: { ...process.env, PLACE: worldPlace(dir), ...(stray ? { STRAY: "1" } : {}) },
+		env: { ...process.env, PLACE: worldPlace(dir), ...(stray ? { STRAY: "1" } : {}), ...env },
 	});
 	assert.equal(lune.status, 0, lune.stderr);
 	assert.equal(session(dir, "built").status, 0);
@@ -243,6 +269,26 @@ test("a syncback refuses content nothing maps, in a mapped service's folders and
 		assert.match(refused.output, /SoundService\.Theme \(Sound\)/);
 		assert.doesNotMatch(refused.output, /Packages \(|Assets \(|Main \(/);
 		assert.equal(session(dir, "before-syncback", { BASEPLATE_NO_WORLD_SCAN: "1" }).status, 0);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a syncback refuses a script kept in Studio under a service the code's folder is mounted on, as in a Rojo-layout game", () => {
+	const dir = makeGame();
+	try {
+		const tree = {
+			...GAME.tree,
+			ServerScriptService: { $path: { optional: "src/server" }, $ignoreUnknownInstances: true },
+		};
+		fs.writeFileSync(path.join(dir, "game.project.json"), JSON.stringify({ tree }));
+		fs.mkdirSync(path.join(dir, "src", "server"), { recursive: true });
+		fs.writeFileSync(path.join(dir, "src", "server", "Main.server.luau"), "");
+		build(dir, false, { KEPT: "1" });
+		const refused = session(dir, "before-syncback");
+		assert.equal(refused.status, 1);
+		assert.match(refused.output, /ServerScriptService\.KeptInStudio \(Script\)/);
+		assert.doesNotMatch(refused.output, /Main \(/);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}

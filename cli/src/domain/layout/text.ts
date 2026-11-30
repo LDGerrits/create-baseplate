@@ -26,6 +26,7 @@ export const PATH_RULES: [RegExp, string][] = [
 export const LEFTOVERS = [
 	/\b(?:app|features|game|platform)\/(?:[\w<>.-]+\/)?(?:server|client|shared)(?![\w-])/,
 	/\{server,client,shared\}|\bserver\/, client\/|\bclient\/, server\/|server\/ or client\/|client\/ or shared\//,
+	/\bin an? `(?:server|client|shared)\/?` folders?/,
 	/\brogen\b/i,
 	/\bprojects\/(?:common|<place>)/,
 ];
@@ -53,6 +54,12 @@ const MULTI =
 	" In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`.";
 
 const LUAU: TextEdit[] = [
+	edit("rbx-forge.config.ts", 'import { gameModel } from "./.baseplate/tooling/hooks/game.ts";\n', ""),
+	edit(
+		"rbx-forge.config.ts",
+		'\t// Rogen wraps Rojo, where the game has Rogen configs.\n\trojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",\n',
+		'\trojoAlias: "rojo",\n',
+	),
 	edit("mise.toml", '\t"{{config_root}}/.baseplate/tooling/packages/rogen/node_modules/.bin",\n', ""),
 	edit("AGENTS.md", "Rojo serves it, Rogen places each file in the game, Wally", "Rojo serves it, Wally"),
 	edit("AGENTS.md", "`rogen`, `forge`, `ror`,", "`forge`, `ror`,"),
@@ -102,9 +109,20 @@ const LUAU: TextEdit[] = [
 	),
 	edit(README, SYNC, "[Rojo](https://rojo.space)"),
 	edit(README, "(Rogen, rbx-forge, jest-roblox)", "(rbx-forge, jest-roblox)"),
+	edit(
+		"AGENTS.md",
+		"(in a `client` folder, so it ships only to players)",
+		"(in `src/client/`, so it ships only to players)",
+		{ state: "reflex" },
+	),
 ];
 
 const TYPESCRIPT: TextEdit[] = [
+	edit(
+		"rbx-forge.config.ts",
+		'\t// Rogen wraps Rojo, where the game has Rogen configs.\n\trojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",\n',
+		'\trojoAlias: "rojo",\n',
+	),
 	edit("mise.toml", '\t"{{config_root}}/.baseplate/tooling/packages/rogen/node_modules/.bin",\n', ""),
 	edit("AGENTS.md", "placed in the game by Rogen, with Flamework", "placed in the game by Rojo, with Flamework"),
 	edit("AGENTS.md", "`rogen`, `forge`, `ror`,", "`forge`, `ror`,"),

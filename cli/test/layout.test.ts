@@ -77,23 +77,27 @@ for (const language of LANGUAGES) {
 		assert.doesNotMatch(fs.readFileSync(path.join(dir, "mise.toml"), "utf8"), /packages\/rogen/);
 	});
 
-	test(`${language}: no text of a Rojo-layout game names Rogen or Rogen's layout, for any add-on`, () => {
+	test(`${language}: no text of a Rojo-layout game names Rogen or Rogen's layout, for any add-on set`, () => {
 		const found: string[] = [];
-		const choices = [[], ["--managed", "full", "--assets", "asphalt"]];
-		const more =
+		const extras = path.join(import.meta.dirname, "..", "template", language, "extras");
+		const alone = fs
+			.readdirSync(extras)
+			.filter((question) => !["layout", "places"].includes(question))
+			.flatMap((question) => fs.readdirSync(path.join(extras, question)).map((choice) => [`--${question}`, choice]));
+		const together =
 			language === "luau"
-				? [["--ui", "react", "--state", "reflex", "--data", "lapis", "--components", "jecs"]]
-				: [["--ui", "vide", "--state", "charm", "--data", "profilestore", "--components", "jecs"]];
-		const more2 =
-			language === "typescript" ? [["--ui", "react", "--state", "reflex", "--components", "flamework"]] : [];
-		for (const flags of [...choices, ...more, ...more2]) {
+				? ["--ui", "react", "--state", "reflex", "--data", "lapis", "--components", "jecs"]
+				: ["--ui", "vide", "--state", "charm", "--data", "profilestore", "--components", "jecs"];
+		const sets = [[], ["--managed", "full", "--assets", "asphalt"], together, ...alone];
+		if (language === "typescript") sets.push(["--ui", "react", "--state", "reflex", "--components", "flamework"]);
+		for (const flags of sets) {
 			const cwd = tempDir();
 			const run = create(cwd, "my-game", "--no-git", "--language", language, "--layout", "rojo", ...flags);
 			assert.equal(run.status, 0, run.stderr + run.stdout);
 			const dir = path.join(cwd, "my-game");
 			const texts = filesUnder(
 				dir,
-				/(^|\/)(world|node_modules|docs|tooling)\/|\.lock$|\.yaml$|agent-files\.json|\.(luau|ts|tsx)$|(^|\/)rbx-forge\.config\.ts$/,
+				/(^|\/)(world|node_modules|docs|tooling)\/|\.lock$|\.yaml$|agent-files\.json|(?<!^rbx-forge\.config)\.(luau|ts|tsx)$/,
 			);
 			for (const file of texts) {
 				const text = fs.readFileSync(path.join(dir, file), "utf8");

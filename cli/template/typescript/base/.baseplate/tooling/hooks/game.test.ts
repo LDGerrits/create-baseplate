@@ -103,6 +103,29 @@ test("a Rogen config whose project file isn't written yet still names it", () =>
 	});
 });
 
+test("a project without a Rogen config is in the Rojo layout, starter or not, and its layers sit in the side folders", () => {
+	const files = {
+		"default.project.json": {
+			name: "plain",
+			tree: {
+				$className: "DataModel",
+				ServerScriptService: { $path: { optional: "src/server" }, $ignoreUnknownInstances: true },
+			},
+		},
+		"src/server/app/Main.server.luau": "",
+	};
+	for (const baseplate of [
+		{ start: "empty", rules: { layers: true } },
+		{ start: "starter", addOns: {} },
+	]) {
+		game({ ...files, "package.json": { baseplate: { language: "luau", ...baseplate } } }, (root) => {
+			assert.equal(gameSettings(root).layout, "rojo");
+			assert.deepEqual(gameModel(root).layerRoots, ["src/server", "src/client", "src/shared"]);
+		});
+	}
+	game(rogenLuau, (root) => assert.equal(gameSettings(root).layout, "rogen"));
+});
+
 test("a hand-written project file in Rojo's layout has no generator, and its mounts say the same", () => {
 	game(
 		{

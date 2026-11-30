@@ -55,7 +55,7 @@ export interface GameSettings {
 	/** The package manager that installs the project's packages. */
 	packageManager: PackageManager;
 	compiler: Compiler;
-	/** The starter's layout, from the record; `rogen` for any project that is not a starter in the Rojo layout. */
+	/** `rogen` for a project with a Rogen config, else `rojo`: the code is in side folders, as a starter in the Rojo layout, an empty project or an adopted one has it. */
 	layout: Layout;
 	/** `create-baseplate adopt` added the kit to a project that already existed (the record's `adopted`). */
 	adopted: boolean;
@@ -117,6 +117,7 @@ export function gameSettings(root: string = gameRoot()): GameSettings {
 	const record = readRecord(root) as { addOns?: Record<string, unknown> } | undefined;
 	const addOns = record?.addOns ?? {};
 	const starter = isStarter(record);
+	const generator = placesOf(root).some((place) => place.rogenConfig !== undefined) ? "rogen" : "none";
 	const pkg = packageJson(root);
 	const dependencies = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
 	return {
@@ -124,11 +125,11 @@ export function gameSettings(root: string = gameRoot()): GameSettings {
 		managed: addOns.managed === "partial" || !starter ? "partial" : "full",
 		multiPlace: addOns.places === "multi",
 		assets: addOns.assets === "asphalt",
-		generator: placesOf(root).some((place) => place.rogenConfig !== undefined) ? "rogen" : "none",
+		generator,
 		template: record === undefined,
 		packageManager: packageManagerOf(root, pkg.packageManager),
 		compiler: languageOf(root) !== "typescript" ? "none" : dependencies.includes("roblox-ts") ? "rbxtsc" : "sloptor",
-		layout: starter && addOns.layout === "rojo" ? "rojo" : "rogen",
+		layout: generator === "rogen" ? "rogen" : "rojo",
 		adopted: isAdopted(record),
 	};
 }
