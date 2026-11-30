@@ -2,14 +2,17 @@
 -- `.baseplate/tooling/scripts/test.ts` runs it; `mise run test:engine` runs all specs in Roblox Studio instead.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
--- `shared` exists only once the game has shared code.
-local roots: { Instance } = {
-	game:GetService("ServerScriptService"),
-	game:GetService("StarterPlayer").StarterPlayerScripts,
-}
-local shared = ReplicatedStorage:FindFirstChild("shared")
-if shared then
-	table.insert(roots, shared)
+-- The instance at these names from the DataModel, if the place has it yet.
+local function find(names: { string }): Instance?
+	local node: Instance = game
+	for _, name in names do
+		local child = node:FindFirstChild(name)
+		if not child then
+			return nil
+		end
+		node = child
+	end
+	return node
 end
 
 local CONFIG = [[return {
@@ -17,8 +20,19 @@ local CONFIG = [[return {
 	testPathIgnorePatterns = { "\\.engine\\.spec$" },
 }]]
 
--- `filter` holds the testPathPattern and testNamePattern that `mise run test -- ...` was given, if any.
+-- `filter` holds the testPathPattern and testNamePattern that `mise run test -- ...` was given, if any,
+-- and, from the project file, where Jest is (`jest`) and the services and folders that hold code (`roots`).
 return function(filter)
+	local roots: { Instance } = {}
+	local shared: { Instance } = {}
+	for _, names in filter.roots do
+		local root = find(names)
+		if root then
+			table.insert(if names[1] == "ReplicatedStorage" then shared else roots, root)
+		end
+	end
+	-- Specs of the code both sides share come last.
+	table.move(shared, 1, #shared, #roots + 1, roots)
 	for _, root in roots do
 		local config = Instance.new("ModuleScript")
 		config.Name = "jest.config"
@@ -26,7 +40,10 @@ return function(filter)
 		config.Parent = root
 	end
 
-	local Jest = require(ReplicatedStorage.rbxts_include.node_modules["@rbxts-js"].Jest)
+	-- Jest is where the project file puts it, which the type checker can't follow, so it is loaded through a
+	-- require it takes for any value.
+	local load: any = require
+	local Jest = load(find(filter.jest))
 	local ok, result = Jest.runCLI(ReplicatedStorage, {
 		ci = true,
 		verbose = true,

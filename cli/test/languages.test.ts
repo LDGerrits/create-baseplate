@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { create, tempDir } from "./helpers.ts";
+import { create, recordOf, tasksOf, tempDir } from "./helpers.ts";
 
 for (const language of ["typescript", "luau"]) {
 	test(`${language}: a partially managed game has no world or publishing, and its edit-world skill builds in the user's Studio`, () => {
@@ -23,7 +23,7 @@ for (const language of ["typescript", "luau"]) {
 		const dir = path.join(cwd, "my-game");
 		const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 		const exists = (file: string) => fs.existsSync(path.join(dir, file));
-		assert.equal(JSON.parse(read("package.json")).baseplate.addOns.managed, "partial");
+		assert.equal(recordOf(dir).addOns.managed, "partial");
 
 		for (const gone of [
 			"world",
@@ -37,12 +37,12 @@ for (const language of ["typescript", "luau"]) {
 		]) {
 			assert.ok(!exists(gone), `${gone} is gone`);
 		}
-		const mise = read("mise.toml");
-		assert.doesNotMatch(mise, /\[tasks\.(sync|publish|"publish:build")\]|ROJO_SYNCBACK_DEBUG|syncback/);
+		const mise = tasksOf(dir);
+		assert.doesNotMatch(mise, /\[(tasks\.)?(sync|publish|"publish:build")\]|ROJO_SYNCBACK_DEBUG|syncback/);
 		assert.match(mise, /scripts\/dev\.ts/);
 		assert.doesNotMatch(read(".env.example"), /ROBLOX_PUBLISH/);
 		assert.match(read(".env.example"), /ROBLOX_OPEN_CLOUD_API_KEY/, "the engine tests keep their key");
-		// The guard words itself for the game's settings, which package.json records as partial.
+		// The guard words itself for the game's settings, which the record says is partial.
 		const guard = spawnSync("node", [path.join(dir, ".baseplate/tooling/hooks/guard.ts"), "claude"], {
 			cwd: dir,
 			input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "rojo upload --asset_id 1" }, cwd: dir }),
@@ -80,8 +80,8 @@ for (const language of ["typescript", "luau"]) {
 		]) {
 			assert.ok(fs.existsSync(path.join(dir, kept)), `${kept} is kept`);
 		}
-		const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
-		assert.match(mise, /\[tasks\.sync\]/);
+		const mise = tasksOf(dir);
+		assert.match(mise, /^\[sync\]$/m);
 		assert.match(mise, /"github:kennethloeffler\/rbx-merge" = "/);
 		assert.doesNotMatch(mise, /ROJO_SYNCBACK_DEBUG/, "syncback writes Rojo's own file types");
 		assert.ok(!fs.readdirSync(path.join(dir, "world/Workspace")).some((file) => file.endsWith(".model.json")));
@@ -120,7 +120,10 @@ for (const language of ["typescript", "luau"]) {
 }
 
 for (const [label, args] of [
-	["a roblox-ts game", ["--language", "typescript", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"]],
+	[
+		"a roblox-ts game",
+		["--language", "typescript", "--layout", "rogen", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"],
+	],
 	[
 		"a multi-place roblox-ts game",
 		[
@@ -136,7 +139,10 @@ for (const [label, args] of [
 			"asphalt",
 		],
 	],
-	["a Luau game", ["--language", "luau", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"]],
+	[
+		"a Luau game",
+		["--language", "luau", "--layout", "rogen", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"],
+	],
 	[
 		"a multi-place Luau game",
 		["--language", "luau", "--places", "multi", "--data", "profilestore", "--assets", "asphalt"],

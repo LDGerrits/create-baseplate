@@ -42,6 +42,14 @@ function PlayerDataService.useMockStore()
 	store = STORE.Mock
 end
 
+-- For specs: saves `saved` for the player in the mock store, as an earlier version of the game would
+-- have left it, so a spec can load it and read what `Reconcile` made of it. Call it after `useMockStore`.
+function PlayerDataService.seed(userId: number, saved: { [string]: any })
+	local profile = assert(store:StartSessionAsync(`Player_{userId}`, {}), "the mock store started no session")
+	profile.Data = saved :: any -- an earlier save lacks the fields added since
+	profile:EndSession()
+end
+
 function PlayerDataService.load(userId: number, cancel: (() -> boolean)?): boolean
 	local profile = store:StartSessionAsync(`Player_{userId}`, { Cancel = cancel })
 	if profile == nil then

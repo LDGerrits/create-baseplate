@@ -66,7 +66,7 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 		const forge = replaceIn(
 			read("rbx-forge.config.ts")
 				.replaceAll("node .baseplate/tooling/scripts/", "node ../../.baseplate/tooling/scripts/")
-				.replaceAll('from "./.baseplate/tooling/scripts/', 'from "../../.baseplate/tooling/scripts/'),
+				.replaceAll('from "./.baseplate/tooling/', 'from "../../.baseplate/tooling/'),
 			'rojoProjectPath: "default.project.json"',
 			`rojoProjectPath: "../../${place}.project.json"`,
 		);
@@ -108,13 +108,6 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 				'output_path = "src/game/assets/shared"',
 				'output_path = "projects/common/src/game/assets/shared"',
 			).replaceAll("src/game/assets/shared/Assets.luau", "projects/common/src/game/assets/shared/Assets.luau"),
-		);
-		fs.writeFileSync(
-			at("mise.toml"),
-			read("mise.toml").replaceAll(
-				"src/game/assets/shared/Assets.luau",
-				"projects/common/src/game/assets/shared/Assets.luau",
-			),
 		);
 	}
 

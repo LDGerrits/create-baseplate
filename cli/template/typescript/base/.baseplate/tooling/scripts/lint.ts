@@ -3,6 +3,7 @@ import net from "node:net";
 import path from "node:path";
 import { ESLint } from "eslint";
 import { ask, fixable, socketPath } from "../hooks/eslint-server.ts";
+import { gameModel } from "../hooks/game.ts";
 
 const fix = process.argv.includes("--fix");
 const root = process.cwd();
@@ -48,7 +49,7 @@ if (process.argv.includes("--wait")) {
 	process.stdin.destroy();
 }
 
-const targets = ["src", "projects"].filter((dir) => fs.existsSync(dir));
+const targets = [...new Set(["src", "projects", ...gameModel(root).roots])].filter((dir) => fs.existsSync(dir));
 if (targets.length === 0) process.exit(0);
 
 function report(

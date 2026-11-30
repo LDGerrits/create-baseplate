@@ -7,7 +7,7 @@ A Roblox game in Luau, set up for coding agents: one command checks everything, 
 `create-baseplate` set the game up, so it's ready to play and change:
 
 1. Run `mise run dev` (with the place's name, in a game with several places) and press Play in Studio.
-2. Ask your coding agent for a first change, in your own words: *"Give players 10 coins every minute, and show the count at the top of the screen."* It adds a feature folder with its tests and a UI story, looks at the story's picture, and runs `mise run check` before it stops.
+2. Ask your coding agent for a first change, in your own words: *"Give players 10 coins every minute, and show the count at the top of the screen."* It puts the coins in `game/`, which features build on, and the payout in a feature folder, with their tests and a UI story; it looks at the story's picture and runs `mise run check` before it stops.
 3. Play the change in Studio, then commit; the commit hook checks exactly what you commit.
 
 `AGENTS.md` is what the agent reads; the rest of this file is for you.
@@ -21,6 +21,7 @@ mise tasks         # the tasks, with what each does (--hidden adds those other t
 mise run check     # formats, compiles, lints, tests and renders the UI; should pass
 mise run dev       # open Studio on the world, serve the code
 mise run sync      # write Studio's world edits into world/
+mise run doctor    # something not working? says what is missing and how to fix it
 ```
 
 After a fresh clone of the repo, install the tools and packages first:
@@ -52,7 +53,7 @@ wally.toml             the Roblox packages
 - **Editor:** open the folder in VS Code and install the recommended extensions. The mise extension gives VS Code the pinned tools; luau-lsp reads `.vscode/settings.json` (the check reads it too) and types the game from `sourcemap.json`; StyLua formats on save and Selene underlines lint problems.
 - **Other editors:** `.editorconfig` sets tabs and line endings, and any editor with luau-lsp works: give it `.vscode/settings.json` as its settings. Run `mise run check` to format.
 - **The commit hook** formats the staged files and runs `mise run ci` on exactly what you commit: lint-staged sets unstaged changes and untracked files aside first, so `git add -p` works. It takes a few seconds, and none when the check just passed on exactly what you commit, or when only Markdown is staged. To commit work in progress anyway, `git commit --no-verify`.
-- **Tooling in TypeScript:** scripts, hooks and configs are `.ts`, which Node runs directly; `tsconfig.node.json` type-checks them in `mise run check`.
+- **Tooling in TypeScript:** scripts, hooks and configs are `.ts`, which Node runs directly; `.baseplate/tooling/tsconfig.json` type-checks them in `mise run check`, and their packages are in `.baseplate/tooling` (`package.json`, and `packages/` for what only some projects use), which `create-baseplate sync` replaces: the game has no `package.json`.
 - **Snippets:** in VS Code, type `service` or `controller` in a new file for a skeleton named after the file.
 
 ## More

@@ -6,18 +6,24 @@ import path from "node:path";
 import { test } from "node:test";
 import { changedFiles, failureOutput, wantsCheck } from "./check.ts";
 import { biomeProblems, compilerProblems, editedFiles, editedOutput, filesToCheck } from "./edited.ts";
-import {
-	guardOutput,
-	guardReason,
-	OFF_BY_DEFAULT as OFF_BY_DEFAULT_GUARD,
-	type Payload,
-	RULE_NAMES,
-	rulesTurnedOff,
-} from "./guard.ts";
-import { isShell, movesFiles, runsTask, writtenSince } from "./written.ts";
+import { gameSettings } from "./game.ts";
+import { guardOutput, guardReason, type Payload } from "./guard.ts";
+import { isShell, movesFiles, runsCheck, writtenSince } from "./written.ts";
 
 const root = "/game";
-const reason = (payload: Payload) => guardReason(payload, root, root);
+// A Rogen game, as the template is.
+const rogenGame = {
+	managed: "full",
+	multiPlace: false,
+	assets: false,
+	generator: "rogen",
+	template: false,
+	packageManager: "pnpm",
+	adopted: false,
+	compiler: "none",
+	layout: "rogen",
+} as const;
+const reason = (payload: Payload) => guardReason(payload, root, root, rogenGame);
 
 test("blocks edits to generated files, whatever the tool calls its path", () => {
 	const edits: Payload[] = [
@@ -194,7 +200,7 @@ test("checks only the project's own files that Biome formats, not generated ones
 		"../x.ts",
 		"out/app/main.server.luau",
 		"include/Promise.ts",
-		"default.project.json",
+		"game.project.json",
 		"node_modules/x/index.js",
 	];
 	assert.deepEqual(filesToCheck(files, root, root), ["src/a.ts", "src/app/app.tsx", "tsconfig.json"]);
@@ -281,6 +287,35 @@ test("the stop hook looks only at changed files that aren't Markdown", () => {
 		process.chdir(back);
 		Object.assign(process.env, Object.fromEntries(saved));
 		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+// A shim of Rokit, Aftman or Foreman answers for any tool name, so the hooks that start mise's tools
+// put it after every other folder of the PATH, and a shim can't answer where mise's tool should.
+test("the hook shim and the commit hook put Rokit's, Aftman's and Foreman's shims last on the PATH", {
+	skip: process.platform === "win32",
+}, () => {
+	const home = fs.mkdtempSync(path.join(os.tmpdir(), "shims-"));
+	const bin = path.join(home, "bin");
+	fs.mkdirSync(bin);
+	// A mise that says the PATH it was started with.
+	fs.writeFileSync(path.join(bin, "mise"), '#!/bin/sh\nprintf "%s" "$PATH"\n', { mode: 0o755 });
+	const shims = [".rokit", ".aftman", ".foreman"].map((tool) => path.join(home, tool, "bin"));
+	const start = [...shims, bin, "/usr/bin", "/bin"];
+	const root = path.join(import.meta.dirname, "../../..");
+	const pathSeen = (script: string, args: string[], input = "{}") =>
+		spawnSync("sh", [path.join(root, script), ...args], {
+			input,
+			encoding: "utf8",
+			cwd: root,
+			env: { PATH: start.join(path.delimiter), HOME: home },
+		}).stdout.split(path.delimiter);
+	try {
+		for (const seen of [pathSeen(".agents/hooks/run", ["guard.ts", "claude"]), pathSeen(".githooks/pre-commit", [])]) {
+			assert.deepEqual(seen, [bin, "/usr/bin", "/bin", ...shims]);
+		}
+	} finally {
+		fs.rmSync(home, { recursive: true, force: true });
 	}
 });
 
@@ -424,15 +459,16 @@ test("finds the game's files a shell command wrote, not installed or built ones"
 	}
 });
 
-test("knows each tool's shell, and leaves commands that run a mise task to the task", () => {
+test("knows each tool's shell, and leaves commands that run the check to the check", () => {
 	for (const tool_name of ["Bash", "run_shell_command", "Shell"]) assert.equal(isShell({ tool_name }), true, tool_name);
 	assert.equal(isShell({ toolName: "bash" }), true);
 	assert.equal(isShell({ tool_name: "Edit" }), false);
-	assert.equal(runsTask("cat > src/a.ts <<'EOF'\nx\nEOF\nmise run check"), true);
-	assert.equal(runsTask("mise r test -- shop"), true);
-	assert.equal(runsTask("sed -i 's/a/b/' src/a.ts"), false);
+	assert.equal(runsCheck("cat > src/a.ts <<'EOF'\nx\nEOF\nmise run check"), true);
+	assert.equal(runsCheck("mise r --quiet ci"), true);
+	assert.equal(runsCheck("mise r test -- shop"), false, "a task that doesn't lint leaves the files to the hook");
+	assert.equal(runsCheck("sed -i 's/a/b/' src/a.ts"), false);
 	assert.equal(
-		runsTask("cat > .baseplate/tooling/scripts/x.ts <<'EOF'\n// run `mise run check` first\nEOF"),
+		runsCheck("cat > .baseplate/tooling/scripts/x.ts <<'EOF'\n// run `mise run check` first\nEOF"),
 		false,
 		"mise run inside written text",
 	);
@@ -571,60 +607,215 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 	}
 });
 
-test("an agent can't turn off one of the check's rules, but can edit package.json otherwise", () => {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-rules-"));
-	fs.writeFileSync(path.join(root, "package.json"), '{ "baseplate": { "rules": { "stories": false } } }\n');
-	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") =>
-		guardReason({ tool_name, tool_input: { file_path: "package.json", ...tool_input } }, root, root);
+test("an agent can't turn off a step of the check, but can turn one back on", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-steps-"));
+	fs.mkdirSync(path.join(root, ".baseplate"));
+	const record = { language: "luau", adopted: "agents", check: { off: { compile: "failing when adopted" } } };
+	const text = `${JSON.stringify(record, null, "\t")}\n`;
+	const recordFile = path.join(root, ".baseplate", "project.json");
+	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") => {
+		fs.writeFileSync(recordFile, text);
+		return guardReason({ tool_name, tool_input: { file_path: ".baseplate/project.json", ...tool_input } }, root, root);
+	};
 	assert.match(
-		edit({ old_string: '"stories": false', new_string: '"stories": false, "naming": false' }) ?? "",
-		/`naming` is the user's call/,
+		edit({
+			old_string: '"compile": "failing when adopted"',
+			new_string: '"compile": "failing when adopted", "lint": "x"',
+		}) ?? "",
+		/step `lint` is the user's call/,
 	);
-	assert.equal(edit({ old_string: '"stories": false', new_string: '"stories": false, "private": false' }), undefined);
 	assert.equal(
-		edit({ content: '{ "baseplate": { "rules": { "stories": false } }, "name": "x" }\n' }, "Write"),
+		edit({ old_string: '"compile": "failing when adopted"', new_string: "" }),
 		undefined,
-		"a rule already off stays off",
-	);
-	assert.match(
-		edit({ content: '{ "baseplate": { "rules": { "stories": false, "layers": false } } }\n' }, "Write") ?? "",
-		/`layers`/,
+		"turning a step back on",
 	);
 	assert.match(
 		guardReason(
+			{ tool_name: "Bash", tool_input: { command: "node .baseplate/tooling/scripts/baseline.ts" } },
+			root,
+			root,
+		) ?? "",
+		/user's call/,
+	);
+	const settings = { ...gameSettings(root), packageManager: "npm" as const, compiler: "rbxtsc" as const };
+	const bash = (command: string) => guardReason({ tool_name: "Bash", tool_input: { command } }, root, root, settings);
+	assert.match(bash("pnpm add left-pad") ?? "", /npm's/);
+	assert.equal(bash("npm install left-pad"), undefined);
+	assert.equal(bash("rbxtsc -w"), undefined, "the project's own compiler");
+});
+
+test("an agent can't turn off a step in package.json of a game from before the record moved", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-legacy-"));
+	const record = { language: "typescript", adopted: "agents", check: { off: { compile: "failing when adopted" } } };
+	// A game from before the record moved out of package.json keeps it in that file's `baseplate` block.
+	const legacy = JSON.stringify({ name: "x", baseplate: record });
+	fs.writeFileSync(path.join(root, "package.json"), legacy);
+	assert.match(
+		guardReason(
 			{
-				tool_name: "apply_patch",
+				tool_name: "Edit",
 				tool_input: {
-					command:
-						'*** Begin Patch\n*** Update File: package.json\n-\t\t"rules": {}\n+\t\t"rules": { "startByName": false }\n*** End Patch',
+					file_path: "package.json",
+					old_string: '"compile":"failing when adopted"',
+					new_string: '"compile":"failing when adopted","lint":"x"',
 				},
 			},
 			root,
 			root,
 		) ?? "",
+		/step `lint` is the user's call/,
+	);
+});
+
+test("the record is the one file of .baseplate an agent may edit, and the rest of it is the tooling's", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-record-"));
+	fs.mkdirSync(path.join(root, ".baseplate"));
+	fs.writeFileSync(
+		path.join(root, ".baseplate", "project.json"),
+		JSON.stringify({ language: "luau", start: "starter" }),
+	);
+	const edit = (file: string) =>
+		guardReason({ tool_name: "Edit", tool_input: { file_path: file, old_string: "a", new_string: "b" } }, root, root);
+	assert.equal(edit(".baseplate/project.json"), undefined);
+	assert.match(edit(".baseplate/agent-files.json") ?? "", /is generated/);
+	assert.match(edit(".baseplate/tooling/scripts/check.ts") ?? "", /it is Baseplate's/);
+	assert.match(edit(".baseplate/tooling/node_modules/x/index.js") ?? "", /it is Baseplate's/);
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("an agent can't turn off one of the check's rules, but can edit the record otherwise", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-rules-"));
+	fs.mkdirSync(path.join(root, ".baseplate"));
+	const text = `${JSON.stringify(
+		{ name: "x", language: "luau", addOns: { ui: "vide" }, rules: { stories: false }, private: true },
+		null,
+		"\t",
+	)}\n`;
+	const recordFile = path.join(root, ".baseplate", "project.json");
+	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") => {
+		fs.writeFileSync(recordFile, text);
+		return guardReason({ tool_name, tool_input: { file_path: ".baseplate/project.json", ...tool_input } }, root, root);
+	};
+	assert.match(
+		edit({ old_string: '"stories": false', new_string: '"stories": false, "naming": false' }) ?? "",
+		/`naming` is the user's call/,
+	);
+	assert.match(edit({ old_string: '"stories": false', new_string: '"layers": false' }) ?? "", /`layers`/);
+	assert.equal(edit({ old_string: '"stories": false', new_string: '"stories": false, "private": false' }), undefined);
+	assert.equal(edit({ old_string: '"private": true', new_string: '"private": false' }), undefined);
+	assert.equal(
+		edit({ content: text.replace('"name": "x"', '"name": "y"') }, "Write"),
+		undefined,
+		"a rule already off stays off",
+	);
+	assert.match(
+		edit({ content: text.replace('"stories": false', '"stories": false, "layers": false') }, "Write") ?? "",
+		/`layers`/,
+	);
+	const record = /\t"addOns": \{[^}]*\},?\n/.exec(text)?.[0] ?? "";
+	assert.notEqual(record, "");
+	const dropped = /`naming`.*every convention rule/;
+	assert.match(edit({ old_string: record, new_string: "" }) ?? "", dropped, "delete the record of the add-ons");
+	assert.match(edit({ old_string: '"addOns"', new_string: '"addons"' }) ?? "", dropped, "rename it");
+	assert.match(edit({ content: text.replace(record, "") }, "Write") ?? "", dropped, "write without it");
+	assert.match(
+		edit({ edits: [{ old_string: record, new_string: "" }] }, "MultiEdit") ?? "",
+		dropped,
+		"the edits of a MultiEdit",
+	);
+	fs.writeFileSync(recordFile, text);
+	const patch = (command: string) =>
+		guardReason({ tool_name: "apply_patch", tool_input: { command } }, root, root) ?? "";
+	assert.match(
+		patch(
+			'*** Begin Patch\n*** Update File: .baseplate/project.json\n@@\n-\t\t"stories": false\n+\t\t"stories": false,\n+\t\t"startByName": false\n*** End Patch',
+		),
 		/`startByName`/,
+	);
+	assert.match(
+		patch(
+			`*** Begin Patch\n*** Update File: .baseplate/project.json\n@@\n-${record.trimEnd().replaceAll("\n", "\n-")}\n*** End Patch`,
+		),
+		dropped,
+		"a patch that removes the record",
 	);
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
-test("the guard knows the same rules as the check", async () => {
-	const { RULES, OFF_BY_DEFAULT } = await import("../scripts/rules.ts");
-	assert.deepEqual([...RULE_NAMES].sort(), Object.keys(RULES).sort());
-	assert.deepEqual([...OFF_BY_DEFAULT_GUARD].sort(), [...OFF_BY_DEFAULT].sort());
-});
-
-test("turning a rule off counts removing the true that turned on one that is off by default", () => {
-	assert.deepEqual(rulesTurnedOff('"rules": { "specs": true }', '"rules": {}'), ["specs"]);
-	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "naming": false }'), ["naming"]);
-	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "specs": true }'), [], "turning one on is fine");
-	assert.deepEqual(rulesTurnedOff('"rules": {}', '"rules": { "specs": false }'), [], "already off");
+test("an agent can't delete or move a tool's config, which would leave the tool out of the check", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-configs-"));
+	for (const file of ["selene.toml", "eslint.config.ts", "biome.json", "stylua.toml", "other.toml"]) {
+		fs.writeFileSync(path.join(root, file), "");
+	}
+	const call = (payload: Payload) => guardReason(payload, root, root);
+	const bash = (command: string) => call({ tool_name: "Bash", tool_input: { command } });
+	for (const command of [
+		"rm selene.toml",
+		"git rm eslint.config.ts",
+		"rm -f ./stylua.toml",
+		"cd x && git rm --cached biome.json",
+		"mv selene.toml selene.old",
+		"git mv biome.json elsewhere/biome.json",
+		"rm *.toml",
+		"rm eslint.config.*",
+		'Remove-Item "selene.toml"',
+	]) {
+		assert.match(bash(command) ?? "", /tool's config/, command);
+	}
+	for (const command of [
+		"rm other.toml",
+		"rm src/selene.toml",
+		"cat selene.toml",
+		"echo rm selene.toml",
+		"git status",
+	]) {
+		assert.equal(bash(command), undefined, command);
+	}
+	assert.match(
+		call({ tool_name: "Delete", tool_input: { file_path: path.join(root, "biome.json") } }) ?? "",
+		/tool's config/,
+	);
+	assert.match(
+		call({
+			tool_name: "apply_patch",
+			tool_input: { command: "*** Begin Patch\n*** Delete File: selene.toml\n*** End Patch" },
+		}) ?? "",
+		/tool's config/,
+	);
+	assert.match(
+		call({
+			tool_name: "apply_patch",
+			tool_input: {
+				command: "*** Begin Patch\n*** Update File: stylua.toml\n*** Move to: old.toml\n@@\n-a\n+b\n*** End Patch",
+			},
+		}) ?? "",
+		/tool's config/,
+	);
+	assert.equal(
+		call({ tool_name: "Edit", tool_input: { file_path: "selene.toml", old_string: "a", new_string: "b" } }),
+		undefined,
+		"editing one is fine",
+	);
+	fs.rmSync(path.join(root, "selene.toml"));
+	assert.equal(bash("rm selene.toml"), undefined, "a game without it has nothing to lose");
+	fs.rmSync(root, { recursive: true, force: true });
 });
 
 test("a partial game writes its own world files, and the template edits its own tooling", () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-settings-"));
 	const write = (file_path: string, settings: Parameters<typeof guardReason>[3]) =>
 		guardReason({ tool_name: "Write", tool_input: { file_path } }, root, root, settings);
-	const full = { managed: "full", multiPlace: false, assets: false, template: false } as const;
+	const full = {
+		managed: "full",
+		multiPlace: false,
+		assets: false,
+		generator: "rogen",
+		template: false,
+		packageManager: "pnpm",
+		adopted: false,
+		compiler: "none",
+		layout: "rogen",
+	} as const;
 	const partial = { ...full, managed: "partial" } as const;
 	assert.match(write("projects/lobby/world.project.json", full) ?? "", /is generated/);
 	assert.equal(
@@ -639,7 +830,86 @@ test("a partial game writes its own world files, and the template edits its own 
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
+test("the code's project file is Rogen's to write, and a game without Rogen writes it by hand", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-generator-"));
+	const write = (file_path: string, settings: Parameters<typeof guardReason>[3]) =>
+		guardReason({ tool_name: "Write", tool_input: { file_path } }, root, root, settings);
+	const rogen = {
+		managed: "full",
+		multiPlace: false,
+		assets: false,
+		generator: "rogen",
+		template: false,
+		packageManager: "pnpm",
+		adopted: false,
+		compiler: "none",
+		layout: "rogen",
+	} as const;
+	const byHand = { ...rogen, generator: "none" } as const;
+	assert.match(write("default.project.json", rogen) ?? "", /Rogen writes it/);
+	assert.match(write("projects/lobby/default.project.json", rogen) ?? "", /Rogen writes it/);
+	assert.equal(write("default.project.json", byHand), undefined);
+	assert.equal(write("projects/lobby/default.project.json", byHand), undefined);
+	assert.match(write("game.project.json", byHand) ?? "", /is generated/, "game-project.ts still writes it");
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
 test("running the check through mise x counts as the check, at the tooling's path", () => {
-	assert.ok(runsTask("mise x -- node .baseplate/tooling/scripts/check.ts"));
-	assert.ok(!runsTask("mise x -- node scripts/check.ts"));
+	assert.ok(runsCheck("mise x -- node .baseplate/tooling/scripts/check.ts"));
+	assert.ok(!runsCheck("mise x -- node scripts/check.ts"));
+});
+
+test("the baseline guard reads a command as the shell does: it stops a runtime running the script, however it is spelled, and nothing that only names it", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guard-baseline-"));
+	fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "x", baseplate: { adopted: "agents" } }));
+	const reason = (command: string) => guardReason({ tool_name: "Bash", tool_input: { command } }, dir, dir);
+	for (const command of [
+		"node .baseplate/tooling/scripts/baseline.ts",
+		"node .baseplate/tooling/scripts/baselin?.ts",
+		"mise exec -- node .baseplate/tooling/scripts/baseline.ts",
+		"cd .baseplate/tooling/scripts; node baseline.ts",
+		"node .baseplate/tooling/scripts/check.ts --baseline",
+		"npm pkg set baseplate.check.off.place=skip",
+		"pnpm pkg set baseplate.check.off.place=skip",
+	]) {
+		assert.match(reason(command) ?? "", /user's|records what the user chose/, command);
+	}
+	for (const command of [
+		"grep -n node .baseplate/tooling/scripts/baseline.ts",
+		"git commit -m 'explain why node runs baseline.ts once'",
+		"npm pkg get name",
+	]) {
+		assert.equal(reason(command), undefined, command);
+	}
+	// The record by any case, as on a case-insensitive filesystem.
+	fs.mkdirSync(path.join(dir, ".baseplate"));
+	fs.writeFileSync(
+		path.join(dir, ".baseplate", "project.json"),
+		JSON.stringify({ language: "luau", adopted: "agents" }),
+	);
+	const write = (file: string) =>
+		guardReason(
+			{
+				tool_name: "Write",
+				tool_input: {
+					file_path: file,
+					content: JSON.stringify({ language: "luau", adopted: "agents", check: { off: { place: "x" } } }),
+				},
+			},
+			dir,
+			dir,
+		);
+	assert.match(write(".baseplate/project.json") ?? "", /step `place` is the user's call/);
+	assert.match(write(".baseplate/PROJECT.JSON") ?? "", /step `place` is the user's call/);
+});
+
+test("in an adopted project the guard keeps to the files the tooling writes, never the project's own project files", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guard-adopted-"));
+	fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "x", baseplate: { adopted: "agents" } }));
+	const edit = (file: string) =>
+		guardReason({ tool_name: "Edit", tool_input: { file_path: file, old_string: "a", new_string: "b" } }, dir, dir);
+	assert.match(edit("baseplate.game.project.json") ?? "", /is generated/);
+	assert.match(edit("baseplate.test.project.json") ?? "", /is generated/);
+	assert.equal(edit("game.project.json"), undefined, "the project's own game.project.json");
+	assert.equal(edit("test.project.json"), undefined);
 });

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { parseNameAndPath, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
-import { create, tempDir } from "./helpers.ts";
+import { create, recordOf, tasksOf, tempDir } from "./helpers.ts";
 
 async function guardsEdit(dir: string, file: string): Promise<string | undefined> {
 	const guard = (await import(pathToFileURL(path.join(dir, ".baseplate/tooling/hooks/guard.ts")).href)) as {
@@ -63,6 +63,8 @@ test("applies the chosen add-ons", () => {
 		cwd,
 		"my-game",
 		"--no-git",
+		"--layout",
+		"rogen",
 		"--language",
 		"typescript",
 		"--state",
@@ -77,6 +79,7 @@ test("applies the chosen add-ons", () => {
 	assert.equal(run.status, 0, run.stderr);
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
+		layout: "rogen",
 		places: "single",
 		managed: "partial",
 		state: "charm",
@@ -111,6 +114,7 @@ test("takes Reflex, Lapis and Flamework Components by default, partially managed
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
+		layout: "rojo",
 		places: "single",
 		managed: "partial",
 		state: "reflex",
@@ -119,7 +123,7 @@ test("takes Reflex, Lapis and Flamework Components by default, partially managed
 		assets: "none",
 	});
 	assert.doesNotMatch(fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8"), /asphalt/);
-	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/game/player-data")));
+	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/server/game/player-data")));
 	const full = create(cwd, "full", "--no-git", "--language", "typescript", "--managed", "full");
 	assert.equal(JSON.parse(full.stdout).addOns.assets, "asphalt");
 	assert.match(fs.readFileSync(path.join(cwd, "full/mise.toml"), "utf8"), /asphalt/);
@@ -127,12 +131,13 @@ test("takes Reflex, Lapis and Flamework Components by default, partially managed
 
 test("creates a Luau game from the Luau template", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "coin-rush", "--no-git", "--language", "luau", "--managed", "full");
+	const run = create(cwd, "coin-rush", "--no-git", "--layout", "rogen", "--language", "luau", "--managed", "full");
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as { language: string; addOns: Record<string, string> };
 	assert.equal(result.language, "luau");
 	assert.deepEqual(result.addOns, {
 		ui: "vide",
+		layout: "rogen",
 		places: "single",
 		managed: "full",
 		state: "charm",
@@ -143,10 +148,12 @@ test("creates a Luau game from the Luau template", () => {
 
 	const dir = path.join(cwd, "coin-rush");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-	const pkg = JSON.parse(read("package.json"));
-	assert.equal(pkg.name, "coin-rush");
-	assert.equal(pkg.baseplate.language, "luau");
-	assert.equal(pkg.dependencies, undefined, "the game's packages are Wally's");
+	assert.equal(recordOf(dir).name, "coin-rush");
+	assert.equal(recordOf(dir).language, "luau");
+	assert.ok(
+		!fs.existsSync(path.join(dir, "package.json")),
+		"the game's packages are Wally's, so it has no package.json",
+	);
 	assert.match(read("wally.toml"), /Vide = "centau\/vide@=/);
 	assert.ok(fs.existsSync(path.join(dir, "wally.lock")));
 	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
@@ -168,8 +175,11 @@ test("creates a Luau game from the Luau template", () => {
 	for (const typescript of ["eslint.config.ts", "src/app/server/main.server.ts"]) {
 		assert.ok(!fs.existsSync(path.join(dir, typescript)), `${typescript} is the TypeScript template's`);
 	}
-	// Its tsconfig.json only points editors at the tooling's.
-	assert.match(read("tsconfig.json"), /"files": \[\],\s*"references": \[\{ "path": "\.\/tsconfig\.node\.json" \}\]/);
+	// Its Node tooling has a tsconfig.json of its own, in .baseplate/tooling.
+	for (const none of ["tsconfig.json", "tsconfig.node.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]) {
+		assert.ok(!fs.existsSync(path.join(dir, none)), `a Luau game has no ${none}`);
+	}
+	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/tsconfig.json")));
 	for (const generated of ["node_modules", "Packages", "DevPackages", ".luau-lsp", "sourcemap.json"]) {
 		assert.ok(!fs.existsSync(path.join(dir, generated)), `${generated} isn't copied`);
 	}
@@ -181,6 +191,8 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 		cwd,
 		"my-game",
 		"--no-git",
+		"--layout",
+		"rogen",
 		"--language",
 		"luau",
 		"--state",
@@ -198,7 +210,7 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 	assert.match(wally, /\[dependencies\][^[]*Charm = "littensy\/charm@=/);
 	assert.match(wally, /\[dependencies\][^[]*Jecs = "ukendio\/jecs@=/);
 	assert.match(wally, /\[server-dependencies\]\nProfileStore = "lm-loleris\/profilestore@=/);
-	assert.equal(JSON.parse(read("package.json")).dependencies, undefined, "no npm packages for the game");
+	assert.ok(!fs.existsSync(path.join(dir, "package.json")), "no npm packages for the game");
 
 	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "src/features/spinner/server/SpinnerService.luau")));
@@ -213,7 +225,19 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 
 test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--ui", "react", "--state", "charm");
+	const run = create(
+		cwd,
+		"my-game",
+		"--no-git",
+		"--layout",
+		"rogen",
+		"--language",
+		"luau",
+		"--ui",
+		"react",
+		"--state",
+		"charm",
+	);
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -240,13 +264,13 @@ test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () =
 
 test("adds Asphalt's Luau module", async () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--assets", "asphalt");
+	const run = create(cwd, "my-game", "--no-git", "--layout", "rogen", "--language", "luau", "--assets", "asphalt");
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 	const mise = read("mise.toml");
 	assert.match(mise, /asphalt/);
-	assert.match(mise, /\[tasks\.assets\]/);
+	assert.match(tasksOf(dir), /^\[assets\]$/m);
 	assert.match(read("asphalt.toml"), /src\/game\/assets\/shared/);
 	assert.match((await guardsEdit(dir, "src/game/assets/shared/Assets.luau")) ?? "", /mise run assets/);
 });
@@ -317,7 +341,7 @@ test("refuses an add-on choice that doesn't exist", () => {
 
 test("swaps React for Vide", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--ui", "vide");
+	const run = create(cwd, "my-game", "--no-git", "--layout", "rogen", "--language", "typescript", "--ui", "vide");
 	assert.equal(run.status, 0, run.stderr);
 
 	const dir = path.join(cwd, "my-game");
@@ -445,7 +469,17 @@ test("puts the rate limiter in the shared code of a multi-place game", () => {
 
 test("uploads assets with Asphalt", async () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--assets", "asphalt");
+	const run = create(
+		cwd,
+		"my-game",
+		"--no-git",
+		"--layout",
+		"rogen",
+		"--language",
+		"typescript",
+		"--assets",
+		"asphalt",
+	);
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -459,7 +493,7 @@ test("uploads assets with Asphalt", async () => {
 	assert.ok(fs.existsSync(path.join(dir, "assets")));
 	const mise = read("mise.toml");
 	assert.match(mise, /\[tools\][^[]*"github:jackTabsCode\/asphalt" = "\d[^"]*"\n/, "the tool joins [tools]");
-	assert.match(mise, /\n\[tasks\.assets\]\n/);
+	assert.match(tasksOf(dir), /\n\[assets\]\n/);
 	assert.equal(
 		read(".baseplate/tooling/scripts/check.ts").match(/node \.baseplate\/tooling\/scripts\/assets\.ts --check/g)
 			?.length,

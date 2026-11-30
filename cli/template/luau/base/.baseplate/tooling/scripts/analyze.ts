@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 // cross-spawn finds luau-lsp on Windows without a shell, which would split paths with spaces.
 import spawn from "cross-spawn";
+import { gameModel, generatedProjects } from "../hooks/game.ts";
 
 const ROOT = process.env.ROOT ?? process.cwd();
 const definitions = path.join(ROOT, ".luau-lsp", "globalTypes.d.luau");
@@ -19,9 +20,17 @@ if (!fs.existsSync(definitions)) {
 }
 // With --tooling, the tooling's own Luau (its Lune scripts and the test harness), from the root.
 const tooling = process.argv[2] === "--tooling";
+const model = gameModel(ROOT);
+// This place's folders, from here, and the shared code's in a multi-place game, from the game's root.
 const placeSources = tooling
 	? [path.join(".baseplate", "tooling", "scripts")]
-	: ["src", "tests", path.join(ROOT, "projects", "common", "src")].filter((dir) => fs.existsSync(dir));
+	: [...model.roots, ...model.tests].flatMap((folder) => {
+			const full = path.join(ROOT, folder);
+			const here = path.relative(process.cwd(), full);
+			if (!fs.existsSync(full)) return [];
+			if (!here.startsWith("..")) return [here];
+			return folder.startsWith("projects/common/") ? [full] : [];
+		});
 const given = tooling ? [] : process.argv.slice(2).map((file) => path.resolve(ROOT, file));
 const sources =
 	given.length === 0
@@ -33,16 +42,19 @@ const sources =
 				)
 				.map((file) => path.relative(process.cwd(), file));
 if (sources.length === 0) process.exit(0);
-const project = (
-	fs.existsSync("game.project.json") ? JSON.parse(fs.readFileSync("game.project.json", "utf8")) : {}
-) as { globIgnorePaths?: string[] };
+const gameProject = generatedProjects(model.adopted).game;
+const project = (fs.existsSync(gameProject) ? JSON.parse(fs.readFileSync(gameProject, "utf8")) : {}) as {
+	globIgnorePaths?: string[];
+};
 // luau-lsp matches its globs against paths from here, as the project file's are.
 const ignored = (project.globIgnorePaths ?? []).map((glob) => `--ignore=${glob}`);
 
 const HINTS: [RegExp, string][] = [
 	[
 		/not found in external type 'StarterPlayer'/,
-		"client code is copied into StarterPlayerScripts, so drop one `.Parent`: from `src/app/client/`, a feature's client code is `script.Parent.Parent.features.<feature>`, there once the feature has client code.",
+		"client code is copied into StarterPlayerScripts, so drop one `.Parent`: from `" +
+			(model.layout === "rojo" ? "src/client/app/" : "src/app/client/") +
+			"`, a feature's client code is `script.Parent.Parent.features.<feature>`, there once the feature has client code.",
 	],
 	[
 		/not found in external type '(Model|Instance|Player|PlayerGui|Folder|Backpack)'/,
@@ -50,7 +62,7 @@ const HINTS: [RegExp, string][] = [
 	],
 	[
 		/Unknown require/,
-		"`rogen where <file>` prints the require path of the module the file holds; client code reaches other client code from `script`.",
+		`\`${model.generator === "rogen" ? "rogen where" : "node .baseplate/tooling/scripts/where.ts"} <file>\` prints the require path of the module the file holds; client code reaches other client code from \`script\`.`,
 	],
 	[
 		/could be nil|got '\w+\?'|Instance\?/,

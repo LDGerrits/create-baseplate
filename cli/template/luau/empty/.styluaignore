@@ -1,0 +1,6 @@
+/Packages
+/ServerPackages
+/DevPackages
+/build
+/.baseplate/tooling/**/node_modules
+/.luau-lsp

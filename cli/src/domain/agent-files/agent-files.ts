@@ -42,18 +42,28 @@ const AGENT_FOLDERS = [
  */
 export const TOOLING_DIR = ".baseplate/tooling";
 
-/** The tooling's files in `dir`, by path from the game's root, and which are executable. */
+/**
+ * The tooling's files in `dir`, by path from the game's root, and which are executable. Not what is
+ * installed (`node_modules`, with its cache): the tooling's package.json and lockfile say what it is.
+ */
 export function readTooling(dir: string): { files: Files; executable: Set<string> } {
 	const found = { files: {} as Files, executable: new Set<string>() };
 	const root = path.join(dir, TOOLING_DIR);
 	if (!fs.existsSync(root)) return found;
-	for (const entry of fs.readdirSync(root, { recursive: true, encoding: "utf8" })) {
-		const at = path.join(root, entry);
-		if (!fs.statSync(at).isFile()) continue;
-		const relative = `${TOOLING_DIR}/${entry.split(path.sep).join("/")}`;
-		found.files[relative] = fs.readFileSync(at, "utf8");
-		if ((fs.statSync(at).mode & 0o111) !== 0) found.executable.add(relative);
-	}
+	const walk = (folder: string) => {
+		for (const entry of fs.readdirSync(path.join(root, folder), { withFileTypes: true })) {
+			const relative = folder === "" ? entry.name : `${folder}/${entry.name}`;
+			if (entry.isDirectory()) {
+				if (entry.name !== "node_modules") walk(relative);
+				continue;
+			}
+			const at = path.join(root, relative);
+			if (!fs.statSync(at).isFile()) continue;
+			found.files[`${TOOLING_DIR}/${relative}`] = fs.readFileSync(at, "utf8");
+			if ((fs.statSync(at).mode & 0o111) !== 0) found.executable.add(`${TOOLING_DIR}/${relative}`);
+		}
+	};
+	walk("");
 	return found;
 }
 
@@ -61,9 +71,29 @@ export function readTooling(dir: string): { files: Files; executable: Set<string
 export const sameTooling = (a: Files, b: Files) =>
 	Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([file, text]) => b[file] === text);
 
-/** Replaces the game's tooling with `tooling`, whole. */
+/** Replaces the game's tooling with `tooling`, whole; the packages installed in it stay, for the install to bring up to date. */
 export function writeTooling(dir: string, tooling: { files: Files; executable: Set<string> }) {
-	fs.rmSync(path.join(dir, TOOLING_DIR), { recursive: true, force: true });
+	const root = path.join(dir, TOOLING_DIR);
+	// Each folder of installed packages stays: the lockfile's install, not this, says what it holds.
+	const clear = (folder: string) => {
+		if (!fs.existsSync(folder)) return;
+		for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+			if (entry.name === "node_modules") continue;
+			const at = path.join(folder, entry.name);
+			if (entry.isDirectory()) {
+				clear(at);
+				if (fs.readdirSync(at).length === 0) fs.rmdirSync(at);
+			} else fs.rmSync(at, { force: true });
+		}
+	};
+	clear(root);
+	// A group of packages the project no longer qualifies for leaves its installed packages behind.
+	const groups = path.join(root, "packages");
+	for (const group of fs.existsSync(groups) ? fs.readdirSync(groups) : []) {
+		if (!(`${TOOLING_DIR}/packages/${group}/package.json` in tooling.files)) {
+			fs.rmSync(path.join(groups, group), { recursive: true, force: true });
+		}
+	}
 	for (const [file, text] of Object.entries(tooling.files)) {
 		const at = path.join(dir, file);
 		fs.mkdirSync(path.dirname(at), { recursive: true });

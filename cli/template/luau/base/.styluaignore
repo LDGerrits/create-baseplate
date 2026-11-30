@@ -2,5 +2,5 @@
 /ServerPackages
 /DevPackages
 /build
-/node_modules
+/.baseplate/tooling/**/node_modules
 /.luau-lsp

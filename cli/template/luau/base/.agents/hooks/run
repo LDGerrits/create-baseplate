@@ -38,5 +38,20 @@ if ! mise=$(command -v mise 2>/dev/null); then
 	PATH="$PATH:$HOME/.local/bin"
 	export PATH
 fi
+# A Rokit, Aftman or Foreman shim answers for any tool name, and fails outside its own project
+# ("Failed to find tool 'rojo'") or runs another version. The tools here are mise's, which `mise exec`
+# puts first; these shims go last, so they can only answer for a tool mise and the system don't have.
+front=
+back=
+IFS=:
+for dir in $PATH; do
+	case $dir in
+	*/.rokit/bin | */.aftman/bin | */.foreman/bin) back="$back:$dir" ;;
+	*) front="$front:$dir" ;;
+	esac
+done
+unset IFS
+PATH="${front#:}$back"
+export PATH
 [ -x "$mise" ] || failed "$@"
 printf '%s' "$input" | "$mise" exec --quiet -- node ".baseplate/tooling/hooks/$hook" "$@" || failed "$@"

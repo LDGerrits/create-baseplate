@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { luauFolders } from "./luau.ts";
+import { luauFolders, placeFolders } from "./luau.ts";
 
 function game(files: string[]) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "luau-folders-"));
@@ -19,7 +19,7 @@ test("finds no folder in a game without Luau files", () => {
 	assert.deepEqual(luauFolders(root, ["src", "tests"]), []);
 });
 
-test("finds the folders that hold a .luau file, and not the compiler's output", () => {
+test("finds the folders that hold a .luau file", () => {
 	const root = game([
 		"src/game/mod/server/mod.luau",
 		"tests/e2e/shop.luau",
@@ -28,16 +28,25 @@ test("finds the folders that hold a .luau file, and not the compiler's output", 
 	]);
 	assert.deepEqual(luauFolders(root, ["src", "tests"]), ["src", "tests"]);
 	assert.deepEqual(luauFolders(root, ["src"]), ["src"]);
+	assert.deepEqual(luauFolders(root, ["src", "missing"]), ["src"]);
 });
 
-test("looks in each place of a multi-place game and its shared code", () => {
+test("keeps the folders it is given, such as each place's and the shared code's", () => {
 	const root = game([
 		"projects/common/src/mod.luau",
 		"projects/lobby/tests/e2e/lobby.luau",
 		"projects/game/src/app/x.ts",
 	]);
-	assert.deepEqual(luauFolders(root, ["src", "tests"]), [
-		path.join("projects", "common", "src"),
-		path.join("projects", "lobby", "tests"),
+	assert.deepEqual(luauFolders(root, ["projects/common/src", "projects/game/src", "projects/lobby/tests"]), [
+		"projects/common/src",
+		"projects/lobby/tests",
 	]);
+});
+
+test("a place's folders are found on Windows, where the relative path has backslashes", () => {
+	const folders = ["projects/lobby/src", "projects/lobby/tests", "projects/arena/src", "projects/common/src"];
+	const lobby = ["projects/lobby/src", "projects/lobby/tests", "projects/common/src"];
+	assert.deepEqual(placeFolders("/game", "/game/projects/lobby", folders), lobby);
+	assert.deepEqual(placeFolders("C:\\game", "C:\\game\\projects\\lobby", folders, path.win32), lobby);
+	assert.deepEqual(placeFolders("C:\\game", "C:\\game", folders, path.win32), folders, "the root place has all");
 });

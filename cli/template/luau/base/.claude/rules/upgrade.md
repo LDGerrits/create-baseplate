@@ -2,7 +2,7 @@
 paths:
   - "**/*.baseplate-new"
   - "wally.toml"
-  - "package.json"
+  - ".baseplate/project.json"
   - "mise.toml"
 ---
 

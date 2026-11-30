@@ -150,3 +150,56 @@ test("zones anchor each layer to its source root and stop at the places", () => 
 		),
 	);
 });
+
+const SIDE_ROOTS = ["src/server", "src/client", "src/shared"];
+const sidesFor = (...files: string[]) => structureErrors(files, SIDE_ROOTS);
+
+test("in the Rojo layout, accepts the layers inside each side folder", () => {
+	assert.deepEqual(
+		sidesFor(
+			"src/server/app/main.server.ts",
+			"src/client/app/ui.storybook.ts",
+			"src/server/features/shop/shop-service.ts",
+			"src/server/features/shop/internal/prices.ts",
+			"src/shared/features/shop/shop-network.ts",
+			"src/server/game/player-data/player-data-service.ts",
+			"src/client/platform/sound/sound-player.ts",
+		),
+		[],
+	);
+});
+
+test("in the Rojo layout, refuses a file that is not in a layer, and a loose file in a layer", () => {
+	assert.match(sidesFor("src/server/main.ts")[0] ?? "", /src\/server\/ holds four folders/);
+	assert.match(sidesFor("src/shared/assets/icons.ts")[0] ?? "", /src\/shared\/ holds four folders/);
+	assert.match(sidesFor("src/server/features/shop.ts")[0] ?? "", /a feature is a folder/);
+	assert.match(sidesFor("src/client/platform/sound.ts")[0] ?? "", /no loose files directly in platform\//);
+});
+
+test("in the Rojo layout, refuses a side folder inside a side, once per folder", () => {
+	const errors = sidesFor("src/server/features/shop/client/a.ts", "src/server/features/shop/client/b.ts");
+	assert.equal(errors.length, 1);
+	assert.match(errors[0] ?? "", /already the server side.*src\/client\/features\//);
+	assert.match(sidesFor("src/client/app/server/main.ts")[0] ?? "", /already the client side/);
+});
+
+test("in the Rojo layout, refuses a module name that says nothing", () => {
+	assert.match(sidesFor("src/server/platform/utils/a.ts")[0] ?? "", /says nothing/);
+});
+
+test("in the Rojo layout, a feature's server, client and shared files are one feature in the cycle report", () => {
+	const errors = cycleErrors(
+		[
+			["src/server/features/shop/shop-service.ts", "src/server/features/quests/quest-service.ts"],
+			["src/client/features/quests/quest-controller.ts", "src/shared/features/shop/shop-network.ts"],
+		],
+		SIDE_ROOTS,
+	);
+	assert.equal(errors.length, 1);
+	assert.match(errors[0] ?? "", /features\/quests and features\/shop|features\/shop and features\/quests/);
+});
+
+test("in the Rojo layout, the layer zones hold between the side folders", () => {
+	const zones = layerZones(SIDE_ROOTS);
+	assert.ok(zones.some((zone) => zone.target === "./src/shared/platform/**" && zone.from === "./src/server/game/**"));
+});

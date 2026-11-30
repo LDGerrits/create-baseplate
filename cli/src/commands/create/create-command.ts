@@ -46,6 +46,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 		const spec = {
 			name: options.name,
 			language: options.language,
+			start: options.start,
 			choices: options.addOns,
 			agents: options.agents,
 			version,
@@ -113,6 +114,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 				checked: commit.state === "committed" && commit.checked,
 				installed,
 				language: options.language,
+				start: options.start,
 				addOns: options.addOns,
 				agents: options.agents,
 				warnings,

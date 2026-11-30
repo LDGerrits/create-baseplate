@@ -1,6 +1,16 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { DOCS_RECORD, exportIndex, ROOT_RECORD, scopeOf, shorten, templatesOf, withoutGitEnv } from "./repo-check.ts";
+import {
+	DOCS_RECORD,
+	EMPTY_RECORD,
+	emptiesOf,
+	exportIndex,
+	ROOT_RECORD,
+	scopeOf,
+	shorten,
+	templatesOf,
+	withoutGitEnv,
+} from "./repo-check.ts";
 import { readRecord, recordFile, stagedFiles, stateId, writeRecord } from "./state.ts";
 
 const git = (...args: string[]) => spawnSync("git", args, { encoding: "utf8" });
@@ -28,25 +38,48 @@ if (scope === "none") {
 	process.exit(0);
 }
 const index = stateId(top, "index");
-if (index !== undefined) {
-	const passed = readRecord(top, ROOT_RECORD) === index || (scope === "docs" && readRecord(top, DOCS_RECORD) === index);
-	if (passed) {
-		console.log("pre-commit: the check already passed on exactly the staged files.");
-		process.exit(0);
-	}
-}
-
-const args = ["scripts/check.ts", "--ci", "--quiet", ...(scope === "docs" ? ["--scope", "docs"] : [])];
 const onDisk = index !== undefined && stateId(top, "files") === index;
 const copy = recordFile(top, "staged-check");
-if (onDisk || index === undefined || copy === undefined) {
-	process.exit(spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1);
+const inPlace = onDisk || index === undefined || copy === undefined;
+
+/**
+ * Runs a script on exactly what is staged: in the working tree when it is that, else in a copy of the
+ * index. `copyFlags` are the script's, for the copy; they get whether its packages are linked in.
+ */
+let linked = false;
+let exported = false;
+function onStaged(script: string[], copyFlags: (installed: boolean) => string[]): number {
+	if (inPlace) return spawnSync(process.execPath, script, { stdio: "inherit" }).status ?? 1;
+	if (!exported) {
+		linked = exportIndex(top, copy as string).installed;
+		exported = true;
+	}
+	const run = spawnSync(process.execPath, [...script, ...copyFlags(linked)], {
+		cwd: copy,
+		env: withoutGitEnv(),
+		stdio: "inherit",
+	});
+	return run.status ?? 1;
 }
-const { installed } = exportIndex(top, copy);
-const run = spawnSync(process.execPath, [...args, "--no-record", ...(installed ? ["--no-install"] : [])], {
-	cwd: copy,
-	env: withoutGitEnv(),
-	stdio: "inherit",
-});
-if (run.status === 0) writeRecord(top, scope === "docs" ? DOCS_RECORD : ROOT_RECORD, index);
-process.exit(run.status ?? 1);
+
+const rootPassed =
+	index !== undefined &&
+	(readRecord(top, ROOT_RECORD) === index || (scope === "docs" && readRecord(top, DOCS_RECORD) === index));
+if (rootPassed) console.log("pre-commit: the check already passed on exactly the staged files.");
+else {
+	const args = ["scripts/check.ts", "--ci", "--quiet", ...(scope === "docs" ? ["--scope", "docs"] : [])];
+	const status = onStaged(args, (installed) => ["--no-record", ...(installed ? ["--no-install"] : [])]);
+	if (status !== 0) process.exit(status);
+	if (!inPlace && index !== undefined) writeRecord(top, scope === "docs" ? DOCS_RECORD : ROOT_RECORD, index);
+}
+
+// The empty projects the kit and `empty/` make: nothing else checks them.
+if (
+	emptiesOf(stagedAfterTemplateHooks).length > 0 &&
+	(index === undefined || readRecord(top, EMPTY_RECORD) !== index)
+) {
+	const status = onStaged(["scripts/check-empty.ts"], () => []);
+	if (status !== 0) process.exit(status);
+	if (!inPlace && index !== undefined) writeRecord(top, EMPTY_RECORD, index);
+}
+process.exit(0);

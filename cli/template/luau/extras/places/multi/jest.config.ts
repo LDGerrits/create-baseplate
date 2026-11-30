@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { defineConfig } from "@isentinel/jest-roblox";
+import type { ConfigInput } from "@isentinel/jest-roblox";
 import { pathsIn } from "../../.baseplate/tooling/scripts/rojo-project.ts";
 
 // jest-roblox matches the folders it runs against the project's $path strings as written, which in
@@ -19,7 +19,8 @@ const sourceFolders = pathsIn(fs.existsSync(projectFile) ? JSON.parse(fs.readFil
 	},
 );
 
-export default defineConfig({
+// Type only: jest-roblox is installed in .baseplate/tooling/node_modules, which this file cannot import from at run time.
+export default {
 	rootDir: "../..",
 	placeFile: "projects/PLACE/build/test.rbxl",
 	rojoProject: project,
@@ -30,4 +31,4 @@ export default defineConfig({
 	test: {
 		testMatch: ["**/*.spec.luau"],
 	},
-});
+} satisfies ConfigInput;

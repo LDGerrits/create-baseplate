@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { cycleErrors, importEdges, structureErrors } from "./layers.ts";
-import { readRules, underRule, unknownRuleErrors } from "./rules.ts";
+import { gameModel, mappedIn } from "../hooks/game.ts";
+import { cycleErrors, importEdges, rootOf, structureErrors } from "./layers.ts";
+import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
 import {
 	disableErrors,
 	duplicateErrors,
@@ -21,8 +22,10 @@ const multi = fs.existsSync("projects");
 const places = multi
 	? fs.readdirSync("projects").filter((place) => place !== "common" && fs.existsSync(`projects/${place}/src`))
 	: [""];
-const sourceRoots = multi ? ["projects/common/src", ...places.map((place) => `projects/${place}/src`)] : ["src"];
 
+const model = gameModel();
+const sourceRoots = model.roots;
+const layerRoots = model.layerRoots;
 const errors: string[] = [];
 const rules = readRules();
 errors.push(...unknownRuleErrors(rules.unknown));
@@ -55,20 +58,38 @@ for (const file of filesUnder(".")) {
 }
 
 for (const file of sources) {
-	errors.push(...underRule("startByName", rules.off, startErrors(file, fs.readFileSync(file, "utf8"))));
+	errors.push(
+		...underRule("startByName", rules.off, startErrors(file, fs.readFileSync(file, "utf8"), model.layout === "rojo")),
+	);
 }
 
-errors.push(...underRule("layers", rules.off, structureErrors(sources, sourceRoots)));
+errors.push(...underRule("layers", rules.off, structureErrors(sources, layerRoots)));
+if (model.layout === "rojo") {
+	errors.push(
+		...underRule(
+			"layers",
+			rules.off,
+			sources
+				.filter((file) => rootOf(file, layerRoots) === undefined)
+				.map(
+					(file) =>
+						`${file}: ${sourceRoots.join(", ")} holds three folders, server/, client/ and shared/, and nothing else: code goes in the one that runs it.`,
+				),
+		),
+	);
+}
 errors.push(
 	...cycleErrors(
 		importEdges(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")])), path.posix.join),
-		sourceRoots,
+		layerRoots,
 	),
 );
 
-errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));
+if (stackRuleOn("remotes", model)) {
+	errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));
+}
 const read = (file: string) => fs.readFileSync(file, "utf8");
-const testDirs = multi ? places.map((place) => `projects/${place}/tests/e2e`) : ["tests/e2e"];
+const testDirs = model.tests.map((dir) => `${dir}/e2e`);
 const testFolder = (file: string) => {
 	if (!multi) return "tests/e2e";
 	const place = file.split("/")[1] ?? "";
@@ -83,19 +104,7 @@ errors.push(
 	...underRule("specs", rules.off, specErrors(sources, read)),
 	...underRule("e2e", rules.off, e2eErrors(sources, e2eTests, read, testFolder)),
 	...underRule("stories", rules.off, storyErrors(sources, read)),
-	...packageErrors(
-		read("package.json"),
-		mountedScopes(
-			[".", ...places.map((place) => `projects/${place}`)].flatMap((dir) =>
-				fs.existsSync(dir)
-					? fs
-							.readdirSync(dir)
-							.filter((file) => file.endsWith(".rogen.json"))
-							.map((file) => read(path.posix.join(dir, file)))
-					: [],
-			),
-		),
-	),
+	...packageErrors(read("package.json"), mountedScopes(model.packages.map((mount) => mount.path)), mappedIn(model)),
 	...(fs.existsSync("pnpm-lock.yaml") ? duplicateErrors(read("pnpm-lock.yaml")) : []),
 );
 

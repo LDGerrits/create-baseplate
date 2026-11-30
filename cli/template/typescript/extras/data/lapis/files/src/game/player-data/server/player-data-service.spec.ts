@@ -4,6 +4,7 @@ import DataStoreServiceMock from "@rbxts/lapis-mockdatastore";
 import { RunService } from "@rbxts/services";
 import { DEFAULT_PLAYER_DATA, type PlayerData } from "./player-data";
 import { PlayerDataService } from "./player-data-service";
+import { seedPlayerData } from "./seed-player-data";
 
 let collections = 0;
 const newService = () => PlayerDataService.withCollection(`Test_${++collections}`);
@@ -17,8 +18,9 @@ const fakePlayer = (userId: number) => ({ UserId: userId, Parent: game, Kick: ()
 const whileSimulating = RunService.IsRunning() ? describe : describe.skip;
 
 describe("PlayerDataService", () => {
+	const store = new DataStoreServiceMock();
 	beforeAll(() => {
-		setConfig({ dataStoreService: new DataStoreServiceMock() });
+		setConfig({ dataStoreService: store });
 	});
 
 	whileSimulating("with data loaded", () => {
@@ -26,6 +28,14 @@ describe("PlayerDataService", () => {
 			const service = newService();
 			expect(await service.load(1)).toBe(true);
 			expect(service.get(1)).toMatchObject(DEFAULT_PLAYER_DATA);
+		});
+
+		it("loads data saved by an earlier version", async () => {
+			// Saved before any migration existed, when a player's data was only this.
+			seedPlayerData(store, "Test_Earlier", 7, { coins: 5 });
+			const service = PlayerDataService.withCollection("Test_Earlier");
+			expect(await service.load(7)).toBe(true);
+			expect(service.get(7)).toEqual({ coins: 5 });
 		});
 
 		it("keeps an update after the player leaves and rejoins", async () => {

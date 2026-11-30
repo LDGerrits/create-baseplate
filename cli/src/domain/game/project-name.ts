@@ -5,6 +5,7 @@ const TEMPLATE_NAME = "my-game";
 const NAMED_FILES = [
 	"package.json",
 	"default.rogen.json",
+	"default.project.json",
 	"src/app/client/ui.storybook.ts",
 	"src/app/client/Game.storybook.luau",
 	"AGENTS.md",

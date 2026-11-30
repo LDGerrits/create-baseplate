@@ -3,9 +3,51 @@ title: Folder layout
 description: What a created game holds, with one place or several, and what each add-on adds.
 ---
 
+## An empty project
+
+`--start empty` ([the CLI](/cli/#an-empty-project)) makes a Rojo project, in either language, with the agent kit and no starter game. A Luau project:
+
+```
+src/
+  server/              ServerScriptService.Server: runs on the server
+  client/              StarterPlayerScripts.Client: runs on each player's device
+  shared/              ReplicatedStorage.Shared: both
+default.project.json   maps those folders into the game; written by hand, tracked
+stylua.toml, selene.toml, .luaurc   format, lint and strict types
+.vscode/               luau-lsp's settings, which the check reads too
+.agents/, .baseplate/, mise.toml   the skills, the tooling and its tasks, the pinned tools
+```
+
+A roblox-ts project has the same three folders, which `tsc` compiles to `out/` and `default.project.json` mounts from there, with `tsconfig.json`, `eslint.config.ts` and `biome.json` for the compiler, ESLint (which keeps each side's imports and Roblox services apart) and the formatter. Neither has a `wally.toml`, tests, `world/`, Rogen configs or a Renovate setup; add Wally, Jest and the rest when the project needs them, as `AGENTS.md` describes. `mise.lock` and, in roblox-ts, `pnpm-lock.yaml` are made by the install, not shipped. The record of how it started (`start` is `empty`) is `.baseplate/project.json`, and the kit's Node packages are in `.baseplate/tooling/package.json` with their own lockfile: a Luau project has no `package.json`, and a roblox-ts project's lists only its own.
+
 ## One place
 
-A TypeScript game:
+A starter game puts its code in Rojo's standard folders (`--layout rojo`, the default), the side first, with the four layers inside each. A Luau game's `src/`:
+
+```
+src/
+  server/
+    app/               entry scripts: start the services
+    features/shop/     ShopService.luau, ShopService.spec.luau
+    game/              the always-on systems
+    platform/          game-agnostic code
+  client/
+    app/               entry scripts and the UI root
+    features/shop/     ShopController.luau
+    platform/ui/       UI primitives and their stories
+  shared/
+    features/shop/     ShopNetwork.luau
+    platform/loader/   the module loader
+default.project.json   mounts src/server, src/client and src/shared on their services; written by hand, tracked
+```
+
+Beside `src/` are the same `tests/e2e/`, `world/` (not with `--managed partial`), `.agents/`, `.baseplate/` and `mise.toml` as in the by-feature layout below. A TypeScript game is the same with `.ts` files, compiled to `out/`, which `default.project.json` mounts. There is no `default.rogen.json` and no Rogen section in `AGENTS.md`; `--layout rogen` has both. Each feature is a folder of the same name in each side that has code for it, and the check refuses a `server`, `client` or `shared` folder inside a side.
+
+`.baseplate/tooling/` holds Baseplate's tooling: the mise tasks (`tasks.toml`, which `mise.toml` includes), the scripts they run and the hooks' code. It isn't the game's to edit: the guard keeps agents out of it, `create-baseplate sync` replaces it whole with each version (Renovate's update of the `version` in `.baseplate/project.json` runs that sync), and `.gitattributes` marks it generated, so reviews collapse it. To change what a task does, define a task of the same name in `mise.toml`, which takes precedence over Baseplate's; the check's rules are switched in `.baseplate/project.json`'s `rules`. Its `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml` are the kit's npm packages, installed into `node_modules` here, which git ignores.
+
+### By feature, with Rogen
+
+`--layout rogen` keeps each feature's `server/`, `client/` and `shared/` code together in one folder, which Rogen places in the game from the folder names; a game made with `--places multi` is laid out this way too. A TypeScript game:
 
 ```
 src/
@@ -16,11 +58,11 @@ src/
 tests/e2e/             end-to-end tests
 world/                 the map and lighting, edited in Studio and synced back (not with --managed partial)
 .agents/               agents' skills, and the shim every agent tool's hooks call
-.baseplate/            Baseplate's: its tooling (the tasks' scripts and the hooks' code), its docs and records
-mise.toml, mise.lock   the pinned tools and their checksums, and the tasks
+.baseplate/            Baseplate's: its tooling (the tasks and their scripts, and the hooks' code), its docs and records
+mise.toml, mise.lock   the pinned tools and their checksums, and the game's own tasks
 ```
 
-A [Luau game](/luau/):
+A [Luau game](/luau/), by feature:
 
 ```
 src/
@@ -34,8 +76,6 @@ wally.toml, wally.lock the Roblox packages
 selene.toml, stylua.toml, .luaurc   lint, format and strict types
 .agents/, .baseplate/, mise.toml   as in a TypeScript game
 ```
-
-`.baseplate/tooling/` holds Baseplate's tooling: the scripts the mise tasks run and the hooks' code. It isn't the game's to edit: the guard keeps agents out of it, `create-baseplate sync` replaces it whole with each version (Renovate's update of `baseplate.version` runs that sync), and `.gitattributes` marks it generated, so reviews collapse it. To change what a task does, override the task in `mise.toml`; the check's rules are switched in `package.json`'s `baseplate.rules`.
 
 ## Partially managed
 

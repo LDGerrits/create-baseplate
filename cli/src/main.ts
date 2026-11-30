@@ -6,12 +6,16 @@ import { oneTypoFrom } from "./base/typo.ts";
 import { adopt, runAdopt } from "./commands/adopt/adopt-command.ts";
 import { runCreate } from "./commands/create/create-command.ts";
 import { runDoc } from "./commands/doc/doc-command.ts";
+import { runDoctor } from "./commands/doctor/doctor-command.ts";
 import { runSync, SYNC_HELP } from "./commands/sync/sync-command.ts";
 
-const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
+const { version, engines } = createRequire(import.meta.url)("../package.json") as {
+	version: string;
+	engines: { node: string };
+};
 const keepToolingTests = process.env.BASEPLATE_TOOLING_TESTS === "1";
 
-const COMMANDS = ["adopt", "sync", "doc", "help"];
+const COMMANDS = ["adopt", "sync", "doc", "doctor", "help"];
 
 const [command, ...rest] = process.argv.slice(2);
 
@@ -35,6 +39,7 @@ if (meant !== undefined) {
 	process.exit(2);
 }
 if (process.argv[2] === "doc") process.exit(runDoc(DOCS_DIR, process.argv.slice(3)));
+if (process.argv[2] === "doctor") process.exit(runDoctor(engines.node, process.argv.slice(3)));
 if (process.argv[2] === "adopt") process.exit(await runAdopt(version, process.argv.slice(3)));
 const handoff = await runCreate(version, keepToolingTests);
 if (handoff !== undefined) process.exit(await adopt(version, handoff));

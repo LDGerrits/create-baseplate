@@ -27,7 +27,6 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		const files = path.join(from, "files");
 		if (fs.existsSync(files)) fs.cpSync(files, dir, { recursive: true });
 		if (managedVariant?.files !== undefined) fs.cpSync(path.join(from, managedVariant.files), dir, { recursive: true });
-		for (const task of manifest.removeMiseTasks ?? []) removeMiseTask(dir, task);
 		const remove = manifest.removeDependencies ?? [];
 		if (language === "luau") {
 			editWally(dir, "dependencies", variant?.dependencies ?? manifest.dependencies ?? {}, remove);
@@ -89,16 +88,6 @@ function editWally(dir: string, table: string, add: Record<string, string>, remo
 			? `${toml.trimEnd()}\n\n${header}\n${body}`
 			: `${toml.slice(0, bodyStart)}${body}${rest === "" ? "" : `\n${rest.replace(/^\n+/, "")}`}`,
 	);
-}
-
-function removeMiseTask(dir: string, name: string) {
-	const file = path.join(dir, "mise.toml");
-	const mise = fs.readFileSync(file, "utf8");
-	const header = [`[tasks.${name}]`, `[tasks."${name}"]`].find((candidate) => mise.includes(`\n${candidate}\n`));
-	if (header === undefined) throw new Error(`mise.toml has no task ${name} to remove`);
-	const start = mise.indexOf(`\n${header}\n`) + 1;
-	const next = mise.indexOf("\n[", start);
-	fs.writeFileSync(file, `${mise.slice(0, start)}${next === -1 ? "" : mise.slice(next + 1)}`.replace(/\n+$/, "\n"));
 }
 
 const editFile = (dir: string, file: string, edit: (text: string) => string) => {

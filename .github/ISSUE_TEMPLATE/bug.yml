@@ -13,7 +13,7 @@ body:
     id: baseplate
     attributes:
       label: The game's `baseplate` block
-      description: From the game's `package.json`; it says which version of create-baseplate made the game, with which add-ons. If creating the game failed, the command you ran.
+      description: From the game's `.baseplate/project.json`; it says which version of create-baseplate made the game, with which add-ons. If creating the game failed, the command you ran.
       render: json
       placeholder: |
         "baseplate": { "version": "…", "addOns": { … } }

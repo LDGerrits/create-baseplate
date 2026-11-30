@@ -1,0 +1,141 @@
+# Baseplate's tasks, which mise.toml includes (task_config). create-baseplate sync replaces this file
+# with each version; to change a task, define one of the same name in mise.toml, which takes precedence.
+
+[deps]
+hide = true
+quiet = true
+description = "Make the tooling's node_modules match its pnpm-lock.yaml and the Wally packages match wally.toml; instant when they already do, so every task runs on the locked packages"
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "node .baseplate/tooling/scripts/packages.ts"]
+
+[generate]
+quiet = true
+description = "Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types"
+depends = ["deps"]
+run = [
+	# Rogen writes the project file of each *.rogen.json, where the game has any.
+	"node .baseplate/tooling/scripts/generate.ts",
+	'node .baseplate/tooling/scripts/each-place.ts --quiet "node {root}/.baseplate/tooling/scripts/game-project.ts"',
+	"node .baseplate/tooling/scripts/packages.ts --types",
+]
+
+[install]
+description = "Install packages, write the generated files, set up this clone (the commit hook, rbx-merge, the editor's language server) and bring the agent files up to the create-baseplate version .baseplate/project.json pins; safe to rerun"
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile", "mise run generate", "node .baseplate/tooling/scripts/setup.ts", "node .baseplate/tooling/scripts/agent-files.ts"]
+
+[doc]
+description = "Print a page of Baseplate's docs, for this game's create-baseplate version, offline: mise run doc testing. Without a topic, lists them"
+usage = '''
+arg "[topic]" help="The page, such as testing, ui or publishing"
+flag "--json" help="Print it as JSON, for tools"
+'''
+run = 'node .baseplate/tooling/scripts/doc.ts {{usage.topic}} {% if usage.json %}--json{% endif %}'
+
+[analyze]
+quiet = true
+description = "Type-check the game's Luau with luau-lsp, strict, against every instance in the game"
+depends = ["generate"]
+run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/analyze.ts"'
+
+[doctor]
+description = "Say what on this machine and in this game is ready and, for each problem, the command that fixes it: tools, packages, generated files, the commit hook, .env keys, Studio. Exits 1 only when something fails; --json for tools"
+usage = '''
+flag "--json" help="Print { ok, checks } as JSON, for tools"
+'''
+run = 'node .baseplate/tooling/scripts/doctor.ts {% if usage.json %}--json{% endif %}'
+
+[where]
+description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/Greeting.luau"
+usage = 'arg "<file>" help="A source file"'
+run = 'node .baseplate/tooling/scripts/where.ts {{usage.file}}'
+
+[check]
+description = "The one command to run after every change: format, type-check, lint, build, verify each place and run the tests. Runs independent steps at once and prints only a failed step's output"
+run = "node .baseplate/tooling/scripts/check.ts"
+
+[ci]
+hide = true
+description = "check, without writing fixes: fails on unformatted code. On CI, and with `-- --all`, it also reruns the tooling's own checks when they haven't changed"
+run = "node .baseplate/tooling/scripts/check.ts --ci"
+
+[test]
+quiet = true
+description = "Run the tests offline in ree: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test -- shop), or -t <name regex>"
+depends = ["generate"]
+run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/test.ts" --'
+
+["test:engine"]
+description = "Run every Jest spec, *.engine.spec included, in Roblox Studio or Open Cloud through jest-roblox"
+depends = ["generate"]
+run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROBLOX_UNIVERSE_ID,ROBLOX_PLACE_ID,JEST_ROBLOX_* -- node .baseplate/tooling/scripts/each-place.ts "jest-roblox --passWithNoTests" --'
+
+[ui]
+quiet = true
+description = "Render every UI story offline with rur; prints each picture's path"
+depends = ["generate"]
+run = 'node .baseplate/tooling/scripts/with-env.ts RUR_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/ui.ts" --'
+
+[dev]
+description = "Start the dev session: serve code to Studio, open Studio on the world, and sync each Studio save back to world/. A multi-place game names the place: mise run dev lobby"
+depends = ["generate"]
+usage = 'arg "[place]" help="The place, in a multi-place game"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts dev"'
+
+[studio]
+description = "For agents: open Studio hidden on the world with the code synced in, or join the running session, and print which Studio to drive through the MCP. A multi-place game names the place: mise run studio lobby"
+depends = ["generate"]
+usage = 'arg "[place]" help="The place, in a multi-place game"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts open"'
+
+["studio:restart"]
+description = "Reopen Studio on a place built from world/ (after a sync that merged a pull), unless a mise run dev terminal holds it. Unsaved edits in Studio are lost: sync first"
+usage = 'arg "[place]" help="The place, in a multi-place game"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts restart"'
+
+["studio:stop"]
+description = "End the session mise run studio started, closing its Studio without saving; leaves anyone else's session running"
+usage = 'arg "[place]" help="The place, in a multi-place game"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts stop"'
+
+[sync]
+description = "Save the Studio place, write its world edits into world/ (while a forge session runs), list what changed since the last commit and check the map. A multi-place game names the place: mise run sync lobby"
+usage = 'arg "[place]" help="The place, in a multi-place game"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts sync" "node {root}/.baseplate/tooling/scripts/world-session.ts report" "node {root}/.baseplate/tooling/scripts/world-changes.ts"'
+
+[render]
+description = "Pictures of the built game, from an angle and from above, framed on the whole map or one instance: mise run render --focus Workspace.Town (a multi-place game names the place: mise run render lobby). Each run takes the last one's camera and says what changed since"
+depends = ["build"]
+usage = '''
+arg "[place]" help="The place, in a multi-place game"
+flag "--focus <instance>" help="The instance to frame, such as Workspace.Town; the whole map without it" default=""
+'''
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/render.ts {{usage.focus}}"'
+
+["studio:show"]
+description = "Show the Studio an agent opened hidden, to watch it build or play (it stays in the agent's session)"
+usage = 'arg "[place]" help="The place, in a multi-place game"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "forge show"'
+
+[build]
+quiet = true
+description = "Build the whole game, code and world, to build/game.rbxl (in each place's folder, in a multi-place game)"
+depends = ["generate"]
+run = 'node .baseplate/tooling/scripts/each-place.ts "mkdir build" "rojo build {game} --output build/game.rbxl"'
+
+["publish:build"]
+hide = true
+description = "Build the place that `mise run publish` uploads, build/release.rbxl: the game without its test frameworks, specs and stories; the publish workflow runs it in a step of its own, before the step that holds the key"
+depends = ["build"]
+run = 'node .baseplate/tooling/scripts/each-place.ts "lune run {root}/.baseplate/tooling/scripts/release-place build/game.rbxl build/release.rbxl"'
+
+[publish]
+description = "Build the game and publish it to Roblox through Open Cloud, to the place in ROBLOX_PUBLISH_PLACE_ID (see .env.example); .github/workflows/publish.yml runs it for dev, stable and prod"
+depends = ["publish:build"]
+run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_PUBLISH_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/publish.ts build/release.rbxl"'
+
+[errors]
+description = "Read-only: the errors first seen in a place version, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors -- 42, or -- --hours 6"
+run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_ERRORS_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/errors.ts" --'
+
+[assets]
+description = "Upload the new and changed files in assets/ to Roblox and write their IDs to the Assets.luau module that asphalt.toml's output_path names; needs asphalt.toml's creator and ASPHALT_API_KEY in .env"
+run = "node .baseplate/tooling/scripts/with-env.ts ASPHALT_API_KEY -- node .baseplate/tooling/scripts/assets.ts"

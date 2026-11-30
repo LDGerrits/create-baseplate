@@ -13,6 +13,10 @@ for (const doc of DOCS) {
 		const text = fs.readFileSync(path.join(ROOT, doc), "utf8");
 		const missing = [
 			...(text.includes("--language") ? [] : ["--language"]),
+			...(doc.endsWith("add-ons.md") ||
+			(text.includes("--start") && text.includes("`starter`") && text.includes("`empty`"))
+				? []
+				: ["--start starter|empty"]),
 			...languages
 				.filter((language) => !text.includes(`\`${language.value}\``))
 				.map((language) => `--language ${language.value}`),

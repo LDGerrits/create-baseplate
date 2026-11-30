@@ -30,6 +30,8 @@ const commands = (prefix: string, files: string[]) => {
 const ours = (file: string) => !path.relative(process.cwd(), file).split(path.sep).includes(".baseplate");
 
 function format(files: readonly string[]) {
+	// Biome runs only where the project configures it.
+	if (!["biome.json", "biome.jsonc"].some((file) => fs.existsSync(file))) return [];
 	return commands(
 		"biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
 		files.filter((file) => fs.existsSync(file) && ours(file)),

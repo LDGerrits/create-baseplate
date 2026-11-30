@@ -5,6 +5,8 @@ import { DEFAULT_LANGUAGE, type Language, languages } from "../../cli/src/domain
 import { addOnsByLanguage, choicesFor, valuesOf } from "../../cli/src/domain/add-ons/questions.ts";
 
 const WEIGHT_PER_ADD_ON = 0.05;
+/** What an empty project costs a job, against 1 for the default starter: it installs fewer tools and runs fewer steps. */
+const EMPTY_WEIGHT = 0.6;
 
 /** One game's answers: the value for each question, by its name. */
 export type Answers = Record<string, string>;
@@ -125,14 +127,17 @@ export function generatorFor(language: Language) {
 	);
 
 	const everything = (questions.find((question) => question.name === "ui")?.values ?? [""]).map((ui, i) => {
-		const answers: Answers = withDefaults({ ui });
+		// Only what is chosen counts against a choice, not the defaults around it: a default can be what
+		// refuses a choice, as Rojo's layout refuses several places, and the game then takes another.
+		const chosen: Answers = { ui };
 		for (const question of i % 2 === 0 ? questions : questions.toReversed()) {
 			if (question.name === "ui") continue;
 			const choices = question.values.filter((value) => value !== question.defaultValue && value !== "none");
-			const fits = choices.filter((value) => allowed({ ...answers, [question.name]: value }));
-			answers[question.name] = fits[i % fits.length] ?? question.defaultValue;
+			const fits = choices.filter((value) => allowed({ ...chosen, [question.name]: value }));
+			const [first] = fits;
+			if (first !== undefined) chosen[question.name] = fits[i % fits.length] ?? first;
 		}
-		return answers;
+		return withDefaults(chosen);
 	});
 
 	const unique = (games: Answers[]) => [...new Map(games.map((game) => [flagsOf(game), game])).values()];
@@ -156,7 +161,10 @@ export function generatorFor(language: Language) {
 	const weightOf = (answers: Answers) =>
 		1 + WEIGHT_PER_ADD_ON * questions.filter((question) => answers[question.name] !== question.defaultValue).length;
 
-	return { questions, allowed, allPairs, pairsOf, flagsOf, weightOf, matrices };
+	/** The flags of the empty project, which every run creates besides the starter's games. */
+	const emptyFlags = [...(language === DEFAULT_LANGUAGE ? [] : [`--language ${language}`]), "--start empty"].join(" ");
+
+	return { questions, allowed, allPairs, pairsOf, flagsOf, weightOf, emptyFlags, matrices };
 }
 
 /** Each language's generator. */
@@ -170,7 +178,10 @@ export type Job = "pull" | "full" | "windows" | "macos" | "engine";
 export const allMatrices = Object.fromEntries(
 	(["pull", "full", "windows", "macos", "engine"] as const).map((job) => [
 		job,
-		Object.values(generators).flatMap((generator) => generator.matrices[job].map(generator.flagsOf)),
+		Object.values(generators).flatMap((generator) => [
+			...generator.matrices[job].map(generator.flagsOf),
+			...(job === "engine" ? [] : [generator.emptyFlags]),
+		]),
 	]),
 ) as Record<Job, string[]>;
 
@@ -195,7 +206,7 @@ export interface Batch {
 	language: Language;
 	/** The flags that create each game. */
 	games: string[];
-	/** Whether the job checks the language's template (cli/template/<language>/base) too. */
+	/** Whether the job checks the language's template (cli/template/<language>/base) and its corpus, in both layouts, too. */
 	template: boolean;
 	/** The Node this batch runs the CLI under, when it isn't the default one. */
 	node?: string;
@@ -291,7 +302,13 @@ export function plan({
 		Object.entries(generators).flatMap(([language, generator]) =>
 			batchesOf(
 				language as Language,
-				generator.matrices[job].map((game) => ({ flags: generator.flagsOf(game), weight: generator.weightOf(game) })),
+				[
+					...generator.matrices[job].map((game) => ({
+						flags: generator.flagsOf(game),
+						weight: generator.weightOf(game),
+					})),
+					{ flags: generator.emptyFlags, weight: EMPTY_WEIGHT },
+				],
 				{ template },
 			),
 		);
@@ -338,7 +355,9 @@ function describe(event: string, result: Plan): string {
 		const games = batches.reduce((sum, batch) => sum + batch.games.length, 0);
 		lines.push(`  ${job}: ${games} games in ${batches.length} jobs`);
 		for (const batch of batches) {
-			lines.push(`    ${batch.name}${batch.template ? " (+ template)" : ""}: ${batch.games.length}`);
+			lines.push(
+				`    ${batch.name}${batch.template ? " (+ template, corpus in both layouts)" : ""}: ${batch.games.length}`,
+			);
 			for (const game of batch.games) lines.push(`      ${game || "(no add-ons)"}`);
 		}
 	}

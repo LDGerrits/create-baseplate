@@ -21,9 +21,29 @@ export interface AddOn {
 	readonly group: "shape" | "stack";
 	/** What the question picks, for the summary of the recommended stack, such as "player data". */
 	readonly topic: string;
+	/** A condition on the default, added to the question's --help line. */
+	readonly note?: string;
+	/** Said in the prompt when the earlier answers leave this question one choice, which is taken without asking. */
+	readonly onlyFit?: string;
 }
 
 export const NONE = "none";
+
+const layout: AddOn = {
+	name: "layout",
+	valueName: "layout",
+	question: "How should the code's folders be laid out?",
+	choices: [
+		{ value: "rojo", label: "By side, in Rojo's standard folders: src/server, src/client, src/shared" },
+		{ value: "rogen", label: "By feature, with Rogen: features/<feature>/server, client, shared" },
+	],
+	defaultValue: "rojo",
+	allowNone: false,
+	group: "shape",
+	topic: "how the code's folders are laid out, by side in Rojo's standard folders or by feature with Rogen",
+	note: "with --places multi, rogen is taken",
+	onlyFit: "Several places are laid out by feature, with Rogen, so the code's folders follow.",
+};
 
 const places: AddOn = {
 	name: "places",
@@ -84,6 +104,7 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			group: "stack",
 		},
 		places,
+		layout,
 		managed,
 		{
 			name: "state",
@@ -141,6 +162,7 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			group: "stack",
 		},
 		places,
+		layout,
 		managed,
 		{
 			name: "state",
@@ -211,6 +233,9 @@ export const managedOf = (chosen: Partial<AddOnChoices>): Managed =>
 
 export const isMultiPlace = (chosen: AddOnChoices) => chosen.places === "multi";
 
+/** Whether the starter's code is in Rojo's standard folders (`src/server`, `src/client`, `src/shared`) rather than Rogen's feature folders. */
+export const isRojoLayout = (chosen: AddOnChoices) => chosen.layout === "rojo";
+
 /**
  * A flag's --help line: what it picks, then each language's values with its default marked, as
  * "player data: profilestore (default), lapis, none" or, where the languages differ, one per language.
@@ -236,7 +261,8 @@ export function flagHelp(name: string): string {
 	const body = lists.every((list) => list === lists[0])
 		? (lists[0] ?? "")
 		: asked.map((entry, i) => `${entry.language.label}: ${lists[i]}`).join("; ");
-	return `${asked[0]?.addOn.topic ?? name}: ${body}`;
+	const note = asked[0]?.addOn.note;
+	return `${asked[0]?.addOn.topic ?? name}: ${body}${note === undefined ? "" : ` (${note})`}`;
 }
 
 /** Every value a flag accepts in any language. */
