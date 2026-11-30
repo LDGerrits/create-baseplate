@@ -283,7 +283,7 @@ A Roblox game in ${LANGUAGE_NAME[model.language]} that existed before Baseplate'
 			`The check leaves out ${left.map(([step, why]) => `\`${step}\` (${why})`).join(", ")}: the project's code failed ${left.length === 1 ? "it" : "them"} when Baseplate was added, so ${left.length === 1 ? "it is" : "they are"} turned off in \`.baseplate/project.json\`'s \`check.off\`, and what ${left.length === 1 ? "it covers isn't" : "they cover aren't"} checked yet. \`mise run check -- --include-off\` runs ${left.length === 1 ? "it" : "them"} to show what ${left.length === 1 ? "it reports" : "they report"}. When asked to fix one, fix what it reports and delete its line from that list; never add a step to it yourself (a hook stops it).`,
 		);
 	}
-	return parts.join("\n\n");
+	return [...parts, READ_ALONE].join("\n\n");
 }
 
 function typescriptPackages(model: Model): string {
@@ -320,6 +320,10 @@ There are no tests yet, and no test framework: the check says \`test (no specs)\
 
 const LANGUAGE_NAME = { luau: "Luau", typescript: "roblox-ts" } as const;
 
+/** The starter's AGENTS.md says it in its own words, since a project's intro is its own. */
+const READ_ALONE =
+	"Read this file on its own, before any other: printed with other files in one command, it is cut off in the middle.";
+
 function introOf(model: Model, name: string): string {
 	const typescript = model.language === "typescript";
 	const checks = typescript
@@ -327,7 +331,9 @@ function introOf(model: Model, name: string): string {
 		: "The check type-checks it with luau-lsp, in strict mode, against every instance the project mounts.";
 	return `# ${name}
 
-A Roblox game in ${LANGUAGE_NAME[model.language]}, started empty: Rojo syncs the code into Studio from \`default.project.json\`. ${checks} The layout of \`src/\`, the libraries and the tests are not decided yet: follow what the project already does, and ask the user before you add a framework.`;
+A Roblox game in ${LANGUAGE_NAME[model.language]}, started empty: Rojo syncs the code into Studio from \`default.project.json\`. ${checks} The layout of \`src/\`, the libraries and the tests are not decided yet: follow what the project already does, and ask the user before you add a framework.
+
+${READ_ALONE}`;
 }
 
 const WHAT_SIDE = {

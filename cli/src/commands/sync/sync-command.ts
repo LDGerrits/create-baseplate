@@ -260,8 +260,13 @@ function syncGame(dir: string, version: string, check: boolean, keepToolingTests
 	const recorded = Object.fromEntries(
 		Object.entries(origin.addOns).filter(([name, value]) => asked.has(name) || value !== NONE),
 	);
-	// A game made before the managed question had its world in files, whatever the default is now.
-	const settled = settleChoices(language, { ...recorded, managed: managedOf(recorded) });
+	// A game made before the managed question had its world in files, and one made before the layout
+	// question had Rogen's layout, whatever the defaults are now.
+	const settled = settleChoices(language, {
+		...recorded,
+		managed: managedOf(recorded),
+		layout: recorded.layout ?? "rogen",
+	});
 	if ("problem" in settled) {
 		console.log(
 			`✗ This create-baseplate can't sync the game's add-ons: ${settled.problem} Use the version the game pins.`,

@@ -95,8 +95,8 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 			{ waitFor: /Which folder should your game go in/, send: "Coin Rush\r" },
 			{ waitFor: /Will you be using Luau or TypeScript/, send: "\r" },
 			{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
-			{ waitFor: /folders be laid out/, send: "\r" },
 			{ waitFor: /one place, or several/, send: "\r" },
+			{ waitFor: /folders be laid out/, send: "\r" },
 			{ waitFor: /map live in files in git/, send: "\r" },
 			{ waitFor: /use the recommended setup/, send: "\r" },
 			{ waitFor: /Which coding agents will you use/, send: "\r" },
@@ -122,8 +122,25 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 	assert.equal(record.language, "luau");
 	assert.deepEqual([record.addOns.state, record.addOns.data, record.addOns.assets], ["charm", "profilestore", "none"]);
 	assert.equal(record.addOns.places, "single");
+	assert.equal(record.addOns.layout, "rojo", "Rojo's layout is the one offered first");
 	assert.ok(!fs.existsSync(path.join(dir, "package.json")), "a Luau game has no package.json");
 	assert.ok(!fs.existsSync(path.join(dir, ".git")), "answered no to git");
+});
+
+test("several places take Rogen's layout without asking, and say so", { skip: !hasScript }, async () => {
+	const cwd = tempDir();
+	const { shown, status } = await atTerminal(cwd, "coin-rush --language luau --no-install --no-git", [
+		{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
+		{ waitFor: /one place, or several/, send: "\u001b[B\r" },
+		{ waitFor: /map live in files in git/, send: "\r" },
+		{ waitFor: /use the recommended setup/, send: "\r" },
+		{ waitFor: /Which coding agents will you use/, send: "\r" },
+	]);
+	assert.equal(status, 0, shown);
+	assert.match(shown, /Several places are laid out by feature, with Rogen/);
+	assert.doesNotMatch(shown, /folders be laid out/);
+	const record = recordOf(path.join(cwd, "coin-rush"));
+	assert.deepEqual([record.addOns.places, record.addOns.layout], ["multi", "rogen"]);
 });
 
 test("choosing each part offers every UI library, whatever the later questions recommend", {
@@ -185,8 +202,8 @@ test("flags for a starter's libraries imply the starter: the start question is s
 }, async () => {
 	const cwd = tempDir();
 	const { shown, status } = await atTerminal(cwd, "coin-rush --language luau --ui vide --no-install --no-git", [
-		{ waitFor: /folders be laid out/, send: "\r" },
 		{ waitFor: /one place, or several/, send: "\r" },
+		{ waitFor: /folders be laid out/, send: "\r" },
 		{ waitFor: /map live in files in git/, send: "\r" },
 		{ waitFor: /use the recommended setup/, send: "\r" },
 		{ waitFor: /Which coding agents will you use/, send: "\r" },

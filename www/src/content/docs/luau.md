@@ -16,11 +16,11 @@ pnpm create baseplate my-game --language luau
 | Packages | [Wally](https://wally.run), in `wally.toml`; [wally-package-types](https://github.com/JohnnyMorganz/wally-package-types) carries each package's types into its link file |
 | Types | [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp), strict in every file (`.luaurc`), against every instance in the game |
 | Lint and format | [Selene](https://github.com/Kampfkarren/selene) and [StyLua](https://github.com/JohnnyMorganz/StyLua) |
-| Sync | [Rogen](https://github.com/LDGerrits/rogen) over [Rojo](https://rojo.space), and [rbx-forge](https://github.com/christopher-buss/rbx-forge) for Studio and syncback (not with `--managed partial`, where `mise run dev` only serves the code), as in roblox-ts games |
+| Sync | [Rojo](https://rojo.space) (with `--layout rogen`, [Rogen](https://github.com/LDGerrits/rogen) over it), and [rbx-forge](https://github.com/christopher-buss/rbx-forge) for Studio and syncback (not with `--managed partial`, where `mise run dev` only serves the code), as in roblox-ts games |
 | Tests | [jest-lua](https://github.com/jsdotlua/jest-lua) from Wally, run in ree and through jest-roblox |
 | UI | [Vide](https://github.com/centau/vide) with [Ripple](https://github.com/littensy/ripple)'s Vide hooks, or [react-lua](https://github.com/jsdotlua/react-lua) with `--ui react`; stories in UI Labs' format |
 
-mise pins every tool and locks its checksums. The scripts, hooks and Rogen, rbx-forge and jest-roblox still run on Node, which mise installs: you write Luau, and the game has no `package.json`: those tools are Baseplate's, in `.baseplate/tooling`.
+mise pins every tool and locks its checksums. The scripts, hooks and rbx-forge (and Rogen, with `--layout rogen`) and jest-roblox still run on Node, which mise installs: you write Luau, and the game has no `package.json`: those tools are Baseplate's, in `.baseplate/tooling`.
 
 ## Types for the whole game
 
@@ -28,7 +28,7 @@ mise pins every tool and locks its checksums. The scripts, hooks and Rogen, rbx-
 
 ## Where code goes
 
-The same four layers as a roblox-ts game (see [the project's shape](/project/)), in Luau's naming: `src/features/<feature>/`, `src/game/<system>/` and `src/platform/<module>/`, each with lowercase `server/`, `client/` and `shared/` folders that Rogen routes, lowercase letters and digits in folder names, and PascalCase files. Modules are required by instance path, as `rogen where <file>` prints it; client code reaches other client code from `script`, since each player gets a copy of it. The check reads every `require` through `sourcemap.json`, so a `game/` module that requires a feature, or two features that require each other, fail it however the path is written.
+The same four layers as a roblox-ts game (see [the project's shape](/project/)), in Luau's naming. By default Rojo's folders put the side first (`src/server/features/<feature>/`, `src/client/features/<feature>/`, `src/shared/features/<feature>/`: see [folder layout](/layout/)); the rest of this section describes `--layout rogen`, where a feature is one folder: `src/features/<feature>/`, `src/game/<system>/` and `src/platform/<module>/`, each with lowercase `server/`, `client/` and `shared/` folders that Rogen routes, lowercase letters and digits in folder names, and PascalCase files. Modules are required by instance path, as `rogen where <file>` prints it; client code reaches other client code from `script`, since each player gets a copy of it. The check reads every `require` through `sourcemap.json`, so a `game/` module that requires a feature, or two features that require each other, fail it however the path is written.
 
 Services and controllers are plain modules with a `start()` function. `src/app/server/Main.server.luau` starts every module named `…Service` in a `server/` folder, and `src/app/client/Start.luau` every module named `…Controller` in a `client/` folder, by name (`src/platform/loader`): lower layers first, so a new one starts without being listed anywhere. A daily reward's service is `features/dailyreward/server/DailyRewardService.luau`. `src/app/client/App.luau` is the UI root, which `Start.luau` mounts after the controllers; a screen goes in it. The check fails on a `…Service` outside `server/`, a `…Controller` outside `client/`, and a module with a `start` function that isn't named either way, since none of them would start.
 

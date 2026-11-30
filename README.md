@@ -20,7 +20,7 @@ The first question is the language, a fork in the road: `--language luau` (the d
 | `--language` | `luau`, `typescript`                        |
 | `--start`    | `starter`, `empty` (no add-on flags)        |
 | `--ui`       | `vide`, `react`                             |
-| `--layout`   | `rogen`, `rojo`                             |
+| `--layout`   | `rojo`, `rogen`                             |
 | `--places`   | `single`, `multi`                           |
 | `--managed`  | `full`, `partial`                           |
 | `--state`    | `charm`, `reflex`, `none`                   |

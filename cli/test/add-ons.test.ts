@@ -63,6 +63,8 @@ test("applies the chosen add-ons", () => {
 		cwd,
 		"my-game",
 		"--no-git",
+		"--layout",
+		"rogen",
 		"--language",
 		"typescript",
 		"--state",
@@ -112,7 +114,7 @@ test("takes Reflex, Lapis and Flamework Components by default, partially managed
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
-		layout: "rogen",
+		layout: "rojo",
 		places: "single",
 		managed: "partial",
 		state: "reflex",
@@ -121,7 +123,7 @@ test("takes Reflex, Lapis and Flamework Components by default, partially managed
 		assets: "none",
 	});
 	assert.doesNotMatch(fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8"), /asphalt/);
-	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/game/player-data")));
+	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/server/game/player-data")));
 	const full = create(cwd, "full", "--no-git", "--language", "typescript", "--managed", "full");
 	assert.equal(JSON.parse(full.stdout).addOns.assets, "asphalt");
 	assert.match(fs.readFileSync(path.join(cwd, "full/mise.toml"), "utf8"), /asphalt/);
@@ -129,7 +131,7 @@ test("takes Reflex, Lapis and Flamework Components by default, partially managed
 
 test("creates a Luau game from the Luau template", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "coin-rush", "--no-git", "--language", "luau", "--managed", "full");
+	const run = create(cwd, "coin-rush", "--no-git", "--layout", "rogen", "--language", "luau", "--managed", "full");
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as { language: string; addOns: Record<string, string> };
 	assert.equal(result.language, "luau");
@@ -189,6 +191,8 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 		cwd,
 		"my-game",
 		"--no-git",
+		"--layout",
+		"rogen",
 		"--language",
 		"luau",
 		"--state",
@@ -221,7 +225,19 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 
 test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--ui", "react", "--state", "charm");
+	const run = create(
+		cwd,
+		"my-game",
+		"--no-git",
+		"--layout",
+		"rogen",
+		"--language",
+		"luau",
+		"--ui",
+		"react",
+		"--state",
+		"charm",
+	);
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -248,7 +264,7 @@ test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () =
 
 test("adds Asphalt's Luau module", async () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--assets", "asphalt");
+	const run = create(cwd, "my-game", "--no-git", "--layout", "rogen", "--language", "luau", "--assets", "asphalt");
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -325,7 +341,7 @@ test("refuses an add-on choice that doesn't exist", () => {
 
 test("swaps React for Vide", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--ui", "vide");
+	const run = create(cwd, "my-game", "--no-git", "--layout", "rogen", "--language", "typescript", "--ui", "vide");
 	assert.equal(run.status, 0, run.stderr);
 
 	const dir = path.join(cwd, "my-game");
@@ -453,7 +469,17 @@ test("puts the rate limiter in the shared code of a multi-place game", () => {
 
 test("uploads assets with Asphalt", async () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--assets", "asphalt");
+	const run = create(
+		cwd,
+		"my-game",
+		"--no-git",
+		"--layout",
+		"rogen",
+		"--language",
+		"typescript",
+		"--assets",
+		"asphalt",
+	);
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");

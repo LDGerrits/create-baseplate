@@ -120,7 +120,10 @@ for (const language of ["typescript", "luau"]) {
 }
 
 for (const [label, args] of [
-	["a roblox-ts game", ["--language", "typescript", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"]],
+	[
+		"a roblox-ts game",
+		["--language", "typescript", "--layout", "rogen", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"],
+	],
 	[
 		"a multi-place roblox-ts game",
 		[
@@ -136,7 +139,10 @@ for (const [label, args] of [
 			"asphalt",
 		],
 	],
-	["a Luau game", ["--language", "luau", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"]],
+	[
+		"a Luau game",
+		["--language", "luau", "--layout", "rogen", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"],
+	],
 	[
 		"a multi-place Luau game",
 		["--language", "luau", "--places", "multi", "--data", "profilestore", "--assets", "asphalt"],

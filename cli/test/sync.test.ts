@@ -158,6 +158,21 @@ test("a game made before the managed question syncs as fully managed", () => {
 	assert.equal(sync(dir, "--check").status, 0);
 });
 
+test("a game made before the layout question keeps Rogen's layout when it syncs", () => {
+	for (const language of ["luau", "typescript"]) {
+		const dir = createGame("--language", language, "--layout", "rogen");
+		const pkg = recordOf(dir);
+		assert.equal(pkg.addOns.layout, "rogen");
+		delete pkg.addOns.layout;
+		saveRecord(dir, pkg);
+		const run = sync(dir);
+		assert.equal(run.status, 0, run.stdout + run.stderr);
+		assert.equal(sync(dir, "--check").status, 0, language);
+		assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /rogen where/, "Rogen's notes stay");
+		assert.ok(fs.existsSync(path.join(dir, "default.rogen.json")), "its config stays");
+	}
+});
+
 test("a game made before the language question syncs as TypeScript", () => {
 	const dir = createGame("--language", "typescript");
 	const pkg = recordOf(dir);
@@ -438,7 +453,7 @@ function playOldLayout(dir: string, language: "luau" | "typescript") {
 }
 
 test("a Luau game from before the kit's packages moved loses its package.json and root node_modules, and keeps working", () => {
-	const dir = createGame("--language", "luau");
+	const dir = createGame("--language", "luau", "--layout", "rogen");
 	playOldLayout(dir, "luau");
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 1);
@@ -475,7 +490,7 @@ test("a Luau game from before the kit's packages moved loses its package.json an
 });
 
 test("a TypeScript game from before the kit's packages moved keeps its own packages, and loses the kit's", () => {
-	const dir = createGame("--language", "typescript");
+	const dir = createGame("--language", "typescript", "--layout", "rogen");
 	const own = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
 	playOldLayout(dir, "typescript");
 	const run = sync(dir);
@@ -517,7 +532,7 @@ function playOneFolder(dir: string) {
 }
 
 test("a game whose kit packages were in one folder moves to the groups: the path, the ignore lines and Biome's paths", () => {
-	const dir = createGame("--language", "luau");
+	const dir = createGame("--language", "luau", "--layout", "rogen");
 	playOneFolder(dir);
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 1);

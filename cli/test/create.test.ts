@@ -12,6 +12,8 @@ test("creates a named project an agent can read", () => {
 		cwd,
 		"games/coin-rush",
 		"--no-git",
+		"--layout",
+		"rogen",
 		"--language",
 		"typescript",
 		"--state",

@@ -3,7 +3,7 @@ title: The project
 description: Where code goes, adding a feature, and the rules the code follows.
 ---
 
-This page describes a TypeScript game. A Luau game has the same shape in Luau's names (`src/features/<feature>/server/`, and the same four layers), with plain modules for services and controllers and remotes declared with Remo: see [Luau games](/luau/).
+This page describes a TypeScript game with `--layout rogen`, where a feature is one folder; by default Rojo's standard folders put the side first (`src/server/features/<feature>/`), with the same layers and rules (see [folder layout](/layout/)). A Luau game has the same shape in Luau's names (`src/features/<feature>/server/`, and the same four layers), with plain modules for services and controllers and remotes declared with Remo: see [Luau games](/luau/).
 
 ## Where code goes
 

@@ -58,13 +58,10 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 		result = JSON.parse(created.stdout.slice(created.stdout.indexOf("{")));
 	} catch {}
 	if (created.code === 0 && result.ok === true && corpus) {
-		applyCorpus(
-			dir,
-			variant.includes("typescript") ? "typescript" : "luau",
-			variant.includes("rojo") ? "rojo" : "rogen",
-		);
+		const layout = variant[variant.indexOf("--layout") + 1] === "rogen" ? "rogen" : "rojo";
+		applyCorpus(dir, variant.includes("typescript") ? "typescript" : "luau", layout);
 		// Moving the corpus changes how far its imports reach, which Biome sorts by.
-		if (variant.includes("rojo")) {
+		if (layout === "rojo") {
 			await run("mise", ["exec", "--", "biome", "check", "--write", "src"], dir, { env, echo: "none" });
 		}
 		const checked = await run("mise", ["run", "ci"], dir, { env, echo: "none" });

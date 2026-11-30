@@ -127,14 +127,17 @@ export function generatorFor(language: Language) {
 	);
 
 	const everything = (questions.find((question) => question.name === "ui")?.values ?? [""]).map((ui, i) => {
-		const answers: Answers = withDefaults({ ui });
+		// Only what is chosen counts against a choice, not the defaults around it: a default can be what
+		// refuses a choice, as Rojo's layout refuses several places, and the game then takes another.
+		const chosen: Answers = { ui };
 		for (const question of i % 2 === 0 ? questions : questions.toReversed()) {
 			if (question.name === "ui") continue;
 			const choices = question.values.filter((value) => value !== question.defaultValue && value !== "none");
-			const fits = choices.filter((value) => allowed({ ...answers, [question.name]: value }));
-			answers[question.name] = fits[i % fits.length] ?? question.defaultValue;
+			const fits = choices.filter((value) => allowed({ ...chosen, [question.name]: value }));
+			const [first] = fits;
+			if (first !== undefined) chosen[question.name] = fits[i % fits.length] ?? first;
 		}
-		return answers;
+		return withDefaults(chosen);
 	});
 
 	const unique = (games: Answers[]) => [...new Map(games.map((game) => [flagsOf(game), game])).values()];

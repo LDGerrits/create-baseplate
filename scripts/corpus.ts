@@ -14,7 +14,8 @@ export const corpusFlags = (language: Language, layout: Layout = "rogen") => [
 	language,
 	"--managed",
 	"full",
-	...(layout === "rojo" ? ["--layout", "rojo"] : []),
+	"--layout",
+	layout,
 ];
 
 export type Layout = "rogen" | "rojo";

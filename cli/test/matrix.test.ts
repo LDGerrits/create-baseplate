@@ -72,7 +72,7 @@ for (const [language, generator] of Object.entries(generators) as [Language, (ty
 		for (const games of Object.values(matrices)) {
 			for (const game of games) assert.ok(allowed(game), flagsOf(game));
 		}
-		assert.ok(matrices.pull.length <= 14, `${matrices.pull.length} games`);
+		assert.ok(matrices.pull.length <= 15, `${matrices.pull.length} games`);
 		assert.ok(matrices.full.length <= 20, `${matrices.full.length} games`);
 	});
 

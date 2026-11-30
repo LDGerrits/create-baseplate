@@ -173,6 +173,9 @@ const TYPESCRIPT: TextEdit[] = [
 		{ state: "reflex" },
 	),
 	edit("AGENTS.md", '"../../cart/client/cart-slice"', '"../cart/cart-slice"', { state: "reflex" }),
+	edit(".agents/skills/build-ui/SKILL.md", '"../../store/client/client-store"', '"../store/client-store"', {
+		state: "reflex",
+	}),
 	edit("AGENTS.md", "in `server/` or `client/`, and the", "in `src/server/` or `src/client/`, and the", {
 		components: "flamework",
 	}),

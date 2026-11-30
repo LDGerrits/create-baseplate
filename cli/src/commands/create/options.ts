@@ -301,6 +301,11 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 				picked[addOn.name] = recommended;
 				return;
 			}
+			if (fits.length === 1 && !addOn.allowNone) {
+				picked[addOn.name] = only.value;
+				if (addOn.onlyFit !== undefined && givenAddOns[addOn.name] === undefined) p.log.info(addOn.onlyFit);
+				return;
+			}
 			if (fits.length === 1 && addOn.allowNone) {
 				const yes = await p.confirm({ message: addOn.question, initialValue: recommended !== NONE });
 				cancelled(yes);
@@ -320,6 +325,8 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 		};
 		const unanswered =
 			start === "empty" ? [] : addOnsByLanguage[language].filter((addOn) => givenAddOns[addOn.name] === undefined);
+		// A default of a question not yet asked must not rule out a choice of an earlier one.
+		for (const addOn of unanswered.filter((addOn) => addOn.group === "shape")) delete picked[addOn.name];
 		for (const addOn of unanswered.filter((addOn) => addOn.group === "shape")) await choose(addOn);
 		const stack = unanswered.filter((addOn) => addOn.group === "stack");
 		if (stack.length > 0) {

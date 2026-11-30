@@ -30,9 +30,15 @@ const packages = (dir: string) => {
 	const pkg = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
 	return JSON.stringify([pkg.dependencies, pkg.devDependencies]);
 };
+// The packages, not the comments around them: Rojo's layout rewrites a comment, which leaves the lockfile as it was.
 const wallyPackages = (dir: string) => {
 	const wally = path.join(dir, "wally.toml");
-	return fs.existsSync(wally) ? fs.readFileSync(wally, "utf8") : undefined;
+	if (!fs.existsSync(wally)) return undefined;
+	return fs
+		.readFileSync(wally, "utf8")
+		.split("\n")
+		.filter((line) => !line.trimStart().startsWith("#"))
+		.join("\n");
 };
 const tools = (dir: string) => miseTools(fs.readFileSync(path.join(dir, "mise.toml"), "utf8"));
 

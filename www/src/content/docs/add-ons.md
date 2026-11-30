@@ -9,7 +9,7 @@ The base game brings a UI library, networking, `t`, Janitor and Signal, and asks
 | --- | --- | --- |
 | Language | `--language` | `luau` (default), `typescript` (roblox-ts) |
 | UI | `--ui` | `react` ([React](https://react.dev) for Roblox; TypeScript's default), `vide` ([Vide](https://github.com/centau/vide); Luau's default) |
-| Layout | `--layout` | `rogen` (default), `rojo` |
+| Layout | `--layout` | `rojo` (default), `rogen` |
 | Places | `--places` | `single` (default), `multi` |
 | Managed | `--managed` | `partial` (default), `full` |
 | Client state | `--state` | `charm` ([Charm](https://github.com/littensy/charm); Luau's default), `reflex` ([Reflex](https://github.com/littensy/reflex); TypeScript's default; React only), `none` |
@@ -29,7 +29,7 @@ Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md
 
 ## Layout: by feature or by side
 
-`--layout rogen` (the default) keeps each feature's `server/`, `client/` and `shared/` code together in one folder, which [Rogen](https://github.com/LDGerrits/rogen) places in the game from the folder names. `--layout rojo` uses Rojo's standard folders instead, the side first: `src/server`, `src/client` and `src/shared`, each mounted on its service by a `default.project.json` that you edit by hand, with the same four layers inside each (`src/server/features/shop/`, `src/client/features/shop/`). A file has the same path in the game in both layouts, so requires, tests and the skills' examples stay the same; only the folders on disk differ. The Rojo layout leaves the scripts you keep in Studio's `ServerScriptService` and `StarterPlayerScripts` alone, has no Rogen to install, and can't yet be several places.
+`--layout rojo` (the default) uses Rojo's standard folders, the side first: `src/server`, `src/client` and `src/shared`, each mounted on its service by a `default.project.json` that you edit by hand, with the same four layers inside each (`src/server/features/shop/`, `src/client/features/shop/`). A file's path on disk is its path in the game, so requires, tests and the skills' examples read the same as in any Rojo project, and the scripts you keep in Studio's `ServerScriptService` and `StarterPlayerScripts` are left alone. `--layout rogen` keeps each feature's `server/`, `client/` and `shared/` code together in one folder, which [Rogen](https://github.com/LDGerrits/rogen) places in the game from the folder names; the file's path on disk is then not its path in the game (`rogen where <file>` prints it). Several places (below) are always laid out by feature, so `--places multi` takes Rogen's layout: the prompt skips the question and says so, and `--layout rojo` with it is refused. A game made before the layout question has Rogen's, and `create-baseplate sync` keeps it.
 
 ## Places: several
 
