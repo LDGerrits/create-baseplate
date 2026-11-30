@@ -165,9 +165,11 @@ test("creates a Luau game from the Luau template", () => {
 	assert.ok(fs.lstatSync(path.join(dir, ".claude/skills")).isSymbolicLink());
 	assert.ok(fs.existsSync(path.join(dir, ".gitignore")), ".gitignore restored from _gitignore");
 	assert.ok(!fs.existsSync(path.join(dir, "_symlinks.json")));
-	for (const typescript of ["tsconfig.json", "eslint.config.ts", "src/app/server/main.server.ts"]) {
+	for (const typescript of ["eslint.config.ts", "src/app/server/main.server.ts"]) {
 		assert.ok(!fs.existsSync(path.join(dir, typescript)), `${typescript} is the TypeScript template's`);
 	}
+	// Its tsconfig.json only points editors at the tooling's.
+	assert.match(read("tsconfig.json"), /"files": \[\],\s*"references": \[\{ "path": "\.\/tsconfig\.node\.json" \}\]/);
 	for (const generated of ["node_modules", "Packages", "DevPackages", ".luau-lsp", "sourcemap.json"]) {
 		assert.ok(!fs.existsSync(path.join(dir, generated)), `${generated} isn't copied`);
 	}

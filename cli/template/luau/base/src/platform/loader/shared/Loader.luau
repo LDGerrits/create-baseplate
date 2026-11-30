@@ -27,7 +27,7 @@ function Loader.LoadDescendants(parent: Instance, predicate: Predicate?): { Load
 			table.insert(found, descendant)
 		end
 	end
-	table.sort(found, function(a, b)
+	table.sort(found, function(a: ModuleScript, b: ModuleScript): boolean
 		return a:GetFullName() < b:GetFullName()
 	end)
 	local loaded: { Loaded } = {}

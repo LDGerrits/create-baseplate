@@ -60,7 +60,13 @@ const steps: Step[] = [
 		? [{ name: "assets", command: "node .baseplate/tooling/scripts/assets.ts --check", needs: FORMATTED }]
 		: []),
 	{ name: "agent-files", command: "node .baseplate/tooling/scripts/agent-files.ts --check", needs: FORMATTED },
-	{ name: "tooling-types", command: "tsc -p tsconfig.node.json", needs: FORMATTED, tooling: true },
+	// The game's own TypeScript, by path: a `tsc` earlier on the PATH may be another version.
+	{
+		name: "tooling-types",
+		command: "node node_modules/typescript/bin/tsc -p tsconfig.node.json",
+		needs: FORMATTED,
+		tooling: true,
+	},
 	// The workflows in .github/workflows: expressions, job and step names, the actions' inputs. Named
 	// one by one: with none named, actionlint looks for them through git, and the game may not be a repo.
 	{ name: "workflows", command: `actionlint ${workflows()}`, needs: FORMATTED, tooling: true },

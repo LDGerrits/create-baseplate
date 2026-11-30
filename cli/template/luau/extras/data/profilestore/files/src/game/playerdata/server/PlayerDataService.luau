@@ -9,7 +9,9 @@ local Signal = require(ReplicatedStorage.Packages.Signal)
 
 type PlayerData = PlayerData.PlayerData
 
-local STORE = ProfileStore.New("PlayerData", PlayerData.DEFAULT)
+-- ProfileStore types its data as `T & JSONAcceptable`; the new type solver doesn't see that a table
+-- of named fields is one, so the data says so where it goes in.
+local STORE = ProfileStore.New("PlayerData", PlayerData.DEFAULT :: PlayerData & ProfileStore.JSONAcceptable)
 -- The types of this store and the profiles it returns. Written as `ProfileStore.Profile<PlayerData>`,
 -- the type checker can't match it to them, so it's read off the store; `typeof` runs nothing.
 type Store = typeof(STORE.Mock)
@@ -87,7 +89,7 @@ function PlayerDataService.update(userId: number, change: (data: PlayerData) -> 
 	if profile == nil then
 		return false
 	end
-	profile.Data = change(profile.Data)
+	profile.Data = change(profile.Data) :: PlayerData & ProfileStore.JSONAcceptable
 	return true
 end
 

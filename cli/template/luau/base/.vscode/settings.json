@@ -4,6 +4,7 @@
 	"[luau]": { "editor.defaultFormatter": "JohnnyMorganz.stylua" },
 	"files.eol": "\n",
 	"luau-lsp.platform.type": "roblox",
+	"luau-lsp.fflags.enableNewSolver": false,
 	"luau-lsp.diagnostics.strictDatamodelTypes": true,
 	"luau-lsp.sourcemap.rojoProjectFile": "game.project.json",
 	"luau-lsp.sourcemap.includeNonScripts": true,
@@ -18,7 +19,7 @@
 	"explorer.fileNesting.expand": false,
 	"explorer.fileNesting.patterns": {
 		"*.luau": "${capture}.spec.luau, ${capture}.engine.spec.luau, ${capture}.story.luau",
-		"package.json": "pnpm-lock.yaml, pnpm-workspace.yaml, tsconfig.node.json, biome.json, jest.config.ts",
+		"package.json": "pnpm-lock.yaml, pnpm-workspace.yaml, tsconfig.json, tsconfig.node.json, biome.json, jest.config.ts",
 		"wally.toml": "wally.lock",
 		"*.rogen.json": "${capture}.project.json, test.${capture}.project.json, game.project.json, test.project.json, sourcemap.json",
 		"mise.toml": "mise.lock, rbx-forge.config.ts, asphalt.toml, *.rbxlx, *.rbxlx.lock, *.rbxl.lock",
