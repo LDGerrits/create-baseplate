@@ -7,6 +7,15 @@
 			]
 		},
 		{
+			"name": "tooling-module",
+			"when": {
+				"starter": false
+			},
+			"paths": [
+				".baseplate/tooling/package.json"
+			]
+		},
+		{
 			"name": "hooks",
 			"paths": [
 				".agents/hooks",
@@ -17,7 +26,10 @@
 			"name": "pnpm",
 			"paths": [
 				"pnpm-workspace.yaml"
-			]
+			],
+			"when": {
+				"adopted": false
+			}
 		},
 		{
 			"name": "claude",
@@ -112,6 +124,19 @@
 			"name": "write-tests",
 			"when": {
 				"starter": true
+			},
+			"paths": [
+				".agents/skills/write-tests",
+				".claude/rules/write-tests.md",
+				".cursor/rules/write-tests.mdc",
+				".github/instructions/write-tests.instructions.md"
+			]
+		},
+		{
+			"name": "write-tests-jest",
+			"when": {
+				"starter": false,
+				"jestSpecs": true
 			},
 			"paths": [
 				".agents/skills/write-tests",
@@ -453,7 +478,8 @@
 		},
 		{
 			"when": {
-				"generator": "none"
+				"generator": "none",
+				"adopted": false
 			},
 			"file": "pnpm-workspace.yaml",
 			"from": "  - \"@ldgerrits/rogen\"\n",
@@ -567,7 +593,10 @@
 			"name": "github:rojo-rbx/rojo"
 		},
 		{
-			"name": "github:howmanyslop/sloptor"
+			"name": "github:howmanyslop/sloptor",
+			"when": {
+				"compiler": "sloptor"
+			}
 		},
 		{
 			"name": "github:JohnnyMorganz/luau-lsp"
@@ -577,35 +606,65 @@
 		},
 		{
 			"name": "aqua:rhysd/actionlint"
+		},
+		{
+			"name": "github:Anime-Vanguards/roblox-engine-emulator",
+			"when": {
+				"jestSpecs": true
+			}
 		}
 	],
 	"packages": [
 		{
-			"name": "@biomejs/biome"
+			"name": "@biomejs/biome",
+			"when": {
+				"tools.biome": true
+			}
 		},
 		{
-			"name": "@rbxts/compiler-types"
+			"name": "@rbxts/compiler-types",
+			"when": {
+				"adopted": false
+			}
 		},
 		{
-			"name": "@rbxts/types"
+			"name": "@rbxts/types",
+			"when": {
+				"adopted": false
+			}
 		},
 		{
 			"name": "cross-spawn"
 		},
 		{
-			"name": "eslint"
+			"name": "eslint",
+			"when": {
+				"adopted": false
+			}
 		},
 		{
-			"name": "eslint-import-resolver-typescript"
+			"name": "eslint-import-resolver-typescript",
+			"when": {
+				"adopted": false
+			}
 		},
 		{
-			"name": "eslint-plugin-import-x"
+			"name": "eslint-plugin-import-x",
+			"when": {
+				"adopted": false
+			}
 		},
 		{
-			"name": "eslint-plugin-roblox-ts"
+			"name": "eslint-plugin-roblox-ts",
+			"when": {
+				"adopted": false
+			}
 		},
 		{
-			"name": "jiti"
+			"name": "jiti",
+			"when": {
+				"adopted": false
+			}
 		},
 		{
 			"name": "lint-staged"
@@ -617,7 +676,10 @@
 			"name": "typescript"
 		},
 		{
-			"name": "typescript-eslint"
+			"name": "typescript-eslint",
+			"when": {
+				"adopted": false
+			}
 		},
 		{
 			"name": "typescript-language-server"

@@ -3,7 +3,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { readRules, rulesTurnedOff, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
+import {
+	checkOffAdded,
+	checkOffIn,
+	readRules,
+	rulesTurnedOff,
+	stackRuleOn,
+	underRule,
+	unknownRuleErrors,
+} from "./rules.ts";
 
 const packageWith = (baseplate: object | undefined) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rules-"));
@@ -68,4 +76,15 @@ test("underRule drops a rule's errors when it is off, and names the rule when it
 		underRule("specs", new Set(), ["x.luau: no spec"])[0] ?? "",
 		/^x\.luau: no spec \(Rule `specs`: .*baseplate\.rules/,
 	);
+});
+
+test("checkOffIn reads the steps a project turns off, and only adding one counts as turning one off", () => {
+	const before = JSON.stringify({ baseplate: { check: { off: { analyze: "failing when adopted" } } } });
+	assert.deepEqual(checkOffIn(before), { analyze: "failing when adopted" });
+	assert.deepEqual(checkOffIn("{ not json"), {});
+	assert.deepEqual(checkOffIn(JSON.stringify({ baseplate: { check: { off: { a: true } } } })), { a: "turned off" });
+	const more = JSON.stringify({ baseplate: { check: { off: { analyze: "x", selene: "y" } } } });
+	assert.deepEqual(checkOffAdded(before, more), ["selene"]);
+	assert.deepEqual(checkOffAdded(more, before), [], "turning a step back on is fine");
+	assert.deepEqual(checkOffAdded(JSON.stringify({}), before), ["analyze"]);
 });

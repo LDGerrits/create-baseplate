@@ -15,7 +15,6 @@ export const templateKit = (language: string) => path.join(TEMPLATE, language, "
 /** What a language's empty project is made of, besides the kit: only its own files. */
 export const templateEmpty = (language: string) => path.join(TEMPLATE, language, "empty");
 /** What create-baseplate adds to an existing project, in either language (`create-baseplate adopt`). */
-export const templateAdopt = () => path.join(TEMPLATE, "adopt");
 /** A language's add-ons, one folder per question and choice. */
 export const templateExtras = (language: string) => path.join(TEMPLATE, language, "extras");
 /** The docs site's pages, which `create-baseplate doc` prints (scripts/copyDocs.ts writes them). */

@@ -117,8 +117,13 @@ export function kitHas(kit: Kit, model: GameModel, file: string): boolean {
 }
 
 /** The tasks the game's kit leaves out. */
-export const tasksLeftOut = (kit: Kit, model: GameModel): string[] =>
-	kit.entries.filter((entry) => !holds(model, entry.when)).flatMap((entry) => entry.tasks ?? []);
+export function tasksLeftOut(kit: Kit, model: GameModel): string[] {
+	const kept = new Set(kit.entries.filter((entry) => holds(model, entry.when)).flatMap((entry) => entry.tasks ?? []));
+	return kit.entries
+		.filter((entry) => !holds(model, entry.when))
+		.flatMap((entry) => entry.tasks ?? [])
+		.filter((task) => !kept.has(task));
+}
 
 /** The folder an entry's files are copied from: `base/`, or its `from`. */
 export const kitSource = (language: Language, entry: KitEntry | undefined) =>

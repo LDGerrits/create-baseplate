@@ -2,9 +2,10 @@
 // pin a tool at different versions.
 import fs from "node:fs";
 import path from "node:path";
+import { gameRoot } from "../hooks/game.ts";
 import { managerPins, pinDrift } from "./tool-pins.ts";
 
-const root = path.resolve(import.meta.dirname, "../..");
+const root = gameRoot();
 const found = managerPins(root);
 if (found !== undefined) {
 	const problems = pinDrift(found.file, found.pins, fs.readFileSync(path.join(root, "mise.toml"), "utf8"));

@@ -45,6 +45,7 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 - `add-feature`: a new mechanic, system or screen (a shop, a quest, a daily reward). <!-- when: starter=true -->
 - `write-tests`: a spec, an end-to-end test or an engine spec, or a test that fails. <!-- when: starter=true -->
+- `write-tests`: a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong. <!-- when: starter=true -->
 - `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
 - `drive-studio`: playing the game in real Studio: characters, physics, its output, a screenshot.

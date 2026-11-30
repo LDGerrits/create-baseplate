@@ -82,7 +82,14 @@ const RENOVATE_NOTE = /; on Renovate's updates,\n# \.github\/workflows\/renovate
  * Gives the project's package.json the kit's packages it lacks (devDependencies, at base's
  * versions), and base's `packageManager`; makes the file when the project has none.
  */
-export function addKitPackages(dir: string, language: Language, kit: Kit, model: Model) {
+export function addKitPackages(
+	dir: string,
+	language: Language,
+	kit: Kit,
+	model: Model,
+	options: { setManager?: boolean } = {},
+) {
+	const setManager = options.setManager ?? true;
 	const base = JSON.parse(fs.readFileSync(path.join(templateBase(language), "package.json"), "utf8")) as {
 		packageManager?: string;
 		devDependencies?: Record<string, string>;
@@ -92,15 +99,16 @@ export function addKitPackages(dir: string, language: Language, kit: Kit, model:
 	const wanted = names(kit.packages, model);
 	const have = (pkg.devDependencies ?? {}) as Record<string, string>;
 	const added = Object.entries(base.devDependencies ?? {}).filter(([name]) => wanted.has(name) && !(name in have));
-	if (added.length === 0 && pkg.packageManager !== undefined) return;
+	if (added.length === 0 && (pkg.packageManager !== undefined || !setManager)) return;
 	const { baseplate, ...rest } = pkg;
 	const next = {
 		...rest,
-		...(rest.packageManager === undefined && base.packageManager !== undefined
+		...(setManager && rest.packageManager === undefined && base.packageManager !== undefined
 			? { packageManager: base.packageManager }
 			: {}),
 		devDependencies: Object.fromEntries([...Object.entries(have), ...added].sort(([a], [b]) => a.localeCompare(b))),
 		...(baseplate === undefined ? {} : { baseplate }),
 	};
-	fs.writeFileSync(file, `${JSON.stringify(next, undefined, "\t")}\n`);
+	const indent = (fs.existsSync(file) && /^([ \t]+)"/m.exec(fs.readFileSync(file, "utf8"))?.[1]) || "\t";
+	fs.writeFileSync(file, `${JSON.stringify(next, undefined, indent)}\n`);
 }

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import util from "node:util";
 import { gameRoot, gameSettings } from "../hooks/game.ts";
+import { checkOffIn } from "./rules.ts";
 import { type Host, realHost, SERVER, studioLauncher } from "./studio-mcp.ts";
 import { mainCheckout } from "./worktree.ts";
 
@@ -173,6 +174,17 @@ export function generatedCheck(host: DoctorHost): Check {
 	);
 	if (missing.length === 0) return ok("generated", "The generated files are there");
 	return fail("generated", `Generated files missing: ${missing.join(", ")}.`, "mise run generate");
+}
+
+/** The steps package.json's baseplate.check.off turns off, which no one has turned back on. */
+export function checkOffCheck(host: DoctorHost): Check | undefined {
+	const off = Object.entries(checkOffIn(host.readFile(path.join(host.root, "package.json")) ?? ""));
+	if (off.length === 0) return undefined;
+	return warn(
+		"check-off",
+		`The check leaves out ${off.map(([step, why]) => `${step} (${why})`).join(", ")}, turned off in package.json's baseplate.check.off. Until they are back on, what they cover isn't checked.`,
+		"mise run check -- --include-off shows what they report; fix it, then delete the step's line from baseplate.check.off",
+	);
 }
 
 export function hooksCheck(host: DoctorHost): Check {
@@ -415,6 +427,7 @@ export function runChecks(host: DoctorHost): Check[] {
 		...withMise,
 		packagesCheck(host),
 		generatedCheck(host),
+		checkOffCheck(host),
 		hooksCheck(host),
 		...(mise.status === "ok" ? [rbxMergeCheck(host)] : []),
 		...envCheck(host),

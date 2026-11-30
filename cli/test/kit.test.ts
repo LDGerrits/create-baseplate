@@ -43,12 +43,12 @@ for (const { value: language } of languages) {
 
 	test(`${language}: every path kit.json lists is in base, once, and none is the starter's`, () => {
 		const listed = kit.entries.flatMap((entry) => entry.paths ?? []);
-		// A path may come twice where the managed choice picks which entry has it, as for the skills.
+		// A path may come twice where a condition picks which entry has it, as for the skills.
 		for (const file of new Set(listed)) {
 			const entries = kit.entries.filter((entry) => (entry.paths ?? []).includes(file));
 			if (entries.length === 1) continue;
-			const choices = entries.map((entry) => JSON.stringify(entry.when?.managed));
-			assert.equal(new Set(choices).size, entries.length, `${file} is listed twice, for the same choice`);
+			const choices = entries.map((entry) => JSON.stringify(entry.when ?? null));
+			assert.equal(new Set(choices).size, entries.length, `${file} is listed twice, for the same condition`);
 		}
 		for (const entry of kit.entries) {
 			assert.ok((entry.paths ?? []).length + (entry.tasks ?? []).length > 0, `${entry.name} lists nothing`);

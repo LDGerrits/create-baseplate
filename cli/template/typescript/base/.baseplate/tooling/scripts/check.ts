@@ -6,7 +6,7 @@ import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../hooks/fingerprint.ts";
 import { gameModel, gameRoot, gameSettings, mappedIn } from "../hooks/game.ts";
 import { hintsFor } from "../hooks/hints.ts";
-import { ALL_RULES, readRules } from "./rules.ts";
+import { ALL_RULES, readCheckOff, readRules } from "./rules.ts";
 
 const deps = spawnSync("mise", ["run", "--quiet", "deps"], {
 	cwd: gameRoot(),
@@ -96,6 +96,10 @@ const steps: Step[] = [
 	{ name: "compile", command: "mise run --quiet --skip-deps compile", needs: ["format"] },
 	// Tests named so they never run, and services nothing starts.
 	{ name: "sources", command: "node .baseplate/tooling/scripts/check-sources.ts", needs: ["format"] },
+	// A project that keeps a Rokit, Aftman or Foreman file besides mise.toml: the two must pin alike.
+	...(model.toolManager === undefined
+		? []
+		: [{ name: "pins", command: "node .baseplate/tooling/scripts/check-pins.ts", needs: ["generate"] }]),
 	// Fails on a file in assets/ that isn't uploaded yet: `mise run assets` uploads it.
 	...(gameSettings(gameRoot()).assets
 		? [{ name: "assets", command: "node .baseplate/tooling/scripts/assets.ts --check", needs: ["format"] }]
@@ -195,6 +199,21 @@ const steps: Step[] = [
 		off: model.hasStories ? undefined : "no stories",
 	},
 ];
+
+// Steps package.json's baseplate.check.off turns off, each with its reason. `--include-off` runs them
+// anyway, to see what they report.
+const recordedOff = process.argv.includes("--include-off") ? {} : readCheckOff();
+const unknownOff = Object.keys(recordedOff).filter((name) => !steps.some((step) => step.name === name));
+if (unknownOff.length > 0) {
+	console.log(
+		`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed: package.json's baseplate.check.off names ${unknownOff.join(", ")}, which the check has no step for here. Its steps: ${steps.map((step) => step.name).join(", ")}. Delete the entry.`,
+	);
+	process.exit(1);
+}
+for (const step of steps) {
+	const why = recordedOff[step.name];
+	if (why !== undefined && step.off === undefined) step.off = why;
+}
 
 const toolingFile = (file: string) =>
 	!file.includes("/") ||
@@ -301,7 +320,7 @@ const needsOf = (names: string[]): string[] =>
 const list = used.map((step) => ({
 	...step,
 	needs: needsOf(step.needs),
-	command: (!ci && step.fixCommand) || step.command,
+	command: (!ci && !process.argv.includes("--include-off") && step.fixCommand) || step.command,
 }));
 
 const outcomes = new Map<string, Outcome>();
@@ -412,11 +431,16 @@ for (const step of list) {
 		}
 	}
 }
+const blocked = failed.filter((step) => outcomes.get(step.name)?.skipped !== undefined).map((step) => step.name);
+const own = failed.filter((step) => !blocked.includes(step.name)).map((step) => step.name);
+// `--failed <file>`: which steps failed, for baseline.ts, which turns off those that failed on the project's own code.
+const failedAt = process.argv.indexOf("--failed");
+if (failedAt !== -1 && process.argv[failedAt + 1] !== undefined) {
+	fs.writeFileSync(process.argv[failedAt + 1] as string, JSON.stringify({ failed: own, blocked }));
+}
 if (failed.length > 0) {
 	const hints = hintsFor(failed.map((step) => outcomes.get(step.name)?.output ?? "").join("\n"), mappedIn(model));
 	if (hints.length > 0) console.log(`${hints.join("\n")}\n`);
-	const blocked = failed.filter((step) => outcomes.get(step.name)?.skipped !== undefined).map((step) => step.name);
-	const own = failed.filter((step) => !blocked.includes(step.name)).map((step) => step.name);
 	console.log(
 		`✗ ${ci ? "ci" : "check"} failed in ${seconds}s: ${own.join(", ")}${blocked.length > 0 ? ` (not run: ${blocked.join(", ")})` : ""}`,
 	);

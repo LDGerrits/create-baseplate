@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { rulesTurnedOff } from "../scripts/rules.ts";
+import { checkOffAdded, rulesTurnedOff } from "../scripts/rules.ts";
 import { type GameSettings, gameRoot, gameSettings } from "./game.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { isShell, stampShell } from "./written.ts";
@@ -112,6 +112,8 @@ function publishes(command: string): boolean {
 	return false;
 }
 
+const ADD = { pnpm: "pnpm add -D", npm: "npm install -D", yarn: "corepack yarn add -D", bun: "bun add -d" } as const;
+
 function checkCommand(command: string, settings: GameSettings): string | undefined {
 	const bare = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
 	if (/\bgit\b[^|;&]*\bcommit\b[^|;&]*(\s--no-v[a-z-]*|\s-[A-Za-z]*n[A-Za-z]*)(?=\s|$)/.test(bare)) {
@@ -123,6 +125,9 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 			? "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready."
 			: "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready.";
 	}
+	if (/\b(node|bun|deno|tsx)\b[^|;&\n]*baseline\.ts\b/.test(command)) {
+		return ".baseplate/tooling/scripts/baseline.ts turns off the check's failing steps, which is the user's call: fix what the check reports, or ask the user.";
+	}
 	if (/\b(node|bun|deno|tsx)\b[^|;&\n]*with-env\.ts\b/.test(command)) {
 		return ".baseplate/tooling/scripts/with-env.ts hands .env's keys to the command after it; only mise's tasks run it. Run the task that needs them (`mise run test:engine`, `ui`, `errors`), or ask the user.";
 	}
@@ -132,8 +137,10 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 	) {
 		return "Leave the commit hook on; commit normally and fix what it reports.";
 	}
-	if (/\b(npm|yarn|bun)\s+(i|install|add|ci|remove|rm|uninstall|update|up)\b/.test(bare)) {
-		return "The game's Roblox packages are Wally's: add them to wally.toml and run `mise run install`. Its Node tools are pnpm's: `pnpm add -D <package>`.";
+	const manager = settings.packageManager;
+	const others = ["pnpm", "npm", "yarn", "bun"].filter((name) => name !== manager).join("|");
+	if (new RegExp(`\\b(${others})\\s+(i|install|add|ci|remove|rm|uninstall|update|up)\\b`).test(bare)) {
+		return `The game's Roblox packages are Wally's: add them to wally.toml and run \`mise run install\`. Its Node tools are ${manager}'s: \`${ADD[manager]} <package>\`.`;
 	}
 	if (/(^|[\s;&|(])(npx|bunx|pnpm dlx|bun x)\s/.test(bare)) {
 		return "Run the project's tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
@@ -346,6 +353,10 @@ function rulesReason(payload: Payload, input: Record<string, unknown>, file: str
 			text = replaced(text, old, now);
 		}
 		afters.push(text);
+	}
+	const stepsOff = [...new Set(afters.flatMap((after) => checkOffAdded(current, after)))];
+	if (stepsOff.length > 0) {
+		return `Turning off the check's step ${stepsOff.map((step) => `\`${step}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this project should skip it (baseplate.check.off in package.json). Taking a step out of that list, to turn it back on, is fine.`;
 	}
 	const off = [...new Set(afters.flatMap((after) => rulesTurnedOff(current, after)))];
 	if (off.length === 0) return undefined;

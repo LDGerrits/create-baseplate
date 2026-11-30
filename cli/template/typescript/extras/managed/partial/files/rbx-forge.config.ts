@@ -3,7 +3,11 @@ import { gameModel } from "./.baseplate/tooling/hooks/game.ts";
 
 export default defineConfig({
 	projectType: "rbxts",
-	rbxts: { command: "sloptor", args: ["build", "--json"], project: "tsconfig.json" },
+	// A roblox-ts project that has its own compiler keeps it; the starter and the empty project use Sloptor.
+	rbxts:
+		gameModel().compiler === "rbxtsc"
+			? { command: "rbxtsc", args: [], project: "tsconfig.json" }
+			: { command: "sloptor", args: ["build", "--json"], project: "tsconfig.json" },
 	// Rogen wraps Rojo, where the game has Rogen configs.
 	rojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",
 	rojoProjectPath: "default.project.json",

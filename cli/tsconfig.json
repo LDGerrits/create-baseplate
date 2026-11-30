@@ -13,5 +13,5 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["src", "scripts", "test", "template/adopt", "tsup.config.ts"]
+	"include": ["src", "scripts", "test", "tsup.config.ts"]
 }

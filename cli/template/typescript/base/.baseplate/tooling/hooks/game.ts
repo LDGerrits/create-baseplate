@@ -20,6 +20,11 @@ export function gameRoot(from: string = process.cwd()): string {
 
 export type Generator = "rogen" | "none";
 
+export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
+
+/** What compiles the game's TypeScript: Sloptor in the starter, `rbxtsc` in a roblox-ts project that has its own. */
+export type Compiler = "sloptor" | "rbxtsc" | "none";
+
 /** The choices that change what the tooling does. */
 export interface GameSettings {
 	/** Rojo manages the whole place (`full`), or Studio keeps the place and its world (`partial`). */
@@ -32,6 +37,9 @@ export interface GameSettings {
 	generator: Generator;
 	/** This is the template itself, whose package.json records no game: its tooling is written here. */
 	template: boolean;
+	/** The package manager that installs the project's packages. */
+	packageManager: PackageManager;
+	compiler: Compiler;
 }
 
 /**
@@ -42,23 +50,42 @@ export interface GameSettings {
 export function gameSettings(root: string = gameRoot()): GameSettings {
 	let addOns: Record<string, unknown> = {};
 	let template = true;
-	let empty = false;
+	let starter = true;
 	try {
 		const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as {
-			baseplate?: { addOns?: Record<string, unknown>; start?: unknown };
+			baseplate?: { addOns?: Record<string, unknown> };
 		};
 		addOns = pkg.baseplate?.addOns ?? {};
 		template = pkg.baseplate === undefined;
-		empty = pkg.baseplate?.start === "empty";
+		starter = isStarter(pkg.baseplate);
 	} catch {}
+	const pkg = packageJson(root);
+	const dependencies = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
 	return {
-		// An empty project has no world in files: Studio keeps the place.
-		managed: addOns.managed === "partial" || empty ? "partial" : "full",
+		// Only a starter can keep its world in files: another project's place stays in Studio.
+		managed: addOns.managed === "partial" || !starter ? "partial" : "full",
 		multiPlace: addOns.places === "multi",
 		assets: addOns.assets === "asphalt",
 		generator: placesOf(root).some((place) => place.rogenConfig !== undefined) ? "rogen" : "none",
 		template,
+		packageManager: packageManagerOf(root, pkg.packageManager),
+		compiler: languageOf(root) !== "typescript" ? "none" : dependencies.includes("roblox-ts") ? "rbxtsc" : "sloptor",
 	};
+}
+
+const LOCKFILES: [string, PackageManager][] = [
+	["pnpm-lock.yaml", "pnpm"],
+	["yarn.lock", "yarn"],
+	["bun.lock", "bun"],
+	["bun.lockb", "bun"],
+	["package-lock.json", "npm"],
+];
+
+/** The package manager package.json's `packageManager` names, else the one whose lockfile is there, else pnpm, the starter's. */
+function packageManagerOf(root: string, field: unknown): PackageManager {
+	const named = typeof field === "string" ? /^(pnpm|npm|yarn|bun)@/.exec(field)?.[1] : undefined;
+	if (named !== undefined) return named as PackageManager;
+	return LOCKFILES.find(([file]) => fs.existsSync(path.join(root, file)))?.[1] ?? "pnpm";
 }
 
 export type Side = "server" | "client" | "shared";
@@ -107,6 +134,8 @@ export interface GameModel extends GameSettings {
 	 * `start: "starter"`) in package.json. The check's convention rules and the stack rules are on for it.
 	 */
 	starter: boolean;
+	/** `create-baseplate adopt` added the kit to a project that already existed (package.json's `baseplate.adopted`). */
+	adopted: boolean;
 	places: Place[];
 	/** The first place's code project. */
 	codeProject: string | undefined;
@@ -127,6 +156,12 @@ export interface GameModel extends GameSettings {
 	hasE2E: boolean;
 	/** Where Jest is in the place, as instance names from the service down, when a package folder the project maps holds it. */
 	jest: string[] | undefined;
+	/** Jest is among the project's packages (wally.toml or package.json), installed or not, so a fresh clone counts. */
+	hasJest: boolean;
+	/** The project has specs ree can run and the Jest that runs them: what the test step and the write-tests skill are for. */
+	jestSpecs: boolean;
+	/** The Rokit, Aftman or Foreman file the project keeps its tools in, whose pins the check compares with mise.toml's. */
+	toolManager: string | undefined;
 	/** The containers Jest looks for specs in: the services and folders the code is mounted on. */
 	testRoots: string[][];
 }
@@ -143,6 +178,10 @@ export function isStarter(baseplate: unknown): boolean {
 	if (block.start === "starter" || block.start === "empty") return block.start === "starter";
 	return typeof block.addOns === "object" && block.addOns !== null;
 }
+
+/** Whether package.json's `baseplate` block records that the project existed before create-baseplate. */
+export const isAdopted = (baseplate: unknown): boolean =>
+	typeof baseplate === "object" && baseplate !== null && "adopted" in baseplate;
 
 /**
  * The mount that holds a source file, the deepest of those that do, and the file's instance path in
@@ -341,11 +380,16 @@ export function gameModel(root: string = gameRoot()): GameModel {
 	const tests = places.map((place) => path.posix.join(place.dir, "tests")).filter((dir) => isDirectory(root, dir));
 	const found = filesIn(root, [...roots, ...tests]);
 	const code = mounts.filter((mount) => !mount.optional || fs.existsSync(path.join(root, mount.path)));
+	const hasSpecs = found.some((file) => /\.spec\.(luau?|tsx?)$/.test(file) && !/\.engine\.spec\./.test(file));
+	const hasE2E = tests.some((dir) => found.some((file) => file.startsWith(`${dir}/e2e/`)));
+	const jest = jestOf(root, packages);
+	const hasJest = jest !== undefined || jestPackage(root);
 	return {
 		...gameSettings(root),
 		root,
 		language,
 		starter: isStarter(packageJson(root).baseplate),
+		adopted: isAdopted(packageJson(root).baseplate),
 		places,
 		codeProject: places[0]?.codeProject,
 		mounts,
@@ -354,12 +398,26 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		tools: toolsOf(root),
 		roots,
 		tests,
-		hasSpecs: found.some((file) => /\.spec\.(luau?|tsx?)$/.test(file) && !/\.engine\.spec\./.test(file)),
+		hasSpecs,
 		hasStories: found.some((file) => /\.story\.(luau?|tsx?)$/.test(file)),
-		hasE2E: tests.some((dir) => found.some((file) => file.startsWith(`${dir}/e2e/`))),
-		jest: jestOf(root, packages),
+		hasE2E,
+		jest,
+		hasJest,
+		jestSpecs: hasJest && (hasSpecs || hasE2E),
+		toolManager: ["rokit.toml", "aftman.toml", "foreman.toml"].find((file) => fs.existsSync(path.join(root, file))),
 		testRoots: uniqueNames(code.map((mount) => containerOf(mount.instance))),
 	};
+}
+
+/** Jest among the packages the project lists: Wally's `jsdotlua/jest`, or roblox-ts's `@rbxts/jest` and `@rbxts-js/jest`. */
+function jestPackage(root: string): boolean {
+	try {
+		if (/\/jest(-globals)?@/i.test(fs.readFileSync(path.join(root, "wally.toml"), "utf8"))) return true;
+	} catch {}
+	const pkg = packageJson(root);
+	return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).some((name) =>
+		/^@rbxts(-js)?\/jest(-globals)?$/.test(name),
+	);
 }
 
 const SKIPPED_FOLDERS = new Set([
@@ -383,7 +441,12 @@ const isDirectory = (root: string, dir: string) => {
 	}
 };
 
-function packageJson(root: string): { baseplate?: unknown; dependencies?: object; devDependencies?: object } {
+function packageJson(root: string): {
+	baseplate?: unknown;
+	packageManager?: unknown;
+	dependencies?: object;
+	devDependencies?: object;
+} {
 	try {
 		return JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as ReturnType<typeof packageJson>;
 	} catch {

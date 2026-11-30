@@ -44,6 +44,7 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 - `add-feature`: a new mechanic, system or screen (a shop, a quest, a daily reward). <!-- when: starter=true -->
 - `write-tests`: a spec, an end-to-end test or an engine spec, or a test that fails. <!-- when: starter=true -->
+- `write-tests`: a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong. <!-- when: starter=true -->
 - `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
 - `drive-studio`: playing the game in real Studio: characters, physics, its output, a screenshot.
@@ -128,7 +129,8 @@ The game's Roblox packages come from Wally: add one to `wally.toml` under `[depe
 This project has no Roblox packages yet. They come from Wally, which adds tools and a mount, so propose it to the user first. Then add the tools (`mise use github:UpliftGames/wally github:JohnnyMorganz/wally-package-types`), a `wally.toml` with the packages under `[dependencies]` pinned exactly (`Name = "scope/name@=1.2.3"`), and `Packages` to `default.project.json` as `ReplicatedStorage.Packages` (`{ "$path": "Packages" }`), then run `mise run install`; its types come with it. Find a package and its versions at https://wally.run. <!-- when: tools.wally=false -->
 
 The tools written for Node (Rogen, rbx-forge, jest-roblox, Biome) are in `package.json`, added with `pnpm add -D`; pnpm installs only versions published at least two weeks ago. <!-- when: starter=true -->
-The tools written for Node (rbx-forge and the rest) are in `package.json`, added with `pnpm add -D`; pnpm installs only versions published at least two weeks ago. <!-- when: starter=false -->
+The tools written for Node (rbx-forge and the rest) are in `package.json`, added with `pnpm add -D`; pnpm installs only versions published at least two weeks ago. <!-- when: starter=false, adopted=false -->
+The tools written for Node (rbx-forge and the rest) are in `package.json`, installed with the project's package manager by `mise run install`. <!-- when: starter=false, adopted=true -->
 
 ## Releases and updates
 <!-- kit -->

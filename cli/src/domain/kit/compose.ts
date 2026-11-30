@@ -3,6 +3,7 @@ import path from "node:path";
 import { templateBase } from "../../base/template.ts";
 import { replaceExact } from "../../base/text-edit.ts";
 import type { Language } from "../add-ons/language.ts";
+import { composeMarked, hasMarkers } from "./agents.ts";
 import {
 	baseFiles,
 	baseLinks,
@@ -11,6 +12,7 @@ import {
 	kitEntry,
 	kitOf,
 	kitSource,
+	type Model,
 	modelOf,
 	TASKS_FILE,
 	tasksLeftOut,
@@ -42,6 +44,16 @@ export function copyTemplateFile(from: string, dir: string, file: string) {
 export const copyBaseFile = (language: Language, dir: string, file: string) =>
 	copyTemplateFile(templateBase(language), dir, file);
 
+export interface ComposeOptions {
+	/** The model the conditions read: made from the files in `dir` unless given. */
+	model?: Model;
+	/**
+	 * Where the kit is written, when not `dir`: an existing project's kit is rendered aside, so a file
+	 * the project has is never overwritten, and its mise.toml and package.json are the project's own.
+	 */
+	into?: string;
+}
+
 /**
  * Writes the kit the project in `dir` qualifies for: the files of the language's `base/` that
  * kit.json lists (or of the folder an entry takes its files from), where their conditions hold for
@@ -49,35 +61,52 @@ export const copyBaseFile = (language: Language, dir: string, file: string) =>
  * block must be there), then the kit's edits, and the mise.toml and package.json a project without
  * its own needs. Returns the files it wrote.
  */
-export function composeKit(dir: string, language: Language, kit: Kit = kitOf(language)): string[] {
-	const model = modelOf(dir);
+export function composeKit(
+	dir: string,
+	language: Language,
+	kit: Kit = kitOf(language),
+	options: ComposeOptions = {},
+): string[] {
+	const model = options.model ?? modelOf(dir);
+	const out = options.into ?? dir;
 	const links = baseLinks(language);
 	const written: string[] = [];
 	for (const file of [...new Set([...baseFiles(language), ...variantFiles(language, kit)])].sort()) {
 		const entry = kitEntry(kit, model, file);
 		if (entry === undefined || !holds(model, entry.when)) continue;
 		const link = entry.from === undefined ? links[file] : undefined;
-		if (link === undefined) copyTemplateFile(kitSource(language, entry), dir, file);
-		else makeLink(path.join(dir, file), link);
+		if (link === undefined) {
+			copyTemplateFile(kitSource(language, entry), out, file);
+			markDown(path.join(out, file), model);
+		} else makeLink(path.join(out, file), link);
 		written.push(file);
 	}
-	const mise = path.join(dir, "mise.toml");
-	if (!fs.existsSync(mise)) fs.writeFileSync(mise, kitMise(language, kit, model));
-	const lock = path.join(dir, "mise.lock");
-	if (!fs.existsSync(lock)) {
-		const locked = kitMiseLock(language, fs.readFileSync(mise, "utf8"));
-		if (locked !== undefined) fs.writeFileSync(lock, locked);
+	if (options.into === undefined) {
+		const mise = path.join(dir, "mise.toml");
+		if (!fs.existsSync(mise)) fs.writeFileSync(mise, kitMise(language, kit, model));
+		const lock = path.join(dir, "mise.lock");
+		if (!fs.existsSync(lock)) {
+			const locked = kitMiseLock(language, fs.readFileSync(mise, "utf8"));
+			if (locked !== undefined) fs.writeFileSync(lock, locked);
+		}
+		addKitPackages(dir, language, kit, model);
 	}
-	addKitPackages(dir, language, kit, model);
 	const left = tasksLeftOut(kit, model);
 	if (left.length > 0) {
-		const tasks = path.join(dir, TASKS_FILE);
+		const tasks = path.join(out, TASKS_FILE);
 		fs.writeFileSync(tasks, removeTasks(fs.readFileSync(tasks, "utf8"), left));
 	}
 	for (const edit of kit.edits ?? []) {
 		if (!holds(model, edit.when)) continue;
-		const at = path.join(dir, edit.file);
+		const at = path.join(out, edit.file);
 		fs.writeFileSync(at, replaceExact(fs.readFileSync(at, "utf8"), edit.from, edit.to, `kit.json: ${edit.file}`));
 	}
 	return written;
+}
+
+/** A skill's or rule's text takes the lines and blocks its markers keep for the model. */
+function markDown(file: string, model: Model) {
+	if (!/\.mdc?$/.test(file)) return;
+	const text = fs.readFileSync(file, "utf8");
+	if (hasMarkers(text)) fs.writeFileSync(file, composeMarked(text, model));
 }

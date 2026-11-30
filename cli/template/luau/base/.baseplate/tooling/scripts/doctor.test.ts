@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
 	type Check,
+	checkOffCheck,
 	type DoctorHost,
 	envCheck,
 	findStudio,
@@ -159,6 +160,24 @@ test("each place needs the project file the generate task writes", () => {
 	write(full.root, ".baseplate/tooling/scripts/world-types.ts");
 	write(full.root, "game.project.json", "{}");
 	assert.equal(generatedCheck(full.host).message, "Generated files missing: src/world.d.ts.");
+});
+
+test("steps the project turned off are named, with the command that shows what they report", () => {
+	const none = setup();
+	write(none.root, "package.json", "{}");
+	assert.equal(checkOffCheck(none.host), undefined);
+	const some = setup();
+	write(
+		some.root,
+		"package.json",
+		JSON.stringify({
+			baseplate: { check: { off: { analyze: "failing when adopted", selene: "failing when adopted" } } },
+		}),
+	);
+	const check = checkOffCheck(some.host);
+	assert.equal(check?.status, "warn");
+	assert.match(check?.message ?? "", /analyze \(failing when adopted\), selene \(failing when adopted\)/);
+	assert.match(check?.fix ?? "", /check -- --include-off/);
 });
 
 test("the commit hook is on when core.hooksPath is .githooks", () => {

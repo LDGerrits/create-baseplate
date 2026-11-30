@@ -5,6 +5,7 @@ description: Write or run this game's tests. Use when adding a spec, an end-to-e
 
 # Write tests
 
+<!-- when: starter=true -->
 Every test runs in one of two engines:
 
 - **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline. `mise run check` runs it.
@@ -12,19 +13,31 @@ Every test runs in one of two engines:
 - **A real Roblox engine** through jest-roblox: `mise run test:engine`, about twenty seconds, in Studio or Open Cloud.
 
 When the two disagree, the real engine is right. ree lets a call to a member it doesn't emulate return nothing, so `mise run test` fails any run that reaches one and names the member and where the game first used it: prove that behaviour in an engine spec instead.
+<!-- end -->
+<!-- when: starter=false -->
+Tests run in **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline; `mise run check` runs it. `mise run test -- <regex>` runs only the specs whose path matches; `mise run test -- -t <regex>` runs the tests whose name matches. ree lets a call to a member it doesn't emulate return nothing, so `mise run test` fails any run that reaches one and names the member and where the project first used it.
+<!-- end -->
 
-ree runs on simulated time: an end-to-end test's `task.wait(10)` takes milliseconds, so a long wait that passes quickly did wait. In a spec, pass the time in (`now`) rather than waiting: Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`. Damaging or killing a Humanoid (setting `Health`, `TakeDamage`) reaches `Died` and `HealthChanged`, which ree doesn't emulate: test that in an engine spec.
+ree runs on simulated time: an end-to-end test's `task.wait(10)` takes milliseconds, so a long wait that passes quickly did wait.
+In a spec, pass the time in (`now`) rather than waiting: Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`.
+Damaging or killing a Humanoid (setting `Health`, `TakeDamage`) reaches `Died` and `HealthChanged`, which ree doesn't emulate: test that in an engine spec. <!-- when: starter=true -->
 
 AGENTS.md says which kind of test fits what you test. How to write each:
 
 ## Specs
 
+<!-- when: starter=true -->
 Jest tests, `<Name>.spec.luau` beside the code (in a feature, game system or platform module), with `describe`, `it`, `expect` and `jest` from `ReplicatedStorage.DevPackages.JestGlobals`. A service's spec, `server/<Name>Service.spec.luau`, requires the service and calls its functions. So that state doesn't carry from one test to the next, require a fresh copy before each test (`jest.resetModules()`, then `require(script.Parent.<Name>Service)`), unless `AGENTS.md` says otherwise for a module it uses.
+<!-- end -->
+<!-- when: starter=false -->
+Jest tests, `<Name>.spec.luau` beside the code, with `describe`, `it`, `expect` and `jest` from the project's JestGlobals package: require them the way its existing specs do. So that state doesn't carry from one test to the next, require a fresh copy of the module before each test (`jest.resetModules()`, then `require` it).
+<!-- end -->
 
 When a decision depends on the time, take `now: number?` as a parameter, as in `function Service.claim(userId: number, now: number?)`, so a spec passes its own times instead of waiting. Fall back to `os.time()` for anything saved or compared across servers (a daily reward, a cooldown that outlives a session): `os.clock()` counts from each server's own start and means nothing on another. Fall back to `os.clock()` only for durations within one server.
 
 jest-lua follows Jest's API with Luau names: `expect(x).toBe(y)`, `toEqual`, `toBeNil`, `toThrow`, `jest.fn()`. Its docs: https://jsdotlua.github.io/jest-lua/.
 
+<!-- when: starter=true -->
 ## End-to-end tests
 
 A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player's client in one process; `.baseplate/tooling/scripts/test.ts` runs every file there. Start one from this one, a daily reward's, which asks the server for the seconds left through the feature's remotes as a client would and checks the answer; put a test in it for each request a client sends:
@@ -94,7 +107,9 @@ return {
 Name the file `<Name>.engine.spec.luau`; ree skips it. After writing or changing one, run `mise run test:engine` yourself.
 
 jest-roblox uses Roblox Studio when it finds it, and Open Cloud otherwise. From WSL, `mise run test:engine` points it at the newest Windows Studio; `JEST_ROBLOX_STUDIO_PATH` and `JEST_ROBLOX_PLUGINS_DIR` in `.env` pick another. Open Cloud needs the `ROBLOX_*` values there. `node_modules/@isentinel/jest-roblox/README.md` covers both.
+<!-- end -->
 
 ## When a test fails
 
-`mise run test` prints each failing run's output, with the spec and line: each frame of a trace in the game's code is followed by its file, `→ src/features/shop/server/ShopService.spec.luau:22`. Fix the code or the test until it passes, or tell the user why it stays failing. A test that fails only in ree while it passes in `mise run test:engine` is an emulation gap: make it an engine spec and tell the user.
+`mise run test` prints each failing run's output, with the spec and line: each frame of a trace in the game's code is followed by its file, `→ src/features/shop/server/ShopService.spec.luau:22`. Fix the code or the test until it passes, or tell the user why it stays failing.
+A test that fails only in ree while it passes in `mise run test:engine` is an emulation gap: make it an engine spec and tell the user. <!-- when: starter=true -->

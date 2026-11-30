@@ -95,3 +95,35 @@ export function rulesTurnedOff(before: string, after: string): Rule[] {
 	const had = rulesIn(before).off;
 	return [...rulesIn(after).off].filter((rule) => !had.has(rule));
 }
+
+/**
+ * The check's steps a project turns off, `"baseplate": { "check": { "off": { "analyze": "failing when
+ * adopted" } } }`: each step by name, with why. `create-baseplate adopt` records the steps that fail on
+ * the project's code as it was; the user turns one back on by deleting its line once the code passes.
+ * The check names them each time it passes, so none is forgotten.
+ */
+export function checkOffIn(text: string): Record<string, string> {
+	try {
+		const off = (JSON.parse(text) as { baseplate?: { check?: { off?: unknown } } }).baseplate?.check?.off;
+		if (typeof off !== "object" || off === null || Array.isArray(off)) return {};
+		return Object.fromEntries(
+			Object.entries(off).map(([step, why]) => [step, typeof why === "string" && why !== "" ? why : "turned off"]),
+		);
+	} catch {
+		return {};
+	}
+}
+
+export function readCheckOff(packageJson = "package.json"): Record<string, string> {
+	try {
+		return checkOffIn(fs.readFileSync(packageJson, "utf8"));
+	} catch {
+		return {};
+	}
+}
+
+/** The steps the package.json text `after` turns off that `before` did not: turning one back on is fine, turning one off is the user's call. */
+export function checkOffAdded(before: string, after: string): string[] {
+	const had = checkOffIn(before);
+	return Object.keys(checkOffIn(after)).filter((step) => !(step in had));
+}

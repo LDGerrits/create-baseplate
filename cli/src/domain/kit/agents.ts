@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { checkOffIn } from "../../../template/luau/base/.baseplate/tooling/scripts/rules.ts";
 import { templateBase, templateExtras } from "../../base/template.ts";
 import { replaceExact, replaceSection } from "../../base/text-edit.ts";
 import type { Language } from "../add-ons/language.ts";
@@ -72,6 +73,39 @@ const linesOf = (block: Block, model: Model): string[] =>
 		})
 		.map((line) => line.replace(LINE_MARKER, ""));
 
+const BLOCK_START = /^<!-- when: (.+?) -->\s*$/;
+const BLOCK_END = /^<!-- end -->\s*$/;
+
+/** Whether a text has markers: a line's `<!-- when: … -->` or a block's. */
+export const hasMarkers = (text: string) => /<!-- when: .+? -->/.test(text);
+
+/**
+ * A skill's or rule's text for the project the model describes: the lines and blocks whose condition
+ * fails are left out and the markers stripped. A block is its own `<!-- when: … -->` line to a
+ * `<!-- end -->` line; a line's marker comes at its end, as in AGENTS.md.
+ */
+export function composeMarked(text: string, model: Model): string {
+	const out: string[] = [];
+	const open: boolean[] = [];
+	for (const line of text.split("\n")) {
+		const block = BLOCK_START.exec(line)?.[1];
+		if (block !== undefined) {
+			open.push(holds(model, parseCondition(block)));
+			continue;
+		}
+		if (BLOCK_END.test(line)) {
+			open.pop();
+			continue;
+		}
+		if (!open.every(Boolean)) continue;
+		const when = LINE_MARKER.exec(line)?.[1];
+		if (when !== undefined && !holds(model, parseCondition(when))) continue;
+		out.push(line.replace(LINE_MARKER, ""));
+	}
+	// A block left out must not leave two blank lines where it was.
+	return out.join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
 /** What an empty project's AGENTS.md says that the starter's text can't: written from the project's own files. */
 export interface Generated {
 	/** Replaces the title and what follows it, up to the first section. */
@@ -116,11 +150,12 @@ const NO_COMPONENTS = { from: ", or react to tagged instances through the compon
  * empty project takes it from the language's `base/` and has the notes of the managed choice its model
  * says (Studio keeps the map) applied, where their text is among the sections it keeps.
  */
-export function composeAgentsFile(dir: string, language: Language, name: string) {
+export function composeAgentsFile(dir: string, language: Language, name: string, into: string = dir) {
 	const model = modelOf(dir);
-	const file = path.join(dir, "AGENTS.md");
+	const file = path.join(into, "AGENTS.md");
 	let text = fs.readFileSync(model.starter ? file : path.join(templateBase(language), "AGENTS.md"), "utf8");
 	text = composeAgents(text, model, generatedAgents(dir, model, name));
+	if (model.adopted) text = adoptedEdits(text, model.language);
 	if (!model.starter && model.managed === "partial") {
 		const manifest = manifestOf(language, "managed", "partial");
 		const section = manifest?.replaceAgentsSection;
@@ -151,9 +186,109 @@ export function conditionsIn(text: string): Condition[] {
 /** The text the empty project's intro and "Where code goes" are generated from: its Rojo tree. */
 export function generatedAgents(dir: string, model: Model, name: string): Generated {
 	return {
-		intro: introOf(model, name),
-		sections: { "Where code goes": whereCodeGoes(dir, model), Tests: NO_TESTS },
+		intro: model.adopted ? adoptedIntro(dir, model, name) : introOf(model, name),
+		sections: {
+			"Where code goes": whereCodeGoes(dir, model),
+			Tests: testsOf(model),
+			...(model.adopted && model.language === "typescript" ? { Packages: typescriptPackages(model) } : {}),
+		},
 	};
+}
+
+/** What an adopted project's AGENTS.md says in other words than the starter's, where the starter's would be wrong for it. */
+const ADOPTED_EDITS: Record<Model["language"], [from: string, to: string][]> = {
+	luau: [
+		[
+			"it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, and runs the tests the project has, in a few seconds, and prints only what failed.",
+			"it formats and lints with the tools the project configures, type-checks (luau-lsp), builds the place and runs the tests the project has, in a few seconds, and prints only what failed. Its last line names the steps it left out, and why.",
+		],
+	],
+	typescript: [
+		[
+			"it formats, compiles, lints (applying the fixes ESLint can make), builds the place, and runs the tests the project has, in a few seconds, and prints only what failed.",
+			"it formats with the tools the project configures, compiles with rbxtsc, lints (applying the fixes ESLint can make), builds the place and runs the tests the project has, in a few seconds, and prints only what failed. Its last line names the steps it left out, and why.",
+		],
+	],
+};
+
+function adoptedEdits(text: string, language: Model["language"]): string {
+	return ADOPTED_EDITS[language].reduce((out, [from, to]) => replaceExact(out, from, to, "AGENTS.md"), text);
+}
+
+/** What package.json records of how the project was adopted. */
+function adoption(dir: string): { place: string | undefined; off: Record<string, string> } {
+	try {
+		const text = fs.readFileSync(path.join(dir, "package.json"), "utf8");
+		const place = (JSON.parse(text) as { baseplate?: { place?: unknown } }).baseplate?.place;
+		return { place: typeof place === "string" ? place : undefined, off: checkOffIn(text) };
+	} catch {
+		return { place: undefined, off: {} };
+	}
+}
+
+/** The command that adds a package, by package manager. */
+export const ADD_PACKAGE = { pnpm: "pnpm add", npm: "npm install", yarn: "corepack yarn add", bun: "bun add" } as const;
+
+/** The intro of a project that existed before Baseplate: what it is, what it was added to, and what is turned off. */
+function adoptedIntro(dir: string, model: Model, name: string): string {
+	const typescript = model.language === "typescript";
+	const { place, off } = adoption(dir);
+	const project = model.codeProject ?? "default.project.json";
+	const parts = [
+		`# ${name}
+
+A Roblox game in ${LANGUAGE_NAME[model.language]} that existed before Baseplate's agent setup was added to it: Rojo syncs the code into Studio from \`${project}\`. ${
+			typescript
+				? "`rbxtsc` compiles the TypeScript in `src/` to Luau in `out/`, and luau-lsp checks that Luau. `out/` and `include/` are the compiler's output: edit the TypeScript, never them (a hook stops edits there)."
+				: "The check type-checks it with luau-lsp against every instance the project mounts, in the mode its `.luaurc` sets (strict is the one to aim for)."
+		} The layout of the code, its libraries and its tests are the project's own: follow what it already does, and ask the user before you add a framework.`,
+	];
+	if (place !== undefined) {
+		parts.push(
+			`Studio keeps the world in \`${place}\`: Rojo manages only the services \`${project}\` maps, and the rest of the place stays as Studio saved it. A script outside those services stays in the place, where a hook stops you editing it: to change one, ask the user, or move it into a mapped service's folder under \`src/\` with their go-ahead.`,
+		);
+	}
+	if (model.toolManager !== undefined) {
+		const manager = model.toolManager.replace(".toml", "");
+		parts.push(
+			`\`${model.toolManager}\` pins the tools too, for whoever uses ${manager}; a ${manager} shim on the PATH can answer for a tool before mise does, so run tools through mise (\`mise run …\`, or \`mise x -- <tool>\`). To add or update a tool, pin it in \`mise.toml\` and \`${model.toolManager}\` at the same version, then run \`mise lock\` and \`mise install\`; the check fails when the two disagree.`,
+		);
+	}
+	const left = Object.entries(off);
+	if (left.length > 0) {
+		parts.push(
+			`The check leaves out ${left.map(([step, why]) => `\`${step}\` (${why})`).join(", ")}: the project's code failed ${left.length === 1 ? "it" : "them"} when Baseplate was added, so ${left.length === 1 ? "it is" : "they are"} turned off in \`package.json\`'s \`baseplate.check.off\`, and what ${left.length === 1 ? "it covers isn't" : "they cover aren't"} checked yet. \`mise run check -- --include-off\` runs ${left.length === 1 ? "it" : "them"} to show what ${left.length === 1 ? "it reports" : "they report"}. When asked to fix one, fix what it reports and delete its line from that list; never add a step to it yourself (a hook stops it).`,
+		);
+	}
+	return parts.join("\n\n");
+}
+
+function typescriptPackages(model: Model): string {
+	const manager = model.packageManager;
+	return `## Packages
+
+The project's packages are ${manager}'s: add one with \`${ADD_PACKAGE[manager]} <name>\` (a roblox-ts package is \`@rbxts/<name>\`), and install them with \`mise run install\`.
+If the package's scope is new, such as \`@rbxts-js\`, mount it under \`ReplicatedStorage.rbxts_include.node_modules\` in \`${model.codeProject ?? "default.project.json"}\` and add it to \`typeRoots\` in \`tsconfig.json\`, like the existing scopes.`;
+}
+
+/** "Tests", from what the project has: Jest and specs, or what it lacks. */
+function testsOf(model: Model): string {
+	if (model.jestSpecs) {
+		return `## Tests
+
+\`mise run test\` runs the project's specs offline in ree, an emulated Roblox engine, in a few seconds; \`mise run test -- <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. ree emulates most of the engine, not characters, physics or the real DataStore: say so when a test needs them. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec.`;
+	}
+	if (model.hasSpecs) {
+		return `## Tests
+
+The project has specs but no Jest in its packages, so the check's \`test\` step fails and prints the lines to add. Tell the user what it takes (Jest, run offline in ree, an emulated Roblox engine) and propose it before you add it.`;
+	}
+	if (model.hasJest) {
+		return `## Tests
+
+The project has Jest but no specs yet: the check says \`test (no specs)\`. Once a \`*.spec\` file exists, \`mise run test\` runs it offline in ree, an emulated Roblox engine, and \`.agents/skills/write-tests/SKILL.md\` says how to write one.`;
+	}
+	return NO_TESTS;
 }
 
 const NO_TESTS = `## Tests

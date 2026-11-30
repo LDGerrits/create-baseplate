@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { rulesTurnedOff } from "../scripts/rules.ts";
+import { checkOffAdded, rulesTurnedOff } from "../scripts/rules.ts";
 import { type GameSettings, gameRoot, gameSettings } from "./game.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { isShell, stampShell } from "./written.ts";
@@ -99,6 +99,8 @@ function publishes(command: string): boolean {
 	return false;
 }
 
+const ADD = { pnpm: "pnpm add", npm: "npm install", yarn: "corepack yarn add", bun: "bun add" } as const;
+
 function checkCommand(command: string, settings: GameSettings): string | undefined {
 	const bare = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
 	if (/\bgit\b[^|;&]*\bcommit\b[^|;&]*(\s--no-v[a-z-]*|\s-[A-Za-z]*n[A-Za-z]*)(?=\s|$)/.test(bare)) {
@@ -110,6 +112,9 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 			? "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready."
 			: "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready.";
 	}
+	if (/\b(node|bun|deno|tsx)\b[^|;&\n]*baseline\.ts\b/.test(command)) {
+		return ".baseplate/tooling/scripts/baseline.ts turns off the check's failing steps, which is the user's call: fix what the check reports, or ask the user.";
+	}
 	if (/\b(node|bun|deno|tsx)\b[^|;&\n]*with-env\.ts\b/.test(command)) {
 		return ".baseplate/tooling/scripts/with-env.ts hands .env's keys to the command after it; only mise's tasks run it. Run the task that needs them (`mise run test:engine`, `ui`, `errors`), or ask the user.";
 	}
@@ -119,11 +124,17 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 	) {
 		return "Leave the commit hook on; commit normally and fix what it reports.";
 	}
-	if (/\b(npm|yarn|bun)\s+(i|install|add|ci|remove|rm|uninstall|update|up)\b/.test(bare)) {
-		return "This project's packages are pnpm's: `pnpm add <package>` (or `pnpm add -D`), `pnpm install --frozen-lockfile`.";
+	const manager = settings.packageManager;
+	const others = ["pnpm", "npm", "yarn", "bun"].filter((name) => name !== manager).join("|");
+	if (new RegExp(`\\b(${others})\\s+(i|install|add|ci|remove|rm|uninstall|update|up)\\b`).test(bare)) {
+		return manager === "pnpm"
+			? "This project's packages are pnpm's: `pnpm add <package>` (or `pnpm add -D`), `pnpm install --frozen-lockfile`."
+			: `This project's packages are ${manager}'s: add one with \`${ADD[manager]} <package>\`; \`mise run install\` installs them.`;
 	}
-	if (/(^|[\s;&|(])(npx|bunx|rbxtsc|pnpm dlx|bun x)\s/.test(bare)) {
-		return "`mise run check` compiles with Sloptor; run other tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
+	if (
+		new RegExp(`(^|[\\s;&|(])(npx|bunx|${settings.compiler === "rbxtsc" ? "" : "rbxtsc|"}pnpm dlx|bun x)\\s`).test(bare)
+	) {
+		return `\`mise run check\` compiles with ${settings.compiler === "rbxtsc" ? "rbxtsc" : "Sloptor"}; run other tools by name: mise puts both the npm ones and its own on the PATH (\`mise x -- <tool>\` where your shell doesn't activate mise).`;
 	}
 	if (/(^|[\s;&|(/])(rbx-)?forge\s+(up|start|down|restart|stop|open)(?=\s|$)/.test(bare)) {
 		const studio =
@@ -330,6 +341,10 @@ function rulesReason(payload: Payload, input: Record<string, unknown>, file: str
 			text = replaced(text, old, now);
 		}
 		afters.push(text);
+	}
+	const stepsOff = [...new Set(afters.flatMap((after) => checkOffAdded(current, after)))];
+	if (stepsOff.length > 0) {
+		return `Turning off the check's step ${stepsOff.map((step) => `\`${step}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this project should skip it (baseplate.check.off in package.json). Taking a step out of that list, to turn it back on, is fine.`;
 	}
 	const off = [...new Set(afters.flatMap((after) => rulesTurnedOff(current, after)))];
 	if (off.length === 0) return undefined;

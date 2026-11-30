@@ -7,6 +7,15 @@
 			]
 		},
 		{
+			"name": "tooling-module",
+			"when": {
+				"starter": false
+			},
+			"paths": [
+				".baseplate/tooling/package.json"
+			]
+		},
+		{
 			"name": "hooks",
 			"paths": [
 				".agents/hooks",
@@ -17,7 +26,10 @@
 			"name": "pnpm",
 			"paths": [
 				"pnpm-workspace.yaml"
-			]
+			],
+			"when": {
+				"adopted": false
+			}
 		},
 		{
 			"name": "claude",
@@ -112,6 +124,19 @@
 			"name": "write-tests",
 			"when": {
 				"starter": true
+			},
+			"paths": [
+				".agents/skills/write-tests",
+				".claude/rules/write-tests.md",
+				".cursor/rules/write-tests.mdc",
+				".github/instructions/write-tests.instructions.md"
+			]
+		},
+		{
+			"name": "write-tests-jest",
+			"when": {
+				"starter": false,
+				"jestSpecs": true
 			},
 			"paths": [
 				".agents/skills/write-tests",
@@ -461,7 +486,8 @@
 		},
 		{
 			"when": {
-				"generator": "none"
+				"generator": "none",
+				"adopted": false
 			},
 			"file": "pnpm-workspace.yaml",
 			"from": "  - \"@ldgerrits/rogen\"\n",
@@ -604,16 +630,40 @@
 			"name": "github:JohnnyMorganz/luau-lsp"
 		},
 		{
-			"name": "github:JohnnyMorganz/StyLua"
+			"name": "github:JohnnyMorganz/StyLua",
+			"when": {
+				"tools.stylua": true
+			}
 		},
 		{
-			"name": "aqua:Kampfkarren/selene"
+			"name": "aqua:Kampfkarren/selene",
+			"when": {
+				"tools.selene": true
+			}
 		},
 		{
 			"name": "github:lune-org/lune"
 		},
 		{
 			"name": "aqua:rhysd/actionlint"
+		},
+		{
+			"name": "github:UpliftGames/wally",
+			"when": {
+				"tools.wally": true
+			}
+		},
+		{
+			"name": "github:JohnnyMorganz/wally-package-types",
+			"when": {
+				"tools.wally": true
+			}
+		},
+		{
+			"name": "github:Anime-Vanguards/roblox-engine-emulator",
+			"when": {
+				"jestSpecs": true
+			}
 		}
 	],
 	"packages": [

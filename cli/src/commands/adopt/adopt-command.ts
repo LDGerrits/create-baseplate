@@ -9,17 +9,23 @@ import {
 	type Adopted,
 	type AdoptRequest,
 	adoptionProblem,
-	adoptProject,
+	adoptKit,
+	adoptTools,
 	asAdopted,
-	checkSummary,
-	configuredLinters,
-	hasInstallTask,
+	INSTALL,
 	placeToAdopt,
 	templatePin,
 } from "../../domain/adopt/adopt.ts";
 import { detectProject } from "../../domain/adopt/detect.ts";
 import { type Extracted, extractPlace, type Run } from "../../domain/adopt/place.ts";
+import {
+	type AgentTool,
+	ALL_AGENT_TOOLS,
+	detectAgentTools,
+	parseAgentTools,
+} from "../../domain/agent-files/agent-tools.ts";
 import { isMiseInstalled, noMiseMessage } from "../../domain/game/mise.ts";
+import { modelOf } from "../../domain/kit/kit.ts";
 
 /** `create-baseplate adopt [dir]`: adds Baseplate to the Roblox project already in `dir`. */
 export async function runAdopt(version: string, argv: string[]): Promise<number> {
@@ -33,6 +39,10 @@ export async function runAdopt(version: string, argv: string[]): Promise<number>
 			"--place <file>",
 			"the saved place (.rbxl) to make the project from, in a folder with several and no project file",
 		)
+		.option(
+			"--agents <list>",
+			`the coding agents to set the project up for, comma-separated: ${ALL_AGENT_TOOLS.join(", ")}, or all (default: the ones installed here, else all)`,
+		)
 		.option("--no-install", "don't install the tools (mise lock, mise install, mise run install)")
 		.option("--json", "print one JSON result on stdout, for agents and scripts", false)
 		.exitOverride();
@@ -43,8 +53,21 @@ export async function runAdopt(version: string, argv: string[]): Promise<number>
 		if (error.exitCode !== 0 && argv.includes("--json")) printJsonError(error.message);
 		return error.exitCode;
 	}
-	const flags = program.opts<{ toolsOnly: boolean; install: boolean; json: boolean; place?: string }>();
+	const flags = program.opts<{
+		toolsOnly: boolean;
+		install: boolean;
+		json: boolean;
+		place?: string;
+		agents?: string;
+	}>();
+	const agents = flags.agents === undefined ? undefined : parseAgentTools(flags.agents);
+	if (typeof agents === "string") {
+		if (flags.json) printJsonError(agents);
+		else logger.error(agents);
+		return 1;
+	}
 	return adopt(version, {
+		agents,
 		dir: path.resolve(program.args[0] ?? "."),
 		place: flags.place,
 		adoption: flags.toolsOnly ? "tools" : "agents",
@@ -68,6 +91,21 @@ const miseTool =
 		const status = result.status ?? 1;
 		return { status, output: status === 0 ? result.stdout : `${result.stdout}${result.stderr}` };
 	};
+
+/** The last line of a baseline run: the steps it turned off, and every step that is off now. */
+interface Baseline {
+	off: string[];
+	turnedOff: string[];
+}
+
+function readBaseline(output: string): Baseline | undefined {
+	const last = output.trim().split("\n").at(-1) ?? "";
+	try {
+		return JSON.parse(last) as Baseline;
+	} catch {
+		return undefined;
+	}
+}
 
 const INSTALL_STEPS: [string, string[]][] = [
 	["Trusting the project's mise.toml", ["trust", "--quiet", "."]],
@@ -99,9 +137,12 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	}
 	const project = asAdopted(detected, options.place);
 	const name = project.name ?? path.basename(options.dir);
+	const detectedAgents = detectAgentTools();
+	const agents: AgentTool[] = options.agents ?? (detectedAgents.length > 0 ? detectedAgents : ALL_AGENT_TOOLS);
+	const spec = { name, adoption: options.adoption, agents, version };
 	let adopted: Adopted;
 	try {
-		adopted = adoptProject(options.dir, project, { name, adoption: options.adoption, version });
+		adopted = adoptTools(options.dir, project, spec);
 	} catch (error) {
 		return fail(error instanceof Error ? error.message : String(error));
 	}
@@ -110,16 +151,20 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	let installed = false;
 	let extracted: Extracted | undefined;
 	let extractError: string | undefined;
-	if (options.install && isMiseInstalled()) {
-		const spinner = progress(options.json);
+	let baseline: Baseline | undefined;
+	const manager = modelOf(options.dir).packageManager;
+	const packagesInstall = INSTALL[manager].fresh.split(" ");
+	const canInstall = options.install && isMiseInstalled();
+	const spinner = progress(options.json);
+	const step = async (message: string, command: string, args: string[]) => {
+		if (installError !== undefined) return;
+		spinner.message(message);
+		const error = await run(command, args, options.dir);
+		if (error !== undefined) installError = `${command} ${args.join(" ")} failed:\n${error}`;
+	};
+	if (canInstall) {
 		spinner.start("Installing the tools with mise");
-		const step = async (message: string, args: string[]) => {
-			if (installError !== undefined) return;
-			spinner.message(message);
-			const error = await run("mise", args, options.dir);
-			if (error !== undefined) installError = `mise ${args.join(" ")} failed:\n${error}`;
-		};
-		for (const [message, args] of INSTALL_STEPS) await step(message, args);
+		for (const [message, args] of INSTALL_STEPS) await step(message, "mise", args);
 		if (place !== undefined && installError === undefined) {
 			spinner.message(`Writing ${place}'s scripts into src/`);
 			try {
@@ -132,28 +177,42 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 				extractError = error instanceof Error ? error.message : String(error);
 			}
 		}
-		if (extractError === undefined && hasInstallTask(project, options.adoption)) {
-			await step("Setting up", ["run", "install"]);
+	}
+	if (place === undefined || extracted !== undefined || !canInstall) adopted = adoptKit(options.dir, spec, adopted);
+	if (canInstall && extractError === undefined) {
+		// After the kit's files, which hold the package manager's release-age policy the lockfile is made under.
+		await step("Installing the project's packages", "mise", ["exec", "--", ...packagesInstall]);
+		await step("Setting up", "mise", ["run", "install"]);
+		if (installError === undefined) {
+			spinner.message("Running the check once, to see which steps the project's code already fails");
+			const output = await runCapturing(
+				"mise",
+				["exec", "--", "node", ".baseplate/tooling/scripts/baseline.ts"],
+				options.dir,
+			);
+			baseline = output.ok ? readBaseline(output.text) : undefined;
+			if (!output.ok) installError = `The first check failed to run:\n${output.text}`;
 		}
+	}
+	if (canInstall) {
 		installed = installError === undefined && extractError === undefined;
 		spinner.stop(installed ? "Installed the tools" : "Install failed");
 	}
-	if (place !== undefined && extracted === undefined) {
+	if (place !== undefined && extracted === undefined && canInstall) {
 		return fail(
 			`Baseplate's files are in ${options.dir}, but making the Rojo project from ${place} failed, so the project has no project file yet. ${extractError ?? installError ?? ""}\nFix that, then run create-baseplate adopt again.`,
 		);
 	}
+	if (place !== undefined && !canInstall) {
+		return fail(`Making a Rojo project from ${place} needs the tools installed: run adopt without --no-install.`);
+	}
 
 	const warnings = [
+		...adopted.edited.map((change) => `Changed ${change}.`),
 		...adopted.clashes.map(
 			(file) =>
 				`${file} was already there, so Baseplate's version is beside it as ${file}.baseplate-new: merge what you want of it, then delete it.`,
 		),
-		...(project.sources.length === 0 && configuredLinters(project).length > 0
-			? [
-					`create-baseplate found none of the project's code to lint (${project.language === "typescript" ? "no src/ folder" : `${project.projectFile} maps no folder or Luau file of it`}), so the check doesn't run ${configuredLinters(project).join(" or ")}: add their steps to the check task in mise.toml.`,
-				]
-			: []),
 		...(project.language !== "typescript" || project.node?.eslintProblem === undefined
 			? []
 			: [project.node.eslintProblem]),
@@ -162,6 +221,11 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		) ?? []),
 		...placeWarnings(place, extracted),
 		...(installError === undefined ? [] : [installError]),
+		...(baseline === undefined || baseline.off.length === 0
+			? []
+			: [
+					`These steps of the check fail on the project's code as it is, so ${baselineVerb(baseline)} turned off in package.json's baseplate.check.off: ${baseline.off.join(", ")}. The check says so each time it passes, and \`mise run doctor\` lists them. To turn one on, run \`mise run check -- --include-off\` to see what it reports, fix that, and delete its line from the list.`,
+				]),
 		...(options.install && !isMiseInstalled() ? [noMiseMessage()] : []),
 	];
 	const nextSteps = [
@@ -169,7 +233,9 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 			? []
 			: [
 					"mise trust && mise lock && mise install",
-					...(hasInstallTask(project, options.adoption) ? ["mise run install"] : []),
+					`mise exec -- ${packagesInstall.join(" ")}`,
+					"mise run install",
+					"mise exec -- node .baseplate/tooling/scripts/baseline.ts",
 				]),
 		"mise run check",
 		'git add -A && git commit -m "Add Baseplate"',
@@ -181,11 +247,12 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 				dir: options.dir,
 				adoption: options.adoption,
 				projectFile: project.projectFile,
-				check: checkSummary(project, options.adoption),
+				baseline: baseline?.off,
 				...(place === undefined ? {} : { place, services: extracted?.services, outside: extracted?.outside }),
 				imported: project.manager?.file,
 				added: adopted.added,
 				clashes: adopted.clashes,
+				edited: adopted.edited,
 				installed,
 				warnings,
 				nextSteps,
@@ -197,7 +264,6 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		`Added Baseplate's ${options.adoption === "agents" ? "tools and agent setup" : "tools"} to ${options.dir}${project.manager === undefined ? "" : `, with ${project.manager.file}'s pins`}`,
 	);
 	for (const warning of warnings) logger.warn(warning);
-	logger.info(checkSummary(project, options.adoption));
 	logger.info(`Next:\n${nextSteps.map((step) => `  ${pc.cyan(step)}`).join("\n")}`);
 	logger.info(pc.dim(`create-baseplate ${version}`));
 	return 0;
@@ -221,4 +287,18 @@ function placeWarnings(place: string | undefined, extracted: Extracted | undefin
 					`These scripts are inside models Rojo keeps whole, as binary .rbxm files, because the models' children share names: ${extracted.inModels.join(", ")}. Give those children different names in Studio, save the place, and run \`mise exec -- rojo syncback default.project.json --input ${place}\` to have them as files.`,
 				]),
 	];
+}
+
+const baselineVerb = (baseline: Baseline) => (baseline.off.length === 1 ? "it is" : "they are");
+
+/** Runs a command to the end and gives its output, whether it succeeded or not. */
+function runCapturing(command: string, args: string[], cwd: string): Promise<{ ok: boolean; text: string }> {
+	return new Promise((resolve) => {
+		const child = spawn(command, args, { cwd });
+		let text = "";
+		child.stdout?.on("data", (chunk: Buffer) => (text += chunk.toString()));
+		child.stderr?.on("data", (chunk: Buffer) => (text += chunk.toString()));
+		child.on("error", (error) => resolve({ ok: false, text: error.message }));
+		child.on("close", (code) => resolve({ ok: code === 0, text }));
+	});
 }

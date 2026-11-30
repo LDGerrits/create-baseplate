@@ -203,6 +203,29 @@ for (const { value: language } of languages) {
 		assert.equal(run.status, 0, run.stdout + run.stderr);
 	});
 
+	if (language === "luau") {
+		test("luau: sync reads an empty project's own files, so a wally.toml added since changes AGENTS.md", () => {
+			const { dir } = made();
+			assert.match(read(dir, "AGENTS.md"), /This project has no Roblox packages yet/);
+			fs.writeFileSync(
+				path.join(dir, "wally.toml"),
+				'[package]\nname = "a/b"\nversion = "0.1.0"\nregistry = "x"\nrealm = "shared"\n\n[dependencies]\n',
+			);
+			const pkg = pkgOf(dir);
+			pkg.baseplate.version = "0.0.1";
+			fs.writeFileSync(path.join(dir, "package.json"), `${JSON.stringify(pkg, undefined, "\t")}\n`);
+			const run = spawnSync("node", [CLI, "sync"], {
+				cwd: dir,
+				encoding: "utf8",
+				env: { ...process.env, ...GIT_IDENTITY },
+			});
+			assert.equal(run.status, 0, run.stdout + run.stderr);
+			const agents = read(dir, "AGENTS.md");
+			assert.match(agents, /add one to `wally\.toml` under `\[dependencies\]`/);
+			assert.doesNotMatch(agents, /This project has no Roblox packages yet/);
+		});
+	}
+
 	test(`${language}: an empty project takes the answers it already has`, () => {
 		const { result } = made("--managed", "partial", "--places", "single");
 		assert.equal(result.start, "empty");

@@ -20,7 +20,15 @@ import { isShell, movesFiles, runsTask, writtenSince } from "./written.ts";
 
 const root = "/game";
 // A Rogen game, as the template is.
-const rogenGame = { managed: "full", multiPlace: false, assets: false, generator: "rogen", template: false } as const;
+const rogenGame = {
+	managed: "full",
+	multiPlace: false,
+	assets: false,
+	generator: "rogen",
+	template: false,
+	packageManager: "pnpm",
+	compiler: "none",
+} as const;
 const reason = (payload: Payload) => guardReason(payload, root, root, rogenGame);
 
 test("blocks edits to generated files, whatever the tool calls its path", () => {
@@ -633,6 +641,40 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 	}
 });
 
+test("an agent can't turn off a step of the check, but can turn one back on", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-steps-"));
+	const text = `${JSON.stringify(
+		{ name: "x", baseplate: { adopted: "agents", check: { off: { analyze: "failing when adopted" } } } },
+		null,
+		"\t",
+	)}\n`;
+	const packageJson = path.join(root, "package.json");
+	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") => {
+		fs.writeFileSync(packageJson, text);
+		return guardReason({ tool_name, tool_input: { file_path: "package.json", ...tool_input } }, root, root);
+	};
+	assert.match(
+		edit({
+			old_string: '"analyze": "failing when adopted"',
+			new_string: '"analyze": "failing when adopted", "selene": "x"',
+		}) ?? "",
+		/step `selene` is the user's call/,
+	);
+	assert.equal(
+		edit({ old_string: '"analyze": "failing when adopted"', new_string: "" }),
+		undefined,
+		"turning a step back on",
+	);
+	assert.match(
+		guardReason(
+			{ tool_name: "Bash", tool_input: { command: "node .baseplate/tooling/scripts/baseline.ts" } },
+			root,
+			root,
+		) ?? "",
+		/user's call/,
+	);
+});
+
 test("an agent can't turn off one of the check's rules, but can edit package.json otherwise", () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-rules-"));
 	const text = `${JSON.stringify(
@@ -754,7 +796,15 @@ test("a partial game writes its own world files, and the template edits its own 
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-settings-"));
 	const write = (file_path: string, settings: Parameters<typeof guardReason>[3]) =>
 		guardReason({ tool_name: "Write", tool_input: { file_path } }, root, root, settings);
-	const full = { managed: "full", multiPlace: false, assets: false, generator: "rogen", template: false } as const;
+	const full = {
+		managed: "full",
+		multiPlace: false,
+		assets: false,
+		generator: "rogen",
+		template: false,
+		packageManager: "pnpm",
+		compiler: "none",
+	} as const;
 	const partial = { ...full, managed: "partial" } as const;
 	assert.match(write("projects/lobby/world.project.json", full) ?? "", /is generated/);
 	assert.equal(
@@ -773,7 +823,15 @@ test("the code's project file is Rogen's to write, and a game without Rogen writ
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-generator-"));
 	const write = (file_path: string, settings: Parameters<typeof guardReason>[3]) =>
 		guardReason({ tool_name: "Write", tool_input: { file_path } }, root, root, settings);
-	const rogen = { managed: "full", multiPlace: false, assets: false, generator: "rogen", template: false } as const;
+	const rogen = {
+		managed: "full",
+		multiPlace: false,
+		assets: false,
+		generator: "rogen",
+		template: false,
+		packageManager: "pnpm",
+		compiler: "none",
+	} as const;
 	const byHand = { ...rogen, generator: "none" } as const;
 	assert.match(write("default.project.json", rogen) ?? "", /Rogen writes it/);
 	assert.match(write("lobby.project.json", rogen) ?? "", /Rogen writes it/);

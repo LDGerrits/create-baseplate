@@ -3,8 +3,16 @@ import os from "node:os";
 import path from "node:path";
 import { isLanguage } from "../../domain/add-ons/language.ts";
 import { addOnsByLanguage, managedOf, NONE, settleChoices } from "../../domain/add-ons/questions.ts";
-import { adoptionProblem, kitAgentFiles } from "../../domain/adopt/adopt.ts";
+import {
+	type AdoptSpec,
+	adoptionProblem,
+	ensureEditorFiles,
+	ignoreGenerated,
+	miseToml,
+	renderKit,
+} from "../../domain/adopt/adopt.ts";
 import { detectProject } from "../../domain/adopt/detect.ts";
+import { hasThinKit, migrateThinMise } from "../../domain/adopt/migrate.ts";
 import {
 	type AgentFiles,
 	applyPlan,
@@ -21,10 +29,12 @@ import {
 	writeBase,
 	writeTooling,
 } from "../../domain/agent-files/agent-files.ts";
+import type { AgentTool } from "../../domain/agent-files/agent-tools.ts";
 import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
-import { TASKS_FILE } from "../../domain/kit/kit.ts";
+import { kitOf, modelOf, TASKS_FILE } from "../../domain/kit/kit.ts";
+import { addKitPackages } from "../../domain/kit/project-files.ts";
 import { migrateMise } from "../../domain/kit/tasks.ts";
 
 export const SYNC_HELP = `Usage: create-baseplate sync [--check]
@@ -53,6 +63,50 @@ function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFil
 	}
 }
 
+const THIN_KIT_AGENTS: AgentTool[] = ["claude", "codex"];
+
+/** This version's kit for the project in `dir`, composed from the project's own files. */
+function ownKit(dir: string, spec: AdoptSpec, keepToolingTests: boolean): AgentFiles & { tooling: Tooling } {
+	const temp = renderKit(dir, spec, keepToolingTests);
+	try {
+		return { ...readAgentFiles(temp), tooling: readTooling(temp) };
+	} finally {
+		fs.rmSync(temp, { recursive: true, force: true });
+	}
+}
+
+/**
+ * A project adopted with the thin kit: the kit's npm packages join package.json and mise.toml is
+ * made like a new adoption's, keeping the project's pins. Its old hooks and scripts leave with the
+ * agent files merge, since this version's kit doesn't have them.
+ */
+function migrateThinKit(dir: string, project: NonNullable<ReturnType<typeof detectProject>>, spec: AdoptSpec) {
+	const model = modelOf(dir);
+	addKitPackages(dir, project.language, kitOf(project.language), model, { setManager: false });
+	const miseFile = path.join(dir, "mise.toml");
+	const { text, ownSteps } = migrateThinMise(
+		fs.readFileSync(miseFile, "utf8"),
+		miseToml({ ...project, mise: false }, model, spec.adoption),
+	);
+	fs.writeFileSync(miseFile, text);
+	ensureEditorFiles(dir, project.language);
+	ignoreGenerated(dir, project.language);
+	const packageFile = path.join(dir, "package.json");
+	const pkg = JSON.parse(fs.readFileSync(packageFile, "utf8")) as { baseplate?: Record<string, unknown> };
+	pkg.baseplate = { ...pkg.baseplate, agents: spec.agents };
+	const indent = /^([ \t]+)"/m.exec(fs.readFileSync(packageFile, "utf8"))?.[1] ?? "\t";
+	fs.writeFileSync(packageFile, `${JSON.stringify(pkg, undefined, indent)}\n`);
+	console.log("updated mise.toml and package.json for the full kit");
+	if (ownSteps.length > 0) {
+		console.log(
+			`! Steps you added to the check task are in the task project-check now; the kit's check doesn't run them: ${ownSteps.join("; ")}`,
+		);
+	}
+	console.log(
+		"Next: mise lock && mise install, then your package manager's install, then mise run check. If steps fail on the project's old code: mise exec -- node .baseplate/tooling/scripts/baseline.ts turns them off, named in package.json.",
+	);
+}
+
 /**
  * `create-baseplate sync`, run in a game: brings its agent files (AGENTS.md, skills, hooks, the
  * agent tools' settings) up to this version's template, keeping the game's own edits. With
@@ -66,10 +120,6 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 	}
 	const { name, language } = origin;
 	if (origin.adopted !== undefined) {
-		if (origin.adopted === "tools") {
-			console.log("✓ Baseplate added only its tools here, so there are no agent files to sync.");
-			return 0;
-		}
 		const project = detectProject(dir);
 		const problem =
 			project === undefined || project.projectFile === undefined
@@ -79,8 +129,23 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 			console.log(`✗ create-baseplate can't sync this project's agent files: ${problem}`);
 			return 1;
 		}
-		const theirs = kitAgentFiles(project, { name, adoption: "agents", version });
-		return applySync(dir, version, origin.version, theirs, check);
+		const migrating = hasThinKit(dir);
+		// The thin kit wrote settings for Claude Code and Codex only, and recorded no agents.
+		const spec: AdoptSpec = {
+			name,
+			adoption: origin.adopted,
+			agents: migrating ? THIN_KIT_AGENTS : origin.agents,
+			version,
+		};
+		if (migrating && check) {
+			console.log(
+				"✗ This project has the agent setup create-baseplate added before the full kit: run create-baseplate sync, which replaces it.",
+			);
+		}
+		if (migrating && !check) migrateThinKit(dir, project, spec);
+		const theirs = ownKit(dir, spec, keepToolingTests);
+		const code = applySync(dir, version, origin.version, theirs, check, origin.adopted === "agents");
+		return migrating && check ? 1 : code;
 	}
 	// A game from before the tooling moved into .baseplate/tooling still runs it from scripts/, which
 	// its mise.toml, configs and commit hook name: replacing the hooks alone would break its check.
@@ -95,10 +160,8 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		return 1;
 	}
 	if (origin.start === "empty") {
-		const empty = templateAgentFiles(
-			{ name, language, start: "empty", choices: {}, agents: origin.agents, version },
-			keepToolingTests,
-		);
+		// From the game's own files, so what it added since (a wally.toml, specs) is in what sync writes.
+		const empty = ownKit(dir, { name, adoption: "agents", agents: origin.agents, version }, keepToolingTests);
 		return applySync(dir, version, origin.version, empty, check);
 	}
 	const asked = new Set(addOnsByLanguage[language].map((addOn) => addOn.name));
@@ -128,6 +191,7 @@ function applySync(
 	pinned: string | undefined,
 	theirs: AgentFiles & { tooling?: Tooling },
 	check: boolean,
+	record = true,
 ): number {
 	const tooling = theirs.tooling;
 	const toolingStale = tooling !== undefined && !sameTooling(readTooling(dir).files, tooling.files);
@@ -167,7 +231,7 @@ function applySync(
 		fs.writeFileSync(miseFile, mise);
 		console.log("updated mise.toml: Baseplate's tasks are in .baseplate/tooling/tasks.toml now");
 	}
-	writeBase(dir, { version, files: plan.base });
+	if (record) writeBase(dir, { version, files: plan.base });
 	if (pinned !== version) pinVersion(dir, version);
 	const written = Object.keys(plan.write).filter((file) => !file.endsWith(CLASH_SUFFIX));
 	for (const file of written) console.log(`updated ${file}`);

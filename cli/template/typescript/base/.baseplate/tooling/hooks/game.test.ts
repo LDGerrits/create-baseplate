@@ -465,3 +465,46 @@ test("before the first generate a Rogen game's roots come from its config's sour
 		assert.deepEqual(gameModel(root).roots, [], "no Rogen, no project file: nothing is known");
 	});
 });
+
+test("an adopted project keeps its place in Studio, its package manager and compiler, and finds Jest before it is installed", () => {
+	const project = { name: "p", tree: { $className: "DataModel", ServerScriptService: { $path: "src" } } };
+	game(
+		{
+			"package.json": { baseplate: { adopted: "agents", language: "luau" } },
+			"default.project.json": project,
+			"rokit.toml": "[tools]\n",
+			"wally.toml": '[dev-dependencies]\nJest = "jsdotlua/jest@=3.10.0"\n',
+			"package-lock.json": "{}",
+			"src/a.spec.luau": "",
+		},
+		(root) => {
+			const model = gameModel(root);
+			assert.equal(model.adopted, true);
+			assert.equal(model.starter, false);
+			assert.equal(model.managed, "partial", "only a starter keeps its world in files");
+			assert.equal(model.packageManager, "npm");
+			assert.equal(model.compiler, "none");
+			assert.equal(model.toolManager, "rokit.toml");
+			assert.equal(model.hasJest, true);
+			assert.equal(model.jest, undefined, "Packages isn't installed here");
+			assert.equal(model.jestSpecs, true);
+		},
+	);
+	game(
+		{
+			"package.json": { baseplate: { adopted: "agents" }, devDependencies: { "roblox-ts": "3.0.0" } },
+			"tsconfig.json": "{}",
+			"default.project.json": project,
+		},
+		(root) => {
+			const model = gameModel(root);
+			assert.equal(model.compiler, "rbxtsc");
+			assert.equal(model.packageManager, "pnpm");
+			assert.equal(model.hasJest, false);
+			assert.equal(model.jestSpecs, false);
+		},
+	);
+	game({ "package.json": { devDependencies: { "@rbxts/jest": "1" } } }, (root) => {
+		assert.equal(gameModel(root).hasJest, true);
+	});
+});

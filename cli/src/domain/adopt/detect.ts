@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { managerPins, type Pins } from "../../../template/adopt/.agents/scripts/tool-pins.ts";
+import { managerPins, type Pins } from "../../../template/luau/base/.baseplate/tooling/scripts/tool-pins.ts";
 
 /** A Roblox project that already exists in a folder, as far as its files tell. */
 export interface ExistingProject {
@@ -64,7 +64,7 @@ export function eslintSetup(
 		return {
 			ok: false,
 			major,
-			problem: `ESLint ${major} reads only eslint.config.*, and the project has an .eslintrc, so ESLint fails as it is set up. Migrate it (\`npx @eslint/migrate-config <its .eslintrc>\`), then add \`eslint src\` to the check task in mise.toml.`,
+			problem: `ESLint ${major} reads only eslint.config.*, and the project has an .eslintrc, so ESLint fails as it is set up. Migrate it (\`npx @eslint/migrate-config <its .eslintrc>\`), and the check lints with it.`,
 		};
 	}
 	return { ok: false, problem: undefined, major };
