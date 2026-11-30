@@ -54,34 +54,136 @@ const atTerminal = (cwd: string, args: string, turns: Turn[], { cols = 120, time
 		});
 	});
 
+const NO = "\u001b[C\r";
+const here = /Create your game in this folder/;
+const called = /What.s your game called/;
+const folderWithFile = (...parts: string[]) => {
+	const dir = path.join(tempDir(), ...parts);
+	fs.mkdirSync(dir, { recursive: true });
+	fs.writeFileSync(path.join(dir, "file.txt"), "");
+	return dir;
+};
+const takenFolder = () => {
+	const cwd = folderWithFile();
+	fs.mkdirSync(path.join(cwd, "taken"));
+	fs.writeFileSync(path.join(cwd, "taken/file.txt"), "");
+	return cwd;
+};
+
 test("takes a folder typed at the prompt that only --name can name", { skip: !hasScript }, async () => {
-	const cwd = tempDir();
+	const cwd = folderWithFile();
 	const { shown } = await atTerminal(cwd, "--name coin-rush", [
-		{ waitFor: /Which folder should your game go in/, send: "Coin Rush\r" },
+		{ waitFor: called, send: "Coin Rush\r" },
 		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
 	]);
 	assert.doesNotMatch(shown, /can't name the game/);
 });
 
-test("takes . at the prompt as the current folder, named after it", { skip: !hasScript }, async () => {
+test("offers the current folder when it is empty, and names the game after it", { skip: !hasScript }, async () => {
+	const cwd = path.join(tempDir(), "Coin Rush");
+	fs.mkdirSync(cwd);
+	const { shown } = await atTerminal(cwd, "", [
+		{ waitFor: here, send: "\r" },
+		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
+	]);
+	assert.match(shown, /Create your game in this folder \(coin-rush\)\?/);
+	assert.match(shown, /Creating coin-rush in this folder/);
+	assert.doesNotMatch(shown, /game called/, "the name is the folder's");
+});
+
+test("asks for the name when the current folder isn't taken", { skip: !hasScript }, async () => {
 	const cwd = path.join(tempDir(), "coin-rush");
 	fs.mkdirSync(cwd);
 	const { shown } = await atTerminal(cwd, "", [
-		{ waitFor: /Which folder should your game go in/, send: ".\r" },
+		{ waitFor: here, send: NO },
+		{ waitFor: called, send: "Coin Rush\r" },
+		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
+	]);
+	assert.match(shown, /Creating it as coin-rush/);
+	assert.doesNotMatch(shown, /Creating coin-rush in this folder/);
+});
+
+test("treats a fresh clone as empty, and skips the question for a folder with files", {
+	skip: !hasScript,
+}, async () => {
+	const clone = path.join(tempDir(), "clone");
+	fs.mkdirSync(path.join(clone, ".git"), { recursive: true });
+	fs.writeFileSync(path.join(clone, "README.md"), "# clone\n");
+	fs.writeFileSync(path.join(clone, "LICENSE"), "");
+	const fresh = await atTerminal(clone, "", [
+		{ waitFor: here, send: "\r" },
+		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
+	]);
+	assert.match(fresh.shown, /Creating clone in this folder/);
+	const busy = await atTerminal(folderWithFile("busy"), "", [{ waitFor: called, send: "\u0003" }]);
+	assert.doesNotMatch(busy.shown, /Create your game in this folder/);
+});
+
+test("takes . as the current folder without advertising it", { skip: !hasScript }, async () => {
+	const cwd = path.join(tempDir(), "coin-rush");
+	fs.mkdirSync(cwd);
+	const { shown } = await atTerminal(cwd, "", [
+		{ waitFor: here, send: NO },
+		{ waitFor: called, send: ".\r" },
 		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
 	]);
 	assert.match(shown, /Creating coin-rush in this folder/);
+	assert.doesNotMatch(shown, /for this one|\(\. /);
 });
 
-test("refuses a folder with files at the prompt, before the other questions", { skip: !hasScript }, async () => {
-	const cwd = tempDir();
-	fs.mkdirSync(path.join(cwd, "taken"));
-	fs.writeFileSync(path.join(cwd, "taken/file.txt"), "");
+test("takes an answer that looks like a path as a folder named by its last part", { skip: !hasScript }, async () => {
+	const cwd = folderWithFile();
 	const { shown } = await atTerminal(cwd, "", [
-		{ waitFor: /Which folder should your game go in/, send: "taken\r" },
-		{ waitFor: /already has files in it/, send: "\u0003" },
+		{ waitFor: called, send: "games/Coin Rush\r" },
+		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
+	]);
+	assert.match(shown, /Creating it as coin-rush/);
+	assert.doesNotMatch(shown, /already has files/);
+});
+
+test("a typed name whose folder has files can still get the game in a new folder inside it", {
+	skip: !hasScript,
+}, async () => {
+	const cwd = takenFolder();
+	const { shown, status } = await atTerminal(
+		cwd,
+		"--language luau --start empty --no-install --no-git --agents claude",
+		[
+			{ waitFor: called, send: "taken\r" },
+			{ waitFor: /taken already has files in it/, send: "\u001b[A\r" },
+		],
+	);
+	assert.match(shown, /Create the game in a new folder inside it \(taken\/taken\)/);
+	assert.match(shown, /Choose another name/);
+	assert.doesNotMatch(shown, /Luau or TypeScript/);
+	assert.equal(status, 0, shown);
+	assert.ok(fs.existsSync(path.join(cwd, "taken/taken/.baseplate/project.json")));
+	assert.equal(fs.readFileSync(path.join(cwd, "taken/file.txt"), "utf8"), "", "the files stay as they were");
+});
+
+test("a typed name whose folder has files goes back to the name by default", { skip: !hasScript }, async () => {
+	const { shown } = await atTerminal(takenFolder(), "", [
+		{ waitFor: called, send: "taken\r" },
+		{ waitFor: /already has files in it/, send: "\r" },
+		{ waitFor: called, send: "\u0003" },
 	]);
 	assert.doesNotMatch(shown, /Luau or TypeScript/);
+});
+
+test("a folder given as an argument with files asks the same, in a terminal", { skip: !hasScript }, async () => {
+	const { shown } = await atTerminal(takenFolder(), "taken", [
+		{ waitFor: /taken already has files in it/, send: "\u001b[B\r" },
+		{ waitFor: called, send: "\u0003" },
+	]);
+	assert.doesNotMatch(shown, /Luau or TypeScript/);
+});
+
+test("still refuses a file where a folder goes, at the prompt", { skip: !hasScript }, async () => {
+	const { shown } = await atTerminal(folderWithFile(), "", [
+		{ waitFor: called, send: "file.txt\r" },
+		{ waitFor: /is a file/, send: "\u0003" },
+	]);
+	assert.doesNotMatch(shown, /already has files in it/);
 });
 
 test("asks the project's shape, then shows the recommended setup to take in one answer", {
@@ -92,7 +194,8 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 		cwd,
 		"--no-install",
 		[
-			{ waitFor: /Which folder should your game go in/, send: "Coin Rush\r" },
+			{ waitFor: here, send: NO },
+			{ waitFor: called, send: "Coin Rush\r" },
 			{ waitFor: /Will you be using Luau or TypeScript/, send: "\r" },
 			{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
 			{ waitFor: /one place, or several/, send: "\r" },
@@ -222,7 +325,8 @@ test("refuses flags that can't go together at the prompt, before asking a questi
 	assert.match(withFolder.shown, /Reflex has no Vide binding/);
 	assert.doesNotMatch(withFolder.shown, /TypeError|Luau or TypeScript/);
 	const { shown } = await atTerminal(cwd, "--ui vide --state reflex --no-install --no-git", [
-		{ waitFor: /Which folder should your game go in/, send: "g2\r" },
+		{ waitFor: here, send: NO },
+		{ waitFor: called, send: "g2\r" },
 		{ waitFor: /Luau or TypeScript/, send: "\r" },
 	]);
 	assert.match(shown, /Reflex has no Vide binding/);

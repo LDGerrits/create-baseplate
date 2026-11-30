@@ -10,20 +10,31 @@ import { baseFiles, baseLinks, isKitFile, type Kit, kitOf } from "../kit/kit.ts"
 const KEPT = new Set([".git", "LICENSE", "LICENSE.md", "LICENSE.txt", ".DS_Store", "Thumbs.db"]);
 const REPLACED = new Set(["README.md", ".gitignore", ".gitattributes"]);
 
-/** Why the game can't be created in `dir`, if it can't. */
-export function folderProblem(dir: string): string | undefined {
+/** Why the game can't be created in `dir` whatever else it holds: a file, or a Roblox project. */
+export function folderBlocker(dir: string): string | undefined {
 	if (!fs.existsSync(dir)) return undefined;
 	if (!fs.statSync(dir).isDirectory()) return `${dir} is a file. Pick a folder.`;
 	const project = detectProject(dir);
-	if (project !== undefined) {
-		const problem = adoptionProblem(project, undefined, dir);
-		if (problem !== undefined) return `${dir} already holds a Roblox project. ${problem}`;
-		return `${dir} already holds a Roblox project. To add Baseplate to it, run create-baseplate adopt ${dir} (--tools-only for the tools without the agent setup); for a new game, pick a new folder.`;
-	}
-	const others = fs.readdirSync(dir).filter((file) => !KEPT.has(file) && !REPLACED.has(file));
+	if (project === undefined) return undefined;
+	const problem = adoptionProblem(project, undefined, dir);
+	if (problem !== undefined) return `${dir} already holds a Roblox project. ${problem}`;
+	return `${dir} already holds a Roblox project. To add Baseplate to it, run create-baseplate adopt ${dir} (--tools-only for the tools without the agent setup); for a new game, pick a new folder.`;
+}
+
+/** What `dir` holds beyond what a fresh repo has (see KEPT and REPLACED): a game can't start among it. */
+export function otherFiles(dir: string): string[] {
+	if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return [];
+	return fs.readdirSync(dir).filter((file) => !KEPT.has(file) && !REPLACED.has(file));
+}
+
+/** Why the game can't be created in `dir`, if it can't. */
+export function folderProblem(dir: string): string | undefined {
+	const blocker = folderBlocker(dir);
+	if (blocker !== undefined) return blocker;
+	const others = otherFiles(dir);
 	return others.length === 0
 		? undefined
-		: `${dir} already has files in it (${others.join(", ")}). Move them out, or pick a new folder: a game starts in an empty one, since its first commit holds every file in it.`;
+		: `${dir} already has files in it (${others.join(", ")}). A game starts in an empty folder, since its first commit holds every file in it.`;
 }
 
 /**

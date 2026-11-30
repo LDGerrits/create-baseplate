@@ -12,7 +12,7 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 
 | Flag           | What                                                                       |
 | -------------- | -------------------------------------------------------------------------- |
-| `[dir]`        | The folder to create; its name names the game, made lowercase with dashes (`Coin Rush` → `coin-rush`) unless `--name` is given. Default: `my-game`. |
+| `[dir]`        | The folder to create; its name names the game, made lowercase with dashes (`Coin Rush` → `coin-rush`) unless `--name` is given. Default: `my-game`. A folder that already has files in it is refused, and the message gives the command that creates the game in a new folder inside it (`create-baseplate <dir>/<name>`); at a terminal it asks instead. |
 | `-y, --yes`    | Take the defaults for everything not given, without asking.                |
 | `--no-git`     | Don't make the project a git repo.                                         |
 | `--no-install` | Don't install the tools and packages (with mise). |

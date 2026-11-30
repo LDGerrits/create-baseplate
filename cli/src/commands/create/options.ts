@@ -1,3 +1,4 @@
+import path from "node:path";
 import * as p from "@clack/prompts";
 import { Command, CommanderError, Option } from "commander";
 import pc from "picocolors";
@@ -27,9 +28,9 @@ import {
 	parseAgentTools,
 } from "../../domain/agent-files/agent-tools.ts";
 import { nameProblem } from "../../domain/game/app-name.ts";
-import { folderProblem } from "../../domain/game/scaffold.ts";
+import { folderBlocker, folderProblem, otherFiles } from "../../domain/game/scaffold.ts";
 import { DEFAULT_START, emptyProblem, type Start, starts } from "../../domain/game/start.ts";
-import { parseNameAndPath, withSluggedName } from "./parse-name-and-path.ts";
+import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "./parse-name-and-path.ts";
 import { renderTitle } from "./title.ts";
 
 const DEFAULT_APP_NAME = "my-game";
@@ -95,7 +96,22 @@ export function stackNote(language: Language, stack: readonly AddOn[], chosen: A
 
 function answerProblem(input: string, name: string | undefined): string | undefined {
 	const parsed = parseNameAndPath(input);
-	return nameProblem(name ?? parsed.name) ?? folderProblem(parsed.dir);
+	return nameProblem(name ?? parsed.name) ?? folderBlocker(parsed.dir);
+}
+
+/** A word that can be pasted into a shell as it is. */
+const shellWord = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`);
+
+/**
+ * The command as it was run, with the game's folder swapped for a new one inside the full folder:
+ * what the refusal offers when there is no terminal to ask at.
+ */
+function commandInside(typedFolder: string | undefined, inside: string): string {
+	const args = process.argv.slice(2);
+	const at = typedFolder === undefined ? -1 : args.indexOf(typedFolder);
+	if (at === -1) args.unshift(inside);
+	else args[at] = inside;
+	return ["create-baseplate", ...args.map(shellWord)].join(" ");
 }
 
 /**
@@ -194,6 +210,8 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 	let language = flags.language ?? DEFAULT_LANGUAGE;
 	let start: Start = flags.start ?? DEFAULT_START;
 	let input = given ?? DEFAULT_APP_NAME;
+	// The name the folder gives the game, when it is made in the current one.
+	let hereName: string | undefined;
 	const { install } = flags;
 	const settle = (language: Language) => {
 		const settled = settleChoices(language, givenAddOns);
@@ -245,24 +263,75 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 		const title = renderTitle();
 		if (title !== undefined) console.log(title);
 		p.intro(pc.inverse(" create-baseplate "));
-		const dir =
-			given ??
-			(await p.text({
-				message: "Which folder should your game go in? (. for this one)",
-				placeholder: DEFAULT_APP_NAME,
-				defaultValue: DEFAULT_APP_NAME,
-				validate: (value) => answerProblem(named(value || DEFAULT_APP_NAME), flags.name),
-			}));
 		const cancelled = (value: unknown) => {
 			if (!p.isCancel(value)) return;
 			p.cancel("Cancelled.");
 			process.exit(1);
 		};
-		cancelled(dir);
-		const typed = (dir as string) || DEFAULT_APP_NAME;
-		const { name, dir: folder } = parseNameAndPath(named(typed));
-		if (folder === process.cwd()) p.log.info(`Creating ${name} in this folder`);
-		else if (named(typed) !== typed) p.log.info(`Creating it as ${name}`);
+		let target = given;
+		let typedName = false;
+		// A folder that has nothing yet can take the game, named after it.
+		const hereSlug = slugOf(path.basename(process.cwd()));
+		if (
+			target === undefined &&
+			nameProblem(flags.name ?? hereSlug) === undefined &&
+			folderBlocker(process.cwd()) === undefined &&
+			otherFiles(process.cwd()).length === 0
+		) {
+			const answer = await p.confirm({ message: `Create your game in this folder (${flags.name ?? hereSlug})?` });
+			cancelled(answer);
+			if (answer === true) {
+				target = ".";
+				hereName = hereSlug;
+			}
+		}
+		for (;;) {
+			if (target === undefined) {
+				const answer = await p.text({
+					message: "What's your game called?",
+					placeholder: DEFAULT_APP_NAME,
+					defaultValue: DEFAULT_APP_NAME,
+					validate: (value) => answerProblem(named(expandHome(value || DEFAULT_APP_NAME)), flags.name),
+				});
+				cancelled(answer);
+				const typed = expandHome((answer as string) || DEFAULT_APP_NAME);
+				target = named(typed);
+				typedName = !/[\\/]/.test(typed) && !typed.startsWith(".");
+				if (target !== typed) p.log.info(`Creating it as ${parseNameAndPath(target).name}`);
+			}
+			const { name, dir: folder } = parseNameAndPath(target);
+			const files = otherFiles(folder);
+			if (files.length === 0) break;
+			// A folder with files can't hold the game: its first commit would take them too.
+			const slug = flags.name ?? name;
+			const shown = path.relative(process.cwd(), folder);
+			const where = shown === "" ? undefined : shown.startsWith("..") || path.isAbsolute(shown) ? folder : shown;
+			const inside = where === undefined ? slug : path.join(where, slug);
+			// A name typed into the question most likely meant a new folder, not one inside a namesake.
+			const answer = await p.select({
+				message: where === undefined ? "This folder already has files in it." : `${where} already has files in it.`,
+				initialValue: typedName ? "again" : "inside",
+				options: [
+					{ value: "inside", label: `Create the game in a new folder inside it (${inside})` },
+					{ value: "again", label: "Choose another name" },
+				],
+			});
+			cancelled(answer);
+			if (answer === "again") {
+				target = undefined;
+				continue;
+			}
+			const problem = folderProblem(path.join(folder, slug));
+			if (problem !== undefined) {
+				p.log.error(problem);
+				target = undefined;
+				continue;
+			}
+			target = path.join(target, slug);
+			break;
+		}
+		const { name, dir: folder } = parseNameAndPath(target);
+		if (folder === process.cwd()) p.log.info(`Creating ${hereName ?? name} in this folder`);
 		if (!languageGiven) {
 			const answer = await p.select({
 				message: "Will you be using Luau or TypeScript?",
@@ -356,16 +425,28 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 			git = answer === true;
 		}
 		chosen = picked;
-		input = named((dir as string) || DEFAULT_APP_NAME);
+		input = target;
 	} else {
 		const problem = nameProblem(flags.name ?? parseNameAndPath(input).name);
 		if (problem !== undefined) refuse(problem);
+		const { dir: folder, name } = parseNameAndPath(input);
+		const full = folderProblem(folder);
+		if (full !== undefined) {
+			// Without a terminal nothing asks, so the refusal gives the command that does it.
+			const inside = path.join(input, flags.name ?? name);
+			const retry = folderProblem(path.join(folder, flags.name ?? name)) === undefined && otherFiles(folder).length > 0;
+			refuse(
+				retry
+					? `${full}\nTo create the game in a new folder inside it, run: ${commandInside(program.args[0], inside)}`
+					: full,
+			);
+		}
 		chosen = start === "empty" ? {} : settle(language);
 	}
 
 	const { name, dir } = parseNameAndPath(input);
 	return {
-		name: flags.name ?? name,
+		name: flags.name ?? hereName ?? name,
 		dir,
 		git,
 		install,

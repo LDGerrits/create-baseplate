@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { parseNameAndPath, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
+import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
 import { create, recordOf, tasksOf, tempDir } from "./helpers.ts";
 
@@ -21,6 +22,18 @@ test("refuses a folder that has files", () => {
 	const run = create(cwd, "taken", "--no-git");
 	assert.equal(run.status, 1);
 	assert.equal(JSON.parse(run.stdout).ok, false);
+});
+
+test("a refused folder with files names the command that puts the game inside it", () => {
+	const cwd = tempDir();
+	fs.mkdirSync(path.join(cwd, "games/taken"), { recursive: true });
+	fs.writeFileSync(path.join(cwd, "games/taken/file.txt"), "");
+	const error = JSON.parse(create(cwd, "games/taken", "--no-git", "--language", "luau").stdout).error as string;
+	assert.match(error, /already has files in it \(file\.txt\)/);
+	assert.match(error, /run: create-baseplate games\/taken\/taken /);
+	assert.match(error, /--no-git --language luau/, "the same flags");
+	const run = create(cwd, "games/taken/taken", "--no-git", "--language", "luau");
+	assert.equal(JSON.parse(run.stdout).ok, true, run.stdout);
 });
 
 test("refuses a name npm wouldn't accept", () => {
@@ -43,6 +56,10 @@ test("names and paths", () => {
 	assert.equal(withSluggedName("games/Café Déjà!"), path.join("games", "cafe-deja"));
 	assert.equal(withSluggedName("."), ".");
 	assert.equal(withSluggedName("coin-rush"), "coin-rush");
+	assert.equal(slugOf("Coin Rush"), "coin-rush");
+	assert.equal(slugOf("___"), "", "nothing to keep");
+	assert.equal(expandHome("~/games"), path.join(os.homedir(), "games"));
+	assert.equal(expandHome("~games"), "~games");
 });
 
 test("makes a name with spaces the folder's name, unless --name names the game", () => {

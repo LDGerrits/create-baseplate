@@ -105,7 +105,7 @@ async function play() {
 		row("", "┌", "create-baseplate");
 		await sleep(220, id);
 
-		const q = row("q active gap", "◆", "Which folder should your game go in? (. for this one)");
+		const q = row("q active gap", "◆", "What's your game called?");
 		const a = row("a", "│", '<span class="ph">my-game</span><span class="tc"></span>');
 		await sleep(between(800, 1100), id);
 		let name = "";
@@ -180,7 +180,7 @@ function finalState() {
 	term.innerHTML = "";
 	row("", "┌", "create-baseplate");
 	const answers: readonly (readonly [string, string])[] = [
-		["Which folder should your game go in? (. for this one)", "my-game"],
+		["What's your game called?", "my-game"],
 		["Will you be using Luau or TypeScript?", lang === "luau" ? "Luau" : "TypeScript"],
 		["Will your game have one place, or several?", "One place"],
 		["Should the map live in files in git, or stay in Studio?", "In files in git"],
