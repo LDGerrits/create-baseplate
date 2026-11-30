@@ -141,14 +141,16 @@ test("takes an answer that looks like a path as a folder named by its last part"
 	assert.doesNotMatch(shown, /already has files/);
 });
 
-test("a folder with files at the prompt gets the game in a new folder inside it", { skip: !hasScript }, async () => {
+test("a typed name whose folder has files can still get the game in a new folder inside it", {
+	skip: !hasScript,
+}, async () => {
 	const cwd = takenFolder();
 	const { shown, status } = await atTerminal(
 		cwd,
 		"--language luau --start empty --no-install --no-git --agents claude",
 		[
 			{ waitFor: called, send: "taken\r" },
-			{ waitFor: /taken already has files in it/, send: "\r" },
+			{ waitFor: /taken already has files in it/, send: "\u001b[A\r" },
 		],
 	);
 	assert.match(shown, /Create the game in a new folder inside it \(taken\/taken\)/);
@@ -159,10 +161,10 @@ test("a folder with files at the prompt gets the game in a new folder inside it"
 	assert.equal(fs.readFileSync(path.join(cwd, "taken/file.txt"), "utf8"), "", "the files stay as they were");
 });
 
-test("a folder with files at the prompt can send the person back to the name", { skip: !hasScript }, async () => {
+test("a typed name whose folder has files goes back to the name by default", { skip: !hasScript }, async () => {
 	const { shown } = await atTerminal(takenFolder(), "", [
 		{ waitFor: called, send: "taken\r" },
-		{ waitFor: /already has files in it/, send: "\u001b[B\r" },
+		{ waitFor: /already has files in it/, send: "\r" },
 		{ waitFor: called, send: "\u0003" },
 	]);
 	assert.doesNotMatch(shown, /Luau or TypeScript/);

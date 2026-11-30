@@ -269,6 +269,7 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 			process.exit(1);
 		};
 		let target = given;
+		let typedName = false;
 		// A folder that has nothing yet can take the game, named after it.
 		const hereSlug = slugOf(path.basename(process.cwd()));
 		if (
@@ -295,6 +296,7 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 				cancelled(answer);
 				const typed = expandHome((answer as string) || DEFAULT_APP_NAME);
 				target = named(typed);
+				typedName = !/[\\/]/.test(typed) && !typed.startsWith(".");
 				if (target !== typed) p.log.info(`Creating it as ${parseNameAndPath(target).name}`);
 			}
 			const { name, dir: folder } = parseNameAndPath(target);
@@ -305,9 +307,10 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 			const shown = path.relative(process.cwd(), folder);
 			const where = shown === "" ? undefined : shown.startsWith("..") || path.isAbsolute(shown) ? folder : shown;
 			const inside = where === undefined ? slug : path.join(where, slug);
+			// A name typed into the question most likely meant a new folder, not one inside a namesake.
 			const answer = await p.select({
 				message: where === undefined ? "This folder already has files in it." : `${where} already has files in it.`,
-				initialValue: "inside",
+				initialValue: typedName ? "again" : "inside",
 				options: [
 					{ value: "inside", label: `Create the game in a new folder inside it (${inside})` },
 					{ value: "again", label: "Choose another name" },
