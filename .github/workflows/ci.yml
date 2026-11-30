@@ -107,6 +107,11 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # mise-action's cache holds mise's whole data folder, downloads included. A download an earlier
+      # job left half-written comes back with it and fails its checksum in this job's first install.
+      - name: Drop mise's cached downloads
+        shell: bash
+        run: rm -rf "${MISE_DATA_DIR:-$([ "$RUNNER_OS" = Windows ] && echo "$LOCALAPPDATA/mise" || echo "$HOME/.local/share/mise")}/downloads"
       # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
@@ -177,6 +182,11 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # mise-action's cache holds mise's whole data folder, downloads included. A download an earlier
+      # job left half-written comes back with it and fails its checksum in this job's first install.
+      - name: Drop mise's cached downloads
+        shell: bash
+        run: rm -rf "${MISE_DATA_DIR:-$([ "$RUNNER_OS" = Windows ] && echo "$LOCALAPPDATA/mise" || echo "$HOME/.local/share/mise")}/downloads"
       # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
@@ -226,6 +236,11 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # mise-action's cache holds mise's whole data folder, downloads included. A download an earlier
+      # job left half-written comes back with it and fails its checksum in this job's first install.
+      - name: Drop mise's cached downloads
+        shell: bash
+        run: rm -rf "${MISE_DATA_DIR:-$([ "$RUNNER_OS" = Windows ] && echo "$LOCALAPPDATA/mise" || echo "$HOME/.local/share/mise")}/downloads"
       # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
@@ -285,6 +300,11 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # mise-action's cache holds mise's whole data folder, downloads included. A download an earlier
+      # job left half-written comes back with it and fails its checksum in this job's first install.
+      - name: Drop mise's cached downloads
+        shell: bash
+        run: rm -rf "${MISE_DATA_DIR:-$([ "$RUNNER_OS" = Windows ] && echo "$LOCALAPPDATA/mise" || echo "$HOME/.local/share/mise")}/downloads"
       # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
