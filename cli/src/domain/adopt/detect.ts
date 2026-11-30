@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { managerPins, type Pins } from "../../../template/luau/base/.baseplate/tooling/scripts/tool-pins.ts";
+import { readRecord } from "../game/origin.ts";
 
 /** A Roblox project that already exists in a folder, as far as its files tell. */
 export interface ExistingProject {
@@ -14,7 +15,7 @@ export interface ExistingProject {
 	selene: boolean;
 	/** The folders and files of the project's own Luau code that the project file maps, at the top. */
 	sources: string[];
-	/** The place an adoption made the project from (package.json's baseplate.place), which keeps its world. */
+	/** The place an adoption made the project from (the record's `place`), which keeps its world. */
 	fromPlace: string | undefined;
 	/** package.json's name, when it has one. */
 	name: string | undefined;
@@ -137,7 +138,6 @@ export function detectProject(dir: string): ExistingProject | undefined {
 				packageManager?: unknown;
 				dependencies?: Record<string, string>;
 				devDependencies?: Record<string, string>;
-				baseplate?: { adopted?: unknown; place?: unknown };
 		  }
 		| undefined;
 	let packageProblem: string | undefined;
@@ -148,7 +148,8 @@ export function detectProject(dir: string): ExistingProject | undefined {
 			packageProblem = `package.json can't be read (${error instanceof Error ? error.message : String(error)}): fix it first.`;
 		}
 	}
-	const adopted = pkg?.baseplate?.adopted;
+	const record = readRecord(dir)?.record;
+	const adopted = record?.adopted;
 	const deps = Object.keys({ ...pkg?.dependencies, ...pkg?.devDependencies });
 	const typescript = deps.some((name) => name === "roblox-ts" || name.startsWith("@rbxts/"));
 	const places = files.filter((file) => /\.rbxlx?$/.test(file));
@@ -182,7 +183,7 @@ export function detectProject(dir: string): ExistingProject | undefined {
 		sources: typescript ? tsSources : mappedSources(project, dir),
 		name: typeof pkg?.name === "string" && pkg.name !== "" ? pkg.name : undefined,
 		adopted: adopted === "agents" || adopted === "tools" ? adopted : undefined,
-		fromPlace: typeof pkg?.baseplate?.place === "string" ? pkg.baseplate.place : undefined,
+		fromPlace: typeof record?.place === "string" ? record.place : undefined,
 		packageProblem,
 		mise: files.includes("mise.toml") || files.includes(".mise.toml"),
 		places,

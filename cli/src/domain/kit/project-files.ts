@@ -80,26 +80,34 @@ const OTHERS_NOTE = "# The platforms Baseplate supports: ree, ror and rbx-merge 
 const RENOVATE_NOTE = /; on Renovate's updates,\n# \.github\/workflows\/renovate-fixups\.yml does it\./;
 
 /**
- * Gives the project's package.json the kit's packages it lacks (devDependencies, at base's
- * versions), and base's `packageManager`; makes the file when the project has none. A file the project
- * has keeps its keys in their order, its indentation and its line endings; the new packages follow
- * its own devDependencies unless those are sorted. Returns the names of the packages it added.
+ * Gives the project's package.json the game's packages the kit lists for it (devDependencies, at base's
+ * versions: a roblox-ts game's compiler types and ESLint, which an empty project has none of), and base's
+ * `packageManager`; makes the file when the project has none. A project without a package.json of its own
+ * and a language without one in base (Luau) gets none: the kit's Node packages are in `.baseplate/tooling`.
+ * A file the project has keeps its keys in their order, its indentation and its line endings; the new packages
+ * follow its own devDependencies unless those are sorted. Returns the names of the packages it added.
  */
 export function addKitPackages(
 	dir: string,
 	language: Language,
 	kit: Kit,
 	model: Model,
-	options: { setManager?: boolean } = {},
+	options: { setManager?: boolean; name?: string } = {},
 ): string[] {
 	const setManager = options.setManager ?? true;
-	const base = JSON.parse(fs.readFileSync(path.join(templateBase(language), "package.json"), "utf8")) as {
+	const baseFile = path.join(templateBase(language), "package.json");
+	if (!fs.existsSync(baseFile)) return [];
+	const base = JSON.parse(fs.readFileSync(baseFile, "utf8")) as {
 		packageManager?: string;
 		devDependencies?: Record<string, string>;
 	};
 	const file = path.join(dir, "package.json");
 	const original = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
-	const pkg = (original === undefined ? {} : JSON.parse(original)) as Record<string, unknown>;
+	const pkg = (
+		original === undefined
+			? { name: options.name ?? path.basename(dir), private: true, type: "module" }
+			: JSON.parse(original)
+	) as Record<string, unknown>;
 	const wanted = names(kit.packages, model);
 	const have = (pkg.devDependencies ?? {}) as Record<string, string>;
 	const added = Object.entries(base.devDependencies ?? {}).filter(([name]) => wanted.has(name) && !(name in have));
@@ -109,15 +117,10 @@ export function addKitPackages(
 	const sorted = own.every(([name], i) => i === 0 || (own[i - 1]?.[0] ?? "").localeCompare(name) <= 0);
 	const all = [...own, ...added];
 	const devDependencies = Object.fromEntries(sorted ? all.sort(([a], [b]) => a.localeCompare(b)) : all);
-	// A baseplate block that ends the file keeps ending it.
-	const lastIsBaseplate = Object.keys(pkg).at(-1) === "baseplate";
 	const next: Record<string, unknown> = {};
-	for (const [key, value] of Object.entries(pkg)) {
-		if (!(lastIsBaseplate && key === "baseplate")) next[key] = key === "devDependencies" ? devDependencies : value;
-	}
+	for (const [key, value] of Object.entries(pkg)) next[key] = key === "devDependencies" ? devDependencies : value;
 	next.devDependencies ??= devDependencies;
 	if (manager !== undefined) next.packageManager = manager;
-	if (lastIsBaseplate) next.baseplate = pkg.baseplate;
 	fs.writeFileSync(file, stringifyLike(next, original));
 	return added.map(([name]) => name);
 }

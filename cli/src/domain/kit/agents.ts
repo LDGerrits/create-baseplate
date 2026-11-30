@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { recordIn } from "../../../template/luau/base/.baseplate/tooling/hooks/game.ts";
 import { checkOffIn } from "../../../template/luau/base/.baseplate/tooling/scripts/rules.ts";
 import { templateBase, templateExtras } from "../../base/template.ts";
 import { replaceExact, replaceSection } from "../../base/text-edit.ts";
@@ -235,15 +236,17 @@ function adoptedEdits(text: string, model: Model): string {
 	return adoptedEditsFor(model).reduce((out, [from, to]) => replaceExact(out, from, to, "AGENTS.md"), text);
 }
 
-/** What package.json records of how the project was adopted. */
+/** What the record (.baseplate/project.json, or package.json's `baseplate` field in an older game) says of how the project was adopted. */
 function adoption(dir: string): { place: string | undefined; off: Record<string, string> } {
-	try {
-		const text = fs.readFileSync(path.join(dir, "package.json"), "utf8");
-		const place = (JSON.parse(text) as { baseplate?: { place?: unknown } }).baseplate?.place;
-		return { place: typeof place === "string" ? place : undefined, off: checkOffIn(text) };
-	} catch {
-		return { place: undefined, off: {} };
+	for (const file of [".baseplate/project.json", "package.json"]) {
+		try {
+			const text = fs.readFileSync(path.join(dir, file), "utf8");
+			const record = recordIn(text);
+			if (record === undefined) continue;
+			return { place: typeof record.place === "string" ? record.place : undefined, off: checkOffIn(text) };
+		} catch {}
 	}
+	return { place: undefined, off: {} };
 }
 
 /** The command that adds a package, by package manager. */
@@ -277,7 +280,7 @@ A Roblox game in ${LANGUAGE_NAME[model.language]} that existed before Baseplate'
 	const left = Object.entries(off);
 	if (left.length > 0) {
 		parts.push(
-			`The check leaves out ${left.map(([step, why]) => `\`${step}\` (${why})`).join(", ")}: the project's code failed ${left.length === 1 ? "it" : "them"} when Baseplate was added, so ${left.length === 1 ? "it is" : "they are"} turned off in \`package.json\`'s \`baseplate.check.off\`, and what ${left.length === 1 ? "it covers isn't" : "they cover aren't"} checked yet. \`mise run check -- --include-off\` runs ${left.length === 1 ? "it" : "them"} to show what ${left.length === 1 ? "it reports" : "they report"}. When asked to fix one, fix what it reports and delete its line from that list; never add a step to it yourself (a hook stops it).`,
+			`The check leaves out ${left.map(([step, why]) => `\`${step}\` (${why})`).join(", ")}: the project's code failed ${left.length === 1 ? "it" : "them"} when Baseplate was added, so ${left.length === 1 ? "it is" : "they are"} turned off in \`.baseplate/project.json\`'s \`check.off\`, and what ${left.length === 1 ? "it covers isn't" : "they cover aren't"} checked yet. \`mise run check -- --include-off\` runs ${left.length === 1 ? "it" : "them"} to show what ${left.length === 1 ? "it reports" : "they report"}. When asked to fix one, fix what it reports and delete its line from that list; never add a step to it yourself (a hook stops it).`,
 		);
 	}
 	return parts.join("\n\n");

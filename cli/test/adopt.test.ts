@@ -17,7 +17,7 @@ import {
 } from "../src/domain/adopt/place.ts";
 import { modelOf } from "../src/domain/kit/kit.ts";
 import { parsePins, pinDrift } from "../template/luau/base/.baseplate/tooling/scripts/tool-pins.ts";
-import { CLI, create, GIT_IDENTITY, tempDir } from "./helpers.ts";
+import { CLI, create, GIT_IDENTITY, recordOf, saveRecord, tempDir } from "./helpers.ts";
 
 const TEMPLATE = path.join(import.meta.dirname, "..", "template");
 
@@ -142,9 +142,14 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 		".claude/settings.json",
 		".vscode/settings.json",
 		".luaurc",
-		"package.json",
+		".baseplate/project.json",
+		".baseplate/tooling/package.json",
+		".baseplate/tooling/pnpm-lock.yaml",
 	]) {
 		assert.ok(out.added.includes(file), file);
+	}
+	for (const none of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", "tsconfig.node.json"]) {
+		assert.ok(!fs.existsSync(path.join(dir, none)), `a Luau project doesn't get a ${none} for the kit`);
 	}
 	for (const gone of [".agents/scripts", ".agents/package.json", ".codex", ".cursor", "world", "src/app"]) {
 		assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} isn't there`);
@@ -169,9 +174,19 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	assert.doesNotMatch(mise, /wally|roblox-engine-emulator|sloptor/i, "no tool the project has no use for");
 	assert.match(mise, /includes = \["\.baseplate\/tooling\/tasks\.toml"\]/);
 
-	const pkg = JSON.parse(read(dir, "package.json")) as Record<string, any>;
-	assert.deepEqual(pkg.baseplate, { version: KIT_VERSION, language: "luau", adopted: "agents", agents: ["claude"] });
-	assert.deepEqual(Object.keys(pkg.devDependencies), ["cross-spawn", "lint-staged", "rbx-forge"]);
+	assert.deepEqual(recordOf(dir), {
+		name: "old-game",
+		version: KIT_VERSION,
+		language: "luau",
+		adopted: "agents",
+		agents: ["claude"],
+	});
+	assert.deepEqual(Object.keys(JSON.parse(read(dir, ".baseplate/tooling/package.json")).devDependencies).slice(0, 3), [
+		"@biomejs/biome",
+		"@isentinel/jest-roblox",
+		"@ldgerrits/rogen",
+	]);
+	assert.match(mise, /^pnpm = /m, "pnpm installs the kit's packages");
 	assert.match(read(dir, ".gitignore"), /^\/build$/m);
 	assert.match(read(dir, ".gitignore"), /^sourcemap\.json$/m);
 
@@ -181,7 +196,7 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 
-test("adopt names the project as package.json does, or names it there, so sync agrees", () => {
+test("adopt names the project as package.json does, or names it in the record, so sync agrees", () => {
 	const named = rojoProject({ "package.json": JSON.stringify({ name: "@studio/coin-rush" }) });
 	fs.rmSync(path.join(named, "AGENTS.md"));
 	assert.equal(adopt(named).status, 0);
@@ -190,24 +205,25 @@ test("adopt names the project as package.json does, or names it there, so sync a
 
 	const unnamed = rojoProject({ "package.json": JSON.stringify({ private: true }) });
 	assert.equal(adopt(unnamed).status, 0);
-	assert.equal(JSON.parse(read(unnamed, "package.json")).name, "old-game");
+	assert.equal(recordOf(unnamed).name, "old-game");
+	assert.equal(read(unnamed, "package.json"), JSON.stringify({ private: true }), "package.json is as it was");
 	fs.rmSync(path.join(unnamed, "AGENTS.md.baseplate-new"));
 	assert.equal(sync(unnamed, "--check").status, 0);
 });
 
-test("adopt keeps a package.json's indentation and its package manager, and adds the kit's packages", () => {
-	const dir = rojoProject({
-		"package.json": '{\n  "name": "x",\n  "devDependencies": { "prettier": "3.0.0" }\n}\n',
-		"package-lock.json": "{}",
-	});
+test("adopt leaves a project's package.json and lockfile as they are, and installs the kit's packages in the tooling", () => {
+	const original = '{\n  "name": "x",\n  "devDependencies": { "prettier": "3.0.0" }\n}\n';
+	const dir = rojoProject({ "package.json": original, "package-lock.json": "{}" });
 	assert.equal(adopt(dir).status, 0);
-	const text = read(dir, "package.json");
-	assert.match(text, /^\{\n {2}"name": "x",/, "two spaces, as the project had");
-	assert.doesNotMatch(text, /packageManager/, "the project's package manager isn't named for it");
+	assert.equal(read(dir, "package.json"), original, "not a byte of it");
+	assert.equal(read(dir, "package-lock.json"), "{}");
 	const mise = read(dir, "mise.toml");
-	assert.match(mise, /\[tasks\.deps\][\s\S]*npm install --no-audit --no-fund --silent/);
-	assert.match(mise, /\[tasks\.install\][\s\S]*"npm install --no-audit --no-fund"/);
-	assert.doesNotMatch(mise, /^pnpm = /m);
+	assert.match(mise, /^pnpm = /m, "pnpm installs the kit's packages, whatever the project uses");
+	assert.doesNotMatch(
+		mise,
+		/\[tasks\.(deps|install)\]/,
+		"a Luau project's own Node packages aren't the kit's to install",
+	);
 });
 
 test("adopt writes nothing when package.json can't be read, and takes a project it gave the tools alone", () => {
@@ -224,7 +240,7 @@ test("adopt writes nothing when package.json can't be read, and takes a project 
 	const out = JSON.parse(again.stdout) as { added: string[]; clashes: string[] };
 	assert.ok(out.added.includes(".claude/CLAUDE.md"), "the agent files come in");
 	assert.deepEqual(out.clashes, ["AGENTS.md", "mise.toml"], "its own mise.toml is the tools-only one, to merge");
-	assert.equal(JSON.parse(read(dir, "package.json")).baseplate.adopted, "agents");
+	assert.equal(recordOf(dir).adopted, "agents");
 });
 
 test("adopt --tools-only adds the tooling and the check, and no agent files", () => {
@@ -234,7 +250,7 @@ test("adopt --tools-only adds the tooling and the check, and no agent files", ()
 	const { added } = JSON.parse(result.stdout) as { added: string[] };
 	assert.ok(
 		added.every((file) =>
-			/^\.baseplate\/tooling\/|^(mise\.toml|package\.json|pnpm-workspace\.yaml|\.gitignore|\.luaurc|\.vscode\/settings\.json)$/.test(
+			/^\.baseplate\/(tooling\/|project\.json$)|^(mise\.toml|\.gitignore|\.luaurc|\.vscode\/settings\.json)$/.test(
 				file,
 			),
 		),
@@ -276,10 +292,11 @@ test("a project with Wally, Jest and a spec gets the tests' skill, the engine em
 });
 
 test("a roblox-ts project keeps its package manager and rbxtsc, and its tsconfig gets an include", () => {
+	const original = JSON.stringify({ name: "x", devDependencies: { "roblox-ts": "3.0.0", "@rbxts/types": "1.0.0" } });
 	const dir = robloxTsProject({
 		"pnpm-lock.yaml": undefined,
 		"package-lock.json": "{}",
-		"package.json": JSON.stringify({ name: "x", devDependencies: { "roblox-ts": "3.0.0", "@rbxts/types": "1.0.0" } }),
+		"package.json": original,
 		"tsconfig.json": '{\n\t// comment\n\t"compilerOptions": { "rootDir": "src" }\n}\n',
 		"eslint.config.mjs": undefined,
 		"AGENTS.md": undefined,
@@ -293,11 +310,21 @@ test("a roblox-ts project keeps its package manager and rbxtsc, and its tsconfig
 	);
 	const mise = read(dir, "mise.toml");
 	assert.match(mise, /\[tasks\.compile\][\s\S]*run = "rbxtsc"/);
-	assert.doesNotMatch(mise, /^pnpm = |sloptor/m);
+	assert.doesNotMatch(mise, /sloptor/);
+	assert.match(mise, /^pnpm = /m, "pnpm installs the kit's packages, npm the project's");
+	assert.match(
+		mise,
+		/\[tasks\.deps\][\s\S]*"pnpm install --dir \.baseplate\/tooling --frozen-lockfile --silent",\n\t"npm install --no-audit --no-fund --silent",/,
+	);
+	assert.match(
+		mise,
+		/\[tasks\.install\][\s\S]*"pnpm install --dir \.baseplate\/tooling --frozen-lockfile",\n\t"npm install --no-audit --no-fund",\n\t"mise run generate",/,
+	);
 	const agents = read(dir, "AGENTS.md");
 	assert.match(agents, /`rbxtsc` compiles the TypeScript in `src\/` to Luau in `out\/`/);
 	assert.match(agents, /add one with `npm install <name>`/);
-	assert.doesNotMatch(read(dir, "package.json"), /packageManager|"typescript-eslint"|"eslint"/);
+	assert.equal(read(dir, "package.json"), original, "the project's package.json is as it was");
+	assert.equal(read(dir, "package-lock.json"), "{}");
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 
@@ -369,11 +396,13 @@ test("a project adopted with the thin kit gets the full kit on its first sync", 
 	assert.doesNotMatch(mise, /\[tasks\.(check|build)\]|check-passed/);
 	assert.match(mise, /\[tasks\.project-check\][\s\S]*"lune run tests"/);
 	assert.match(result.stdout, /project-check/);
-	assert.deepEqual(Object.keys(JSON.parse(read(dir, "package.json")).devDependencies), [
-		"cross-spawn",
-		"lint-staged",
-		"rbx-forge",
-	]);
+	assert.equal(recordOf(dir).adopted, "agents", "the record moved out of package.json");
+	assert.equal(JSON.parse(read(dir, "package.json")).baseplate, undefined);
+	assert.equal(
+		JSON.parse(read(dir, "package.json")).devDependencies,
+		undefined,
+		"the kit's packages aren't added to it",
+	);
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 
@@ -802,25 +831,17 @@ test("the kit never writes over a project file of the project's own, whatever th
 	assert.equal(probe("game.project.json"), "", "the project's own file is the agent's to edit");
 });
 
-test("adopt reports every change to the project's own files, and keeps package.json as it is written", () => {
+test("adopt reports every change to the project's own files, and leaves package.json as it is", () => {
+	const original = '{"name":"one-line","scripts":{"build":"rojo build"}}\n';
 	const dir = rojoProject({
-		"package.json": '{"name":"one-line","scripts":{"build":"rojo build"}}\n',
+		"package.json": original,
 		".gitignore": "build/\n*.rbxl\n!.env.example\n",
 	});
 	const result = adopt(dir);
 	assert.equal(result.status, 0, result.stdout);
 	const out = JSON.parse(result.stdout) as { edited: string[] };
-	const text = read(dir, "package.json");
-	assert.equal(text.trimEnd().split("\n").length, 1, "a one-line file stays on one line");
-	assert.deepEqual(
-		Object.keys(JSON.parse(text)),
-		["name", "scripts", "devDependencies", "baseplate"],
-		"its keys keep their order",
-	);
-	assert.ok(
-		out.edited.some((change) => /^package\.json: .*cross-spawn, lint-staged, rbx-forge/.test(change)),
-		out.edited.join("\n"),
-	);
+	assert.equal(read(dir, "package.json"), original, "not a byte of it");
+	assert.ok(!out.edited.some((change) => change.startsWith("package.json")), out.edited.join("\n"));
 	const ignore = out.edited.find((change) => change.startsWith(".gitignore"));
 	assert.ok(
 		ignore !== undefined && !/(^|, )\/build(,|$)/.test(ignore) && !/!\/\.env\.example/.test(ignore),
@@ -890,10 +911,8 @@ test("AGENTS.md is composed after the baseline and recorded as the kit wrote it,
 	result = adoptKit(dir, spec, result);
 	assert.ok(!fs.existsSync(path.join(dir, "AGENTS.md")), "not written with the kit's other files");
 	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/agent-files.json")), "nor recorded yet");
-	// The baseline turns a step off, as baseline.ts does in package.json.
-	const pkg = JSON.parse(read(dir, "package.json")) as { baseplate: Record<string, unknown> };
-	pkg.baseplate.check = { off: { analyze: "failing when adopted" } };
-	fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(pkg, undefined, "\t"));
+	// The baseline turns a step off, as baseline.ts does in the record.
+	saveRecord(dir, { ...recordOf(dir), check: { off: { analyze: "failing when adopted" } } });
 	adoptAgents(dir, spec, result);
 	assert.match(read(dir, "AGENTS.md"), /The check leaves out `analyze` \(failing when adopted\)/);
 	assert.ok(!fs.existsSync(path.join(dir, "AGENTS.md.baseplate-new")));
@@ -966,7 +985,7 @@ test("a project adopted --tools-only with the thin kit is migrated by sync too",
 	assert.equal(run.status, 0, run.stdout);
 	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/scripts/check.ts")));
 	assert.ok(!fs.existsSync(path.join(dir, ".agents/hooks")), "tools-only has no agent files");
-	assert.equal(JSON.parse(read(dir, "package.json")).baseplate.agents, undefined);
+	assert.equal(recordOf(dir).agents, undefined);
 	const mise = read(dir, "mise.toml");
 	assert.doesNotMatch(mise, /check-pins|\[tasks\.check\]/);
 	assert.match(mise, /\[tasks\.project-check\][\s\S]*"lune run tests"/);
@@ -1026,6 +1045,7 @@ test("adopt says that git add -A would sweep in work that isn't committed, and n
 	assert.ok(dirty.warnings.some((warning) => /`git add -A` would commit them with Baseplate's files/.test(warning)));
 	assert.ok(!dirty.nextSteps.some((step) => step.includes("git add -A")));
 	const add = dirty.nextSteps.find((step) => step.startsWith("git add ")) ?? "";
-	assert.match(add, /\.baseplate .*mise\.toml .*package\.json .* && git commit/);
+	assert.match(add, /\.baseplate .*mise\.toml .* && git commit/);
+	assert.ok(!/package\.json/.test(add), "the project's package.json isn't Baseplate's to add");
 	assert.ok(!/ src /.test(add), "the project's own folders aren't named");
 });

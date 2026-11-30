@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { CLI, create, GIT_IDENTITY, tempDir } from "./helpers.ts";
+import { CLI, create, GIT_IDENTITY, recordOf, tempDir } from "./helpers.ts";
 
 test("creates a named project an agent can read", () => {
 	const cwd = tempDir();
@@ -85,12 +85,15 @@ test("records which CLI and add-ons made the game", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "coin-rush", "--no-git", "--language", "typescript", "--state", "charm");
 	assert.equal(run.status, 0, run.stderr);
+	const record = recordOf(path.join(cwd, "coin-rush"));
 	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
 	const cli = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../package.json"), "utf8"));
-	assert.equal(pkg.baseplate.version, cli.version);
-	assert.equal(pkg.baseplate.language, "typescript");
-	assert.equal(pkg.baseplate.addOns.state, "charm");
-	assert.equal(pkg.baseplate.addOns.ui, "react");
+	assert.equal(record.name, "coin-rush");
+	assert.equal(record.version, cli.version);
+	assert.equal(record.language, "typescript");
+	assert.equal(record.addOns.state, "charm");
+	assert.equal(record.addOns.ui, "react");
+	assert.equal(pkg.baseplate, undefined, "the record isn't in package.json");
 	assert.doesNotMatch(pkg.description ?? "", /template/i, "a game, not the template");
 });
 
@@ -324,5 +327,5 @@ test("names the game apart from its folder with --name", () => {
 	const result = JSON.parse(run.stdout) as { name: string; dir: string };
 	assert.equal(result.name, "coin-rush");
 	assert.equal(path.basename(result.dir), "Coin Rush");
-	assert.equal(JSON.parse(fs.readFileSync(path.join(cwd, "Coin Rush/package.json"), "utf8")).name, "coin-rush");
+	assert.equal(recordOf(path.join(cwd, "Coin Rush")).name, "coin-rush");
 });

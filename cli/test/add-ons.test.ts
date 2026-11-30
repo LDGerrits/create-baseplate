@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { parseNameAndPath, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
-import { create, tasksOf, tempDir } from "./helpers.ts";
+import { create, recordOf, tasksOf, tempDir } from "./helpers.ts";
 
 async function guardsEdit(dir: string, file: string): Promise<string | undefined> {
 	const guard = (await import(pathToFileURL(path.join(dir, ".baseplate/tooling/hooks/guard.ts")).href)) as {
@@ -143,10 +143,12 @@ test("creates a Luau game from the Luau template", () => {
 
 	const dir = path.join(cwd, "coin-rush");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-	const pkg = JSON.parse(read("package.json"));
-	assert.equal(pkg.name, "coin-rush");
-	assert.equal(pkg.baseplate.language, "luau");
-	assert.equal(pkg.dependencies, undefined, "the game's packages are Wally's");
+	assert.equal(recordOf(dir).name, "coin-rush");
+	assert.equal(recordOf(dir).language, "luau");
+	assert.ok(
+		!fs.existsSync(path.join(dir, "package.json")),
+		"the game's packages are Wally's, so it has no package.json",
+	);
 	assert.match(read("wally.toml"), /Vide = "centau\/vide@=/);
 	assert.ok(fs.existsSync(path.join(dir, "wally.lock")));
 	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
@@ -168,8 +170,11 @@ test("creates a Luau game from the Luau template", () => {
 	for (const typescript of ["eslint.config.ts", "src/app/server/main.server.ts"]) {
 		assert.ok(!fs.existsSync(path.join(dir, typescript)), `${typescript} is the TypeScript template's`);
 	}
-	// Its tsconfig.json only points editors at the tooling's.
-	assert.match(read("tsconfig.json"), /"files": \[\],\s*"references": \[\{ "path": "\.\/tsconfig\.node\.json" \}\]/);
+	// Its Node tooling has a tsconfig.json of its own, in .baseplate/tooling.
+	for (const none of ["tsconfig.json", "tsconfig.node.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]) {
+		assert.ok(!fs.existsSync(path.join(dir, none)), `a Luau game has no ${none}`);
+	}
+	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/tsconfig.json")));
 	for (const generated of ["node_modules", "Packages", "DevPackages", ".luau-lsp", "sourcemap.json"]) {
 		assert.ok(!fs.existsSync(path.join(dir, generated)), `${generated} isn't copied`);
 	}
@@ -198,7 +203,7 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 	assert.match(wally, /\[dependencies\][^[]*Charm = "littensy\/charm@=/);
 	assert.match(wally, /\[dependencies\][^[]*Jecs = "ukendio\/jecs@=/);
 	assert.match(wally, /\[server-dependencies\]\nProfileStore = "lm-loleris\/profilestore@=/);
-	assert.equal(JSON.parse(read("package.json")).dependencies, undefined, "no npm packages for the game");
+	assert.ok(!fs.existsSync(path.join(dir, "package.json")), "no npm packages for the game");
 
 	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "src/features/spinner/server/SpinnerService.luau")));

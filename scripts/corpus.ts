@@ -14,9 +14,8 @@ export const corpusFlags = (language: Language) => ["--language", language, "--m
  */
 export function applyCorpus(dir: string, language: Language) {
 	fs.cpSync(path.join(CORPUS_DIR, language), dir, { recursive: true });
-	const file = path.join(dir, "package.json");
-	const pkg = JSON.parse(fs.readFileSync(file, "utf8")) as { baseplate?: Record<string, unknown> };
-	const rules = (pkg.baseplate?.rules ?? {}) as Record<string, boolean>;
-	pkg.baseplate = { ...pkg.baseplate, rules: { ...rules, specs: true, stories: true, e2e: true } };
-	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	const file = path.join(dir, ".baseplate", "project.json");
+	const record = JSON.parse(fs.readFileSync(file, "utf8")) as { rules?: Record<string, boolean> };
+	record.rules = { ...record.rules, specs: true, stories: true, e2e: true };
+	fs.writeFileSync(file, `${JSON.stringify(record, undefined, "\t")}\n`);
 }

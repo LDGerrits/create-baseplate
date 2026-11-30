@@ -31,12 +31,12 @@ import {
 	writeTooling,
 } from "../../domain/agent-files/agent-files.ts";
 import type { AgentTool } from "../../domain/agent-files/agent-tools.ts";
-import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
+import { hasOldLayout, migrateLayout } from "../../domain/game/migrate-layout.ts";
+import { pinVersion, readOrigin, readRecord, writeRecord } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
 import { makeLink } from "../../domain/kit/compose.ts";
 import { baseLinks, kitOf, modelOf, TASKS_FILE } from "../../domain/kit/kit.ts";
-import { addKitPackages } from "../../domain/kit/project-files.ts";
 import { migrateMise } from "../../domain/kit/tasks.ts";
 
 export const SYNC_HELP = `Usage: create-baseplate sync [--check]
@@ -53,6 +53,9 @@ Options:
 export const isGame = (dir: string) => readOrigin(dir) !== undefined;
 
 type Tooling = ReturnType<typeof readTooling>;
+
+const PACKAGE_FILE = `${TOOLING_DIR}/package.json`;
+const LOCK_FILE = `${TOOLING_DIR}/pnpm-lock.yaml`;
 
 function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFiles & { tooling: Tooling } {
 	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
@@ -121,14 +124,12 @@ function ownKit(dir: string, spec: AdoptSpec, keepToolingTests: boolean): AgentF
 }
 
 /**
- * A project adopted with the thin kit: the kit's npm packages join package.json and mise.toml is
- * made like a new adoption's, keeping the project's pins and everything of its own (what Baseplate wrote
- * is told from what the project added by the exact text). Its old hooks and scripts leave with the
+ * A project adopted with the thin kit: mise.toml is made like a new adoption's, keeping the project's
+ * pins and everything of its own (what Baseplate wrote is told from what the project added by the exact text). Its old hooks and scripts leave with the
  * agent files merge, since this version's kit doesn't have them. Says what it changed.
  */
 function migrateThinKit(dir: string, project: NonNullable<ReturnType<typeof detectProject>>, spec: AdoptSpec) {
 	const model = modelOf(dir);
-	const packages = addKitPackages(dir, project.language, kitOf(project.language), model, { setManager: false });
 	const miseFile = path.join(dir, "mise.toml");
 	const { text, ownSteps, notes } = migrateThinMise(
 		fs.readFileSync(miseFile, "utf8"),
@@ -138,15 +139,19 @@ function migrateThinKit(dir: string, project: NonNullable<ReturnType<typeof dete
 	fs.writeFileSync(miseFile, text);
 	const written = ensureEditorFiles(dir, project.language);
 	const ignored = ignoreGenerated(dir, project.language);
-	const packageFile = path.join(dir, "package.json");
-	const original = fs.readFileSync(packageFile, "utf8");
+	// The record may still be package.json's `baseplate` field, which `migrateLayout` moves next; this
+	// writes where it is now.
 	if (spec.adoption === "agents") {
-		const pkg = JSON.parse(original) as { baseplate?: Record<string, unknown> };
-		pkg.baseplate = { ...pkg.baseplate, agents: spec.agents };
-		fs.writeFileSync(packageFile, stringifyLike(pkg, original));
+		const read = readRecord(dir);
+		if (read?.legacy === true) {
+			const packageFile = path.join(dir, "package.json");
+			const original = fs.readFileSync(packageFile, "utf8");
+			const pkg = JSON.parse(original) as { baseplate?: Record<string, unknown> };
+			pkg.baseplate = { ...pkg.baseplate, agents: spec.agents };
+			fs.writeFileSync(packageFile, stringifyLike(pkg, original));
+		} else if (read !== undefined) writeRecord(dir, { ...read.record, agents: spec.agents });
 	}
-	console.log("updated mise.toml and package.json for the full kit");
-	if (packages.length > 0) console.log(`package.json: added the devDependencies ${packages.join(", ")}`);
+	console.log("updated mise.toml for the full kit");
 	if (written.length > 0) console.log(`added ${written.join(", ")}`);
 	if (ignored.length > 0) console.log(`.gitignore: added ${ignored.join(", ")}`);
 	for (const note of notes) console.log(`! mise.toml: ${note}`);
@@ -176,6 +181,25 @@ function migrateThinKit(dir: string, project: NonNullable<ReturnType<typeof dete
  * `--check` it changes nothing and fails when they're out of date. Returns the exit code.
  */
 export function runSync(dir: string, version: string, check: boolean, keepToolingTests: boolean): number {
+	const origin = readOrigin(dir);
+	let oldLayout = false;
+	if (origin !== undefined && isLanguage(origin.language) && hasOldLayout(dir)) {
+		if (check) {
+			console.log(
+				"✗ This game has its record and the kit's packages where create-baseplate kept them before .baseplate/project.json and .baseplate/tooling/package.json: run create-baseplate sync, which moves them.",
+			);
+			oldLayout = true;
+		} else {
+			const moved = migrateLayout(dir, origin.language, origin.adopted);
+			for (const line of moved.done) console.log(line);
+			for (const note of moved.notes) console.log(`! ${note}`);
+		}
+	}
+	const code = syncGame(dir, version, check, keepToolingTests);
+	return oldLayout ? 1 : code;
+}
+
+function syncGame(dir: string, version: string, check: boolean, keepToolingTests: boolean): number {
 	const origin = readOrigin(dir);
 	if (origin?.name === undefined) {
 		console.log("✗ No game here: run create-baseplate sync in a game created by create-baseplate.");
@@ -280,7 +304,7 @@ function applySync(
 			console.log(`✗ The agent files aren't create-baseplate ${version}'s yet: run create-baseplate sync.`);
 		else if (changed)
 			console.log(
-				`✗ package.json pins create-baseplate ${pinned ?? "none"}, not ${version}: run create-baseplate sync.`,
+				`✗ .baseplate/project.json pins create-baseplate ${pinned ?? "none"}, not ${version}: run create-baseplate sync.`,
 			);
 		if (toolingStale) {
 			console.log(
@@ -298,8 +322,11 @@ function applySync(
 
 	applyPlan(dir, plan, theirs.executable);
 	if (tooling !== undefined && toolingStale) {
+		const installed = readTooling(dir).files;
+		const packagesChanged = [PACKAGE_FILE, LOCK_FILE].some((file) => installed[file] !== tooling.files[file]);
 		writeTooling(dir, tooling);
 		console.log(`replaced ${TOOLING_DIR}`);
+		if (packagesChanged) console.log("Its packages changed: run `mise run install` to install them.");
 	}
 	if (mise !== undefined) {
 		fs.writeFileSync(miseFile, mise);

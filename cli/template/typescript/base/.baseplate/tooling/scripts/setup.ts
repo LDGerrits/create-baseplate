@@ -46,7 +46,7 @@ if (restored !== undefined) {
 // registers the main checkout's plugin rather than one of its own that would outlive it.
 const root = mainCheckout(".") ?? canonical(".");
 registerStudioMcp(root);
-// A game set up without Claude Code (package.json's baseplate.agents) has no plugin to register.
+// A game set up without Claude Code (the record's agents) has no plugin to register.
 if (!fs.existsSync(path.join(root, ".claude/settings.json"))) process.exit(0);
 if (!fs.existsSync(path.join(root, ".claude/plugins/roblox-ts"))) {
 	console.warn(

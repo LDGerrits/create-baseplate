@@ -108,10 +108,10 @@ const steps: Step[] = [
 		needs: FORMATTED,
 		off: fs.existsSync(path.join(gameRoot(), ".baseplate", "agent-files.json")) ? undefined : "no agent files recorded",
 	},
-	// The game's own TypeScript, by path: a `tsc` earlier on the PATH may be another version.
+	// The tooling's own TypeScript, by path: a `tsc` earlier on the PATH may be the game's, another version.
 	{
 		name: "tooling-types",
-		command: "node node_modules/typescript/bin/tsc -p tsconfig.node.json",
+		command: "node .baseplate/tooling/node_modules/typescript/bin/tsc -p .baseplate/tooling/tsconfig.json",
 		needs: FORMATTED,
 		tooling: true,
 		ownTooling: true,
@@ -176,17 +176,17 @@ const steps: Step[] = [
 	},
 ];
 
-// Steps package.json's baseplate.check.off turns off, each with its reason. `--include-off` runs them
+// Steps the record's check.off turns off, each with its reason. `--include-off` runs them
 // anyway, to see what they report.
 const recordedOff = process.argv.includes("--include-off") ? {} : readCheckOff();
 const unknownOff = Object.keys(recordedOff).filter((name) => !steps.some((step) => step.name === name));
 if (unknownOff.length > 0) {
 	console.log(
-		`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed: package.json's baseplate.check.off names ${unknownOff.join(", ")}, which the check has no step for here. Its steps: ${steps.map((step) => step.name).join(", ")}. Delete the entry.`,
+		`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed: .baseplate/project.json's check.off names ${unknownOff.join(", ")}, which the check has no step for here. Its steps: ${steps.map((step) => step.name).join(", ")}. Delete the entry.`,
 	);
 	process.exit(1);
 }
-// What package.json turns off must be what the user committed: an agent can edit the file in ways the guard
+// What the record turns off must be what the user committed: an agent can edit the file in ways the guard
 // doesn't see (a script, `npm pkg set`), and this is where it is caught. `baseline.ts`, which adopt runs,
 // writes the first entries, which the first commit records.
 const sinceCommit: { added: string[]; note?: string } = process.argv.includes("--baseline")
@@ -194,7 +194,7 @@ const sinceCommit: { added: string[]; note?: string } = process.argv.includes("-
 	: turnedOffSinceCommit(gameRoot());
 if (sinceCommit.added.length > 0) {
 	console.log(
-		`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed: package.json turns off ${sinceCommit.added.join(", ")}, which the last commit doesn't. Only the user turns off steps and rules, and commits that change themselves: if you didn't mean to, restore package.json (\`git checkout -- package.json\`), fix what the step or rule reports, and tell the user.`,
+		`✗ ${process.argv.includes("--ci") ? "ci" : "check"} failed: .baseplate/project.json turns off ${sinceCommit.added.join(", ")}, which the last commit doesn't. Only the user turns off steps and rules, and commits that change themselves: if you didn't mean to, restore it (\`git checkout -- .baseplate/project.json\`), fix what the step or rule reports, and tell the user.`,
 	);
 	process.exit(1);
 }

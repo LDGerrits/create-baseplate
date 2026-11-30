@@ -3,16 +3,18 @@ import { test } from "node:test";
 import { NEVER_OFF, sectionOf, withStepsOff } from "./baseline.ts";
 
 test("withStepsOff records the steps with their reason, in the file's own indentation, and keeps what was there", () => {
-	const text = '{\n  "name": "x",\n  "baseplate": { "version": "1", "check": { "off": { "analyze": "mine" } } }\n}\n';
+	const text = '{\n  "name": "x",\n  "version": "1",\n  "check": { "off": { "analyze": "mine" } }\n}\n';
 	const out = withStepsOff(text, ["analyze", "selene"]);
 	assert.match(out, /^\{\n {2}"name": "x",/);
-	assert.deepEqual(JSON.parse(out).baseplate, {
+	assert.deepEqual(JSON.parse(out), {
+		name: "x",
 		version: "1",
 		check: { off: { analyze: "mine", selene: "failing when adopted" } },
 	});
-	assert.deepEqual(JSON.parse(withStepsOff('{"name":"x"}', ["place"])).baseplate.check.off, {
-		place: "failing when adopted",
-	});
+	assert.deepEqual(JSON.parse(withStepsOff('{"name":"x"}', ["place"])).check.off, { place: "failing when adopted" });
+	// A game from before the record moved out of package.json keeps it in the file's `baseplate` block.
+	const legacy = withStepsOff('{"name":"x","baseplate":{"version":"1"}}', ["place"]);
+	assert.deepEqual(JSON.parse(legacy).baseplate, { version: "1", check: { off: { place: "failing when adopted" } } });
 });
 
 test("a step that can't be turned off fails the check until it passes, and its output is reported without colors", () => {
@@ -29,7 +31,7 @@ test("a step that can't be turned off fails the check until it passes, and its o
 	assert.match(sectionOf(long, "compile", 3), /^line 0\nline 1\nline 2\n… 17 more lines/);
 });
 
-test("withStepsOff keeps a one-line package.json on one line, and its line endings", () => {
+test("withStepsOff keeps a one-line file on one line, and its line endings", () => {
 	const one = withStepsOff('{"name":"x","scripts":{"b":"echo"}}\n', ["place"]);
 	assert.equal(one.trimEnd().split("\n").length, 1);
 	assert.equal(withStepsOff('{"name":"x"}', ["place"]).endsWith("\n"), false, "no newline added where there was none");

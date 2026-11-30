@@ -6,10 +6,11 @@ import { mergeJson, stringifyLike } from "../../base/json-text.ts";
 import { templateBase, templateEmpty } from "../../base/template.ts";
 import { CLASH_SUFFIX, type Files, readAgentFiles, writeBase } from "../agent-files/agent-files.ts";
 import { type AgentTool, removeAgentTools } from "../agent-files/agent-tools.ts";
+import { RECORD_FILE, readRecord, writeRecord } from "../game/origin.ts";
 import { composeAgentsFile } from "../kit/agents.ts";
 import { composeKit, copyTemplateFile, makeLink } from "../kit/compose.ts";
 import { kitOf, type Model, modelOf } from "../kit/kit.ts";
-import { addKitPackages, kitMise } from "../kit/project-files.ts";
+import { kitMise } from "../kit/project-files.ts";
 import { TASK_CONFIG } from "../kit/tasks.ts";
 import type { ExistingProject, PackageManager } from "./detect.ts";
 
@@ -126,6 +127,9 @@ export function adoptionProblem(project: ExistingProject, named?: string, dir?: 
 	return undefined;
 }
 
+/** Installs the kit's own packages, in .baseplate/tooling, with the pinned pnpm whatever the project uses for its own. */
+export const TOOLING_INSTALL = "pnpm install --dir .baseplate/tooling --frozen-lockfile";
+
 /** The install, by package manager: what `mise run deps` and `install` run for a project that keeps its own. */
 export const INSTALL: Record<PackageManager, { frozen: string; fresh: string }> = {
 	pnpm: { frozen: "pnpm install --frozen-lockfile", fresh: "pnpm install" },
@@ -153,24 +157,26 @@ const quoted = (items: string[]) => `[\n${items.map((item) => `\t${JSON.stringif
 
 /** Tasks the project's own package manager and compiler need in place of the kit's, written for its mise.toml. */
 export function taskOverrides(model: Model, adoption: Adoption): string {
-	const manager = model.packageManager;
+	// A roblox-ts project's packages are its own, installed by its own package manager; a Luau project's
+	// Node packages, if it has any, are none of the kit's: its `deps` installs only the kit's.
+	const manager = model.language === "typescript" ? model.packageManager : "pnpm";
 	const compiles = model.compiler === "rbxtsc";
+	const own = model.language === "typescript" ? [INSTALL[manager].frozen] : [];
 	const tables: string[] = [];
 	if (manager !== "pnpm") {
-		const install = INSTALL[manager].frozen;
 		tables.push(`[tasks.deps]
 hide = true
 quiet = true
-description = "Make node_modules match the lockfile${model.language === "luau" ? " and the Wally packages match wally.toml" : ""}; instant when they already do, so every task runs on the locked packages"
-run = ${quoted([`${install} --silent`, ...(model.language === "luau" ? ["node .baseplate/tooling/scripts/packages.ts"] : [])])}
+description = "Make the tooling's node_modules and the project's match their lockfiles; instant when they already do, so every task runs on the locked packages"
+run = ${quoted([`${TOOLING_INSTALL} --silent`, ...own.map((install) => `${install} --silent`)])}
 `);
 	}
 	if (manager !== "pnpm" || adoption === "tools") {
-		const steps = [INSTALL[manager].frozen, "mise run generate"];
+		const steps = [TOOLING_INSTALL, ...own, "mise run generate"];
 		if (adoption === "agents")
 			steps.push("node .baseplate/tooling/scripts/setup.ts", "node .baseplate/tooling/scripts/agent-files.ts");
 		tables.push(`[tasks.install]
-description = "Install the packages, write the generated files${adoption === "agents" ? ", set up this clone (the commit hook, the editor's language server, Studio's MCP) and bring the agent files up to the create-baseplate version package.json pins" : ""}; safe to rerun"
+description = "Install the packages, write the generated files${adoption === "agents" ? ", set up this clone (the commit hook, the editor's language server, Studio's MCP) and bring the agent files up to the create-baseplate version .baseplate/project.json pins" : ""}; safe to rerun"
 run = ${quoted(steps)}
 `);
 	}
@@ -203,18 +209,15 @@ export function miseToml(project: ExistingProject, model: Model, adoption: Adopt
 	);
 	let text = kitMise(language, kitOf(language), model);
 	const node = project.node;
-	// The package manager the project uses: pnpm at its version, bun, or none (npm and yarn come with Node's corepack).
-	const manager = model.packageManager;
+	// The package manager the project uses: pnpm at its version, or bun besides pnpm (npm and yarn come with Node).
+	// pnpm is pinned whichever the project uses, since the kit's own packages install with it.
+	const manager = model.language === "typescript" ? model.packageManager : "pnpm";
 	if (node !== undefined || language === "typescript") {
 		const pnpm = /^pnpm = .*$/m;
 		if (manager === "pnpm") {
 			if (node?.managerVersion !== undefined) text = text.replace(pnpm, `pnpm = "${node.managerVersion}"`);
-		} else {
-			text = text.replace(
-				pnpm,
-				manager === "bun" ? `bun = "${node?.managerVersion ?? "latest"}"` : "# npm and yarn come with Node",
-			);
-			text = text.replace(/^# npm and yarn come with Node\n/m, "");
+		} else if (manager === "bun") {
+			text = text.replace(pnpm, `$&\nbun = "${node?.managerVersion ?? "latest"}"`);
 		}
 	}
 	const added: string[] = [];
@@ -243,7 +246,7 @@ export function miseToml(project: ExistingProject, model: Model, adoption: Adopt
 export const hasTaskInclude = (mise: string) => mise.includes(TASK_CONFIG.split("\n")[2] ?? "");
 
 /** The kit's files an adopted project takes, besides the tools alone: none of the agents' settings, hooks or skills. */
-const TOOLS_ONLY = [/^\.baseplate\/tooling\//, /^pnpm-workspace\.yaml$/];
+const TOOLS_ONLY = [/^\.baseplate\/tooling\//];
 
 /**
  * Renders the kit the project in `dir` qualifies for into a new folder, which the caller removes:
@@ -460,26 +463,18 @@ function place(
 }
 
 /**
- * The first half of adding Baseplate to the project in `dir`, before its tools are installed: the
- * `baseplate` field in package.json (made if the project has none) with the kit's npm packages, and
- * mise.toml, or its Baseplate version beside the project's own. The kit's files come in `adoptKit`,
+ * The first half of adding Baseplate to the project in `dir`, before its tools are installed: the record
+ * (`.baseplate/project.json`) and mise.toml, or its Baseplate version beside the project's own. The
+ * project's package.json and lockfile stay as they are: the kit's npm packages are in `.baseplate/tooling`. The kit's files come in `adoptKit`,
  * which reads the project as it is then: a project made from a place has no project file yet.
  */
 export function adoptTools(dir: string, project: ExistingProject, spec: AdoptSpec): Adopted {
 	const problem = adoptionProblem(project);
 	if (problem !== undefined) throw new Error(problem);
 	const result: Adopted = { added: [], edited: [], clashes: [], notes: [] };
-	const hadPackage = fs.existsSync(path.join(dir, "package.json"));
-	const named = hadPackage && project.name !== undefined;
 	writeAdoption(dir, project, spec);
+	result.added.push(RECORD_FILE);
 	const model = modelOf(dir);
-	const packages = addKitPackages(dir, project.language, kitOf(project.language), model, { setManager: !hadPackage });
-	if (!hadPackage) result.added.push("package.json");
-	else {
-		result.edited.push(
-			`package.json: added the "baseplate" block${named ? "" : ` and "name": "${spec.name}"`}${packages.length === 0 ? "" : `, and the devDependencies ${packages.join(", ")}`}; its other keys, their order and its formatting are as they were`,
-		);
-	}
 	if (model.compiler === "rbxtsc") {
 		const tsconfig = limitTsconfig(dir);
 		if (tsconfig.changed) {
@@ -665,24 +660,21 @@ export function ignoreGenerated(dir: string, language: string): string[] {
 	return missing;
 }
 
-/** Records in package.json which create-baseplate added itself, how much of it, and for which agent tools. */
+/** Records in .baseplate/project.json which create-baseplate added itself, how much of it, and for which agent tools. */
 function writeAdoption(dir: string, project: ExistingProject, spec: AdoptSpec) {
-	const file = path.join(dir, "package.json");
-	const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
-	const pkg = text === undefined ? { private: true } : (JSON.parse(text) as Record<string, unknown>);
-	// `create-baseplate sync` names the project from here, as adopt did.
-	pkg.name ??= spec.name;
-	const kept = typeof pkg.baseplate === "object" && pkg.baseplate !== null ? pkg.baseplate : {};
-	pkg.baseplate = {
+	// A rerun keeps what the project set there, such as the steps its check turns off.
+	const kept = readRecord(dir)?.record ?? {};
+	writeRecord(dir, {
 		...kept,
+		// `create-baseplate sync` names the project from here.
+		name: spec.name,
 		version: spec.version,
 		language: project.language,
 		adopted: spec.adoption,
 		agents: spec.agents,
 		// The place the project was made from, which Studio keeps the world in.
 		...(project.fromPlace === undefined ? {} : { place: project.fromPlace }),
-	};
-	fs.writeFileSync(file, stringifyLike(pkg, text));
+	});
 }
 
 /** The template's tests of its own tooling stay out of a project: they test Baseplate's code, not the project's. */

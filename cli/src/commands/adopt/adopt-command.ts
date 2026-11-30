@@ -15,7 +15,6 @@ import {
 	adoptKit,
 	adoptTools,
 	asAdopted,
-	INSTALL,
 	placeToAdopt,
 	templatePin,
 } from "../../domain/adopt/adopt.ts";
@@ -191,7 +190,6 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	let extractError: string | undefined;
 	let baseline: Baseline | undefined;
 	const manager = modelOf(options.dir).packageManager;
-	const packagesInstall = INSTALL[manager].fresh.split(" ");
 	const canInstall = options.install && isMiseInstalled();
 	const spinner = progress(options.json);
 	const step = async (message: string, command: string, args: string[]) => {
@@ -220,8 +218,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const lockfile = LOCKFILES[manager];
 	const lockBefore = lockfile === undefined ? undefined : readIfThere(path.join(options.dir, lockfile));
 	if (canInstall && extractError === undefined) {
-		// After the kit's files, which hold the package manager's release-age policy the lockfile is made under.
-		await step("Installing the project's packages", "mise", ["exec", "--", ...packagesInstall]);
+		// After the kit's files: `mise run install` installs the kit's packages and the project's own.
 		await step("Setting up", "mise", ["run", "install"]);
 		if (installError === undefined) {
 			spinner.message("Running the check once, to see which steps the project's code already fails");
@@ -238,10 +235,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	if (place === undefined || extracted !== undefined || !canInstall) adopted = adoptAgents(options.dir, spec, adopted);
 	if (lockfile !== undefined && readIfThere(path.join(options.dir, lockfile)) !== lockBefore) {
 		if (lockBefore === undefined) adopted.added = [...adopted.added, lockfile].sort();
-		else
-			adopted.edited.push(
-				`${lockfile}: updated by ${manager} install, for the kit's packages (and any other change package.json needed)`,
-			);
+		else adopted.edited.push(`${lockfile}: changed by ${manager} install`);
 	}
 	if (canInstall) {
 		installed = installError === undefined && extractError === undefined;
@@ -285,7 +279,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		...(baseline === undefined || baseline.off.length === 0
 			? []
 			: [
-					`These steps of the check fail on the project's code as it is, so ${baselineVerb(baseline)} turned off in package.json's baseplate.check.off: ${baseline.off.join(", ")}. The check says so each time it passes, and \`mise run doctor\` lists them. To turn one on, run \`mise run check -- --include-off\` to see what it reports, fix that, and delete its line from the list.`,
+					`These steps of the check fail on the project's code as it is, so ${baselineVerb(baseline)} turned off in .baseplate/project.json's check.off: ${baseline.off.join(", ")}. The check says so each time it passes, and \`mise run doctor\` lists them. To turn one on, run \`mise run check -- --include-off\` to see what it reports, fix that, and delete its line from the list.`,
 				]),
 		...(baseline?.failing ?? []).map(
 			({ step, output }) =>
@@ -304,7 +298,6 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 			? []
 			: [
 					"mise trust && mise lock && mise install",
-					`mise exec -- ${packagesInstall.join(" ")}`,
 					"mise run install",
 					"mise exec -- node .baseplate/tooling/scripts/baseline.ts",
 					...(options.adoption === "agents"

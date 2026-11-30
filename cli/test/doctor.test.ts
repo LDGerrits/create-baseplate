@@ -259,5 +259,5 @@ test("create-baseplate doctor runs, lists in help, and ./doctor still creates a 
 
 	const made = create(dir, "./doctor", "--language", "luau", "--no-git");
 	assert.equal(made.status, 0, made.stdout + made.stderr);
-	assert.ok(fs.existsSync(path.join(dir, "doctor", "package.json")));
+	assert.ok(fs.existsSync(path.join(dir, "doctor", ".baseplate", "project.json")));
 });

@@ -4,8 +4,8 @@
 [deps]
 hide = true
 quiet = true
-description = "Make node_modules match pnpm-lock.yaml; instant when it already does, so every task runs on the locked packages"
-run = "pnpm install --frozen-lockfile --silent"
+description = "Make the tooling's node_modules and the game's match their pnpm-lock.yaml; instant when they already do, so every task runs on the locked packages"
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "pnpm install --frozen-lockfile --silent"]
 
 [generate]
 quiet = true
@@ -24,8 +24,8 @@ depends = ["generate"]
 run = 'node .baseplate/tooling/scripts/each-place.ts --quiet "sloptor build -p {tsconfig} --rojo {dir}/default.project.json --includePath {root}/include" "node {root}/.baseplate/tooling/scripts/drop-globs.ts {root}/include/flamework/globs.json"'
 
 [install]
-description = "Install packages, write the generated files, set up this clone (the commit hook, rbx-merge, the editor's language server) and bring the agent files up to the create-baseplate version package.json pins; safe to rerun"
-run = ["pnpm install --frozen-lockfile", "mise run generate", "node .baseplate/tooling/scripts/setup.ts", "node .baseplate/tooling/scripts/agent-files.ts"]
+description = "Install packages, write the generated files, set up this clone (the commit hook, rbx-merge, the editor's language server) and bring the agent files up to the create-baseplate version .baseplate/project.json pins; safe to rerun"
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile", "pnpm install --frozen-lockfile", "mise run generate", "node .baseplate/tooling/scripts/setup.ts", "node .baseplate/tooling/scripts/agent-files.ts"]
 
 [doc]
 description = "Print a page of Baseplate's docs, for this game's create-baseplate version, offline: mise run doc testing. Without a topic, lists them"

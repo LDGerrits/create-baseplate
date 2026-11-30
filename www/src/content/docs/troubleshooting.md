@@ -26,7 +26,7 @@ It prints one line per check, with the command that fixes each problem under it,
 
 - **A command isn't found, such as `rogen` or `ror`.** The game's tools are on the PATH only where your shell activates mise. Run them as `mise x -- rogen …`, or add mise's activation to your shell.
 - **"… is not in the lockfile".** A tool's pin in `mise.toml` changed without `mise.lock`. Run `mise lock`, and commit `mise.lock`. An agent's edit hook runs it after each change to `mise.toml`.
-- **"Regenerate the lockfile" from pnpm.** `package.json` changed without `pnpm-lock.yaml`. Run `mise exec -- pnpm install`, and commit the lockfile.
+- **"Regenerate the lockfile" from pnpm.** A `package.json` changed without its `pnpm-lock.yaml`: a roblox-ts game's own, or the kit's in `.baseplate/tooling` (which `create-baseplate sync` replaces, so a change there isn't yours to make). Run `mise exec -- pnpm install` (with `--dir .baseplate/tooling` for the kit's), and commit the lockfile.
 - **pnpm refuses a package version.** It installs only versions published at least two weeks ago. Pick an older version.
 - **A hook skipped the check and you want it to run.** The stop and commit hooks skip the check when it already passed on exactly the same files (the record is `check-passed` in the worktree's git folder, never committed). `mise run check` always runs; change a file, or delete that record, to make the hooks run it too.
 - **An `eslint-server.ts` process is running.** In a TypeScript game, the edit hook starts it to keep ESLint loaded between edits; it stops itself after ten idle minutes. It is safe to kill, and `BASEPLATE_ESLINT_SERVER=0` keeps the hook from using it.

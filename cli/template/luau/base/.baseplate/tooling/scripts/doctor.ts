@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import util from "node:util";
-import { gameRoot, gameSettings, generatedProjects } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, RECORD_FILE, recordIn } from "../hooks/game.ts";
 import { checkOffIn } from "./rules.ts";
 import { type Host, realHost, SERVER, studioLauncher } from "./studio-mcp.ts";
 import { mainCheckout } from "./worktree.ts";
@@ -140,11 +140,28 @@ function wallyFolders(toml: string): string[] {
 	return folders;
 }
 
+/** The game's record, from `.baseplate/project.json`, or from package.json's `baseplate` block in a game from before it moved. */
+function recordOf(host: DoctorHost): Record<string, unknown> | undefined {
+	for (const file of [RECORD_FILE, "package.json"]) {
+		const record = recordIn(host.readFile(path.join(host.root, file)) ?? "");
+		if (record !== undefined) return record;
+	}
+	return undefined;
+}
+
 export function packagesCheck(host: DoctorHost): Check {
 	const at = (...parts: string[]) => path.join(host.root, ...parts);
 	const empty = (folder: string) => host.readDir(at(folder)).length === 0;
 	const missing = [] as string[];
-	if (empty("node_modules")) missing.push("node_modules");
+	// The kit's packages are the tooling's own; a roblox-ts game's are the game's, in its node_modules.
+	if (empty(".baseplate/tooling/node_modules")) missing.push(".baseplate/tooling/node_modules");
+	if (
+		recordOf(host)?.language === "typescript" &&
+		host.readFile(at("package.json")) !== undefined &&
+		empty("node_modules")
+	) {
+		missing.push("node_modules");
+	}
 	const wally = host.readFile(at("wally.toml"));
 	if (wally !== undefined) missing.push(...wallyFolders(wally).filter(empty));
 	if (missing.length === 0) return ok("packages", "Packages are installed");
@@ -176,14 +193,16 @@ export function generatedCheck(host: DoctorHost): Check {
 	return fail("generated", `Generated files missing: ${missing.join(", ")}.`, "mise run generate");
 }
 
-/** The steps package.json's baseplate.check.off turns off, which no one has turned back on. */
+/** The steps the record's `check.off` turns off, which no one has turned back on. */
 export function checkOffCheck(host: DoctorHost): Check | undefined {
-	const off = Object.entries(checkOffIn(host.readFile(path.join(host.root, "package.json")) ?? ""));
+	const recorded =
+		host.readFile(path.join(host.root, RECORD_FILE)) ?? host.readFile(path.join(host.root, "package.json"));
+	const off = Object.entries(checkOffIn(recorded ?? ""));
 	if (off.length === 0) return undefined;
 	return warn(
 		"check-off",
-		`The check leaves out ${off.map(([step, why]) => `${step} (${why})`).join(", ")}, turned off in package.json's baseplate.check.off. Until they are back on, what they cover isn't checked.`,
-		"mise run check -- --include-off shows what they report; fix it, then delete the step's line from baseplate.check.off",
+		`The check leaves out ${off.map(([step, why]) => `${step} (${why})`).join(", ")}, turned off in .baseplate/project.json's check.off. Until they are back on, what they cover isn't checked.`,
+		"mise run check -- --include-off shows what they report; fix it, then delete the step's line from check.off in .baseplate/project.json",
 	);
 }
 
@@ -396,13 +415,7 @@ export function studioMcpCheck(host: DoctorHost): Check | undefined {
 	if (env.BASEPLATE_NO_STUDIO_MCP === "1" || (env.CI !== undefined && env.CI !== "" && env.CI !== "false"))
 		return undefined;
 	if (studioLauncher(host) === undefined) return undefined;
-	let agents: string[] | undefined;
-	try {
-		const pkg = JSON.parse(host.readFile(path.join(host.root, "package.json")) ?? "{}") as {
-			baseplate?: { agents?: string[] };
-		};
-		agents = pkg.baseplate?.agents;
-	} catch {}
+	const agents = (recordOf(host) as { agents?: string[] } | undefined)?.agents;
 	const tools = (Object.keys(LABELS) as Tool[]).filter((tool) => agents === undefined || agents.includes(tool));
 	const states = tools
 		.map((tool) => [tool, registered(host, tool)] as const)

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { checkOffAdded, rulesTurnedOff } from "../scripts/rules.ts";
-import { type GameSettings, gameRoot, gameSettings, generatedProjects } from "./game.ts";
+import { type GameSettings, gameRoot, gameSettings, generatedProjects, RECORD_FILE } from "./game.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { runsScript } from "./shell-words.ts";
 import { isShell, stampShell } from "./written.ts";
@@ -29,7 +29,7 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 	const rogen = settings.generator === "rogen";
 	return [
 		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
-		[/^node_modules\//, "pnpm writes it: `pnpm add -D <package>`, for the game's Node tools"],
+		[/^node_modules\//, "the project's package manager writes it from its package.json: run `mise run install`"],
 		[
 			/^(Packages|ServerPackages|DevPackages)\//,
 			"Wally installs it from wally.toml: add or change the package there and run `mise run install`",
@@ -45,8 +45,9 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 		],
 		[
 			// The template itself is where the tooling is written: only a game leaves it to Baseplate.
-			settings.template ? /^\.baseplate\/(?!tooling\/)/ : /^\.baseplate\//,
-			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are package.json's `baseplate` block and the game's own tasks in mise.toml, which take precedence over Baseplate's",
+			// The record, .baseplate/project.json, is judged by what an edit turns off, as package.json's block was.
+			settings.template ? /^\.baseplate\/(?!tooling\/|project\.json$)/ : /^\.baseplate\/(?!project\.json$)/,
+			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
 		],
 		// Without Rogen the code's project file is written by hand.
 		...(rogen
@@ -115,8 +116,6 @@ function publishes(command: string): boolean {
 	return false;
 }
 
-const ADD = { pnpm: "pnpm add -D", npm: "npm install -D", yarn: "corepack yarn add -D", bun: "bun add -d" } as const;
-
 function checkCommand(command: string, settings: GameSettings): string | undefined {
 	const bare = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
 	if (/\bgit\b[^|;&]*\bcommit\b[^|;&]*(\s--no-v[a-z-]*|\s-[A-Za-z]*n[A-Za-z]*)(?=\s|$)/.test(bare)) {
@@ -141,12 +140,12 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 		return "Leave the commit hook on; commit normally and fix what it reports.";
 	}
 	if (/\b(npm|pnpm|yarn|bun)\s+pkg\s+(set|delete)\b[^|;&\n]*\bbaseplate\b/.test(bare)) {
-		return "package.json's `baseplate` block records what the user chose, including the check's steps and rules they turn off: only the user changes it.";
+		return "`.baseplate/project.json` records what the user chose, including the check's steps and rules they turn off: only the user changes it.";
 	}
 	const manager = settings.packageManager;
 	const others = ["pnpm", "npm", "yarn", "bun"].filter((name) => name !== manager).join("|");
 	if (new RegExp(`\\b(${others})\\s+(i|install|add|ci|remove|rm|uninstall|update|up)\\b`).test(bare)) {
-		return `The game's Roblox packages are Wally's: add them to wally.toml and run \`mise run install\`. Its Node tools are ${manager}'s: \`${ADD[manager]} <package>\`.`;
+		return `The game's Roblox packages are Wally's: add them to wally.toml and run \`mise run install\`. The Node tools the check runs are Baseplate's, in .baseplate/tooling: \`create-baseplate sync\` updates them.`;
 	}
 	if (/(^|[\s;&|(])(npx|bunx|pnpm dlx|bun x)\s/.test(bare)) {
 		return "Run the project's tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
@@ -332,8 +331,13 @@ function hunksOf(patch: string, file: string): [string, string][] {
 	return hunks;
 }
 
-/** The turned-off rules a tool call leaves in package.json, judged against the file as it is now. */
-function rulesReason(payload: Payload, input: Record<string, unknown>, file: string): string | undefined {
+/** The turned-off steps and rules a tool call leaves in the record (.baseplate/project.json, or package.json in an older game), judged against the file as it is now. */
+function rulesReason(
+	payload: Payload,
+	input: Record<string, unknown>,
+	file: string,
+	named: string,
+): string | undefined {
 	let current = "";
 	try {
 		current = fs.readFileSync(file, "utf8");
@@ -355,18 +359,18 @@ function rulesReason(payload: Payload, input: Record<string, unknown>, file: str
 	const command = payload.command ?? (typeof input.command === "string" ? input.command : undefined);
 	if ((payload.tool_name ?? payload.toolName) === "apply_patch" && command !== undefined) {
 		let text = current;
-		for (const [old, now] of hunksOf(command, path.relative(path.dirname(file), file))) {
+		for (const [old, now] of hunksOf(command, named)) {
 			text = replaced(text, old, now);
 		}
 		afters.push(text);
 	}
 	const stepsOff = [...new Set(afters.flatMap((after) => checkOffAdded(current, after)))];
 	if (stepsOff.length > 0) {
-		return `Turning off the check's step ${stepsOff.map((step) => `\`${step}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this project should skip it (baseplate.check.off in package.json). Taking a step out of that list, to turn it back on, is fine.`;
+		return `Turning off the check's step ${stepsOff.map((step) => `\`${step}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this project should skip it (\`check.off\` in .baseplate/project.json). Taking a step out of that list, to turn it back on, is fine.`;
 	}
 	const off = [...new Set(afters.flatMap((after) => rulesTurnedOff(current, after)))];
 	if (off.length === 0) return undefined;
-	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (baseplate.rules in package.json). Removing the record of the add-ons in package.json's baseplate block turns off every convention rule too.`;
+	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (\`rules\` in .baseplate/project.json). Removing the record of the add-ons there turns off every convention rule too.`;
 }
 
 export function guardReason(
@@ -427,14 +431,16 @@ export function guardReason(
 	if (payload.hook_event_name === "beforeReadFile" || (toolName !== undefined && READS.test(toolName))) {
 		return files.some(isSecretFile) ? SECRET : undefined;
 	}
-	const packageJson = path.join(root, "package.json");
-	const patchesPackage =
-		toolName === "apply_patch" &&
-		command !== undefined &&
-		patched(command).some((file) => file.toLowerCase() === "package.json");
-	if (patchesPackage || files.some((file) => path.resolve(start, file).toLowerCase() === packageJson.toLowerCase())) {
-		const reason = rulesReason(payload, input, packageJson);
-		if (reason !== undefined) return reason;
+	// The record, and package.json where an older game still keeps it there.
+	for (const record of [path.join(root, RECORD_FILE), path.join(root, "package.json")]) {
+		const patchesRecord =
+			toolName === "apply_patch" &&
+			command !== undefined &&
+			patched(command).some((file) => path.resolve(start, file).toLowerCase() === record.toLowerCase());
+		if (patchesRecord || files.some((file) => path.resolve(start, file).toLowerCase() === record.toLowerCase())) {
+			const reason = rulesReason(payload, input, record, path.relative(start, record).split(path.sep).join("/"));
+			if (reason !== undefined) return reason;
+		}
 	}
 	if (toolName === "apply_patch" && command !== undefined) {
 		return patched(command)

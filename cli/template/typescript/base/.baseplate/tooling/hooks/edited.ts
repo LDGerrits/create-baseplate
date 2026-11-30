@@ -207,7 +207,7 @@ if (import.meta.main) {
 	const typeChecks = wantsTypes && (moved || files.some((file) => lints(file, roots)));
 	process.chdir(root);
 	if (process.env.NODE_COMPILE_CACHE === undefined) {
-		module.enableCompileCache?.(path.join(root, "node_modules/.cache/node-compile-cache"));
+		module.enableCompileCache?.(path.join(root, ".baseplate/tooling/node_modules/.cache/node-compile-cache"));
 	}
 
 	const formatted = format(files, root);

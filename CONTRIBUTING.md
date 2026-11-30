@@ -6,7 +6,7 @@ Thanks for helping. [AGENTS.md](AGENTS.md) explains the repo's parts and how to 
 - **Check:** `mise run check` at the root; in `cli/template/<language>/base`, its own `mise run check`. The commit hook runs both as needed; don't skip it.
 - **A rule or a skill example:** a rule the check enforces must accept the corpus of correct code in `cli/corpus/<language>/` (`mise run try -- --corpus`; CI runs it). When you add or tighten a rule, add to the corpus the legitimate code it must let through, such as a file that rightly opts out; a skill's code example must appear in a corpus file (`cli/test/corpus.test.ts`), so it passes the check and the formatter too.
 - **Changesets:** a change to `cli/src` or `cli/template` needs one: `pnpm changeset`, pick the bump, and say what changed for someone creating a game. CI fails without it.
-- **Bugs:** open an issue with the `baseplate` block from your game's `package.json`; the template asks for the rest.
+- **Bugs:** open an issue with your game's `.baseplate/project.json`; the template asks for the rest.
 
 ## A new add-on
 
@@ -39,7 +39,7 @@ The managed question's `partial` choice is the one add-on that changes the other
 
 Pin packages in `addon.json` and tools in the add-on's `mise.toml`, where Renovate finds them; Renovate reads Wally pins (`@=`) from Wally's registry. An npm package in a template waits two weeks, as a created game's pnpm requires; one that must skip the wait goes in both `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` and Renovate's rule.
 
-An add-on doesn't change `.baseplate/tooling/`: the tooling is one artifact per language that `create-baseplate sync` replaces whole, so it reads what the game has (package.json's `baseplate` block and its files, through `hooks/game.ts`) and switches itself. A task or script for a choice goes in the template's tooling with a condition in `kit.json`.
+An add-on doesn't change `.baseplate/tooling/`: the tooling is one artifact per language that `create-baseplate sync` replaces whole, so it reads what the game has (`.baseplate/project.json` and its files, through `hooks/game.ts`) and switches itself. A task or script for a choice goes in the template's tooling with a condition in `kit.json`.
 
 ### The kit
 
@@ -47,7 +47,7 @@ An add-on doesn't change `.baseplate/tooling/`: the tooling is one artifact per 
 
 - `entries`: `{ "name", "paths", "tasks", "from", "when" }`. `paths` are files or folders of `base/`; the entry with the longest path covering a file decides, so an entry can switch off part of a folder another one brings, and of two entries listing the same path the one whose `when` holds does (the skills and forge's config differ where Studio keeps the map). `tasks` are tasks of `.baseplate/tooling/tasks.toml` that exist only where `when` holds. `from` is a folder of the language's template (`extras/managed/partial/files`) that holds the entry's files in place of `base/`. Without `when` an entry always applies.
 - `edits`: `{ "when", "file", "from", "to" }`, exact text to replace in a kit file once written, failing if `from` is gone.
-- `tools` and `packages`: names of base's `mise.toml` tools and `package.json` devDependencies (versions stay there, where Renovate finds them) that a project made without its own, an empty one, gets.
+- `tools` and `packages`: names of base's `mise.toml` tools and `package.json` devDependencies (versions stay there, where Renovate finds them) that a project made without its own, an empty one, gets. `packages` are the game's own, a roblox-ts project's compiler types and ESLint; a Luau base has no `package.json` and lists none. The kit's own npm packages (`rbx-forge`, Rogen, Biome, jest-roblox, `cross-spawn`, `lint-staged`, TypeScript for the tooling's type-check, and `typescript-language-server` in roblox-ts) are in `base/.baseplate/tooling/package.json`, one list per language with its lockfile and `pnpm-workspace.yaml`, which Renovate updates here and `create-baseplate sync` replaces in a game; a root config file of the kit imports only their types.
 - `when`: `{ "managed": "full", "tools.stylua": true }`. Each key is a field of the game's model (`gameModel` in `hooks/game.ts`) and every one must hold; a list of values accepts any. The model is made from the game's files as the kit is written, so it holds the starter and package.json's `baseplate` block but no generated files: a field read from the project file (`mounts`, `hasStories`) is empty then.
 
 `cli/test/kit.test.ts` fails when a path is missing from `base/`, is the starter's, or a condition names no model field.

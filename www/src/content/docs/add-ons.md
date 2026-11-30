@@ -74,7 +74,7 @@ To remove it, delete `src/features/spinner/`, the model, and the end-to-end test
 
 `--assets asphalt` adds [Asphalt](https://github.com/jackTabsCode/asphalt): files in `assets/` upload to Roblox with `mise run assets`, which writes their IDs to `src/game/assets/shared/assets.luau`, typed by `assets.d.ts`: `assets.icons.coin` for `assets/icons/coin.png`. You set who owns the uploads, your account or a group, in `asphalt.toml`, and the key `ASPHALT_API_KEY` in `.env`. `mise run check` fails while a file isn't uploaded, so a commit can't ship an asset the game can't load. Files: `asphalt.toml`, `assets/`; the tool in `mise.toml`; and, in the tooling, the `assets` task, its script `scripts/assets.ts` and a step in `check` and `ci`.
 
-To remove it, delete `asphalt.toml`, `assets/` and the generated files, set `assets` to `none` in `package.json`'s `baseplate.addOns` and run `create-baseplate sync`, which takes the task, its script and its check step out of the tooling; then delete the Asphalt line in `mise.toml` (and run `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
+To remove it, delete `asphalt.toml`, `assets/` and the generated files, set `assets` to `none` in `.baseplate/project.json`'s `addOns` and run `create-baseplate sync`, which takes the task, its script and its check step out of the tooling; then delete the Asphalt line in `mise.toml` (and run `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
 
 
 ## In a Luau game
@@ -101,4 +101,4 @@ A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines th
 There's no command to remove one; the sections above list what each touches. Two things help:
 
 - **See exactly what it changed.** Create two games with the same flags, one without the add-on, and compare them: `pnpm create baseplate /tmp/with --no-git --no-install --data lapis`, the same without `--data lapis`, then `diff -r /tmp/with /tmp/without`.
-- **Finish the same way each time.** Delete the add-on's section in `AGENTS.md`, set its key under `baseplate.addOns` in `package.json` to `none`, and run `mise run check`.
+- **Finish the same way each time.** Delete the add-on's section in `AGENTS.md`, set its key under `addOns` in `.baseplate/project.json` to `none`, and run `mise run check`.

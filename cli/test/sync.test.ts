@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { type Files, mergeText, planSync } from "../src/domain/agent-files/agent-files.ts";
+import { recordOf, saveRecord } from "./helpers.ts";
 
 const plan = (base: Files, ours: Files, theirs: Files) => planSync(base, ours, theirs, mergeText);
 
@@ -147,10 +148,9 @@ test("a partially managed game's sync doesn't bring back the world's files", () 
 
 test("a game made before the managed question syncs as fully managed", () => {
 	const dir = createGame("--managed", "full");
-	const file = path.join(dir, "package.json");
-	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-	delete pkg.baseplate.addOns.managed;
-	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	const pkg = recordOf(dir);
+	delete pkg.addOns.managed;
+	saveRecord(dir, pkg);
 	fs.rmSync(path.join(dir, BASE));
 	const run = sync(dir);
 	assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -160,21 +160,19 @@ test("a game made before the managed question syncs as fully managed", () => {
 
 test("a game made before the language question syncs as TypeScript", () => {
 	const dir = createGame("--language", "typescript");
-	const file = path.join(dir, "package.json");
-	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-	assert.equal(pkg.baseplate.language, "typescript");
-	delete pkg.baseplate.language;
-	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	const pkg = recordOf(dir);
+	assert.equal(pkg.language, "typescript");
+	delete pkg.language;
+	saveRecord(dir, pkg);
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 0, check.stdout + check.stderr);
 });
 
 test("refuses to sync a game whose add-on this version doesn't have, rather than drop its agent files", () => {
 	const dir = createGame("--language", "typescript");
-	const file = path.join(dir, "package.json");
-	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-	pkg.baseplate.addOns = { ...pkg.baseplate.addOns, state: "zustand" };
-	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	const pkg = recordOf(dir);
+	pkg.addOns = { ...pkg.addOns, state: "zustand" };
+	saveRecord(dir, pkg);
 	const before = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
 	const run = sync(dir);
 	assert.equal(run.status, 1);
@@ -184,21 +182,19 @@ test("refuses to sync a game whose add-on this version doesn't have, rather than
 
 test("syncs a game that answered none to a question this version dropped", () => {
 	const dir = createGame("--language", "luau");
-	const file = path.join(dir, "package.json");
-	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-	pkg.baseplate.addOns = { ...pkg.baseplate.addOns, release: "none" };
-	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	const pkg = recordOf(dir);
+	pkg.addOns = { ...pkg.addOns, release: "none" };
+	saveRecord(dir, pkg);
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 0, check.stdout + check.stderr);
 });
 
 test("syncs a game made when components were entities, under their new name", () => {
 	const dir = createGame("--language", "typescript", "--components", "flamework");
-	const file = path.join(dir, "package.json");
-	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-	const { components: _, ...rest } = pkg.baseplate.addOns;
-	pkg.baseplate.addOns = { ...rest, entities: "components" };
-	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	const pkg = recordOf(dir);
+	const { components: _, ...rest } = pkg.addOns;
+	pkg.addOns = { ...rest, entities: "components" };
+	saveRecord(dir, pkg);
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 0, check.stdout + check.stderr);
 });
@@ -362,11 +358,145 @@ test("keeps a task the game changed in mise.toml, which takes precedence over th
 test("takes a kit file back out when the game no longer qualifies for it", () => {
 	const dir = createGame("--managed", "full");
 	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/scripts/world-session.ts")));
-	const file = path.join(dir, "package.json");
-	const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-	pkg.baseplate.addOns.managed = "partial";
-	fs.writeFileSync(file, `${JSON.stringify(pkg, undefined, "\t")}\n`);
+	const pkg = recordOf(dir);
+	pkg.addOns.managed = "partial";
+	saveRecord(dir, pkg);
 	assert.equal(sync(dir).status, 0);
 	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/scripts/world-session.ts")));
 	assert.doesNotMatch(fs.readFileSync(path.join(dir, ".baseplate/tooling/tasks.toml"), "utf8"), /^\[sync\]$/m);
+});
+
+/**
+ * Plays a game made before the kit's packages moved into .baseplate/tooling: its record in package.json,
+ * the kit's packages beside the game's own, a tsconfig.node.json, configs that import the kit's packages
+ * and a mise.toml that looks for them at the root.
+ */
+function playOldLayout(dir: string, language: "luau" | "typescript") {
+	const record = recordOf(dir);
+	fs.rmSync(path.join(dir, ".baseplate/project.json"));
+	const tooling = JSON.parse(fs.readFileSync(path.join(dir, ".baseplate/tooling/package.json"), "utf8")) as {
+		devDependencies: Record<string, string>;
+	};
+	const { name, ...block } = record;
+	const file = path.join(dir, "package.json");
+	const own = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { name, private: true, type: "module" };
+	own.devDependencies = { ...own.devDependencies, ...tooling.devDependencies };
+	fs.writeFileSync(file, `${JSON.stringify({ ...own, baseplate: block }, undefined, "\t")}\n`);
+	fs.writeFileSync(path.join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+	fs.mkdirSync(path.join(dir, "node_modules/rbx-forge"), { recursive: true });
+	fs.writeFileSync(
+		path.join(dir, "tsconfig.node.json"),
+		"{\n\t// The project's Node tooling: scripts, agent hooks and config files.\n}\n",
+	);
+	if (language === "luau") {
+		fs.writeFileSync(
+			path.join(dir, "tsconfig.json"),
+			'{\n\t// Editors type a file with the nearest tsconfig.json.\n\t"files": [],\n\t"references": [{ "path": "./tsconfig.node.json" }]\n}\n',
+		);
+		fs.writeFileSync(
+			path.join(dir, "pnpm-workspace.yaml"),
+			'# Two weeks, in minutes.\nminimumReleaseAge: 20160\nminimumReleaseAgeExclude:\n  - rbx-forge\n  - "@rbx-forge/*"\n  - "@ldgerrits/rogen"\n',
+		);
+	} else {
+		const tsconfig = path.join(dir, "tsconfig.json");
+		fs.writeFileSync(
+			tsconfig,
+			fs
+				.readFileSync(tsconfig, "utf8")
+				.replace(
+					'"include": ["src"]\n',
+					'"include": ["src"],\n\t// The Node tooling and config files, so editors type them with tsconfig.node.json.\n\t"references": [{ "path": "./tsconfig.node.json" }]\n',
+				),
+		);
+		fs.appendFileSync(
+			path.join(dir, "pnpm-workspace.yaml"),
+			'minimumReleaseAgeExclude:\n  - rbx-forge\n  - "@rbx-forge/*"\n  - "@ldgerrits/rogen"\n',
+		);
+	}
+	const config = path.join(dir, "rbx-forge.config.ts");
+	fs.writeFileSync(
+		config,
+		fs
+			.readFileSync(config, "utf8")
+			.replace(/import type \{ ForgeConfig \} from "rbx-forge";/, 'import { defineConfig } from "rbx-forge";')
+			.replace(/\/\/ Type only: .*\nexport default \{/, "export default defineConfig({")
+			.replace(/\} satisfies ForgeConfig;\n$/, "});\n"),
+	);
+	const mise = path.join(dir, "mise.toml");
+	fs.writeFileSync(
+		mise,
+		fs
+			.readFileSync(mise, "utf8")
+			.replace(/^_\.path = .*$/m, '_.path = ["{{config_root}}/node_modules/.bin"]')
+			.replace(
+				/^NODE_COMPILE_CACHE = .*$/m,
+				'NODE_COMPILE_CACHE = "{{config_root}}/node_modules/.cache/node-compile-cache"',
+			),
+	);
+	const ignore = path.join(dir, ".gitignore");
+	fs.writeFileSync(ignore, fs.readFileSync(ignore, "utf8").replace("/.baseplate/tooling/node_modules\n", ""));
+}
+
+test("a Luau game from before the kit's packages moved loses its package.json and root node_modules, and keeps working", () => {
+	const dir = createGame("--language", "luau");
+	playOldLayout(dir, "luau");
+	const check = sync(dir, "--check");
+	assert.equal(check.status, 1);
+	assert.match(check.stdout, /moves them/);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	for (const gone of [
+		"package.json",
+		"pnpm-lock.yaml",
+		"pnpm-workspace.yaml",
+		"tsconfig.json",
+		"tsconfig.node.json",
+		"node_modules",
+	]) {
+		assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} is gone`);
+	}
+	assert.equal(recordOf(dir).language, "luau");
+	assert.equal(recordOf(dir).name, "game");
+	const forge = fs.readFileSync(path.join(dir, "rbx-forge.config.ts"), "utf8");
+	assert.match(forge, /^import type \{ ForgeConfig \} from "rbx-forge";/);
+	assert.match(forge, /\} satisfies ForgeConfig;\n$/);
+	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
+	assert.match(mise, /^_\.path = \["\{\{config_root\}\}\/\.baseplate\/tooling\/node_modules\/\.bin"\]$/m);
+	assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /^\/\.baseplate\/tooling\/node_modules$/m);
+	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/pnpm-lock.yaml")));
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});
+
+test("a TypeScript game from before the kit's packages moved keeps its own packages, and loses the kit's", () => {
+	const dir = createGame("--language", "typescript");
+	const own = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+	playOldLayout(dir, "typescript");
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+	assert.equal(pkg.baseplate, undefined, "the record left it");
+	assert.deepEqual(pkg.devDependencies, own.devDependencies, "the game's own packages are as they were");
+	assert.deepEqual(pkg.dependencies, own.dependencies);
+	assert.ok(!fs.existsSync(path.join(dir, "tsconfig.node.json")));
+	assert.doesNotMatch(fs.readFileSync(path.join(dir, "tsconfig.json"), "utf8"), /tsconfig\.node/);
+	assert.doesNotMatch(fs.readFileSync(path.join(dir, "pnpm-workspace.yaml"), "utf8"), /rbx-forge|rogen/);
+	assert.match(
+		fs.readFileSync(path.join(dir, "mise.toml"), "utf8"),
+		/^_\.path = \["\{\{config_root\}\}\/node_modules\/\.bin", /m,
+	);
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});
+
+test("sync replaces the tooling and leaves what is installed in it", () => {
+	const dir = createGame("--language", "luau");
+	const installed = path.join(dir, ".baseplate/tooling/node_modules/.cache/probe");
+	fs.mkdirSync(path.dirname(installed), { recursive: true });
+	fs.writeFileSync(installed, "kept");
+	fs.appendFileSync(path.join(dir, ".baseplate/tooling/scripts/check.ts"), "// edited\n");
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout);
+	assert.match(run.stdout, /replaced \.baseplate\/tooling/);
+	assert.doesNotMatch(fs.readFileSync(path.join(dir, ".baseplate/tooling/scripts/check.ts"), "utf8"), /edited/);
+	assert.equal(fs.readFileSync(installed, "utf8"), "kept");
+	assert.equal(sync(dir, "--check").status, 0, "what is installed isn't the tooling's");
 });

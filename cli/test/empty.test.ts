@@ -7,7 +7,7 @@ import { languages } from "../src/domain/add-ons/language.ts";
 import { emptyProblem } from "../src/domain/game/start.ts";
 import { composeAgents, conditionsIn, generatedAgents, parseCondition } from "../src/domain/kit/agents.ts";
 import { fieldOf, type Model, modelOf } from "../src/domain/kit/kit.ts";
-import { CLI, create, GIT_IDENTITY, tempDir } from "./helpers.ts";
+import { CLI, create, GIT_IDENTITY, recordOf, saveRecord, tempDir } from "./helpers.ts";
 
 const TEMPLATE = path.resolve(import.meta.dirname, "../template");
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -68,20 +68,40 @@ for (const { value: language } of languages) {
 		]) {
 			assert.ok(!fs.existsSync(path.join(dir, absent)), `${absent} is the starter's`);
 		}
-		const pkg = pkgOf(dir);
-		assert.equal(pkg.baseplate.start, "empty");
-		assert.equal(pkg.baseplate.language, language);
-		assert.equal(pkg.baseplate.addOns, undefined, "an empty project has no add-ons to record");
-		assert.equal(pkg.name, "game");
-		// Made outside any workspace, the project needs its own pnpm settings: the two-week wait, and roblox-ts's hoisting.
-		const workspace = read(dir, "pnpm-workspace.yaml");
-		assert.match(workspace, /^minimumReleaseAge: 20160$/m);
-		assert.doesNotMatch(workspace, /rogen/);
-		assert.equal(/^nodeLinker: hoisted$/m.test(workspace), language === "typescript");
-		assert.ok(
-			pkg.devDependencies["cross-spawn"] && pkg.devDependencies["lint-staged"] && pkg.devDependencies["rbx-forge"],
-		);
-		assert.ok(!pkg.devDependencies["@ldgerrits/rogen"], "no Rogen");
+		const record = recordOf(dir);
+		assert.equal(record.start, "empty");
+		assert.equal(record.language, language);
+		assert.equal(record.name, "game");
+		assert.equal(record.addOns, undefined, "an empty project has no add-ons to record");
+		// The kit's packages are the tooling's own, with their own lockfile and release-age wait.
+		const tooling = JSON.parse(read(dir, ".baseplate/tooling/package.json")).devDependencies;
+		assert.ok(tooling["cross-spawn"] && tooling["lint-staged"] && tooling["rbx-forge"], "the kit's packages");
+		assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/pnpm-lock.yaml")));
+		assert.match(read(dir, ".baseplate/tooling/pnpm-workspace.yaml"), /^minimumReleaseAge: 20160$/m);
+		if (language === "luau") {
+			for (const file of [
+				"package.json",
+				"pnpm-lock.yaml",
+				"pnpm-workspace.yaml",
+				"tsconfig.json",
+				"tsconfig.node.json",
+			]) {
+				assert.ok(!fs.existsSync(path.join(dir, file)), `a Luau project has no ${file}`);
+			}
+		} else {
+			// Made outside any workspace, the project needs its own pnpm settings: the two-week wait, and roblox-ts's hoisting.
+			const pkg = pkgOf(dir);
+			assert.equal(pkg.name, "game");
+			assert.equal(pkg.baseplate, undefined, "the record isn't in package.json");
+			const workspace = read(dir, "pnpm-workspace.yaml");
+			assert.match(workspace, /^minimumReleaseAge: 20160$/m);
+			assert.doesNotMatch(workspace, /rogen|rbx-forge/, "the kit's packages aren't the project's");
+			assert.match(workspace, /^nodeLinker: hoisted$/m);
+			for (const kit of ["cross-spawn", "lint-staged", "rbx-forge", "@ldgerrits/rogen", "typescript-language-server"]) {
+				assert.ok(!pkg.devDependencies[kit], `${kit} is in .baseplate/tooling`);
+			}
+			assert.ok(!fs.existsSync(path.join(dir, "tsconfig.node.json")));
+		}
 		const mise = read(dir, "mise.toml");
 		assert.match(mise, /rojo-rbx\/rojo/);
 		assert.doesNotMatch(mise, /wally|rbx-merge|roblox-engine-emulator|roblox-ui-renderer|roblox-object-renderer/);
@@ -184,6 +204,8 @@ for (const { value: language } of languages) {
 		const texts = new Map(all.map((file) => [file, read(dir, file)]));
 		const unused = all
 			.filter((file) => file.startsWith(".baseplate/tooling/"))
+			// pnpm reads its own files beside package.json: the lockfile and its settings.
+			.filter((file) => !/^\.baseplate\/tooling\/pnpm-(lock|workspace)\.yaml$/.test(file))
 			.filter((file) => {
 				const name = path.posix.basename(file);
 				// A script named by its path without the extension, as the check names its Luau files.
@@ -211,9 +233,7 @@ for (const { value: language } of languages) {
 				path.join(dir, "wally.toml"),
 				'[package]\nname = "a/b"\nversion = "0.1.0"\nregistry = "x"\nrealm = "shared"\n\n[dependencies]\n',
 			);
-			const pkg = pkgOf(dir);
-			pkg.baseplate.version = "0.0.1";
-			fs.writeFileSync(path.join(dir, "package.json"), `${JSON.stringify(pkg, undefined, "\t")}\n`);
+			saveRecord(dir, { ...recordOf(dir), version: "0.0.1" });
 			const run = spawnSync("node", [CLI, "sync"], {
 				cwd: dir,
 				encoding: "utf8",
@@ -258,10 +278,9 @@ test("a game made before the start question records add-ons and is a starter: it
 	const run = create(cwd, "game", "--language", "luau");
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "game");
-	const pkg = pkgOf(dir);
-	const { start, ...rest } = pkg.baseplate;
+	const { start, ...rest } = recordOf(dir);
 	assert.equal(start, "starter");
-	fs.writeFileSync(path.join(dir, "package.json"), `${JSON.stringify({ ...pkg, baseplate: rest }, undefined, "\t")}\n`);
+	saveRecord(dir, rest);
 	const sync = spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" });
 	assert.equal(sync.status, 0, sync.stdout);
 	assert.equal(modelOf(dir).starter, true);
@@ -294,7 +313,8 @@ for (const { value: language } of languages) {
 	test(`${language}: an empty project keeps the kit's sections and none of the starter's`, () => {
 		const dir = tempDir();
 		fs.mkdirSync(path.join(dir, "src", "shared"), { recursive: true });
-		fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ baseplate: { language, start: "empty" } }));
+		fs.mkdirSync(path.join(dir, ".baseplate"));
+		saveRecord(dir, { language, start: "empty" });
 		fs.writeFileSync(path.join(dir, "mise.toml"), "");
 		fs.copyFileSync(
 			path.join(TEMPLATE, language, "empty", "default.project.json"),

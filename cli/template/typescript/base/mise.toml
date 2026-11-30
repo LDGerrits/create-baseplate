@@ -27,8 +27,8 @@ locked = true
 lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]
 
 [env]
-_.path = ["{{config_root}}/node_modules/.bin"]
-NODE_COMPILE_CACHE = "{{config_root}}/node_modules/.cache/node-compile-cache"
+_.path = ["{{config_root}}/node_modules/.bin", "{{config_root}}/.baseplate/tooling/node_modules/.bin"]
+NODE_COMPILE_CACHE = "{{config_root}}/.baseplate/tooling/node_modules/.cache/node-compile-cache"
 
 [task_config]
 # Baseplate's tasks. A task of the same name in this file takes precedence over Baseplate's.

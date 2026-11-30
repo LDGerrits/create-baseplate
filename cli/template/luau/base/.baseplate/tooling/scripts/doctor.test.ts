@@ -120,10 +120,11 @@ test("tools mise lists as missing fail with mise install", () => {
 	assert.equal(toolsCheck(setup().host).status, "warn");
 });
 
-test("packages are missing when node_modules is empty, and, in a Luau game, a realm's folder", () => {
+test("packages are missing when the tooling's node_modules is empty, and, in a Luau game, a realm's folder", () => {
 	const game = setup();
 	assert.equal(packagesCheck(game.host).status, "fail");
-	write(game.root, "node_modules/.modules.yaml");
+	assert.equal(packagesCheck(game.host).message, "Packages not installed: .baseplate/tooling/node_modules.");
+	write(game.root, ".baseplate/tooling/node_modules/.modules.yaml");
 	assert.equal(packagesCheck(game.host).status, "ok");
 
 	write(
@@ -156,7 +157,7 @@ test("each place needs the project file the generate task writes", () => {
 	assert.equal(check.fix, "mise run generate");
 
 	const full = setup();
-	write(full.root, "package.json", JSON.stringify({ baseplate: { addOns: { managed: "full" } } }));
+	write(full.root, ".baseplate/project.json", JSON.stringify({ language: "luau", addOns: { managed: "full" } }));
 	write(full.root, ".baseplate/tooling/scripts/world-types.ts");
 	write(full.root, "game.project.json", "{}");
 	assert.equal(generatedCheck(full.host).message, "Generated files missing: src/world.d.ts.");
@@ -169,9 +170,10 @@ test("steps the project turned off are named, with the command that shows what t
 	const some = setup();
 	write(
 		some.root,
-		"package.json",
+		".baseplate/project.json",
 		JSON.stringify({
-			baseplate: { check: { off: { analyze: "failing when adopted", selene: "failing when adopted" } } },
+			language: "luau",
+			check: { off: { analyze: "failing when adopted", selene: "failing when adopted" } },
 		}),
 	);
 	const check = checkOffCheck(some.host);
@@ -323,14 +325,14 @@ test("Studio's MCP server is checked for the installed agent tools the game was 
 		exists: (file: string) =>
 			file === "/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP" || mac.host.exists(file),
 	};
-	write(mac.root, "package.json", JSON.stringify({ baseplate: { agents: ["claude", "cursor"] } }));
+	write(mac.root, ".baseplate/project.json", JSON.stringify({ language: "luau", agents: ["claude", "cursor"] }));
 	const missing = studioMcpCheck(host);
 	assert.equal(missing?.status, "warn");
 	assert.equal(missing?.message, "Studio's MCP server isn't registered with Claude Code.");
 	assert.equal(missing?.fix, "mise run install");
 
 	const registered = setup({ "claude --version": {}, "claude mcp get Roblox_Studio": {} }, { platform: "darwin" });
-	write(registered.root, "package.json", JSON.stringify({ baseplate: { agents: ["claude", "cursor"] } }));
+	write(registered.root, ".baseplate/project.json", JSON.stringify({ language: "luau", agents: ["claude", "cursor"] }));
 	write(registered.home, ".cursor/mcp.json", JSON.stringify({ mcpServers: { Roblox_Studio: {} } }));
 	const both = {
 		...registered.host,
@@ -356,7 +358,7 @@ test("a game with everything in place passes, one line each, and a failure makes
 		"git rev-parse --show-prefix": { stdout: "\n" },
 		"git config --get core.hooksPath": { stdout: ".githooks\n" },
 	});
-	write(game.root, "node_modules/.modules.yaml");
+	write(game.root, ".baseplate/tooling/node_modules/.modules.yaml");
 	write(game.root, "game.project.json", "{}");
 	const checks = runChecks(game.host);
 	assert.deepEqual(

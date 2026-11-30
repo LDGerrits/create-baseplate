@@ -7,15 +7,6 @@
 			]
 		},
 		{
-			"name": "tooling-module",
-			"when": {
-				"starter": false
-			},
-			"paths": [
-				".baseplate/tooling/package.json"
-			]
-		},
-		{
 			"name": "hooks",
 			"paths": [
 				".agents/hooks",
@@ -481,17 +472,8 @@
 				"starter": false
 			},
 			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": "- **Rogen, rbx-forge** update from npm in `package.json`. After one, run `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.",
-			"to": "- **rbx-forge** updates from npm in `package.json`. After one, run `mise run check`."
-		},
-		{
-			"when": {
-				"generator": "none",
-				"adopted": false
-			},
-			"file": "pnpm-workspace.yaml",
-			"from": "  - \"@ldgerrits/rogen\"\n",
-			"to": ""
+			"from": "- **Rogen, rbx-forge, Biome, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling/package.json` and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand, and Renovate leaves them alone. After a sync, run `mise run install` and `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.",
+			"to": "- **rbx-forge** and the other npm packages the kit runs are in `.baseplate/tooling/package.json` and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand. After a sync, run `mise run install` and `mise run check`."
 		},
 		{
 			"when": {
@@ -632,12 +614,6 @@
 	],
 	"packages": [
 		{
-			"name": "@biomejs/biome",
-			"when": {
-				"tools.biome": true
-			}
-		},
-		{
 			"name": "@rbxts/compiler-types",
 			"when": {
 				"adopted": false
@@ -648,9 +624,6 @@
 			"when": {
 				"adopted": false
 			}
-		},
-		{
-			"name": "cross-spawn"
 		},
 		{
 			"name": "eslint",
@@ -683,22 +656,16 @@
 			}
 		},
 		{
-			"name": "lint-staged"
-		},
-		{
-			"name": "rbx-forge"
-		},
-		{
-			"name": "typescript"
+			"name": "typescript",
+			"when": {
+				"adopted": false
+			}
 		},
 		{
 			"name": "typescript-eslint",
 			"when": {
 				"adopted": false
 			}
-		},
-		{
-			"name": "typescript-language-server"
 		}
 	]
 }

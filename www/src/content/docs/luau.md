@@ -20,7 +20,7 @@ pnpm create baseplate my-game --language luau
 | Tests | [jest-lua](https://github.com/jsdotlua/jest-lua) from Wally, run in ree and through jest-roblox |
 | UI | [Vide](https://github.com/centau/vide) with [Ripple](https://github.com/littensy/ripple)'s Vide hooks, or [react-lua](https://github.com/jsdotlua/react-lua) with `--ui react`; stories in UI Labs' format |
 
-mise pins every tool and locks its checksums. The scripts, hooks and Rogen, rbx-forge and jest-roblox still run on Node, which mise installs: you write Luau, and `package.json` holds only those tools.
+mise pins every tool and locks its checksums. The scripts, hooks and Rogen, rbx-forge and jest-roblox still run on Node, which mise installs: you write Luau, and the game has no `package.json`: those tools are Baseplate's, in `.baseplate/tooling`.
 
 ## Types for the whole game
 

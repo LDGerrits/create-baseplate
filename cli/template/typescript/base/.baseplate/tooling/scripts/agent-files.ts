@@ -1,14 +1,13 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { readRecord } from "../hooks/game.ts";
 
 const BASE = ".baseplate/agent-files.json";
 const check = process.argv.includes("--check");
 
 if (!fs.existsSync(BASE)) process.exit(0);
-const baseplate = (
-	JSON.parse(fs.readFileSync("package.json", "utf8")) as { baseplate?: { version?: string; adopted?: unknown } }
-).baseplate;
+const baseplate = readRecord() as { version?: string; adopted?: unknown } | undefined;
 const pin = baseplate?.version;
 // A project that existed before Baseplate keeps its own AGENTS.md, CLAUDE.md and the like, with Baseplate's beside them.
 const adopted = baseplate?.adopted !== undefined;
@@ -52,7 +51,7 @@ let synced = false;
 if (pin !== undefined && pin !== version) {
 	if (check || process.env.CI) {
 		console.log(
-			`✗ package.json pins create-baseplate ${pin}, but the agent files are ${version}'s: run \`mise run install\`.`,
+			`✗ .baseplate/project.json pins create-baseplate ${pin}, but the agent files are ${version}'s: run \`mise run install\`.`,
 		);
 		failed = true;
 	} else {

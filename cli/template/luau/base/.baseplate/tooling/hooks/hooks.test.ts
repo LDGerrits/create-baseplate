@@ -329,6 +329,35 @@ test("the stop hook looks only at changed files that aren't Markdown", () => {
 	}
 });
 
+// A shim of Rokit, Aftman or Foreman answers for any tool name, so the hooks that start mise's tools
+// put it after every other folder of the PATH, and a shim can't answer where mise's tool should.
+test("the hook shim and the commit hook put Rokit's, Aftman's and Foreman's shims last on the PATH", {
+	skip: process.platform === "win32",
+}, () => {
+	const home = fs.mkdtempSync(path.join(os.tmpdir(), "shims-"));
+	const bin = path.join(home, "bin");
+	fs.mkdirSync(bin);
+	// A mise that says the PATH it was started with.
+	fs.writeFileSync(path.join(bin, "mise"), '#!/bin/sh\nprintf "%s" "$PATH"\n', { mode: 0o755 });
+	const shims = [".rokit", ".aftman", ".foreman"].map((tool) => path.join(home, tool, "bin"));
+	const start = [...shims, bin, "/usr/bin", "/bin"];
+	const root = path.join(import.meta.dirname, "../../..");
+	const pathSeen = (script: string, args: string[], input = "{}") =>
+		spawnSync("sh", [path.join(root, script), ...args], {
+			input,
+			encoding: "utf8",
+			cwd: root,
+			env: { PATH: start.join(path.delimiter), HOME: home },
+		}).stdout.split(path.delimiter);
+	try {
+		for (const seen of [pathSeen(".agents/hooks/run", ["guard.ts", "claude"]), pathSeen(".githooks/pre-commit", [])]) {
+			assert.deepEqual(seen, [bin, "/usr/bin", "/bin", ...shims]);
+		}
+	} finally {
+		fs.rmSync(home, { recursive: true, force: true });
+	}
+});
+
 // The PATH it builds from symbolic links to sh, cat and grep only works outside Windows.
 test("without mise, the guard still blocks Studio's live tools and publishing, and lets the rest through", {
 	skip: process.platform === "win32",
@@ -644,15 +673,13 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 
 test("an agent can't turn off a step of the check, but can turn one back on", () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-steps-"));
-	const text = `${JSON.stringify(
-		{ name: "x", baseplate: { adopted: "agents", check: { off: { analyze: "failing when adopted" } } } },
-		null,
-		"\t",
-	)}\n`;
-	const packageJson = path.join(root, "package.json");
+	fs.mkdirSync(path.join(root, ".baseplate"));
+	const record = { language: "luau", adopted: "agents", check: { off: { analyze: "failing when adopted" } } };
+	const text = `${JSON.stringify(record, null, "\t")}\n`;
+	const recordFile = path.join(root, ".baseplate", "project.json");
 	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") => {
-		fs.writeFileSync(packageJson, text);
-		return guardReason({ tool_name, tool_input: { file_path: "package.json", ...tool_input } }, root, root);
+		fs.writeFileSync(recordFile, text);
+		return guardReason({ tool_name, tool_input: { file_path: ".baseplate/project.json", ...tool_input } }, root, root);
 	};
 	assert.match(
 		edit({
@@ -674,19 +701,55 @@ test("an agent can't turn off a step of the check, but can turn one back on", ()
 		) ?? "",
 		/user's call/,
 	);
+	// A game from before the record moved out of package.json keeps it in that file's `baseplate` block.
+	fs.rmSync(recordFile);
+	const legacy = JSON.stringify({ name: "x", baseplate: record });
+	fs.writeFileSync(path.join(root, "package.json"), legacy);
+	assert.match(
+		guardReason(
+			{
+				tool_name: "Edit",
+				tool_input: {
+					file_path: "package.json",
+					old_string: '"analyze":"failing when adopted"',
+					new_string: '"analyze":"failing when adopted","selene":"x"',
+				},
+			},
+			root,
+			root,
+		) ?? "",
+		/step `selene` is the user's call/,
+	);
 });
 
-test("an agent can't turn off one of the check's rules, but can edit package.json otherwise", () => {
+test("the record is the one file of .baseplate an agent may edit, and the rest of it is the tooling's", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-record-"));
+	fs.mkdirSync(path.join(root, ".baseplate"));
+	fs.writeFileSync(
+		path.join(root, ".baseplate", "project.json"),
+		JSON.stringify({ language: "luau", start: "starter" }),
+	);
+	const edit = (file: string) =>
+		guardReason({ tool_name: "Edit", tool_input: { file_path: file, old_string: "a", new_string: "b" } }, root, root);
+	assert.equal(edit(".baseplate/project.json"), undefined);
+	assert.match(edit(".baseplate/agent-files.json") ?? "", /is generated/);
+	assert.match(edit(".baseplate/tooling/scripts/check.ts") ?? "", /it is Baseplate's/);
+	assert.match(edit(".baseplate/tooling/node_modules/x/index.js") ?? "", /it is Baseplate's/);
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("an agent can't turn off one of the check's rules, but can edit the record otherwise", () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-rules-"));
+	fs.mkdirSync(path.join(root, ".baseplate"));
 	const text = `${JSON.stringify(
-		{ name: "x", baseplate: { addOns: { ui: "vide" }, rules: { stories: false } }, private: true },
+		{ name: "x", language: "luau", addOns: { ui: "vide" }, rules: { stories: false }, private: true },
 		null,
 		"\t",
 	)}\n`;
-	const packageJson = path.join(root, "package.json");
+	const recordFile = path.join(root, ".baseplate", "project.json");
 	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") => {
-		fs.writeFileSync(packageJson, text);
-		return guardReason({ tool_name, tool_input: { file_path: "package.json", ...tool_input } }, root, root);
+		fs.writeFileSync(recordFile, text);
+		return guardReason({ tool_name, tool_input: { file_path: ".baseplate/project.json", ...tool_input } }, root, root);
 	};
 	assert.match(
 		edit({ old_string: '"stories": false', new_string: '"stories": false, "naming": false' }) ?? "",
@@ -704,7 +767,7 @@ test("an agent can't turn off one of the check's rules, but can edit package.jso
 		edit({ content: text.replace('"stories": false', '"stories": false, "layers": false') }, "Write") ?? "",
 		/`layers`/,
 	);
-	const record = /\t\t"addOns": \{[^}]*\},?\n/.exec(text)?.[0] ?? "";
+	const record = /\t"addOns": \{[^}]*\},?\n/.exec(text)?.[0] ?? "";
 	assert.notEqual(record, "");
 	const dropped = /`naming`.*every convention rule/;
 	assert.match(edit({ old_string: record, new_string: "" }) ?? "", dropped, "delete the record of the add-ons");
@@ -715,18 +778,18 @@ test("an agent can't turn off one of the check's rules, but can edit package.jso
 		dropped,
 		"the edits of a MultiEdit",
 	);
-	fs.writeFileSync(packageJson, text);
+	fs.writeFileSync(recordFile, text);
 	const patch = (command: string) =>
 		guardReason({ tool_name: "apply_patch", tool_input: { command } }, root, root) ?? "";
 	assert.match(
 		patch(
-			'*** Begin Patch\n*** Update File: package.json\n@@\n-\t\t\t"stories": false\n+\t\t\t"stories": false,\n+\t\t\t"startByName": false\n*** End Patch',
+			'*** Begin Patch\n*** Update File: .baseplate/project.json\n@@\n-\t\t"stories": false\n+\t\t"stories": false,\n+\t\t"startByName": false\n*** End Patch',
 		),
 		/`startByName`/,
 	);
 	assert.match(
 		patch(
-			`*** Begin Patch\n*** Update File: package.json\n@@\n-${record.trimEnd().replaceAll("\n", "\n-")}\n*** End Patch`,
+			`*** Begin Patch\n*** Update File: .baseplate/project.json\n@@\n-${record.trimEnd().replaceAll("\n", "\n-")}\n*** End Patch`,
 		),
 		dropped,
 		"a patch that removes the record",
@@ -871,21 +934,26 @@ test("the baseline guard reads a command as the shell does: it stops a runtime r
 	]) {
 		assert.equal(reason(command), undefined, command);
 	}
-	// package.json by any case, as on a case-insensitive filesystem.
+	// The record by any case, as on a case-insensitive filesystem.
+	fs.mkdirSync(path.join(dir, ".baseplate"));
+	fs.writeFileSync(
+		path.join(dir, ".baseplate", "project.json"),
+		JSON.stringify({ language: "luau", adopted: "agents" }),
+	);
 	const write = (file: string) =>
 		guardReason(
 			{
 				tool_name: "Write",
 				tool_input: {
 					file_path: file,
-					content: JSON.stringify({ baseplate: { adopted: "agents", check: { off: { place: "x" } } } }),
+					content: JSON.stringify({ language: "luau", adopted: "agents", check: { off: { place: "x" } } }),
 				},
 			},
 			dir,
 			dir,
 		);
-	assert.match(write("package.json") ?? "", /step `place` is the user's call/);
-	assert.match(write("PACKAGE.JSON") ?? "", /step `place` is the user's call/);
+	assert.match(write(".baseplate/project.json") ?? "", /step `place` is the user's call/);
+	assert.match(write(".baseplate/PROJECT.JSON") ?? "", /step `place` is the user's call/);
 });
 
 test("in an adopted project the guard keeps to the files the tooling writes, never the project's own project files", () => {

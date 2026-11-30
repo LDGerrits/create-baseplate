@@ -52,6 +52,8 @@ export interface ComposeOptions {
 	 * the project has is never overwritten, and its mise.toml and package.json are the project's own.
 	 */
 	into?: string;
+	/** The name a package.json made for the project takes: the game's. */
+	name?: string;
 }
 
 /**
@@ -89,7 +91,7 @@ export function composeKit(
 			const locked = kitMiseLock(language, fs.readFileSync(mise, "utf8"));
 			if (locked !== undefined) fs.writeFileSync(lock, locked);
 		}
-		addKitPackages(dir, language, kit, model);
+		addKitPackages(dir, language, kit, model, options.name === undefined ? {} : { name: options.name });
 	}
 	const left = tasksLeftOut(kit, model);
 	if (left.length > 0) {

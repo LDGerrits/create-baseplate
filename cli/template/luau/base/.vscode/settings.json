@@ -1,6 +1,7 @@
 {
 	"editor.defaultFormatter": "biomejs.biome",
 	"editor.formatOnSave": true,
+	"biome.lsp.bin": "${workspaceFolder}/.baseplate/tooling/node_modules/.bin/biome",
 	"[luau]": { "editor.defaultFormatter": "JohnnyMorganz.stylua" },
 	"files.eol": "\n",
 	"luau-lsp.platform.type": "roblox",
@@ -19,10 +20,9 @@
 	"explorer.fileNesting.expand": false,
 	"explorer.fileNesting.patterns": {
 		"*.luau": "${capture}.spec.luau, ${capture}.engine.spec.luau, ${capture}.story.luau",
-		"package.json": "pnpm-lock.yaml, pnpm-workspace.yaml, tsconfig.json, tsconfig.node.json, biome.json, jest.config.ts",
 		"wally.toml": "wally.lock",
 		"*.rogen.json": "${capture}.project.json, test.${capture}.project.json, game.project.json, test.project.json, sourcemap.json",
-		"mise.toml": "mise.lock, rbx-forge.config.ts, asphalt.toml, *.rbxlx, *.rbxlx.lock, *.rbxl.lock",
+		"mise.toml": "mise.lock, rbx-forge.config.ts, jest.config.ts, biome.json, asphalt.toml, *.rbxlx, *.rbxlx.lock, *.rbxl.lock",
 		"selene.toml": "stylua.toml, .styluaignore, .luaurc",
 		".gitignore": ".gitattributes, .editorconfig",
 		".env.example": ".env, .env.*"

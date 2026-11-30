@@ -7,29 +7,11 @@
 			]
 		},
 		{
-			"name": "tooling-module",
-			"when": {
-				"starter": false
-			},
-			"paths": [
-				".baseplate/tooling/package.json"
-			]
-		},
-		{
 			"name": "hooks",
 			"paths": [
 				".agents/hooks",
 				".githooks"
 			]
-		},
-		{
-			"name": "pnpm",
-			"paths": [
-				"pnpm-workspace.yaml"
-			],
-			"when": {
-				"adopted": false
-			}
 		},
 		{
 			"name": "claude",
@@ -489,17 +471,8 @@
 				"starter": false
 			},
 			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": "- **Rogen, rbx-forge** update from npm in `package.json`. After one, run `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.",
-			"to": "- **rbx-forge** updates from npm in `package.json`. After one, run `mise run check`."
-		},
-		{
-			"when": {
-				"generator": "none",
-				"adopted": false
-			},
-			"file": "pnpm-workspace.yaml",
-			"from": "  - \"@ldgerrits/rogen\"\n",
-			"to": ""
+			"from": "- **Rogen, rbx-forge, Biome, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling/package.json` and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand, and Renovate leaves them alone. After a sync, run `mise run install` and `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.",
+			"to": "- **rbx-forge** and the other npm packages the kit runs are in `.baseplate/tooling/package.json` and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand. After a sync, run `mise run install` and `mise run check`."
 		},
 		{
 			"when": {
@@ -587,8 +560,8 @@
 				"tools.wally": false
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "Make node_modules match pnpm-lock.yaml and the Wally packages match wally.toml; instant when they already do,",
-			"to": "Make node_modules match pnpm-lock.yaml; instant when it already does,"
+			"from": "Make the tooling's node_modules match its pnpm-lock.yaml and the Wally packages match wally.toml; instant when they already do,",
+			"to": "Make the tooling's node_modules match its pnpm-lock.yaml; instant when it already does,"
 		},
 		{
 			"when": {
@@ -680,17 +653,6 @@
 			"when": {
 				"jestSpecs": true
 			}
-		}
-	],
-	"packages": [
-		{
-			"name": "cross-spawn"
-		},
-		{
-			"name": "lint-staged"
-		},
-		{
-			"name": "rbx-forge"
 		}
 	]
 }

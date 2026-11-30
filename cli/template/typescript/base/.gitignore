@@ -7,6 +7,7 @@ sourcemap.json
 *.project.json
 
 /node_modules
+/.baseplate/tooling/node_modules
 /out
 /include
 *.tsbuildinfo

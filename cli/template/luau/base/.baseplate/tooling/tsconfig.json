@@ -1,0 +1,27 @@
+{
+	// Baseplate's Node tooling: scripts, agent hooks and the game's root config files. Node runs these .ts
+	// files directly by stripping the types, so only erasable syntax is allowed; `mise run check` type-checks
+	// them. The configs take their types from the packages installed here, which they can't import at run time. Bundler
+	// resolution, since a Luau game has no package.json to say whether a root config is a module.
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "Preserve",
+		"moduleResolution": "Bundler",
+		"types": ["node"],
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"noImplicitReturns": true,
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"allowImportingTsExtensions": true,
+		"skipLibCheck": true,
+		"noEmit": true,
+		"incremental": true,
+		"tsBuildInfoFile": "node_modules/.cache/tsconfig/tsconfig.tsbuildinfo",
+		"paths": {
+			"rbx-forge": ["./node_modules/rbx-forge/dist/index.d.mts"],
+			"@isentinel/jest-roblox": ["./node_modules/@isentinel/jest-roblox/dist/index.d.mts"]
+		}
+	},
+	"include": ["scripts/**/*.ts", "hooks/*.ts", "../../*.config.ts"]
+}

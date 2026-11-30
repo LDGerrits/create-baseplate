@@ -1,17 +1,26 @@
-// The game the tooling works on, and what it was made with: the nearest folder with both a
-// package.json and a mise.toml, from where a task or hook runs (a multi-place game's place folders
-// have neither), and the choices create-baseplate recorded in package.json's `baseplate` block.
+// The game the tooling works on, and what it was made with: the nearest folder with a mise.toml
+// and a `.baseplate` folder (or, in a game from before the record moved, a package.json), from
+// where a task or hook runs (a multi-place game's place folders have neither), and the choices
+// create-baseplate recorded in `.baseplate/project.json`.
 // `gameModel` adds what the project files say: the places, the folders the Rojo project mounts and
 // the side of each, and whether Rogen writes the project file. A hand-written project file reads the
 // same way, so the tooling needs no Rogen to know where the code is.
 import fs from "node:fs";
 import path from "node:path";
 
-/** The game's folder: the nearest one from `from` up that holds package.json and mise.toml. */
+/** Where create-baseplate records what it made: its version, language, add-ons, and what the user turned off in the check. */
+export const RECORD_FILE = ".baseplate/project.json";
+
+/** The game's folder: the nearest one from `from` up that holds mise.toml and `.baseplate` (or package.json). */
 export function gameRoot(from: string = process.cwd()): string {
 	let dir = path.resolve(from);
 	for (;;) {
-		if (fs.existsSync(path.join(dir, "package.json")) && fs.existsSync(path.join(dir, "mise.toml"))) return dir;
+		if (
+			fs.existsSync(path.join(dir, "mise.toml")) &&
+			(fs.existsSync(path.join(dir, ".baseplate")) || fs.existsSync(path.join(dir, "package.json")))
+		) {
+			return dir;
+		}
 		const up = path.dirname(dir);
 		if (up === dir) return path.resolve(from);
 		dir = up;
@@ -35,12 +44,12 @@ export interface GameSettings {
 	assets: boolean;
 	/** What writes the code's project file: Rogen, from a `*.rogen.json` beside it, or nobody (it is written by hand). */
 	generator: Generator;
-	/** This is the template itself, whose package.json records no game: its tooling is written here. */
+	/** This is the template itself, which records no game: its tooling is written here. */
 	template: boolean;
 	/** The package manager that installs the project's packages. */
 	packageManager: PackageManager;
 	compiler: Compiler;
-	/** `create-baseplate adopt` added the kit to a project that already existed (package.json's `baseplate.adopted`). */
+	/** `create-baseplate adopt` added the kit to a project that already existed (the record's `adopted`). */
 	adopted: boolean;
 }
 
@@ -59,22 +68,47 @@ export function generatedProjects(adopted: boolean): { game: string; test: strin
 const isGeneratedProject = (name: string) => /^baseplate\.(game|test)\.project\.json$/.test(name);
 
 /**
- * The game's settings, from package.json's `baseplate.addOns` and from whether a place has a Rogen
- * config. The template itself records none, and is what a fully managed, single-place game without
- * add-ons starts from.
+ * What a text records: a record file's own content, or, in a game from before the record moved out of
+ * package.json, that file's `baseplate` block. Undefined for text with neither, which is the template
+ * itself, or isn't JSON.
+ */
+export function recordIn(text: string): Record<string, unknown> | undefined {
+	try {
+		const parsed: unknown = JSON.parse(text);
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+		const block = (parsed as { baseplate?: unknown }).baseplate;
+		if (typeof block === "object" && block !== null && !Array.isArray(block)) return block as Record<string, unknown>;
+		return typeof (parsed as { language?: unknown }).language === "string"
+			? (parsed as Record<string, unknown>)
+			: undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** The file that holds the game's record: `.baseplate/project.json`, or, in a game from before it moved, package.json. */
+export const recordFileOf = (root: string = gameRoot()) =>
+	fs.existsSync(path.join(root, RECORD_FILE)) ? RECORD_FILE : "package.json";
+
+/** The game's record: `.baseplate/project.json`, else package.json's `baseplate` block. Undefined for the template itself. */
+export function readRecord(root: string = gameRoot()): Record<string, unknown> | undefined {
+	for (const file of [RECORD_FILE, "package.json"]) {
+		try {
+			const record = recordIn(fs.readFileSync(path.join(root, file), "utf8"));
+			if (record !== undefined) return record;
+		} catch {}
+	}
+	return undefined;
+}
+
+/**
+ * The game's settings, from the record's `addOns` and from whether a place has a Rogen config. The
+ * template itself records none, and is what a fully managed, single-place game without add-ons starts from.
  */
 export function gameSettings(root: string = gameRoot()): GameSettings {
-	let addOns: Record<string, unknown> = {};
-	let template = true;
-	let starter = true;
-	try {
-		const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as {
-			baseplate?: { addOns?: Record<string, unknown> };
-		};
-		addOns = pkg.baseplate?.addOns ?? {};
-		template = pkg.baseplate === undefined;
-		starter = isStarter(pkg.baseplate);
-	} catch {}
+	const record = readRecord(root) as { addOns?: Record<string, unknown> } | undefined;
+	const addOns = record?.addOns ?? {};
+	const starter = isStarter(record);
 	const pkg = packageJson(root);
 	const dependencies = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
 	return {
@@ -83,10 +117,10 @@ export function gameSettings(root: string = gameRoot()): GameSettings {
 		multiPlace: addOns.places === "multi",
 		assets: addOns.assets === "asphalt",
 		generator: placesOf(root).some((place) => place.rogenConfig !== undefined) ? "rogen" : "none",
-		template,
+		template: record === undefined,
 		packageManager: packageManagerOf(root, pkg.packageManager),
 		compiler: languageOf(root) !== "typescript" ? "none" : dependencies.includes("roblox-ts") ? "rbxtsc" : "sloptor",
-		adopted: isAdopted(pkg.baseplate),
+		adopted: isAdopted(record),
 	};
 }
 
@@ -148,10 +182,10 @@ export interface GameModel extends GameSettings {
 	language: "luau" | "typescript";
 	/**
 	 * A game made from the starter: the template itself, or a game that records its add-ons (or
-	 * `start: "starter"`) in package.json. The check's convention rules and the stack rules are on for it.
+	 * `start: "starter"`) in the record. The check's convention rules and the stack rules are on for it.
 	 */
 	starter: boolean;
-	/** `create-baseplate adopt` added the kit to a project that already existed (package.json's `baseplate.adopted`). */
+	/** `create-baseplate adopt` added the kit to a project that already existed (the record's `adopted`). */
 	adopted: boolean;
 	places: Place[];
 	/** The first place's code project. */
@@ -184,7 +218,7 @@ export interface GameModel extends GameSettings {
 }
 
 /**
- * Whether package.json's `baseplate` block says the game is a starter: `start: "starter"`, or, in a
+ * Whether the record says the game is a starter: `start: "starter"`, or, in a
  * record from before `start`, the add-ons it was made with. `start: "empty"` is an empty project, and
  * an adopted project's block says neither. Without a block the game is the template itself.
  */
@@ -196,7 +230,7 @@ export function isStarter(baseplate: unknown): boolean {
 	return typeof block.addOns === "object" && block.addOns !== null;
 }
 
-/** Whether package.json's `baseplate` block records that the project existed before create-baseplate. */
+/** Whether the record says that the project existed before create-baseplate. */
 export const isAdopted = (baseplate: unknown): boolean =>
 	typeof baseplate === "object" && baseplate !== null && "adopted" in baseplate;
 
@@ -317,14 +351,10 @@ const PACKAGE_FOLDERS = {
 	typescript: new Set(["node_modules", "include"]),
 };
 
-/** The game's language: what package.json records, else what its files say. */
+/** The game's language: what the record says, else what its files say. */
 function languageOf(root: string): GameModel["language"] {
-	try {
-		const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as {
-			baseplate?: { language?: string };
-		};
-		if (pkg.baseplate?.language === "luau" || pkg.baseplate?.language === "typescript") return pkg.baseplate.language;
-	} catch {}
+	const language = readRecord(root)?.language;
+	if (language === "luau" || language === "typescript") return language;
 	const typescript = fs.existsSync(path.join(root, "tsconfig.json")) && !fs.existsSync(path.join(root, "wally.toml"));
 	return typescript ? "typescript" : "luau";
 }
@@ -413,7 +443,7 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		...gameSettings(root),
 		root,
 		language,
-		starter: isStarter(packageJson(root).baseplate),
+		starter: isStarter(readRecord(root)),
 		places,
 		codeProject: places[0]?.codeProject,
 		mounts,
@@ -466,7 +496,6 @@ const isDirectory = (root: string, dir: string) => {
 };
 
 function packageJson(root: string): {
-	baseplate?: unknown;
 	packageManager?: unknown;
 	dependencies?: object;
 	devDependencies?: object;

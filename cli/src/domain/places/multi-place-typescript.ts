@@ -79,8 +79,8 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 			.replaceAll('from "./.baseplate/tooling/', 'from "../../.baseplate/tooling/');
 		forge = replaceIn(
 			forge,
-			'import { defineConfig } from "rbx-forge";',
-			'import { fileURLToPath } from "node:url";\nimport { defineConfig } from "rbx-forge";',
+			'import type { ForgeConfig } from "rbx-forge";',
+			'import { fileURLToPath } from "node:url";\nimport type { ForgeConfig } from "rbx-forge";',
 		);
 		forge = replaceIn(
 			forge,

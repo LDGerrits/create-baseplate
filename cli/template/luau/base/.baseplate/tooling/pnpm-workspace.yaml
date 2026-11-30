@@ -1,0 +1,8 @@
+# Install only versions published at least two weeks ago (in minutes), so a fresh, possibly
+# compromised release never lands. Applies to every add and update. A pnpm-workspace.yaml in this
+# folder also keeps the install here from reading one of the game's.
+minimumReleaseAge: 20160
+minimumReleaseAgeExclude:
+  - rbx-forge
+  - "@rbx-forge/*"
+  - "@ldgerrits/rogen"

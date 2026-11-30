@@ -20,6 +20,9 @@ const BY_LANGUAGE = new Set([
 	".baseplate/tooling/scripts/assets.ts",
 	".baseplate/tooling/scripts/dev.ts",
 	".baseplate/tooling/tasks.toml",
+	// The TypeScript game adds typescript-language-server, which the Claude plugin of roblox-ts runs.
+	".baseplate/tooling/package.json",
+	".baseplate/tooling/pnpm-lock.yaml",
 	".baseplate/tooling/hooks/edited.ts",
 	".baseplate/tooling/hooks/guard.ts",
 	".baseplate/tooling/hooks/hooks.test.ts",

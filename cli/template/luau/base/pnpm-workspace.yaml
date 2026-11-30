@@ -1,6 +1,0 @@
-# Two weeks, in minutes.
-minimumReleaseAge: 20160
-minimumReleaseAgeExclude:
-  - rbx-forge
-  - "@rbx-forge/*"
-  - "@ldgerrits/rogen"

@@ -1,10 +1,11 @@
-import { defineConfig } from "rbx-forge";
+import type { ForgeConfig } from "rbx-forge";
 import { gameModel } from "./.baseplate/tooling/hooks/game.ts";
 import { worldPlace } from "./.baseplate/tooling/scripts/world-place.ts";
 
 const world = worldPlace();
 
-export default defineConfig({
+// Type only: rbx-forge is installed in .baseplate/tooling/node_modules, which this file cannot import from at run time.
+export default {
 	projectType: "rbxts",
 	rbxts: { command: "sloptor", args: ["build", "--json"], project: "tsconfig.json" },
 	// Rogen wraps Rojo, where the game has Rogen configs.
@@ -42,4 +43,4 @@ export default defineConfig({
 			],
 		},
 	},
-});
+} satisfies ForgeConfig;

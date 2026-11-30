@@ -7,10 +7,11 @@ description: Keeping a game up to date, npm and yarn, Studio, removing an add-on
 
 The game's tools and packages, with Renovate: `.github/renovate.json` proposes updates two weeks after each release, and the game's CI checks each one before it merges. A tool's pin also needs its checksums in `mise.lock`, which `.github/workflows/renovate-fixups.yml` adds on Renovate's branches.
 
-The template's agent files (`AGENTS.md`, the skills, the hooks and the agent tools' settings) follow the create-baseplate version in `package.json`'s `baseplate.version`: Renovate moves it, and `create-baseplate sync` brings them up to that version, keeping your edits (see [keeping the agent files current](/agents/#keeping-the-agent-files-current)). The rest of the template, no: there's no command for it, and once created, the game is yours. Its `package.json` records where it started:
+The template's agent files (`AGENTS.md`, the skills, the hooks and the agent tools' settings) follow the create-baseplate version in `.baseplate/project.json`'s `version`: Renovate moves it, and `create-baseplate sync` brings them up to that version, keeping your edits (see [keeping the agent files current](/agents/#keeping-the-agent-files-current)). The rest of the template, no: there's no command for it, and once created, the game is yours. Its `.baseplate/project.json` records where it started:
 
 ```json
-"baseplate": {
+{
+	"name": "my-game",
 	"version": "0.1.0",
 	"language": "luau",
 	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "observers", "assets": "asphalt" }
@@ -21,7 +22,7 @@ To take a later improvement, create a game with the same add-ons from the old an
 
 ## Can I use npm or yarn?
 
-To create a game, yes: `npm create baseplate@latest my-game -- --yes`. Inside the game, no. It's built on pnpm: the lockfile is `pnpm-lock.yaml`, `pnpm-workspace.yaml` holds the two-week rule, the overrides and the hoisted layout roblox-ts needs, and the tasks run pnpm. npm or yarn would ignore all of that and install versions the lockfile doesn't name. mise installs the pinned pnpm, so there's nothing to set up, and the agents' guard blocks npm, yarn and npx, saying to use pnpm.
+To create a game, yes: `npm create baseplate@latest my-game -- --yes`. Inside the game, no. It's built on pnpm: the kit's own packages are in `.baseplate/tooling` with a `pnpm-lock.yaml` and a `pnpm-workspace.yaml` of their own, a roblox-ts game's packages have its own pair (the two-week rule, the overrides and the hoisted layout roblox-ts needs), and the tasks run pnpm. npm or yarn would ignore all of that and install versions the lockfile doesn't name. A Luau game has no `package.json` at all. mise installs the pinned pnpm, so there's nothing to set up, and the agents' guard blocks npm, yarn and npx, saying to use pnpm.
 
 ## Can I use Rokit, Aftman or Foreman?
 

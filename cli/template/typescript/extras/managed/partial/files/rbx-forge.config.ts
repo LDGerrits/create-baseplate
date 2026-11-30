@@ -1,7 +1,8 @@
-import { defineConfig } from "rbx-forge";
+import type { ForgeConfig } from "rbx-forge";
 import { gameModel } from "./.baseplate/tooling/hooks/game.ts";
 
-export default defineConfig({
+// Type only: rbx-forge is installed in .baseplate/tooling/node_modules, which this file cannot import from at run time.
+export default {
 	projectType: "rbxts",
 	// A roblox-ts project that has its own compiler keeps it; the starter and the empty project use Sloptor.
 	rbxts:
@@ -17,4 +18,4 @@ export default defineConfig({
 			post: ["node .baseplate/tooling/scripts/generate.ts", "node .baseplate/tooling/scripts/game-project.ts"],
 		},
 	},
-});
+} satisfies ForgeConfig;

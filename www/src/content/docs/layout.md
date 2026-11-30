@@ -15,11 +15,10 @@ src/
 default.project.json   maps those folders into the game; written by hand, tracked
 stylua.toml, selene.toml, .luaurc   format, lint and strict types
 .vscode/               luau-lsp's settings, which the check reads too
-package.json          Baseplate's record (baseplate.start is "empty") and the kit's Node packages
 .agents/, .baseplate/, mise.toml   the skills, the tooling and its tasks, the pinned tools
 ```
 
-A roblox-ts project has the same three folders, which `tsc` compiles to `out/` and `default.project.json` mounts from there, with `tsconfig.json`, `eslint.config.ts` and `biome.json` for the compiler, ESLint (which keeps each side's imports and Roblox services apart) and the formatter. Neither has a `wally.toml`, tests, `world/`, Rogen configs or a Renovate setup; add Wally, Jest and the rest when the project needs them, as `AGENTS.md` describes. `mise.lock` and `pnpm-lock.yaml` are made by the install, not shipped.
+A roblox-ts project has the same three folders, which `tsc` compiles to `out/` and `default.project.json` mounts from there, with `tsconfig.json`, `eslint.config.ts` and `biome.json` for the compiler, ESLint (which keeps each side's imports and Roblox services apart) and the formatter. Neither has a `wally.toml`, tests, `world/`, Rogen configs or a Renovate setup; add Wally, Jest and the rest when the project needs them, as `AGENTS.md` describes. `mise.lock` and, in roblox-ts, `pnpm-lock.yaml` are made by the install, not shipped. The record of how it started (`start` is `empty`) is `.baseplate/project.json`, and the kit's Node packages are in `.baseplate/tooling/package.json` with their own lockfile: a Luau project has no `package.json`, and a roblox-ts project's lists only its own.
 
 ## One place
 
@@ -53,7 +52,7 @@ selene.toml, stylua.toml, .luaurc   lint, format and strict types
 .agents/, .baseplate/, mise.toml   as in a TypeScript game
 ```
 
-`.baseplate/tooling/` holds Baseplate's tooling: the mise tasks (`tasks.toml`, which `mise.toml` includes), the scripts they run and the hooks' code. It isn't the game's to edit: the guard keeps agents out of it, `create-baseplate sync` replaces it whole with each version (Renovate's update of `baseplate.version` runs that sync), and `.gitattributes` marks it generated, so reviews collapse it. To change what a task does, define a task of the same name in `mise.toml`, which takes precedence over Baseplate's; the check's rules are switched in `package.json`'s `baseplate.rules`.
+`.baseplate/tooling/` holds Baseplate's tooling: the mise tasks (`tasks.toml`, which `mise.toml` includes), the scripts they run and the hooks' code. It isn't the game's to edit: the guard keeps agents out of it, `create-baseplate sync` replaces it whole with each version (Renovate's update of the `version` in `.baseplate/project.json` runs that sync), and `.gitattributes` marks it generated, so reviews collapse it. To change what a task does, define a task of the same name in `mise.toml`, which takes precedence over Baseplate's; the check's rules are switched in `.baseplate/project.json`'s `rules`. Its `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml` are the kit's npm packages, installed into `node_modules` here, which git ignores.
 
 ## Partially managed
 

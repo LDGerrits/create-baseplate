@@ -3,7 +3,19 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { gameModel, gameSettings, isStarter, mountOfFile, sideOf, sideOfFile } from "./game.ts";
+import {
+	gameModel,
+	gameRoot,
+	gameSettings,
+	isStarter,
+	mountOfFile,
+	RECORD_FILE,
+	readRecord,
+	recordFileOf,
+	recordIn,
+	sideOf,
+	sideOfFile,
+} from "./game.ts";
 
 /** A game folder holding these files (JSON given as values), with the package.json and mise.toml that make it one. */
 function game(files: Record<string, unknown>, body: (root: string) => void) {
@@ -506,5 +518,43 @@ test("an adopted project keeps its place in Studio, its package manager and comp
 	);
 	game({ "package.json": { devDependencies: { "@rbxts/jest": "1" } } }, (root) => {
 		assert.equal(gameModel(root).hasJest, true);
+	});
+});
+
+test("a game is the nearest folder with a mise.toml and .baseplate, or, in an older game, a package.json", () => {
+	game({ ".baseplate/project.json": { language: "luau" } }, (root) => {
+		fs.rmSync(path.join(root, "package.json"));
+		fs.mkdirSync(path.join(root, "projects", "lobby"), { recursive: true });
+		assert.equal(gameRoot(path.join(root, "projects", "lobby")), root, "from a place's folder");
+	});
+	game({}, (root) => {
+		assert.equal(gameRoot(path.join(root)), root, "a package.json and a mise.toml, as before the record moved");
+	});
+});
+
+test("the record is .baseplate/project.json, or package.json's baseplate block in an older game", () => {
+	assert.deepEqual(recordIn(JSON.stringify({ language: "luau", rules: { layers: false } })), {
+		language: "luau",
+		rules: { layers: false },
+	});
+	assert.deepEqual(recordIn(JSON.stringify({ name: "x", baseplate: { language: "typescript" } })), {
+		language: "typescript",
+	});
+	assert.equal(recordIn(JSON.stringify({ name: "x", version: "1.0.0" })), undefined, "a package.json without one");
+	assert.equal(recordIn("{ not json"), undefined);
+	game({ ".baseplate/project.json": { language: "luau", start: "empty" }, "package.json": {} }, (root) => {
+		assert.equal(readRecord(root)?.start, "empty");
+		assert.equal(recordFileOf(root), RECORD_FILE);
+		assert.equal(gameModel(root).starter, false);
+		assert.equal(gameModel(root).language, "luau");
+	});
+	game({ "package.json": { baseplate: { language: "typescript", adopted: "agents" } } }, (root) => {
+		assert.equal(recordFileOf(root), "package.json");
+		assert.equal(gameModel(root).language, "typescript");
+		assert.equal(gameSettings(root).adopted, true);
+	});
+	game({}, (root) => {
+		assert.equal(readRecord(root), undefined, "the template itself records nothing");
+		assert.equal(gameSettings(root).template, true);
 	});
 });

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { CLI, tempDir } from "./helpers.ts";
+import { CLI, recordOf, tempDir } from "./helpers.ts";
 
 const hasScript = spawnSync("script", ["--version"]).status === 0;
 test("rejects a bad name before asking anything", { skip: !hasScript }, () => {
@@ -117,13 +117,11 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 	assert.doesNotMatch(shown, /client state\?/, "the recommended setup skips the stack's questions");
 	assert.doesNotMatch(shown, /Install the tools/, "--no-install answers that");
 	const dir = path.join(cwd, "coin-rush");
-	const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
-	assert.equal(pkg.baseplate.language, "luau");
-	assert.deepEqual(
-		[pkg.baseplate.addOns.state, pkg.baseplate.addOns.data, pkg.baseplate.addOns.assets],
-		["charm", "profilestore", "none"],
-	);
-	assert.equal(pkg.baseplate.addOns.places, "single");
+	const record = recordOf(dir);
+	assert.equal(record.language, "luau");
+	assert.deepEqual([record.addOns.state, record.addOns.data, record.addOns.assets], ["charm", "profilestore", "none"]);
+	assert.equal(record.addOns.places, "single");
+	assert.ok(!fs.existsSync(path.join(dir, "package.json")), "a Luau game has no package.json");
 	assert.ok(!fs.existsSync(path.join(dir, ".git")), "answered no to git");
 });
 
@@ -149,9 +147,9 @@ test("choosing each part offers every UI library, whatever the later questions r
 	assert.equal(status, 0, shown);
 	assert.match(shown, /Asset uploads {2}None {2}or Asphalt/, "a partially managed game uploads from Studio");
 	assert.doesNotMatch(shown, /initialize a Git repository/, "--no-git answers that");
-	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
+	const record = recordOf(path.join(cwd, "coin-rush"));
 	assert.deepEqual(
-		[pkg.baseplate.addOns.ui, pkg.baseplate.addOns.state, pkg.baseplate.addOns.data, pkg.baseplate.addOns.assets],
+		[record.addOns.ui, record.addOns.state, record.addOns.data, record.addOns.assets],
 		["vide", "charm", "lapis", "none"],
 	);
 });
@@ -174,9 +172,9 @@ test("an empty project asks no stack questions, and records where it started", {
 		/◆ {2}Start from a starter game, or an empty project\?\s+│ {2}● A starter game\s+│ {2}○ An empty project/,
 	);
 	assert.doesNotMatch(shown, /one place, or several|recommended setup|Which UI library/);
-	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
-	assert.equal(pkg.baseplate.start, "empty");
-	assert.equal(pkg.baseplate.addOns, undefined);
+	const record = recordOf(path.join(cwd, "coin-rush"));
+	assert.equal(record.start, "empty");
+	assert.equal(record.addOns, undefined);
 	assert.ok(fs.existsSync(path.join(cwd, "coin-rush/default.project.json")));
 });
 
@@ -192,8 +190,7 @@ test("flags for a starter's libraries imply the starter: the start question is s
 	]);
 	assert.equal(status, 0, shown);
 	assert.doesNotMatch(shown, /Start from a starter game, or an empty project/);
-	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
-	assert.equal(pkg.baseplate.start, "starter");
+	assert.equal(recordOf(path.join(cwd, "coin-rush")).start, "starter");
 });
 
 test("refuses flags that can't go together at the prompt, before asking a question with no choice", {

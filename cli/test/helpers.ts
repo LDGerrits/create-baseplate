@@ -21,6 +21,12 @@ export const GIT_IDENTITY = {
 	GIT_COMMITTER_NAME: "Test",
 	GIT_COMMITTER_EMAIL: "test@example.com",
 };
+/** The record a game keeps of how it was made, `.baseplate/project.json`. */
+export const recordOf = (dir: string) =>
+	JSON.parse(fs.readFileSync(path.join(dir, ".baseplate", "project.json"), "utf8")) as Record<string, any>;
+/** Writes it back, for a test that plays an older game. */
+export const saveRecord = (dir: string, record: Record<string, unknown>) =>
+	fs.writeFileSync(path.join(dir, ".baseplate", "project.json"), `${JSON.stringify(record, undefined, "\t")}\n`);
 /** A game's tasks: the kit's, in .baseplate/tooling/tasks.toml, and any of its own in mise.toml. */
 export const tasksOf = (dir: string) =>
 	["mise.toml", ".baseplate/tooling/tasks.toml"]

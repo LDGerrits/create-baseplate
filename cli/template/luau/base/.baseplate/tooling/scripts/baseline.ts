@@ -1,6 +1,6 @@
 // Run once by `create-baseplate adopt`, on a project whose code was written before the check existed:
 // runs the check without writing fixes, turns off each step that fails on the project's own code
-// (package.json's `baseplate.check.off`, with the reason), and runs it again, since a step that
+// (`check.off` in .baseplate/project.json, with the reason), and runs it again, since a step that
 // failed held back the ones after it, until it passes. Nothing in the project's code changes. The
 // user turns a step back on by deleting its line once the code passes; the check names those that
 // are off each time it passes, and `mise run doctor` lists them.
@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { gameRoot } from "../hooks/game.ts";
+import { gameRoot, recordFileOf } from "../hooks/game.ts";
 import { readCheckOff } from "./rules.ts";
 
 export const REASON = "failing when adopted";
@@ -35,13 +35,19 @@ export function sectionOf(output: string, step: string, lines = 12): string {
 	].join("\n");
 }
 
-/** package.json's text with `steps` turned off in baseplate.check.off, in the file's own indentation. */
+/**
+ * The record's text with `steps` turned off in `check.off`, in the file's own indentation. A game from
+ * before the record moved keeps it in package.json's `baseplate` block, which is edited the same way.
+ */
 export function withStepsOff(text: string, steps: string[], reason = REASON): string {
-	const pkg = JSON.parse(text) as { baseplate?: { check?: { off?: Record<string, string> } } };
-	const baseplate = pkg.baseplate ?? {};
-	const off = { ...baseplate.check?.off };
+	type Block = { check?: { off?: Record<string, string> } };
+	const pkg = JSON.parse(text) as Block & { baseplate?: Block };
+	const inBlock = typeof pkg.baseplate === "object" && pkg.baseplate !== null;
+	const record: Block = (inBlock ? pkg.baseplate : pkg) ?? {};
+	const off = { ...record.check?.off };
 	for (const step of steps) off[step] ??= reason;
-	pkg.baseplate = { ...baseplate, check: { ...baseplate.check, off } };
+	if (inBlock) pkg.baseplate = { ...record, check: { ...record.check, off } };
+	else pkg.check = { ...record.check, off };
 	// In the file's own style: its indentation (none on one line), line endings and final newline.
 	const eol = text.includes("\r\n") ? "\r\n" : "\n";
 	const body = text.replace(/\s+$/, "");
@@ -51,7 +57,7 @@ export function withStepsOff(text: string, steps: string[], reason = REASON): st
 
 if (import.meta.main) {
 	const root = gameRoot();
-	const packageJson = path.join(root, "package.json");
+	const recordFile = path.join(root, recordFileOf(root));
 	const turnedOff: string[] = [];
 	let stuck: { step: string; output: string }[] = [];
 	let passed = false;
@@ -75,7 +81,7 @@ if (import.meta.main) {
 		const { failed } = JSON.parse(fs.readFileSync(report, "utf8")) as { failed: string[] };
 		fs.rmSync(path.dirname(report), { recursive: true, force: true });
 		passed = failed.length === 0 && result.status === 0;
-		const fresh = failed.filter((step) => !(step in readCheckOff(packageJson)) && !NEVER_OFF.has(step));
+		const fresh = failed.filter((step) => !(step in readCheckOff(root)) && !NEVER_OFF.has(step));
 		if (passed) break;
 		stuck = failed.filter((step) => NEVER_OFF.has(step)).map((step) => ({ step, output: sectionOf(last, step) }));
 		if (fresh.length === 0 && stuck.length > 0) break;
@@ -83,7 +89,7 @@ if (import.meta.main) {
 			console.error(`The check still fails, on something that isn't a step:\n${last}`);
 			process.exit(1);
 		}
-		fs.writeFileSync(packageJson, withStepsOff(fs.readFileSync(packageJson, "utf8"), fresh));
+		fs.writeFileSync(recordFile, withStepsOff(fs.readFileSync(recordFile, "utf8"), fresh));
 		turnedOff.push(...fresh);
 	}
 	if (!passed && stuck.length === 0) {
@@ -93,7 +99,7 @@ if (import.meta.main) {
 	// A step that can't be turned off and fails stays failing: the check says so until the project's code passes it.
 	console.log(
 		JSON.stringify({
-			off: Object.keys(readCheckOff(packageJson)),
+			off: Object.keys(readCheckOff(root)),
 			turnedOff,
 			...(passed || stuck.length === 0 ? {} : { failing: stuck }),
 		}),
