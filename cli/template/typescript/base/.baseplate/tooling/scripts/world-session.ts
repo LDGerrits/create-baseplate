@@ -48,7 +48,10 @@ interface Stamp {
 	report?: string;
 }
 
-/** Who owns a node: world/ (syncback writes it), the code (Rojo serves it), or a table of children. */
+/**
+ * Who owns a node: world/ (syncback writes it), the code (Rojo serves it), or a table of children.
+ * A table's `$rest` is who owns the children it doesn't name.
+ */
 export type Owner = "world" | "code" | { [name: string]: Owner };
 
 /** A hash of every file under `dir`, by path and content. */
@@ -80,7 +83,9 @@ export function hashWorlds(dirs: string[] = worldDirs()): string {
  * Who owns each node of game.project.json's tree: a `$path` into world/ (or the shared world, ../common/world/) is the world's, any other
  * `$path` is the code's, and a node without one holds the children it names. A code folder mounted with `$ignoreUnknownInstances`
  * owns only what it holds (the folder's entries as Rojo maps them, and the children the node names), so another instance in
- * that service, a script kept in Studio, is not the code's and the scan reports it.
+ * that service, a script kept in Studio, is not the code's and the scan reports it. A world folder that also has the code
+ * mounted in it (StarterPlayer, with the code on StarterPlayerScripts, which syncback ignores) owns the rest of its
+ * children, and what the code mounts there is the code's alone.
  */
 export function ownersOf(tree: Record<string, unknown>, entries = folderEntries): Record<string, Owner> {
 	const owners: Record<string, Owner> = {};
@@ -93,7 +98,8 @@ export function ownersOf(tree: Record<string, unknown>, entries = folderEntries)
 		} else {
 			const file = typeof $path === "string" ? $path : $path.optional;
 			if (/^(\.\/)?(\.\.\/common\/)?world(\/|$)/.test(file)) {
-				owners[name] = "world";
+				const mounted = ownersOf(node, entries);
+				owners[name] = Object.keys(mounted).length === 0 ? "world" : { ...mounted, $rest: "world" };
 			} else if (node.$ignoreUnknownInstances === true) {
 				const held = Object.fromEntries(
 					entries(file)
@@ -167,12 +173,41 @@ export function duplicateMessage(lines: string[]): string {
 	].join("\n");
 }
 
+/** The folders the code is mounted from with `$ignoreUnknownInstances`, which hold only what is compiled into them. */
+export function compiledMounts(tree: Record<string, unknown>): string[] {
+	return Object.entries(tree).flatMap(([name, value]) => {
+		if (name.startsWith("$") || typeof value !== "object" || value === null) return [];
+		const node = value as Record<string, unknown>;
+		const $path = node.$path as string | { optional: string } | undefined;
+		const file = typeof $path === "string" ? $path : $path?.optional;
+		const own =
+			file !== undefined && node.$ignoreUnknownInstances === true && !/(^|\/)world(\/|$)/.test(file) ? [file] : [];
+		return [...own, ...compiledMounts(node)];
+	});
+}
+
+/**
+ * Compiles the code when a folder the project mounts isn't there yet (`out/` in a roblox-ts game after a
+ * clean checkout): the scan reads what each mounted folder holds, and an empty one would report every script
+ * the code makes as unmapped.
+ */
+function compileMissing(tree: Record<string, unknown>) {
+	if (compiledMounts(tree).every((folder) => fs.existsSync(folder))) return;
+	const run = spawnSync("mise", ["run", "compile"], { encoding: "utf8", shell: process.platform === "win32" });
+	if (run.status !== 0) {
+		throw new Error(
+			`Could not compile the code, which the sync needs to tell it from what Studio holds: ${(run.stdout + run.stderr).trim() || run.error?.message}`,
+		);
+	}
+}
+
 function unmapped(): string[] {
 	if (process.env.BASEPLATE_NO_WORLD_SCAN !== undefined) return [];
 	if (!fs.existsSync("game.project.json")) {
 		throw new Error("game.project.json is missing: run `mise run generate`, then sync again.");
 	}
 	const game = JSON.parse(fs.readFileSync("game.project.json", "utf8")) as { tree: Record<string, unknown> };
+	compileMissing(game.tree);
 	fs.mkdirSync(path.dirname(MAP), { recursive: true });
 	fs.writeFileSync(MAP, JSON.stringify(ownersOf(game.tree)));
 	const scan = spawnSync("lune", ["run", path.join(import.meta.dirname, "world-scan"), PLACE, MAP], {

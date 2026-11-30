@@ -6,7 +6,15 @@ import path from "node:path";
 import test from "node:test";
 import { gitEnv } from "./world-merge.ts";
 import { worldPlace } from "./world-place.ts";
-import { duplicateMessage, hashDirectory, hashWorlds, ownersOf, staleness, unmappedMessage } from "./world-session.ts";
+import {
+	compiledMounts,
+	duplicateMessage,
+	hashDirectory,
+	hashWorlds,
+	ownersOf,
+	staleness,
+	unmappedMessage,
+} from "./world-session.ts";
 
 const SCRIPT = path.join(import.meta.dirname, "world-session.ts");
 
@@ -28,8 +36,65 @@ test("ownersOf says who owns each node: a path into world/, any other path, or t
 		ReplicatedStorage: { Packages: "code", Assets: "world" },
 		ServerScriptService: "code",
 		Workspace: "world",
+		StarterPlayer: { StarterPlayerScripts: "code", $rest: "world" },
+	});
+});
+
+test("ownersOf gives a world folder the code is mounted in the rest of its children, and the code's folder only what it holds", () => {
+	const entries = (folder: string) => (folder === "out/client" ? ["Main", "features"] : []);
+	// A Rojo-layout game: the code's folder on StarterPlayerScripts, which the world's project file ignores.
+	assert.deepEqual(
+		ownersOf(
+			{
+				StarterPlayer: {
+					$path: "world/StarterPlayer",
+					$properties: { CameraMaxZoomDistance: 128 },
+					StarterPlayerScripts: {
+						$className: "StarterPlayerScripts",
+						$path: { optional: "out/client" },
+						$ignoreUnknownInstances: true,
+					},
+				},
+			},
+			entries,
+		),
+		{ StarterPlayer: { StarterPlayerScripts: { Main: "code", features: "code" }, $rest: "world" } },
+	);
+	// A Rogen game: StarterPlayerScripts holds the code's folders by name.
+	assert.deepEqual(
+		ownersOf({
+			StarterPlayer: {
+				$path: "world/StarterPlayer",
+				StarterPlayerScripts: { $className: "StarterPlayerScripts", app: { $path: { optional: "out/app/client" } } },
+			},
+		}),
+		{ StarterPlayer: { StarterPlayerScripts: { app: "code" }, $rest: "world" } },
+	);
+	// A world folder the code isn't in, and one that only names a class in the world's file, which syncback ignores.
+	assert.deepEqual(ownersOf({ StarterPlayer: { $path: "world/StarterPlayer", $properties: {} } }), {
 		StarterPlayer: "world",
 	});
+	assert.deepEqual(
+		ownersOf({
+			StarterPlayer: { $path: "world/StarterPlayer", StarterPlayerScripts: { $className: "StarterPlayerScripts" } },
+		}),
+		{ StarterPlayer: { StarterPlayerScripts: {}, $rest: "world" } },
+	);
+});
+
+test("compiledMounts lists the folders the code is mounted from with $ignoreUnknownInstances, not the world's or a Rogen game's", () => {
+	assert.deepEqual(
+		compiledMounts({
+			ServerScriptService: { $path: { optional: "out/server" }, $ignoreUnknownInstances: true },
+			StarterPlayer: {
+				$path: "world/StarterPlayer",
+				StarterPlayerScripts: { $path: { optional: "out/client" }, $ignoreUnknownInstances: true },
+			},
+			ReplicatedStorage: { shared: { $path: { optional: "out/shared" } } },
+			Lighting: { $path: "world/Lighting", $ignoreUnknownInstances: true },
+		}),
+		["out/server", "out/client"],
+	);
 });
 
 test("ownersOf counts the shared world's paths as the world's", () => {
@@ -39,7 +104,7 @@ test("ownersOf counts the shared world's paths as the world's", () => {
 			ServerStorage: { $path: "./world/ServerStorage" },
 			Lighting: { $path: "../common/worldly" },
 		}),
-		{ ReplicatedStorage: "world", ServerStorage: "world", Lighting: "code" },
+		{ ReplicatedStorage: { Packages: "code", $rest: "world" }, ServerStorage: "world", Lighting: "code" },
 	);
 });
 
@@ -128,16 +193,31 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local game = roblox.Instance.new("DataModel")
-local function put(service, class, name)
+local function put(at, class, name)
 	local instance = roblox.Instance.new(class)
 	instance.Name = name
-	instance.Parent = game:GetService(service)
+	local parent = game
+	for part in string.gmatch(at, "[^.]+") do
+		parent = parent:FindFirstChild(part) or parent:GetService(part)
+	end
+	instance.Parent = parent
 end
+-- What Roblox gives StarterPlayer, and the world's StarterCharacterScripts with a script in it.
+local starter = game:GetService("StarterPlayer")
+for _, class in { "StarterPlayerScripts", "StarterCharacterScripts" } do
+	local folder = roblox.Instance.new(class)
+	folder.Parent = starter
+end
+put("StarterPlayer.StarterPlayerScripts", "LocalScript", "Main")
+put("StarterPlayer.StarterCharacterScripts", "Script", "Animate")
 put("ReplicatedStorage", "Folder", "Packages")
 put("ReplicatedStorage", "Folder", "Assets")
 put("ServerScriptService", "Script", "Main")
 if process.env.KEPT ~= nil then
 	put("ServerScriptService", "Script", "KeptInStudio")
+end
+if process.env.KEPT_CLIENT ~= nil then
+	put("StarterPlayer.StarterPlayerScripts", "LocalScript", "KeptInStudio")
 end
 if process.env.STRAY ~= nil then
 	put("ReplicatedStorage", "Folder", "Stray")
@@ -289,6 +369,112 @@ test("a syncback refuses a script kept in Studio under a service the code's fold
 		assert.equal(refused.status, 1);
 		assert.match(refused.output, /ServerScriptService\.KeptInStudio \(Script\)/);
 		assert.doesNotMatch(refused.output, /Main \(/);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+/** A game as a Rojo-layout game's project file maps it, with the world's StarterPlayer and the code on StarterPlayerScripts. */
+function makeRojoGame() {
+	const dir = makeGame();
+	const tree = {
+		...GAME.tree,
+		ServerScriptService: { $path: { optional: "out/server" }, $ignoreUnknownInstances: true },
+		StarterPlayer: {
+			$className: "StarterPlayer",
+			$path: "world/StarterPlayer",
+			StarterPlayerScripts: {
+				$className: "StarterPlayerScripts",
+				$path: { optional: "out/client" },
+				$ignoreUnknownInstances: true,
+			},
+		},
+	};
+	fs.writeFileSync(path.join(dir, "game.project.json"), JSON.stringify({ tree }));
+	for (const [folder, file] of [
+		["server", "Main.server.luau"],
+		["client", "Main.client.luau"],
+	] as const) {
+		fs.mkdirSync(path.join(dir, "out", folder), { recursive: true });
+		fs.writeFileSync(path.join(dir, "out", folder, file), "");
+	}
+	return dir;
+}
+
+test("a syncback refuses a script kept in Studio's StarterPlayerScripts, where the world maps StarterPlayer, and not what the code or the world holds", () => {
+	const dir = makeRojoGame();
+	try {
+		build(dir, false, { KEPT_CLIENT: "1" });
+		const refused = session(dir, "before-syncback");
+		assert.equal(refused.status, 1);
+		assert.match(refused.output, /StarterPlayer\.StarterPlayerScripts\.KeptInStudio \(LocalScript\)/);
+		assert.doesNotMatch(refused.output, /Main \(|Animate|StarterCharacterScripts/);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a syncback may run when StarterPlayer holds only what the code and the world map", () => {
+	const dir = makeRojoGame();
+	try {
+		build(dir);
+		assert.equal(session(dir, "before-syncback").status, 0);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+// A fake mise that compiles: it makes the folders the project mounts, as `mise run compile` does.
+function fakeCompiler(dir: string) {
+	const bin = path.join(dir, "bin");
+	fs.mkdirSync(bin);
+	const compile = path.join(dir, "compile.js");
+	fs.writeFileSync(
+		compile,
+		`const fs = require("node:fs");
+fs.appendFileSync("compiled.log", process.argv.slice(2).join(" ") + "\\n");
+for (const [folder, file] of [["server", "Main.server.luau"], ["client", "Main.client.luau"]]) {
+	fs.mkdirSync("out/" + folder, { recursive: true });
+	fs.writeFileSync("out/" + folder + "/" + file, "");
+}
+`,
+	);
+	fs.writeFileSync(path.join(bin, "mise"), `#!/bin/sh\nexec "${process.execPath}" "${compile}" "$@"\n`, {
+		mode: 0o755,
+	});
+	fs.writeFileSync(path.join(bin, "mise.cmd"), `@"${process.execPath}" "${compile}" %*\r\n`);
+	return { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+}
+
+test("a syncback compiles the code first when the folders it is mounted from aren't there, so what it makes is not reported", () => {
+	const dir = makeRojoGame();
+	try {
+		build(dir, false, { KEPT_CLIENT: "1", KEPT: "1" });
+		fs.rmSync(path.join(dir, "out"), { recursive: true });
+		const refused = session(dir, "before-syncback", fakeCompiler(dir));
+		assert.equal(refused.status, 1);
+		assert.equal(fs.readFileSync(path.join(dir, "compiled.log"), "utf8"), "run compile\n");
+		assert.match(refused.output, /ServerScriptService\.KeptInStudio \(Script\)/);
+		assert.match(refused.output, /StarterPlayerScripts\.KeptInStudio \(LocalScript\)/);
+		assert.doesNotMatch(refused.output, /Main \(/);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a syncback doesn't compile when the folders are there, and stops when the compile fails", () => {
+	const dir = makeRojoGame();
+	try {
+		build(dir);
+		const bin = fakeCompiler(dir);
+		assert.equal(session(dir, "before-syncback", bin).status, 0);
+		assert.equal(fs.existsSync(path.join(dir, "compiled.log")), false);
+
+		fs.rmSync(path.join(dir, "out"), { recursive: true });
+		fs.writeFileSync(path.join(dir, "compile.js"), 'console.error("error TS2322: nope"); process.exit(1);\n');
+		const failed = session(dir, "before-syncback", bin);
+		assert.equal(failed.status, 1);
+		assert.match(failed.output, /Could not compile the code[^]*TS2322/);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
