@@ -5,6 +5,7 @@ import { stringifyLike } from "../../base/json-text.ts";
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import { taskOverrides } from "../adopt/adopt.ts";
+import { ownsBiome } from "../kit/biome-pin.ts";
 import { modelOf } from "../kit/kit.ts";
 import { RECORD_FILE, readRecord, writeRecord } from "./origin.ts";
 
@@ -31,11 +32,26 @@ const OLD_CACHE = `NODE_COMPILE_CACHE = "{{config_root}}/node_modules/.cache/nod
 const NEW_CACHE = `NODE_COMPILE_CACHE = "{{config_root}}/.baseplate/tooling/node_modules/.cache/node-compile-cache"`;
 const NODE_MODULES_LINE = "/.baseplate/tooling/**/node_modules";
 const ONE_FOLDER_LINE = "/.baseplate/tooling/node_modules";
-/** Where Biome's schema and binary were while the kit's packages were in one folder. */
-const STALE_BIOME = [
-	["biome.json", "./.baseplate/tooling/node_modules/@biomejs/biome/configuration_schema.json"],
-	[".vscode/settings.json", "/.baseplate/tooling/node_modules/.bin/biome"],
-] as const;
+/** Biome's schema, editor path and `_.path` entry as the kit wrote them while Biome was an npm package. */
+const BIOME_SCHEMAS = [
+	'"$schema": "./node_modules/@biomejs/biome/configuration_schema.json"',
+	'"$schema": "./.baseplate/tooling/node_modules/@biomejs/biome/configuration_schema.json"',
+	'"$schema": "./.baseplate/tooling/packages/biome/node_modules/@biomejs/biome/configuration_schema.json"',
+];
+const BIOME_EDITORS = [
+	'"biome.lsp.bin": "${workspaceFolder}/.baseplate/tooling/node_modules/.bin/biome",',
+	'"biome.lsp.bin": "${workspaceFolder}/.baseplate/tooling/packages/biome/node_modules/.bin/biome",',
+];
+/** The packageRule of the template's renovate.json that reads Biome's versions from its tags. */
+const BIOME_RULE = /\t\t\{\n\t\t\t"description": "Biome's tags[\s\S]*?\n\t\t\},\n/;
+const BIOME_PATH = '\t"{{config_root}}/.baseplate/tooling/packages/biome/node_modules/.bin",\n';
+/** What they are now: the schema is online and needs nothing installed; the editor finds Biome through mise's shim. */
+const BIOME_SCHEMA = '"$schema": "https://biomejs.dev/schemas/latest/schema.json"';
+const BIOME_EDITOR = `"biome.lsp.bin": {
+\t\t"linux-x64": "\${userHome}/.local/share/mise/shims/biome",
+\t\t"darwin-arm64": "\${userHome}/.local/share/mise/shims/biome",
+\t\t"win32-x64": "\${env:LOCALAPPDATA}/mise/shims/biome.exe"
+\t},`;
 
 /** The packages only the kit used, and those a project may also use on its own. */
 const KIT_ONLY = new Set([
@@ -83,11 +99,25 @@ export function hasOldLayout(dir: string): boolean {
 		} catch {}
 	}
 	if (readText(path.join(dir, "mise.toml"))?.includes(OLD_PATH) === true) return true;
-	// From before the groups of packages: the kit's one node_modules, in its ignore line and Biome's paths.
+	// From before the groups of packages: the kit's one node_modules, in its ignore line.
 	const ignored = (readText(path.join(dir, ".gitignore")) ?? "")
 		.split(/\r?\n/)
 		.some((line) => line.trim() === ONE_FOLDER_LINE);
-	return ignored || STALE_BIOME.some(([file, text]) => readText(path.join(dir, file))?.includes(text) === true);
+	return ignored || hasNpmBiome(dir);
+}
+
+/** Whether the game still has Biome as an npm package of the tooling, or the kit's schema and editor path for it. */
+function hasNpmBiome(dir: string): boolean {
+	const has = (file: string, texts: string[]) => {
+		const text = readText(path.join(dir, file));
+		return text !== undefined && texts.some((one) => text.includes(one));
+	};
+	return (
+		fs.existsSync(path.join(dir, ".baseplate", "tooling", "packages", "biome")) ||
+		has("mise.toml", [BIOME_PATH]) ||
+		(!ownsBiome(dir) && has("biome.json", BIOME_SCHEMAS)) ||
+		has(".vscode/settings.json", BIOME_EDITORS)
+	);
 }
 
 /** Moves package.json's `baseplate` field to `.baseplate/project.json`, with the package's name. */
@@ -300,16 +330,6 @@ function ignore(dir: string, into: Migrated, file = ".gitignore") {
 function editBesides(dir: string, into: Migrated) {
 	const edits: [string, string, string][] = [
 		[
-			"biome.json",
-			'"$schema": "./node_modules/@biomejs/biome/configuration_schema.json"',
-			'"$schema": "./.baseplate/tooling/packages/biome/node_modules/@biomejs/biome/configuration_schema.json"',
-		],
-		[
-			"biome.json",
-			'"$schema": "./.baseplate/tooling/node_modules/@biomejs/biome/configuration_schema.json"',
-			'"$schema": "./.baseplate/tooling/packages/biome/node_modules/@biomejs/biome/configuration_schema.json"',
-		],
-		[
 			".github/workflows/renovate-fixups.yml",
 			'pin=$(grep -A1 \'"baseplate"\' package.json | sed -n \'s/.*"version": *"\\([^"]*\\)".*/\\1/p\')',
 			'pin=$(sed -n \'s/^\\t"version": *"\\([^"]*\\)".*/\\1/p\' .baseplate/project.json)',
@@ -334,11 +354,7 @@ function editBesides(dir: string, into: Migrated) {
 		edited.add(relative);
 	}
 	for (const relative of edited) {
-		into.done.push(
-			relative === "biome.json"
-				? "biome.json: Biome's schema is in .baseplate/tooling/packages/biome now"
-				: `${relative}: the record is .baseplate/project.json now`,
-		);
+		into.done.push(`${relative}: the record is .baseplate/project.json now`);
 	}
 	const renovate = path.join(dir, ".github", "renovate.json");
 	const config = readText(renovate);
@@ -358,29 +374,70 @@ function editBesides(dir: string, into: Migrated) {
 			".github/renovate.json: leaves .baseplate/ to create-baseplate sync, which replaces the kit's packages",
 		);
 	}
-	const settings = path.join(dir, ".vscode", "settings.json");
-	const staleBin = "/.baseplate/tooling/node_modules/.bin/biome";
-	const staleEditor = readText(settings);
-	if (staleEditor?.includes(staleBin)) {
-		fs.writeFileSync(
-			settings,
-			staleEditor.replace(staleBin, "/.baseplate/tooling/packages/biome/node_modules/.bin/biome"),
-		);
-		into.done.push(".vscode/settings.json: Biome's binary is in .baseplate/tooling/packages/biome now");
-	}
-	const editor = readText(settings);
-	if (editor !== undefined && editor.includes("biomejs.biome") && !editor.includes("biome.lsp.bin")) {
-		const anchor = '\t"editor.formatOnSave": true,\n';
-		if (editor.includes(anchor)) {
-			fs.writeFileSync(
-				settings,
-				editor.replace(
-					anchor,
-					`${anchor}\t"biome.lsp.bin": "\${workspaceFolder}/.baseplate/tooling/packages/biome/node_modules/.bin/biome",\n`,
-				),
+}
+
+/**
+ * Biome came from the tooling's npm packages; mise installs it now. Removes its group of packages and its
+ * `_.path` entry, and moves the schema and the editor's path where they are still the kit's text. The pin
+ * and its lock entry are `withBiomePin`'s, which sync adds wherever the project has a `biome.json`.
+ */
+function moveBiomeToMise(dir: string, language: Language, into: Migrated) {
+	const group = path.join(dir, ".baseplate", "tooling", "packages", "biome");
+	if (fs.existsSync(group)) {
+		if (fs.existsSync(path.join(group, "node_modules"))) {
+			into.notes.push(
+				"Biome's npm packages are still installed in .baseplate/tooling/node_modules: `mise exec -- pnpm --dir .baseplate/tooling prune` frees them.",
 			);
-			into.done.push(".vscode/settings.json: Biome's binary is in .baseplate/tooling/packages/biome now");
 		}
+		fs.rmSync(group, { recursive: true, force: true });
+		into.done.push(".baseplate/tooling/packages/biome: removed, Biome is a mise tool now");
+	}
+	const edit = (relative: string, change: (text: string) => string | undefined, said: string) => {
+		const file = path.join(dir, relative);
+		const text = readText(file);
+		const next = text === undefined ? undefined : change(text);
+		if (next === undefined || next === text) return;
+		fs.writeFileSync(file, next);
+		into.done.push(`${relative}: ${said}`);
+	};
+	edit(
+		"mise.toml",
+		(text) => text.replace(BIOME_PATH, ""),
+		"Biome's folder left the _.path, since mise puts the tool on the path",
+	);
+	edit(
+		"biome.json",
+		(text) => {
+			// A project's own Biome in node_modules is what the oldest form points at.
+			const old = ownsBiome(dir) ? undefined : BIOME_SCHEMAS.find((one) => text.includes(one));
+			return old === undefined ? undefined : text.replace(old, BIOME_SCHEMA);
+		},
+		"Biome's schema is online, so it needs nothing installed",
+	);
+	edit(
+		".vscode/settings.json",
+		(text) => {
+			const old = BIOME_EDITORS.find((one) => text.includes(one));
+			if (old !== undefined) return text.replace(old, BIOME_EDITOR);
+			const anchor = '\t"editor.formatOnSave": true,\n';
+			return text.includes("biomejs.biome") && !text.includes("biome.lsp.bin") && text.includes(anchor)
+				? text.replace(anchor, `${anchor}\t${BIOME_EDITOR}\n`)
+				: undefined;
+		},
+		"the editor finds Biome through mise's shim",
+	);
+	// Renovate reads Biome's version from tags named for the package, which the template's rule says.
+	const template = readText(path.join(templateBase(language), ".github", "renovate.json"));
+	const rule = template === undefined ? undefined : BIOME_RULE.exec(template)?.[0];
+	if (rule !== undefined && fs.existsSync(path.join(dir, "biome.json"))) {
+		edit(
+			".github/renovate.json",
+			(text) =>
+				text.includes("biomejs/biome") || !text.includes('"packageRules": [\n')
+					? undefined
+					: text.replace('"packageRules": [\n', `"packageRules": [\n${rule}`),
+			"Renovate updates Biome's pin in mise.toml",
+		);
 	}
 }
 
@@ -460,6 +517,7 @@ export function migrateLayout(dir: string, language: Language, adoption: "agents
 	ignore(dir, into);
 	ignore(dir, into, ".styluaignore");
 	editBesides(dir, into);
+	moveBiomeToMise(dir, language, into);
 	if (packageChanged) refreshLockfile(dir, into);
 	return into;
 }

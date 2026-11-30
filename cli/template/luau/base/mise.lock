@@ -25,6 +25,29 @@ checksum_source = "mise-versions"
 url = "https://github.com/Kampfkarren/selene/releases/download/0.32.0/selene-0.32.0-windows.zip"
 url_api = "https://api.github.com/repos/Kampfkarren/selene/releases/assets/604285158"
 
+[[tools."aqua:biomejs/biome"]]
+version = "2.6.6"
+backend = "aqua:biomejs/biome"
+specifiers = ["2.6.6"]
+
+[tools."aqua:biomejs/biome"."platforms.linux-x64"]
+checksum = "sha256:69ca8e9ff548091b2bfbd178d6f73142b483a5257b07854de702c68fb7f8c06b"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.6/biome-linux-x64"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/717269715"
+provenance = "github-attestations"
+
+[tools."aqua:biomejs/biome"."platforms.macos-arm64"]
+checksum = "sha256:dec6124a5e3ea475e8625a7a85b5a2ec939c1077624f95b78cfc1cb96199fab1"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.6/biome-darwin-arm64"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/717269720"
+provenance = "github-attestations"
+
+[tools."aqua:biomejs/biome"."platforms.windows-x64"]
+checksum = "sha256:d3aac0b55e1b52ce586892b7c64de6bd2fc3774fe5b71129426af92c8a3c0571"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.6/biome-win32-x64.exe"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/717269713"
+provenance = "github-attestations"
+
 [[tools."aqua:rhysd/actionlint"]]
 version = "1.7.12"
 backend = "aqua:rhysd/actionlint"

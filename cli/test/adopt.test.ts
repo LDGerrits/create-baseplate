@@ -205,10 +205,10 @@ test("an adopted project installs the groups of the kit's packages it uses and n
 	};
 	const biome = rojoProject({ "biome.json": "{}\n", "AGENTS.md": undefined });
 	assert.equal(adopt(biome, "--agents", "claude").status, 0);
-	assert.deepEqual(groups(biome), ["biome"]);
+	assert.deepEqual(groups(biome), []);
 	const mise = read(biome, "mise.toml");
-	assert.ok(mise.includes('\t"{{config_root}}/.baseplate/tooling/packages/biome/node_modules/.bin",\n'));
-	assert.doesNotMatch(mise, /packages\/(rogen|starter)/);
+	assert.match(mise, /^"aqua:biomejs\/biome" = /m);
+	assert.doesNotMatch(mise, /packages\//);
 	assert.equal(sync(biome, "--check").status, 0, sync(biome, "--check").stdout);
 
 	const rogen = rojoProject({ "default.rogen.json": "{}\n" });
@@ -309,6 +309,22 @@ test("a project with Wally, Jest and a spec gets the tests' skill, the engine em
 	const none = rojoProject();
 	assert.equal(adopt(none).status, 0);
 	assert.ok(!fs.existsSync(path.join(none, ".agents/skills/write-tests")), "no Jest, no skill for it");
+});
+
+test("a project with its own Biome keeps it: its files are as they were, and mise pins none beside it", () => {
+	const own = '{\n\t"$schema": "./node_modules/@biomejs/biome/configuration_schema.json"\n}\n';
+	const dir = robloxTsProject({
+		"biome.json": own,
+		"package.json": JSON.stringify({ name: "x", devDependencies: { "roblox-ts": "3.0.0", "@biomejs/biome": "2.6.6" } }),
+		"AGENTS.md": undefined,
+	});
+	const before = read(dir, "package.json");
+	assert.equal(adopt(dir, "--agents", "claude").status, 0);
+	assert.equal(read(dir, "biome.json"), own);
+	assert.equal(read(dir, "package.json"), before);
+	assert.doesNotMatch(read(dir, "mise.toml"), /biome/);
+	assert.doesNotMatch(read(dir, ".vscode/settings.json"), /biome\.lsp\.bin/);
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 
 test("a roblox-ts project keeps its package manager and rbxtsc, and its tsconfig gets an include", () => {
@@ -584,6 +600,7 @@ test("detects a roblox-ts project's package manager and code", () => {
 		eslintMajor: 9,
 		eslintProblem: undefined,
 		prettier: true,
+		biome: false,
 	});
 });
 
