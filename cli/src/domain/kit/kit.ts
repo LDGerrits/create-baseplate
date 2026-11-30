@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { type GameModel, gameModel } from "../../../template/luau/base/.baseplate/tooling/hooks/game.ts";
-import { SYMLINKS_FILE, templateBase, templateKit } from "../../base/template.ts";
+import { SYMLINKS_FILE, templateBase, templateKit, templateRoot } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 
 /**
@@ -30,6 +30,11 @@ export interface KitEntry {
 	paths?: string[];
 	/** Tasks of `.baseplate/tooling/tasks.toml` that exist only where the condition holds. */
 	tasks?: string[];
+	/**
+	 * A folder of the language's template, from its root, that holds the entry's files in place of
+	 * `base/`: a variant of files the base has, such as the skills of a game whose world Studio keeps.
+	 */
+	from?: string;
 	/** Without it the entry always applies. */
 	when?: Condition;
 }
@@ -42,9 +47,19 @@ export interface KitEdit {
 	to: string;
 }
 
+/** A tool or package of base's, which a project made without a mise.toml or package.json of its own gets. */
+export interface KitName {
+	name: string;
+	when?: Condition;
+}
+
 export interface Kit {
 	entries: KitEntry[];
 	edits?: KitEdit[];
+	/** The tools of base's mise.toml `[tools]` that a project made without one pins; the versions stay in base. */
+	tools?: KitName[];
+	/** The devDependencies of base's package.json that a project made without one has; the versions stay in base. */
+	packages?: KitName[];
 }
 
 export const TASKS_FILE = ".baseplate/tooling/tasks.toml";
@@ -75,22 +90,54 @@ const covers = (listed: string, file: string) => file === listed || file.startsW
 export const isKitFile = (kit: Kit, file: string) =>
 	kit.entries.some((entry) => (entry.paths ?? []).some((listed) => covers(listed, file)));
 
-/** Whether the game's kit has the file: the entry with the longest path covering it decides. */
-export function kitHas(kit: Kit, model: GameModel, file: string): boolean {
+/**
+ * The entry that decides about a file: the one with the longest path covering it, even where its
+ * condition fails (so it can switch off part of a folder another entry brings); of entries listing
+ * the same path, the one whose condition holds.
+ */
+export function kitEntry(kit: Kit, model: GameModel, file: string): KitEntry | undefined {
 	let best: { length: number; entry: KitEntry } | undefined;
 	for (const entry of kit.entries) {
 		for (const listed of entry.paths ?? []) {
-			if (covers(listed, file) && (best === undefined || listed.length > best.length)) {
-				best = { length: listed.length, entry };
-			}
+			if (!covers(listed, file)) continue;
+			const better =
+				best === undefined ||
+				listed.length > best.length ||
+				(listed.length === best.length && !holds(model, best.entry.when) && holds(model, entry.when));
+			if (better) best = { length: listed.length, entry };
 		}
 	}
-	return best !== undefined && holds(model, best.entry.when);
+	return best?.entry;
+}
+
+/** Whether the game's kit has the file. */
+export function kitHas(kit: Kit, model: GameModel, file: string): boolean {
+	const entry = kitEntry(kit, model, file);
+	return entry !== undefined && holds(model, entry.when);
 }
 
 /** The tasks the game's kit leaves out. */
 export const tasksLeftOut = (kit: Kit, model: GameModel): string[] =>
 	kit.entries.filter((entry) => !holds(model, entry.when)).flatMap((entry) => entry.tasks ?? []);
+
+/** The folder an entry's files are copied from: `base/`, or its `from`. */
+export const kitSource = (language: Language, entry: KitEntry | undefined) =>
+	entry?.from === undefined ? templateBase(language) : path.join(templateRoot(language), entry.from);
+
+/** Every file of the folders entries take their files from, that the entry lists, from each folder's root, with `/`. */
+export function variantFiles(language: Language, kit: Kit): string[] {
+	const found = new Set<string>();
+	for (const entry of kit.entries) {
+		if (entry.from === undefined) continue;
+		const folder = kitSource(language, entry);
+		for (const dirent of fs.readdirSync(folder, { recursive: true, withFileTypes: true })) {
+			if (dirent.isDirectory()) continue;
+			const file = path.relative(folder, path.join(dirent.parentPath, dirent.name)).split(path.sep).join("/");
+			if ((entry.paths ?? []).some((listed) => covers(listed, file))) found.add(file);
+		}
+	}
+	return [...found].sort();
+}
 
 /** Every file and symbolic link of the language's `base/`, from its root, with `/`. */
 export function baseFiles(language: Language): string[] {

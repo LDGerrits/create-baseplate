@@ -3,6 +3,24 @@ title: Folder layout
 description: What a created game holds, with one place or several, and what each add-on adds.
 ---
 
+## An empty project
+
+`--start empty` ([the CLI](/cli/#an-empty-project)) makes a Rojo project, in either language, with the agent kit and no starter game. A Luau project:
+
+```
+src/
+  server/              ServerScriptService.Server: runs on the server
+  client/              StarterPlayerScripts.Client: runs on each player's device
+  shared/              ReplicatedStorage.Shared: both
+default.project.json   maps those folders into the game; written by hand, tracked
+stylua.toml, selene.toml, .luaurc   format, lint and strict types
+.vscode/               luau-lsp's settings, which the check reads too
+package.json          Baseplate's record (baseplate.start is "empty") and the kit's Node packages
+.agents/, .baseplate/, mise.toml   the skills, the tooling and its tasks, the pinned tools
+```
+
+A roblox-ts project has the same three folders, which `tsc` compiles to `out/` and `default.project.json` mounts from there, with `tsconfig.json`, `eslint.config.ts` and `biome.json` for the compiler, ESLint (which keeps each side's imports and Roblox services apart) and the formatter. Neither has a `wally.toml`, tests, `world/`, Rogen configs or a Renovate setup; add Wally, Jest and the rest when the project needs them, as `AGENTS.md` describes. `mise.lock` and `pnpm-lock.yaml` are made by the install, not shipped.
+
 ## One place
 
 A TypeScript game:

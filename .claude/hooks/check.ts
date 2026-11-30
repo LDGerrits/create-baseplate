@@ -1,7 +1,15 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { ROOT_RECORD, scopeOf, shorten, TEMPLATE_RECORD, templatesOf } from "../../scripts/repo-check.ts";
+import {
+	EMPTY_RECORD,
+	emptiesOf,
+	ROOT_RECORD,
+	scopeOf,
+	shorten,
+	TEMPLATE_RECORD,
+	templatesOf,
+} from "../../scripts/repo-check.ts";
 import { readRecord, stateId } from "../../scripts/state.ts";
 
 let payload: { cwd?: string; stop_hook_active?: boolean } = {};
@@ -48,6 +56,13 @@ for (const base of templatesOf(changed)) {
 	const state = stateId(dir, "files");
 	if (state === undefined || readRecord(dir, TEMPLATE_RECORD) !== state)
 		run(`mise run check in ${base}`, "mise", ["run", "--quiet", "check"], dir);
+}
+// The empty projects, which the kit and `empty/` make: the starter's check never sees them.
+if (emptiesOf(changed).length > 0) {
+	const state = stateId(root, "files");
+	if (state === undefined || readRecord(root, EMPTY_RECORD) !== state) {
+		run("the empty projects' check (node scripts/check-empty.ts)", process.execPath, ["scripts/check-empty.ts"], root);
+	}
 }
 if (failures.length === 0) process.exit(0);
 

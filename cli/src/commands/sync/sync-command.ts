@@ -94,6 +94,13 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		console.log(`✗ This create-baseplate has no ${language} template: update create-baseplate first.`);
 		return 1;
 	}
+	if (origin.start === "empty") {
+		const empty = templateAgentFiles(
+			{ name, language, start: "empty", choices: {}, agents: origin.agents, version },
+			keepToolingTests,
+		);
+		return applySync(dir, version, origin.version, empty, check);
+	}
 	const asked = new Set(addOnsByLanguage[language].map((addOn) => addOn.name));
 	// A question this version dropped, such as --release, is no matter when the game took none.
 	const recorded = Object.fromEntries(
@@ -108,7 +115,7 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		return 1;
 	}
 	const theirs = templateAgentFiles(
-		{ name, language, choices: settled.choices, agents: origin.agents, version },
+		{ name, language, start: "starter", choices: settled.choices, agents: origin.agents, version },
 		keepToolingTests,
 	);
 	return applySync(dir, version, origin.version, theirs, check);

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { run } from "../../base/run.ts";
 import type { Language } from "../add-ons/language.ts";
 
@@ -21,11 +23,16 @@ export async function installDependencies(
 ): Promise<string | undefined> {
 	const steps: [string, string[]][] = [
 		["Trusting the project's mise.toml", ["trust", "--quiet", "."]],
-		...(lock ? ([["Locking the add-ons' tools", ["lock"]]] as [string, string[]][]) : []),
+		...(lock ? ([["Locking the tools", ["lock"]]] as [string, string[]][]) : []),
 		[`Installing the tools (${TOOLS[language]})`, ["install"]],
 		["Installing the packages", ["exec", "--", "pnpm", "install", "--no-frozen-lockfile", "--silent"]],
 		["Generating files and setting up the hooks", ["run", "install"]],
-		["Formatting", ["exec", "--", "biome", "check", "--write", "--no-errors-on-unmatched", "."]],
+		...(fs.existsSync(path.join(dir, "biome.json"))
+			? ([["Formatting", ["exec", "--", "biome", "check", "--write", "--no-errors-on-unmatched", "."]]] as [
+					string,
+					string[],
+				][])
+			: []),
 	];
 	for (const [step, args] of steps) {
 		onStep(step);

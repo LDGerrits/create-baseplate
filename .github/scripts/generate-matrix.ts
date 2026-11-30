@@ -5,6 +5,8 @@ import { DEFAULT_LANGUAGE, type Language, languages } from "../../cli/src/domain
 import { addOnsByLanguage, choicesFor, valuesOf } from "../../cli/src/domain/add-ons/questions.ts";
 
 const WEIGHT_PER_ADD_ON = 0.05;
+/** What an empty project costs a job, against 1 for the default starter: it installs fewer tools and runs fewer steps. */
+const EMPTY_WEIGHT = 0.6;
 
 /** One game's answers: the value for each question, by its name. */
 export type Answers = Record<string, string>;
@@ -156,7 +158,10 @@ export function generatorFor(language: Language) {
 	const weightOf = (answers: Answers) =>
 		1 + WEIGHT_PER_ADD_ON * questions.filter((question) => answers[question.name] !== question.defaultValue).length;
 
-	return { questions, allowed, allPairs, pairsOf, flagsOf, weightOf, matrices };
+	/** The flags of the empty project, which every run creates besides the starter's games. */
+	const emptyFlags = [...(language === DEFAULT_LANGUAGE ? [] : [`--language ${language}`]), "--start empty"].join(" ");
+
+	return { questions, allowed, allPairs, pairsOf, flagsOf, weightOf, emptyFlags, matrices };
 }
 
 /** Each language's generator. */
@@ -170,7 +175,10 @@ export type Job = "pull" | "full" | "windows" | "macos" | "engine";
 export const allMatrices = Object.fromEntries(
 	(["pull", "full", "windows", "macos", "engine"] as const).map((job) => [
 		job,
-		Object.values(generators).flatMap((generator) => generator.matrices[job].map(generator.flagsOf)),
+		Object.values(generators).flatMap((generator) => [
+			...generator.matrices[job].map(generator.flagsOf),
+			...(job === "engine" ? [] : [generator.emptyFlags]),
+		]),
 	]),
 ) as Record<Job, string[]>;
 
@@ -291,7 +299,13 @@ export function plan({
 		Object.entries(generators).flatMap(([language, generator]) =>
 			batchesOf(
 				language as Language,
-				generator.matrices[job].map((game) => ({ flags: generator.flagsOf(game), weight: generator.weightOf(game) })),
+				[
+					...generator.matrices[job].map((game) => ({
+						flags: generator.flagsOf(game),
+						weight: generator.weightOf(game),
+					})),
+					{ flags: generator.emptyFlags, weight: EMPTY_WEIGHT },
+				],
 				{ template },
 			),
 		);

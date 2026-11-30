@@ -42,15 +42,18 @@ export interface GameSettings {
 export function gameSettings(root: string = gameRoot()): GameSettings {
 	let addOns: Record<string, unknown> = {};
 	let template = true;
+	let empty = false;
 	try {
 		const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as {
-			baseplate?: { addOns?: Record<string, unknown> };
+			baseplate?: { addOns?: Record<string, unknown>; start?: unknown };
 		};
 		addOns = pkg.baseplate?.addOns ?? {};
 		template = pkg.baseplate === undefined;
+		empty = pkg.baseplate?.start === "empty";
 	} catch {}
 	return {
-		managed: addOns.managed === "partial" ? "partial" : "full",
+		// An empty project has no world in files: Studio keeps the place.
+		managed: addOns.managed === "partial" || empty ? "partial" : "full",
 		multiPlace: addOns.places === "multi",
 		assets: addOns.assets === "asphalt",
 		generator: placesOf(root).some((place) => place.rogenConfig !== undefined) ? "rogen" : "none",
@@ -92,6 +95,8 @@ export interface Tools {
 	selene: boolean;
 	biome: boolean;
 	eslint: boolean;
+	/** The game has Wally packages: a wally.toml. */
+	wally: boolean;
 }
 
 export interface GameModel extends GameSettings {
@@ -127,14 +132,16 @@ export interface GameModel extends GameSettings {
 }
 
 /**
- * Whether package.json's `baseplate` block says the game is a starter: it records the add-ons it was
- * made with, or `start: "starter"`. Without a block the game is the template itself.
+ * Whether package.json's `baseplate` block says the game is a starter: `start: "starter"`, or, in a
+ * record from before `start`, the add-ons it was made with. `start: "empty"` is an empty project, and
+ * an adopted project's block says neither. Without a block the game is the template itself.
  */
 export function isStarter(baseplate: unknown): boolean {
 	if (baseplate === undefined) return true;
 	if (typeof baseplate !== "object" || baseplate === null) return false;
 	const block = baseplate as { addOns?: unknown; start?: unknown };
-	return (typeof block.addOns === "object" && block.addOns !== null) || block.start === "starter";
+	if (block.start === "starter" || block.start === "empty") return block.start === "starter";
+	return typeof block.addOns === "object" && block.addOns !== null;
 }
 
 /**
@@ -464,6 +471,7 @@ function toolsOf(root: string): Tools {
 		selene: has("selene.toml"),
 		biome: has("biome.json", "biome.jsonc"),
 		eslint: has(...["ts", "mts", "cts", "js", "mjs", "cjs"].map((ext) => `eslint.config.${ext}`)),
+		wally: has("wally.toml"),
 	};
 }
 

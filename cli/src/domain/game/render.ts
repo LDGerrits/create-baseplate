@@ -3,11 +3,12 @@ import path from "node:path";
 import { installAddOns, miseTools } from "../add-ons/apply.ts";
 import { isMultiPlace } from "../add-ons/questions.ts";
 import { removeAgentTools } from "../agent-files/agent-tools.ts";
+import { composeAgentsFile } from "../kit/agents.ts";
 import { composeKit } from "../kit/compose.ts";
 import { makeMultiPlace } from "../places/multi-place.ts";
 import { writeOrigin } from "./origin.ts";
 import { setProjectName } from "./project-name.ts";
-import { dropToolingTests, scaffoldProject } from "./scaffold.ts";
+import { dropToolingTests, scaffoldEmpty, scaffoldProject } from "./scaffold.ts";
 import type { GameSpec } from "./spec.ts";
 
 export interface Rendered {
@@ -15,7 +16,8 @@ export interface Rendered {
 	replaced: string[];
 	/**
 	 * Lockfiles the add-ons left behind until an install: pnpm-lock.yaml (packages), wally.lock
-	 * (a Luau game's Wally packages) and mise.lock (tools). The template's lockfiles lock the base only.
+	 * (a Luau game's Wally packages) and mise.lock (tools). The template's lockfiles lock the base only;
+	 * an empty project has none, so it needs the install to make its packages' and tools'.
 	 */
 	stale: { packages: boolean; wally: boolean; tools: boolean };
 }
@@ -32,29 +34,33 @@ const tools = (dir: string) => miseTools(fs.readFileSync(path.join(dir, "mise.to
 
 /**
  * Makes the game `spec` describes in `dir`, which must be missing, empty or a new repo: the
- * language's starter, named, with the kit it qualifies for (kit.json), its add-ons, in several
- * places when chosen, and its origin recorded. Creating a game and syncing one's agent files both
- * make it this way.
+ * language's starter, or its empty project, named, with the kit it qualifies for (kit.json) and its
+ * AGENTS.md, then a starter's add-ons, in several places when chosen, and its origin recorded.
+ * Creating a game and syncing one's agent files both make it this way.
  *
  * The origin goes in before the kit, since the kit's conditions read the game's model, which reads
  * the choices from package.json.
  */
 export function renderGame(dir: string, spec: GameSpec, options: { keepToolingTests: boolean }): Rendered {
-	const replaced = scaffoldProject(dir, spec.language);
+	const empty = spec.start === "empty";
+	const replaced = empty ? scaffoldEmpty(dir, spec.language) : scaffoldProject(dir, spec.language);
 	setProjectName(dir, spec.name);
 	writeOrigin(dir, spec);
 	composeKit(dir, spec.language);
+	composeAgentsFile(dir, spec.language, spec.name);
 	const before = { packages: packages(dir), wally: wallyPackages(dir), tools: tools(dir) };
-	installAddOns(dir, spec.language, spec.choices);
-	if (isMultiPlace(spec.choices)) makeMultiPlace(dir, spec.name, spec.language, spec.choices);
+	if (!empty) {
+		installAddOns(dir, spec.language, spec.choices);
+		if (isMultiPlace(spec.choices)) makeMultiPlace(dir, spec.name, spec.language, spec.choices);
+	}
 	removeAgentTools(dir, spec.agents);
 	if (!options.keepToolingTests) dropToolingTests(dir);
 	return {
 		replaced,
 		stale: {
-			packages: packages(dir) !== before.packages,
+			packages: empty || packages(dir) !== before.packages,
 			wally: wallyPackages(dir) !== before.wally,
-			tools: tools(dir) !== before.tools,
+			tools: empty || tools(dir) !== before.tools,
 		},
 	};
 }

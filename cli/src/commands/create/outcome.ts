@@ -39,9 +39,9 @@ export function firstCommit(
 	const unlocked = installed
 		? []
 		: [
-				...(stale.tools ? ["mise.lock doesn't record the add-ons' tools until `mise lock`"] : []),
-				...(stale.packages ? ["pnpm-lock.yaml doesn't list the add-ons' packages until `pnpm install`"] : []),
-				...(stale.wally ? ["wally.lock doesn't list the add-ons' packages until `mise run install`"] : []),
+				...(stale.tools ? ["mise.lock doesn't record the tools until `mise lock`"] : []),
+				...(stale.packages ? ["pnpm-lock.yaml doesn't list the packages until `pnpm install`"] : []),
+				...(stale.wally ? ["wally.lock doesn't list the packages until `mise run install`"] : []),
 			];
 	return unlocked.length > 0 ? { state: "waiting", unlocked } : { state: "now", checked: installed };
 }

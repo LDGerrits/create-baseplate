@@ -322,7 +322,7 @@ test("a plain Rojo project: its mounts decide the sides, and what it has decides
 			assert.deepEqual(model.roots, ["src"]);
 			assert.deepEqual(model.tests, []);
 			assert.deepEqual(model.stack, []);
-			assert.deepEqual(model.tools, { stylua: false, selene: true, biome: false, eslint: false });
+			assert.deepEqual(model.tools, { stylua: false, selene: true, biome: false, eslint: false, wally: false });
 			assert.deepEqual([model.hasSpecs, model.hasStories, model.hasE2E], [false, false, false]);
 			assert.equal(model.jest, undefined);
 			assert.deepEqual(model.testRoots, [
@@ -368,6 +368,24 @@ test("a game is a starter when package.json records its add-ons, or says so, or 
 	assert.equal(isStarter({ start: "starter" }), true);
 	assert.equal(isStarter({ adopted: "tools" }), false);
 	assert.equal(isStarter({ start: "empty" }), false);
+});
+
+test("an empty project is no starter and has no world in files, whatever else its record says", () => {
+	assert.equal(isStarter({ start: "empty", addOns: { ui: "vide" } }), false);
+	assert.equal(isStarter({ start: "starter", addOns: {} }), true);
+	game({ "package.json": { baseplate: { language: "luau", start: "empty" } } }, (root) => {
+		assert.equal(gameSettings(root).managed, "partial");
+		assert.equal(gameModel(root).starter, false);
+	});
+	game({ "package.json": { baseplate: { language: "luau", addOns: { managed: "full" } } } }, (root) => {
+		assert.equal(gameSettings(root).managed, "full", "a record from before `start`, with add-ons, is a starter");
+		assert.equal(gameModel(root).starter, true);
+	});
+});
+
+test("the model says whether the game has Wally packages", () => {
+	game({ "wally.toml": "[dependencies]\n" }, (root) => assert.equal(gameModel(root).tools.wally, true));
+	game({}, (root) => assert.equal(gameModel(root).tools.wally, false));
 });
 
 test("specs, stories, end-to-end tests and Jest are found where the project file puts the code", () => {

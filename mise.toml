@@ -19,3 +19,7 @@ run = "node scripts/check.ts --ci"
 [tasks.try]
 description = "Build the CLI and create a game with the flags after --, or one of each main variant with --matrix, and say whether each passes its check; --keep keeps the games"
 run = "node scripts/try.ts"
+
+[tasks.check-empty]
+description = "Build the CLI, make an empty project of each language with it (or of the one named after --) and run its check; the checks of the starter games never see these"
+run = "node scripts/check-empty.ts"

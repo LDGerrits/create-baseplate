@@ -20,6 +20,7 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 | `--name <name>` | The game's name, when the folder's name can't be it. Default: the folder's name. |
 | `--agents <list>` | The coding agents to set the game up for, comma-separated: `claude`, `codex`, `cursor`, `copilot`, `gemini`, or `all`. Default: the ones installed on this machine (their commands on the PATH), else all. `AGENTS.md`, the skills and the hooks serve every agent; this picks whose settings the game gets. Recorded in `package.json` as `baseplate.agents`, which `sync` follows. |
 | `--language <language>` | `luau` (default): Luau with Wally, StyLua, Selene and luau-lsp; or `typescript`: roblox-ts with Flamework. Asked first; each language has its own questions. |
+| `--start <kind>` | `starter` (default): the language's starter game, with its libraries, layers, tests and UI stories; or `empty`: a Rojo project in Rojo's standard layout (`src/server`, `src/client`, `src/shared`) with only the agent kit, the check, hooks, skills and tools, and no libraries, tests or world. Asked after the language. An empty project takes none of the add-on flags below, and `--start empty --ui react` stops with a message. Recorded in `package.json` as `baseplate.start`. |
 | `--ui <library>` | UI: `vide` (Luau's default) or `react` (TypeScript's default). |
 | `--places <layout>` | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/`. |
 | `--managed <mode>` | `partial` (default): Rojo manages only the code, and Studio keeps the place and its world, which works with Team Create; or `full`: Rojo manages the whole place, code and world as files, built and published from git. |
@@ -29,7 +30,7 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 | `--assets <tool>` | Assets: `asphalt`, to upload images and sounds and type their IDs (the default when Rojo manages the whole place), or `none` (the default with `--managed partial`). |
 | `-V, --version` | Print the CLI's version. |
 
-In a terminal it asks what no flag answers: the name, the language and the project's shape, then shows the recommended setup to take in one answer or choose part by part, then which coding agents to set up for (the ones installed here picked), and last whether to make a git repo. It doesn't ask about the install, which `--no-install` turns off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
+In a terminal it asks what no flag answers: the name, the language, whether to start from a starter game or an empty project and, for a starter, the project's shape, then shows the recommended setup to take in one answer or choose part by part, then which coding agents to set up for (the ones installed here picked), and last whether to make a git repo. It doesn't ask about the install, which `--no-install` turns off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
 
 ## For agents
 
@@ -41,6 +42,7 @@ In a terminal it asks what no flag answers: the name, the language and the proje
 	"name": "my-game",
 	"dir": "/path/to/my-game",
 	"language": "luau",
+	"start": "starter",
 	"git": true,
 	"committed": true,
 	"checked": true,
@@ -51,11 +53,19 @@ In a terminal it asks what no flag answers: the name, the language and the proje
 }
 ```
 
-`git` says whether the game is a git repo of its own, `committed` whether the first commit is made, and `checked` whether its commit hook ran the game's check on it, which needs the install: with `--no-install` the commit is made unchecked, so run `mise run check` once the next steps are done. With `--no-install` and add-ons that change the packages or bring a tool (the default state and player data add-ons add packages; Asphalt, a default, brings a tool), the commit waits for the next steps, which bring them into `pnpm-lock.yaml` and `mise.lock`: `nextSteps` holds the commit. `warnings` says why git or a step was skipped.
+`start` is `starter` or `empty`; an empty project has `"addOns": {}`. `git` says whether the game is a git repo of its own, `committed` whether the first commit is made, and `checked` whether its commit hook ran the game's check on it, which needs the install: with `--no-install` the commit is made unchecked, so run `mise run check` once the next steps are done. With `--no-install` and add-ons that change the packages or bring a tool (the default state and player data add-ons add packages; Asphalt, a default, brings a tool), the commit waits for the next steps, which bring them into `pnpm-lock.yaml` and `mise.lock`: `nextSteps` holds the commit. `warnings` says why git or a step was skipped.
 
 If the first commit fails (its hook runs the game's check), the game stays in its folder, uncommitted, and the CLI exits with 1: the JSON has `"ok": false`, `"created": true`, an `error` with what the hook printed, and `nextSteps` ending in the commit command to run once the check passes.
 
 On any other failure it prints `{ "ok": false, "error": "..." }` and exits with 1, or with 2 when npm kept the flags for itself (put them after `--`).
+
+## An empty project
+
+```sh
+pnpm create baseplate my-game --start empty [--language typescript]
+```
+
+`--start empty` makes a Rojo project and gives it the agent kit, without the starter game: the check, the commit and edit hooks, the guard, the tasks, and the skills that don't need the starter (`drive-studio`, `edit-world`, `release`, `upgrade`). The code is `src/server`, `src/client` and `src/shared`, which `default.project.json` mounts on `ServerScriptService`, `StarterPlayerScripts` and `ReplicatedStorage`, with a greeting each side prints; Studio keeps the place and its map. It has no libraries (no Wally in a Luau project; no Flamework or React in a roblox-ts one), no tests or UI stories, no Rogen and no Renovate setup, and its `AGENTS.md` says so: where code goes is written from the project file, and the agent is told to ask before adding a framework. The check runs what the project has, and its success line names what it didn't run (`not run: format (no biome.json), test (no specs), ui (no stories)`). It takes none of the add-on flags and asks none of their questions, and its map can't be in files or its game in several places: use the starter for those. Its record in `package.json` has `"start": "empty"` and no `addOns`, and `sync` keeps its agent files current as it does any game's. [The layout](/layout/#an-empty-project) lists what it holds.
 
 ## Adding Baseplate to an existing project
 
@@ -82,7 +92,7 @@ pnpm dlx create-baseplate@<version> sync          # in the game's folder
 pnpm dlx create-baseplate@<version> sync --check  # change nothing; exit 1 if anything would change
 ```
 
-`sync` brings a game's agent files (`AGENTS.md`, skills, hooks and the agent tools' settings) up to that version's template, for the add-ons in `package.json`'s `baseplate.addOns`, and keeps the game's own edits. It exits with 1 when an edit clashes with the template's change, leaving the template's version beside the file as `<file>.baseplate-new`. Games normally don't need it run by hand: Renovate moves `baseplate.version` and the game's workflow runs the sync. To move by hand, change that version in `package.json` and run `mise run install`, which runs `sync` (an agent does this too: its guard blocks `pnpm dlx`). See [keeping the agent files current](/agents/#keeping-the-agent-files-current).
+`sync` brings a game's agent files (`AGENTS.md`, skills, hooks and the agent tools' settings) up to that version's template, for the add-ons in `package.json`'s `baseplate.addOns` (an empty project has none), and keeps the game's own edits. It exits with 1 when an edit clashes with the template's change, leaving the template's version beside the file as `<file>.baseplate-new`. Games normally don't need it run by hand: Renovate moves `baseplate.version` and the game's workflow runs the sync. To move by hand, change that version in `package.json` and run `mise run install`, which runs `sync` (an agent does this too: its guard blocks `pnpm dlx`). See [keeping the agent files current](/agents/#keeping-the-agent-files-current).
 
 ## Reading the docs offline
 

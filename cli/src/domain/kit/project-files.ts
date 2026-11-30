@@ -1,0 +1,74 @@
+import fs from "node:fs";
+import path from "node:path";
+import { templateBase } from "../../base/template.ts";
+import type { Language } from "../add-ons/language.ts";
+import { holds, type Kit, type KitName, type Model } from "./kit.ts";
+
+const names = (list: KitName[] | undefined, model: Model) =>
+	new Set((list ?? []).filter((one) => holds(model, one.when)).map((one) => one.name));
+
+const toolKey = (line: string) => /^\s*(?:"([^"]+)"|([\w:.-]+))\s*=/.exec(line)?.slice(1).find(Boolean);
+
+/**
+ * A mise.toml for a project that has none: base's, with only the tools the kit lists in `[tools]`
+ * (each with the comment above it), at base's versions, and its other tables as they are.
+ */
+export function kitMise(language: Language, kit: Kit, model: Model): string {
+	const mise = fs.readFileSync(path.join(templateBase(language), "mise.toml"), "utf8");
+	const wanted = names(kit.tools, model);
+	const out: string[] = [];
+	let inTools = false;
+	let pending: string[] = [];
+	for (const line of mise.split("\n")) {
+		if (/^\[.*\]\s*$/.test(line)) {
+			if (inTools) out.push("");
+			inTools = line.trim() === "[tools]";
+			pending = [];
+			out.push(line);
+			continue;
+		}
+		if (!inTools) {
+			out.push(line);
+			continue;
+		}
+		if (line.trim().startsWith("#")) pending.push(line);
+		else if (line.trim() === "") pending = [];
+		else {
+			const key = toolKey(line);
+			if (key !== undefined && wanted.has(key)) out.push(...pending, line);
+			pending = [];
+		}
+	}
+	return out.join("\n").replace(OTHERS_NOTE, "# The platforms Baseplate supports.").replace(RENOVATE_NOTE, ".");
+}
+
+// What base's comments say about tools and workflows a project made without them doesn't have.
+const OTHERS_NOTE = "# The platforms Baseplate supports: ree, ror and rbx-merge ship builds for these alone.";
+const RENOVATE_NOTE = /; on Renovate's updates,\n# \.github\/workflows\/renovate-fixups\.yml does it\./;
+
+/**
+ * Gives the project's package.json the kit's packages it lacks (devDependencies, at base's
+ * versions), and base's `packageManager`; makes the file when the project has none.
+ */
+export function addKitPackages(dir: string, language: Language, kit: Kit, model: Model) {
+	const base = JSON.parse(fs.readFileSync(path.join(templateBase(language), "package.json"), "utf8")) as {
+		packageManager?: string;
+		devDependencies?: Record<string, string>;
+	};
+	const file = path.join(dir, "package.json");
+	const pkg = (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {}) as Record<string, unknown>;
+	const wanted = names(kit.packages, model);
+	const have = (pkg.devDependencies ?? {}) as Record<string, string>;
+	const added = Object.entries(base.devDependencies ?? {}).filter(([name]) => wanted.has(name) && !(name in have));
+	if (added.length === 0 && pkg.packageManager !== undefined) return;
+	const { baseplate, ...rest } = pkg;
+	const next = {
+		...rest,
+		...(rest.packageManager === undefined && base.packageManager !== undefined
+			? { packageManager: base.packageManager }
+			: {}),
+		devDependencies: Object.fromEntries([...Object.entries(have), ...added].sort(([a], [b]) => a.localeCompare(b))),
+		...(baseplate === undefined ? {} : { baseplate }),
+	};
+	fs.writeFileSync(file, `${JSON.stringify(next, undefined, "\t")}\n`);
+}

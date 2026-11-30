@@ -94,6 +94,7 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 		[
 			{ waitFor: /Which folder should your game go in/, send: "Coin Rush\r" },
 			{ waitFor: /Will you be using Luau or TypeScript/, send: "\r" },
+			{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
 			{ waitFor: /one place, or several/, send: "\r" },
 			{ waitFor: /map live in files in git/, send: "\r" },
 			{ waitFor: /use the recommended setup/, send: "\r" },
@@ -134,6 +135,7 @@ test("choosing each part offers every UI library, whatever the later questions r
 		cwd,
 		"coin-rush --language typescript --places single --managed partial --no-install --no-git",
 		[
+			{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
 			{ waitFor: /use the recommended setup/, send: "\u001b[C\r" },
 			{ waitFor: /Which UI library/, send: "\u001b[B\r" },
 			{ waitFor: /client state/, send: "\r" },
@@ -152,6 +154,30 @@ test("choosing each part offers every UI library, whatever the later questions r
 		[pkg.baseplate.addOns.ui, pkg.baseplate.addOns.state, pkg.baseplate.addOns.data, pkg.baseplate.addOns.assets],
 		["vide", "charm", "lapis", "none"],
 	);
+});
+
+test("an empty project asks no stack questions, and records where it started", { skip: !hasScript }, async () => {
+	const cwd = tempDir();
+	const { shown, status } = await atTerminal(
+		cwd,
+		"coin-rush --no-install --no-git",
+		[
+			{ waitFor: /Will you be using Luau or TypeScript/, send: "\r" },
+			{ waitFor: /Start from a starter game, or an empty project/, send: "\u001b[B\r" },
+			{ waitFor: /Which coding agents will you use/, send: "\r" },
+		],
+		{ cols: 120 },
+	);
+	assert.equal(status, 0, shown);
+	assert.match(
+		shown,
+		/◆ {2}Start from a starter game, or an empty project\?\s+│ {2}● A starter game\s+│ {2}○ An empty project/,
+	);
+	assert.doesNotMatch(shown, /one place, or several|recommended setup|Which UI library/);
+	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
+	assert.equal(pkg.baseplate.start, "empty");
+	assert.equal(pkg.baseplate.addOns, undefined);
+	assert.ok(fs.existsSync(path.join(cwd, "coin-rush/default.project.json")));
 });
 
 test("refuses flags that can't go together at the prompt, before asking a question with no choice", {

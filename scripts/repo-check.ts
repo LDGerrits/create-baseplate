@@ -3,6 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { docsOnly, isMarkdown } from "../.github/scripts/generate-matrix.ts";
+import { type Language, languages } from "../cli/src/domain/add-ons/language.ts";
+import { isKitFile, kitOf } from "../cli/src/domain/kit/kit.ts";
+
+/** The empty projects' check (scripts/check-empty.ts) last passed on this tree. */
+export const EMPTY_RECORD = "empty-check-passed";
+/** Where that check makes its projects: ignored by git. */
+export const EMPTY_FOLDER = ".check-empty";
 
 /** The whole root check (the CLI and the docs site) last passed on this tree. */
 export const ROOT_RECORD = "root-check-passed";
@@ -37,6 +44,34 @@ export function templatesOf(files: string[]): string[] {
 		if (base !== undefined) bases.set(base, bases.get(base) === true || !isMarkdown(file));
 	}
 	return [...bases].filter(([, code]) => code).map(([base]) => base);
+}
+
+/** Base's files the empty project is composed from besides the kit's: it is made from them, not copied. */
+const COMPOSED = new Set(["AGENTS.md", "mise.toml", "package.json"]);
+
+/**
+ * The languages whose empty project these files can change: its own files (`empty/`), kit.json, the
+ * managed choice's variants the kit takes files from, the kit's files in `base/` and the files the
+ * project's AGENTS.md, mise.toml and package.json are composed from, or the code that makes it.
+ */
+export function emptiesOf(files: string[]): Language[] {
+	const code = (file: string) =>
+		/^cli\/src\/(domain\/(kit|game)|commands\/(create|sync)|base)\//.test(file) || file === "scripts/check-empty.ts";
+	if (files.some(code)) return languages.map((language) => language.value);
+	return languages
+		.map((language) => language.value)
+		.filter((language) => {
+			const template = `cli/template/${language}/`;
+			const kit = kitOf(language);
+			return files.some((file) => {
+				if (!file.startsWith(template)) return false;
+				const inside = file.slice(template.length);
+				if (inside.startsWith("empty/") || inside === "kit.json" || inside.startsWith("extras/managed/")) return true;
+				if (!inside.startsWith("base/")) return false;
+				const base = inside.slice("base/".length);
+				return COMPOSED.has(base) || isKitFile(kit, base);
+			});
+		});
 }
 
 const noise = /^(\S+:\s)?(\.+X?\.*|\s*at .*node:(internal|async_hooks).*|\s*[•]\s.*)$/;

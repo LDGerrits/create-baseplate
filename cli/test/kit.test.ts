@@ -43,7 +43,13 @@ for (const { value: language } of languages) {
 
 	test(`${language}: every path kit.json lists is in base, once, and none is the starter's`, () => {
 		const listed = kit.entries.flatMap((entry) => entry.paths ?? []);
-		assert.equal(new Set(listed).size, listed.length, "a path is listed twice");
+		// A path may come twice where the managed choice picks which entry has it, as for the skills.
+		for (const file of new Set(listed)) {
+			const entries = kit.entries.filter((entry) => (entry.paths ?? []).includes(file));
+			if (entries.length === 1) continue;
+			const choices = entries.map((entry) => JSON.stringify(entry.when?.managed));
+			assert.equal(new Set(choices).size, entries.length, `${file} is listed twice, for the same choice`);
+		}
 		for (const entry of kit.entries) {
 			assert.ok((entry.paths ?? []).length + (entry.tasks ?? []).length > 0, `${entry.name} lists nothing`);
 		}
@@ -77,10 +83,38 @@ for (const { value: language } of languages) {
 		for (const task of kit.entries.flatMap((entry) => entry.tasks ?? [])) {
 			assert.match(tasks, new RegExp(`^\\[("?)${task}\\1\\]$`, "m"), `${task} is a task`);
 		}
-		for (const edit of kit.edits ?? []) {
+		for (const [index, edit] of (kit.edits ?? []).entries()) {
 			assert.ok(isKitFile(kit, edit.file), `${edit.file} is a kit file`);
-			const text = fs.readFileSync(path.join(base, edit.file), "utf8");
-			assert.ok(text.includes(edit.from), `${edit.file} has the text to replace`);
+			// The text is in base's file, in the variant an entry takes it from, or in what an earlier edit wrote.
+			const sources = [
+				path.join(base, edit.file),
+				...kit.entries
+					.filter((entry) => entry.from !== undefined)
+					.map((entry) => path.join(TEMPLATE, language, entry.from ?? "", edit.file)),
+			].filter((file) => fs.existsSync(file));
+			const texts = [
+				...sources.map((file) => fs.readFileSync(file, "utf8")),
+				...(kit.edits ?? [])
+					.slice(0, index)
+					.filter((earlier) => earlier.file === edit.file)
+					.map((earlier) => earlier.to),
+			];
+			assert.ok(
+				texts.some((text) => text.includes(edit.from)),
+				`${edit.file} has the text to replace: ${edit.from.slice(0, 60)}`,
+			);
+		}
+	});
+
+	test(`${language}: an entry's variant folder holds each file it lists`, () => {
+		for (const entry of kit.entries) {
+			if (entry.from === undefined) continue;
+			for (const file of entry.paths ?? []) {
+				assert.ok(
+					fs.existsSync(path.join(TEMPLATE, language, entry.from, file)),
+					`${entry.name}: ${file} is in ${entry.from}`,
+				);
+			}
 		}
 	});
 

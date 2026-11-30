@@ -1,0 +1,25 @@
+{
+	"editor.defaultFormatter": "biomejs.biome",
+	"editor.formatOnSave": true,
+	"editor.codeActionsOnSave": { "source.organizeImports.biome": "explicit", "source.fixAll.eslint": "explicit" },
+	"files.eol": "\n",
+	"typescript.tsdk": "node_modules/typescript/lib",
+	"typescript.enablePromptUseWorkspaceTsdk": true,
+	"luau-lsp.platform.type": "roblox",
+	"luau-lsp.fflags.enableNewSolver": true,
+	"luau-lsp.diagnostics.strictDatamodelTypes": true,
+	"luau-lsp.sourcemap.generatorCommand": "mise exec -- node .baseplate/tooling/scripts/luau-sourcemap.ts",
+	"luau-lsp.sourcemap.useVSCodeWatcher": true,
+	"luau-lsp.ignoreGlobs": ["**/node_modules/**", "**/out/**", "**/include/**", "**/.luau-lsp/**"],
+	"files.exclude": {
+		"**/.luau-lsp": true,
+		"include": true,
+		"**/.forge": true
+	},
+	"search.exclude": {
+		"out": true,
+		"build": true,
+		"sourcemap.json": true,
+		"*.project.json": true
+	}
+}

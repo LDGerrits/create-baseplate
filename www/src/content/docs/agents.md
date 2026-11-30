@@ -53,13 +53,15 @@ Skills in `.agents/skills/` cover what only some tasks need. `AGENTS.md` says wh
 
 | Skill | For |
 | --- | --- |
-| `add-feature` | A new mechanic or screen: the skill walks through the rules, the network, the UI and the tests. |
-| `write-tests` | A spec, an end-to-end test or an engine spec, and choosing between ree and real Studio. |
-| `build-ui` | A component, a screen or the UI root: writing stories, looking at their pictures on any screen size, clicking into them, before and after a change. |
+| `add-feature` | (Starter only.) A new mechanic or screen: the skill walks through the rules, the network, the UI and the tests. |
+| `write-tests` | (Starter only.) A spec, an end-to-end test or an engine spec, and choosing between ree and real Studio. |
+| `build-ui` | (Starter only.) A component, a screen or the UI root: writing stories, looking at their pictures on any screen size, clicking into them, before and after a change. |
 | `edit-world` | (Not with `--managed partial`.) The map and lighting in `world/`: looking at it, changing it in Studio or in files, syncing back. |
 | `drive-studio` | Playtesting in real Studio through its MCP server. |
 | `release` | Making a commit ready to publish. Agents don't publish: a hook stops it, and the skill says what to tell you. |
 | `upgrade` | A Renovate update, a `.baseplate-new` file to merge, and the pins that need care (Rojo, Rogen, rbx-forge). |
+
+An [empty project](/cli/#an-empty-project) has the skills that serve any Rojo project, `drive-studio`, `edit-world`, `release` and `upgrade`, and an `AGENTS.md` made of the kit's sections: where to look things up, the check, the skills, where code goes (written from `default.project.json`, with each folder's side), what the check says about tests, the map in Studio, packages and releases. It says nothing of layers, features or the starter's libraries.
 
 ## Type errors as it edits
 

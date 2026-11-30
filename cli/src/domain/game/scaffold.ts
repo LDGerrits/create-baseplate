@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import { templateEmpty } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import { adoptionProblem } from "../adopt/adopt.ts";
 import { detectProject } from "../adopt/detect.ts";
-import { copyBaseFile, makeLink } from "../kit/compose.ts";
+import { copyBaseFile, copyTemplateFile, makeLink } from "../kit/compose.ts";
 import { baseFiles, baseLinks, isKitFile, type Kit, kitOf } from "../kit/kit.ts";
 
 const KEPT = new Set([".git", "LICENSE", "LICENSE.md", "LICENSE.txt", ".DS_Store", "Thumbs.db"]);
@@ -41,6 +42,35 @@ export function scaffoldProject(dir: string, language: Language, kit: Kit = kitO
 		if (link === undefined) copyBaseFile(language, dir, file);
 		else makeLink(path.join(dir, file), link);
 	}
+	return present.filter((file) => REPLACED.has(file));
+}
+
+/** Every file of a language's empty project, from its root, with `/`. */
+export function emptyFiles(language: Language): string[] {
+	const empty = templateEmpty(language);
+	return fs
+		.readdirSync(empty, { recursive: true, withFileTypes: true })
+		.filter((entry) => !entry.isDirectory())
+		.map((entry) =>
+			path
+				.relative(empty, path.join(entry.parentPath, entry.name))
+				.split(path.sep)
+				.join("/")
+				.replace(/(^|\/)_gitignore$/, "$1.gitignore"),
+		)
+		.sort();
+}
+
+/**
+ * Copies the language's empty project into `dir`, which must be missing, empty or a new repo: its own
+ * files only, a Rojo project in Rojo's standard layout. The kit comes next, from `composeKit`.
+ * Returns the files it replaced.
+ */
+export function scaffoldEmpty(dir: string, language: Language): string[] {
+	const problem = folderProblem(dir);
+	if (problem !== undefined) throw new Error(problem);
+	const present = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+	for (const file of emptyFiles(language)) copyTemplateFile(templateEmpty(language), dir, file);
 	return present.filter((file) => REPLACED.has(file));
 }
 

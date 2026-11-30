@@ -43,6 +43,7 @@ install_mise() {
 
 # rur renders the stories in the check through Vulkan; with no GPU it needs Mesa's software driver.
 install_vulkan() {
+	grep -qs roblox-ui-renderer mise.toml || return 0
 	command -v apt-get >/dev/null || return 0
 	dpkg -s mesa-vulkan-drivers >/dev/null 2>&1 && return 0
 	local sudo=""

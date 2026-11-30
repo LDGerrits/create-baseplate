@@ -25,7 +25,7 @@ export type Rule = keyof typeof RULES;
 /** The rules a starter game has off until package.json turns them on: what it covers with tests and stories. */
 export const OFF_BY_DEFAULT: readonly Rule[] = ["specs", "stories", "e2e"];
 
-const ALL_RULES = Object.keys(RULES) as Rule[];
+export const ALL_RULES = Object.keys(RULES) as Rule[];
 
 const isRule = (name: string): name is Rule => Object.hasOwn(RULES, name);
 

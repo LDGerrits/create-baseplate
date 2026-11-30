@@ -42,6 +42,11 @@ flag "--json" help="Print { ok, checks } as JSON, for tools"
 '''
 run = 'node .baseplate/tooling/scripts/doctor.ts {% if usage.json %}--json{% endif %}'
 
+[where]
+description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/greeting.ts"
+usage = 'arg "<file>" help="A source file"'
+run = 'node .baseplate/tooling/scripts/where.ts {{usage.file}}'
+
 [check]
 description = "The one command to run after every change: format, compile, type-check the tooling, lint, build, verify each place and run the tests. Runs independent steps at once and prints only a failed step's output"
 run = "node .baseplate/tooling/scripts/check.ts"

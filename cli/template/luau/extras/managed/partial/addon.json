@@ -65,41 +65,6 @@
 			"to": ""
 		},
 		{
-			"file": ".github/workflows/ci.yml",
-			"from": "on main, before\n    # it publishes to dev, and when run by hand.",
-			"to": "on main and\n    # when run by hand."
-		},
-		{
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "`mise run studio` opens Studio hidden on the world with the code synced in, or joins the session already running.",
-			"to": "`mise run studio` opens Studio hidden on a place made of the code alone, with no map, with the code synced in, or joins the session already running."
-		},
-		{
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "- **To change the world** rather than look at it, follow the `edit-world` skill: saving and syncing back happen there, and only when the user asked for the change.",
-			"to": "- **The world** is in the user's place, not in this repo. To look at the map or change it, follow the `edit-world` skill, which drives the user's own Studio. Change the world only when the user asked for it."
-		},
-		{
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "Change the files in `src/` and let forge sync them.",
-			"to": "Change the files in `src/` and let Rojo sync them (`mise run dev` for the user's Studio)."
-		},
-		{
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "1. Pass the `studio_id` `mise run studio` printed in every call.",
-			"to": "1. Pick the Studio you mean: the one `mise run studio` printed the `studio_id` of (a place of the code alone), or the user's own place, which `mise run studio` names when it is open, when you were asked to look at the map; confirm that one with the user first. Use its id in every call."
-		},
-		{
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "- **Saving** (`save_place`): saving and syncing back to `world/` happen in the `edit-world` skill, and only when the user asked for the change.",
-			"to": "- **Saving** (`save_place`): the place is the user's, so leave saving and publishing to them."
-		},
-		{
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "- **Assets** (`insert_asset`, `generate_*`, `upload_image`): only as part of a world change the user asked for, through `edit-world`.",
-			"to": "- **Assets** (`insert_asset`, `generate_*`, `upload_image`): only as part of a world change the user asked for."
-		},
-		{
 			"file": "AGENTS.md",
 			"from": "and for the map its file in `world/`.",
 			"to": "and for the map, the place in Studio (`.agents/skills/drive-studio/SKILL.md`)."

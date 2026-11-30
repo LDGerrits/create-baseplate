@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../hooks/fingerprint.ts";
 import { gameModel, gameRoot, gameSettings } from "../hooks/game.ts";
-import { readRules } from "./rules.ts";
+import { ALL_RULES, readRules } from "./rules.ts";
 
 const deps = spawnSync("mise", ["run", "--quiet", "deps"], {
 	cwd: gameRoot(),
@@ -27,6 +27,8 @@ interface Step {
 	fixCommand?: string;
 	format?: boolean;
 	tooling?: boolean;
+	/** Checks Baseplate's own tooling (its types, tests and Luau), which only a starter game carries the sources of. */
+	ownTooling?: boolean;
 	/** Why the game has no use for this step, which leaves it out of the check. */
 	off?: string;
 }
@@ -108,6 +110,7 @@ const steps: Step[] = [
 		command: "node node_modules/typescript/bin/tsc -p tsconfig.node.json",
 		needs: FORMATTED,
 		tooling: true,
+		ownTooling: true,
 	},
 	// The workflows in .github/workflows: expressions, job and step names, the actions' inputs. Named
 	// one by one: with none named, actionlint looks for them through git, and the game may not be a repo.
@@ -124,6 +127,7 @@ const steps: Step[] = [
 			'node --test --test-reporter=dot ".baseplate/tooling/hooks/*.test.ts" ".baseplate/tooling/scripts/*.test.ts"',
 		needs: FORMATTED,
 		tooling: true,
+		ownTooling: true,
 	},
 	...(model.generator === "rogen" ? [{ name: "rogen", command: "rogen check", needs: FORMATTED }] : []),
 	{
@@ -137,6 +141,7 @@ const steps: Step[] = [
 		command: "node .baseplate/tooling/scripts/analyze.ts --tooling",
 		needs: FORMATTED,
 		tooling: true,
+		ownTooling: true,
 	},
 	// The folders the project file mounts, and tests/, which a multi-place game keeps in each place.
 	{
@@ -242,7 +247,7 @@ function sourceHashes(): Map<string, string> {
 
 const before = ci ? undefined : sourceHashes();
 const started = performance.now();
-const used = steps.filter((step) => step.off === undefined);
+const used = steps.filter((step) => step.off === undefined && (model.starter || step.ownTooling !== true));
 const notRun = steps.flatMap((step) => (step.off === undefined ? [] : [`${step.name} (${step.off})`]));
 // A step that waits for one left out waits for what that one waited for.
 const needsOf = (names: string[]): string[] =>
@@ -366,5 +371,5 @@ if (files.state === "settled") {
 const { off: rulesOff, starter } = readRules();
 const skipped = list.filter((step) => outcomes.get(step.name)?.skipped !== undefined).map((step) => step.name);
 console.log(
-	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 ? `; rules off: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""})`,
+	`✓ ${ci ? "ci" : "check"} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 && (starter || rulesOff.size < ALL_RULES.length) ? `; rules off: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""})`,
 );

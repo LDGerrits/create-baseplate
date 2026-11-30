@@ -28,6 +28,7 @@ import {
 } from "../../domain/agent-files/agent-tools.ts";
 import { nameProblem } from "../../domain/game/app-name.ts";
 import { folderProblem } from "../../domain/game/scaffold.ts";
+import { DEFAULT_START, emptyProblem, type Start, starts } from "../../domain/game/start.ts";
 import { parseNameAndPath, withSluggedName } from "./parse-name-and-path.ts";
 import { renderTitle } from "./title.ts";
 
@@ -40,6 +41,8 @@ export interface CliResults {
 	install: boolean;
 	json: boolean;
 	language: Language;
+	start: Start;
+	/** The starter's add-ons; an empty project has none. */
 	addOns: AddOnChoices;
 	agents: AgentTool[];
 	/** A person answers at a terminal: the prompt asked, so later steps may ask too. */
@@ -54,7 +57,7 @@ export interface CliResults {
  */
 function flagsNpmTook(): string[] {
 	if (process.env.npm_command !== "init") return [];
-	const names = ["json", "git", "install", "language", "agents", ...allAddOns.map((addOn) => addOn.name)];
+	const names = ["json", "git", "install", "language", "start", "agents", ...allAddOns.map((addOn) => addOn.name)];
 	return names
 		.filter((name) => process.env[`npm_config_${name}`] !== undefined)
 		.map((name) => (name === "git" || name === "install" ? `--no-${name}` : `--${name}`));
@@ -129,6 +132,12 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 			languages.map((language) => language.value),
 		),
 	);
+	program.addOption(
+		new Option(
+			"--start <kind>",
+			`what to start from: a starter game, with its libraries, layers and tests, or an empty project, with only the agent kit (default: ${DEFAULT_START})`,
+		).choices(starts.map((start) => start.value)),
+	);
 	for (const addOn of allAddOns) {
 		program.addOption(new Option(`--${addOn.name} <${addOn.valueName}>`, flagHelp(addOn.name)));
 	}
@@ -158,6 +167,7 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 		json: boolean;
 		name?: string;
 		language?: Language;
+		start?: Start;
 		agents?: string;
 	}>();
 	const opts = program.opts<Record<string, unknown>>();
@@ -177,7 +187,12 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 		process.exit(1);
 	};
 
+	if (flags.start === "empty") {
+		const problem = emptyProblem(givenAddOns);
+		if (problem !== undefined) refuse(problem);
+	}
 	let language = flags.language ?? DEFAULT_LANGUAGE;
+	let start: Start = flags.start ?? DEFAULT_START;
 	let input = given ?? DEFAULT_APP_NAME;
 	const { install } = flags;
 	const settle = (language: Language) => {
@@ -259,7 +274,22 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 			cancelled(answer);
 			language = answer as Language;
 		}
-		const picked = settle(language);
+		// Flags that cannot go together are refused before the next question.
+		const settled = settle(language);
+		if (flags.start === undefined) {
+			const answer = await p.select({
+				message: "Start from a starter game, or an empty project?",
+				initialValue: DEFAULT_START as Start,
+				options: starts.map(({ value, label }) => ({ value, label })),
+			});
+			cancelled(answer);
+			start = answer as Start;
+			if (start === "empty") {
+				const problem = emptyProblem(givenAddOns);
+				if (problem !== undefined) refuse(problem);
+			}
+		}
+		const picked: AddOnChoices = start === "empty" ? {} : settled;
 		const choose = async (addOn: AddOn) => {
 			const recommended = defaultFor(language, addOn, picked);
 			const fits = addOn.choices.filter(
@@ -287,7 +317,8 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 			cancelled(answer);
 			picked[addOn.name] = answer as string;
 		};
-		const unanswered = addOnsByLanguage[language].filter((addOn) => givenAddOns[addOn.name] === undefined);
+		const unanswered =
+			start === "empty" ? [] : addOnsByLanguage[language].filter((addOn) => givenAddOns[addOn.name] === undefined);
 		for (const addOn of unanswered.filter((addOn) => addOn.group === "shape")) await choose(addOn);
 		const stack = unanswered.filter((addOn) => addOn.group === "stack");
 		if (stack.length > 0) {
@@ -321,9 +352,20 @@ To create a game in a folder named like a command, write ./adopt, ./sync, ./doc,
 	} else {
 		const problem = nameProblem(flags.name ?? parseNameAndPath(input).name);
 		if (problem !== undefined) refuse(problem);
-		chosen = settle(language);
+		chosen = start === "empty" ? {} : settle(language);
 	}
 
 	const { name, dir } = parseNameAndPath(input);
-	return { name: flags.name ?? name, dir, git, install, json: flags.json, language, addOns: chosen, agents, ask };
+	return {
+		name: flags.name ?? name,
+		dir,
+		git,
+		install,
+		json: flags.json,
+		language,
+		start,
+		addOns: chosen,
+		agents,
+		ask,
+	};
 }

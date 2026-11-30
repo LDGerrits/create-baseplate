@@ -96,6 +96,14 @@ test("CI creates games of every language", () => {
 	assert.ok(allMatrices.windows.includes("--language typescript"));
 });
 
+test("every run besides the engine's creates an empty project of each language", () => {
+	for (const job of ["pull", "full", "windows", "macos"] as const) {
+		assert.ok(allMatrices[job].includes("--start empty"), job);
+		assert.ok(allMatrices[job].includes("--language typescript --start empty"), job);
+	}
+	assert.ok(!allMatrices.engine.some((flags) => flags.includes("--start")), "its specs need the starter's");
+});
+
 const games = (batches: { games: string[] }[]) => batches.flatMap((batch) => batch.games);
 const weighed = (count: number) =>
 	Array.from({ length: count }, (_, i) => ({ flags: `--game ${i}`, weight: 1 + (i % 3) / 10 }));
@@ -199,7 +207,11 @@ test("only the nightly run and a run by hand add the macOS games and the minimum
 	assert.ok(MIN_NODE.startsWith(minimum), "the minimum is what the CLI's engines say");
 	for (const event of ["schedule", "workflow_dispatch"] as const) {
 		const { create, macos } = plan({ event, headRef: "" });
-		assert.deepEqual(games(macos).sort(), ["", "--language typescript"], event);
+		assert.deepEqual(
+			games(macos).sort(),
+			["", "--language typescript", "--language typescript --start empty", "--start empty"],
+			event,
+		);
 		assert.deepEqual(
 			macos.map((batch) => batch.language).sort(),
 			["luau", "typescript"],

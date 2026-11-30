@@ -14,6 +14,12 @@
 			]
 		},
 		{
+			"name": "pnpm",
+			"paths": [
+				"pnpm-workspace.yaml"
+			]
+		},
+		{
 			"name": "claude",
 			"paths": [
 				".claude/CLAUDE.md",
@@ -57,7 +63,15 @@
 		{
 			"name": "ci",
 			"paths": [
-				".github/workflows/ci.yml",
+				".github/workflows/ci.yml"
+			]
+		},
+		{
+			"name": "renovate",
+			"when": {
+				"starter": true
+			},
+			"paths": [
 				".github/workflows/renovate-fixups.yml"
 			]
 		},
@@ -71,7 +85,10 @@
 			"name": "release",
 			"paths": [
 				".agents/skills/release"
-			]
+			],
+			"when": {
+				"managed": "full"
+			}
 		},
 		{
 			"name": "upgrade",
@@ -86,7 +103,10 @@
 			"name": "edit-world",
 			"paths": [
 				".agents/skills/edit-world"
-			]
+			],
+			"when": {
+				"managed": "full"
+			}
 		},
 		{
 			"name": "write-tests",
@@ -176,9 +196,105 @@
 			"tasks": [
 				"assets"
 			]
+		},
+		{
+			"name": "forge",
+			"when": {
+				"managed": "full"
+			},
+			"paths": [
+				"rbx-forge.config.ts"
+			]
+		},
+		{
+			"name": "partial",
+			"when": {
+				"managed": "partial"
+			},
+			"from": "extras/managed/partial/files",
+			"paths": [
+				".agents/skills/edit-world",
+				".agents/skills/release",
+				"rbx-forge.config.ts"
+			]
+		},
+		{
+			"name": "engine-tests",
+			"when": {
+				"starter": true
+			},
+			"tasks": [
+				"test:engine"
+			]
+		},
+		{
+			"name": "ui",
+			"when": {
+				"starter": true
+			},
+			"tasks": [
+				"ui"
+			]
 		}
 	],
 	"edits": [
+		{
+			"when": {
+				"managed": "partial",
+				"starter": true
+			},
+			"file": ".github/workflows/ci.yml",
+			"from": "on main, before\n    # it publishes to dev, and when run by hand.",
+			"to": "on main and\n    # when run by hand."
+		},
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".agents/skills/drive-studio/SKILL.md",
+			"from": "`mise run studio` opens Studio hidden on the world with the code synced in, or joins the session already running.",
+			"to": "`mise run studio` opens Studio hidden on a place made of the code alone, with no map, with the code synced in, or joins the session already running."
+		},
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".agents/skills/drive-studio/SKILL.md",
+			"from": "- **To change the world** rather than look at it, follow the `edit-world` skill: saving and syncing back happen there, and only when the user asked for the change.",
+			"to": "- **The world** is in the user's place, not in this repo. To look at the map or change it, follow the `edit-world` skill, which drives the user's own Studio. Change the world only when the user asked for it."
+		},
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".agents/skills/drive-studio/SKILL.md",
+			"from": "Change the files in `src/` and let forge sync them.",
+			"to": "Change the files in `src/` and let Rojo sync them (`mise run dev` for the user's Studio)."
+		},
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".agents/skills/drive-studio/SKILL.md",
+			"from": "1. Pass the `studio_id` `mise run studio` printed in every call.",
+			"to": "1. Pick the Studio you mean: the one `mise run studio` printed the `studio_id` of (a place of the code alone), or the user's own place, which `mise run studio` names when it is open, when you were asked to look at the map; confirm that one with the user first. Use its id in every call."
+		},
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".agents/skills/drive-studio/SKILL.md",
+			"from": "- **Saving** (`save_place`): saving and syncing back to `world/` happen in the `edit-world` skill, and only when the user asked for the change.",
+			"to": "- **Saving** (`save_place`): the place is the user's, so leave saving and publishing to them."
+		},
+		{
+			"when": {
+				"managed": "partial"
+			},
+			"file": ".agents/skills/drive-studio/SKILL.md",
+			"from": "- **Assets** (`insert_asset`, `generate_*`, `upload_image`): only as part of a world change the user asked for, through `edit-world`.",
+			"to": "- **Assets** (`insert_asset`, `generate_*`, `upload_image`): only as part of a world change the user asked for."
+		},
 		{
 			"when": {
 				"managed": "partial"
@@ -227,6 +343,155 @@
 			"file": ".baseplate/tooling/tasks.toml",
 			"from": "src/game/assets/shared/Assets.luau",
 			"to": "projects/common/src/game/assets/shared/Assets.luau"
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".github/workflows/ci.yml",
+			"from": "      # rur renders the stories in the check; GitHub's Linux machines have no GPU, so it needs Mesa's software\n      # Vulkan driver. It installs while the rest sets up; `wait` blocks until it is done.\n      - id: mesa\n        run: sh .baseplate/tooling/scripts/mesa.sh key >> \"$GITHUB_OUTPUT\"\n      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n        with:\n          path: ${{ runner.temp }}/mesa-debs\n          key: ${{ steps.mesa.outputs.key }}\n      - run: sh .baseplate/tooling/scripts/mesa.sh start\n",
+			"to": ""
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".github/workflows/ci.yml",
+			"from": "      - run: sh .baseplate/tooling/scripts/mesa.sh wait\n",
+			"to": ""
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".github/workflows/ci.yml",
+			"from": "      # GitHub can't show the world's .rbxm files, so a reviewer reads them here, as rbx-merge's text.\n      # It writes nothing when the pull request leaves the world alone, and never fails the check.\n      - name: Summarise world changes\n        if: ${{ !cancelled() && github.event_name == 'pull_request' }}\n        continue-on-error: true\n        run: mise exec -- node .baseplate/tooling/scripts/world-summary.ts HEAD^1 HEAD^2 >> \"$GITHUB_STEP_SUMMARY\"\n",
+			"to": ""
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".github/workflows/ci.yml",
+			"from": "\n  engine:\n    # Every spec, *.engine.spec included, in a real Roblox engine through Open Cloud: on main, before\n    # it publishes to dev, and when run by hand. Not on pull requests, which ree already checks: each\n    # run spends the key's Open Cloud quota and the test place's real DataStores.\n    # Set the secret ROBLOX_OPEN_CLOUD_API_KEY and the variables ROBLOX_UNIVERSE_ID and ROBLOX_PLACE_ID\n    # (Settings > Secrets and variables > Actions); without the variables the job is skipped.\n    name: Specs in Roblox (Open Cloud)\n    needs: check\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    concurrency:\n      group: roblox-open-cloud\n      cancel-in-progress: false\n    # Without the variables, GitHub shows the job as skipped, not passed. With them but no key, the\n    # specs fail. (A job's `if` can't read secrets; only the last step gets the key.)\n    if: github.event_name != 'pull_request' && vars.ROBLOX_UNIVERSE_ID != '' && vars.ROBLOX_PLACE_ID != ''\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - id: mise\n        run: bash .agents/hooks/cloud-setup.sh --pin >> \"$GITHUB_OUTPUT\"\n      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6\n        with:\n          version: ${{ steps.mise.outputs.version }}\n        env:\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n      - run: mise run install\n      - run: mise run generate\n      - run: mise run --skip-deps test:engine\n        env:\n          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}\n          ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}\n          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}\n",
+			"to": ""
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".github/workflows/copilot-setup-steps.yml",
+			"from": "      # rur renders the stories in the check; the agent's machine has no GPU, so it needs Mesa's\n      # software Vulkan driver, installed while the rest sets up; `wait` is before the check.\n      - id: mesa\n        run: sh .baseplate/tooling/scripts/mesa.sh key >> \"$GITHUB_OUTPUT\"\n      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n        with:\n          path: ${{ runner.temp }}/mesa-debs\n          key: ${{ steps.mesa.outputs.key }}\n      - run: sh .baseplate/tooling/scripts/mesa.sh start\n",
+			"to": ""
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".github/workflows/copilot-setup-steps.yml",
+			"from": "      - run: sh .baseplate/tooling/scripts/mesa.sh wait\n",
+			"to": ""
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".github/workflows/ci.yml",
+			"from": "Rojo, Wally, luau-lsp, ree and the rest",
+			"to": "Rojo, luau-lsp and the rest"
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".agents/skills/drive-studio/SKILL.md",
+			"from": "to check what ree and rur can't (characters, physics, the whole UI in play)",
+			"to": "to check what the check can't (characters, physics, the game in play)"
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".agents/skills/drive-studio/SKILL.md",
+			"from": "Reach for Studio last: `mise run test` and `mise run ui` answer most questions in seconds without it. Studio is for what they don't emulate: characters and Humanoids, collisions and physics, the whole game running with its UI, and how it feels to play.",
+			"to": "Reach for Studio last: `mise run check` answers most questions in seconds without it. Studio is for what it can't tell: characters and Humanoids, collisions and physics, the whole game running, and how it feels to play."
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".agents/skills/drive-studio/SKILL.md",
+			"from": " Its skill for unit tests is the exception: this game's tests run in ree (the `write-tests` skill).",
+			"to": ""
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".agents/skills/drive-studio/SKILL.md",
+			"from": "Turn what you found into a test where you can (the `write-tests` skill), so it's checked without Studio from then on. Then end the session if it's yours, and tell the user what you played and saw.",
+			"to": "End the session if it's yours, and tell the user what you played and saw."
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".agents/skills/release/SKILL.md",
+			"from": "3. **Look at what the UI does.** The tests don't see a layout that looks wrong. Render the stories you changed (`mise run ui`), and play it in Studio when the change is about feel (`drive-studio` skill).",
+			"to": "3. **Play it.** The check doesn't see how a change feels: play it in Studio when the change is about feel (`drive-studio` skill)."
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".agents/skills/upgrade/SKILL.md",
+			"from": "- **Rogen, rbx-forge** update from npm in `package.json`. After one, run `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.",
+			"to": "- **rbx-forge** updates from npm in `package.json`. After one, run `mise run check`."
+		},
+		{
+			"when": {
+				"generator": "none"
+			},
+			"file": "pnpm-workspace.yaml",
+			"from": "  - \"@ldgerrits/rogen\"\n",
+			"to": ""
+		}
+	],
+	"tools": [
+		{
+			"name": "node"
+		},
+		{
+			"name": "pnpm"
+		},
+		{
+			"name": "github:rojo-rbx/rojo"
+		},
+		{
+			"name": "github:JohnnyMorganz/luau-lsp"
+		},
+		{
+			"name": "github:JohnnyMorganz/StyLua"
+		},
+		{
+			"name": "aqua:Kampfkarren/selene"
+		},
+		{
+			"name": "github:lune-org/lune"
+		},
+		{
+			"name": "aqua:rhysd/actionlint"
+		}
+	],
+	"packages": [
+		{
+			"name": "cross-spawn"
+		},
+		{
+			"name": "lint-staged"
+		},
+		{
+			"name": "rbx-forge"
 		}
 	]
 }
