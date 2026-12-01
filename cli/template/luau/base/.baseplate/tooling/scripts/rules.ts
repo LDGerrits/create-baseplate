@@ -11,7 +11,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, isStarter, RECORD_FILE, recordFileOf, recordIn, type Stack } from "../hooks/game.ts";
+import { gameRoot, isStarter, RECORD_FILE, recordIn, type Stack } from "../hooks/game.ts";
 
 export const RULES = {
 	layers: "code sits in the four layers (app, features, game, platform), and each requires only those below it",
@@ -40,13 +40,10 @@ export const STACK_RULES = {
 export const stackRuleOn = (rule: keyof typeof STACK_RULES, game: { starter: boolean; stack: readonly Stack[] }) =>
 	game.starter || STACK_RULES[rule].some((library) => game.stack.includes(library));
 
-/**
- * The text of the file that holds the game's record (what `.baseplate/project.json` says, or, in a game
- * from before it moved, package.json), or "" when there is none.
- */
+/** The text of the game's record, `.baseplate/project.json`, or "" when there is none. */
 export function recordText(root: string = gameRoot()): string {
 	try {
-		return fs.readFileSync(path.join(root, recordFileOf(root)), "utf8");
+		return fs.readFileSync(path.join(root, RECORD_FILE), "utf8");
 	} catch {
 		return "";
 	}

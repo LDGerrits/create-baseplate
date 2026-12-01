@@ -142,9 +142,10 @@ for (const { value: language } of languages) {
 		const dir = path.join(tempDir(), "game");
 		fs.mkdirSync(dir);
 		fs.writeFileSync(path.join(dir, "mise.toml"), "");
+		fs.mkdirSync(path.join(dir, ".baseplate"));
 		fs.writeFileSync(
-			path.join(dir, "package.json"),
-			JSON.stringify({ baseplate: { language, addOns: { managed: "partial", assets: "none" } } }),
+			path.join(dir, ".baseplate", "project.json"),
+			JSON.stringify({ language, addOns: { managed: "partial", assets: "none" } }),
 		);
 		const written = composeKit(dir, language);
 		assert.ok(written.includes(`${SCRIPTS}/dev.ts`));

@@ -1,6 +1,5 @@
 // The game the tooling works on, and what it was made with: the nearest folder with a mise.toml
-// and a `.baseplate` folder (or, in a game from before the record moved, a package.json), from
-// where a task or hook runs (a multi-place game's place folders have neither), and the choices
+// and a `.baseplate` folder, from where a task or hook runs (a multi-place game's place folders have neither), and the choices
 // create-baseplate recorded in `.baseplate/project.json`.
 // `gameModel` adds what the project files say: the places, the folders the Rojo project mounts and
 // the side of each, and whether Rogen writes the project file. A hand-written project file reads the
@@ -11,16 +10,11 @@ import path from "node:path";
 /** Where create-baseplate records what it made: its version, language, add-ons, and what the user turned off in the check. */
 export const RECORD_FILE = ".baseplate/project.json";
 
-/** The game's folder: the nearest one from `from` up that holds mise.toml and `.baseplate` (or package.json). */
+/** The game's folder: the nearest one from `from` up that holds mise.toml and `.baseplate`. */
 export function gameRoot(from: string = process.cwd()): string {
 	let dir = path.resolve(from);
 	for (;;) {
-		if (
-			fs.existsSync(path.join(dir, "mise.toml")) &&
-			(fs.existsSync(path.join(dir, ".baseplate")) || fs.existsSync(path.join(dir, "package.json")))
-		) {
-			return dir;
-		}
+		if (fs.existsSync(path.join(dir, "mise.toml")) && fs.existsSync(path.join(dir, ".baseplate"))) return dir;
 		const up = path.dirname(dir);
 		if (up === dir) return path.resolve(from);
 		dir = up;
@@ -76,9 +70,9 @@ export function generatedProjects(adopted: boolean): { game: string; test: strin
 const isGeneratedProject = (name: string) => /^baseplate\.(game|test)\.project\.json$/.test(name);
 
 /**
- * What a text records: a record file's own content, or, in a game from before the record moved out of
- * package.json, that file's `baseplate` block. Undefined for text with neither, which is the template
- * itself, or isn't JSON.
+ * What a text records: a record file's own content, or the `baseplate` block of a package.json from
+ * before the record moved out of it, as the commit that moved it still has. Undefined for text with
+ * neither, which is the template itself, or isn't JSON.
  */
 export function recordIn(text: string): Record<string, unknown> | undefined {
 	try {
@@ -94,19 +88,13 @@ export function recordIn(text: string): Record<string, unknown> | undefined {
 	}
 }
 
-/** The file that holds the game's record: `.baseplate/project.json`, or, in a game from before it moved, package.json. */
-export const recordFileOf = (root: string = gameRoot()) =>
-	fs.existsSync(path.join(root, RECORD_FILE)) ? RECORD_FILE : "package.json";
-
-/** The game's record: `.baseplate/project.json`, else package.json's `baseplate` block. Undefined for the template itself. */
+/** The game's record, `.baseplate/project.json`. Undefined for the template itself. */
 export function readRecord(root: string = gameRoot()): Record<string, unknown> | undefined {
-	for (const file of [RECORD_FILE, "package.json"]) {
-		try {
-			const record = recordIn(fs.readFileSync(path.join(root, file), "utf8"));
-			if (record !== undefined) return record;
-		} catch {}
+	try {
+		return recordIn(fs.readFileSync(path.join(root, RECORD_FILE), "utf8"));
+	} catch {
+		return undefined;
 	}
-	return undefined;
 }
 
 /**

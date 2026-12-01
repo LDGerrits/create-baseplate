@@ -140,14 +140,8 @@ function wallyFolders(toml: string): string[] {
 	return folders;
 }
 
-/** The game's record, from `.baseplate/project.json`, or from package.json's `baseplate` block in a game from before it moved. */
-function recordOf(host: DoctorHost): Record<string, unknown> | undefined {
-	for (const file of [RECORD_FILE, "package.json"]) {
-		const record = recordIn(host.readFile(path.join(host.root, file)) ?? "");
-		if (record !== undefined) return record;
-	}
-	return undefined;
-}
+/** The game's record, `.baseplate/project.json`. */
+const recordOf = (host: DoctorHost) => recordIn(host.readFile(path.join(host.root, RECORD_FILE)) ?? "");
 
 export function packagesCheck(host: DoctorHost): Check {
 	const at = (...parts: string[]) => path.join(host.root, ...parts);
@@ -195,9 +189,7 @@ export function generatedCheck(host: DoctorHost): Check {
 
 /** The steps the record's `check.off` turns off, which no one has turned back on. */
 export function checkOffCheck(host: DoctorHost): Check | undefined {
-	const recorded =
-		host.readFile(path.join(host.root, RECORD_FILE)) ?? host.readFile(path.join(host.root, "package.json"));
-	const off = Object.entries(checkOffIn(recorded ?? ""));
+	const off = Object.entries(checkOffIn(host.readFile(path.join(host.root, RECORD_FILE)) ?? ""));
 	if (off.length === 0) return undefined;
 	return warn(
 		"check-off",

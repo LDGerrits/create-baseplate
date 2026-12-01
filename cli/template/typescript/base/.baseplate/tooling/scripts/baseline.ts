@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { gameRoot, recordFileOf } from "../hooks/game.ts";
+import { gameRoot, RECORD_FILE } from "../hooks/game.ts";
 import { readCheckOff } from "./rules.ts";
 
 export const REASON = "failing when adopted";
@@ -35,29 +35,22 @@ export function sectionOf(output: string, step: string, lines = 12): string {
 	].join("\n");
 }
 
-/**
- * The record's text with `steps` turned off in `check.off`, in the file's own indentation. A game from
- * before the record moved keeps it in package.json's `baseplate` block, which is edited the same way.
- */
+/** The record's text with `steps` turned off in `check.off`, in the file's own indentation. */
 export function withStepsOff(text: string, steps: string[], reason = REASON): string {
-	type Block = { check?: { off?: Record<string, string> } };
-	const pkg = JSON.parse(text) as Block & { baseplate?: Block };
-	const inBlock = typeof pkg.baseplate === "object" && pkg.baseplate !== null;
-	const record: Block = (inBlock ? pkg.baseplate : pkg) ?? {};
+	const record = JSON.parse(text) as { check?: { off?: Record<string, string> } };
 	const off = { ...record.check?.off };
 	for (const step of steps) off[step] ??= reason;
-	if (inBlock) pkg.baseplate = { ...record, check: { ...record.check, off } };
-	else pkg.check = { ...record.check, off };
+	record.check = { ...record.check, off };
 	// In the file's own style: its indentation (none on one line), line endings and final newline.
 	const eol = text.includes("\r\n") ? "\r\n" : "\n";
 	const body = text.replace(/\s+$/, "");
 	const indent = body.includes("\n") ? (/^([ \t]+)"/m.exec(body)?.[1] ?? "\t") : undefined;
-	return `${JSON.stringify(pkg, undefined, indent).replaceAll("\n", eol)}${text === body ? "" : eol}`;
+	return `${JSON.stringify(record, undefined, indent).replaceAll("\n", eol)}${text === body ? "" : eol}`;
 }
 
 if (import.meta.main) {
 	const root = gameRoot();
-	const recordFile = path.join(root, recordFileOf(root));
+	const recordFile = path.join(root, RECORD_FILE);
 	const turnedOff: string[] = [];
 	let stuck: { step: string; output: string }[] = [];
 	let passed = false;

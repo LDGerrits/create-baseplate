@@ -12,9 +12,6 @@ test("withStepsOff records the steps with their reason, in the file's own indent
 		check: { off: { analyze: "mine", selene: "failing when adopted" } },
 	});
 	assert.deepEqual(JSON.parse(withStepsOff('{"name":"x"}', ["place"])).check.off, { place: "failing when adopted" });
-	// A game from before the record moved out of package.json keeps it in the file's `baseplate` block.
-	const legacy = withStepsOff('{"name":"x","baseplate":{"version":"1"}}', ["place"]);
-	assert.deepEqual(JSON.parse(legacy).baseplate, { version: "1", check: { off: { place: "failing when adopted" } } });
 });
 
 test("a step that can't be turned off fails the check until it passes, and its output is reported without colors", () => {
