@@ -4,6 +4,7 @@ import { replaceExact, replaceSection } from "../../base/text-edit.ts";
 import { type AddOnChoices, type Managed, managedOf } from "../add-ons/questions.ts";
 import {
 	addSkillNotes,
+	copyPlacesFiles,
 	copyPlaceTests,
 	makePlaceWorld,
 	makeSharedWorld,
@@ -45,10 +46,7 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 	for (const entry of fs.readdirSync(at("src"))) {
 		if (entry !== "app" && entry !== "world.d.ts") fs.renameSync(at("src", entry), path.join(common, entry));
 	}
-
-	// The template's shared code (its platform modules) moved in; without it, tsc would reject the
-	// shared code's own type-check, a project with no input.
-	if (fs.readdirSync(common).length === 0) throw new Error("places: the template has no shared code to move");
+	copyPlacesFiles(dir, "typescript");
 
 	const rogen = JSON.parse(read("default.rogen.json")) as Record<string, unknown>;
 	if (managed === "full") makeSharedWorld(dir);

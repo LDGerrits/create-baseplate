@@ -62,7 +62,7 @@ Specs are `<Name>.spec.luau` beside the code, with Jest from `ReplicatedStorage.
 
 ## Several places
 
-With `--places multi`, a Luau game takes Rogen's Luau layout: a `<place>.rogen.json` at the root for each place (`lobby`, `game`), the shared code in `projects/common/src`, and each place's entry scripts, world and end-to-end tests in `projects/<place>/`, and the world they share in `projects/common/world`. Wally's packages stay at the root, shared. luau-lsp types each place with its own sourcemap, and the shared code's specs run in one place. Studio commands name the place: `mise run dev lobby`.
+With `--places multi`, a Luau game takes Rogen's Luau layout: a `<place>.rogen.json` at the root for each place (`lobby`, `game`), the shared code in `projects/common/src`, and each place's entry scripts, world and end-to-end tests in `projects/<place>/`, and the world they share in `projects/common/world`. Wally's packages stay at the root, shared. luau-lsp types each place with its own sourcemap, and the shared code's specs run in one place. Studio commands name the place: `mise run dev lobby`. `Places.teleport({ player }, "lobby")`, in `projects/common/src/platform/places/server/Places.luau`, sends players to a place by its name in the experience, which must be its folder's name.
 
 ## Add-ons
 

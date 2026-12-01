@@ -4,6 +4,7 @@ import { replaceExact, replaceSection } from "../../base/text-edit.ts";
 import { type AddOnChoices, type Managed, managedOf } from "../add-ons/questions.ts";
 import {
 	addSkillNotes,
+	copyPlacesFiles,
 	copyPlaceTests,
 	makePlaceWorld,
 	makeSharedWorld,
@@ -47,8 +48,7 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 	for (const entry of fs.readdirSync(at("src"))) {
 		if (entry !== "app") fs.renameSync(at("src", entry), path.join(common, entry));
 	}
-	// A game that starts with no shared code still needs the folder Rogen reads.
-	if (fs.readdirSync(common).length === 0) fs.writeFileSync(path.join(common, ".gitkeep"), "");
+	copyPlacesFiles(dir, "luau");
 
 	const {
 		name: _name,
