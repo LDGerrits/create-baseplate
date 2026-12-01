@@ -145,19 +145,33 @@ export function variantFiles(language: Language, kit: Kit): string[] {
 }
 
 /** Every file and symbolic link of the language's `base/`, from its root, with `/`. */
+/**
+ * The entries of a template folder, all the way down, but packages installed in it: a source checkout
+ * where a template's own check has run holds its tooling's node_modules, which the built template doesn't.
+ */
+function templateEntries(base: string): fs.Dirent[] {
+	const found: fs.Dirent[] = [];
+	const walk = (folder: string) => {
+		for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+			if (entry.name === "node_modules") continue;
+			found.push(entry);
+			if (entry.isDirectory()) walk(path.join(folder, entry.name));
+		}
+	};
+	walk(base);
+	return found;
+}
+
 export function baseFiles(language: Language): string[] {
 	const base = templateBase(language);
 	const found: string[] = [];
-	for (const entry of fs.readdirSync(base, { recursive: true, withFileTypes: true })) {
+	for (const entry of templateEntries(base)) {
 		if (entry.isDirectory()) continue;
 		const file = path.relative(base, path.join(entry.parentPath, entry.name)).split(path.sep).join("/");
 		if (file !== SYMLINKS_FILE) found.push(file.replace(/(^|\/)_gitignore$/, "$1.gitignore"));
 	}
-	// npm doesn't pack symbolic links, so a built template lists them instead. What lies under a link is the
-	// link's target's, which a source checkout's recursive listing also walks into.
-	const links = Object.keys(baseLinks(language));
-	const own = found.filter((file) => !links.some((link) => file.startsWith(`${link}/`)));
-	return [...new Set([...own, ...links])].sort();
+	// npm doesn't pack symbolic links, so a built template lists them instead.
+	return [...new Set([...found, ...Object.keys(baseLinks(language))])].sort();
 }
 
 /** The symbolic links of the language's `base/` and what each points to, from the root, with `/`. */
@@ -166,7 +180,7 @@ export function baseLinks(language: Language): Record<string, string> {
 	const listed = path.join(base, SYMLINKS_FILE);
 	if (fs.existsSync(listed)) return JSON.parse(fs.readFileSync(listed, "utf8")) as Record<string, string>;
 	const links: Record<string, string> = {};
-	for (const entry of fs.readdirSync(base, { recursive: true, withFileTypes: true })) {
+	for (const entry of templateEntries(base)) {
 		if (!entry.isSymbolicLink()) continue;
 		const at = path.join(entry.parentPath, entry.name);
 		links[path.relative(base, at).split(path.sep).join("/")] = fs.readlinkSync(at);
