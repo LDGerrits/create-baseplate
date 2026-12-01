@@ -5,13 +5,9 @@ import { gameModel } from "../hooks/game.ts";
 import { placeDirs, writeSourcemap } from "./luau-sourcemap.ts";
 import { luneTypes, ROBLOX_TYPES, robloxTypes, seleneLibrary } from "./luau-types.ts";
 
-/** Of these folders (from the game's root), the ones that hold a .luau file, and not the compiler's output. */
-export function luauFolders(root: string, folders: string[]): string[] {
-	return folders.filter((folder) => {
-		const full = path.join(root, folder);
-		if (!fs.existsSync(full) || !fs.statSync(full).isDirectory()) return false;
-		return fs.readdirSync(full, { recursive: true, encoding: "utf8" }).some((file) => /\.luau$/.test(file));
-	});
+/** Of these folders, the ones that hold a .luau file among `files` (the model's, which leave out the compiler's output). */
+export function luauFolders(files: string[], folders: string[]): string[] {
+	return folders.filter((folder) => files.some((file) => file.startsWith(`${folder}/`) && file.endsWith(".luau")));
 }
 
 /**
@@ -39,7 +35,7 @@ if (import.meta.main) {
 	const [tool, flag] = process.argv.slice(2);
 	if (tool === "stylua" || tool === "selene") {
 		const model = gameModel(ROOT);
-		const folders = luauFolders(ROOT, [...model.roots, ...model.tests]);
+		const folders = luauFolders(model.files, [...model.roots, ...model.tests]);
 		if (folders.length === 0) process.exit(0);
 		if (tool === "selene") {
 			seleneLibrary();
@@ -59,16 +55,7 @@ if (import.meta.main) {
 		const runs = placeDirs(ROOT)
 			.map((dir) => {
 				const names = placeFolders(ROOT, dir, [...model.roots, ...model.tests]);
-				const files =
-					flag === "--tooling"
-						? toolingFiles
-						: names.filter((name) => {
-								const full = path.join(ROOT, name);
-								return (
-									fs.existsSync(full) &&
-									fs.readdirSync(full, { recursive: true, encoding: "utf8" }).some((file) => /\.luau$/.test(file))
-								);
-							});
+				const files = flag === "--tooling" ? toolingFiles : luauFolders(model.files, names);
 				return { dir, files };
 			})
 			.filter(({ files }) => files.length > 0)

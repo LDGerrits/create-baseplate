@@ -10,7 +10,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, gameSettings, generatedProjects, placesOf } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, placesOf, tsOption } from "../hooks/game.ts";
 
 export interface SourcemapNode {
 	name: string;
@@ -47,10 +47,8 @@ export function writeSourcemap(placeDir: string, output: string): string | undef
 	const project = path.join(placeDir, generatedProjects(gameSettings(root).adopted).game);
 	if (!fs.existsSync(project)) return `${path.relative(root, project)} is missing: run \`mise run generate\`.`;
 	// A multi-place game's place compiles from tsconfig.<place>.json at the root.
-	const tsconfig = path.join(root, placeDir === root ? "tsconfig.json" : `tsconfig.${path.basename(placeDir)}.json`);
-	const text = fs.readFileSync(tsconfig, "utf8");
-	const option = (name: string, fallback: string) =>
-		path.resolve(root, new RegExp(`"${name}":\\s*"([^"]+)"`).exec(text)?.[1] ?? fallback);
+	const tsconfig = placeDir === root ? "tsconfig.json" : `tsconfig.${path.basename(placeDir)}.json`;
+	const option = (name: string, fallback: string) => path.resolve(root, tsOption(root, tsconfig, name, fallback));
 	let sourcemap: SourcemapNode;
 	try {
 		sourcemap = JSON.parse(

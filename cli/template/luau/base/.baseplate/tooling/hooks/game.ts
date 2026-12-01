@@ -165,6 +165,9 @@ export interface Mount {
 /** The libraries the stack rules are about, found in the game's Wally or npm dependencies. */
 export type Stack = "remo" | "flamework-networking" | "profilestore" | "lapis";
 
+/** The tool managers whose files a project may keep besides mise.toml, in the order they are read. */
+export const MANAGER_FILES = ["rokit.toml", "aftman.toml", "foreman.toml"] as const;
+
 /** The tools the game is set up for: each is run only when its config is there. */
 export interface Tools {
 	stylua: boolean;
@@ -204,6 +207,8 @@ export interface GameModel extends GameSettings {
 	layerRoots: string[];
 	/** The folders of tests that exist (`tests/`, or a place's). */
 	tests: string[];
+	/** Every file under `roots` and `tests`, from the game's root, without packages and build output. */
+	files: string[];
 	/** Specs that ree runs (an `*.engine.spec` is for the real engine alone), UI stories and end-to-end tests the game has. */
 	hasSpecs: boolean;
 	hasStories: boolean;
@@ -254,6 +259,15 @@ export function mountOfFile(mounts: Mount[], file: string): { mount: Mount; inst
 	const names =
 		below.length === 0 ? [] : [...below.slice(0, -1), ...(last === "init" || last === undefined ? [] : [last])];
 	return { mount: best, instance: [...best.instance, ...names] };
+}
+
+/** The end-to-end tests' folder for a source file: its place's, and for the shared code the `game` place's, else the first's. */
+export function e2eFolderOf(places: Pick<Place, "name" | "dir">[], file: string): string {
+	const place =
+		places.find((one) => one.dir !== "." && file.startsWith(`${one.dir}/`)) ??
+		places.find((one) => one.name === "game") ??
+		places[0];
+	return path.posix.join(place?.dir ?? ".", "tests", "e2e");
 }
 
 /** The file to change to map something into the place: the Rogen config where Rogen writes the project file, else the project file. */
@@ -363,7 +377,7 @@ export function languageOf(root: string): GameModel["language"] {
 }
 
 /** A compiler option of a tsconfig (which may hold comments), as a path from the root. */
-function tsOption(root: string, file: string, name: string, fallback: string): string {
+export function tsOption(root: string, file: string, name: string, fallback: string): string {
 	let text = "";
 	try {
 		text = fs.readFileSync(path.join(root, file), "utf8");
@@ -457,13 +471,14 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		roots,
 		layerRoots: layerRootsOf(roots, settings.layout),
 		tests,
+		files: found,
 		hasSpecs,
 		hasStories: found.some((file) => /\.story\.(luau?|tsx?)$/.test(file)),
 		hasE2E,
 		jest,
 		hasJest,
 		jestSpecs: hasJest && (hasSpecs || hasE2E),
-		toolManager: ["rokit.toml", "aftman.toml", "foreman.toml"].find((file) => fs.existsSync(path.join(root, file))),
+		toolManager: MANAGER_FILES.find((file) => fs.existsSync(path.join(root, file))),
 		testRoots: uniqueNames(code.map((mount) => containerOf(mount.instance))),
 	};
 }
@@ -489,7 +504,7 @@ const SKIPPED_FOLDERS = new Set([
 	"ServerPackages",
 	"DevPackages",
 	".git",
-	"world",
+	".luau-lsp",
 ]);
 
 const isDirectory = (root: string, dir: string) => {
@@ -546,8 +561,11 @@ function rootOf(mountPath: string): string {
 	return src === -1 ? (parts[0] ?? ".") : parts.slice(0, src + 1).join("/");
 }
 
-/** Every file under these folders, from the game's root, leaving out the packages, build output and the world. */
-function filesIn(root: string, dirs: string[]): string[] {
+/**
+ * Every file under these folders (`.` for the whole game), from the game's root, leaving out the
+ * packages, build output and, at the root, the world.
+ */
+export function filesIn(root: string, dirs: string[]): string[] {
 	const files: string[] = [];
 	const walk = (dir: string) => {
 		let entries: fs.Dirent[];
@@ -557,9 +575,9 @@ function filesIn(root: string, dirs: string[]): string[] {
 			return;
 		}
 		for (const entry of entries) {
-			const at = `${dir}/${entry.name}`;
+			const at = dir === "." ? entry.name : `${dir}/${entry.name}`;
 			if (entry.isDirectory()) {
-				if (!SKIPPED_FOLDERS.has(entry.name)) walk(at);
+				if (!SKIPPED_FOLDERS.has(entry.name) && at !== "world") walk(at);
 			} else files.push(at);
 		}
 	};

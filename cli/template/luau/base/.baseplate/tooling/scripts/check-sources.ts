@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { gameModel, sideOfFile } from "../hooks/game.ts";
+import { e2eFolderOf, filesIn, gameModel, sideOfFile } from "../hooks/game.ts";
+import { luauCode } from "./code.ts";
 import { layerErrors, requireEdges, type SourcemapNode } from "./layer-edges.ts";
 import { cycleErrors, rootOf, sideOfRoot, structureErrors } from "./layers.ts";
 import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
@@ -18,17 +19,6 @@ import {
 } from "./source-rules.ts";
 import { unguardedRemotes } from "./unguarded-remotes.ts";
 
-const SKIPPED = new Set([
-	"node_modules",
-	"Packages",
-	"ServerPackages",
-	"DevPackages",
-	"build",
-	"dist",
-	".git",
-	".luau-lsp",
-]);
-
 const model = gameModel();
 const sourceRoots = model.roots;
 const layerRoots = model.layerRoots;
@@ -37,17 +27,13 @@ const errors: string[] = [];
 const rules = readRules();
 errors.push(...unknownRuleErrors(rules.unknown));
 
-function filesUnder(dir: string): string[] {
-	if (!fs.existsSync(dir)) return [];
-	return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-		const at = path.posix.join(dir, entry.name);
-		if (entry.isDirectory()) return SKIPPED.has(entry.name) ? [] : filesUnder(at);
-		return /\.luau?$/.test(entry.name) ? [at] : [];
-	});
-}
-
-const sources = sourceRoots.flatMap(filesUnder);
+const isSource = (file: string) => /\.luau?$/.test(file);
+const sources = model.files.filter((file) => isSource(file) && sourceRoots.some((root) => file.startsWith(`${root}/`)));
 const inSources = new Set(sources);
+// Each source, read once.
+const texts = new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]));
+const read = (file: string) => texts.get(file) ?? (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+const code = (file: string) => luauCode(read(file));
 
 for (const file of sources) {
 	if (/\.test\.luau?$/.test(file)) {
@@ -56,16 +42,13 @@ for (const file of sources) {
 		);
 	}
 }
-for (const file of filesUnder(".")) {
+for (const file of filesIn(model.root, ["."])) {
 	if (/\.spec\.luau?$/.test(file) && !inSources.has(file)) {
 		errors.push(
 			`${file}: a spec outside ${sourceRoots.join(", ")} is in no project file, so it never runs. Move it next to the code it tests.`,
 		);
 	}
 }
-
-const code = (file: string) =>
-	fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/--\[(=*)\[[\s\S]*?\]\1\]|--.*$/gm, "") : "";
 
 const ROUTE = /^(server|shared|client)$/;
 const SUFFIX = /@(server|client|shared)$/;
@@ -138,11 +121,10 @@ if (model.layout === "rojo") {
 for (const file of sources) {
 	const side = sideOfFile(model.mounts, file) ?? (model.generator === "rogen" ? routeOf(file)?.side : undefined);
 	if (side === "server" || side === "client" || side === "shared") {
-		errors.push(...sideErrors(file, side, fs.readFileSync(file, "utf8")));
+		errors.push(...sideErrors(file, side, read(file)));
 	}
 }
 
-const sourceSet = new Set(sources);
 const edgeKeys = new Set<string>();
 const edges: [string, string][] = [];
 // The layers are checked through the sourcemap, so a game without them doesn't need it.
@@ -153,7 +135,7 @@ for (const { dir } of model.starter || !rules.off.has("layers") ? model.places :
 		continue;
 	}
 	const tree = JSON.parse(fs.readFileSync(sourcemap, "utf8")) as SourcemapNode;
-	for (const edge of requireEdges(tree, dir, sourceSet, (file) => fs.readFileSync(file, "utf8"))) {
+	for (const edge of requireEdges(tree, dir, inSources, read)) {
 		if (edgeKeys.has(edge.join(">"))) continue;
 		edgeKeys.add(edge.join(">"));
 		edges.push(edge);
@@ -161,30 +143,25 @@ for (const { dir } of model.starter || !rules.off.has("layers") ? model.places :
 }
 errors.push(...underRule("layers", rules.off, layerErrors(edges, layerRoots)), ...cycleErrors(edges, layerRoots));
 
-if (stackRuleOn("remotes", model)) {
-	errors.push(...unguardedRemotes(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))));
-}
-const read = (file: string) => fs.readFileSync(file, "utf8");
-const multi = fs.existsSync("projects");
-const places = model.places.map((place) => place.name);
+if (stackRuleOn("remotes", model)) errors.push(...unguardedRemotes(texts));
 const testDirs = model.tests.map((dir) => `${dir}/e2e`);
-const testFolder = (file: string) => {
-	if (!multi) return "tests/e2e";
-	const place = file.split("/")[1] ?? "";
-	return `projects/${place === "common" ? (places.includes("game") ? "game" : places[0]) : place}/tests/e2e`;
-};
 const e2eTests = testDirs.flatMap((dir) =>
 	fs.existsSync(dir) ? fs.readdirSync(dir).map((file) => path.posix.join(dir, file)) : [],
 );
+const dataStore = stackRuleOn("dataStore", model);
 errors.push(
 	...underRule("naming", rules.off, namingErrors(sources)),
 	...sources.flatMap((file) => [
 		...silencedErrors(file, read(file)),
-		...(stackRuleOn("dataStore", model) ? dataStoreErrors(file, read(file)) : []),
+		...(dataStore ? dataStoreErrors(file, read(file)) : []),
 		...focusedErrors(file, read(file)),
 	]),
 	...underRule("specs", rules.off, specErrors(sources, read)),
-	...underRule("e2e", rules.off, e2eErrors(sources, e2eTests, read, testFolder)),
+	...underRule(
+		"e2e",
+		rules.off,
+		e2eErrors(sources, e2eTests, read, (file) => e2eFolderOf(model.places, file)),
+	),
 	...underRule("stories", rules.off, storyErrors(sources, read)),
 	...(fs.existsSync("wally.lock") ? duplicateErrors(read("wally.lock")) : []),
 );

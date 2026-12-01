@@ -1,16 +1,9 @@
-const codeOnly = (code: string) =>
-	code.replace(
-		/--\[(=*)\[[\s\S]*?\]\1\]|--[^\n]*|\[(=*)\[[\s\S]*?\]\2\]|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g,
-		(match) => {
-			const blank = match.replace(/[^\n]/g, " ");
-			return /^["'`]/.test(match) ? match : blank;
-		},
-	);
+import { luauCode } from "./code.ts";
 
 export function unguardedRemotes(files: Map<string, string>): string[] {
 	const problems: string[] = [];
 	for (const [file, code] of files) {
-		const lines = codeOnly(code).split("\n");
+		const lines = luauCode(code).split("\n");
 		lines.forEach((line, index) => {
 			const taken = /\bOnServer(Event|Invoke)\b/.exec(line)?.[0];
 			if (taken === undefined) return;
@@ -86,7 +79,7 @@ function pathAt(code: string, at: number): string[] {
 function unthrottledRemotes(files: Map<string, string>): string[] {
 	const problems: string[] = [];
 	for (const [file, original] of files) {
-		const code = codeOnly(original);
+		const code = luauCode(original);
 		const create = /\bRemo\.createRemotes\s*\(/.exec(code);
 		if (create === null) continue;
 		const lineOf = (at: number) => code.slice(0, at).split("\n").length;

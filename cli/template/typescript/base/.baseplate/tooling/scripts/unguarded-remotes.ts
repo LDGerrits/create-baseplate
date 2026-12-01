@@ -1,4 +1,5 @@
 import path from "node:path";
+import { typescriptCode } from "./code.ts";
 
 const TRUSTS = /\/\/\s*trusts-client:\s*\S/;
 
@@ -55,7 +56,7 @@ function closing(text: string, open: number): number {
 }
 
 function flatten(text: string): string {
-	let flat = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+	let flat = typescriptCode(text);
 	for (let previous = ""; previous !== flat; ) {
 		previous = flat;
 		flat = flat
@@ -70,7 +71,7 @@ function middlewareKeys(config: string): string[] {
 	const start = /\bmiddleware\s*:\s*\{/.exec(config);
 	if (start === null) return [];
 	const open = start.index + start[0].length - 1;
-	const raw = config.slice(open + 1, closing(config, open)).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+	const raw = typescriptCode(config.slice(open + 1, closing(config, open)));
 	const body = flatten(raw.replace(/\[\s*\]|\{\s*\}/g, "EMPTY"));
 	return body
 		.split(",")
