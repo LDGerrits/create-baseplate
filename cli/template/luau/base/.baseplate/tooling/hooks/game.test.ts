@@ -13,6 +13,7 @@ import {
 	recordIn,
 	sideOf,
 	sideOfFile,
+	wallyFolders,
 } from "./game.ts";
 
 /** A game folder holding these files (JSON given as values), with a package.json and a mise.toml. */
@@ -582,4 +583,9 @@ test("the record is .baseplate/project.json; a package.json's baseplate block, f
 		assert.equal(readRecord(root), undefined, "the template itself records nothing");
 		assert.equal(gameSettings(root).template, true);
 	});
+});
+
+test("reads the Wally folders a wally.toml needs, whichever quotes its values have", () => {
+	const toml = `[dependencies]\nRemo = 'littensy/remo@=1.5.3'\n\n[server-dependencies]\n\n[dev-dependencies]\nJest = "jsdotlua/jest@=3.10.0"\n`;
+	assert.deepEqual(wallyFolders(toml), ["Packages", "DevPackages"]);
 });

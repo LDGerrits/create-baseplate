@@ -496,7 +496,7 @@ export function wallyFolders(toml: string): string[] {
 	for (const line of toml.split(/\r?\n/)) {
 		realm = /^\s*\[([\w-]+)\]/.exec(line)?.[1] ?? realm;
 		const folder = WALLY_REALMS[realm];
-		if (folder !== undefined && /^\s*[\w-]+\s*=\s*"[^"\s]+\/[^"\s]+@/.test(line) && !folders.includes(folder)) {
+		if (folder !== undefined && /^\s*[\w-]+\s*=\s*["'][^"'\s]+\/[^"'\s]+@/.test(line) && !folders.includes(folder)) {
 			folders.push(folder);
 		}
 	}

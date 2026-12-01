@@ -4,7 +4,7 @@
 -- a file routed to the wrong side compiles fine but errors in Studio; this finds
 -- it without opening Studio.
 --
--- Usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl> [<place> <place>=<file>,...]
+-- Usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl> [<place> <place>=<file>,... | *=<file>]
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -14,17 +14,18 @@ type Instance = roblox.Instance
 
 local placePath = process.args[1]
 if placePath == nil then
-	print("usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl> [<place> <place>=<file>,...]")
+	print("usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl> [<place> <place>=<file>,... | *=<file>]")
 	process.exit(2)
 end
 
 local game = roblox.deserializePlace(fs.readFile(placePath))
 
 -- The file that maps the packages' scopes in the place checked, which a problem names: check.ts passes
--- each place's (its Rogen config where Rogen writes the project file, else the project file).
+-- each place's (its Rogen config where Rogen writes the project file, else the project file), named *
+-- in a game of one place, whose name is its folder's and may hold a space.
 local mappedIn = "the project file"
 for name, file in string.gmatch(process.args[3] or "", "([^,=]+)=([^,]+)") do
-	if name == process.args[2] then
+	if name == "*" or name == process.args[2] then
 		mappedIn = file
 	end
 end
