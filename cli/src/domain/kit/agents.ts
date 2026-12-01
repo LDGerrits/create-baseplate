@@ -3,7 +3,7 @@ import path from "node:path";
 import { recordIn } from "../../../template/luau/base/.baseplate/tooling/hooks/game.ts";
 import { checkOffIn } from "../../../template/luau/base/.baseplate/tooling/scripts/rules.ts";
 import { templateBase, templateExtras } from "../../base/template.ts";
-import { replaceExact, replaceSection } from "../../base/text-edit.ts";
+import { keepMarked, replaceExact, replaceSection } from "../../base/text-edit.ts";
 import type { Language } from "../add-ons/language.ts";
 import { manifestOf } from "../add-ons/manifest.ts";
 import { type Condition, holds, type Model, modelOf } from "./kit.ts";
@@ -74,9 +74,6 @@ const linesOf = (block: Block, model: Model): string[] =>
 		})
 		.map((line) => line.replace(LINE_MARKER, ""));
 
-const BLOCK_START = /^<!-- when: (.+?) -->\s*$/;
-const BLOCK_END = /^<!-- end -->\s*$/;
-
 /** Whether a text has markers: a line's `<!-- when: … -->` or a block's. */
 export const hasMarkers = (text: string) => /<!-- when: .+? -->/.test(text);
 
@@ -86,25 +83,7 @@ export const hasMarkers = (text: string) => /<!-- when: .+? -->/.test(text);
  * `<!-- end -->` line; a line's marker comes at its end, as in AGENTS.md.
  */
 export function composeMarked(text: string, model: Model): string {
-	const out: string[] = [];
-	const open: boolean[] = [];
-	for (const line of text.split("\n")) {
-		const block = BLOCK_START.exec(line)?.[1];
-		if (block !== undefined) {
-			open.push(holds(model, parseCondition(block)));
-			continue;
-		}
-		if (BLOCK_END.test(line)) {
-			open.pop();
-			continue;
-		}
-		if (!open.every(Boolean)) continue;
-		const when = LINE_MARKER.exec(line)?.[1];
-		if (when !== undefined && !holds(model, parseCondition(when))) continue;
-		out.push(line.replace(LINE_MARKER, ""));
-	}
-	// A block left out must not leave two blank lines where it was.
-	return out.join("\n").replace(/\n{3,}/g, "\n\n");
+	return keepMarked(text, (condition) => holds(model, parseCondition(condition)));
 }
 
 /** What an empty project's AGENTS.md says that the starter's text can't: written from the project's own files. */

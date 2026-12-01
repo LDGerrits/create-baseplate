@@ -17,14 +17,14 @@ onStart() {
 
 It grants a purchase once, keeping the latest 50 purchase IDs in the data's `purchaseIds`, and tells Roblox it is granted only after a save that holds it (`save(userId, (saved) => ...)` waits for one); until then Roblox offers the receipt again, in this server or the player's next. A purchase whose player's data isn't loaded, whose product has nothing registered (with a warning) or whose grant throws changes nothing and waits for Roblox to offer it again. Its spec drives `processReceipt` with a receipt made in the spec, as a feature's spec of its products can.
 
-It holds the game passes too. A feature registers what a pass does for a player who owns it, run once their data has loaded (Roblox is asked then) and as soon as one buys it in the game, and asks `ownsPass(player, passId)` where it matters, such as before doubling a reward:
+`GamePassService`, beside it, holds the game passes. A feature registers what a pass does for a player who owns it, run once their data has loaded (Roblox is asked then) and as soon as one buys it in the game, and asks `owns(player, passId)` where it matters, such as before doubling a reward:
 
 ```ts
 onStart() {
-	this.purchases.registerPass(VIP_PASS_ID, (player) => {
+	this.gamePasses.register(VIP_PASS_ID, (player) => {
 		player.SetAttribute("Vip", true);
 	});
 }
 ```
 
-Owning the pass is the record: keep what it gives out of saved data, so it is given again in each server, and a pass bought on the website counts at the next join. To prompt a purchase, the client calls `MarketplaceService.PromptGamePassPurchase(player, passId)`; the server hears the result itself, so no remote is needed. A spec checks ownership with `PurchaseService.withPassCheck(playerData, (userId, passId) => ...)` instead of asking Roblox.
+Owning the pass is the record: keep what it gives out of saved data, so it is given again in each server, and a pass bought on the website counts at the next join. To prompt a purchase, the client calls `MarketplaceService.PromptGamePassPurchase(player, passId)`; the server hears the result itself, so no remote is needed. A spec checks ownership with `GamePassService.withPassCheck((userId, passId) => ...)` instead of asking Roblox.

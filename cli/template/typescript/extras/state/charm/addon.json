@@ -13,10 +13,7 @@
 		}
 	},
 	"byData": {
-		"lapis": {
-			"files": "files-data"
-		},
-		"profilestore": {
+		"lapis|profilestore": {
 			"files": "files-data"
 		}
 	}

@@ -130,7 +130,11 @@ export function makeRojoLayout(dir: string, language: Language, name: string, ch
 		),
 	);
 	for (const { file, from, to, when } of textEditsOf(language)) {
-		if (!Object.entries(when ?? {}).every(([question, value]) => choices[question] === value)) continue;
+		if (
+			!Object.entries(when ?? {}).every(([question, values]) => values.split("|").includes(choices[question] ?? ""))
+		) {
+			continue;
+		}
 		write(file, replaceExact(read(file), from, to, `layout: ${file}`));
 	}
 }

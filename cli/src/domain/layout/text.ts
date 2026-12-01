@@ -35,7 +35,7 @@ export interface TextEdit {
 	file: string;
 	from: string;
 	to: string;
-	/** The add-on choices whose text it edits: it applies only to a game that has them all. */
+	/** The add-on choices whose text it edits: it applies only to a game that has them all (`a|b` for either). */
 	when?: Record<string, string>;
 }
 
@@ -229,11 +229,7 @@ const TYPESCRIPT: TextEdit[] = [
 	edit("AGENTS.md", '"../../round/client/round-slice"', '"../round/round-slice"', { state: "reflex" }),
 	edit("AGENTS.md", '"../../player-data/client/player-data-slice"', '"../player-data/player-data-slice"', {
 		state: "reflex",
-		data: "lapis",
-	}),
-	edit("AGENTS.md", '"../../player-data/client/player-data-slice"', '"../player-data/player-data-slice"', {
-		state: "reflex",
-		data: "profilestore",
+		data: "lapis|profilestore",
 	}),
 	edit(".agents/skills/build-ui/SKILL.md", '"../../../platform/ui/client/text"', '"../../platform/ui/text"', {
 		state: "reflex",

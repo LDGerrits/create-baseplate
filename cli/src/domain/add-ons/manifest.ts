@@ -34,7 +34,8 @@ export interface Manifest {
 	byManaged?: Record<string, { files?: string; agents?: string }>;
 	/**
 	 * What the choice adds when the game saves player data with that library:
-	 * `{ lapis: { files, replaceText } }` copies that folder over `files/` and makes those edits too.
+	 * `{ "lapis|profilestore": { files, replaceText } }` copies that folder over `files/` and makes those
+	 * edits too. A key is one choice, or several separated by `|`.
 	 */
 	byData?: Record<string, { files?: string; replaceText?: TextReplacement[] }>;
 	/** Choices of other questions this one can't go with, and why. */

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { templateExtras } from "../../base/template.ts";
-import { replaceExact, replaceSection } from "../../base/text-edit.ts";
+import { keepMarked, replaceExact, replaceSection } from "../../base/text-edit.ts";
 import type { Language } from "./language.ts";
 import { manifestOf } from "./manifest.ts";
 import { type AddOnChoices, addOnsByLanguage, managedOf } from "./questions.ts";
@@ -23,7 +23,7 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		const from = path.join(templateExtras(language), name, value);
 		const variant = manifest.byUi?.[chosen.ui ?? ""];
 		const managedVariant = manifest.byManaged?.[managedOf(chosen)];
-		const dataVariant = manifest.byData?.[full.data ?? ""];
+		const dataVariant = variantFor(manifest.byData, full.data);
 
 		for (const file of manifest.removeFiles ?? []) fs.rmSync(path.join(dir, file), { force: true, recursive: true });
 		const files = path.join(from, "files");
@@ -53,42 +53,26 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 	}
 }
 
-const WHEN = /\s*<!-- when: (.+?) -->\s*$/;
-const BLOCK_START = /^<!-- when: (.+?) -->\s*$/;
-const BLOCK_END = /^<!-- end -->\s*$/;
-
-const holdsFor = (chosen: AddOnChoices, condition: string) =>
-	condition.split(",").every((pair) => {
-		const [question = "", values = ""] = pair.split("=").map((part) => part.trim());
-		return values.split("|").includes(chosen[question] ?? "");
-	});
-
 /**
  * An add-on's AGENTS.md for the game's choices, marked as a kit file is but on the add-on questions: a
  * line ending in `<!-- when: data=lapis|profilestore -->` is kept only where each question named has
  * one of the values listed, and a block from a `<!-- when: … -->` line to an `<!-- end -->` line the
- * same way. The markers go.
+ * same way. A marker naming a question the language doesn't ask fails, so a typo can't drop text.
  */
 export function forChoices(text: string, chosen: AddOnChoices): string {
-	const out: string[] = [];
-	const open: boolean[] = [];
-	for (const line of text.split("\n")) {
-		const block = BLOCK_START.exec(line)?.[1];
-		if (block !== undefined) {
-			open.push(holdsFor(chosen, block));
-			continue;
-		}
-		if (BLOCK_END.test(line)) {
-			open.pop();
-			continue;
-		}
-		if (!open.every(Boolean)) continue;
-		const when = WHEN.exec(line)?.[1];
-		if (when !== undefined && !holdsFor(chosen, when)) continue;
-		out.push(line.replace(WHEN, ""));
-	}
-	return out.join("\n").replace(/\n{3,}/g, "\n\n");
+	return keepMarked(text, (condition) =>
+		condition.split(",").every((pair) => {
+			const [question = "", values = ""] = pair.split("=").map((part) => part.trim());
+			const value = chosen[question];
+			if (value === undefined) throw new Error(`An AGENTS.md marker names "${question}", which isn't a question`);
+			return values.split("|").includes(value);
+		}),
+	);
 }
+
+/** The variant whose key lists the choice: a key is one value, or several as `lapis|profilestore`. */
+const variantFor = <T>(variants: Record<string, T> | undefined, value: string | undefined): T | undefined =>
+	Object.entries(variants ?? {}).find(([key]) => value !== undefined && key.split("|").includes(value))?.[1];
 
 function editPackage(dir: string, add: Record<string, string>, remove: string[]) {
 	const file = path.join(dir, "package.json");
