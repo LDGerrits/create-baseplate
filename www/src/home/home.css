@@ -1052,6 +1052,104 @@ section > .wrap > p.lede {
 	margin-top: 12px;
 }
 
+/* ---------- studio ---------- */
+.studio {
+	padding-top: 200px;
+	text-align: center;
+}
+.studio h2 {
+	margin: 0 auto;
+	max-width: 20ch;
+}
+.studio .wrap > p.lede {
+	margin: 18px auto 0;
+	max-width: 44ch;
+	color: var(--muted);
+	font-size: 1.0625rem;
+	line-height: 1.55;
+	text-wrap: balance;
+}
+.flow {
+	margin: 64px auto 0;
+	max-width: 54rem;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+	align-items: end;
+	gap: 24px;
+}
+.node {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+.files {
+	width: 11rem;
+	height: 100px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 6px;
+	padding: 0 18px;
+	text-align: left;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--field);
+	font: 400 0.8125rem / 1.2 var(--mono);
+	color: var(--ink);
+}
+.slab {
+	width: 15rem;
+	height: 100px;
+	overflow: visible;
+}
+.cap {
+	margin: 18px 0 0;
+	max-width: 15rem;
+	font-size: 0.9375rem;
+	line-height: 1.45;
+	color: var(--muted);
+	text-wrap: balance;
+}
+.cap b {
+	font-weight: 500;
+	color: var(--ink);
+}
+.links {
+	list-style: none;
+	margin: 0;
+	padding: 0 0 52px;
+	display: grid;
+	gap: 22px;
+	font-size: 0.875rem;
+	color: var(--muted);
+}
+.links li {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.links li::after {
+	content: "";
+	height: 1px;
+	background: linear-gradient(90deg, var(--faint), var(--faint)) left / 100% 1px no-repeat;
+	mask: linear-gradient(90deg, #000 calc(100% - 7px), transparent 0);
+	position: relative;
+}
+.links li::before {
+	content: "";
+	order: 2;
+	align-self: flex-end;
+	width: 7px;
+	height: 7px;
+	margin-top: -10px;
+	border-top: 1px solid var(--faint);
+	border-right: 1px solid var(--faint);
+	transform: rotate(45deg);
+}
+.links li.dashed::after {
+	background: repeating-linear-gradient(90deg, var(--faint) 0 5px, transparent 5px 9px);
+}
+
 /* ---------- stack and agents ---------- */
 .stack {
 	padding-top: 200px;
@@ -1274,6 +1372,7 @@ footer {
 		bottom: 10px;
 	}
 	.why,
+	.studio,
 	.catch,
 	.setup,
 	.adopt,
@@ -1301,6 +1400,36 @@ footer {
 	}
 	.tools {
 		column-gap: 24px;
+	}
+	.flow {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 28px;
+		margin-top: 44px;
+		justify-items: center;
+	}
+	.links {
+		padding: 0;
+		gap: 10px;
+	}
+	.links li {
+		flex-direction: row;
+		justify-content: center;
+		align-items: baseline;
+		gap: 8px;
+	}
+	.links li::after {
+		display: none;
+	}
+	.links li::before {
+		order: 0;
+		align-self: auto;
+		width: auto;
+		height: auto;
+		margin: 0;
+		border: 0;
+		transform: none;
+		content: "↓";
+		color: var(--faint);
 	}
 	.tools li {
 		font-size: 1.0625rem;

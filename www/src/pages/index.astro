@@ -9,9 +9,11 @@ import "../home/home.css";
 import Plate from "../home/Plate.astro";
 import PlateDefs from "../home/PlateDefs.astro";
 import PlayPause from "../home/PlayPause.astro";
-import { REPOSITORY } from "../site.ts";
+import { REPOSITORY, SITE_URL } from "../site.ts";
 
 const title = "Create Baseplate";
+const headline = "The best way to build Roblox games with AI.";
+const image = new URL("/og.png", SITE_URL ?? Astro.url).href;
 const description =
 	"The best way to build Roblox games with AI. One command sets up a new or existing game for AI agents. Your agent can test its own work without opening Studio.";
 ---
@@ -22,6 +24,20 @@ const description =
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{title}</title>
 		<meta name="description" content={description} />
+		{SITE_URL !== undefined && <link rel="canonical" href={new URL("/", SITE_URL).href} />}
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="icon" href="/favicon.png" type="image/png" sizes="48x48" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content={title} />
+		<meta property="og:title" content={headline} />
+		<meta property="og:description" content={description} />
+		{SITE_URL !== undefined && <meta property="og:url" content={new URL("/", SITE_URL).href} />}
+		<meta property="og:image" content={image} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={`${headline} pnpm create baseplate my-game, above a baseplate.`} />
+		<meta name="twitter:card" content="summary_large_image" />
 		<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -54,7 +70,7 @@ const description =
 		</header>
 		<main>
 			<section class="hero" aria-labelledby="h1">
-				<h1 id="h1" class="wrap">The best way to build Roblox games with AI.</h1>
+				<h1 id="h1" class="wrap">{headline}</h1>
 				<p class="sub wrap">
 					<span>One command sets up a new or existing game for AI agents.</span>{" "}
 					<span>Your agent can test its own work without opening Studio.</span>
@@ -209,6 +225,32 @@ const description =
 							</div>
 						</div>
 					</figure>
+				</div>
+			</section>
+
+			<section class="studio" id="studio" aria-labelledby="s-studio">
+				<div class="wrap">
+					<h2 id="s-studio">Works with Studio, not instead of it.</h2>
+					<p class="lede">Keep building the map in Studio, with your team. The code comes in from files.</p>
+					<div class="flow">
+						<div class="node">
+							<div class="files" aria-hidden="true"><span>src/server</span><span>src/client</span><span>src/shared</span></div>
+							<p class="cap"><b>The code</b> in files, where your agent works</p>
+						</div>
+						<ul class="links">
+							<li>Rojo syncs it in live</li>
+							<li class="dashed">Your agent builds through Studio's MCP</li>
+						</ul>
+						<div class="node">
+							<svg class="slab" viewBox="566 296 308 100" aria-hidden="true"
+								><path class="pad-f" d="M570 379.3V391.7H870V379.3Z"></path><path
+									class="pad-t"
+									d="M570 379.3L603.3 299.8H836.7L870 379.3Z"></path><path class="pad-m" d="M664.7 351.1L670 319.6H770L775.3 351.1Z"
+								></path></svg
+							>
+							<p class="cap"><b>The map</b> in Studio, with Team Create</p>
+						</div>
+					</div>
 				</div>
 			</section>
 

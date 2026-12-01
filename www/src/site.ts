@@ -1,4 +1,4 @@
-export const SITE_URL: string | undefined = undefined;
+export const SITE_URL: string | undefined = "https://create-baseplate.vercel.app";
 
 export const REPOSITORY = "https://github.com/LDGerrits/create-baseplate";
 

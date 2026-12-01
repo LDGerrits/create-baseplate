@@ -87,3 +87,17 @@ test("the home page is its own page, and points agents at llms.txt", () => {
 	assert.match(html, /href="\/llms\.txt"/);
 	assert.match(html, /href="\/getting-started\/"/);
 });
+
+test("every page has the icons, and a link preview with the image", () => {
+	for (const file of ["favicon.svg", "favicon.png", "apple-touch-icon.png", "og.png"]) {
+		assert.ok(fs.existsSync(path.join(DIST, file)), `${file} is missing`);
+	}
+	for (const html of ["index.html", "getting-started/index.html"]) {
+		const text = fs.readFileSync(path.join(DIST, html), "utf8");
+		assert.match(text, /rel="(shortcut )?icon" href="\/favicon\.svg"/, html);
+		assert.match(text, /rel="apple-touch-icon"/, html);
+		if (SITE_URL !== undefined) {
+			assert.ok(text.includes(`property="og:image" content="${new URL("/og.png", SITE_URL).href}"`), html);
+		}
+	}
+});
