@@ -7,10 +7,10 @@
 // only Studio changed is taken, a file both changed is merged three ways (rbx-merge for .rbxm and
 // .rbxmx, a key by key merge for the project files, git merge-file for other text), and a file
 // only the pull changed stays.
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import spawn from "cross-spawn";
 import { tidyWorld } from "./world-tidy.ts";
 
 export type Run = (
@@ -25,17 +25,11 @@ export const gitEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
 	...extra,
 });
 
-/** Tools that are executables everywhere, run without a shell; the rest (rogen, forge) are npm's .cmd shims on Windows. */
-const EXECUTABLES = new Set(["git", "rbx-merge", "rojo", "lune"]);
-
+// cross-spawn runs an executable (git, rbx-merge, rojo, lune) without a shell, and on Windows an npm
+// .cmd shim (rogen, forge) through cmd with each argument quoted, so a path with a space reaches it whole.
 export const realRun: Run = (command, args, options) => {
-	// Windows runs a .cmd shim only through a shell, which splits unquoted arguments at spaces (a
-	// path under a user name like "John Smith"), so each argument is quoted there.
-	const shell = process.platform === "win32" && !EXECUTABLES.has(command);
-	const quoted = args.map((arg) => `"${arg.replaceAll('"', '""')}"`);
-	const result = spawnSync(shell ? [command, ...quoted].join(" ") : command, shell ? [] : args, {
+	const result = spawn.sync(command, args, {
 		encoding: "utf8",
-		shell,
 		maxBuffer: 256 * 1024 * 1024,
 		...options,
 		env: options?.env ?? (command === "git" ? gitEnv() : process.env),
@@ -187,6 +181,25 @@ function parseJson(buffer: Buffer | undefined): Json {
 	return buffer === undefined ? undefined : JSON.parse(buffer.toString("utf8"));
 }
 
+/** Writes the three sides of a merge to a temporary folder (`ext` keeps a model's extension), for `use`. */
+function withSides<T>(
+	sides: { base: Buffer; ours: Buffer; theirs: Buffer },
+	ext: string,
+	use: (files: { base: string; ours: string; theirs: string; out: string }) => T,
+): T {
+	const work = fs.mkdtempSync(path.join(os.tmpdir(), "world-merge-"));
+	try {
+		const at = (name: string) => path.join(work, `${name}${ext}`);
+		const files = { base: at("base"), ours: at("ours"), theirs: at("theirs"), out: at("out") };
+		fs.writeFileSync(files.base, sides.base);
+		fs.writeFileSync(files.ours, sides.ours);
+		fs.writeFileSync(files.theirs, sides.theirs);
+		return use(files);
+	} finally {
+		fs.rmSync(work, { recursive: true, force: true });
+	}
+}
+
 export interface MergeInput {
 	/** The world's files as the place was built from them, as Studio's syncback left them, and now. */
 	base: string;
@@ -304,37 +317,38 @@ export function mergeWorlds(input: MergeInput): Outcome {
 			);
 			continue;
 		}
+		if (b === undefined) {
+			keepSides({});
+			conflict(
+				`the pull and Studio both added it: keep ${file} or copy Studio's version from ${stash}/theirs over it, then delete ${stash}`,
+			);
+			continue;
+		}
+		const sides = { base: b, ours: c, theirs: s };
 
-		if (isRoblox(file) && b !== undefined) {
-			const work = fs.mkdtempSync(path.join(os.tmpdir(), "world-merge-"));
-			try {
-				const [baseFile, oursFile, theirsFile, outFile] = ["base", "ours", "theirs", "out"].map((name) =>
-					path.join(work, `${name}${path.extname(file)}`),
-				);
-				fs.writeFileSync(baseFile as string, b);
-				fs.writeFileSync(oursFile as string, c);
-				fs.writeFileSync(theirsFile as string, s);
+		if (isRoblox(file)) {
+			withSides(sides, path.extname(file), (files) => {
 				fs.rmSync(stashDir, { recursive: true, force: true });
 				const result = run("rbx-merge", [
 					"merge",
 					"--base",
-					baseFile as string,
+					files.base,
 					"--ours",
-					oursFile as string,
+					files.ours,
 					"--theirs",
-					theirsFile as string,
+					files.theirs,
 					"--out",
-					outFile as string,
+					files.out,
 					"--path",
 					repoFile,
 					"--stash-dir",
 					stashDir,
 				]);
-				if (result.status === 0 && fs.existsSync(outFile as string)) {
+				if (result.status === 0 && fs.existsSync(files.out)) {
 					// rbx-merge's output isn't byte for byte the input's, so a merge that changed nothing is told by its text.
 					const text = (name: string) => run("rbx-merge", ["textconv", name]).stdout;
-					if (text(outFile as string) !== text(oursFile as string)) {
-						write(file, fs.readFileSync(outFile as string));
+					if (text(files.out) !== text(files.ours)) {
+						write(file, fs.readFileSync(files.out));
 						outcome.merged.push(file);
 					}
 				} else if (fs.existsSync(path.join(stashDir, "conflicts.txt"))) {
@@ -344,10 +358,8 @@ export function mergeWorlds(input: MergeInput): Outcome {
 				} else {
 					throw new Error(`rbx-merge failed on ${file}: ${(result.stderr || result.stdout).trim()}`);
 				}
-			} finally {
-				fs.rmSync(work, { recursive: true, force: true });
-			}
-		} else if (isJson(file) && b !== undefined) {
+			});
+		} else if (isJson(file)) {
 			const clashes: string[] = [];
 			const merged = mergeJson(parseJson(b), parseJson(c), parseJson(s), [], clashes);
 			if (clashes.length === 0) {
@@ -361,14 +373,9 @@ export function mergeWorlds(input: MergeInput): Outcome {
 					`both changed ${clashes.map((key) => key || "the file").join(", ")}: choose in ${file} (Studio's version is ${stash}/theirs), then delete ${stash}`,
 				);
 			}
-		} else if (!isRoblox(file) && b !== undefined && ![b, c, s].some((buffer) => buffer.includes(0))) {
-			const work = fs.mkdtempSync(path.join(os.tmpdir(), "world-merge-"));
-			try {
-				const [baseFile, oursFile, theirsFile] = ["base", "ours", "theirs"].map((name) => path.join(work, name));
-				fs.writeFileSync(baseFile as string, b);
-				fs.writeFileSync(oursFile as string, c);
-				fs.writeFileSync(theirsFile as string, s);
-				const result = run("git", ["merge-file", "-p", oursFile as string, baseFile as string, theirsFile as string]);
+		} else if (![b, c, s].some((buffer) => buffer.includes(0))) {
+			withSides(sides, "", (files) => {
+				const result = run("git", ["merge-file", "-p", files.ours, files.base, files.theirs]);
 				if (result.status === 0) {
 					if (result.stdout !== c.toString("utf8")) {
 						write(file, Buffer.from(result.stdout));
@@ -380,9 +387,7 @@ export function mergeWorlds(input: MergeInput): Outcome {
 						`both changed it: edit ${file} by hand (Studio's version is ${stash}/theirs, the conflict ${stash}/merged.txt), then delete ${stash}`,
 					);
 				}
-			} finally {
-				fs.rmSync(work, { recursive: true, force: true });
-			}
+			});
 		} else {
 			keepSides({});
 			conflict(
