@@ -5,7 +5,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local DataStoreServiceMock = require(ServerScriptService.ServerPackages.DataStoreServiceMock)
 local Lapis = require(ServerScriptService.ServerPackages.Lapis)
-local PlayerData = require(script.Parent.PlayerData)
+local PlayerData = require(ReplicatedStorage.Shared.game.playerdata.PlayerData)
+local PlayerDataNetwork = require(ReplicatedStorage.Shared.game.playerdata.PlayerDataNetwork)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local t = require(ReplicatedStorage.Packages.t)
 
@@ -27,7 +28,7 @@ end
 
 -- Lapis refuses to load data this rejects, and the player can't join: give each new field a
 -- migration below that adds it to data saved before.
-local validate = t.strictInterface({ coins = t.number })
+local validate = t.strictInterface({ coins = t.number, purchaseIds = t.array(t.string) })
 
 local function newCollection(name: string): Collection
 	return Lapis.createCollection(name, {
@@ -47,6 +48,9 @@ PlayerDataService.loaded = Signal.new() :: Signal.Signal<Player, PlayerData>
 local collection: Collection? = nil
 local documents: { [number]: Document } = {}
 local waiting: { [number]: { (player: Player, data: PlayerData) -> () } } = {}
+-- The players who joined and loaded, to send their data to, and those whose data changed since it was last sent.
+local players: { [number]: Player } = {}
+local unsent: { [number]: true } = {}
 
 -- Announces a player whose data has loaded, to `loaded` and to whoever waits in `whenLoaded`.
 local function announce(player: Player, data: PlayerData)
@@ -108,19 +112,59 @@ function PlayerDataService.whenLoaded(player: Player, callback: (player: Player,
 	table.insert(callbacks, callback)
 end
 
--- Replaces the player's data with what `change` returns, a changed copy: `table.clone(data)`, and a clone of each nested table it changes.
--- Returns false when it isn't loaded.
+-- Replaces the player's data with what `change` returns, a changed copy: `table.clone(data)`, and a clone of each nested table it changes,
+-- and sends it to the player. Returns false when it isn't loaded. When `change` errors, or returns data `validate` rejects, the data
+-- stays as it was.
 function PlayerDataService.update(userId: number, change: (data: PlayerData) -> PlayerData): boolean
 	local document = documents[userId]
 	if document == nil then
 		return false
 	end
-	document:write(change(document:read()))
+	local data = document:read()
+	local changed = change(data)
+	if changed ~= data then
+		document:write(changed)
+		unsent[userId] = true
+	end
 	return true
+end
+
+-- Saves the player's data now and waits for the save to finish. Returns the data it saved (the save
+-- writes this or a later change), or nil when the player isn't loaded or the save fails.
+function PlayerDataService.saveAsync(userId: number): PlayerData?
+	local document = documents[userId]
+	if document == nil then
+		return nil
+	end
+	local data = document:read()
+	local started, saved = pcall(function()
+		return (document:save():await())
+	end)
+	return if started and saved then data else nil
+end
+
+local function sendToClient(player: Player, data: PlayerData)
+	PlayerDataNetwork.changed:fire(player, data)
+end
+
+-- Sends each player whose data changed since the last call their latest copy, one per player however
+-- many updates there were. Runs every frame; a spec passes its own `send`.
+function PlayerDataService.flush(send: ((player: Player, data: PlayerData) -> ())?)
+	local deliver: (player: Player, data: PlayerData) -> () = send or sendToClient
+	local userIds = unsent
+	unsent = {}
+	for userId in userIds do
+		local player, data = players[userId], PlayerDataService.get(userId)
+		if player and data then
+			deliver(player, data)
+		end
+	end
 end
 
 function PlayerDataService.release(userId: number)
 	waiting[userId] = nil
+	players[userId] = nil
+	unsent[userId] = nil
 	local document = documents[userId]
 	if document == nil then
 		return
@@ -129,7 +173,8 @@ function PlayerDataService.release(userId: number)
 	document:close():catch(warn)
 end
 
--- Loads a joining player's data, and announces it once it has. Kicks the player when it can't load.
+-- Loads a joining player's data, announces it and sends it to them once it has. Kicks the player when
+-- it can't load.
 function PlayerDataService.join(player: Player)
 	local loaded = PlayerDataService.load(player.UserId)
 	local hasLeft = player.Parent == nil
@@ -138,6 +183,8 @@ function PlayerDataService.join(player: Player)
 	elseif not loaded then
 		player:Kick("Your data couldn't load. Please rejoin.")
 	else
+		players[player.UserId] = player
+		unsent[player.UserId] = true
 		announce(player, PlayerDataService.get(player.UserId) :: PlayerData)
 	end
 end
@@ -150,6 +197,9 @@ function PlayerDataService.start()
 	Players.PlayerAdded:Connect(PlayerDataService.join)
 	Players.PlayerRemoving:Connect(function(player)
 		PlayerDataService.release(player.UserId)
+	end)
+	RunService.Heartbeat:Connect(function()
+		PlayerDataService.flush()
 	end)
 end
 

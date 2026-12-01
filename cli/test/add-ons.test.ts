@@ -114,6 +114,14 @@ test("applies the chosen add-ons", () => {
 	assert.ok(fs.existsSync(path.join(dir, "src/game/player-data/server/player-data-service.ts")));
 	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/spinner.luau")));
 	assert.ok(!fs.existsSync(path.join(dir, "src/features/clicker")), "no example feature");
+	for (const file of [
+		"src/game/player-data/shared/player-data.ts",
+		"src/game/player-data/client/player-data-controller.ts",
+		"src/game/purchases/server/purchase-service.ts",
+		"tests/e2e/player-data.luau",
+	]) {
+		assert.ok(fs.existsSync(path.join(dir, file)), `the data add-on writes ${file}`);
+	}
 
 	// The entry scripts find the add-ons' services by file name, so their files must be named for it.
 	assert.match(read("src/app/server/main.server.ts"), /Flamework\.addPathsGlob\("src\/\*\*\/server\/\*-service\.ts"\)/);
@@ -232,6 +240,9 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "src/features/spinner/server/SpinnerService.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.spec.luau")));
+	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/shared/PlayerData.luau")));
+	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/client/PlayerDataController.luau")));
+	assert.ok(fs.existsSync(path.join(dir, "src/game/purchases/server/PurchaseService.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/spinner.luau")));
 
 	const agents = read("AGENTS.md");
@@ -322,6 +333,8 @@ test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () =
 		assert.ok(exists(`projects/${place}/world/default.project.json`));
 	}
 	assert.ok(exists("projects/common/src/platform/loader/shared/Loader.luau"), "the shared code holds the loader");
+	assert.ok(exists("projects/common/src/platform/places/server/Places.luau"), "the shared code finds places by name");
+	assert.ok(exists("projects/common/src/platform/places/server/Places.spec.luau"));
 	assert.ok(!exists("projects/common/src/features"), "no feature to start with");
 	assert.ok(exists("projects/game/tests/e2e/.gitkeep"));
 	assert.ok(exists("projects/lobby/tests/e2e/.gitkeep"));
@@ -402,6 +415,7 @@ test("takes Charm, with its Vide binding, by default with Vide", () => {
 	assert.ok(dependencies["@rbxts/vide-charm"] !== undefined);
 	assert.equal(dependencies["@rbxts/react-charm"], undefined);
 	assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /@rbxts\/vide-charm/);
+	assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`const data = source\(controller\.get\(\)\)`/);
 });
 
 test("refuses Reflex with Vide", () => {
@@ -436,6 +450,8 @@ test("lays out a multi-place game in projects/", () => {
 		assert.ok(!exists(gone), `${gone} moved into the places`);
 	}
 	assert.ok(exists("projects/common/src/game/player-data/server/player-data-service.ts"), "add-ons are shared");
+	assert.ok(exists("projects/common/src/platform/places/server/places.ts"), "the shared code finds places by name");
+	assert.ok(exists("projects/common/src/platform/places/server/places.spec.ts"));
 	assert.match(read("tsconfig.json"), /"include": \["projects\/common\/src"\]/);
 
 	for (const place of ["lobby", "game"]) {

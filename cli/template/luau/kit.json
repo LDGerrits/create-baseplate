@@ -244,6 +244,18 @@
 			]
 		},
 		{
+			"name": "add",
+			"when": {
+				"starter": true
+			},
+			"paths": [
+				".baseplate/tooling/scripts/add.ts"
+			],
+			"tasks": [
+				"add"
+			]
+		},
+		{
 			"name": "engine-tests",
 			"when": {
 				"starter": true

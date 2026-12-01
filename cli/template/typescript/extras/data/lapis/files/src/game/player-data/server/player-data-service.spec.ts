@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, it } from "@rbxts/jest-globals";
 import { setConfig } from "@rbxts/lapis";
 import DataStoreServiceMock from "@rbxts/lapis-mockdatastore";
 import { RunService } from "@rbxts/services";
-import { DEFAULT_PLAYER_DATA, type PlayerData } from "./player-data";
+import { DEFAULT_PLAYER_DATA, type PlayerData } from "../shared/player-data";
+import { PlayerDataSender } from "./player-data-sender";
 import { PlayerDataService } from "./player-data-service";
 import { seedPlayerData } from "./seed-player-data";
 
@@ -31,11 +32,11 @@ describe("PlayerDataService", () => {
 		});
 
 		it("loads data saved by an earlier version", async () => {
-			// Saved before any migration existed, when a player's data was only this.
+			// Saved before any migration existed, when a player's data was only this. The migration adds the rest.
 			seedPlayerData(store, "Test_Earlier", 7, { coins: 5 });
 			const service = PlayerDataService.withCollection("Test_Earlier");
 			expect(await service.load(7)).toBe(true);
-			expect(service.get(7)).toEqual({ coins: 5 });
+			expect(service.get(7)).toEqual({ coins: 5, purchaseIds: [] });
 		});
 
 		it("keeps an update after the player leaves and rejoins", async () => {
@@ -76,6 +77,41 @@ describe("PlayerDataService", () => {
 			expect(called).toBe(true);
 		});
 
+		it("sends a player their data once it has loaded, and after each change", async () => {
+			const sent: Array<Readonly<PlayerData>> = [];
+			const frames: Array<() => void> = [];
+			const sender = new PlayerDataSender(
+				(_, data) => sent.push(data),
+				(callback) => frames.push(callback),
+			);
+			const endFrame = () => {
+				const ending = [...frames];
+				frames.clear();
+				for (const callback of ending) callback();
+			};
+			const service = PlayerDataService.withCollection(`Test_${++collections}`, sender);
+			await service.join(fakePlayer(23));
+			endFrame();
+			expect(sent).toEqual([DEFAULT_PLAYER_DATA]);
+			service.update(23, (data) => ({ ...data, coins: 1 }));
+			service.update(23, (data) => ({ ...data, coins: 2 }));
+			service.update(23, (data) => data);
+			endFrame();
+			expect(sent).toEqual([DEFAULT_PLAYER_DATA, { ...DEFAULT_PLAYER_DATA, coins: 2 }]);
+		});
+
+		it("saves at once", async () => {
+			const name = `Test_${++collections}`;
+			const service = PlayerDataService.withCollection(name);
+			await service.load(24);
+			service.update(24, (data) => ({ ...data, coins: 7 }));
+			expect(await service.save(24)).toBe(true);
+			const saved = (store as unknown as DataStoreService)
+				.GetDataStore(name)
+				.GetAsync<{ data: PlayerData }>("Player_24")[0];
+			expect(saved?.data.coins).toBe(7);
+		});
+
 		it("drops a whenLoaded callback of a player who leaves first", async () => {
 			const service = newService();
 			const player = fakePlayer(22);
@@ -91,5 +127,9 @@ describe("PlayerDataService", () => {
 
 	it("changes nothing for a player who isn't loaded", () => {
 		expect(newService().update(2, (data) => data)).toBe(false);
+	});
+
+	it("doesn't save the data of a player who isn't loaded", async () => {
+		expect(await newService().save(2)).toBe(false);
 	});
 });

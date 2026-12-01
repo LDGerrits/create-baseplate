@@ -190,10 +190,7 @@ const TYPESCRIPT: TextEdit[] = [
 		"(in `src/client/`, so it ships only to players)",
 		{ state: "reflex" },
 	),
-	edit("AGENTS.md", '"../../cart/client/cart-slice"', '"../cart/cart-slice"', { state: "reflex" }),
-	edit(".agents/skills/build-ui/SKILL.md", '"../../store/client/client-store"', '"../store/client-store"', {
-		state: "reflex",
-	}),
+	edit("AGENTS.md", '"../../currency/client/currency-slice"', '"../currency/currency-slice"', { state: "reflex" }),
 	edit("AGENTS.md", "in `server/` or `client/`, and the", "in `src/server/` or `src/client/`, and the", {
 		components: "flamework",
 	}),

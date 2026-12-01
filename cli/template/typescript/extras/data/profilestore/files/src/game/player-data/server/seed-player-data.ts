@@ -1,5 +1,5 @@
 import type ProfileStore from "@rbxts/profile-store";
-import type { PlayerData } from "./player-data";
+import type { PlayerData } from "../shared/player-data";
 
 type Store = ProfileStore.Store<PlayerData>["Mock"];
 

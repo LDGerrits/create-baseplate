@@ -23,6 +23,8 @@ pnpm create baseplate my-game --language typescript --state charm --data profile
 
 Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md` that tells agents how to use it. CI creates games with each choice alone, every question answered together, and enough combinations that every two choices meet in some game. The CLI refuses only what can't work: Reflex with Vide, and a choice the language doesn't have (Flamework Components in a Luau game, Observers in a TypeScript one). [Folder layout](/layout/) lists the files each one adds.
 
+To change an answer after the game is made, run `mise run add` in it: `mise run add -- --data profilestore` adds player data, `--data lapis` swaps it, `--data none` takes it out, as if the game had been created that way, keeping your own changes (see [the CLI](/cli/#changing-a-games-add-ons)). The game's shape (layout, places, managed) can't change that way. The steps below take an add-on out by hand.
+
 ## UI: Vide
 
 `--ui vide` swaps React for [Vide](https://github.com/centau/vide), fine-grained reactivity without re-renders. The JSX settings in `tsconfig.json` and the `build-ui` skill, which shows how to mount a root, become Vide's; React, its hooks, Ripple, React DevTools and React's lint rules go. [UI](/ui/#vide) has the differences. Going back to React means changing those settings and the UI's code by hand: create a game without the flag and compare. A Luau game starts with Vide; `--ui react` gives it react-lua instead (see [below](#in-a-luau-game)).
@@ -33,7 +35,7 @@ Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md
 
 ## Places: several
 
-`--places multi` lays the game out as [Rogen](https://github.com/LDGerrits/rogen) does for roblox-ts: shared code in `projects/common/src`, and a lobby and a game in `projects/`, each with its own entry scripts, world, end-to-end tests, Rogen config and `tsconfig.<place>.json`, plus a world they share in `projects/common/world` (see [the world](/world-and-studio/#several-places)). `mise run check` builds and tests every place; Studio commands name one: `mise run dev lobby`. The other add-ons follow it, so Asphalt writes its code into the shared code. There's no switch back; to move to one place, create a game without the flag and move the features into it.
+`--places multi` lays the game out as [Rogen](https://github.com/LDGerrits/rogen) does for roblox-ts: shared code in `projects/common/src`, and a lobby and a game in `projects/`, each with its own entry scripts, world, end-to-end tests, Rogen config and `tsconfig.<place>.json`, plus a world they share in `projects/common/world` (see [the world](/world-and-studio/#several-places)). `mise run check` builds and tests every place; Studio commands name one: `mise run dev lobby`. The shared code starts with `platform/places/server/places.ts`, which sends players to another place by its name (`places.teleport([player], "lobby")`), looking its ID up in the experience, since each place has another ID in dev, stable and prod, and retrying a failed teleport as Roblox advises; each place's name in the experience must be its folder's name in `projects/`. The other add-ons follow it, so Asphalt writes its code into the shared code. There's no switch back; to move to one place, create a game without the flag and move the features into it.
 
 ## Managed: partial or full
 
@@ -47,21 +49,25 @@ To remove it, `pnpm remove @rbxts/charm @rbxts/react-charm` (`@rbxts/vide-charm`
 
 ## State: Reflex
 
-`--state reflex` adds [Reflex](https://github.com/littensy/reflex), one store for the client made of a slice per game system. Controllers change it through its actions, and UI reads it with `useSelector` inside a `ReflexProvider`. Packages: `@rbxts/reflex`, `@rbxts/react-reflex`. It adds no files, only its section of `AGENTS.md`, which shows how to write the store (`src/game/store/client/client-store.ts`) with the first slice. Reflex has no Vide binding, so a Vide game takes Charm by default.
+`--state reflex` adds [Reflex](https://github.com/littensy/reflex), one store for the client made of a slice per game system. Controllers change it through its actions, and UI reads it with `useSelector` inside a `ReflexProvider`. Packages: `@rbxts/reflex`, `@rbxts/react-reflex`. It adds no files, only its section of `AGENTS.md`, which says where a value goes (a slice, a feature's controller, or a component's own state) and shows how to write the store (`src/game/store/client/client-store.ts`) with the first slice, and the `build-ui` skill's example of a component reading it. Reflex has no Vide binding, so a Vide game takes Charm by default.
 
 To remove it, delete `src/game/store/` if you wrote it and its section of `AGENTS.md`, and `pnpm remove @rbxts/reflex @rbxts/react-reflex`.
 
 ## Player data: ProfileStore
 
-`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`. New fields go in `player-data.ts`; `Reconcile` gives old saves the new defaults. Studio and the specs use ProfileStore's mock store. Package: `@rbxts/profile-store`; `main.server.ts` starts the service by its file name.
+`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`. New fields go in `src/game/player-data/shared/player-data.ts`; `Reconcile` gives old saves the new defaults. Studio and the specs use ProfileStore's mock store. Package: `@rbxts/profile-store`; `main.server.ts` starts the service by its file name, and `main.client.ts` the controller.
 
-To remove it, delete `src/game/player-data/` and run `pnpm remove @rbxts/profile-store`.
+Each player's client gets a copy of their own data, never another player's: the service sends it once it has loaded and after each change, at most once a frame, and `PlayerDataController` (`src/game/player-data/client/`) keeps it, with `get()`, a `changed` signal and `whenLoaded`, for the UI to read. The client never sends player data.
+
+It also adds `PurchaseService` (`src/game/purchases/server/`), the game's one `ProcessReceipt`. A feature registers each developer product with a change of the buyer's data, `register(productId, (data) => ({ ...data, coins: data.coins + 100 }))`; the service grants each purchase once, keeping the latest 50 purchase IDs in the data, and tells Roblox it is granted only once a save that holds it has completed, so a crash or a failed save leaves Roblox to offer the receipt again. The game ships no products of its own: their IDs are yours.
+
+To remove it, delete `src/game/player-data/` and `src/game/purchases/`, and run `pnpm remove @rbxts/profile-store`.
 
 ## Player data: Lapis
 
-`--data lapis` adds the same `PlayerDataService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. Lapis rejects data `validate` doesn't accept. Studio and the specs use `@rbxts/lapis-mockdatastore`; specs that load data skip in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
+`--data lapis` adds the same `PlayerDataService`, `PlayerDataController` and `PurchaseService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed (the first adds the purchase IDs). Lapis rejects data `validate` doesn't accept. Studio and the specs use `@rbxts/lapis-mockdatastore`; specs that load data skip in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
-To remove it, delete `src/game/player-data/` and run `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
+To remove it, delete `src/game/player-data/` and `src/game/purchases/`, and run `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
 
 ## Components: Flamework Components
 
@@ -79,7 +85,7 @@ To remove it, delete `src/features/spinner/`, the model, and the end-to-end test
 
 `--assets asphalt` adds [Asphalt](https://github.com/jackTabsCode/asphalt): files in `assets/` upload to Roblox with `mise run assets`, which writes their IDs to `src/game/assets/shared/assets.luau`, typed by `assets.d.ts`: `assets.icons.coin` for `assets/icons/coin.png`. You set who owns the uploads, your account or a group, in `asphalt.toml`, and the key `ASPHALT_API_KEY` in `.env`. `mise run check` fails while a file isn't uploaded, so a commit can't ship an asset the game can't load. Files: `asphalt.toml`, `assets/`; the tool in `mise.toml`; and, in the tooling, the `assets` task, its script `scripts/assets.ts` and a step in `check` and `ci`.
 
-To remove it, delete `asphalt.toml`, `assets/` and the generated files, set `assets` to `none` in `.baseplate/project.json`'s `addOns` and run `create-baseplate sync`, which takes the task, its script and its check step out of the tooling; then delete the Asphalt line in `mise.toml` (and run `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
+`mise run add -- --assets none` takes it out. By hand: delete `asphalt.toml`, `assets/` and the generated files, set `assets` to `none` in `.baseplate/project.json`'s `addOns` and run `create-baseplate sync`, which takes the task, its script and its check step out of the tooling; then delete the Asphalt line in `mise.toml` (and run `mise lock`), the key in `.env.example`, and the generated files' entries in `biome.json`, `eslint.config.ts` and `.gitignore`.
 
 
 ## In a Luau game
@@ -89,12 +95,12 @@ A [Luau game](/luau/) asks the same questions, with what Luau games use, and eac
 | Add-on | Packages (Wally) | Files |
 | --- | --- | --- |
 | `--managed partial` | | As in a TypeScript game: no `world/`, `sync` task, `edit-world` skill or publishing; the code alone is tested and typed |
-| `--places multi` | | Rogen's Luau layout: `<place>.rogen.json` at the root, shared code in `projects/common/src`, each place in `projects/<place>/` (see [Luau games](/luau/#several-places)) |
+| `--places multi` | | Rogen's Luau layout: `<place>.rogen.json` at the root, shared code in `projects/common/src`, each place in `projects/<place>/` (see [Luau games](/luau/#several-places)); `projects/common/src/platform/places/server/Places.luau`, which teleports players by place name, and its spec |
 | `--ui react` | `jsdotlua/react`, `jsdotlua/react-roblox`, `littensy/react-ripple`, in place of Vide | React's `build-ui` skill (mounting a root, `CreateReactStory`) and UI section in `AGENTS.md`; the game starts without a UI |
 | `--state charm` | `littensy/charm`, with `littensy/vide-charm` or `littensy/react-charm` | Charm's section in `AGENTS.md`: a controller keeps a signal, and the UI reads it |
-| `--state reflex` | `littensy/reflex`, `littensy/react-reflex` (with `--ui react`) | Reflex's section in `AGENTS.md`: the store to write with the first slice |
-| `--data profilestore` | `lm-loleris/profilestore`, a server package | `src/game/playerdata/server/`: `PlayerData.luau`, `PlayerDataService.luau` and its spec |
-| `--data lapis` | `nezuo/lapis`, `nezuo/data-store-service-mock`, server packages | the same three files, on Lapis |
+| `--state reflex` | `littensy/reflex`, `littensy/react-reflex` (with `--ui react`) | Reflex's section in `AGENTS.md`: where a value goes, and the store to write with the first slice; the `build-ui` skill's example of a component reading it |
+| `--data profilestore` | `lm-loleris/profilestore`, a server package | `src/game/playerdata/`: `shared/PlayerData.luau` and `PlayerDataNetwork.luau`, `server/PlayerDataService.luau`, which sends each player their data, `client/PlayerDataController.luau`, which holds the client's copy; `src/game/purchases/server/PurchaseService.luau`, the one `ProcessReceipt`; their specs and `tests/e2e/playerdata.luau` |
+| `--data lapis` | `nezuo/lapis`, `nezuo/data-store-service-mock`, server packages | the same files, on Lapis |
 | `--components observers` | `sleitnick/observers` | `src/features/spinner/server/`: `SpinnerService.luau`, which spins each part tagged `Spinner` with `Observers.observeTag`, and its spec; the world part and `tests/e2e/spinner.luau` |
 | `--components jecs` | `ukendio/jecs` | `src/features/spinner/server/`: `SpinnerSystem.luau` and its spec, `SpinnerService.luau`; the world part and `tests/e2e/spinner.luau` |
 | `--assets asphalt` | | `assets/`, `asphalt.toml`, `.baseplate/tooling/scripts/assets.ts`; uploads write `src/game/assets/shared/Assets.luau`, which luau-lsp types from its table |

@@ -28,6 +28,8 @@ The first question is the language, a fork in the road: `--language luau` (the d
 | `--components` | `observers` (Luau), `flamework` (TS), `jecs`, `none` |
 | `--assets`   | `none`, `asphalt` (the default with `--managed full`) |
 
+The add-ons (UI, state, data, components, assets) can change after the game is made: `mise run add -- --data lapis` in the game swaps one as if it had been created that way, keeping your changes.
+
 ## Repo
 
 | Folder                 | What                                                                                  |

@@ -105,7 +105,7 @@ In a TypeScript game; a Luau game's are listed in [add-ons](/add-ons/#in-a-luau-
 | `--ui vide` | No files: Vide's packages and JSX settings in place of React's, and its section of `AGENTS.md`. In a Luau game, Vide is the default, and `--ui react` swaps in react-lua's packages, `build-ui` skill and section. |
 | `--state charm` | No files: Charm's packages and its section of `AGENTS.md`. |
 | `--state reflex` | No files: Reflex's packages and its section of `AGENTS.md`. |
-| `--data profilestore`, `--data lapis` | `src/game/player-data/server/`: `player-data.ts` (the data's shape), `player-data-service.ts` and its spec. |
+| `--data profilestore`, `--data lapis` | `src/game/player-data/`: `shared/player-data.ts` (the data's shape) and `shared/player-data-network.ts`, `server/player-data-service.ts` and `server/player-data-sender.ts`, `client/player-data-controller.ts`, each with its spec; `src/game/purchases/server/purchase-service.ts` and its spec; `tests/e2e/player-data.luau`. |
 | `--components flamework` | `src/features/spinner/server/spinner-component.ts`, `world/Workspace/Spinner.rbxm`, `tests/e2e/spinner.luau`. |
 | `--components jecs` | `src/features/spinner/server/`: `spinner-service.ts`, `spinner-system.ts` and its spec; the same world part and end-to-end test. |
 | `--assets asphalt` | `assets/`, `asphalt.toml`, `.baseplate/tooling/scripts/assets.ts`, and the generated `src/game/assets/shared/assets.luau` and `.d.ts` once you upload. |

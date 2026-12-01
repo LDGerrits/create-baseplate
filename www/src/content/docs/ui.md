@@ -12,6 +12,12 @@ In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--
 
 Animation uses `useMotion` from `@rbxts/pretty-react-hooks`, with Ripple; a Luau game with React uses Ripple's own React hooks. To inspect components live in Studio, a TypeScript game can connect React DevTools.
 
+## Sound
+
+A new game plays its 2D sounds through one module, `src/platform/sound/client/sound.ts` (`Sound.luau` in a Luau game), in three sound groups under `SoundService`: Music, Effects and UI. The module makes them in code when first used, so they're there whether or not the game keeps its world in files, and uses a group of that name the game already has. `playSound(id, group)` (`Sound.play` in Luau) keeps one `Sound` for each id: an effect or a UI sound plays a copy each time, so a quick second play overlaps the first, and music plays one looped track at a time, which `stopSounds("Music")` (`Sound.stop`) ends. `setVolume(group, volume)` and `getVolume(group)` (`Sound.setVolume` and `Sound.volume`) are for a settings screen.
+
+The button plays a click in the UI group when pressed: `rbxasset://sounds/volume_slider.ogg`, which every Roblox client has, until you put your own uploaded sound in `CLICK_SOUND` at the top of the button's file. A button's `clickSound` prop takes another sound, or `false` for none.
+
 ## Vide
 
 With `--ui vide`, and in a Luau game by default, the UI is [Vide](https://github.com/centau/vide), from `@rbxts/vide` (in a Luau game, `Packages.Vide` from Wally, built with `Vide.create`), and the rest of this page holds: stories, `mise run ui`, actions and diffs work the same. What differs:
