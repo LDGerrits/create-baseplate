@@ -1055,38 +1055,6 @@ section > .wrap > p.lede {
 	margin-top: 12px;
 }
 
-/* ---------- studio ---------- */
-.studio {
-	padding-top: 200px;
-	text-align: center;
-}
-.studio h2 {
-	margin: 0 auto;
-}
-.studio .wrap > p.lede {
-	margin: 18px auto 0;
-	color: var(--muted);
-	font-size: 1.125rem;
-	line-height: 1.55;
-}
-.sides {
-	margin: 56px auto 0;
-	max-width: 46rem;
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	text-align: left;
-}
-.side {
-	padding: 4px 0 4px 40px;
-}
-.side:first-child {
-	padding: 4px 40px 4px 0;
-	border-right: 1px solid var(--rule);
-}
-.sides .tools {
-	columns: 1;
-}
-
 /* ---------- stack and agents ---------- */
 .stack {
 	padding-top: 200px;
@@ -1309,7 +1277,6 @@ footer {
 		bottom: 10px;
 	}
 	.why,
-	.studio,
 	.catch,
 	.setup,
 	.adopt,
@@ -1337,16 +1304,6 @@ footer {
 	}
 	.tools {
 		column-gap: 24px;
-	}
-	.sides {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 28px;
-		margin-top: 40px;
-	}
-	.side,
-	.side:first-child {
-		padding: 0;
-		border: 0;
 	}
 	.tools li {
 		font-size: 1.0625rem;
