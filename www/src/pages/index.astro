@@ -112,6 +112,43 @@ const description =
 				</div>
 			</section>
 
+			<section class="catch" id="catch" aria-labelledby="s-catch">
+				<div class="wrap flip-grid">
+					<div class="flip-text">
+						<h2 id="s-catch">Caught before you see it.</h2>
+						<p class="aside">
+							Before your agent can finish, the hooks run the check and hand back what failed. A bug like this one would
+							otherwise wait until a player joins.
+						</p>
+					</div>
+					<figure class="term-fig flip-fig reveal">
+						<div class="term">
+							<div class="term-cmd catch-cmd">
+								<span><span class="p">$ </span>mise run check</span><span class="by">run by the Stop hook</span>
+							</div>
+							<div class="term-body">
+								<div class="cl fail" style="--i: 0"><span class="s">✗</span><span class="tx">sources</span></div>
+								<div class="cl detail" style="--i: 0">
+									<span class="s"></span><span class="tx"
+										><span class="path">src/client/features/coins/CoinLabel.luau:2</span> ServerScriptService runs only on the
+										server: move this into server/ and have the client ask for it through a remote.</span
+									>
+								</div>
+								<div class="cl fail gap" style="--i: 1">
+									<span class="s">✗</span><span class="tx">check failed in 2.1s: sources, analyze, place</span>
+								</div>
+								<div class="cl note gap" style="--i: 2">
+									<span class="s">│</span><span class="tx">The agent fixes CoinLabel.luau and tries again.</span>
+								</div>
+								<div class="cl done gap" style="--i: 3">
+									<span class="s">✓</span><span class="tx">check passed in 2.2s</span>
+								</div>
+							</div>
+						</div>
+					</figure>
+				</div>
+			</section>
+
 			<section class="setup" id="setup" aria-labelledby="s-setup">
 				<div class="wrap setup-grid">
 					<div>
@@ -139,8 +176,8 @@ const description =
 			</section>
 
 			<section class="adopt" id="adopt" aria-labelledby="s-adopt">
-				<div class="wrap adopt-grid">
-					<div class="adopt-text">
+				<div class="wrap flip-grid">
+					<div class="flip-text">
 						<h2 id="s-adopt">Already have a game?</h2>
 						<p class="aside">
 							One command gives your Rojo project the same setup. Your code stays as it is. <a
@@ -148,7 +185,7 @@ const description =
 							>
 						</p>
 					</div>
-					<figure class="term-fig adopt-fig" id="adopt-fig">
+					<figure class="term-fig flip-fig reveal">
 						<div class="term">
 							<div class="term-cmd adopt-cmd">
 								<span class="p">$ </span><code class="val on">pnpm create baseplate adopt</code>
@@ -226,6 +263,7 @@ const description =
 					<Act />
 					<Agents />
 					<p class="needs">Needs mise, git and Node with pnpm. <a href="/getting-started/">Read the docs</a></p>
+					<p class="needs own">Open source under MIT. A game you create is entirely yours.</p>
 				</div>
 				<Plate class="start-stage" />
 			</section>

@@ -869,19 +869,20 @@ section > .wrap > p.lede {
 	gap: 64px;
 	align-items: start;
 }
-.adopt {
+.adopt,
+.catch {
 	padding-top: 200px;
 }
-.adopt-grid {
+.flip-grid {
 	display: grid;
 	grid-template-columns: minmax(0, 33rem) minmax(0, 1fr);
 	gap: 64px;
 	align-items: center;
 }
-.adopt-text {
+.flip-text {
 	order: 2;
 }
-.adopt-fig {
+.flip-fig {
 	order: 1;
 }
 .adopt-cmd {
@@ -898,8 +899,33 @@ section > .wrap > p.lede {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.adopt-fig .term-body {
+.flip-fig .term-body {
 	padding-bottom: 18px;
+}
+.catch-cmd {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
+.catch-cmd .by {
+	color: var(--faint);
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.cl.fail .s {
+	color: var(--fail);
+}
+.cl.fail .tx,
+.cl.detail .tx {
+	color: var(--ink);
+}
+.cl.detail .path {
+	display: block;
+	color: var(--muted);
+}
+.cl.note .tx {
+	font-family: var(--sans);
+	color: var(--faint);
 }
 .cl.next .tx {
 	color: var(--muted);
@@ -907,16 +933,17 @@ section > .wrap > p.lede {
 .cl.next .cmd {
 	color: var(--ink);
 }
-.adopt-fig.wait .cl {
+.reveal.wait .cl {
 	opacity: 0;
 	animation: none;
 }
-.adopt-fig.in .cl {
+.reveal.in .cl {
 	animation: cl-in 0.5s var(--e) both;
 	animation-delay: calc(0.15s + var(--i) * 0.45s);
 }
 .setup .aside,
-.adopt .aside {
+.adopt .aside,
+.catch .aside {
 	margin: 16px 0 0;
 	color: var(--muted);
 	font-size: 0.9375rem;
@@ -1117,6 +1144,10 @@ section > .wrap > p.lede {
 	color: var(--muted);
 	margin: 24px 0 0;
 }
+.start .needs.own {
+	margin-top: 6px;
+	color: var(--faint);
+}
 .start-stage {
 	margin-top: 8px;
 }
@@ -1247,6 +1278,7 @@ footer {
 		bottom: 10px;
 	}
 	.why,
+	.catch,
 	.setup,
 	.adopt,
 	.stack,
@@ -1261,12 +1293,12 @@ footer {
 	.beat h3 {
 		white-space: normal;
 	}
-	.adopt-text,
-	.adopt-fig {
+	.flip-text,
+	.flip-fig {
 		order: 0;
 	}
 	.setup-grid,
-	.adopt-grid,
+	.flip-grid,
 	.stack-grid {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 32px;
