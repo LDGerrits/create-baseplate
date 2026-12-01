@@ -6,7 +6,7 @@ local describe = JestGlobals.describe
 local expect = JestGlobals.expect
 local it = JestGlobals.it
 
-local PlayerData = require(script.Parent.PlayerData)
+local PlayerData = require(ReplicatedStorage.Shared.game.playerdata.PlayerData)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local function fakePlayer(userId: number): Player
@@ -43,7 +43,7 @@ describe("PlayerDataService", function()
 		-- Saved when a player's data was only coins. A field added since is the default's, from Reconcile.
 		PlayerDataService.seed(4, { coins = 5 })
 		expect(PlayerDataService.load(4)).toBe(true)
-		expect(PlayerDataService.get(4)).toEqual({ coins = 5 })
+		expect(PlayerDataService.get(4)).toEqual({ coins = 5, purchaseIds = {} })
 	end)
 
 	it("changes nothing for a player who isn't loaded", function()
@@ -90,5 +90,69 @@ describe("PlayerDataService", function()
 		PlayerDataService.release(12)
 		PlayerDataService.join(player)
 		expect(called).toBe(false)
+	end)
+	it("sends a player their data once it has loaded, and once per frame after updates", function()
+		local player = fakePlayer(13)
+		local sent: { PlayerData.PlayerData } = {}
+		local function send(to: Player, data: PlayerData.PlayerData)
+			if to == player then
+				table.insert(sent, data)
+			end
+		end
+		PlayerDataService.join(player)
+		PlayerDataService.flush(send)
+		expect(sent).toEqual({ PlayerData.DEFAULT })
+
+		for _ = 1, 3 do
+			PlayerDataService.update(13, function(data)
+				local changed = table.clone(data)
+				changed.coins += 1
+				return changed
+			end)
+		end
+		PlayerDataService.flush(send)
+		expect(#sent).toBe(2)
+		expect(sent[2].coins).toBe(3)
+	end)
+
+	it("sends nothing when an update changes nothing, or the player left", function()
+		local player = fakePlayer(14)
+		local sent = 0
+		local function send(to: Player)
+			if to == player then
+				sent += 1
+			end
+		end
+		PlayerDataService.join(player)
+		PlayerDataService.flush(send)
+		PlayerDataService.update(14, function(data)
+			return data
+		end)
+		PlayerDataService.flush(send)
+		expect(sent).toBe(1)
+
+		PlayerDataService.update(14, function(data)
+			local changed = table.clone(data)
+			changed.coins = 1
+			return changed
+		end)
+		PlayerDataService.release(14)
+		PlayerDataService.flush(send)
+		expect(sent).toBe(1)
+	end)
+
+	it("saves the data and returns what the save wrote", function()
+		PlayerDataService.load(5)
+		PlayerDataService.update(5, function(data)
+			local changed = table.clone(data)
+			changed.coins = 7
+			return changed
+		end)
+		local saved = PlayerDataService.saveAsync(5)
+		expect(saved).toMatchObject({ coins = 7 })
+	end)
+
+	it("saves nothing for a player who isn't loaded", function()
+		expect(PlayerDataService.saveAsync(6)).toBeNil()
 	end)
 end)

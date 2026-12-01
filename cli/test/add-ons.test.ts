@@ -232,6 +232,9 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "src/features/spinner/server/SpinnerService.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.spec.luau")));
+	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/shared/PlayerData.luau")));
+	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/client/PlayerDataController.luau")));
+	assert.ok(fs.existsSync(path.join(dir, "src/game/purchases/server/PurchaseService.luau")));
 	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/spinner.luau")));
 
 	const agents = read("AGENTS.md");
