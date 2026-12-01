@@ -2,26 +2,42 @@
 // The home page, on its own rather than in Starlight's layout. The docs' index.md is a draft so
 // Starlight leaves this route alone; it is still the home page's Markdown copy for agents
 // (/index.md, and first in llms.txt).
-import Analytics from "@vercel/analytics/astro";
+import Analytics from "../components/Analytics.astro";
 import Act from "../home/Act.astro";
 import Agents from "../home/Agents.astro";
 import "../home/home.css";
 import Plate from "../home/Plate.astro";
 import PlateDefs from "../home/PlateDefs.astro";
 import PlayPause from "../home/PlayPause.astro";
-import { REPOSITORY } from "../site.ts";
+import { REPOSITORY, SITE_URL } from "../site.ts";
 
 const title = "Create Baseplate";
+const headline = "The best way to build Roblox games with AI.";
+const image = new URL("/og.png", SITE_URL ?? Astro.url).href;
 const description =
-	"Start a full-stack, typesafe Roblox game, in Luau or roblox-ts, set up for your coding agent: one check, tests and UI without Studio, and hooks that hand its mistakes back to it.";
+	"The best way to build Roblox games with AI. One command sets up a new or existing game for AI agents. Your agent can test its own work without opening Studio.";
 ---
 <!doctype html>
-<html lang="en" data-mode="run">
+<html lang="en" data-mode="run" data-lang="luau">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{title}</title>
 		<meta name="description" content={description} />
+		{SITE_URL !== undefined && <link rel="canonical" href={new URL("/", SITE_URL).href} />}
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="icon" href="/favicon.png" type="image/png" sizes="48x48" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content={title} />
+		<meta property="og:title" content={headline} />
+		<meta property="og:description" content={description} />
+		{SITE_URL !== undefined && <meta property="og:url" content={new URL("/", SITE_URL).href} />}
+		<meta property="og:image" content={image} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={`${headline} pnpm create baseplate my-game, above a baseplate.`} />
+		<meta name="twitter:card" content="summary_large_image" />
 		<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -30,14 +46,11 @@ const description =
 			rel="stylesheet"
 		/>
 		<script is:inline>
-			// Before the first paint: the docs' theme choice (Starlight's key) and the language last picked.
+			// Before the first paint: the docs' theme choice (Starlight's key).
 			try {
 				const theme = localStorage.getItem("starlight-theme");
 				if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
-				document.documentElement.dataset.lang = localStorage.getItem("baseplate-language") === "ts" ? "ts" : "luau";
-			} catch {
-				document.documentElement.dataset.lang = "luau";
-			}
+			} catch {}
 		</script>
 		<Analytics />
 	</head>
@@ -57,8 +70,11 @@ const description =
 		</header>
 		<main>
 			<section class="hero" aria-labelledby="h1">
-				<h1 id="h1" class="wrap">The Roblox starter template built for AI coding agents.</h1>
-				<p class="sub wrap">Start a full-stack, typesafe Roblox game, set up for your coding agent.</p>
+				<h1 id="h1" class="wrap">{headline}</h1>
+				<p class="sub wrap">
+					<span class="sen">One command sets up <span class="nw">a new or existing game</span> for AI agents.</span>{" "}
+					<span class="sen">Your agent can test <span class="nw">its own work</span> without opening Studio.</span>
+				</p>
 				<div class="wrap"><Act /></div>
 				<Plate />
 			</section>
@@ -94,15 +110,15 @@ const description =
 					<ul class="beats">
 						<li class="beat">
 							<h3>One check, a few seconds.</h3>
-							<p>Formats, type-checks, lints, builds, tests and renders the UI.</p>
+							<p>Formats, type-checks, lints, builds, tests and <span class="nw">renders the UI.</span></p>
 						</li>
 						<li class="beat">
 							<h3>Tests without Studio.</h3>
-							<p>Specs and end-to-end tests run in an emulated Roblox engine.</p>
+							<p>Specs and end-to-end tests run in <span class="nw">an emulated Roblox engine.</span></p>
 						</li>
 						<li class="beat">
 							<h3>It sees its own UI.</h3>
-							<p>Every UI story renders to a picture the agent can look at.</p>
+							<p>Every UI story renders to <span class="nw">a picture</span> <span class="nw">the agent can look at.</span></p>
 						</li>
 						<li class="beat">
 							<h3>Same result every run.</h3>
@@ -112,11 +128,51 @@ const description =
 				</div>
 			</section>
 
+			<section class="catch" id="catch" aria-labelledby="s-catch">
+				<div class="wrap flip-grid">
+					<div class="flip-text">
+						<h2 id="s-catch">Caught before you see it.</h2>
+						<p class="aside">
+							<span class="sen">The hooks run the check before your agent can finish.</span>{" "}
+							<span class="sen">Otherwise, a bug like this waits until a player joins.</span>
+						</p>
+					</div>
+					<figure class="term-fig flip-fig reveal">
+						<div class="term">
+							<div class="term-cmd catch-cmd">
+								<span><span class="p">$ </span>mise run check</span><span class="by">run by the Stop hook</span>
+							</div>
+							<div class="term-body">
+								<div class="cl fail" style="--i: 0"><span class="s">✗</span><span class="tx">sources</span></div>
+								<div class="cl detail" style="--i: 0">
+									<span class="s"></span><span class="tx"
+										><span class="path">src/client/features/coins/CoinLabel.luau:2</span> ServerScriptService runs only on the
+										server: move this into server/ and have the client ask for it through a remote.</span
+									>
+								</div>
+								<div class="cl fail gap" style="--i: 1">
+									<span class="s">✗</span><span class="tx">check failed in 2.1s: sources, analyze, place</span>
+								</div>
+								<div class="cl note gap" style="--i: 2">
+									<span class="s">│</span><span class="tx">The agent fixes CoinLabel.luau and tries again.</span>
+								</div>
+								<div class="cl done gap" style="--i: 3">
+									<span class="s">✓</span><span class="tx">check passed in 2.2s</span>
+								</div>
+							</div>
+						</div>
+					</figure>
+				</div>
+			</section>
+
 			<section class="setup" id="setup" aria-labelledby="s-setup">
 				<div class="wrap setup-grid">
 					<div>
 						<h2 id="s-setup">One command sets it up.</h2>
-						<p class="aside">You or your agent can swap any part. <a href="/add-ons/">See the add-ons</a></p>
+						<p class="aside">
+							<span class="sen">Start with the <span class="nw">recommended stack</span> or an empty project.</span>{" "}
+							<span class="sen">You or your agent can <span class="nw">swap any part.</span> <a class="nw" href="/add-ons/">See the add-ons</a></span>
+						</p>
 					</div>
 					<figure class="term-fig">
 						<div
@@ -134,42 +190,95 @@ const description =
 				</div>
 			</section>
 
+			<section class="adopt" id="adopt" aria-labelledby="s-adopt">
+				<div class="wrap flip-grid">
+					<div class="flip-text">
+						<h2 id="s-adopt">Already have a game?</h2>
+						<p class="aside">
+							<span class="sen">One command gives your Rojo project the same setup.</span>{" "}
+							<span class="sen"
+								>Your code stays as it is. <a class="nw" href="/cli/#adding-baseplate-to-an-existing-project"
+									>How adopting works</a
+								></span
+							>
+						</p>
+					</div>
+					<figure class="term-fig flip-fig reveal">
+						<div class="term">
+							<div class="term-cmd adopt-cmd">
+								<span class="p">$ </span><code class="val on">pnpm create baseplate adopt</code>
+								<button class="copy" type="button" aria-label="Copy the command">
+									<svg class="idle" viewBox="0 0 16 16" aria-hidden="true"
+										><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.75"></rect><path
+											d="M10.5 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5"></path></svg
+									>
+									<svg class="done" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.5"></path></svg>
+									<span class="tip" role="status">Copy</span>
+								</button>
+							</div>
+							<div class="term-body">
+								<div class="cl done" style="--i: 0"><span class="s">◇</span><span class="tx">Installed the tools</span></div>
+								<div class="cl done gap" style="--i: 1">
+									<span class="s">◇</span><span class="tx">Added Baseplate's tools and agent setup, with rokit.toml's pins</span>
+								</div>
+								<div class="cl next gap" style="--i: 2">
+									<span class="s">│</span><span class="tx">Next: <span class="cmd">mise run check</span></span>
+								</div>
+							</div>
+						</div>
+					</figure>
+				</div>
+			</section>
+
 			<section class="stack" id="stack" aria-labelledby="s-stack">
 				<div class="wrap stack-grid">
 					<div>
-						<h2 id="s-stack">The recommended stack.</h2>
+						<h2 id="s-stack">A starter, <span class="nw">if you want one.</span></h2>
+						<p class="aside">
+							<span class="sen">The starter game comes with a stack that works together.</span>{" "}
+							<span class="sen">Or start from an empty project with just the tools.</span>
+						</p>
 					</div>
-					<ul class="tools" aria-label="The recommended stack">
-						<li data-only="luau">Luau <span>type-checked by luau-lsp</span></li>
-						<li data-only="luau">Vide <span>UI</span></li>
-						<li data-only="luau">Charm <span>client state</span></li>
-						<li data-only="luau">ProfileStore <span>player data</span></li>
-						<li data-only="luau">Observers <span>tagged instances</span></li>
-						<li data-only="luau">Remo <span>typed networking</span></li>
-						<li data-only="luau">Wally <span>packages</span></li>
-						<li data-only="luau">StyLua, Selene <span>format and lint</span></li>
-						<li data-only="ts">roblox-ts <span>compiled by Sloptor</span></li>
-						<li data-only="ts">Flamework <span>services and typed networking</span></li>
-						<li data-only="ts">React <span>UI</span></li>
-						<li data-only="ts">Reflex <span>client state</span></li>
-						<li data-only="ts">Lapis <span>player data</span></li>
-						<li data-only="ts">Flamework Components <span>tagged instances</span></li>
-						<li data-only="ts">pnpm <span>packages</span></li>
-						<li data-only="ts">ESLint, Biome <span>lint and format</span></li>
-						<li>Rojo, Rogen <span>sync with Studio</span></li>
-						<li>Asphalt <span>asset uploads</span></li>
-						<li>Jest in ree <span>tests, without Studio</span></li>
-						<li>rur <span>UI stories, as pictures</span></li>
-						<li>GitHub Actions <span>CI</span></li>
-						<li>mise <span>every tool, pinned and locked</span></li>
-						<li>Renovate <span>updates</span></li>
-					</ul>
+					<div class="stacks">
+						<div>
+							<h3 class="stack-label">The starter game</h3>
+							<ul class="tools" aria-label="The starter game">
+								<li data-only="luau">Vide <span>UI</span></li>
+								<li data-only="luau">Charm <span>client state</span></li>
+								<li data-only="luau">ProfileStore <span>player data</span></li>
+								<li data-only="luau">Observers <span>tagged instances</span></li>
+								<li data-only="luau">Remo <span>typed networking</span></li>
+								<li data-only="luau">Wally <span>packages</span></li>
+								<li data-only="ts">React <span>UI</span></li>
+								<li data-only="ts">Reflex <span>client state</span></li>
+								<li data-only="ts">Lapis <span>player data</span></li>
+								<li data-only="ts">Flamework <span>services and typed networking</span></li>
+								<li data-only="ts">Flamework Components <span>tagged instances</span></li>
+								<li>Jest in ree <span>tests, without Studio</span></li>
+								<li>rur <span>UI stories, as pictures</span></li>
+								<li>Renovate <span>updates</span></li>
+							</ul>
+						</div>
+						<div>
+							<h3 class="stack-label">Every project</h3>
+							<ul class="tools" aria-label="Every project">
+								<li data-only="luau">Luau <span>type-checked by luau-lsp</span></li>
+								<li data-only="luau">StyLua, Selene <span>format and lint</span></li>
+								<li data-only="ts">roblox-ts <span>compiled by Sloptor</span></li>
+								<li data-only="ts">ESLint, Biome <span>lint and format</span></li>
+								<li data-only="ts">pnpm <span>packages</span></li>
+								<li>Rojo <span>sync with Studio</span></li>
+								<li>mise <span>every tool, pinned and locked</span></li>
+								<li>GitHub Actions <span>CI</span></li>
+							</ul>
+						</div>
+					</div>
 				</div>
 			</section>
 
 			<section class="start" id="start" aria-labelledby="s-start">
 				<div class="wrap">
-					<h2 id="s-start">Start on an empty baseplate.</h2>
+					<h2 id="s-start">Start from <span class="nw">a working game.</span></h2>
 					<Act />
 					<Agents />
 					<p class="needs">Needs mise, git and Node with pnpm. <a href="/getting-started/">Read the docs</a></p>
@@ -182,6 +291,7 @@ const description =
 				<a class="mark" href="/">Create Baseplate</a>
 				<a href="/getting-started/">Docs</a>
 				<a href={REPOSITORY}>GitHub</a>
+				<a href={`${REPOSITORY}/blob/main/LICENSE`}>MIT License</a>
 				<span>For agents: <a href="/llms.txt">/llms.txt</a></span>
 			</div>
 		</footer>

@@ -68,7 +68,10 @@ test("links between pages stay in the Markdown copies", () => {
 });
 
 test("the home page's copy keeps its tagline", () => {
-	assert.match(markdownOf("index"), /agent-ready way to start a Roblox game, in roblox-ts or Luau\. One command/);
+	assert.match(
+		markdownOf("index"),
+		/best way to build Roblox games with AI: a new game or the one you have, in Luau or roblox-ts\. One command/,
+	);
 });
 
 test("each page is built as HTML", () => {
@@ -80,7 +83,21 @@ test("each page is built as HTML", () => {
 
 test("the home page is its own page, and points agents at llms.txt", () => {
 	const html = fs.readFileSync(path.join(DIST, "index.html"), "utf8");
-	assert.match(html, /<h1[^>]*>The Roblox starter template built for AI coding agents\.<\/h1>/);
+	assert.match(html, /<h1[^>]*>The best way to build Roblox games with AI\.<\/h1>/);
 	assert.match(html, /href="\/llms\.txt"/);
 	assert.match(html, /href="\/getting-started\/"/);
+});
+
+test("every page has the icons, and a link preview with the image", () => {
+	for (const file of ["favicon.svg", "favicon.png", "apple-touch-icon.png", "og.png"]) {
+		assert.ok(fs.existsSync(path.join(DIST, file)), `${file} is missing`);
+	}
+	for (const html of ["index.html", "getting-started/index.html"]) {
+		const text = fs.readFileSync(path.join(DIST, html), "utf8");
+		assert.match(text, /rel="(shortcut )?icon" href="\/favicon\.svg"/, html);
+		assert.match(text, /rel="apple-touch-icon"/, html);
+		if (SITE_URL !== undefined) {
+			assert.ok(text.includes(`property="og:image" content="${new URL("/og.png", SITE_URL).href}"`), html);
+		}
+	}
 });

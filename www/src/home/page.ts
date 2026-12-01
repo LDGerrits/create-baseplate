@@ -45,7 +45,6 @@ const render = () => {
 };
 const setLanguage = (language: string) => {
 	root.dataset.lang = language;
-	store.set("baseplate-language", language);
 	render();
 };
 document.addEventListener("click", (event) => {
@@ -88,6 +87,19 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(".copy")) {
 			delete button.dataset.done;
 		}, 1600);
 	});
+}
+
+// A figure whose lines appear once, when it comes into view.
+for (const figure of document.querySelectorAll<HTMLElement>(".reveal")) {
+	figure.classList.add("wait");
+	new IntersectionObserver(
+		(entries, observer) => {
+			if (!entries.some((entry) => entry.isIntersecting)) return;
+			figure.classList.replace("wait", "in");
+			observer.disconnect();
+		},
+		{ threshold: 0.5 },
+	).observe(figure);
 }
 
 // A module, so its names stay its own.

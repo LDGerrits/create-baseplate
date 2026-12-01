@@ -429,6 +429,14 @@ section > .wrap > p.lede {
 	max-width: 46ch;
 	text-wrap: pretty;
 }
+.sen {
+	display: inline-block;
+	max-width: 100%;
+	text-wrap: balance;
+}
+.nw {
+	white-space: nowrap;
+}
 .vh {
 	position: absolute;
 	width: 1px;
@@ -851,7 +859,7 @@ section > .wrap > p.lede {
 	font-size: 1rem;
 	line-height: 1.55;
 	max-width: 30ch;
-	text-wrap: pretty;
+	text-wrap: balance;
 }
 
 /* ---------- setup: smaller, and its figure never changes size ---------- */
@@ -864,12 +872,86 @@ section > .wrap > p.lede {
 	gap: 64px;
 	align-items: start;
 }
-.setup .aside {
+.adopt,
+.catch {
+	padding-top: 200px;
+}
+.flip-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 33rem) minmax(0, 1fr);
+	gap: 64px;
+	align-items: center;
+}
+.flip-text {
+	order: 2;
+}
+.flip-fig {
+	order: 1;
+}
+.adopt-cmd {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: auto;
+	padding: 5px 5px 5px 16px;
+}
+.adopt-cmd .val {
+	flex: 1;
+	min-width: 0;
+	font-size: inherit;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.flip-fig .term-body {
+	padding-bottom: 18px;
+}
+.catch-cmd {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
+.catch-cmd .by {
+	color: var(--faint);
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.cl.fail .s {
+	color: var(--fail);
+}
+.cl.fail .tx,
+.cl.detail .tx {
+	color: var(--ink);
+}
+.cl.detail .path {
+	display: block;
+	color: var(--muted);
+}
+.cl.note .tx {
+	font-family: var(--sans);
+	color: var(--faint);
+}
+.cl.next .tx {
+	color: var(--muted);
+}
+.cl.next .cmd {
+	color: var(--ink);
+}
+.reveal.wait .cl {
+	opacity: 0;
+	animation: none;
+}
+.reveal.in .cl {
+	animation: cl-in 0.5s var(--e) both;
+	animation-delay: calc(0.15s + var(--i) * 0.45s);
+}
+.setup .aside,
+.adopt .aside,
+.catch .aside {
 	margin: 16px 0 0;
 	color: var(--muted);
 	font-size: 0.9375rem;
 	line-height: 1.55;
-	max-width: 44ch;
+	max-width: 58ch;
 	text-wrap: pretty;
 }
 .term-fig {
@@ -982,6 +1064,25 @@ section > .wrap > p.lede {
 	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 	gap: 64px;
 	align-items: start;
+}
+.stack .aside {
+	margin: 16px 0 0;
+	color: var(--muted);
+	font-size: 0.9375rem;
+	line-height: 1.55;
+	max-width: 58ch;
+	text-wrap: pretty;
+}
+.stacks {
+	display: grid;
+	gap: 40px;
+}
+.stack-label {
+	margin: 0 0 6px;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	letter-spacing: 0.01em;
+	color: var(--faint);
 }
 .tools {
 	list-style: none;
@@ -1176,7 +1277,9 @@ footer {
 		bottom: 10px;
 	}
 	.why,
+	.catch,
 	.setup,
+	.adopt,
 	.stack,
 	.start {
 		padding-top: 128px;
@@ -1189,7 +1292,12 @@ footer {
 	.beat h3 {
 		white-space: normal;
 	}
+	.flip-text,
+	.flip-fig {
+		order: 0;
+	}
 	.setup-grid,
+	.flip-grid,
 	.stack-grid {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 32px;
