@@ -15,7 +15,6 @@
 	--pad: rgba(43, 48, 53, 0.27);
 	--pass: #2f6b3e;
 	--fail: #a5281b;
-	--warn: #8a5b00;
 	--sans: "Albert Sans", system-ui, sans-serif;
 	--mono: "DM Mono", ui-monospace, monospace;
 	--gap: 240px;
@@ -37,7 +36,6 @@
 		--pad: rgba(201, 207, 211, 0.24);
 		--pass: #86c79a;
 		--fail: #ff8f7c;
-		--warn: #e2b660;
 		color-scheme: dark;
 	}
 }
@@ -56,7 +54,6 @@
 	--pad: rgba(201, 207, 211, 0.24);
 	--pass: #86c79a;
 	--fail: #ff8f7c;
-	--warn: #e2b660;
 	color-scheme: dark;
 }
 
@@ -904,10 +901,10 @@ section > .wrap > p.lede {
 .adopt-fig .term-body {
 	padding-bottom: 18px;
 }
-.cl.warn .s {
-	color: var(--warn);
+.cl.next .tx {
+	color: var(--muted);
 }
-.cl.warn .tx {
+.cl.next .cmd {
 	color: var(--ink);
 }
 .adopt-fig.wait .cl {
@@ -1037,6 +1034,25 @@ section > .wrap > p.lede {
 	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 	gap: 64px;
 	align-items: start;
+}
+.stack .aside {
+	margin: 16px 0 0;
+	color: var(--muted);
+	font-size: 0.9375rem;
+	line-height: 1.55;
+	max-width: 36ch;
+	text-wrap: pretty;
+}
+.stacks {
+	display: grid;
+	gap: 40px;
+}
+.stack-label {
+	margin: 0 0 6px;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	letter-spacing: 0.01em;
+	color: var(--faint);
 }
 .tools {
 	list-style: none;

@@ -13,10 +13,10 @@ import { REPOSITORY } from "../site.ts";
 
 const title = "Create Baseplate";
 const description =
-	"The best way to build Roblox games with AI coding agents. A new game or the one you have, in Luau or roblox-ts: your agent checks, tests and sees its work in seconds, without Studio.";
+	"The best way to build Roblox games with AI. One command sets up a new game, or the one you have, so your coding agent can check, test and see its work without opening Studio.";
 ---
 <!doctype html>
-<html lang="en" data-mode="run">
+<html lang="en" data-mode="run" data-lang="luau">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -30,14 +30,11 @@ const description =
 			rel="stylesheet"
 		/>
 		<script is:inline>
-			// Before the first paint: the docs' theme choice (Starlight's key) and the language last picked.
+			// Before the first paint: the docs' theme choice (Starlight's key).
 			try {
 				const theme = localStorage.getItem("starlight-theme");
 				if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
-				document.documentElement.dataset.lang = localStorage.getItem("baseplate-language") === "ts" ? "ts" : "luau";
-			} catch {
-				document.documentElement.dataset.lang = "luau";
-			}
+			} catch {}
 		</script>
 		<Analytics />
 	</head>
@@ -57,10 +54,10 @@ const description =
 		</header>
 		<main>
 			<section class="hero" aria-labelledby="h1">
-				<h1 id="h1" class="wrap">The best way to build Roblox games with AI coding agents.</h1>
+				<h1 id="h1" class="wrap">The best way to build Roblox games with AI.</h1>
 				<p class="sub wrap">
-					<span>A new game or the one you have, in Luau or roblox-ts.</span>
-					<span>Your agent checks, tests and sees its work in seconds, without Studio.</span>
+					One command sets up a new game, or the one you have, so your agent can check, test and see its work without
+					opening Studio.
 				</p>
 				<div class="wrap"><Act /></div>
 				<Plate />
@@ -154,7 +151,7 @@ const description =
 					<figure class="term-fig adopt-fig" id="adopt-fig">
 						<div class="term">
 							<div class="term-cmd adopt-cmd">
-								<span class="p">$ </span><code class="val on">pnpm dlx create-baseplate adopt</code>
+								<span class="p">$ </span><code class="val on">pnpm create baseplate adopt</code>
 								<button class="copy" type="button" aria-label="Copy the command">
 									<svg class="idle" viewBox="0 0 16 16" aria-hidden="true"
 										><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.75"></rect><path
@@ -169,11 +166,8 @@ const description =
 								<div class="cl done gap" style="--i: 1">
 									<span class="s">◇</span><span class="tx">Added Baseplate's tools and agent setup, with rokit.toml's pins</span>
 								</div>
-								<div class="cl warn gap" style="--i: 2">
-									<span class="s">▲</span><span class="tx"
-										>These steps of the check fail on the project's code as it is, so they are turned off: stylua, analyze,
-										selene</span
-									>
+								<div class="cl next gap" style="--i: 2">
+									<span class="s">│</span><span class="tx">Next: <span class="cmd">mise run check</span></span>
 								</div>
 							</div>
 						</div>
@@ -184,32 +178,45 @@ const description =
 			<section class="stack" id="stack" aria-labelledby="s-stack">
 				<div class="wrap stack-grid">
 					<div>
-						<h2 id="s-stack">The recommended stack.</h2>
+						<h2 id="s-stack">A starter, if you want one.</h2>
+						<p class="aside">
+							The starter game comes with a stack that works together. Or start from an empty project with just the tools.
+						</p>
 					</div>
-					<ul class="tools" aria-label="The recommended stack">
-						<li data-only="luau">Luau <span>type-checked by luau-lsp</span></li>
-						<li data-only="luau">Vide <span>UI</span></li>
-						<li data-only="luau">Charm <span>client state</span></li>
-						<li data-only="luau">ProfileStore <span>player data</span></li>
-						<li data-only="luau">Observers <span>tagged instances</span></li>
-						<li data-only="luau">Remo <span>typed networking</span></li>
-						<li data-only="luau">Wally <span>packages</span></li>
-						<li data-only="luau">StyLua, Selene <span>format and lint</span></li>
-						<li data-only="ts">roblox-ts <span>compiled by Sloptor</span></li>
-						<li data-only="ts">Flamework <span>services and typed networking</span></li>
-						<li data-only="ts">React <span>UI</span></li>
-						<li data-only="ts">Reflex <span>client state</span></li>
-						<li data-only="ts">Lapis <span>player data</span></li>
-						<li data-only="ts">Flamework Components <span>tagged instances</span></li>
-						<li data-only="ts">pnpm <span>packages</span></li>
-						<li data-only="ts">ESLint, Biome <span>lint and format</span></li>
-						<li>Rojo <span>sync with Studio</span></li>
-						<li>Jest in ree <span>tests, without Studio</span></li>
-						<li>rur <span>UI stories, as pictures</span></li>
-						<li>GitHub Actions <span>CI</span></li>
-						<li>mise <span>every tool, pinned and locked</span></li>
-						<li>Renovate <span>updates</span></li>
-					</ul>
+					<div class="stacks">
+						<div>
+							<h3 class="stack-label">The starter game</h3>
+							<ul class="tools" aria-label="The starter game">
+								<li data-only="luau">Vide <span>UI</span></li>
+								<li data-only="luau">Charm <span>client state</span></li>
+								<li data-only="luau">ProfileStore <span>player data</span></li>
+								<li data-only="luau">Observers <span>tagged instances</span></li>
+								<li data-only="luau">Remo <span>typed networking</span></li>
+								<li data-only="luau">Wally <span>packages</span></li>
+								<li data-only="ts">React <span>UI</span></li>
+								<li data-only="ts">Reflex <span>client state</span></li>
+								<li data-only="ts">Lapis <span>player data</span></li>
+								<li data-only="ts">Flamework <span>services and typed networking</span></li>
+								<li data-only="ts">Flamework Components <span>tagged instances</span></li>
+								<li>Jest in ree <span>tests, without Studio</span></li>
+								<li>rur <span>UI stories, as pictures</span></li>
+								<li>Renovate <span>updates</span></li>
+							</ul>
+						</div>
+						<div>
+							<h3 class="stack-label">Every project</h3>
+							<ul class="tools" aria-label="Every project">
+								<li data-only="luau">Luau <span>type-checked by luau-lsp</span></li>
+								<li data-only="luau">StyLua, Selene <span>format and lint</span></li>
+								<li data-only="ts">roblox-ts <span>compiled by Sloptor</span></li>
+								<li data-only="ts">ESLint, Biome <span>lint and format</span></li>
+								<li data-only="ts">pnpm <span>packages</span></li>
+								<li>Rojo <span>sync with Studio</span></li>
+								<li>mise <span>every tool, pinned and locked</span></li>
+								<li>GitHub Actions <span>CI</span></li>
+							</ul>
+						</div>
+					</div>
 				</div>
 			</section>
 

@@ -8,8 +8,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: "Create Baseplate",
-			description:
-				"The best way to build Roblox games with AI coding agents: a new game or the one you have, in Luau or roblox-ts.",
+			description: "The best way to build Roblox games with AI: a new game or the one you have, in Luau or roblox-ts.",
 			social: [{ icon: "github", label: "GitHub", href: REPOSITORY }],
 			editLink: { baseUrl: `${REPOSITORY}/edit/main/www/` },
 			sidebar: SIDEBAR.map((group) => ({ label: group.label, items: [...group.items] })),

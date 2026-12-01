@@ -45,7 +45,6 @@ const render = () => {
 };
 const setLanguage = (language: string) => {
 	root.dataset.lang = language;
-	store.set("baseplate-language", language);
 	render();
 };
 document.addEventListener("click", (event) => {

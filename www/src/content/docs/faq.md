@@ -30,7 +30,7 @@ Baseplate's tools come from mise, in both languages: it also brings Node and pnp
 
 ## Can I add Baseplate to a game I already have?
 
-Yes, to a game that Rojo builds, in Luau or roblox-ts: `pnpm dlx create-baseplate adopt` in its folder adds the tools, the check and the agent kit and leaves the code as it is; steps of the check that fail on the code it had are turned off and named, for you to turn on. See [the CLI](/cli/#adding-baseplate-to-an-existing-project).
+Yes, to a game that Rojo builds, in Luau or roblox-ts: `pnpm create baseplate adopt` in its folder adds the tools, the check and the agent kit and leaves the code as it is; steps of the check that fail on the code it had are turned off and named, for you to turn on. See [the CLI](/cli/#adding-baseplate-to-an-existing-project).
 
 ## Does it need Roblox Studio?
 
