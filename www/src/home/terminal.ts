@@ -29,11 +29,11 @@ const SHAPE: readonly (readonly [string, readonly Option[]])[] = [
 const AGENTS = ["Claude Code", "Codex", "Cursor", "GitHub Copilot", "Gemini CLI"];
 const PICKED_AGENTS = ["Claude Code", "Codex"];
 const INSTALL_STEPS: readonly (readonly [string, number])[] = [
-	["Trusting the project's mise.toml", 700],
-	["Installing the tools (Node, pnpm, Rojo, Sloptor, ree…)", 2600],
-	["Installing the packages", 1700],
-	["Generating files and setting up the hooks", 1500],
-	["Formatting", 700],
+	["Trusting the project's mise.toml", 500],
+	["Installing the tools (Node, pnpm, Rojo, Sloptor, ree…)", 1800],
+	["Installing the packages", 1200],
+	["Generating files and setting up the hooks", 1000],
+	["Formatting", 500],
 ];
 const FRAMES = ["◒", "◐", "◓", "◑"];
 const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -80,7 +80,7 @@ async function select(id: number, question: string, options: readonly Option[], 
 		});
 	};
 	paint();
-	await sleep(between(650, 1000), id);
+	await sleep(between(450, 700), id);
 	for (const to of path) {
 		at = to;
 		paint();
@@ -95,7 +95,7 @@ async function select(id: number, question: string, options: readonly Option[], 
 async function confirm(id: number, question: string) {
 	const q = row("q active gap", "◆", escapeHtml(question));
 	const a = row("a", "│", '<span class="opt-on">● Yes</span> <span class="hint">/ ○ No</span>');
-	await sleep(between(600, 900), id);
+	await sleep(between(420, 640), id);
 	a.remove();
 	answered(q);
 	row("a", "│", "Yes");
@@ -129,7 +129,7 @@ async function play() {
 		await sleep(500, id);
 		for (const char of COMMAND) {
 			commandTyped.textContent += char;
-			await sleep(char === " " ? between(90, 160) : between(40, 140), id);
+			await sleep(char === " " ? between(45, 80) : between(22, 55), id);
 		}
 		await sleep(between(380, 560), id);
 		command.classList.remove("typing");
@@ -144,7 +144,7 @@ async function play() {
 		for (const char of "my-game") {
 			name += char;
 			setText(a, `${escapeHtml(name)}<span class="tc"></span>`);
-			await sleep(between(60, 150), id);
+			await sleep(between(35, 80), id);
 		}
 		await sleep(between(350, 520), id);
 		answered(q);
