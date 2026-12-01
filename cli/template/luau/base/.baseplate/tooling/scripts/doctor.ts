@@ -1,11 +1,11 @@
 // `mise run doctor`: what in this game is ready and, for each problem, the command that fixes it.
 // Every check is a function of a Host, so the tests give it a machine of their own. It exits with 1
 // when a check fails, not for a warning.
-import fs from "node:fs";
 import path from "node:path";
 import util from "node:util";
 import { gameRoot, gameSettings, generatedProjects, RECORD_FILE, recordIn } from "../hooks/game.ts";
 import { checkOffIn } from "./rules.ts";
+import { wslLocalAppData } from "./studio.ts";
 import { type Host, realHost, SERVER, studioLauncher } from "./studio-mcp.ts";
 import { mainCheckout } from "./worktree.ts";
 
@@ -24,7 +24,6 @@ export interface DoctorHost extends Host {
 	root: string;
 	/** The game's main checkout, when `root` is a worktree of it. */
 	mainRoot: string | undefined;
-	readDir: (dir: string) => string[];
 }
 
 const SUPPORTED = ["linux-x64", "darwin-arm64", "win32-x64"];
@@ -44,13 +43,6 @@ export const realDoctorHost = (root: string): DoctorHost => ({
 	arch: process.arch,
 	root,
 	mainRoot: mainCheckout(root),
-	readDir: (dir) => {
-		try {
-			return fs.readdirSync(dir);
-		} catch {
-			return [];
-		}
-	},
 });
 
 const git = (host: DoctorHost, ...args: string[]) => host.run("git", args, host.root);
@@ -327,13 +319,8 @@ export function findStudio(host: DoctorHost): Studio {
 			where: app,
 		};
 	}
-	if (host.platform === "linux" && host.isWsl()) {
-		for (const user of host.readDir("/mnt/c/Users")) {
-			const local = path.posix.join("/mnt/c/Users", user, "AppData", "Local");
-			const found = roblox(local, path.posix.join);
-			if (found.installed) return { ...found, where: path.posix.join(local, "Roblox") };
-		}
-	}
+	const local = host.platform === "linux" && host.isWsl() ? wslLocalAppData(host) : undefined;
+	if (local !== undefined) return { ...roblox(local, path.posix.join), where: path.posix.join(local, "Roblox") };
 	return { installed: false, plugins: undefined };
 }
 
