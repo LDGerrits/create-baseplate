@@ -10,6 +10,16 @@ local Sound = {}
 
 export type Group = "Music" | "Effects" | "UI"
 
+-- Plays a copy of a sound on this client. PlayLocalSound works only on a client, and specs run as the
+-- server, so a spec gives its own with `Sound.setPlayLocal`.
+local playLocal = function(sound: Sound)
+	SoundService:PlayLocalSound(sound)
+end
+
+function Sound.setPlayLocal(given: (sound: Sound) -> ())
+	playLocal = given
+end
+
 local function group(name: Group): SoundGroup
 	local existing = SoundService:FindFirstChild(name)
 	if existing ~= nil and existing:IsA("SoundGroup") then
@@ -43,7 +53,7 @@ function Sound.play(soundId: string, groupName: Group)
 	local soundGroup = group(groupName)
 	local sound = soundIn(soundGroup, soundId)
 	if groupName ~= "Music" then
-		SoundService:PlayLocalSound(sound)
+		playLocal(sound)
 		return
 	end
 	for _, other in soundGroup:GetChildren() do

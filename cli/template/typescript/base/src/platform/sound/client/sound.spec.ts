@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "@rbxts/jest-globals";
 import { SoundService } from "@rbxts/services";
-import { getVolume, playSound, setVolume, stopSounds } from "./sound";
+import { getVolume, playSound, setPlayLocal, setVolume, stopSounds } from "./sound";
 
 const CLICK = "rbxasset://sounds/volume_slider.ogg";
 const TRACK = "rbxasset://sounds/action_jump.mp3";
@@ -34,11 +34,14 @@ describe("sound", () => {
 		expect(own.GetChildren().size()).toBe(1);
 	});
 
-	it("reuses one Sound per id, in its group", () => {
+	it("reuses one Sound per id, in its group, and plays a copy each time", () => {
+		const played: Sound[] = [];
+		setPlayLocal((sound) => played.push(sound));
 		playSound(CLICK, "UI");
 		playSound(CLICK, "UI");
 		const sounds = soundsIn("UI");
 		expect(sounds.size()).toBe(1);
+		expect(played).toEqual([sounds[0], sounds[0]]);
 		expect(sounds[0]?.SoundId).toBe(CLICK);
 		expect(sounds[0]?.SoundGroup).toBe(SoundService.FindFirstChild("UI"));
 	});

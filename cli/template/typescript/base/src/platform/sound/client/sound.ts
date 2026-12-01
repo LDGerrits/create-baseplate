@@ -7,6 +7,18 @@ import { SoundService } from "@rbxts/services";
  */
 export type SoundGroupName = "Music" | "Effects" | "UI";
 
+/**
+ * Plays a copy of a sound on this client. PlayLocalSound works only on a client, and specs run as
+ * the server, so a spec gives its own with `setPlayLocal`.
+ */
+let playLocal = (sound: Sound) => {
+	SoundService.PlayLocalSound(sound);
+};
+
+export function setPlayLocal(given: (sound: Sound) => void) {
+	playLocal = given;
+}
+
 function group(name: SoundGroupName): SoundGroup {
 	const existing = SoundService.FindFirstChild(name);
 	if (existing?.IsA("SoundGroup")) return existing;
@@ -39,7 +51,7 @@ export function playSound(soundId: string, groupName: SoundGroupName) {
 	const soundGroup = group(groupName);
 	const sound = soundIn(soundGroup, soundId);
 	if (groupName !== "Music") {
-		SoundService.PlayLocalSound(sound);
+		playLocal(sound);
 		return;
 	}
 	for (const other of soundGroup.GetChildren()) {
