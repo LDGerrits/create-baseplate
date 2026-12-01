@@ -1144,10 +1144,6 @@ section > .wrap > p.lede {
 	color: var(--muted);
 	margin: 24px 0 0;
 }
-.start .needs.own {
-	margin-top: 6px;
-	color: var(--faint);
-}
 .start-stage {
 	margin-top: 8px;
 }
