@@ -114,6 +114,14 @@ test("applies the chosen add-ons", () => {
 	assert.ok(fs.existsSync(path.join(dir, "src/game/player-data/server/player-data-service.ts")));
 	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/spinner.luau")));
 	assert.ok(!fs.existsSync(path.join(dir, "src/features/clicker")), "no example feature");
+	for (const file of [
+		"src/game/player-data/shared/player-data.ts",
+		"src/game/player-data/client/player-data-controller.ts",
+		"src/game/purchases/server/purchase-service.ts",
+		"tests/e2e/player-data.luau",
+	]) {
+		assert.ok(fs.existsSync(path.join(dir, file)), `the data add-on writes ${file}`);
+	}
 
 	// The entry scripts find the add-ons' services by file name, so their files must be named for it.
 	assert.match(read("src/app/server/main.server.ts"), /Flamework\.addPathsGlob\("src\/\*\*\/server\/\*-service\.ts"\)/);
@@ -402,6 +410,7 @@ test("takes Charm, with its Vide binding, by default with Vide", () => {
 	assert.ok(dependencies["@rbxts/vide-charm"] !== undefined);
 	assert.equal(dependencies["@rbxts/react-charm"], undefined);
 	assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /@rbxts\/vide-charm/);
+	assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`const data = source\(controller\.get\(\)\)`/);
 });
 
 test("refuses Reflex with Vide", () => {

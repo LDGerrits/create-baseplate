@@ -2,5 +2,10 @@
 	"replaceAgentsSection": "Player data",
 	"dependencies": {
 		"@rbxts/profile-store": "1.0.3"
+	},
+	"byUi": {
+		"vide": {
+			"agents": "AGENTS.vide.md"
+		}
 	}
 }
