@@ -1,0 +1,19 @@
+{
+	// The repo's own scripts, outside the CLI and the docs site, which have their own: what the checks,
+	// the hooks and CI run. Node runs them by stripping the types, so only erasable syntax is allowed.
+	"compilerOptions": {
+		"target": "ES2023",
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"types": ["node"],
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"noImplicitReturns": true,
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"allowImportingTsExtensions": true,
+		"skipLibCheck": true,
+		"noEmit": true
+	},
+	"include": ["scripts", ".github/scripts", ".claude/hooks"]
+}
