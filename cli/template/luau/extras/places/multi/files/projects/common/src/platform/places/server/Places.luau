@@ -41,6 +41,7 @@ local roblox: Roblox = {
 local ids: { [string]: number }? = nil
 local listening = false
 -- Weak keys, so a player who left is forgotten.
+-- The players this module is teleporting, and how often it has sent each again: only these are retried.
 local retries: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- a table with a metatable has another type
 
 local Places = {}
@@ -49,7 +50,7 @@ function Places.useRoblox(given: Roblox)
 	roblox = given
 end
 
-local function loadIds(): { [string]: number }
+local function readIds(): { [string]: number }
 	local found: { [string]: number } = {}
 	local pages = roblox.gamePlaces()
 	while true do
@@ -64,10 +65,27 @@ local function loadIds(): { [string]: number }
 	return found
 end
 
+-- Reading the places is a web call, which can fail for a moment: tried as often as a teleport.
+local function loadIds(): { [string]: number }
+	local problem = ""
+	for attempt = 1, ATTEMPTS do
+		local ok, result = pcall(readIds)
+		if ok then
+			return result
+		end
+		problem = tostring(result)
+		if attempt < ATTEMPTS then
+			roblox.wait(RETRY_DELAY)
+		end
+	end
+	error(`Couldn't read the experience's places, {ATTEMPTS} times: {problem}`, 3)
+end
+
 -- The ID of the experience's place with this name. Each place has another ID in each experience it is
 -- published to (dev, stable, prod), so look it up rather than write it down. The name is the one the
 -- place has in the experience, set in its settings on the Creator Hub, which must be its folder's name
--- in projects/ in every one of them. The places are read once, on the first lookup.
+-- in projects/ in every one of them. The places are read once, on the first lookup, which errors when
+-- they can't be read.
 function Places.idOf(name: string): number
 	local known = ids or loadIds()
 	ids = known
@@ -109,12 +127,18 @@ local function retryFailedTeleport(
 	placeId: number,
 	options: TeleportOptions?
 )
+	local sent = retries[player]
+	if sent == nil then
+		return
+	end
 	if result ~= Enum.TeleportResult.Flooded and result ~= Enum.TeleportResult.Failure then
+		retries[player] = nil
 		warn(`Teleport of {player.Name} failed ({result.Name}): {message}`)
 		return
 	end
-	local tries = (retries[player] or 0) + 1
+	local tries = sent + 1
 	if tries > ATTEMPTS then
+		retries[player] = nil
 		warn(`Teleport of {player.Name} failed {ATTEMPTS} times: {message}`)
 		return
 	end
@@ -124,7 +148,7 @@ local function retryFailedTeleport(
 end
 
 -- Sends players to the experience's place with this name, retrying a failed teleport. Returns the
--- teleport's result, or nil when every attempt failed. Call it on the server.
+-- teleport's result, or nil when every attempt failed; errors like `idOf`. Call it on the server.
 function Places.teleport(players: { Player }, name: string, options: TeleportOptions?): TeleportAsyncResult?
 	local placeId = Places.idOf(name)
 	if not listening then
@@ -132,7 +156,7 @@ function Places.teleport(players: { Player }, name: string, options: TeleportOpt
 		roblox.onTeleportFailed(retryFailedTeleport)
 	end
 	for _, player in players do
-		retries[player] = nil
+		retries[player] = 0
 	end
 	return teleportTo(placeId, players, options)
 end

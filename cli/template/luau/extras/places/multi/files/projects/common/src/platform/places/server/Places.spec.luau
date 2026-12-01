@@ -32,6 +32,7 @@ describe("Places", function()
 	local reads: number
 	local teleports: { { placeId: number, players: { Player } } }
 	local failures: number
+	local readFailures: number
 	local onFailed: any
 	local waits: { number }
 
@@ -41,10 +42,15 @@ describe("Places", function()
 		reads = 0
 		teleports = {}
 		failures = 0
+		readFailures = 0
 		onFailed = nil
 		waits = {}
 		Places.useRoblox({
 			gamePlaces = function()
+				if readFailures > 0 then
+					readFailures -= 1
+					error("HTTP 500")
+				end
 				reads += 1
 				return pagesOf({
 					{ { Name = "lobby", PlaceId = 101 } },
@@ -115,9 +121,31 @@ describe("Places", function()
 		Places.teleport({ player }, "game")
 		onFailed(player, Enum.TeleportResult.Unauthorized, "not allowed", 102, nil)
 		expect(#teleports).toBe(1)
+		Places.teleport({ player }, "game")
 		for _ = 1, 6 do
 			onFailed(player, Enum.TeleportResult.Failure, "failed", 102, nil)
 		end
-		expect(#teleports).toBe(6)
+		expect(#teleports).toBe(7)
+	end)
+
+	it("leaves alone a teleport it didn't start", function()
+		Places.teleport({ fakePlayer("ana") }, "game")
+		onFailed(fakePlayer("bo"), Enum.TeleportResult.Failure, "failed", 103, nil)
+		expect(#teleports).toBe(1)
+		expect(waits).toEqual({})
+	end)
+
+	it("reads the places again when reading them fails", function()
+		readFailures = 2
+		expect(Places.idOf("lobby")).toBe(101)
+		expect(waits).toEqual({ 1, 1 })
+	end)
+
+	it("fails a lookup when the places can't be read five times", function()
+		readFailures = 10
+		expect(function()
+			Places.idOf("lobby")
+		end).toThrow("Couldn't read the experience's places")
+		expect(readFailures).toBe(5)
 	end)
 end)

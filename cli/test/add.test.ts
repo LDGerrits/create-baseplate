@@ -101,8 +101,14 @@ test("swaps one library for another, and takes it back out with none", () => {
 	assert.equal(swapped.status, 0, swapped.stdout + swapped.stderr);
 	assert.match(read(dir, "wally.toml"), /Lapis/);
 	assert.doesNotMatch(read(dir, "wally.toml"), /ProfileStore/);
+	assert.match(
+		result(swapped).warnings[0],
+		/saved data doesn't move/,
+		"players' data stays in the old library's format",
+	);
 	const removed = add(dir, "--data", "none");
 	assert.equal(removed.status, 0, removed.stdout + removed.stderr);
+	assert.deepEqual(result(removed).warnings, []);
 	assert.ok(!exists(dir, "src/server/game/playerdata/PlayerDataService.luau"));
 	assert.equal(recordOf(dir).addOns.data, "none");
 });

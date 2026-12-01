@@ -37,6 +37,7 @@ const roblox: PlaceServices = {
 export class Places {
 	private ids: ReadonlyMap<string, number> | undefined;
 	private listening = false;
+	/** The players this is teleporting, and how often it has sent each again: only these are retried. */
 	private readonly retries = new WeakMap<Player, number>();
 
 	constructor(private readonly services: PlaceServices = roblox) {}
@@ -45,7 +46,8 @@ export class Places {
 	 * The ID of the experience's place with this name. Each place has another ID in each experience
 	 * it is published to (dev, stable, prod), so look it up rather than write it down. The name is the
 	 * one the place has in the experience, set in its settings on the Creator Hub, which must be its
-	 * folder's name in projects/ in every one of them. The places are read once, on the first lookup.
+	 * folder's name in projects/ in every one of them. The places are read once, on the first lookup,
+	 * which errors when they can't be read.
 	 */
 	idOf(name: string): number {
 		const ids = this.ids ?? this.loadIds();
@@ -65,7 +67,7 @@ export class Places {
 
 	/**
 	 * Sends players to the experience's place with this name, retrying a failed teleport. Returns the
-	 * teleport's result, or undefined when every attempt failed. Call it on the server.
+	 * teleport's result, or undefined when every attempt failed; errors like `idOf`. Call it on the server.
 	 */
 	teleport(players: Player[], name: string, options?: TeleportOptions): TeleportAsyncResult | undefined {
 		const placeId = this.idOf(name);
@@ -75,11 +77,23 @@ export class Places {
 				this.retryFailedTeleport(player, result, message, failedPlaceId, failedOptions);
 			});
 		}
-		for (const player of players) this.retries.delete(player);
+		for (const player of players) this.retries.set(player, 0);
 		return this.teleportTo(placeId, players, options);
 	}
 
+	/** Reading the places is a web call, which can fail for a moment: tried as often as a teleport. */
 	private loadIds(): ReadonlyMap<string, number> {
+		let problem = "";
+		for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+			const [ok, result] = pcall(() => this.readIds());
+			if (ok) return result;
+			problem = tostring(result);
+			if (attempt < ATTEMPTS) this.services.wait(RETRY_DELAY);
+		}
+		error(`Couldn't read the experience's places, ${ATTEMPTS} times: ${problem}`, 3);
+	}
+
+	private readIds(): ReadonlyMap<string, number> {
 		const found = new Map<string, number>();
 		const pages = this.services.gamePlaces();
 		for (;;) {
@@ -109,12 +123,16 @@ export class Places {
 		placeId: number,
 		options?: TeleportOptions,
 	) {
+		const sent = this.retries.get(player);
+		if (sent === undefined) return;
 		if (result !== Enum.TeleportResult.Flooded && result !== Enum.TeleportResult.Failure) {
+			this.retries.delete(player);
 			warn(`Teleport of ${player.Name} failed (${result.Name}): ${message}`);
 			return;
 		}
-		const tries = (this.retries.get(player) ?? 0) + 1;
+		const tries = sent + 1;
 		if (tries > ATTEMPTS) {
+			this.retries.delete(player);
 			warn(`Teleport of ${player.Name} failed ${ATTEMPTS} times: ${message}`);
 			return;
 		}

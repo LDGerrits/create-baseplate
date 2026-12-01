@@ -27,6 +27,7 @@ describe("Places", () => {
 	let reads: number;
 	let teleports: { placeId: number; players: Player[] }[];
 	let failures: number;
+	let readFailures: number;
 	let onFailed: FailedTeleport | undefined;
 	let waits: number[];
 
@@ -34,10 +35,15 @@ describe("Places", () => {
 		reads = 0;
 		teleports = [];
 		failures = 0;
+		readFailures = 0;
 		onFailed = undefined;
 		waits = [];
 		places = new Places({
 			gamePlaces: () => {
+				if (readFailures > 0) {
+					readFailures -= 1;
+					error("HTTP 500");
+				}
 				reads += 1;
 				return pagesOf([[{ Name: "lobby", PlaceId: 101 }], [{ Name: "game", PlaceId: 102 }]]);
 			},
@@ -108,7 +114,27 @@ describe("Places", () => {
 		places.teleport([player], "game");
 		failed(player, Enum.TeleportResult.Unauthorized);
 		expect(teleports.size()).toBe(1);
+		places.teleport([player], "game");
 		for (let index = 0; index < 6; index++) failed(player, Enum.TeleportResult.Failure);
-		expect(teleports.size()).toBe(6);
+		expect(teleports.size()).toBe(7);
+	});
+
+	it("leaves alone a teleport it didn't start", () => {
+		places.teleport([fakePlayer("ana")], "game");
+		failed(fakePlayer("bo"), Enum.TeleportResult.Failure);
+		expect(teleports.size()).toBe(1);
+		expect(waits).toEqual([]);
+	});
+
+	it("reads the places again when reading them fails", () => {
+		readFailures = 2;
+		expect(places.idOf("lobby")).toBe(101);
+		expect(waits).toEqual([1, 1]);
+	});
+
+	it("fails a lookup when the places can't be read five times", () => {
+		readFailures = 10;
+		expect(() => places.idOf("lobby")).toThrow("Couldn't read the experience's places");
+		expect(readFailures).toBe(5);
 	});
 });

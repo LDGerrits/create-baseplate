@@ -144,7 +144,6 @@ export function variantFiles(language: Language, kit: Kit): string[] {
 	return [...found].sort();
 }
 
-/** Every file and symbolic link of the language's `base/`, from its root, with `/`. */
 /**
  * The entries of a template folder, all the way down, but packages installed in it: a source checkout
  * where a template's own check has run holds its tooling's node_modules, which the built template doesn't.
@@ -162,6 +161,7 @@ function templateEntries(base: string): fs.Dirent[] {
 	return found;
 }
 
+/** Every file and symbolic link of the language's `base/`, from its root, with `/`. */
 export function baseFiles(language: Language): string[] {
 	const base = templateBase(language);
 	const found: string[] = [];

@@ -122,7 +122,7 @@ export async function runAdd(
 				console.log(
 					`  --${addOn.name} ${current.choices[addOn.name]}  (${valuesOf(addOn).join(", ")}: ${addOn.topic})`,
 				);
-			console.log("Change one with create-baseplate add --<question> <choice>.");
+			console.log("Change one with mise run add -- --<question> <choice>.");
 		}
 		return 0;
 	}
@@ -161,6 +161,14 @@ export async function runAdd(
 	const before = Object.fromEntries(changes.map(([question]) => [question, current.choices[question]]));
 	// Code of the game's own that uses the library it had keeps using it: the check shows where.
 	const replaced = Object.values(before).filter((value) => value !== NONE);
+	const warnings: string[] = [];
+	const dataBefore = before.data;
+	const dataAfter = settled.choices.data;
+	if (dataBefore !== undefined && dataBefore !== NONE && dataAfter !== NONE) {
+		warnings.push(
+			`Players' saved data doesn't move from ${dataBefore} to ${dataAfter}: both keep it in the DataStore named PlayerData, under the same keys, in formats the other can't read, so a game with live players would fail to load their data. Swap only before the game has players, or give the new library's store another name and move the data yourself.`,
+		);
+	}
 
 	let installError: string | undefined;
 	const needsInstall = result.changed.packages || result.changed.wally || result.changed.tools;
@@ -180,6 +188,7 @@ export async function runAdd(
 				kept: result.kept,
 				skipped: result.skipped,
 				clashes,
+				warnings,
 				...(installError === undefined ? {} : { error: installError }),
 				nextSteps: [
 					...(!install && needsInstall ? ["mise run install"] : []),
@@ -203,6 +212,7 @@ export async function runAdd(
 			console.log(`✗ ${file}: your edits and the change touch the same lines.`);
 			console.log(`  The new version is in ${clash}: merge what you want of it into ${file}, then delete it.`);
 		}
+		for (const warning of warnings) console.log(`! ${warning}`);
 		if (replaced.length > 0)
 			console.log(`Code of your own that uses ${replaced.join(", ")} still does: mise run check shows where.`);
 		if (installError !== undefined) console.error(installError);
