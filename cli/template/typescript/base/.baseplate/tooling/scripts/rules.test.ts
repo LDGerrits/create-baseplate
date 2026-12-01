@@ -49,13 +49,6 @@ test("readRules reads the rules turned off, and names what isn't a rule", () => 
 		["specs", "stories", "e2e"],
 	);
 	assert.deepEqual([...readRules(recordWith(undefined)).off], ["specs", "stories", "e2e"], "the template itself");
-	// A game from before the record moved out of package.json keeps it there.
-	const legacy = fs.mkdtempSync(path.join(os.tmpdir(), "legacy-"));
-	fs.writeFileSync(
-		path.join(legacy, "package.json"),
-		JSON.stringify({ baseplate: { ...starter, rules: { naming: false } } }),
-	);
-	assert.deepEqual([...readRules(legacy).off], ["specs", "stories", "e2e", "naming"], "package.json's block");
 });
 
 test("a game that isn't a starter has every convention rule off until it turns one on", () => {

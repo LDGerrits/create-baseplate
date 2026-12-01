@@ -1,4 +1,5 @@
 import path from "node:path";
+import { typescriptCode } from "./code.ts";
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z]+)*\.tsx?$/;
 
@@ -165,7 +166,7 @@ const STARTED: Record<string, { file: RegExp; whole: RegExp; where: string }> = 
 
 /** A Flamework class the entry scripts won't find, because its file's name or folder doesn't match. */
 export function startErrors(file: string, source: string, sidesFirst = false): string[] {
-	const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+	const code = typescriptCode(source);
 	const kind = /^\s*@(Service|Controller|Component)\s*\(/m.exec(code)?.[1];
 	const started = kind === undefined ? undefined : STARTED[kind];
 	if (started === undefined || (sidesFirst ? started.whole : started.file).test(file)) return [];

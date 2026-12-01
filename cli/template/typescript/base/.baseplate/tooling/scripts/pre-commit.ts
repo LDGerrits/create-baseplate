@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { commitSkip, stagedFiles } from "../hooks/fingerprint.ts";
+import { toolsOf } from "../hooks/game.ts";
 
 const quoted = (files: string[]) => files.map((file) => JSON.stringify(file)).join(" ");
 
@@ -30,12 +31,23 @@ const commands = (prefix: string, files: string[]) => {
 const ours = (file: string) => !path.relative(process.cwd(), file).split(path.sep).includes(".baseplate");
 
 function format(files: readonly string[]) {
-	// Biome runs only where the project configures it.
-	if (!["biome.json", "biome.jsonc"].some((file) => fs.existsSync(file))) return [];
-	return commands(
-		"biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
-		files.filter((file) => fs.existsSync(file) && ours(file)),
-	);
+	const present = files.filter((file) => fs.existsSync(file) && ours(file));
+	// Each formatter runs only where the project configures it.
+	const { stylua, biome } = toolsOf(process.cwd());
+	return [
+		...(stylua
+			? commands(
+					"stylua",
+					present.filter((file) => /\.luau?$/.test(file)),
+				)
+			: []),
+		...(biome
+			? commands(
+					"biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
+					present.filter((file) => !/\.luau?$/.test(file)),
+				)
+			: []),
+	];
 }
 
 const skip = commitSkip(process.cwd(), stagedFiles(process.cwd()));

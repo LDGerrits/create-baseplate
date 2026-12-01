@@ -1,6 +1,6 @@
 // Type-checks the game's Luau with luau-lsp: strict (.luaurc), against every instance in the place
 // (sourcemap.json, which `mise run generate` writes from game.project.json, with the world in a fully managed game), with
-// Roblox's API types (.luau-lsp/, from .baseplate/tooling/scripts/packages.ts), and the editor's luau-lsp settings
+// Roblox's API types (.luau-lsp/, from .baseplate/tooling/scripts/luau-types.ts), and the editor's luau-lsp settings
 // (.vscode/settings.json, which holds no comments: luau-lsp can't read them), so the check and the
 // editor agree: types for every instance (`luau-lsp.diagnostics.strictDatamodelTypes`; without it,
 // `game`, `script` and `workspace` are untyped). Reports problems in the game's own
@@ -11,9 +11,10 @@ import path from "node:path";
 // cross-spawn finds luau-lsp on Windows without a shell, which would split paths with spaces.
 import spawn from "cross-spawn";
 import { gameModel, generatedProjects } from "../hooks/game.ts";
+import { ROBLOX_TYPES } from "./luau-types.ts";
 
 const ROOT = process.env.ROOT ?? process.cwd();
-const definitions = path.join(ROOT, ".luau-lsp", "globalTypes.d.luau");
+const definitions = path.join(ROOT, ROBLOX_TYPES);
 if (!fs.existsSync(definitions)) {
 	console.error("Roblox's types for luau-lsp are missing: run `mise run generate`.");
 	process.exit(1);

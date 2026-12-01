@@ -4,9 +4,7 @@
 // same files with this module when it adds Baseplate to the project.
 import fs from "node:fs";
 import path from "node:path";
-
-/** The tool managers whose files a project may keep, in the order they are read. */
-export const MANAGER_FILES = ["rokit.toml", "aftman.toml", "foreman.toml"] as const;
+import { MANAGER_FILES } from "../hooks/game.ts";
 
 export interface Pin {
 	/** The binary's name, as the manager's file calls it. */

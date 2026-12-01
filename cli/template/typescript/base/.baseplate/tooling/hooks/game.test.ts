@@ -9,15 +9,13 @@ import {
 	gameSettings,
 	isStarter,
 	mountOfFile,
-	RECORD_FILE,
 	readRecord,
-	recordFileOf,
 	recordIn,
 	sideOf,
 	sideOfFile,
 } from "./game.ts";
 
-/** A game folder holding these files (JSON given as values), with the package.json and mise.toml that make it one. */
+/** A game folder holding these files (JSON given as values), with a package.json and a mise.toml. */
 function game(files: Record<string, unknown>, body: (root: string) => void) {
 	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "game-model-")));
 	try {
@@ -35,7 +33,7 @@ function game(files: Record<string, unknown>, body: (root: string) => void) {
 const packages = { ReplicatedStorage: { Packages: { $path: { optional: "Packages" } } } };
 
 const rogenLuau = {
-	"package.json": { baseplate: { language: "luau", addOns: {} } },
+	".baseplate/project.json": { language: "luau", addOns: {} },
 	"default.rogen.json": { sourcePaths: ["src"], tree: { $className: "DataModel" } },
 	"default.project.json": {
 		name: "game",
@@ -118,7 +116,7 @@ test("a project without a Rogen config is in the Rojo layout, starter or not, an
 		{ start: "empty", rules: { layers: true } },
 		{ start: "starter", addOns: {} },
 	]) {
-		game({ ...files, "package.json": { baseplate: { language: "luau", ...baseplate } } }, (root) => {
+		game({ ...files, ".baseplate/project.json": { language: "luau", ...baseplate } }, (root) => {
 			assert.equal(gameSettings(root).layout, "rojo");
 			assert.deepEqual(gameModel(root).layerRoots, ["src/server", "src/client", "src/shared"]);
 		});
@@ -213,7 +211,7 @@ const tsconfig = `{
 test("a roblox-ts game: compiled folders map back to their source, and scopes are packages", () => {
 	game(
 		{
-			"package.json": { baseplate: { language: "typescript", addOns: {} } },
+			".baseplate/project.json": { language: "typescript", addOns: {} },
 			"tsconfig.json": tsconfig,
 			"default.rogen.json": {},
 			"default.project.json": {
@@ -254,7 +252,7 @@ test("a roblox-ts game: compiled folders map back to their source, and scopes ar
 test("a multi-place roblox-ts game maps each place's output through its own tsconfig", () => {
 	game(
 		{
-			"package.json": { baseplate: { language: "typescript", addOns: { places: "multi" } } },
+			".baseplate/project.json": { language: "typescript", addOns: { places: "multi" } },
 			"tsconfig.json": tsconfig,
 			"tsconfig.lobby.json": '{ "compilerOptions": { "rootDir": "projects", "outDir": "out/lobby" } }',
 			"projects/lobby/default.rogen.json": {},
@@ -338,7 +336,8 @@ test("a plain Rojo project: its mounts decide the sides, and what it has decides
 	);
 	game(
 		{
-			"package.json": { name: "plain", baseplate: { language: "luau", adopted: "tools" } },
+			".baseplate/project.json": { language: "luau", adopted: "tools" },
+			"package.json": { name: "plain" },
 			"default.project.json": {
 				tree: {
 					$className: "DataModel",
@@ -408,11 +407,11 @@ test("a game is a starter when package.json records its add-ons, or says so, or 
 test("an empty project is no starter and has no world in files, whatever else its record says", () => {
 	assert.equal(isStarter({ start: "empty", addOns: { ui: "vide" } }), false);
 	assert.equal(isStarter({ start: "starter", addOns: {} }), true);
-	game({ "package.json": { baseplate: { language: "luau", start: "empty" } } }, (root) => {
+	game({ ".baseplate/project.json": { language: "luau", start: "empty" } }, (root) => {
 		assert.equal(gameSettings(root).managed, "partial");
 		assert.equal(gameModel(root).starter, false);
 	});
-	game({ "package.json": { baseplate: { language: "luau", addOns: { managed: "full" } } } }, (root) => {
+	game({ ".baseplate/project.json": { language: "luau", addOns: { managed: "full" } } }, (root) => {
 		assert.equal(gameSettings(root).managed, "full", "a record from before `start`, with add-ons, is a starter");
 		assert.equal(gameModel(root).starter, true);
 	});
@@ -426,7 +425,7 @@ test("the model says whether the game has Wally packages", () => {
 test("specs, stories, end-to-end tests and Jest are found where the project file puts the code", () => {
 	game(
 		{
-			"package.json": { baseplate: { language: "luau", adopted: "tools" } },
+			".baseplate/project.json": { language: "luau", adopted: "tools" },
 			"default.project.json": {
 				tree: {
 					$className: "DataModel",
@@ -505,7 +504,7 @@ test("an adopted project keeps its place in Studio, its package manager and comp
 	const project = { name: "p", tree: { $className: "DataModel", ServerScriptService: { $path: "src" } } };
 	game(
 		{
-			"package.json": { baseplate: { adopted: "agents", language: "luau" } },
+			".baseplate/project.json": { adopted: "agents", language: "luau" },
 			"default.project.json": project,
 			"rokit.toml": "[tools]\n",
 			"wally.toml": '[dev-dependencies]\nJest = "jsdotlua/jest@=3.10.0"\n',
@@ -527,7 +526,8 @@ test("an adopted project keeps its place in Studio, its package manager and comp
 	);
 	game(
 		{
-			"package.json": { baseplate: { adopted: "agents" }, devDependencies: { "roblox-ts": "3.0.0" } },
+			".baseplate/project.json": { adopted: "agents" },
+			"package.json": { devDependencies: { "roblox-ts": "3.0.0" } },
 			"tsconfig.json": "{}",
 			"default.project.json": project,
 		},
@@ -544,18 +544,23 @@ test("an adopted project keeps its place in Studio, its package manager and comp
 	});
 });
 
-test("a game is the nearest folder with a mise.toml and .baseplate, or, in an older game, a package.json", () => {
+test("a game is the nearest folder with a mise.toml and .baseplate", () => {
 	game({ ".baseplate/project.json": { language: "luau" } }, (root) => {
 		fs.rmSync(path.join(root, "package.json"));
 		fs.mkdirSync(path.join(root, "projects", "lobby"), { recursive: true });
 		assert.equal(gameRoot(path.join(root, "projects", "lobby")), root, "from a place's folder");
 	});
 	game({}, (root) => {
-		assert.equal(gameRoot(path.join(root)), root, "a package.json and a mise.toml, as before the record moved");
+		fs.mkdirSync(path.join(root, "place"));
+		assert.equal(
+			gameRoot(path.join(root, "place")),
+			path.join(root, "place"),
+			"a package.json and a mise.toml aren't a game",
+		);
 	});
 });
 
-test("the record is .baseplate/project.json, or package.json's baseplate block in an older game", () => {
+test("the record is .baseplate/project.json; a package.json's baseplate block, from before it moved, reads as one", () => {
 	assert.deepEqual(recordIn(JSON.stringify({ language: "luau", rules: { layers: false } })), {
 		language: "luau",
 		rules: { layers: false },
@@ -567,14 +572,11 @@ test("the record is .baseplate/project.json, or package.json's baseplate block i
 	assert.equal(recordIn("{ not json"), undefined);
 	game({ ".baseplate/project.json": { language: "luau", start: "empty" }, "package.json": {} }, (root) => {
 		assert.equal(readRecord(root)?.start, "empty");
-		assert.equal(recordFileOf(root), RECORD_FILE);
 		assert.equal(gameModel(root).starter, false);
 		assert.equal(gameModel(root).language, "luau");
 	});
 	game({ "package.json": { baseplate: { language: "typescript", adopted: "agents" } } }, (root) => {
-		assert.equal(recordFileOf(root), "package.json");
-		assert.equal(gameModel(root).language, "typescript");
-		assert.equal(gameSettings(root).adopted, true);
+		assert.equal(readRecord(root), undefined, "the record in package.json is for create-baseplate sync to move");
 	});
 	game({}, (root) => {
 		assert.equal(readRecord(root), undefined, "the template itself records nothing");

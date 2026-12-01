@@ -1,19 +1,15 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { wallyFolders } from "../hooks/game.ts";
+import { luneTypes, robloxTypes, seleneLibrary } from "./luau-types.ts";
 
 const FOLDERS = ["Packages", "ServerPackages", "DevPackages"];
 // What this script keeps, beside Roblox's types: outside the package folders, which
 // wally-package-types reads whole.
 const CACHE = ".luau-lsp";
 const MARKER = path.join(CACHE, "packages.json");
-const DEFINITIONS = path.join(CACHE, "globalTypes.d.luau");
-const DEFINITIONS_VERSION = path.join(CACHE, "version");
-// Lune's types, for the tooling's Lune scripts: .baseplate/tooling/scripts/.luaurc aliases @lune here.
-const LUNE_TYPES = path.join(CACHE, "lune");
 
 /** The packages of one manifest: installed, then typed. A typing that stops halfway leaves "typing". */
 interface Packages {
@@ -210,57 +206,11 @@ if (!process.argv.includes("--types")) {
 		}
 		writePackages({ ...packages, state: "typed" });
 	}
-	const version = spawnSync("luau-lsp", ["--version"], {
-		encoding: "utf8",
-		shell: process.platform === "win32",
-	}).stdout?.trim();
-	if (!version) {
-		console.error("luau-lsp isn't installed: run `mise install`.");
-		process.exit(1);
-	}
-	if (read(DEFINITIONS_VERSION) !== version || !fs.existsSync(DEFINITIONS)) {
-		const url = `https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/${version}/scripts/globalTypes.None.d.luau`;
-		const response = await fetch(url).catch((error: Error) => {
-			console.error(
-				`Couldn't fetch Roblox's types for luau-lsp ${version} (${error.cause instanceof Error ? error.cause.message : error.message}): it needs the network once per luau-lsp version.`,
-			);
-			process.exit(1);
-		});
-		if (!response.ok) {
-			console.error(`Couldn't fetch Roblox's types for luau-lsp ${version} (${response.status}): ${url}`);
+	for (const problem of [await robloxTypes(), luneTypes()]) {
+		if (problem !== undefined) {
+			console.error(problem);
 			process.exit(1);
 		}
-		fs.mkdirSync(path.dirname(DEFINITIONS), { recursive: true });
-		fs.writeFileSync(DEFINITIONS, await response.text());
-		fs.writeFileSync(DEFINITIONS_VERSION, version);
 	}
-	// `lune setup` writes Lune's types to ~/.lune/.typedefs/<version>/; copy them where the alias points.
-	// It also writes an alias into the .luaurc where it runs, so it runs in an empty folder.
-	const lune = spawnSync("lune", ["--version"], { encoding: "utf8", shell: process.platform === "win32" })
-		.stdout?.trim()
-		.replace(/^.*?(\d+\.\d+\.\d+).*$/s, "$1");
-	if (lune && read(path.join(LUNE_TYPES, "version")) !== lune) {
-		const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lune-setup-"));
-		const setup = spawnSync("lune", ["setup"], {
-			cwd: scratch,
-			encoding: "utf8",
-			shell: process.platform === "win32",
-		});
-		fs.rmSync(scratch, { recursive: true, force: true });
-		if (setup.status !== 0) {
-			console.error(`lune setup: ${setup.error?.message ?? `${setup.stdout}${setup.stderr}`.trim()}`);
-			process.exit(1);
-		}
-		fs.rmSync(LUNE_TYPES, { recursive: true, force: true });
-		fs.cpSync(path.join(os.homedir(), ".lune", ".typedefs", lune), LUNE_TYPES, { recursive: true });
-		fs.writeFileSync(path.join(LUNE_TYPES, "version"), lune);
-	}
-	// Selene's Roblox standard library, written here once so the lint runs offline afterwards, as in a
-	// cloud session without the network. Selene would otherwise fetch it on its first run. A project without
-	// a selene.toml has no Selene pinned here, and its own Rokit or Aftman shim must not answer.
-	if (fs.existsSync("selene.toml") && !fs.existsSync("roblox.yml")) {
-		const std = spawnSync("selene", ["generate-roblox-std"], { encoding: "utf8", shell: process.platform === "win32" });
-		if (std.status !== 0)
-			console.warn(`Couldn't write Selene's Roblox library (roblox.yml): ${std.stderr ?? ""}`.trim());
-	}
+	seleneLibrary();
 }
