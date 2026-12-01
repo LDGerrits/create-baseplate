@@ -1,3 +1,4 @@
+import "./react-flags";
 import { Flamework } from "@flamework/core";
 
 // Flamework starts every controller and component in files named like these, so a new one starts by

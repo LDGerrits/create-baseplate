@@ -35,7 +35,7 @@ export interface TextEdit {
 	file: string;
 	from: string;
 	to: string;
-	/** The add-on choices whose text it edits: it applies only to a game that has them all. */
+	/** The add-on choices whose text it edits: it applies only to a game that has them all (`a|b` for either). */
 	when?: Record<string, string>;
 }
 
@@ -168,6 +168,42 @@ const TYPESCRIPT: TextEdit[] = [
 		{ ui: "react" },
 	),
 	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { ErrorBoundary } from "../../platform/ui/client/error-boundary";',
+		'import { ErrorBoundary } from "../platform/ui/error-boundary";',
+		{ ui: "react" },
+	),
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { useRem } from "../../platform/ui/client/use-rem";',
+		'import { useRem } from "../platform/ui/use-rem";',
+		{ ui: "react" },
+	),
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { RemProvider } from "../../platform/ui/client/use-rem";',
+		'import { RemProvider } from "../platform/ui/use-rem";',
+		{ ui: "react" },
+	),
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { theme } from "../../../platform/ui/client/theme";',
+		'import { theme } from "../../platform/ui/theme";',
+		{ ui: "react" },
+	),
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { useRem } from "../../../platform/ui/client/use-rem";',
+		'import { useRem } from "../../platform/ui/use-rem";',
+		{ ui: "react" },
+	),
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { followScreen } from "../../platform/ui/client/use-rem";',
+		'import { followScreen } from "../platform/ui/use-rem";',
+		{ ui: "vide" },
+	),
+	edit(
 		".vscode/settings.json",
 		'"*.rogen.json": "${capture}.project.json, test.${capture}.project.json, game.project.json, test.project.json"',
 		'"default.project.json": "game.project.json, test.project.json"',
@@ -190,7 +226,14 @@ const TYPESCRIPT: TextEdit[] = [
 		"(in `src/client/`, so it ships only to players)",
 		{ state: "reflex" },
 	),
-	edit("AGENTS.md", '"../../currency/client/currency-slice"', '"../currency/currency-slice"', { state: "reflex" }),
+	edit("AGENTS.md", '"../../round/client/round-slice"', '"../round/round-slice"', { state: "reflex" }),
+	edit("AGENTS.md", '"../../player-data/client/player-data-slice"', '"../player-data/player-data-slice"', {
+		state: "reflex",
+		data: "lapis|profilestore",
+	}),
+	edit(".agents/skills/build-ui/SKILL.md", '"../../../platform/ui/client/text"', '"../../platform/ui/text"', {
+		state: "reflex",
+	}),
 	edit("AGENTS.md", "in `server/` or `client/`, and the", "in `src/server/` or `src/client/`, and the", {
 		components: "flamework",
 	}),

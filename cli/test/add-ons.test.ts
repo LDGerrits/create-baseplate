@@ -415,7 +415,39 @@ test("takes Charm, with its Vide binding, by default with Vide", () => {
 	assert.ok(dependencies["@rbxts/vide-charm"] !== undefined);
 	assert.equal(dependencies["@rbxts/react-charm"], undefined);
 	assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /@rbxts\/vide-charm/);
-	assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`const data = source\(controller\.get\(\)\)`/);
+	assert.match(
+		fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"),
+		/`useSignalState\(playerData\)` from `@rbxts\/vide-charm`/,
+	);
+});
+
+test("with player data, the state library starts with the player's copy, and without it, starts empty", () => {
+	const cwd = tempDir();
+	const layout = ["--no-git", "--language", "typescript", "--layout", "rogen"];
+	assert.equal(create(cwd, "reflex", ...layout, "--state", "reflex", "--data", "lapis").status, 0);
+	assert.equal(create(cwd, "reflex-alone", ...layout, "--state", "reflex", "--data", "none").status, 0);
+	const read = (game: string, file: string) => fs.readFileSync(path.join(cwd, game, file), "utf8");
+	const has = (game: string, file: string) => fs.existsSync(path.join(cwd, game, file));
+
+	assert.ok(has("reflex", "src/game/store/client/client-store.ts"));
+	assert.ok(has("reflex", "src/game/player-data/client/player-data-slice.ts"));
+	assert.match(read("reflex", "src/app/client/ui-controller.tsx"), /<ReflexProvider producer=\{store\}>/);
+	assert.match(read("reflex", "AGENTS.md"), /selectPlayerData/);
+	assert.doesNotMatch(read("reflex", "AGENTS.md"), /The game starts without the store/);
+	assert.doesNotMatch(read("reflex", "AGENTS.md"), /<!-- when:/, "the markers are gone");
+
+	assert.ok(!has("reflex-alone", "src/game/store"));
+	assert.doesNotMatch(read("reflex-alone", "src/app/client/ui-controller.tsx"), /ReflexProvider/);
+	assert.match(read("reflex-alone", "AGENTS.md"), /The game starts without the store/);
+	assert.doesNotMatch(read("reflex-alone", "AGENTS.md"), /selectPlayerData/);
+
+	assert.equal(create(cwd, "charm", ...layout, "--state", "charm", "--data", "profilestore").status, 0);
+	assert.equal(create(cwd, "plain", ...layout, "--state", "none", "--data", "lapis").status, 0);
+	assert.ok(has("charm", "src/game/player-data/client/player-data-signal-controller.ts"));
+	assert.match(read("charm", "AGENTS.md"), /useSignalState\(playerData\)/);
+	assert.doesNotMatch(read("charm", "AGENTS.md"), /starts its state from `get\(\)`/);
+	assert.match(read("plain", "AGENTS.md"), /starts its state from `get\(\)`/, "without a state library, UI subscribes");
+	assert.doesNotMatch(read("plain", "AGENTS.md"), /useSignalState|useSelector/);
 });
 
 test("refuses Reflex with Vide", () => {

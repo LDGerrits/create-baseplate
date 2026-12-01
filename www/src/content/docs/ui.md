@@ -3,7 +3,7 @@ title: UI
 description: React or Vide components, stories, and checking them as pictures without Studio.
 ---
 
-In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--ui vide`. A [Luau game](/luau/) starts with Vide, and takes react-lua from Wally with `--ui react`, written with `React.createElement`. A new game mounts an empty root, `src/app/client/app.tsx` (`App.luau` in a Luau game), where its screens go, and ships one UI primitive with its story, a button in `src/platform/ui/client/`, so `mise run ui` draws a picture from the start; the `build-ui` skill (`.agents/skills/build-ui/SKILL.md`) covers the rest. Each component worth looking at has a story beside it, `<component>.story.tsx`, in UI Labs' format, so it shows in the UI Labs plugin in Studio too. In a Luau game, stories are `<Component>.story.luau`; the commands below are the same.
+In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--ui vide`. A [Luau game](/luau/) starts with Vide, and takes react-lua from Wally with `--ui react`, written with `React.createElement`. A new game mounts an empty root, `src/app/client/app.tsx` (`App.luau` in a Luau game), where its screens go, and ships its UI primitives with their stories in `src/platform/ui/client/`, so `mise run ui` draws pictures from the start; the `build-ui` skill (`.agents/skills/build-ui/SKILL.md`) covers the rest. Each component worth looking at has a story beside it, `<component>.story.tsx`, in UI Labs' format, so it shows in the UI Labs plugin in Studio too. In a Luau game, stories are `<Component>.story.luau`; the commands below are the same.
 
 - `mise run ui` renders every story to a picture, offline, and prints each picture's path.
 - `mise run ui -- --story <path>.story.tsx --actions '<json>'` (`.story.luau` in a Luau game) clicks or types into a story and prints what it printed, to check a component responds.
@@ -11,6 +11,16 @@ In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--
 - Add `--viewport 320x240`, or any size, to any of these to render on a smaller or larger screen.
 
 Animation uses `useMotion` from `@rbxts/pretty-react-hooks`, with Ripple; a Luau game with React uses Ripple's own React hooks. To inspect components live in Studio, a TypeScript game can connect React DevTools.
+
+## The design system
+
+A TypeScript game starts with a small design system in `src/platform/ui/client/`, for React and for Vide:
+
+- `theme.ts` holds the game's colours, fonts (Builder Sans), text sizes and corners. Restyling the game is an edit there.
+- `Text`, `Panel` and `Button` are built on it, each with its story. A panel is a rounded surface that lays its children out in a column or a row; a button has a primary and a secondary look, grows under the pointer, sinks when pressed and springs back, and plays its click.
+- Sizes are in rem: `const rem = useRem()`, then `rem(3)` for three of them. One rem is 16 pixels on a 1080p screen and follows the screen's size (more slowly below 1080p, so text stays readable on a phone), so the same screen fits a phone and a monitor. A story's rem stays 16; render it with `--viewport 844x390` to see it at a phone's size.
+- `springs.ts` names the game's springs: `responsive`, `bouncy` and `gentle`.
+- In React, `ErrorBoundary` keeps a screen that throws from taking the rest of the UI down, and React's development checks are on in Studio only (`react-flags.ts`).
 
 ## Sound
 

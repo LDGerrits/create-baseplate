@@ -12,8 +12,19 @@
 		"eslint-plugin-react-hooks",
 		"eslint-plugin-react-x"
 	],
+	"removeFiles": [
+		"src/app/client/react-flags.ts",
+		"src/platform/ui/client/use-rem.tsx",
+		"src/platform/ui/client/error-boundary.tsx",
+		"src/platform/ui/client/error-boundary.story.tsx"
+	],
 	"replaceAgentsSection": "UI",
 	"replaceText": [
+		{
+			"file": "src/app/client/main.client.ts",
+			"from": "import \"./react-flags\";\n",
+			"to": ""
+		},
 		{
 			"file": "AGENTS.md",
 			"from": "and React for the UI",

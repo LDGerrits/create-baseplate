@@ -11,5 +11,10 @@
 			},
 			"agents": "AGENTS.vide.md"
 		}
+	},
+	"byData": {
+		"lapis|profilestore": {
+			"files": "files-data"
+		}
 	}
 }

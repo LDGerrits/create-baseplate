@@ -3,6 +3,12 @@ import path from "node:path";
 import { templateExtras } from "../../base/template.ts";
 import type { Language } from "./language.ts";
 
+export interface TextReplacement {
+	file: string;
+	from: string;
+	to: string;
+}
+
 export interface Manifest {
 	/**
 	 * Packages to add, pinned: npm packages for package.json in TypeScript, Wally packages for
@@ -18,7 +24,7 @@ export interface Manifest {
 	/** The heading of the AGENTS.md section its AGENTS.md replaces, instead of adding a section. */
 	replaceAgentsSection?: string;
 	/** Exact text to replace in the game's files. */
-	replaceText?: { file: string; from: string; to: string }[];
+	replaceText?: TextReplacement[];
 	/** What changes with the UI choice: `{ vide: { dependencies, agents } }`. */
 	byUi?: Record<string, { dependencies?: Record<string, string>; agents?: string }>;
 	/**
@@ -26,6 +32,12 @@ export interface Manifest {
 	 * folder over `files/` and uses that file in place of `AGENTS.md` when Rojo manages only the code.
 	 */
 	byManaged?: Record<string, { files?: string; agents?: string }>;
+	/**
+	 * What the choice adds when the game saves player data with that library:
+	 * `{ "lapis|profilestore": { files, replaceText } }` copies that folder over `files/` and makes those
+	 * edits too. A key is one choice, or several separated by `|`.
+	 */
+	byData?: Record<string, { files?: string; replaceText?: TextReplacement[] }>;
 	/** Choices of other questions this one can't go with, and why. */
 	conflicts?: Record<string, Record<string, string>>;
 }

@@ -1,4 +1,4 @@
-import { type OnStart, Service } from "@flamework/core";
+import { Modding, type OnInit, type OnStart, Service } from "@flamework/core";
 import { type Collection, createCollection, type Document, setConfig } from "@rbxts/lapis";
 import DataStoreServiceMock from "@rbxts/lapis-mockdatastore";
 import { Players, RunService } from "@rbxts/services";
@@ -23,8 +23,17 @@ const events = PlayerDataNetwork.createServer({});
 // Lapis allows one collection per name, so the game's is made once, on first use.
 let gameCollection: Collection<PlayerData> | undefined;
 
+/**
+ * Implemented by a service that sets something up for each player once their saved data has loaded:
+ * Flamework finds it, and `PlayerDataService` calls `onPlayerLoaded` for each player who loads, and
+ * at once for each who loaded before the service started, so there's nothing to connect or replay.
+ */
+export interface OnPlayerLoaded {
+	onPlayerLoaded(player: Player, data: Readonly<PlayerData>): void;
+}
+
 @Service()
-export class PlayerDataService implements OnStart {
+export class PlayerDataService implements OnInit, OnStart {
 	/** Fires with a player and their data once it has loaded. */
 	readonly loaded = new Signal<[player: Player, data: Readonly<PlayerData>]>();
 
@@ -32,6 +41,7 @@ export class PlayerDataService implements OnStart {
 	private collection?: Collection<PlayerData>;
 	private readonly documents = new Map<number, Document<PlayerData>>();
 	private readonly players = new Map<number, Player>();
+	private readonly listeners = new Set<OnPlayerLoaded>();
 	private sender = new PlayerDataSender((player, data) => {
 		events.changed.fire(player, data);
 	});
@@ -42,6 +52,30 @@ export class PlayerDataService implements OnStart {
 		service.collection = newCollection(name);
 		service.sender = sender;
 		return service;
+	}
+
+	onInit() {
+		Modding.onListenerAdded<OnPlayerLoaded>((listener) => {
+			this.addListener(listener);
+		});
+		Modding.onListenerRemoved<OnPlayerLoaded>((listener) => {
+			this.listeners.delete(listener);
+		});
+	}
+
+	/**
+	 * Calls `listener.onPlayerLoaded` for each player whose data has loaded, now, and for each who loads
+	 * from now on. Flamework adds every service that implements `OnPlayerLoaded`.
+	 */
+	addListener(listener: OnPlayerLoaded) {
+		this.listeners.add(listener);
+		for (const [userId, player] of this.players) {
+			const data = this.get(userId);
+			if (data !== undefined)
+				task.spawn(() => {
+					listener.onPlayerLoaded(player, data);
+				});
+		}
 	}
 
 	onStart() {
@@ -139,5 +173,9 @@ export class PlayerDataService implements OnStart {
 		this.waiting.delete(player.UserId);
 		this.loaded.Fire(player, data);
 		for (const callback of callbacks ?? []) task.spawn(callback, player, data);
+		for (const listener of this.listeners)
+			task.spawn(() => {
+				listener.onPlayerLoaded(player, data);
+			});
 	}
 }
