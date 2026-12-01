@@ -1,12 +1,12 @@
 ---
 title: Baseplate
-description: The agent-ready setup for Roblox games, new or existing, in Luau or roblox-ts.
+description: "The best way to build Roblox games with AI coding agents: a new game or the one you have, in Luau or roblox-ts."
 # Shown at / by src/pages/index.astro: as a draft, Starlight leaves that route alone, and this stays
 # the home page's Markdown copy for agents (/index.md, first in llms.txt).
 template: splash
 draft: true
 hero:
-  tagline: The agent-ready setup for Roblox games, new or existing, in Luau or roblox-ts. One command checks everything, tests and UI run without Studio, and hooks keep coding agents to the rules.
+  tagline: "The best way to build Roblox games with AI coding agents: a new game or the one you have, in Luau or roblox-ts. One command checks everything, tests and UI run without Studio, and hooks keep coding agents to the rules."
   actions:
     - text: Get started
       link: /getting-started/

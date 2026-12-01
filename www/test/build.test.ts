@@ -70,7 +70,7 @@ test("links between pages stay in the Markdown copies", () => {
 test("the home page's copy keeps its tagline", () => {
 	assert.match(
 		markdownOf("index"),
-		/agent-ready setup for Roblox games, new or existing, in Luau or roblox-ts\. One command/,
+		/best way to build Roblox games with AI coding agents: a new game or the one you have, in Luau or roblox-ts\. One command/,
 	);
 });
 
@@ -83,7 +83,7 @@ test("each page is built as HTML", () => {
 
 test("the home page is its own page, and points agents at llms.txt", () => {
 	const html = fs.readFileSync(path.join(DIST, "index.html"), "utf8");
-	assert.match(html, /<h1[^>]*>Set up your Roblox game for AI coding agents\.<\/h1>/);
+	assert.match(html, /<h1[^>]*>The best way to build Roblox games with AI coding agents\.<\/h1>/);
 	assert.match(html, /href="\/llms\.txt"/);
 	assert.match(html, /href="\/getting-started\/"/);
 });

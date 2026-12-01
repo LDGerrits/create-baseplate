@@ -90,5 +90,18 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(".copy")) {
 	});
 }
 
+const adoptFigure = document.getElementById("adopt-fig");
+if (adoptFigure) {
+	adoptFigure.classList.add("wait");
+	new IntersectionObserver(
+		(entries, observer) => {
+			if (!entries.some((entry) => entry.isIntersecting)) return;
+			adoptFigure.classList.replace("wait", "in");
+			observer.disconnect();
+		},
+		{ threshold: 0.5 },
+	).observe(adoptFigure);
+}
+
 // A module, so its names stay its own.
 export {};
