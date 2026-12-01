@@ -7,9 +7,10 @@
 // A session belongs to whoever started it. `mise run studio` records the session it started in
 // .forge/studio-session.json, and `studio:stop` ends only that one, and only while no `mise run dev`
 // terminal has joined it (forge marks the parts such a terminal holds as owned by "start").
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import crossSpawn from "cross-spawn";
 import { realHost as machine, studioLauncher } from "./studio-mcp.ts";
 
 const RECORD = ".forge/studio-session.json";
@@ -29,10 +30,10 @@ interface Session {
 	started?: boolean;
 	services?: { studio?: Part; rojo?: Part; compiler?: Part };
 }
-export interface Result {
+export interface Result<Data = Session> {
 	status: number;
 	ok: boolean;
-	data?: Session;
+	data?: Data;
 	error?: {
 		code?: string;
 		message?: string;
@@ -56,27 +57,28 @@ export interface Host {
 	log: (line: string) => void;
 }
 
-/** forge's final JSON result, from the last line that holds one. */
-export function parseResult(stdout: string, status: number): Result {
+/** forge's final JSON result, from the last line that holds one; `fallback` says why there is none. */
+export function parseResult<Data = Session>(stdout: string, status: number, fallback?: string): Result<Data> {
 	const line = stdout
 		.split("\n")
 		.findLast((text) => text.includes('"type":"result"'))
 		?.trim();
-	if (line === undefined) return { status, ok: false, error: { message: stdout.trim() || `forge exited ${status}` } };
-	const result = JSON.parse(line) as Omit<Result, "status">;
+	if (line === undefined) {
+		return { status, ok: false, error: { message: stdout.trim() || fallback || `forge exited ${status}` } };
+	}
+	const result = JSON.parse(line) as Omit<Result<Data>, "status">;
 	return { ...result, status };
 }
 
+/** Runs a forge command and reads its result. */
+export function forge<Data = Session>(args: string[]): Result<Data> {
+	const run = crossSpawn.sync("forge", [...args, "--json"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+	return parseResult<Data>(run.stdout ?? "", run.status ?? 1, run.stderr?.trim() || run.error?.message);
+}
+
 const realHost = (): Host => ({
-	forge: (args) => {
-		const run = spawnSync("forge", [...args, "--json"], {
-			encoding: "utf8",
-			shell: process.platform === "win32",
-			maxBuffer: 64 * 1024 * 1024,
-		});
-		return parseResult(run.stdout ?? "", run.status ?? 1);
-	},
-	attach: (args) => spawnSync("forge", args, { stdio: "inherit", shell: process.platform === "win32" }).status ?? 1,
+	forge,
+	attach: (args) => crossSpawn.sync("forge", args, { stdio: "inherit" }).status ?? 1,
 	read: () => {
 		try {
 			return JSON.parse(fs.readFileSync(RECORD, "utf8")) as { sessionId: string };
@@ -136,9 +138,9 @@ function findStudio(file: string): Promise<{ ids: string[]; others: Studio[] } |
 					send({ method: "notifications/initialized" });
 					ask();
 				} else if (message.id !== undefined) {
-					const answer = message.result?.content?.[0]?.text;
-					others = studiosWithout(answer, file);
-					const ids = studiosWith(answer, file);
+					const listed = studiosIn(message.result?.content?.[0]?.text, file);
+					others = listed.others;
+					const { ids } = listed;
 					if (ids.length > 0) finish(ids);
 					else setTimeout(ask, 2000);
 				}
@@ -158,38 +160,31 @@ export interface Studio {
 	file?: string;
 }
 
-/** The Studios in a `list_roblox_studios` answer that don't have `file` open: the user's own. */
-export function studiosWithout(answer: string | undefined, file: string): Studio[] {
+/** The Studios in a `list_roblox_studios` answer: the ids of those with `file` open, and the others, the user's own. */
+export function studiosIn(answer: string | undefined, file: string): { ids: string[]; others: Studio[] } {
+	let studios: Partial<Studio>[] = [];
 	try {
-		const { studios } = JSON.parse(answer ?? "") as { studios?: Partial<Studio>[] };
-		return (studios ?? []).filter((studio): studio is Studio => typeof studio.id === "string" && studio.file !== file);
-	} catch {
-		return [];
-	}
-}
-
-/** The ids of the Studios in a `list_roblox_studios` answer that have `file` open. */
-export function studiosWith(answer: string | undefined, file: string): string[] {
-	try {
-		const { studios } = JSON.parse(answer ?? "") as { studios?: { id?: string; file?: string }[] };
-		return (studios ?? [])
-			.filter((studio) => studio.file === file && studio.id !== undefined)
-			.map((s) => s.id as string);
-	} catch {
-		return [];
-	}
+		studios = (JSON.parse(answer ?? "") as { studios?: Partial<Studio>[] }).studios ?? [];
+	} catch {}
+	const listed = studios.filter((studio): studio is Studio => typeof studio.id === "string");
+	return {
+		ids: listed.filter((studio) => studio.file === file).map((studio) => studio.id),
+		others: listed.filter((studio) => studio.file !== file),
+	};
 }
 
 const heldByTerminal = (session: Session | undefined) =>
 	Object.values(session?.services ?? {}).some((part) => part?.owner === "start");
 
 /** Runs a forge command, and once more with --force when a killed session's leftovers block it. */
-function withCleanup(host: Host, args: string[]): Result {
-	const first = host.forge(args);
-	if (first.status !== CLEANUP) return first;
+function retried<T>(host: Host, args: string[], run: (args: string[]) => T, status: (result: T) => number): T {
+	const first = run(args);
+	if (status(first) !== CLEANUP) return first;
 	host.log("Clearing what an earlier session left behind (forge checks each process is that session's own).");
-	return host.forge([...args, "--force"]);
+	return run([...args, "--force"]);
 }
+
+const withCleanup = (host: Host, args: string[]): Result => retried(host, args, host.forge, (result) => result.status);
 
 function failure(result: Result): string {
 	const error = result.error ?? {};
@@ -346,11 +341,7 @@ export function dev(host: Host): number {
 		);
 		return 1;
 	}
-	const args = ["start", ...(host.hasWorld ? ["--syncback"] : [])];
-	const code = host.attach(args);
-	if (code !== CLEANUP) return code;
-	host.log("Clearing what an earlier session left behind (forge checks each process is that session's own).");
-	return host.attach([...args, "--force"]);
+	return retried(host, ["start", "--syncback"], host.attach, (code) => code);
 }
 
 if (import.meta.main) {
