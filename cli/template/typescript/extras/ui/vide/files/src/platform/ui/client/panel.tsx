@@ -6,7 +6,7 @@ export interface PanelProps {
 	children?: Vide.Node;
 	/** Fixed size; without it, the panel grows to fit what it holds. */
 	size?: UDim2;
-	position?: UDim2;
+	position?: UDim2 | (() => UDim2);
 	anchorPoint?: Vector2;
 	/** How its children are laid out: in a column (the default) or a row, half a rem apart. */
 	direction?: "column" | "row";

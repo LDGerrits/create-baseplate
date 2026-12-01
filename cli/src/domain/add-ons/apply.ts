@@ -14,7 +14,13 @@ import { type AddOnChoices, addOnsByLanguage, managedOf } from "./questions.ts";
 export function installAddOns(dir: string, language: Language, chosen: AddOnChoices) {
 	const questions = addOnsByLanguage[language];
 	const full: AddOnChoices = Object.fromEntries(questions.map((q) => [q.name, chosen[q.name] ?? q.defaultValue]));
-	const ordered = [...questions.filter((q) => q.name !== "managed"), ...questions.filter((q) => q.name === "managed")];
+	// State goes after player data, so a state library can adapt what the data add-on wrote; the managed
+	// question goes last, as it changes the game as the others left it.
+	const LAST = ["state", "managed"];
+	const ordered = [
+		...questions.filter((q) => !LAST.includes(q.name)),
+		...LAST.flatMap((name) => questions.filter((q) => q.name === name)),
+	];
 	for (const addOn of ordered) {
 		const name = addOn.name;
 		const value = chosen[name] ?? addOn.defaultValue;
@@ -23,13 +29,15 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		const from = path.join(templateExtras(language), name, value);
 		const variant = manifest.byUi?.[chosen.ui ?? ""];
 		const managedVariant = manifest.byManaged?.[managedOf(chosen)];
-		const dataVariant = variantFor(manifest.byData, full.data);
+		const variants = (manifest.variants ?? []).filter((variant) => holdsFor(full, variant.when));
 
 		for (const file of manifest.removeFiles ?? []) fs.rmSync(path.join(dir, file), { force: true, recursive: true });
 		const files = path.join(from, "files");
 		if (fs.existsSync(files)) fs.cpSync(files, dir, { recursive: true });
 		if (managedVariant?.files !== undefined) fs.cpSync(path.join(from, managedVariant.files), dir, { recursive: true });
-		if (dataVariant?.files !== undefined) fs.cpSync(path.join(from, dataVariant.files), dir, { recursive: true });
+		for (const variant of variants) {
+			if (variant.files !== undefined) fs.cpSync(path.join(from, variant.files), dir, { recursive: true });
+		}
 		const remove = manifest.removeDependencies ?? [];
 		if (language === "luau") {
 			editWally(dir, "dependencies", variant?.dependencies ?? manifest.dependencies ?? {}, remove);
@@ -47,32 +55,36 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		const heading = manifest.replaceAgentsSection;
 		if (heading === undefined) addAgentsSection(dir, agents);
 		else editFile(dir, "AGENTS.md", (text) => replaceSection(text, heading, agents, "AGENTS.md"));
-		for (const { file, from: text, to } of [...(manifest.replaceText ?? []), ...(dataVariant?.replaceText ?? [])]) {
+		for (const { file, from: text, to } of [
+			...(manifest.replaceText ?? []),
+			...variants.flatMap((variant) => variant.replaceText ?? []),
+		]) {
 			editFile(dir, file, (content) => replaceExact(content, text, to, `${name}: ${file}`));
 		}
 	}
 }
 
 /**
- * An add-on's AGENTS.md for the game's choices, marked as a kit file is but on the add-on questions: a
- * line ending in `<!-- when: data=lapis|profilestore -->` is kept only where each question named has
- * one of the values listed, and a block from a `<!-- when: … -->` line to an `<!-- end -->` line the
- * same way. A marker naming a question the language doesn't ask fails, so a typo can't drop text.
+ * Whether the game's choices meet a condition written as `data=lapis|profilestore, ui=react`: each
+ * question named has one of the values listed. A question the language doesn't ask fails, so a typo
+ * can't quietly drop text or files.
  */
-export function forChoices(text: string, chosen: AddOnChoices): string {
-	return keepMarked(text, (condition) =>
-		condition.split(",").every((pair) => {
-			const [question = "", values = ""] = pair.split("=").map((part) => part.trim());
-			const value = chosen[question];
-			if (value === undefined) throw new Error(`An AGENTS.md marker names "${question}", which isn't a question`);
-			return values.split("|").includes(value);
-		}),
-	);
+export function holdsFor(chosen: AddOnChoices, condition: string): boolean {
+	return condition.split(",").every((pair) => {
+		const [question = "", values = ""] = pair.split("=").map((part) => part.trim());
+		const value = chosen[question];
+		if (value === undefined) throw new Error(`An add-on condition names "${question}", which isn't a question`);
+		return values.split("|").includes(value);
+	});
 }
 
-/** The variant whose key lists the choice: a key is one value, or several as `lapis|profilestore`. */
-const variantFor = <T>(variants: Record<string, T> | undefined, value: string | undefined): T | undefined =>
-	Object.entries(variants ?? {}).find(([key]) => value !== undefined && key.split("|").includes(value))?.[1];
+/**
+ * An add-on's AGENTS.md for the game's choices, marked as a kit file is but on the add-on questions: a
+ * line ending in `<!-- when: data=lapis|profilestore -->` is kept only where the condition holds, and a
+ * block from a `<!-- when: … -->` line to an `<!-- end -->` line the same way.
+ */
+export const forChoices = (text: string, chosen: AddOnChoices): string =>
+	keepMarked(text, (condition) => holdsFor(chosen, condition));
 
 function editPackage(dir: string, add: Record<string, string>, remove: string[]) {
 	const file = path.join(dir, "package.json");

@@ -9,6 +9,12 @@ export interface TextReplacement {
 	to: string;
 }
 
+export interface Variant {
+	when: string;
+	files?: string;
+	replaceText?: TextReplacement[];
+}
+
 export interface Manifest {
 	/**
 	 * Packages to add, pinned: npm packages for package.json in TypeScript, Wally packages for
@@ -33,11 +39,11 @@ export interface Manifest {
 	 */
 	byManaged?: Record<string, { files?: string; agents?: string }>;
 	/**
-	 * What the choice adds when the game saves player data with that library:
-	 * `{ "lapis|profilestore": { files, replaceText } }` copies that folder over `files/` and makes those
-	 * edits too. A key is one choice, or several separated by `|`.
+	 * Files and edits for a combination of other questions' choices, each applied after `files/` when
+	 * its `when` holds, in order: `[{ "when": "data=lapis|profilestore, ui=vide", "files": "files-vide" }]`.
+	 * `when` is written as an AGENTS.md marker's condition.
 	 */
-	byData?: Record<string, { files?: string; replaceText?: TextReplacement[] }>;
+	variants?: Variant[];
 	/** Choices of other questions this one can't go with, and why. */
 	conflicts?: Record<string, Record<string, string>>;
 }

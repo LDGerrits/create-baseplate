@@ -7,5 +7,15 @@
 		"vide": {
 			"agents": "AGENTS.vide.md"
 		}
-	}
+	},
+	"variants": [
+		{
+			"when": "ui=react",
+			"files": "files-react"
+		},
+		{
+			"when": "ui=vide",
+			"files": "files-vide"
+		}
+	]
 }

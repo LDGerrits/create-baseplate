@@ -61,7 +61,7 @@ for (const language of ["typescript", "luau"]) {
 		assert.doesNotMatch(editWorld, /world\/|syncback|mise run sync/);
 		assert.match(read(".agents/skills/release/SKILL.md"), /published from Studio/);
 		assert.doesNotMatch(read(".agents/skills/drive-studio/SKILL.md"), /--syncback/);
-		assert.match(read("tests/e2e/spinner.luau"), /Instance\.new\("Part"\)/);
+		if (language === "luau") assert.match(read("tests/e2e/spinner.luau"), /Instance\.new\("Part"\)/);
 	});
 
 	test(`${language}: a fully managed game keeps its world, publishing and edit-world skill`, () => {
@@ -71,7 +71,7 @@ for (const language of ["typescript", "luau"]) {
 		const dir = path.join(cwd, "my-game");
 		for (const kept of [
 			"world/default.project.json",
-			"world/Workspace/Spinner.rbxm",
+			language === "luau" ? "world/Workspace/Spinner.rbxm" : "world/Workspace/CoinPickup.rbxm",
 			"world/Workspace/Baseplate.rbxm",
 			".baseplate/tooling/scripts/rbx-merge.ts",
 			".baseplate/tooling/scripts/publish.ts",

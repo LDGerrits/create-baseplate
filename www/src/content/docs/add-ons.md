@@ -61,25 +61,27 @@ Each player's client gets a copy of their own data, never another player's: the 
 
 It also adds `PurchaseService` (`src/game/purchases/server/`), the game's one `ProcessReceipt`. A feature registers each developer product with a change of the buyer's data, `register(productId, (data) => ({ ...data, coins: data.coins + 100 }))`; the service grants each purchase once, keeping the latest 50 purchase IDs in the data, and tells Roblox it is granted only once a save that holds it has completed, so a crash or a failed save leaves Roblox to offer the receipt again. Beside it, `GamePassService` holds the game passes: a feature registers what a pass does, `register(passId, (player) => ...)`, which runs for each owner once their data has loaded and for a player who buys it in the game, and `owns(player, passId)` answers where it matters. The game ships no products of its own: their IDs are yours.
 
-To remove it, delete `src/game/player-data/` and `src/game/purchases/`, and run `pnpm remove @rbxts/profile-store`.
+It starts the game with coins, which tie these together: `CoinsService` (`src/game/coins/server/`) adds what a player earns in play to their saved data, doubled for owners of a VIP game pass, and sells a coin pack as a developer product; `CoinPickupService` (`src/features/coin-pickup/`) gives coins for touching a part tagged `CoinPickup` (a fully managed game has one in `world/Workspace/CoinPickup.rbxm`); and a HUD in the corner, built from the UI primitives, shows them with a button that opens the purchase prompt. Components read the player's data with `usePlayerData()`, which reads the state library's copy when the game has one. Nothing is on sale until you put your product and pass IDs in `src/game/coins/shared/coins.ts`.
+
+To remove it, `mise run add -- --data none`, which takes out player data, purchases and the coins, and keeps your own changes.
 
 ## Player data: Lapis
 
 `--data lapis` adds the same `PlayerDataService`, `PlayerDataController` and `PurchaseService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed (the first adds the purchase IDs). Lapis rejects data `validate` doesn't accept. Studio and the specs use `@rbxts/lapis-mockdatastore`; specs that load data skip in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
-To remove it, delete `src/game/player-data/` and `src/game/purchases/`, and run `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
+To remove it, `mise run add -- --data none`.
 
 ## Components: Flamework Components
 
-`--components flamework` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.rbxm` is one (with `--managed partial`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; `main.server.ts` starts the component by its file name.
+`--components flamework` adds [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components), classes that attach behaviour to tagged instances, and its section of `AGENTS.md`: when a component earns its place over a service with a `Janitor` per tagged instance (the coin pickup's pattern), and how to name and clean one up. It adds no files. Package: `@flamework/components`; `main.server.ts` and `main.client.ts` start a component by its file name.
 
-To remove it, delete `src/features/spinner/`, the model and the end-to-end test, and run `pnpm remove @flamework/components`.
+To remove it, `mise run add -- --components none`.
 
 ## Components: Jecs
 
-`--components jecs` adds `SpinnerService`, which makes a [Jecs](https://github.com/Ukendio/jecs) entity for each part tagged `Spinner` and runs `spinnerSystem` each frame. Systems are functions of the world and the time, so `spinner-system.spec.ts` runs one on its own world. The same world part and end-to-end test come with it (with `--managed partial`, the test makes its own part). Package: `@rbxts/jecs`.
+`--components jecs` adds [Jecs](https://github.com/Ukendio/jecs), an entity component system, and its section of `AGENTS.md`: one world for the game, and systems written as functions of the world and the time, so a spec runs one on its own world. It adds no files. Package: `@rbxts/jecs`.
 
-To remove it, delete `src/features/spinner/`, the model, and the end-to-end test, and `pnpm remove @rbxts/jecs`.
+To remove it, `mise run add -- --components none`.
 
 ## Assets: Asphalt
 

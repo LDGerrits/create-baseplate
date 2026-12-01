@@ -12,9 +12,18 @@
 			"agents": "AGENTS.vide.md"
 		}
 	},
-	"byData": {
-		"lapis|profilestore": {
+	"variants": [
+		{
+			"when": "data=lapis|profilestore",
 			"files": "files-data"
+		},
+		{
+			"when": "data=lapis|profilestore, ui=react",
+			"files": "files-data-react"
+		},
+		{
+			"when": "data=lapis|profilestore, ui=vide",
+			"files": "files-data-vide"
 		}
-	}
+	]
 }
