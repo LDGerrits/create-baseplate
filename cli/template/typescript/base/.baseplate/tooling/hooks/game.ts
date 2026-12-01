@@ -355,7 +355,7 @@ const PACKAGE_FOLDERS = {
 };
 
 /** The game's language: what the record says, else what its files say. */
-function languageOf(root: string): GameModel["language"] {
+export function languageOf(root: string): GameModel["language"] {
 	const language = readRecord(root)?.language;
 	if (language === "luau" || language === "typescript") return language;
 	const typescript = fs.existsSync(path.join(root, "tsconfig.json")) && !fs.existsSync(path.join(root, "wally.toml"));
@@ -591,7 +591,7 @@ function stackOf(root: string): Stack[] {
 }
 
 /** The tools whose config the game has. */
-function toolsOf(root: string): Tools {
+export function toolsOf(root: string): Tools {
 	const has = (...files: string[]) => files.some((file) => fs.existsSync(path.join(root, file)));
 	return {
 		stylua: has("stylua.toml", ".stylua.toml"),

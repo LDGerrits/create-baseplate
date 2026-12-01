@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { commitSkip, stagedFiles } from "../hooks/fingerprint.ts";
+import { toolsOf } from "../hooks/game.ts";
 
 const quoted = (files: string[]) => files.map((file) => JSON.stringify(file)).join(" ");
 
@@ -32,8 +33,7 @@ const ours = (file: string) => !path.relative(process.cwd(), file).split(path.se
 function format(files: readonly string[]) {
 	const present = files.filter((file) => fs.existsSync(file) && ours(file));
 	// Each formatter runs only where the project configures it.
-	const stylua = [".stylua.toml", "stylua.toml"].some((file) => fs.existsSync(file));
-	const biome = ["biome.json", "biome.jsonc"].some((file) => fs.existsSync(file));
+	const { stylua, biome } = toolsOf(process.cwd());
 	return [
 		...(stylua
 			? commands(

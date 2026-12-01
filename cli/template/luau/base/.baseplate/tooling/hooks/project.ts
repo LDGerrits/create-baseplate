@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { languageOf } from "./game.ts";
 
 const toplevel = (dir: string) => {
 	const result = spawnSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8" });
@@ -58,7 +59,8 @@ export function languageServerOn(root: string): boolean {
 		const settings = JSON.parse(fs.readFileSync(path.join(main, ".claude", "settings.local.json"), "utf8")) as {
 			enabledPlugins?: Record<string, boolean>;
 		};
-		return settings.enabledPlugins?.[`luau@${marketplace}`] === true;
+		const plugin = languageOf(root) === "typescript" ? "roblox-ts" : "luau";
+		return settings.enabledPlugins?.[`${plugin}@${marketplace}`] === true;
 	} catch {
 		return false;
 	}
