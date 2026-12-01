@@ -4,9 +4,7 @@
 //
 // Usage: node .baseplate/tooling/scripts/world-summary.ts <base> <head>
 import { execFileSync, spawnSync } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import { diffsAsText } from "./rbx-merge.ts";
 
 const MAX_LINES_PER_FILE = 300;
 const MAX_BYTES = 800_000;
@@ -34,40 +32,17 @@ export function section(change: Change, text: string): string {
 	return `<details><summary><code>${change.file}</code> ${label}</summary>\n\n\`\`\`diff\n${shown}${cut}\n\`\`\`\n\n</details>\n`;
 }
 
-/** The file as rbx-merge's text, written to `<into>/<side>/<file>`; an empty file for a side that doesn't have it. */
-function text(commit: string | undefined, file: string, into: string, side: "a" | "b"): string {
-	const target = path.join(into, side, file);
-	fs.mkdirSync(path.dirname(target), { recursive: true });
-	if (commit === undefined) {
-		fs.writeFileSync(target, "");
-		return target;
+/** What changed in the file between the commits, as a diff of rbx-merge's text, through git's diff driver for models. */
+function render(change: Change, base: string, head: string): string {
+	if (!diffsAsText(change.file)) {
+		return "rbx-merge's diff driver isn't set up in this clone, so git can't show this model as text: `mise run install` sets it up.";
 	}
-	const binary = `${target}.rbxm`;
-	fs.writeFileSync(binary, execFileSync("git", ["show", `${commit}:${file}`], { maxBuffer: 256 * 1024 * 1024 }));
-	const result = spawnSync("rbx-merge", ["textconv", binary], {
-		encoding: "utf8",
-		maxBuffer: 256 * 1024 * 1024,
-		shell: process.platform === "win32",
-	});
-	if (result.status !== 0)
-		throw new Error(`rbx-merge textconv failed on ${file}: ${result.stderr || result.error?.message}`);
-	fs.writeFileSync(target, result.stdout);
-	return target;
-}
-
-function render(change: Change, base: string, head: string, into: string): string {
-	try {
-		text(change.status === "A" ? undefined : base, change.file, into, "a");
-		text(change.status === "D" ? undefined : head, change.file, into, "b");
-	} catch (error) {
-		return error instanceof Error ? error.message : String(error);
-	}
-	const diff = spawnSync("git", ["diff", "--no-index", "--no-color", "--", `a/${change.file}`, `b/${change.file}`], {
-		cwd: into,
+	const diff = spawnSync("git", ["diff", "--no-color", "--no-ext-diff", base, head, "--", change.file], {
 		encoding: "utf8",
 		maxBuffer: 256 * 1024 * 1024,
 	});
-	return diff.stdout.replace(/^diff --git.*\n(index.*\n)?/, "").replace(/^(---|\+\+\+) ([ab])\/[ab]\//gm, "$1 $2/");
+	if (diff.status !== 0) return `git couldn't show ${change.file} as text: ${diff.stderr.trim()}`;
+	return diff.stdout.replace(/^diff --git.*\n((new|deleted) file mode.*\n)?(index.*\n)?/, "");
 }
 
 if (import.meta.main) {
@@ -80,17 +55,15 @@ if (import.meta.main) {
 		execFileSync("git", ["diff", "--name-status", "--no-renames", base, head], { encoding: "utf8" }),
 	);
 	if (changes.length > 0) {
-		const into = fs.mkdtempSync(path.join(os.tmpdir(), "world-summary-"));
 		let out = `## World changes\n\nThe world's models are binary files, so GitHub can't show them. These are the instances and properties that changed.\n\n`;
 		for (const change of changes) {
-			const next = section(change, render(change, base, head, into));
+			const next = section(change, render(change, base, head));
 			if (out.length + next.length > MAX_BYTES) {
 				out += `… and more world files than fit here: run \`git diff\` locally.\n`;
 				break;
 			}
 			out += `${next}\n`;
 		}
-		fs.rmSync(into, { recursive: true, force: true });
 		process.stdout.write(out);
 	}
 }

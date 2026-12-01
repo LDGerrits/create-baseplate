@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
+import spawn from "cross-spawn";
 
 export type Run = (command: string, args: string[]) => { status: number | null; stdout: string; stderr: string };
 
 const realRun: Run = (command, args) => {
-	const result = spawnSync(command, args, { encoding: "utf8", shell: process.platform === "win32" });
+	const result = spawn.sync(command, args, { encoding: "utf8" });
 	return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 };
 
@@ -21,4 +21,16 @@ export function installRbxMerge(run: Run = realRun): "no repository" | "no rbx-m
 	const tool = which.stdout.trim().replaceAll("\\", "/");
 	if (which.status !== 0 || tool === "") return "no rbx-merge";
 	return run(tool, ["install", "--driver-path", tool]).status === 0 ? undefined : "failed";
+}
+
+/**
+ * Whether git shows `file` (a path from the working folder) as rbx-merge's text in this clone, in
+ * `git diff` and `git cat-file --textconv`: it has a diff driver with a textconv, which `installRbxMerge`
+ * sets up. Without one, git gives a model's bytes.
+ */
+export function diffsAsText(file: string, run: Run = realRun): boolean {
+	const attribute = run("git", ["check-attr", "diff", "--", file]);
+	const driver = attribute.stdout.trim().split(": ").at(-1);
+	if (attribute.status !== 0 || driver === undefined || ["set", "unset", "unspecified"].includes(driver)) return false;
+	return run("git", ["config", `diff.${driver}.textconv`]).stdout.trim() !== "";
 }
