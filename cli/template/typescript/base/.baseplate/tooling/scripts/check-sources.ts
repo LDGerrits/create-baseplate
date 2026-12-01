@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gameModel, mappedIn } from "../hooks/game.ts";
-import { cycleErrors, importEdges, rootOf, structureErrors } from "./layers.ts";
+import { importEdges } from "./layer-edges.ts";
+import { cycleErrors, rootOf, structureErrors } from "./layers.ts";
 import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
 import {
 	disableErrors,
@@ -79,10 +80,7 @@ if (model.layout === "rojo") {
 	);
 }
 errors.push(
-	...cycleErrors(
-		importEdges(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")])), path.posix.join),
-		layerRoots,
-	),
+	...cycleErrors(importEdges(new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]))), layerRoots),
 );
 
 if (stackRuleOn("remotes", model)) {

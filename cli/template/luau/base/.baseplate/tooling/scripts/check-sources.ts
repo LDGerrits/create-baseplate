@@ -1,17 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { gameModel, sideOfFile } from "../hooks/game.ts";
-import {
-	cycleErrors,
-	layerErrors,
-	requireEdges,
-	rootOf,
-	type SourcemapNode,
-	sideOfRoot,
-	structureErrors,
-} from "./layers.ts";
+import { layerErrors, requireEdges, type SourcemapNode } from "./layer-edges.ts";
+import { cycleErrors, rootOf, sideOfRoot, structureErrors } from "./layers.ts";
 import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
-import { type Side, sideErrors } from "./sides.ts";
+import { sideErrors } from "./sides.ts";
 import {
 	dataStoreErrors,
 	duplicateErrors,
@@ -124,7 +117,7 @@ if (!rules.off.has("startByName")) {
 	}
 }
 
-errors.push(...underRule("layers", rules.off, structureErrors(sources, layerRoots)));
+errors.push(...underRule("layers", rules.off, structureErrors(sources, layerRoots, { lowercase: true })));
 if (model.layout === "rojo") {
 	errors.push(
 		...underRule(
@@ -145,7 +138,7 @@ if (model.layout === "rojo") {
 for (const file of sources) {
 	const side = sideOfFile(model.mounts, file) ?? (model.generator === "rogen" ? routeOf(file)?.side : undefined);
 	if (side === "server" || side === "client" || side === "shared") {
-		errors.push(...sideErrors(file, side as Side, fs.readFileSync(file, "utf8")));
+		errors.push(...sideErrors(file, side, fs.readFileSync(file, "utf8")));
 	}
 }
 
