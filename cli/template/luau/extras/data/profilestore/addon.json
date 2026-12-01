@@ -2,5 +2,10 @@
 	"replaceAgentsSection": "Player data",
 	"serverDependencies": {
 		"ProfileStore": "lm-loleris/profilestore@=1.0.3"
+	},
+	"byUi": {
+		"react": {
+			"agents": "AGENTS.react.md"
+		}
 	}
 }
