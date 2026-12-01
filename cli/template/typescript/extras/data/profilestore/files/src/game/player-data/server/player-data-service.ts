@@ -1,13 +1,16 @@
 import { type OnStart, Service } from "@flamework/core";
-import Signal from "@rbxutil/signal";
 import ProfileStore from "@rbxts/profile-store";
 import { Players, RunService } from "@rbxts/services";
-import { DEFAULT_PLAYER_DATA, type PlayerData } from "./player-data";
+import Signal from "@rbxutil/signal";
+import { DEFAULT_PLAYER_DATA, type PlayerData } from "../shared/player-data";
+import { PlayerDataNetwork } from "../shared/player-data-network";
+import { PlayerDataSender } from "./player-data-sender";
 
 type Store = ProfileStore.Store<PlayerData>["Mock"];
 type Profile = ProfileStore.Profile<PlayerData>;
 
 const STORE = ProfileStore.New("PlayerData", DEFAULT_PLAYER_DATA);
+const events = PlayerDataNetwork.createServer({});
 
 @Service()
 export class PlayerDataService implements OnStart {
@@ -16,18 +19,25 @@ export class PlayerDataService implements OnStart {
 
 	private readonly waiting = new Map<number, Array<(player: Player, data: Readonly<PlayerData>) => void>>();
 	private readonly profiles = new Map<number, Profile>();
+	private readonly players = new Map<number, Player>();
 
 	private store: Store = RunService.IsStudio() ? STORE.Mock : STORE;
+	private sender = new PlayerDataSender((player, data) => {
+		events.changed.fire(player, data);
+	});
 
-	static withStore(store: Store) {
+	/** A service on its own store, for specs; it sends players nothing unless given a sender. */
+	static withStore(store: Store, sender = new PlayerDataSender(() => {})) {
 		const service = new PlayerDataService();
 		service.store = store;
+		service.sender = sender;
 		return service;
 	}
 
 	onStart() {
 		// Players can join before this service starts, as in a Studio playtest.
-		for (const player of Players.GetPlayers()) task.spawn(() => {
+		for (const player of Players.GetPlayers())
+			task.spawn(() => {
 				this.join(player);
 			});
 		Players.PlayerAdded.Connect((player) => {
@@ -81,15 +91,59 @@ export class PlayerDataService implements OnStart {
 		return this.profiles.get(userId)?.Data;
 	}
 
+	/** Replaces the player's data with what `change` returns, a changed copy, and sends it to the player. False when it isn't loaded. */
 	update(userId: number, change: (data: Readonly<PlayerData>) => PlayerData): boolean {
 		const profile = this.profiles.get(userId);
 		if (profile === undefined) return false;
-		profile.Data = change(profile.Data);
+		const data = change(profile.Data);
+		if (data === profile.Data) return true;
+		profile.Data = data;
+		const player = this.players.get(userId);
+		if (player !== undefined) this.sender.queue(player, data);
 		return true;
+	}
+
+	/**
+	 * Saves the player's data now, and waits until the store holds a save that `saved` accepts. False
+	 * when the session ends or a save fails first. For what must not be lost to a crash, such as a purchase.
+	 */
+	save(userId: number, saved: (data: Readonly<PlayerData>) => boolean): boolean {
+		const profile = this.profiles.get(userId);
+		if (profile === undefined || !profile.IsActive()) return false;
+		if (saved(profile.LastSavedData)) return true;
+		let result = undefined as boolean | undefined;
+		let waiting: thread | undefined;
+		const connections: Array<{ Disconnect(): void }> = [];
+		const finish = (value: boolean) => {
+			if (result !== undefined) return;
+			result = value;
+			for (const connection of connections) connection.Disconnect();
+			if (waiting !== undefined) task.spawn(waiting);
+		};
+		connections.push(
+			profile.OnAfterSave.Connect((data) => {
+				if (saved(data)) finish(true);
+			}),
+			profile.OnSessionEnd.Connect(() => {
+				finish(false);
+			}),
+			ProfileStore.OnError.Connect((_, store, key) => {
+				if (store === profile.ProfileStore.Name && key === profile.Key) finish(false);
+			}),
+		);
+		profile.Save();
+		if (result === undefined) {
+			waiting = coroutine.running();
+			coroutine.yield();
+		}
+		return result === true;
 	}
 
 	release(userId: number) {
 		this.waiting.delete(userId);
+		const player = this.players.get(userId);
+		if (player !== undefined) this.sender.forget(player);
+		this.players.delete(userId);
 		const profile = this.profiles.get(userId);
 		this.profiles.delete(userId);
 		profile?.EndSession();
@@ -98,6 +152,8 @@ export class PlayerDataService implements OnStart {
 	private announce(player: Player) {
 		const data = this.get(player.UserId);
 		if (data === undefined) return;
+		this.players.set(player.UserId, player);
+		this.sender.queue(player, data);
 		const callbacks = this.waiting.get(player.UserId);
 		this.waiting.delete(player.UserId);
 		this.loaded.Fire(player, data);

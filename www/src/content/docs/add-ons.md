@@ -55,15 +55,19 @@ To remove it, delete `src/game/store/` if you wrote it and its section of `AGENT
 
 ## Player data: ProfileStore
 
-`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`. New fields go in `player-data.ts`; `Reconcile` gives old saves the new defaults. Studio and the specs use ProfileStore's mock store. Package: `@rbxts/profile-store`; `main.server.ts` starts the service by its file name.
+`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`. New fields go in `src/game/player-data/shared/player-data.ts`; `Reconcile` gives old saves the new defaults. Studio and the specs use ProfileStore's mock store. Package: `@rbxts/profile-store`; `main.server.ts` starts the service by its file name, and `main.client.ts` the controller.
 
-To remove it, delete `src/game/player-data/` and run `pnpm remove @rbxts/profile-store`.
+Each player's client gets a copy of their own data, never another player's: the service sends it once it has loaded and after each change, at most once a frame, and `PlayerDataController` (`src/game/player-data/client/`) keeps it, with `get()`, a `changed` signal and `whenLoaded`, for the UI to read. The client never sends player data.
+
+It also adds `PurchaseService` (`src/game/purchases/server/`), the game's one `ProcessReceipt`. A feature registers each developer product with a change of the buyer's data, `register(productId, (data) => ({ ...data, coins: data.coins + 100 }))`; the service grants each purchase once, keeping the latest 50 purchase IDs in the data, and tells Roblox it is granted only once a save that holds it has completed, so a crash or a failed save leaves Roblox to offer the receipt again. The game ships no products of its own: their IDs are yours.
+
+To remove it, delete `src/game/player-data/` and `src/game/purchases/`, and run `pnpm remove @rbxts/profile-store`.
 
 ## Player data: Lapis
 
-`--data lapis` adds the same `PlayerDataService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. Lapis rejects data `validate` doesn't accept. Studio and the specs use `@rbxts/lapis-mockdatastore`; specs that load data skip in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
+`--data lapis` adds the same `PlayerDataService`, `PlayerDataController` and `PurchaseService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed (the first adds the purchase IDs). Lapis rejects data `validate` doesn't accept. Studio and the specs use `@rbxts/lapis-mockdatastore`; specs that load data skip in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
-To remove it, delete `src/game/player-data/` and run `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
+To remove it, delete `src/game/player-data/` and `src/game/purchases/`, and run `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
 
 ## Components: Flamework Components
 

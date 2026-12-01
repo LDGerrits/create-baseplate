@@ -3,5 +3,10 @@
 	"dependencies": {
 		"@rbxts/lapis": "0.3.8",
 		"@rbxts/lapis-mockdatastore": "0.3.7"
+	},
+	"byUi": {
+		"vide": {
+			"agents": "AGENTS.vide.md"
+		}
 	}
 }
