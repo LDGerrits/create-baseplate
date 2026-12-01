@@ -2,7 +2,7 @@
 // The home page, on its own rather than in Starlight's layout. The docs' index.md is a draft so
 // Starlight leaves this route alone; it is still the home page's Markdown copy for agents
 // (/index.md, and first in llms.txt).
-import Analytics from "@vercel/analytics/astro";
+import Analytics from "../components/Analytics.astro";
 import Act from "../home/Act.astro";
 import Agents from "../home/Agents.astro";
 import "../home/home.css";
@@ -13,7 +13,7 @@ import { REPOSITORY } from "../site.ts";
 
 const title = "Create Baseplate";
 const description =
-	"Start a full-stack, typesafe Roblox game, in Luau or roblox-ts, set up for your coding agent: one check, tests and UI without Studio, and hooks that hand its mistakes back to it.";
+	"Set up a Roblox game for your coding agent, a new one or the one you have, in Luau or roblox-ts: one check, tests and UI without Studio, and hooks that hand its mistakes back to it.";
 ---
 <!doctype html>
 <html lang="en" data-mode="run">
@@ -57,8 +57,10 @@ const description =
 		</header>
 		<main>
 			<section class="hero" aria-labelledby="h1">
-				<h1 id="h1" class="wrap">The Roblox starter template built for AI coding agents.</h1>
-				<p class="sub wrap">Start a full-stack, typesafe Roblox game, set up for your coding agent.</p>
+				<h1 id="h1" class="wrap">Set up your Roblox game for AI coding agents.</h1>
+				<p class="sub wrap">
+					Start a full-stack, typesafe game, or add the setup to <a href="#adopt">one you already have</a>.
+				</p>
 				<div class="wrap"><Act /></div>
 				<Plate />
 			</section>
@@ -116,7 +118,10 @@ const description =
 				<div class="wrap setup-grid">
 					<div>
 						<h2 id="s-setup">One command sets it up.</h2>
-						<p class="aside">You or your agent can swap any part. <a href="/add-ons/">See the add-ons</a></p>
+						<p class="aside">
+							Start from a game with the recommended stack, or from an empty project with only the agent setup. You or
+							your agent can swap any part. <a href="/add-ons/">See the add-ons</a>
+						</p>
 					</div>
 					<figure class="term-fig">
 						<div
@@ -131,6 +136,31 @@ const description =
 						</div>
 						<div class="term-foot"><PlayPause id="term-ctl" /></div>
 					</figure>
+				</div>
+			</section>
+
+			<section class="adopt" id="adopt" aria-labelledby="s-adopt">
+				<div class="wrap adopt-grid">
+					<div>
+						<h2 id="s-adopt">Already have a game?</h2>
+						<p class="aside">
+							Run it in a Rojo project, in Luau or roblox-ts, or beside a Luau place saved from Studio. Your code stays as
+							it is, and the checks it fails today are switched off and listed, not hidden. <a
+								href="/cli/#adding-baseplate-to-an-existing-project">How adopting works</a
+							>
+						</p>
+					</div>
+					<div class="line adopt-line">
+						<div class="vals"><code class="val on">pnpm dlx create-baseplate adopt</code></div>
+						<button class="copy" type="button" aria-label="Copy">
+							<svg class="idle" viewBox="0 0 16 16" aria-hidden="true"
+								><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.75"></rect><path
+									d="M10.5 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5"></path></svg
+							>
+							<svg class="done" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.5"></path></svg>
+							<span class="tip" role="status">Copy</span>
+						</button>
+					</div>
 				</div>
 			</section>
 
@@ -156,8 +186,7 @@ const description =
 						<li data-only="ts">Flamework Components <span>tagged instances</span></li>
 						<li data-only="ts">pnpm <span>packages</span></li>
 						<li data-only="ts">ESLint, Biome <span>lint and format</span></li>
-						<li>Rojo, Rogen <span>sync with Studio</span></li>
-						<li>Asphalt <span>asset uploads</span></li>
+						<li>Rojo <span>sync with Studio</span></li>
 						<li>Jest in ree <span>tests, without Studio</span></li>
 						<li>rur <span>UI stories, as pictures</span></li>
 						<li>GitHub Actions <span>CI</span></li>

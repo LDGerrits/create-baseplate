@@ -858,13 +858,21 @@ section > .wrap > p.lede {
 .setup {
 	padding-top: 200px;
 }
-.setup-grid {
+.setup-grid,
+.adopt-grid {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 33rem);
 	gap: 64px;
 	align-items: start;
 }
-.setup .aside {
+.adopt {
+	padding-top: 200px;
+}
+.adopt-line {
+	margin-top: 6px;
+}
+.setup .aside,
+.adopt .aside {
 	margin: 16px 0 0;
 	color: var(--muted);
 	font-size: 0.9375rem;
@@ -1177,6 +1185,7 @@ footer {
 	}
 	.why,
 	.setup,
+	.adopt,
 	.stack,
 	.start {
 		padding-top: 128px;
@@ -1190,6 +1199,7 @@ footer {
 		white-space: normal;
 	}
 	.setup-grid,
+	.adopt-grid,
 	.stack-grid {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 32px;

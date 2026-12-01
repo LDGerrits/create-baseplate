@@ -10,9 +10,24 @@ interface Option {
 }
 const LANGUAGES: readonly Option[] = [{ label: "Luau" }, { label: "TypeScript" }];
 const STACK = {
-	luau: "Vide, Charm, ProfileStore, Observers and Asphalt",
-	ts: "React, Reflex, Lapis, Flamework Components and Asphalt",
+	luau: "Vide, Charm, ProfileStore and Observers",
+	ts: "React, Reflex, Lapis and Flamework Components",
 };
+// The questions after the language, each answered with its first, recommended, option.
+const SHAPE: readonly (readonly [string, readonly Option[]])[] = [
+	["Start from a starter game, or an empty project?", [{ label: "A starter game" }, { label: "An empty project" }]],
+	["Will your game have one place, or several?", [{ label: "One place" }, { label: "Several places" }]],
+	[
+		"How should the code's folders be laid out?",
+		[{ label: "By side, in Rojo's standard folders" }, { label: "By feature, with Rogen" }],
+	],
+	[
+		"Should the map live in files in git, or stay in Studio?",
+		[{ label: "In Studio (works with Team Create)" }, { label: "In files in git" }],
+	],
+];
+const AGENTS = ["Claude Code", "Codex", "Cursor", "GitHub Copilot", "Gemini CLI"];
+const PICKED_AGENTS = ["Claude Code", "Codex"];
 const INSTALL_STEPS: readonly (readonly [string, number])[] = [
 	["Trusting the project's mise.toml", 700],
 	["Installing the tools (Node, pnpm, Rojo, Sloptor, ree…)", 2600],
@@ -86,6 +101,23 @@ async function confirm(id: number, question: string) {
 	row("a", "│", "Yes");
 }
 
+async function pickAgents(id: number) {
+	const q = row("q active gap", "◆", "Which coding agents will you use?");
+	const rows = AGENTS.map((agent) =>
+		row(
+			"a",
+			"│",
+			PICKED_AGENTS.includes(agent)
+				? `<span class="opt-on">◼ ${escapeHtml(agent)}</span>`
+				: `<span class="hint">◻ ${escapeHtml(agent)}</span>`,
+		),
+	);
+	await sleep(between(900, 1200), id);
+	for (const r of rows) r.remove();
+	answered(q);
+	row("a", "│", escapeHtml(PICKED_AGENTS.join(", ")));
+}
+
 async function play() {
 	run += 1;
 	const id = run;
@@ -120,21 +152,11 @@ async function play() {
 
 		const lang = language();
 		await select(id, "Will you be using Luau or TypeScript?", LANGUAGES, lang === "ts" ? [1] : []);
-		await select(
-			id,
-			"Will your game have one place, or several?",
-			[{ label: "One place" }, { label: "Several places" }],
-			[],
-		);
-		await select(
-			id,
-			"Should the map live in files in git, or stay in Studio?",
-			[{ label: "In files in git" }, { label: "In Studio" }],
-			[],
-		);
+		for (const [question, options] of SHAPE) await select(id, question, options, []);
 		await sleep(200, id);
 		row("q gap", "◇", `Recommended setup: ${escapeHtml(STACK[lang])}`);
 		await confirm(id, "Would you like to use the recommended setup?");
+		await pickAgents(id);
 		await confirm(id, "Should we initialize a Git repository and make the first commit?");
 
 		await sleep(200, id);
@@ -182,11 +204,11 @@ function finalState() {
 	const answers: readonly (readonly [string, string])[] = [
 		["What's your game called?", "my-game"],
 		["Will you be using Luau or TypeScript?", lang === "luau" ? "Luau" : "TypeScript"],
-		["Will your game have one place, or several?", "One place"],
-		["Should the map live in files in git, or stay in Studio?", "In files in git"],
+		...SHAPE.map(([question, options]) => [question, options[0]?.label ?? ""] as const),
 	];
 	const afterSetup: readonly (readonly [string, string])[] = [
 		["Would you like to use the recommended setup?", "Yes"],
+		["Which coding agents will you use?", PICKED_AGENTS.join(", ")],
 		["Should we initialize a Git repository and make the first commit?", "Yes"],
 	];
 	const show = ([question, answer]: readonly [string, string]) => {
