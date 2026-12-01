@@ -25,6 +25,11 @@ export const placesExtra = (language: Language, managed: Managed, file: string) 
 		"utf8",
 	);
 
+/** The add-on's files, copied over the game once its code is in place: the shared `platform/places` module. */
+export function copyPlacesFiles(dir: string, language: Language) {
+	fs.cpSync(path.join(templateExtras(language), "places", "multi", "files"), dir, { recursive: true });
+}
+
 /** The template's end-to-end tests are the shared features'; the other places start with none. */
 export function copyPlaceTests(dir: string, placeDir: string, place: string) {
 	if (place === SHARED_TESTS_PLACE) {

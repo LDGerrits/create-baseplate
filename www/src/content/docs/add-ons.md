@@ -33,7 +33,7 @@ Each add-on arrives wired in and tested, with a section in the game's `AGENTS.md
 
 ## Places: several
 
-`--places multi` lays the game out as [Rogen](https://github.com/LDGerrits/rogen) does for roblox-ts: shared code in `projects/common/src`, and a lobby and a game in `projects/`, each with its own entry scripts, world, end-to-end tests, Rogen config and `tsconfig.<place>.json`, plus a world they share in `projects/common/world` (see [the world](/world-and-studio/#several-places)). `mise run check` builds and tests every place; Studio commands name one: `mise run dev lobby`. The other add-ons follow it, so Asphalt writes its code into the shared code. There's no switch back; to move to one place, create a game without the flag and move the features into it.
+`--places multi` lays the game out as [Rogen](https://github.com/LDGerrits/rogen) does for roblox-ts: shared code in `projects/common/src`, and a lobby and a game in `projects/`, each with its own entry scripts, world, end-to-end tests, Rogen config and `tsconfig.<place>.json`, plus a world they share in `projects/common/world` (see [the world](/world-and-studio/#several-places)). `mise run check` builds and tests every place; Studio commands name one: `mise run dev lobby`. The shared code starts with `platform/places/server/places.ts`, which sends players to another place by its name (`places.teleport([player], "lobby")`), looking its ID up in the experience, since each place has another ID in dev, stable and prod, and retrying a failed teleport as Roblox advises; each place's name in the experience must be its folder's name in `projects/`. The other add-ons follow it, so Asphalt writes its code into the shared code. There's no switch back; to move to one place, create a game without the flag and move the features into it.
 
 ## Managed: partial or full
 
@@ -47,7 +47,7 @@ To remove it, `pnpm remove @rbxts/charm @rbxts/react-charm` (`@rbxts/vide-charm`
 
 ## State: Reflex
 
-`--state reflex` adds [Reflex](https://github.com/littensy/reflex), one store for the client made of a slice per game system. Controllers change it through its actions, and UI reads it with `useSelector` inside a `ReflexProvider`. Packages: `@rbxts/reflex`, `@rbxts/react-reflex`. It adds no files, only its section of `AGENTS.md`, which shows how to write the store (`src/game/store/client/client-store.ts`) with the first slice. Reflex has no Vide binding, so a Vide game takes Charm by default.
+`--state reflex` adds [Reflex](https://github.com/littensy/reflex), one store for the client made of a slice per game system. Controllers change it through its actions, and UI reads it with `useSelector` inside a `ReflexProvider`. Packages: `@rbxts/reflex`, `@rbxts/react-reflex`. It adds no files, only its section of `AGENTS.md`, which says where a value goes (a slice, a feature's controller, or a component's own state) and shows how to write the store (`src/game/store/client/client-store.ts`) with the first slice, and the `build-ui` skill's example of a component reading it. Reflex has no Vide binding, so a Vide game takes Charm by default.
 
 To remove it, delete `src/game/store/` if you wrote it and its section of `AGENTS.md`, and `pnpm remove @rbxts/reflex @rbxts/react-reflex`.
 
@@ -89,10 +89,10 @@ A [Luau game](/luau/) asks the same questions, with what Luau games use, and eac
 | Add-on | Packages (Wally) | Files |
 | --- | --- | --- |
 | `--managed partial` | | As in a TypeScript game: no `world/`, `sync` task, `edit-world` skill or publishing; the code alone is tested and typed |
-| `--places multi` | | Rogen's Luau layout: `<place>.rogen.json` at the root, shared code in `projects/common/src`, each place in `projects/<place>/` (see [Luau games](/luau/#several-places)) |
+| `--places multi` | | Rogen's Luau layout: `<place>.rogen.json` at the root, shared code in `projects/common/src`, each place in `projects/<place>/` (see [Luau games](/luau/#several-places)); `projects/common/src/platform/places/server/Places.luau`, which teleports players by place name, and its spec |
 | `--ui react` | `jsdotlua/react`, `jsdotlua/react-roblox`, `littensy/react-ripple`, in place of Vide | React's `build-ui` skill (mounting a root, `CreateReactStory`) and UI section in `AGENTS.md`; the game starts without a UI |
 | `--state charm` | `littensy/charm`, with `littensy/vide-charm` or `littensy/react-charm` | Charm's section in `AGENTS.md`: a controller keeps a signal, and the UI reads it |
-| `--state reflex` | `littensy/reflex`, `littensy/react-reflex` (with `--ui react`) | Reflex's section in `AGENTS.md`: the store to write with the first slice |
+| `--state reflex` | `littensy/reflex`, `littensy/react-reflex` (with `--ui react`) | Reflex's section in `AGENTS.md`: where a value goes, and the store to write with the first slice; the `build-ui` skill's example of a component reading it |
 | `--data profilestore` | `lm-loleris/profilestore`, a server package | `src/game/playerdata/server/`: `PlayerData.luau`, `PlayerDataService.luau` and its spec |
 | `--data lapis` | `nezuo/lapis`, `nezuo/data-store-service-mock`, server packages | the same three files, on Lapis |
 | `--components observers` | `sleitnick/observers` | `src/features/spinner/server/`: `SpinnerService.luau`, which spins each part tagged `Spinner` with `Observers.observeTag`, and its spec; the world part and `tests/e2e/spinner.luau` |

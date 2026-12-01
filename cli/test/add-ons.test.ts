@@ -322,6 +322,8 @@ test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () =
 		assert.ok(exists(`projects/${place}/world/default.project.json`));
 	}
 	assert.ok(exists("projects/common/src/platform/loader/shared/Loader.luau"), "the shared code holds the loader");
+	assert.ok(exists("projects/common/src/platform/places/server/Places.luau"), "the shared code finds places by name");
+	assert.ok(exists("projects/common/src/platform/places/server/Places.spec.luau"));
 	assert.ok(!exists("projects/common/src/features"), "no feature to start with");
 	assert.ok(exists("projects/game/tests/e2e/.gitkeep"));
 	assert.ok(exists("projects/lobby/tests/e2e/.gitkeep"));
@@ -436,6 +438,8 @@ test("lays out a multi-place game in projects/", () => {
 		assert.ok(!exists(gone), `${gone} moved into the places`);
 	}
 	assert.ok(exists("projects/common/src/game/player-data/server/player-data-service.ts"), "add-ons are shared");
+	assert.ok(exists("projects/common/src/platform/places/server/places.ts"), "the shared code finds places by name");
+	assert.ok(exists("projects/common/src/platform/places/server/places.spec.ts"));
 	assert.match(read("tsconfig.json"), /"include": \["projects\/common\/src"\]/);
 
 	for (const place of ["lobby", "game"]) {

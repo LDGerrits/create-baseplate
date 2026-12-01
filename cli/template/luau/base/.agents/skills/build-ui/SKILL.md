@@ -11,6 +11,8 @@ The UI root is `src/app/client/App.luau`: a `ScreenGui` with `ResetOnSpawn = fal
 
 The game's UI primitives are in `src/platform/ui/client/`, starting with `Button.luau`: use them, so every screen looks the same, and add a primitive there (with its story) when a second screen needs the same piece.
 
+A value only one feature uses stays in its controller. A value several features read goes in the game's client state library instead (the State section of `AGENTS.md`, when the game has one), and a component reads it with that library's hook rather than from a controller.
+
 A story is a module that returns `CreateVideStory` with its controls and a function that builds the component:
 
 ```lua
