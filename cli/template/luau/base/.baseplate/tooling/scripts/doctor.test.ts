@@ -157,8 +157,7 @@ test("each place needs the project file the generate task writes", () => {
 	assert.equal(check.fix, "mise run generate");
 
 	const full = setup();
-	write(full.root, ".baseplate/project.json", JSON.stringify({ language: "luau", addOns: { managed: "full" } }));
-	write(full.root, ".baseplate/tooling/scripts/world-types.ts");
+	write(full.root, ".baseplate/project.json", JSON.stringify({ language: "typescript", addOns: { managed: "full" } }));
 	write(full.root, "game.project.json", "{}");
 	assert.equal(generatedCheck(full.host).message, "Generated files missing: src/world.d.ts.");
 });

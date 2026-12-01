@@ -1,6 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import util from "node:util";
+import { gameSettings } from "../hooks/game.ts";
 
 const API = "https://apis.roblox.com";
 /** Roblox keeps performance metrics, such as the error count, for 28 days; the details default to 7. */
@@ -70,20 +70,34 @@ export function placeIdFor(setting: string, place: string, multi: boolean): stri
 }
 
 export function parseErrorsArgs(args: string[]): { version?: number; hours?: number; json?: boolean } {
-	const result: { version?: number; hours?: number; json?: boolean } = {};
-	const number = (name: string, value: string | undefined) => {
-		if (value === undefined || !/^\d+(\.\d+)?$/.test(value))
-			throw new Error(`${name} takes a number, not ${value ?? "nothing"}.`);
+	let parsed: { values: { version?: string; hours?: string; json?: boolean }; positionals: string[] };
+	try {
+		parsed = util.parseArgs({
+			args,
+			allowPositionals: true,
+			options: { version: { type: "string" }, hours: { type: "string" }, json: { type: "boolean" } },
+		});
+	} catch (error) {
+		const option = /'(-[^' ]+)/.exec((error as Error).message)?.[1] ?? "";
+		throw new Error(
+			(error as { code?: string }).code === "ERR_PARSE_ARGS_UNKNOWN_OPTION"
+				? `Unknown option ${option}: give a place version, --hours <n> or --json.`
+				: `${option} takes a number, not nothing.`,
+		);
+	}
+	const { values, positionals } = parsed;
+	const number = (name: string, value: string) => {
+		if (!/^\d+(\.\d+)?$/.test(value)) throw new Error(`${name} takes a number, not ${value}.`);
 		return Number(value);
 	};
-	for (let index = 0; index < args.length; index++) {
-		const arg = args[index] ?? "";
-		if (arg === "--json") result.json = true;
-		else if (arg === "--version") result.version = number(arg, args[++index]);
-		else if (arg === "--hours") result.hours = number(arg, args[++index]);
-		else if (/^\d+$/.test(arg)) result.version = Number(arg);
-		else throw new Error(`Unknown option ${arg}: give a place version, --hours <n> or --json.`);
+	const result: { version?: number; hours?: number; json?: boolean } = {};
+	for (const arg of positionals) {
+		if (!/^\d+$/.test(arg)) throw new Error(`Unknown option ${arg}: give a place version, --hours <n> or --json.`);
+		result.version = Number(arg);
 	}
+	if (values.version !== undefined) result.version = number("--version", values.version);
+	if (values.hours !== undefined) result.hours = number("--hours", values.hours);
+	if (values.json === true) result.json = true;
 	if (result.version === undefined && result.hours === undefined) result.hours = 24;
 	return result;
 }
@@ -201,7 +215,7 @@ if (import.meta.main) {
 		const place = placeIdFor(
 			process.env.ROBLOX_ERRORS_PLACE_ID ?? "",
 			process.env.PLACE ?? "",
-			fs.existsSync(path.join(process.env.ROOT ?? process.cwd(), "projects")),
+			gameSettings().multiPlace,
 		);
 		const errors = await readErrors({ key, universe, place, now: new Date(), ...window });
 		const when =

@@ -5,11 +5,14 @@ import spawn from "cross-spawn";
 import { studioDefaults } from "./studio.ts";
 import { mainCheckout } from "./worktree.ts";
 
+/** Whether `key` is one of `names`, where a name ending in `*` stands for every key it starts. */
+export const matches = (key: string, names: string[]) =>
+	names.some((name) => (name.endsWith("*") ? key.startsWith(name.slice(0, -1)) : key === name));
+
 export function pick(file: string, names: string[]): Record<string, string> {
 	const picked: Record<string, string> = {};
 	for (const [key, value] of Object.entries(util.parseEnv(file))) {
-		const wanted = names.some((name) => (name.endsWith("*") ? key.startsWith(name.slice(0, -1)) : key === name));
-		if (wanted && value !== undefined) picked[key] = value;
+		if (matches(key, names) && value !== undefined) picked[key] = value;
 	}
 	return picked;
 }
@@ -30,9 +33,11 @@ if (import.meta.main) {
 	const file = envFile(process.cwd());
 	const names = list.split(",");
 	const fromFile = file === undefined ? {} : pick(fs.readFileSync(file, "utf8"), names);
-	const wantsStudio = names.some((name) => /^(RUR_|JEST_ROBLOX_)/.test(name));
-	const defaults = wantsStudio
-		? Object.fromEntries(Object.entries(studioDefaults()).filter(([key]) => key in pick(`${key}=x`, names)))
+	// jest-roblox can't find Studio from WSL by itself.
+	const defaults = names.some((name) => name.startsWith("JEST_ROBLOX_"))
+		? Object.fromEntries(
+				Object.entries(studioDefaults()).filter(([key]) => key.startsWith("JEST_ROBLOX_") && matches(key, names)),
+			)
 		: {};
 	const child = spawn(command, args, { stdio: "inherit", env: { ...defaults, ...fromFile, ...process.env } });
 	child.on("error", (error) => {

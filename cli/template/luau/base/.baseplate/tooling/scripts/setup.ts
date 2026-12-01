@@ -32,7 +32,7 @@ if (restored !== undefined) {
 	// Git would see the link as a change to the file; tell it to leave this path alone.
 	run("git", ["update-index", "--skip-worktree", ".claude/skills"]);
 	const exclude = run("git", ["rev-parse", "--git-path", "info/exclude"]).stdout.trim();
-	const entry = `/${run("git", ["rev-parse", "--show-prefix"]).stdout.trim()}.claude/skills/`;
+	const entry = `/${prefix.stdout.trim()}.claude/skills/`;
 	if (exclude !== "" && !(fs.existsSync(exclude) && fs.readFileSync(exclude, "utf8").split(/\r?\n/).includes(entry))) {
 		fs.mkdirSync(path.dirname(exclude), { recursive: true });
 		fs.appendFileSync(exclude, `${entry}\n`);

@@ -390,7 +390,7 @@ interface Found {
 }
 
 /** Every `$path` of a project's tree, with the names of the instances above it. */
-function pathsIn(tree: unknown, instance: string[] = []): Found[] {
+export function pathsIn(tree: unknown, instance: string[] = []): Found[] {
 	if (typeof tree !== "object" || tree === null || Array.isArray(tree)) return [];
 	const node = tree as Record<string, unknown>;
 	const own = node.$path;
@@ -478,6 +478,26 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		toolManager: ["rokit.toml", "aftman.toml", "foreman.toml"].find((file) => fs.existsSync(path.join(root, file))),
 		testRoots: uniqueNames(code.map((mount) => containerOf(mount.instance))),
 	};
+}
+
+const WALLY_REALMS: Record<string, string> = {
+	dependencies: "Packages",
+	"server-dependencies": "ServerPackages",
+	"dev-dependencies": "DevPackages",
+};
+
+/** The folders `wally install` fills for a wally.toml: one for each realm that lists a package. */
+export function wallyFolders(toml: string): string[] {
+	const folders: string[] = [];
+	let realm = "";
+	for (const line of toml.split(/\r?\n/)) {
+		realm = /^\s*\[([\w-]+)\]/.exec(line)?.[1] ?? realm;
+		const folder = WALLY_REALMS[realm];
+		if (folder !== undefined && /^\s*[\w-]+\s*=\s*"[^"\s]+\/[^"\s]+@/.test(line) && !folders.includes(folder)) {
+			folders.push(folder);
+		}
+	}
+	return folders;
 }
 
 /** Jest among the packages the project lists: Wally's `jsdotlua/jest`, or roblox-ts's `@rbxts/jest` and `@rbxts-js/jest`. */

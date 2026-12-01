@@ -55,7 +55,6 @@ const BY_LANGUAGE = new Set([
 	".baseplate/tooling/scripts/sides.ts",
 	".baseplate/tooling/scripts/source-rules.test.ts",
 	".baseplate/tooling/scripts/source-rules.ts",
-	".baseplate/tooling/scripts/test.ts",
 	".baseplate/tooling/scripts/test/jest.luau",
 	".baseplate/tooling/scripts/ui.ts",
 	".baseplate/tooling/scripts/unguarded-remotes.test.ts",

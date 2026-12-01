@@ -20,7 +20,7 @@ run = [
 
 [install]
 description = "Install packages, write the generated files, set up this clone (the commit hook, rbx-merge, the editor's language server) and bring the agent files up to the create-baseplate version .baseplate/project.json pins; safe to rerun"
-run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile", "mise run generate", "node .baseplate/tooling/scripts/setup.ts", "node .baseplate/tooling/scripts/agent-files.ts"]
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile", { task = "generate" }, "node .baseplate/tooling/scripts/setup.ts", "node .baseplate/tooling/scripts/agent-files.ts"]
 
 [doc]
 description = "Print a page of Baseplate's docs, for this game's create-baseplate version, offline: mise run doc testing. Without a topic, lists them"

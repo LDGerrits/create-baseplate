@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { wallyFolders } from "../hooks/game.ts";
 
 const FOLDERS = ["Packages", "ServerPackages", "DevPackages"];
 // What this script keeps, beside Roblox's types: outside the package folders, which
@@ -78,22 +79,6 @@ function fixJestSuccess() {
 }
 const manifestHash = () =>
 	createHash("sha256").update(read("wally.toml")).update("\0").update(read("wally.lock")).digest("hex");
-
-const neededFolders = () => {
-	const tables: Record<string, string> = {
-		dependencies: "Packages",
-		"server-dependencies": "ServerPackages",
-		"dev-dependencies": "DevPackages",
-	};
-	const needed: string[] = [];
-	for (const [, table = "", body = ""] of read("wally.toml").matchAll(
-		/^\[([\w-]+)\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/gm,
-	)) {
-		const folder = tables[table];
-		if (folder !== undefined && /^\s*[\w-]+\s*=/m.test(body)) needed.push(folder);
-	}
-	return needed;
-};
 
 // One run at a time per game: a check, the edit hook's regeneration and an install can overlap, and
 // wally-package-types can't type a folder twice. A run waits for the one before it; a lock whose
@@ -192,7 +177,7 @@ if (!process.argv.includes("--types")) {
 		fs.existsSync("wally.toml") &&
 		(packages?.hash !== manifestHash() ||
 			packages.state === "typing" ||
-			neededFolders().some((folder) => !fs.existsSync(folder)))
+			wallyFolders(read("wally.toml")).some((folder) => !fs.existsSync(folder)))
 	) {
 		install();
 		writePackages({ hash: manifestHash(), state: "installed" });

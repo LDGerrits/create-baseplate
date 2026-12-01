@@ -1,7 +1,7 @@
 --!nolint DeprecatedApi
-local function bootServer()
+local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
 	local main = game:GetService("ServerScriptService").app.Main
-	local run = assert(loadstring(main.Source, "=" .. main:GetFullName()))
+	local run = assert(loadstring(Context.ReadSource(main), "=" .. main:GetFullName()))
 	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
@@ -19,8 +19,8 @@ local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
 end
 
 return {
-	Server = function()
-		bootServer()
+	Server = function(Context)
+		bootServer(Context)
 	end,
 
 	Client = function()

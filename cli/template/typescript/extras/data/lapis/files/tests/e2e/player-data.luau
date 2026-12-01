@@ -1,7 +1,7 @@
 --!nolint DeprecatedApi
-local function bootServer()
+local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
 	local main = game:GetService("ServerScriptService").app.main
-	local run = assert(loadstring(main.Source, "=" .. main:GetFullName()))
+	local run = assert(loadstring(Context.ReadSource(main), "=" .. main:GetFullName()))
 	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
@@ -36,8 +36,8 @@ local function remote(name: string): RemoteEvent
 end
 
 return {
-	Server = function()
-		bootServer()
+	Server = function(Context)
+		bootServer(Context)
 	end,
 
 	Client = function()
