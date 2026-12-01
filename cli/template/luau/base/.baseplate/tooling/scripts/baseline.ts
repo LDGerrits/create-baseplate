@@ -16,22 +16,15 @@ export const REASON = "failing when adopted";
 export const NEVER_OFF = new Set(["compile"]);
 const MOST_ROUNDS = 12;
 
-/** What the check printed for a failed step: from its `✗ <step> (` line to the next step's or the summary, at most `lines` long. */
-export function sectionOf(output: string, step: string, lines = 12): string {
-	const all = output.split("\n");
-	const from = all.findIndex((line) => line.startsWith(`✗ ${step} (`));
-	if (from === -1) return "";
-	const next = all.findIndex((line, i) => i > from && /^[✗✓] /.test(line));
-	// No colors: the output goes into a report.
-	const section = all
-		.slice(from + 1, next === -1 ? undefined : next)
-		.join("\n")
+/** A failed step's output for the report: without colors, at most `lines` long. */
+export function excerpt(output: string, lines = 12): string {
+	const all = output
 		.replace(/\u001b\[[0-9;]*m/g, "")
 		.trim()
 		.split("\n");
 	return [
-		...section.slice(0, lines),
-		...(section.length > lines ? [`… ${section.length - lines} more lines: run \`mise run check\``] : []),
+		...all.slice(0, lines),
+		...(all.length > lines ? [`… ${all.length - lines} more lines: run \`mise run check\``] : []),
 	].join("\n");
 }
 
@@ -71,12 +64,16 @@ if (import.meta.main) {
 			console.error(`The check couldn't run, so nothing was turned off:\n${last}`);
 			process.exit(1);
 		}
-		const { failed } = JSON.parse(fs.readFileSync(report, "utf8")) as { failed: string[] };
+		const { failed } = JSON.parse(fs.readFileSync(report, "utf8")) as { failed: { name: string; output: string }[] };
 		fs.rmSync(path.dirname(report), { recursive: true, force: true });
 		passed = failed.length === 0 && result.status === 0;
-		const fresh = failed.filter((step) => !(step in readCheckOff(root)) && !NEVER_OFF.has(step));
+		const fresh = failed
+			.map(({ name }) => name)
+			.filter((step) => !(step in readCheckOff(root)) && !NEVER_OFF.has(step));
 		if (passed) break;
-		stuck = failed.filter((step) => NEVER_OFF.has(step)).map((step) => ({ step, output: sectionOf(last, step) }));
+		stuck = failed
+			.filter(({ name }) => NEVER_OFF.has(name))
+			.map(({ name, output }) => ({ step: name, output: excerpt(output) }));
 		if (fresh.length === 0 && stuck.length > 0) break;
 		if (fresh.length === 0) {
 			console.error(`The check still fails, on something that isn't a step:\n${last}`);
