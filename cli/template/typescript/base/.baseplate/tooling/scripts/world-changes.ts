@@ -5,6 +5,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { diffsAsText } from "./rbx-merge.ts";
 import { worldDirs } from "./rojo-project.ts";
 import { worldPlace } from "./world-place.ts";
 
@@ -70,21 +71,10 @@ function git(args: string[], cwd: string): { status: number; stdout: Buffer } {
 	return { status: run.status ?? 1, stdout: run.stdout ?? Buffer.alloc(0) };
 }
 
-/** The model as rbx-merge's text, or undefined when rbx-merge can't read it (not installed, say). */
-function textOf(bytes: Buffer, name: string): string | undefined {
-	fs.mkdirSync(".forge", { recursive: true });
-	const file = path.join(fs.mkdtempSync(path.join(".forge", "changes-")), name);
-	try {
-		fs.writeFileSync(file, bytes);
-		const run = spawnSync("rbx-merge", ["textconv", file], {
-			encoding: "utf8",
-			maxBuffer: 256 * 1024 * 1024,
-			shell: process.platform === "win32",
-		});
-		return run.status === 0 ? run.stdout : undefined;
-	} finally {
-		fs.rmSync(path.dirname(file), { recursive: true, force: true });
-	}
+/** A model on disk as rbx-merge's text, or undefined when rbx-merge can't read it. */
+function textOf(file: string): string | undefined {
+	const run = spawnSync("rbx-merge", ["textconv", file], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+	return run.status === 0 ? run.stdout : undefined;
 }
 
 /** One line for each world file that differs from the last commit. */
@@ -110,8 +100,10 @@ export function changes(dirs: string[] = worldDirs()): string[] {
 		const after = fs.existsSync(onDisk) ? fs.readFileSync(onDisk) : undefined;
 		const mark = after === undefined ? "-" : before === undefined || code.includes("?") ? "+" : "~";
 		if (/\.rbxmx?$/.test(file)) {
-			const text = (bytes: Buffer | undefined) => (bytes === undefined ? "" : textOf(bytes, path.basename(file)));
-			const [a, b] = [text(before), text(after)];
+			// The last commit's copy, as text through git's diff driver for models.
+			const committed = diffsAsText(onDisk) ? git(["cat-file", "--textconv", `HEAD:${file}`], root) : undefined;
+			const a = before === undefined ? "" : committed?.status === 0 ? committed.stdout.toString() : undefined;
+			const b = after === undefined ? "" : textOf(onDisk);
 			if (a === undefined || b === undefined) {
 				lines.push(`  ${mark} ${shown}  (rbx-merge can't read it here: run \`mise run install\`)`);
 				continue;

@@ -44,7 +44,6 @@ const BY_LANGUAGE = new Set([
 	".baseplate/tooling/scripts/check-sources.ts",
 	".baseplate/tooling/scripts/check.ts",
 	".baseplate/tooling/scripts/each-place.ts",
-	".baseplate/tooling/scripts/game-project.ts",
 	".baseplate/tooling/scripts/layer-edges.test.ts",
 	".baseplate/tooling/scripts/layer-edges.ts",
 	".baseplate/tooling/scripts/setup.ts",

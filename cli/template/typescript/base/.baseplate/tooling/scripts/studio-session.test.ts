@@ -1,17 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	dev,
-	type Host,
-	open,
-	parseResult,
-	type Result,
-	restart,
-	stop,
-	studiosWith,
-	studiosWithout,
-	sync,
-} from "./studio-session.ts";
+import { dev, type Host, open, parseResult, type Result, restart, stop, studiosIn, sync } from "./studio-session.ts";
 
 const PLACE = "/home/me/my-game/build/my-game.world.rbxl";
 
@@ -172,7 +161,7 @@ test("open falls back to naming the file when the MCP can't be asked, and fails 
 	assert.match(missing.lines.join("\n"), /Enable Studio as MCP server/);
 });
 
-test("studiosWith picks the Studios that have the place open", () => {
+test("studiosIn picks the Studios that have the place open, and the others", () => {
 	const answer = JSON.stringify({
 		studios: [
 			{ id: "a", name: "Place1" },
@@ -180,8 +169,14 @@ test("studiosWith picks the Studios that have the place open", () => {
 			{ id: "c", file: "other.world.rbxl" },
 		],
 	});
-	assert.deepEqual(studiosWith(answer, "my-game.world.rbxl"), ["b"]);
-	assert.deepEqual(studiosWith("not json", "x"), []);
+	assert.deepEqual(studiosIn(answer, "my-game.world.rbxl"), {
+		ids: ["b"],
+		others: [
+			{ id: "a", name: "Place1" },
+			{ id: "c", file: "other.world.rbxl" },
+		],
+	});
+	assert.deepEqual(studiosIn("not json", "x"), { ids: [], others: [] });
 });
 
 test("sync says how to start a session when none is, and prints only what stopped it", () => {
@@ -227,16 +222,4 @@ test("in a game Studio keeps the world of, open names the user's places as where
 	none.host.hasWorld = false;
 	assert.equal(await open(none.host), 0);
 	assert.match(none.lines.join("\n"), /ask the user to open their place in Studio/);
-	assert.deepEqual(
-		studiosWithout(
-			JSON.stringify({
-				studios: [
-					{ id: "a", file: "x.rbxl" },
-					{ id: "b", name: "Place1" },
-				],
-			}),
-			"x.rbxl",
-		),
-		[{ id: "b", name: "Place1" }],
-	);
 });

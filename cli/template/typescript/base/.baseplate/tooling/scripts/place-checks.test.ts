@@ -59,14 +59,15 @@ test("check-place accepts a Script in a client-visible service", () => {
 	assert.equal(result.status, 0, result.output);
 });
 
-test("check-place fails on a union, and only warns of a SurfaceAppearance", () => {
+test("the release place fails on a union, and only warns of a SurfaceAppearance", () => {
 	const root = game({}, { Workspace: { $className: "Workspace", Union: { $className: "UnionOperation" } } });
-	const union = run("lune", ["run", luneScript("check-place"), build(root)], root);
+	const union = run("lune", ["run", luneScript("release-place"), build(root), "build/release.rbxl"], root);
 	assert.equal(union.status, 1, union.output);
 	assert.match(union.output, /Workspace\.Union is a UnionOperation.*import it as a MeshPart/);
+	assert.equal(fs.existsSync(path.join(root, "build/release.rbxl")), false);
 
 	const art = game({}, { Workspace: { $className: "Workspace", Skin: { $className: "SurfaceAppearance" } } });
-	const warned = run("lune", ["run", luneScript("check-place"), build(art)], art);
+	const warned = run("lune", ["run", luneScript("release-place"), build(art), "build/release.rbxl"], art);
 	assert.equal(warned.status, 0, warned.output);
 	assert.match(warned.output, /! Workspace\.Skin is a SurfaceAppearance/);
 });
@@ -142,17 +143,32 @@ test("the release place has no DevPackages, specs, stories or Rojo attributes", 
 		"src/Shop.story.luau": "return {}\n",
 		"src/Shop.storybook.luau": "return {}\n",
 	});
-	const place = build(root);
-	const before = run("lune", ["run", luneScript("check-release"), place], root);
-	assert.equal(before.status, 1, before.output);
-	assert.match(before.output, /DevPackages/);
-	assert.match(before.output, /Lighting still has Rojo's attribute Rojo_Id/);
-	assert.match(before.output, /Shop\.spec is a test or story/);
-
-	const release = run("lune", ["run", luneScript("release-place"), place, "build/release.rbxl"], root);
+	const release = run("lune", ["run", luneScript("release-place"), build(root), "build/release.rbxl"], root);
 	assert.equal(release.status, 0, release.output);
-	const after = run("lune", ["run", luneScript("check-release"), "build/release.rbxl"], root);
-	assert.equal(after.status, 0, after.output);
+	const script = path.join(root, "names.luau");
+	fs.writeFileSync(
+		script,
+		`local roblox = require("@lune/roblox")
+local game = roblox.deserializePlace(require("@lune/fs").readFile("build/release.rbxl"))
+for _, instance in game:GetDescendants() do
+	print(instance:GetFullName())
+	for attribute in instance:GetAttributes() do
+		print(attribute)
+	end
+end
+`,
+	);
+	const listed = run("lune", ["run", script], root);
+	assert.equal(listed.status, 0, listed.output);
+	assert.match(listed.output, /ReplicatedStorage\.src\.Shop\n/);
+	assert.doesNotMatch(listed.output, /DevPackages|\.spec|\.story|Rojo_/);
+});
+
+test("the release place fails on DevPackages it can't leave out", () => {
+	const root = game({}, { ServerStorage: { $className: "ServerStorage", DevPackages: { $path: "DevPackages" } } });
+	const release = run("lune", ["run", luneScript("release-place"), build(root), "build/release.rbxl"], root);
+	assert.equal(release.status, 1, release.output);
+	assert.match(release.output, /ServerStorage\.DevPackages ships the test frameworks/);
 });
 
 const at = (x: number, y: number, z: number) => ({
