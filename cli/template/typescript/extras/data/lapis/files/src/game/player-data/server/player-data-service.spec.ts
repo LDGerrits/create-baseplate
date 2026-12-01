@@ -66,6 +66,21 @@ describe("PlayerDataService", () => {
 			expect(before).toEqual([service.get(20)]);
 		});
 
+		it("calls onPlayerLoaded for each player once their data has loaded, and for players loaded before it listened", async () => {
+			const service = newService();
+			const heard: number[] = [];
+			const listener = {
+				onPlayerLoaded(player: Player, data: Readonly<PlayerData>) {
+					heard.push(player.UserId, data.coins);
+				},
+			};
+			await service.join(fakePlayer(24));
+			service.addListener(listener);
+			expect(heard).toEqual([24, 0]);
+			await service.join(fakePlayer(25));
+			expect(heard).toEqual([24, 0, 25, 0]);
+		});
+
 		it("runs a whenLoaded callback at once for a player who has loaded", async () => {
 			const service = newService();
 			const player = fakePlayer(21);
