@@ -8,11 +8,63 @@
 			"vide": "Reflex has no Vide binding: with --ui vide, choose --state charm or none."
 		}
 	},
+	"byData": {
+		"lapis": {
+			"files": "files-data",
+			"replaceText": [
+				{
+					"file": "src/app/client/ui-controller.tsx",
+					"from": "import React, { StrictMode } from \"@rbxts/react\";\n",
+					"to": "import React, { StrictMode } from \"@rbxts/react\";\nimport { ReflexProvider } from \"@rbxts/react-reflex\";\n"
+				},
+				{
+					"file": "src/app/client/ui-controller.tsx",
+					"from": "import { RemProvider } from \"../../platform/ui/client/use-rem\";\n",
+					"to": "import { store } from \"../../game/store/client/client-store\";\nimport { RemProvider } from \"../../platform/ui/client/use-rem\";\n"
+				},
+				{
+					"file": "src/app/client/ui-controller.tsx",
+					"from": "\t\t\t<StrictMode>\n\t\t\t\t<RemProvider>{createPortal(<App />, Players.LocalPlayer.WaitForChild(\"PlayerGui\"))}</RemProvider>\n\t\t\t</StrictMode>,",
+					"to": "\t\t\t<StrictMode>\n\t\t\t\t<ReflexProvider producer={store}>\n\t\t\t\t\t<RemProvider>{createPortal(<App />, Players.LocalPlayer.WaitForChild(\"PlayerGui\"))}</RemProvider>\n\t\t\t\t</ReflexProvider>\n\t\t\t</StrictMode>,"
+				},
+				{
+					"file": "src/app/client/ui-controller.tsx",
+					"from": "/** Mounts the UI root into the player's PlayerGui, inside what every screen reads: the rem. */",
+					"to": "/** Mounts the UI root into the player's PlayerGui, inside what every screen reads: the store and the rem. */"
+				}
+			]
+		},
+		"profilestore": {
+			"files": "files-data",
+			"replaceText": [
+				{
+					"file": "src/app/client/ui-controller.tsx",
+					"from": "import React, { StrictMode } from \"@rbxts/react\";\n",
+					"to": "import React, { StrictMode } from \"@rbxts/react\";\nimport { ReflexProvider } from \"@rbxts/react-reflex\";\n"
+				},
+				{
+					"file": "src/app/client/ui-controller.tsx",
+					"from": "import { RemProvider } from \"../../platform/ui/client/use-rem\";\n",
+					"to": "import { store } from \"../../game/store/client/client-store\";\nimport { RemProvider } from \"../../platform/ui/client/use-rem\";\n"
+				},
+				{
+					"file": "src/app/client/ui-controller.tsx",
+					"from": "\t\t\t<StrictMode>\n\t\t\t\t<RemProvider>{createPortal(<App />, Players.LocalPlayer.WaitForChild(\"PlayerGui\"))}</RemProvider>\n\t\t\t</StrictMode>,",
+					"to": "\t\t\t<StrictMode>\n\t\t\t\t<ReflexProvider producer={store}>\n\t\t\t\t\t<RemProvider>{createPortal(<App />, Players.LocalPlayer.WaitForChild(\"PlayerGui\"))}</RemProvider>\n\t\t\t\t</ReflexProvider>\n\t\t\t</StrictMode>,"
+				},
+				{
+					"file": "src/app/client/ui-controller.tsx",
+					"from": "/** Mounts the UI root into the player's PlayerGui, inside what every screen reads: the rem. */",
+					"to": "/** Mounts the UI root into the player's PlayerGui, inside what every screen reads: the store and the rem. */"
+				}
+			]
+		}
+	},
 	"replaceText": [
 		{
 			"file": ".agents/skills/build-ui/SKILL.md",
 			"from": "A value several features read goes in the game's client state library instead (the State section of `AGENTS.md`, when the game has one), and a component reads it with that library's hook rather than from a controller.",
-			"to": "A value several features or screens read goes in the Reflex store, in the slice of the system that owns it (the State section of `AGENTS.md`), and a component reads it with `useSelector` and that slice's selector, not from a controller; what only one component shows, such as an open panel or a selected tab, stays in its own `useState`. Wrap the portal in `ui-controller.tsx` in `<ReflexProvider producer={store}>` (`ReflexProvider` from `@rbxts/react-reflex`, `store` from `src/game/store/client/client-store.ts`):\n\n```tsx\n// src/game/currency/client/coins-counter.tsx\nimport React from \"@rbxts/react\";\nimport { useSelector } from \"@rbxts/react-reflex\";\nimport { selectCoins } from \"./currency-slice\";\n\nexport function CoinsCounter({ label }: { label?: string | undefined }) {\n\tconst coins = useSelector(selectCoins);\n\treturn <textlabel Text={`${label ?? \"Coins\"}: ${coins ?? \"...\"}`} Size={UDim2.fromOffset(120, 30)} />;\n}\n```\n\nThe story of a component that reads the store wraps it in `<ReflexProvider producer={store} initialState={{ currency: { coins: 120 } }}>`, which sets the state it shows."
+			"to": "A value several features or screens read goes in the Reflex store, in the slice of the system that owns it (the State section of `AGENTS.md`), and a component reads it with `useSelector` and that slice's selector, not from a controller; what only one component shows, such as an open panel or a selected tab, stays in its own `useState`. The UI root sits inside `<ReflexProvider producer={store}>` (`ReflexProvider` from `@rbxts/react-reflex`, `store` from `src/game/store/client/client-store.ts`) once the game has the store; a game that starts without it adds both with its first slice (the State section). A component that shows the round's time:\n\n```tsx\n// src/game/round/client/round-timer.tsx\nimport React from \"@rbxts/react\";\nimport { useSelector } from \"@rbxts/react-reflex\";\nimport { Text } from \"../../../platform/ui/client/text\";\nimport { selectSecondsLeft } from \"./round-slice\";\n\nexport function RoundTimer() {\n\tconst secondsLeft = useSelector(selectSecondsLeft);\n\treturn <Text text={secondsLeft === undefined ? \"Waiting for players\" : `${secondsLeft}s left`} size=\"title\" />;\n}\n```\n\nThe story of a component that reads the store wraps it in a `ReflexProvider` whose `initialState` sets the state it shows: `<ReflexProvider producer={store} initialState={{ ...store.getState(), round: { secondsLeft: 42 } }}>`."
 		}
 	]
 }

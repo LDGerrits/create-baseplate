@@ -33,7 +33,10 @@ A new question, or a choice of an existing one, also goes in its language's list
 | `replaceText` | no | Exact edits to the game's files: `[{ "file": "mise.toml", "from": "…", "to": "…" }]`. The CLI fails if `from` isn't there, so a template change can't silently skip an edit. |
 | `byUi` | no | What changes with the UI choice: `{ "vide": { "dependencies": {…}, "agents": "AGENTS.vide.md" } }` uses those dependencies in place of `dependencies`, and that file in place of `AGENTS.md`, when the game uses Vide. |
 | `byManaged` | no | What changes with the managed question: `{ "partial": { "files": "files-partial", "agents": "AGENTS.partial.md" } }` copies that folder over `files/` and uses that file in place of `AGENTS.md` when Rojo manages only the code. |
+| `byData` | no | What the choice adds when the game saves player data with that library: `{ "lapis": { "files": "files-data", "replaceText": [...] } }` copies that folder over `files/` and makes those edits too. A state library uses it to start with the player's copy of their data. |
 | `conflicts` | no | Choices of other questions this one can't go with, and why: `{ "ui": { "vide": "Reflex has no Vide binding: with --ui vide, choose --state charm or none." } }`. The CLI refuses the pair with that message, the prompts hide it, and CI leaves it out. |
+
+An add-on's `AGENTS.md` can vary by the other questions' choices without a file per case: a line ending in `<!-- when: data=lapis|profilestore -->` is kept only where each question named has one of the values listed (`state=none` for none), and a block from a `<!-- when: … -->` line to an `<!-- end -->` line the same way; the markers go.
 
 The managed question's `partial` choice is the one add-on that changes the others: it is applied last, so its `replaceText` sees the game as the other add-ons left it, and an add-on whose files or notes name the world gives `byManaged` a variant. `--places multi` takes a variant of its notes (`AGENTS.partial.md`, `README-layout.partial.md`) and skips the world in `multi-place-typescript.ts` and `multi-place-luau.ts` too.
 

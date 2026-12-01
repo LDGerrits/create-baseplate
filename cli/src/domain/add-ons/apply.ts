@@ -13,6 +13,7 @@ import { type AddOnChoices, addOnsByLanguage, managedOf } from "./questions.ts";
  */
 export function installAddOns(dir: string, language: Language, chosen: AddOnChoices) {
 	const questions = addOnsByLanguage[language];
+	const full: AddOnChoices = Object.fromEntries(questions.map((q) => [q.name, chosen[q.name] ?? q.defaultValue]));
 	const ordered = [...questions.filter((q) => q.name !== "managed"), ...questions.filter((q) => q.name === "managed")];
 	for (const addOn of ordered) {
 		const name = addOn.name;
@@ -22,11 +23,13 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		const from = path.join(templateExtras(language), name, value);
 		const variant = manifest.byUi?.[chosen.ui ?? ""];
 		const managedVariant = manifest.byManaged?.[managedOf(chosen)];
+		const dataVariant = manifest.byData?.[full.data ?? ""];
 
 		for (const file of manifest.removeFiles ?? []) fs.rmSync(path.join(dir, file), { force: true, recursive: true });
 		const files = path.join(from, "files");
 		if (fs.existsSync(files)) fs.cpSync(files, dir, { recursive: true });
 		if (managedVariant?.files !== undefined) fs.cpSync(path.join(from, managedVariant.files), dir, { recursive: true });
+		if (dataVariant?.files !== undefined) fs.cpSync(path.join(from, dataVariant.files), dir, { recursive: true });
 		const remove = manifest.removeDependencies ?? [];
 		if (language === "luau") {
 			editWally(dir, "dependencies", variant?.dependencies ?? manifest.dependencies ?? {}, remove);
@@ -37,14 +40,54 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		}
 		const mise = path.join(from, "mise.toml");
 		if (fs.existsSync(mise)) addMise(dir, fs.readFileSync(mise, "utf8"));
-		const agents = fs.readFileSync(path.join(from, managedVariant?.agents ?? variant?.agents ?? "AGENTS.md"), "utf8");
+		const agents = forChoices(
+			fs.readFileSync(path.join(from, managedVariant?.agents ?? variant?.agents ?? "AGENTS.md"), "utf8"),
+			full,
+		);
 		const heading = manifest.replaceAgentsSection;
 		if (heading === undefined) addAgentsSection(dir, agents);
 		else editFile(dir, "AGENTS.md", (text) => replaceSection(text, heading, agents, "AGENTS.md"));
-		for (const { file, from: text, to } of manifest.replaceText ?? []) {
+		for (const { file, from: text, to } of [...(manifest.replaceText ?? []), ...(dataVariant?.replaceText ?? [])]) {
 			editFile(dir, file, (content) => replaceExact(content, text, to, `${name}: ${file}`));
 		}
 	}
+}
+
+const WHEN = /\s*<!-- when: (.+?) -->\s*$/;
+const BLOCK_START = /^<!-- when: (.+?) -->\s*$/;
+const BLOCK_END = /^<!-- end -->\s*$/;
+
+const holdsFor = (chosen: AddOnChoices, condition: string) =>
+	condition.split(",").every((pair) => {
+		const [question = "", values = ""] = pair.split("=").map((part) => part.trim());
+		return values.split("|").includes(chosen[question] ?? "");
+	});
+
+/**
+ * An add-on's AGENTS.md for the game's choices, marked as a kit file is but on the add-on questions: a
+ * line ending in `<!-- when: data=lapis|profilestore -->` is kept only where each question named has
+ * one of the values listed, and a block from a `<!-- when: … -->` line to an `<!-- end -->` line the
+ * same way. The markers go.
+ */
+export function forChoices(text: string, chosen: AddOnChoices): string {
+	const out: string[] = [];
+	const open: boolean[] = [];
+	for (const line of text.split("\n")) {
+		const block = BLOCK_START.exec(line)?.[1];
+		if (block !== undefined) {
+			open.push(holdsFor(chosen, block));
+			continue;
+		}
+		if (BLOCK_END.test(line)) {
+			open.pop();
+			continue;
+		}
+		if (!open.every(Boolean)) continue;
+		const when = WHEN.exec(line)?.[1];
+		if (when !== undefined && !holdsFor(chosen, when)) continue;
+		out.push(line.replace(WHEN, ""));
+	}
+	return out.join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
 function editPackage(dir: string, add: Record<string, string>, remove: string[]) {

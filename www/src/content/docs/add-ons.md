@@ -43,15 +43,15 @@ By default, a game follows Roblox's [partially managed](https://create.roblox.co
 
 ## State: Charm
 
-`--state charm` adds [Charm](https://github.com/littensy/charm), whose signals hold client state: a controller owns its signals, and UI reads one with `useSignalState` from `@rbxts/react-charm` (with Vide, `@rbxts/vide-charm`). Packages: `@rbxts/charm` and its UI binding. It adds no files, only its section of `AGENTS.md`.
+`--state charm` adds [Charm](https://github.com/littensy/charm), whose signals hold client state: a controller owns its signals, and UI reads one with `useSignalState` from `@rbxts/react-charm` (with Vide, `@rbxts/vide-charm`). Packages: `@rbxts/charm` and its UI binding. With player data, the player's own copy is a signal from the start, `playerData` in `src/game/player-data/client/player-data-signal-controller.ts`, which its controller sets to each copy the server sends, so UI reads it with `useSignalState(playerData)`; without player data it adds no files, only its section of `AGENTS.md`.
 
-To remove it, `pnpm remove @rbxts/charm @rbxts/react-charm` (`@rbxts/vide-charm` with Vide) and delete its section from `AGENTS.md`.
+To remove it, `mise run add -- --state none`, which takes out its packages, files and section and keeps your own changes.
 
 ## State: Reflex
 
-`--state reflex` adds [Reflex](https://github.com/littensy/reflex), one store for the client made of a slice per game system. Controllers change it through its actions, and UI reads it with `useSelector` inside a `ReflexProvider`. Packages: `@rbxts/reflex`, `@rbxts/react-reflex`. It adds no files, only its section of `AGENTS.md`, which says where a value goes (a slice, a feature's controller, or a component's own state) and shows how to write the store (`src/game/store/client/client-store.ts`) with the first slice, and the `build-ui` skill's example of a component reading it. Reflex has no Vide binding, so a Vide game takes Charm by default.
+`--state reflex` adds [Reflex](https://github.com/littensy/reflex), one store for the client made of a slice per game system. Controllers change it through its actions, and UI reads it with `useSelector` inside a `ReflexProvider`. Packages: `@rbxts/reflex`, `@rbxts/react-reflex`. With player data, the game starts with the store, `src/game/store/client/client-store.ts`, holding a `playerData` slice that `PlayerDataStoreController` fills with each copy the server sends, and the UI root inside a `ReflexProvider`, so a component reads the player's data with `useSelector(selectPlayerData)` or `useSelector(selectCoins)`. Without player data the game starts without the store, and its section of `AGENTS.md` shows how to write it with the first slice. Either way the section says where a value goes (a slice, a feature's controller, or a component's own state), and the `build-ui` skill shows a component reading the store. Reflex has no Vide binding, so a Vide game takes Charm by default.
 
-To remove it, delete `src/game/store/` if you wrote it and its section of `AGENTS.md`, and `pnpm remove @rbxts/reflex @rbxts/react-reflex`.
+To remove it, `mise run add -- --state none`, which takes out its files and the provider and keeps your own changes.
 
 ## Player data: ProfileStore
 
