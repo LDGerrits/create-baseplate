@@ -47,7 +47,11 @@ const afterFormat: { command: string[]; cwd?: string }[] =
 					cwd: "cli",
 				},
 			]
-		: [{ command: ["actionlint", ...workflowFiles(root)] }, { command: turbo("build", "typecheck", "test") }];
+		: [
+				{ command: ["actionlint", ...workflowFiles(root)] },
+				{ command: ["pnpm", "exec", "tsc", "-p", "tsconfig.json"] },
+				{ command: turbo("build", "typecheck", "test") },
+			];
 
 const name = ci ? "ci" : "check";
 const seconds = () => ((performance.now() - started) / 1000).toFixed(1);
