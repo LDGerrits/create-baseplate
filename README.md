@@ -1,6 +1,6 @@
 # Baseplate
 
-The agent-ready way to start a Roblox game, in roblox-ts or Luau.
+The best way to build Roblox games with AI: a new game or the one you have, in Luau or roblox-ts.
 
 Baseplate creates a Roblox game, in TypeScript (roblox-ts) or Luau, that coding agents can work on well: one command checks everything, tests and UI run without Studio, hooks keep agents to the rules, and the world can live in files. It works with Claude Code, Codex, Cursor, Copilot and Gemini CLI.
 

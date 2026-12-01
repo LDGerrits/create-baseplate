@@ -1,0 +1,9 @@
+---
+// Vercel's own Astro component is a custom element, which ends <head> where it stands and moves
+// what follows into the body; a module script stays in the head.
+---
+<script>
+	import { inject } from "@vercel/analytics";
+
+	inject({ framework: "astro" });
+</script>

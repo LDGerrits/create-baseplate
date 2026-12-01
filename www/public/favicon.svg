@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<title>Create Baseplate</title>
+<style>
+path{stroke:#16191c;stroke-width:1.5;stroke-linejoin:round;fill:#f6f7f7}
+.m{fill:none}
+@media (prefers-color-scheme:dark){path{stroke:#e7eaec;fill:#191c1f}.m{fill:none}}
+</style>
+<path d="M3 22.5V26H29V22.5Z"/>
+<path d="M3 22.5L8.5 7H23.5L29 22.5Z"/>
+<path class="m" d="M11.6 18.6L12.6 11.3H19.4L20.4 18.6Z"/>
+</svg>
