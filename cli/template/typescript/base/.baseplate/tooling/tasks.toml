@@ -35,6 +35,10 @@ flag "--json" help="Print it as JSON, for tools"
 '''
 run = 'node .baseplate/tooling/scripts/doc.ts {{usage.topic}} {% if usage.json %}--json{% endif %}'
 
+[add]
+description = "Change the game's add-ons (player data, state, UI, components, assets) as if it had been made with them, keeping its own changes, then install what they need: mise run add -- --data profilestore. Without a choice, lists the add-ons and what each can be"
+run = "node .baseplate/tooling/scripts/add.ts"
+
 [doctor]
 description = "Say what on this machine and in this game is ready and, for each problem, the command that fixes it: tools, packages, generated files, the commit hook, .env keys, Studio. Exits 1 only when something fails; --json for tools"
 usage = '''

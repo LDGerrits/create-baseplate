@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { stringifyLike } from "../../base/json-text.ts";
 import { isLanguage, type Language } from "../../domain/add-ons/language.ts";
-import { addOnsByLanguage, managedOf, NONE, settleChoices } from "../../domain/add-ons/questions.ts";
 import {
 	type AdoptSpec,
 	adoptionProblem,
@@ -31,6 +30,7 @@ import {
 	writeTooling,
 } from "../../domain/agent-files/agent-files.ts";
 import type { AgentTool } from "../../domain/agent-files/agent-tools.ts";
+import { recordedChoices } from "../../domain/game/change-add-ons.ts";
 import { hasOldLayout, migrateLayout } from "../../domain/game/migrate-layout.ts";
 import { pinVersion, readOrigin, readRecord, writeRecord } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
@@ -256,18 +256,7 @@ function syncGame(dir: string, version: string, check: boolean, keepToolingTests
 		const empty = ownKit(dir, { name, adoption: "agents", agents: origin.agents, version }, keepToolingTests);
 		return applySync(dir, version, origin.version, empty, check);
 	}
-	const asked = new Set(addOnsByLanguage[language].map((addOn) => addOn.name));
-	// A question this version dropped, such as --release, is no matter when the game took none.
-	const recorded = Object.fromEntries(
-		Object.entries(origin.addOns).filter(([name, value]) => asked.has(name) || value !== NONE),
-	);
-	// A game made before the managed question had its world in files, and one made before the layout
-	// question had Rogen's layout, whatever the defaults are now.
-	const settled = settleChoices(language, {
-		...recorded,
-		managed: managedOf(recorded),
-		layout: recorded.layout ?? "rogen",
-	});
+	const settled = recordedChoices(language, origin.addOns);
 	if ("problem" in settled) {
 		console.log(
 			`✗ This create-baseplate can't sync the game's add-ons: ${settled.problem} Use the version the game pins.`,
