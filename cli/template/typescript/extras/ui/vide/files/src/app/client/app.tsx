@@ -5,5 +5,5 @@ import Vide from "@rbxts/vide";
  * screen here, imported from its client folder.
  */
 export function App() {
-	return <screengui ResetOnSpawn={false} />;
+	return <screengui ResetOnSpawn={false} ZIndexBehavior={Enum.ZIndexBehavior.Sibling} />;
 }

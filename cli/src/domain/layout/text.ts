@@ -168,6 +168,42 @@ const TYPESCRIPT: TextEdit[] = [
 		{ ui: "react" },
 	),
 	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { ErrorBoundary } from "../../platform/ui/client/error-boundary";',
+		'import { ErrorBoundary } from "../platform/ui/error-boundary";',
+		{ ui: "react" },
+	),
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { useRem } from "../../platform/ui/client/use-rem";',
+		'import { useRem } from "../platform/ui/use-rem";',
+		{ ui: "react" },
+	),
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { RemProvider } from "../../platform/ui/client/use-rem";',
+		'import { RemProvider } from "../platform/ui/use-rem";',
+		{ ui: "react" },
+	),
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { theme } from "../../../platform/ui/client/theme";',
+		'import { theme } from "../../platform/ui/theme";',
+		{ ui: "react" },
+	),
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { useRem } from "../../../platform/ui/client/use-rem";',
+		'import { useRem } from "../../platform/ui/use-rem";',
+		{ ui: "react" },
+	),
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		'import { followScreen } from "../../platform/ui/client/use-rem";',
+		'import { followScreen } from "../platform/ui/use-rem";',
+		{ ui: "vide" },
+	),
+	edit(
 		".vscode/settings.json",
 		'"*.rogen.json": "${capture}.project.json, test.${capture}.project.json, game.project.json, test.project.json"',
 		'"default.project.json": "game.project.json, test.project.json"',
