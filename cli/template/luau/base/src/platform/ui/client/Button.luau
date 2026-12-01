@@ -2,7 +2,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
+local Sound = require(script.Parent.Parent.sound.Sound)
+
 local create = Vide.create
+
+-- What every button plays when pressed: a sound every Roblox client has. Put the game's own
+-- uploaded click here (`rbxassetid://…`).
+local CLICK_SOUND = "rbxasset://sounds/volume_slider.ogg"
 
 export type Props = {
 	text: string | () -> string,
@@ -10,6 +16,8 @@ export type Props = {
 	-- Whether it can be pressed now; dimmed while it can't.
 	enabled: (() -> boolean)?,
 	layoutOrder: number?,
+	-- The sound it plays when pressed, in the UI group: another id, or false for none.
+	clickSound: (string | false)?,
 }
 
 local function always(): boolean
@@ -42,6 +50,9 @@ local function Button(props: Props)
 		end,
 		Activated = function()
 			if enabled() then
+				if props.clickSound ~= false then
+					Sound.play(props.clickSound or CLICK_SOUND, "UI")
+				end
 				props.onClick()
 			end
 		end,

@@ -31,7 +31,7 @@ export function App() {
 }
 ```
 
-The game's UI primitives are in `src/platform/ui/client/`, starting with `button.tsx`: use them, so every screen looks the same, and add a primitive there (with its story) when a second screen needs the same piece. The controller that mounts the root:
+The game's UI primitives are in `src/platform/ui/client/`, starting with `button.tsx`: use them, so every screen looks the same, and add a primitive there (with its story) when a second screen needs the same piece. The button plays a click in the UI sound group when pressed: `clickSound` gives one button another sound, or `false` for none, and `CLICK_SOUND` at the top of `button.tsx` is every button's, to replace with the game's own uploaded click. Play other UI sounds with `playSound(id, "UI")` from `src/platform/sound/client/sound.ts`. The controller that mounts the root:
 
 ```tsx
 // src/app/client/ui-controller.tsx
