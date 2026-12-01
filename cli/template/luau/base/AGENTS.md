@@ -94,7 +94,7 @@ Remotes are [Remo](https://github.com/littensy/remo)'s, as its network module sh
 
 - A service's rules and decisions: a spec, `<Name>.spec.luau` beside the code, with Jest from `ReplicatedStorage.DevPackages.JestGlobals`. Pass time in as a parameter (`now: number?`) so the spec doesn't wait.
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
-- Characters, physics, `Touched`, a Humanoid's damage and death, or real DataStore limits, which ree doesn't emulate: an engine spec, `<Name>.engine.spec.luau`, run in real Roblox by `mise run test:engine`.
+- Physics (a character's walk or fall), `Touched`, a Humanoid that isn't a player's character, or real DataStore limits, which ree doesn't emulate: an engine spec, `<Name>.engine.spec.luau`, run in real Roblox by `mise run test:engine`. A player's character, and its Humanoid's damage and death, ree does emulate: test them end to end.
 
 A failing test's trace names the instance and the file: `ServerScriptService.features.shop.ShopService.spec:22 → src/features/shop/server/ShopService.spec.luau:22`.
 

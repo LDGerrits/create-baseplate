@@ -21,11 +21,11 @@ hide = true
 quiet = true
 description = "Compile the TypeScript to Luau with Sloptor, in each place; the tasks that need the Luau depend on it"
 depends = ["generate"]
-run = 'node .baseplate/tooling/scripts/each-place.ts --quiet "sloptor build -p {tsconfig} --rojo {dir}/default.project.json --includePath {root}/include" "node {root}/.baseplate/tooling/scripts/drop-globs.ts {root}/include/flamework/globs.json"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --quiet "sloptor build -p {tsconfig} --rojo {dir}/default.project.json --includePath {root}/include"'
 
 [install]
 description = "Install packages, write the generated files, set up this clone (the commit hook, rbx-merge, the editor's language server) and bring the agent files up to the create-baseplate version .baseplate/project.json pins; safe to rerun"
-run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile", "pnpm install --frozen-lockfile", "mise run generate", "node .baseplate/tooling/scripts/setup.ts", "node .baseplate/tooling/scripts/agent-files.ts"]
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile", "pnpm install --frozen-lockfile", { task = "generate" }, "node .baseplate/tooling/scripts/setup.ts", "node .baseplate/tooling/scripts/agent-files.ts"]
 
 [doc]
 description = "Print a page of Baseplate's docs, for this game's create-baseplate version, offline: mise run doc testing. Without a topic, lists them"

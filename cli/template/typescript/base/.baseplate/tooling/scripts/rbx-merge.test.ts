@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { installRbxMerge, type Run } from "./rbx-merge.ts";
+import { diffsAsText, installRbxMerge, type Run } from "./rbx-merge.ts";
 
 function fake(answers: Record<string, { status: number | null; stdout?: string }>) {
 	const calls: string[][] = [];
@@ -53,4 +53,17 @@ test("rbx-merge is a pinned tool, locked for each platform it ships for", () => 
 	for (const platform of ["linux-x64", "macos-arm64", "windows-x64"]) {
 		assert.match(lock, new RegExp(`tools\\."github:kennethloeffler/rbx-merge"\\."platforms\\.${platform}"`));
 	}
+});
+
+test("a model diffs as text only where its diff driver has a textconv", () => {
+	const git =
+		(attribute: string, textconv: string): Run =>
+		(_command, args) =>
+			args[0] === "check-attr"
+				? { status: 0, stdout: `world/Map.rbxm: diff: ${attribute}\n`, stderr: "" }
+				: { status: textconv === "" ? 1 : 0, stdout: textconv, stderr: "" };
+	assert.equal(diffsAsText("world/Map.rbxm", git("rbxdom", "/bin/rbx-merge textconv\n")), true);
+	assert.equal(diffsAsText("world/Map.rbxm", git("rbxdom", "")), false);
+	assert.equal(diffsAsText("world/Map.rbxm", git("unset", "")), false, "the committed binary default");
+	assert.equal(diffsAsText("world/Map.rbxm", git("unspecified", "")), false);
 });

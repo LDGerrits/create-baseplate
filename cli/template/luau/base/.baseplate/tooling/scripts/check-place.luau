@@ -2,8 +2,7 @@
 -- Opens a built place and checks what the type checker can't: that no code a client can see
 -- reaches for a server-only service. luau-lsp resolves every require through sourcemap.json, but
 -- `require(ServerScriptService.X)` type-checks in a client module too, and only fails in game,
--- where ServerScriptService and ServerStorage are empty on clients. Packages are left out. It also
--- fails on unions and warns of other instances Open Cloud's place publishing doesn't update.
+-- where ServerScriptService and ServerStorage are empty on clients. Packages are left out.
 --
 -- Usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl>
 
@@ -65,31 +64,6 @@ for _, serviceName in CLIENT_VISIBLE do
 					`{descendant:GetFullName()} reaches {serverOnly}, which is empty on clients. Move the code it needs into a shared/ folder, or this file into a server/ one.`
 				)
 			end
-		end
-	end
-end
-
--- Open Cloud's place publishing doesn't update PartOperation (unions), WrapLayer, WrapTarget and
--- WrapDeformer (BaseWraps), SurfaceAppearance, EditableImage and EditableMesh
--- (create.roblox.com/docs/cloud/guides/usage-place-publishing), and releases publish only from CI.
--- A union fails the check: export it and import it as a MeshPart, which Open Cloud publishes. The
--- others warn, since modern PBR art and layered clothing use them and it's unverified that CI
--- publishing breaks them.
-local WARNED = { "BaseWrap", "SurfaceAppearance", "EditableImage", "EditableMesh" }
-for _, descendant in game:GetDescendants() do
-	if descendant:IsA("PartOperation") then
-		table.insert(
-			problems,
-			`{descendant:GetFullName()} is a {descendant.ClassName}, which Open Cloud's place publishing doesn't update, and releases publish from CI. Export it (Studio: right-click > Export Selection) and import it as a MeshPart with the 3D Importer, which Open Cloud publishes.`
-		)
-		continue
-	end
-	for _, class in WARNED do
-		if descendant:IsA(class) then
-			print(
-				`! {descendant:GetFullName()} is a {descendant.ClassName}, which Open Cloud's place publishing is documented not to update (create.roblox.com/docs/cloud/guides/usage-place-publishing). After a CI publish that changed it, check it in the published place; if it didn't update, publish that version from Studio (mise run build, open build/game.rbxl, File > Publish to Roblox).`
-			)
-			break
 		end
 	end
 end

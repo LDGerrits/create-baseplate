@@ -29,7 +29,6 @@ export default {
 				"node .baseplate/tooling/scripts/world-tidy.ts",
 				"biome check --write world",
 				"node .baseplate/tooling/scripts/game-project.ts",
-				"rojo sourcemap game.project.json --include-non-scripts --output sourcemap.json",
 				"node .baseplate/tooling/scripts/world-session.ts synced",
 			],
 		},

@@ -9,7 +9,7 @@ import reactX from "eslint-plugin-react-x";
 import roblox from "eslint-plugin-roblox-ts";
 import tseslint from "typescript-eslint";
 import { gameModel } from "./.baseplate/tooling/hooks/game.ts";
-import { layerZones } from "./.baseplate/tooling/scripts/layers.ts";
+import { layerZones } from "./.baseplate/tooling/scripts/layer-edges.ts";
 import { readRules } from "./.baseplate/tooling/scripts/rules.ts";
 import { sideRestrictions, sideZones } from "./.baseplate/tooling/scripts/sides.ts";
 

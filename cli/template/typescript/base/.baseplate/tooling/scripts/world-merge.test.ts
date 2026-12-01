@@ -138,6 +138,24 @@ test("a file Studio deleted and the pull changed stays; one the pull deleted and
 	assert.equal(fs.readFileSync(path.join(conflict?.stash ?? "", "theirs"), "utf8"), "studio\n");
 });
 
+test("a file the pull and Studio both added differently is a conflict that keeps the pull's", () => {
+	const { outcome, world } = mergeFrom({
+		base: {},
+		studio: { "Tower.rbxm": "studio\n", "a.txt": "studio\n" },
+		current: { "Tower.rbxm": "pulled\n", "a.txt": "pulled\n" },
+	});
+	assert.equal(read(world, "Tower.rbxm"), "pulled\n");
+	assert.equal(read(world, "a.txt"), "pulled\n");
+	assert.deepEqual(
+		outcome.conflicts.map((conflict) => conflict.file),
+		["Tower.rbxm", "a.txt"],
+	);
+	for (const conflict of outcome.conflicts) {
+		assert.match(conflict.steps, /the pull and Studio both added it/);
+		assert.equal(fs.readFileSync(path.join(conflict.stash, "theirs"), "utf8"), "studio\n");
+	}
+});
+
 test("text both changed merges apart edits and conflicts on the same line, leaving the file as the pull had it", () => {
 	const base = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
 	const clean = mergeFrom({

@@ -84,7 +84,10 @@ export function snapshot(root: string): Map<string, string> {
 	walk("projects");
 	for (const folder of gameModel(root).roots) walk(folder);
 	note(".baseplate/tooling/scripts/layers.ts");
+	note(".baseplate/tooling/scripts/layer-edges.ts");
+	note(".baseplate/tooling/scripts/code.ts");
 	note(".baseplate/tooling/scripts/sides.ts");
+	note(".baseplate/tooling/scripts/side-apis.ts");
 	return seen;
 }
 

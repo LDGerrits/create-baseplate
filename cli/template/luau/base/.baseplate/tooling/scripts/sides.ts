@@ -1,51 +1,19 @@
-// Roblox APIs that work on one side only, and the check that keeps them out of the wrong folder:
-// the type checker can't tell, so `Players.LocalPlayer` in server/ analyzes cleanly and is nil at
-// runtime, and `DataStoreService` in client/ throws or is a design error. check-sources.ts runs
-// `sideErrors` on every file under a side folder. The lists hold only APIs the Roblox docs say are
-// client-only or server-only; an API that works on both (`HttpService:JSONEncode`, `StarterGui` as a
-// container) isn't listed.
-
-export const CLIENT_ONLY_SERVICES = [
-	"UserInputService",
-	"ContextActionService",
-	"GuiService",
-	"HapticService",
-	"VRService",
-];
-export const CLIENT_ONLY_MEMBERS = [
-	"LocalPlayer",
-	"RenderStepped",
-	"BindToRenderStep",
-	"UnbindFromRenderStep",
-	"CurrentCamera",
-	"SetCore",
-	"SetCoreGuiEnabled",
-	"PlayLocalSound",
-];
-export const SERVER_ONLY_SERVICES = [
-	"DataStoreService",
-	"MessagingService",
-	"MemoryStoreService",
-	"ServerStorage",
-	"ServerScriptService",
-];
-export const SERVER_ONLY_MEMBERS = [
-	"AwardBadge",
-	"AwardBadgeAsync",
-	"ProcessReceipt",
-	"SetNetworkOwner",
-	"LoadCharacter",
-];
-export const SERVER_ONLY_HTTP = ["RequestAsync", "GetAsync", "PostAsync"];
-
-export type Side = "server" | "client" | "shared";
-type Works = "server" | "client";
-
-const WHERE: Record<Works, string> = { server: "runs only on the server", client: "runs only on the client" };
-const NEXT: Record<Works, string> = {
-	client: "move this into client/ and send the result through a remote",
-	server: "move this into server/ and have the client ask for it through a remote",
-};
+// The check that keeps one side's Roblox APIs (side-apis.ts) out of the other side's folder: the type
+// checker can't tell, so `Players.LocalPlayer` in server/ analyzes cleanly and is nil at runtime, and
+// `DataStoreService` in client/ throws or is a design error. check-sources.ts runs `sideErrors` on
+// every file under a side folder.
+import type { Side } from "../hooks/game.ts";
+import { luauCode } from "./code.ts";
+import {
+	CLIENT_ONLY_MEMBERS,
+	CLIENT_ONLY_SERVICES,
+	NEXT,
+	SERVER_ONLY_HTTP,
+	SERVER_ONLY_MEMBERS,
+	SERVER_ONLY_SERVICES,
+	WHERE,
+	type Works,
+} from "./side-apis.ts";
 
 const message = (name: string, works: Works, side: Side) =>
 	side === "shared"
@@ -80,16 +48,11 @@ const SERVER_ONLY: Pattern[] = [
 	})),
 ];
 
-const withoutComments = (source: string) =>
-	source
-		.replace(/--\[(=*)\[[\s\S]*?\]\1\]/g, (block) => block.replace(/[^\n]/g, " "))
-		.replace(/--.*$/gm, (comment) => " ".repeat(comment.length));
-
 export function sideErrors(file: string, side: Side, source: string): string[] {
 	const patterns = side === "server" ? CLIENT_ONLY : side === "client" ? SERVER_ONLY : [...CLIENT_ONLY, ...SERVER_ONLY];
 	const raw = source.split("\n");
 	const errors: string[] = [];
-	withoutComments(source)
+	luauCode(source)
 		.split("\n")
 		.forEach((line, index) => {
 			if (/--\s*guarded:\s*\S/.test(raw[index] ?? "")) return;

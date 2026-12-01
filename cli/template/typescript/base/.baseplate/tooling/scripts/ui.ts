@@ -5,7 +5,8 @@ import path from "node:path";
 import { gameSettings, generatedProjects } from "../hooks/game.ts";
 import { studioDefaults } from "./studio.ts";
 
-const GAME_PROJECT = generatedProjects(gameSettings().adopted).game;
+const settings = gameSettings();
+const GAME_PROJECT = generatedProjects(settings.adopted).game;
 
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 
@@ -32,10 +33,11 @@ const viewport = args.some((arg) => arg === "--viewport" || arg.startsWith("--vi
 const say = check ? () => {} : (line: string) => console.log(line);
 
 // Without Studio's fonts rur draws no text; `rur-native doctor` says when it can't find them. The
-// pictures still show layout, size and overlap, so render them anyway, as in a cloud session.
-const doctor = spawnSync("rur-native", ["doctor"], { encoding: "utf8" });
-const noStudio = `${doctor.stdout}${doctor.stderr}`.split("\n").find((line) => /^!\s*studio/.test(line));
-if (noStudio && !check) {
+// pictures still show layout, size and overlap, so render them anyway, as in a cloud session. The
+// check looks at no picture, so it doesn't ask.
+const doctor = check ? undefined : spawnSync("rur-native", ["doctor"], { encoding: "utf8" });
+const noStudio = doctor && `${doctor.stdout}${doctor.stderr}`.split("\n").find((line) => /^!\s*studio/.test(line));
+if (noStudio) {
 	console.log(`! rur can't draw text, so the pictures have none: ${noStudio.replace(/^!\s*studio\s*/, "")}`);
 	console.log("  Judge layout, size and overlap from them.");
 }
@@ -47,7 +49,7 @@ if (story !== -1) {
 	const root = process.env.ROOT ?? process.cwd();
 	const place = process.env.PLACE ?? "";
 	const inProjects = path.relative(path.join(root, "projects"), path.resolve(root, given));
-	const multi = fs.existsSync(path.join(root, "projects")) && !inProjects.startsWith("..");
+	const multi = settings.multiPlace && !inProjects.startsWith("..");
 	if (multi && !["common", place].includes(inProjects.split(path.sep)[0] ?? "")) process.exit(0);
 	const compiled = (multi ? path.join(root, "out", place, inProjects) : given.replace(/^src\//, "out/")).replace(
 		/\.story\.tsx$/,
@@ -127,7 +129,7 @@ try {
 
 if (report.records.length === 0) {
 	const filtered = args.some((arg) => arg === "--filter" || arg.startsWith("--filter="));
-	if (filtered && !fs.existsSync(path.join(process.env.ROOT ?? ".", "projects"))) {
+	if (filtered && !settings.multiPlace) {
 		say("No story matches the filter; `mise run ui` renders them all.");
 		process.exit(1);
 	}

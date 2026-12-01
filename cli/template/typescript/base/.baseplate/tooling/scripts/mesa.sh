@@ -68,7 +68,7 @@ wait)
 	[ "$(cat "$status")" = 0 ] || { echo "::error::Installing Mesa's Vulkan driver failed"; exit 1; }
 	;;
 *)
-	echo "usage: mesa.sh start|wait" >&2
+	echo "usage: mesa.sh key|install|start|wait" >&2
 	exit 2
 	;;
 esac

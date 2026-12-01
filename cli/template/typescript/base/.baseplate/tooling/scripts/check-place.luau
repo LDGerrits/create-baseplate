@@ -2,10 +2,9 @@
 -- Opens a built place and checks that every roblox-ts import in it resolves to
 -- an instance, the way RuntimeLib resolves it in game. A missing package mount or
 -- a file routed to the wrong side compiles fine but errors in Studio; this finds
--- it without opening Studio. It also fails on unions and warns of other instances Open Cloud's place publishing doesn't
--- update.
+-- it without opening Studio.
 --
--- Usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl>
+-- Usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl> [<place> <place>=<file>,... | *=<file>]
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -15,29 +14,20 @@ type Instance = roblox.Instance
 
 local placePath = process.args[1]
 if placePath == nil then
-	print("usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl>")
+	print("usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl> [<place> <place>=<file>,... | *=<file>]")
 	process.exit(2)
 end
 
 local game = roblox.deserializePlace(fs.readFile(placePath))
 
--- The file that maps the packages' scopes: a Rogen config where Rogen writes the project file, else the project file.
-local function mappedIn(): string
-	local root = process.env.ROOT or "."
-	local folders = { root }
-	if fs.isDir(`{root}/projects`) then
-		for _, name in fs.readDir(`{root}/projects`) do
-			table.insert(folders, `{root}/projects/{name}`)
-		end
+-- The file that maps the packages' scopes in the place checked, which a problem names: check.ts passes
+-- each place's (its Rogen config where Rogen writes the project file, else the project file), named *
+-- in a game of one place, whose name is its folder's and may hold a space.
+local mappedIn = "the project file"
+for name, file in string.gmatch(process.args[3] or "", "([^,=]+)=([^,]+)") do
+	if name == "*" or name == process.args[2] then
+		mappedIn = file
 	end
-	for _, folder in folders do
-		for _, name in fs.readDir(folder) do
-			if string.match(name, "%.rogen%.json$") then
-				return string.sub(`{folder}/{name}`, #root + 2)
-			end
-		end
-	end
-	return "the project file"
 end
 
 local function pathOf(instance: Instance): string
@@ -138,7 +128,7 @@ for _, script in game:GetDescendants() do
 		checked += 1
 		local module = getModule(script, scope :: string, name :: string)
 		if module == nil then
-			report(`package {scope}/{name} isn't in any node_modules above it; mount its scope in {mappedIn()}`)
+			report(`package {scope}/{name} isn't in any node_modules above it; mount its scope in {mappedIn}`)
 			continue
 		end
 		local _, problem = child(module, dotted(rest :: string))
@@ -207,38 +197,11 @@ for _, script in game:GetDescendants() do
 	end
 end
 
--- Open Cloud's place publishing doesn't update PartOperation (unions), WrapLayer, WrapTarget and
--- WrapDeformer (BaseWraps), SurfaceAppearance, EditableImage and EditableMesh
--- (create.roblox.com/docs/cloud/guides/usage-place-publishing), and releases publish only from CI.
--- A union fails the check: export it and import it as a MeshPart, which Open Cloud publishes. The
--- others warn, since modern PBR art and layered clothing use them and it's unverified that CI
--- publishing breaks them.
-local WARNED = { "BaseWrap", "SurfaceAppearance", "EditableImage", "EditableMesh" }
-for _, descendant in game:GetDescendants() do
-	if descendant:IsA("PartOperation") then
-		table.insert(
-			problems,
-			`{descendant:GetFullName()} is a {descendant.ClassName}, which Open Cloud's place publishing doesn't update, and releases publish from CI. Export it (Studio: right-click > Export Selection) and import it as a MeshPart with the 3D Importer, which Open Cloud publishes.`
-		)
-		continue
-	end
-	for _, class in WARNED do
-		if descendant:IsA(class) then
-			print(
-				`! {descendant:GetFullName()} is a {descendant.ClassName}, which Open Cloud's place publishing is documented not to update (create.roblox.com/docs/cloud/guides/usage-place-publishing). After a CI publish that changed it, check it in the published place; if it didn't update, publish that version from Studio (mise run build, open build/game.rbxl, File > Publish to Roblox).`
-			)
-			break
-		end
-	end
-end
-
 if #problems > 0 then
 	for _, problem in problems do
 		print(problem)
 	end
 	print(`\n{#problems} problems in {placePath} ({checked} imports checked)`)
-end
-if #problems > 0 then
 	process.exit(1)
 end
 

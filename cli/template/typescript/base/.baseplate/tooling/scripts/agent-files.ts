@@ -1,7 +1,7 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { readRecord } from "../hooks/game.ts";
+import { fetchProblem, runCreateBaseplate } from "./pinned-cli.ts";
 
 const BASE = ".baseplate/agent-files.json";
 const check = process.argv.includes("--check");
@@ -57,21 +57,11 @@ if (pin !== undefined && pin !== version) {
 	} else {
 		console.log(`Updating the agent files from create-baseplate ${version} to ${pin}`);
 		synced = true;
-		const sync = spawnSync("pnpm", ["dlx", `create-baseplate@${pin}`, "sync"], {
-			stdio: "inherit",
-			shell: process.platform === "win32",
-		});
+		const sync = runCreateBaseplate(pin, ["sync"]);
 		findClashes();
 		if (sync.error !== undefined || (sync.status !== 0 && clashes.length === 0)) {
-			const fetchable =
-				spawnSync("pnpm", ["view", `create-baseplate@${pin}`, "version"], {
-					stdio: "ignore",
-					shell: process.platform === "win32",
-				}).status === 0;
-			if (!fetchable)
-				console.log(
-					`✗ Couldn't run create-baseplate@${pin}: pnpm needs the network the first time it runs a version, and the version must be published on npm.`,
-				);
+			const problem = sync.error ? `Couldn't run create-baseplate@${pin}: ${sync.error.message}` : fetchProblem(pin);
+			if (problem !== undefined) console.log(`✗ ${problem}`);
 			failed = true;
 		}
 	}

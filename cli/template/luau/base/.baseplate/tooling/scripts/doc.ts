@@ -1,7 +1,6 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { readRecord } from "../hooks/game.ts";
+import { fetchProblem, pinnedVersion, runCreateBaseplate } from "./pinned-cli.ts";
 
 const DOCS = path.join(".baseplate", "docs");
 const args = process.argv.slice(2);
@@ -72,21 +71,13 @@ if (fs.existsSync(path.join(DOCS, "topics.json"))) {
 	process.exit(0);
 }
 
-const pin = (readRecord() as { version?: string } | undefined)?.version;
-const doc = spawnSync("pnpm", ["dlx", `create-baseplate@${pin ?? "latest"}`, "doc", ...args], {
-	encoding: "utf8",
-	stdio: ["inherit", "pipe", "inherit"],
-	shell: process.platform === "win32",
-});
+const version = pinnedVersion() ?? "latest";
+const doc = runCreateBaseplate(version, ["doc", ...args], true);
 process.stdout.write(inGame(doc.stdout ?? ""));
-const fetchable = () =>
-	spawnSync("pnpm", ["view", `create-baseplate@${pin ?? "latest"}`, "version"], {
-		stdio: "ignore",
-		shell: process.platform === "win32",
-	}).status === 0;
-if (doc.status !== 0 && !fetchable()) {
-	console.error(
-		`Couldn't run create-baseplate@${pin ?? "latest"}: pnpm needs the network the first time it runs a version, and the version must be published on npm.`,
-	);
-}
+const problem = doc.error
+	? `Couldn't run create-baseplate@${version}: ${doc.error.message}`
+	: doc.status === 0
+		? undefined
+		: fetchProblem(version);
+if (problem !== undefined) console.error(problem);
 process.exit(doc.status ?? 1);

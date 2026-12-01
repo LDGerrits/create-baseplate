@@ -12,15 +12,15 @@ Every test runs in one of two engines:
   `mise run test -- <regex>` runs only the specs and end-to-end tests whose path matches; `mise run test -- -t <regex>` runs the tests whose name matches.
 - **A real Roblox engine** through jest-roblox: `mise run test:engine`, about twenty seconds, in Studio or Open Cloud.
 
-When the two disagree, the real engine is right. ree lets a call to a member it doesn't emulate return nothing, so `mise run test` fails any run that reaches one and names the member and where the game first used it: prove that behaviour in an engine spec instead.
+When the two disagree, the real engine is right. ree answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the game first used it: prove that behaviour in an engine spec instead.
 <!-- end -->
 <!-- when: starter=false -->
-Tests run in **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline; `mise run check` runs it. `mise run test -- <regex>` runs only the specs whose path matches; `mise run test -- -t <regex>` runs the tests whose name matches. ree lets a call to a member it doesn't emulate return nothing, so `mise run test` fails any run that reaches one and names the member and where the project first used it.
+Tests run in **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline; `mise run check` runs it. `mise run test -- <regex>` runs only the specs whose path matches; `mise run test -- -t <regex>` runs the tests whose name matches. ree answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the project first used it.
 <!-- end -->
 
 ree runs on simulated time: a wait costs no real time, so an end-to-end test's `task.wait(10)` returns at once, and a test that passes quickly still waited. Each end-to-end test gets 300 simulated seconds; one still waiting then fails with `never printed "@done"`. A timer of a minute or two can be waited for. For a longer one (an hour, a day), split what one tick does into a function that takes the time (`now`), test that in a spec with times you choose, and leave the end-to-end test to prove only that the loop starts.
 In a spec, pass the time in (`now`) rather than waiting: Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`.
-Damaging or killing a Humanoid (setting `Health`, `TakeDamage`) reaches `Died` and `HealthChanged`, and `Touched` never fires, which ree doesn't emulate: test those in an engine spec, which has an example. <!-- when: starter=true -->
+In an end-to-end test the player has a character, as in Roblox: damaging or killing its Humanoid (`TakeDamage`, setting `Health`) fires `HealthChanged` and `Died`. A Humanoid that isn't a player's character, such as one a spec builds, never fires `Died`, and `Touched` never fires: ree doesn't emulate them, so test those in an engine spec, which has an example. <!-- when: starter=true -->
 
 AGENTS.md says which kind of test fits what you test. How to write each:
 
@@ -46,9 +46,9 @@ A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player'
 
 ```luau
 --!nolint DeprecatedApi
-local function bootServer()
+local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
 	local main = game:GetService("ServerScriptService").app.Main
-	local run = assert(loadstring(main.Source, "=" .. main:GetFullName()))
+	local run = assert(loadstring(Context.ReadSource(main), "=" .. main:GetFullName()))
 	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
@@ -78,8 +78,8 @@ local function remote(name: string): RemoteEvent
 end
 
 return {
-	Server = function()
-		bootServer()
+	Server = function(Context)
+		bootServer(Context)
 	end,
 
 	Client = function()
@@ -101,14 +101,14 @@ return {
 - `Server` boots the game's own server script; keep `bootServer` as it is.
 - `Client` talks to the server through the game's remotes, the way the real client would, and `assert`s on what comes back. Wait for what you expect with `waitFor`, not a fixed `task.wait`; to check that the server dropped something, wait a moment after the last answer you do expect.
 - The test passes when the client prints `@done`. A failed `assert`, or any script error on either side, fails it.
-- ree spawns no character and never fires `Touched` or other physics: a test that waits for them times out. Call the handler a touch would call from a spec, and test the touch itself in an engine spec.
+- ree loads the player's character but runs no physics: it never walks or falls, and `Touched` never fires, so a test that waits for them times out. Call the handler a touch would call from a spec, and test the touch itself in an engine spec.
 - To test what the player sees, start the client's own UI: the client can't run a script's source in ree, so call `start()` from `src/app/client/Start.luau` (`require(game:GetService("StarterPlayer").StarterPlayerScripts.app.Start).start()`), which `Main.client.luau` runs in the game, and read the instances it mounts from `Players.LocalPlayer.PlayerGui`.
 
 ## Engine specs
 
 Name the file `<Name>.engine.spec.luau`; ree skips it. After writing or changing one, run `mise run test:engine` yourself.
 
-This is where `Touched` and a Humanoid's death are tested, which ree never fires: the real engine runs physics and characters. A spec drops an unanchored part onto a brick to fire `Touched` and sets a rig's `Health` to 0 to fire `Died`, then waits for the event on the engine's own clock. To test a service's own `Touched` handler, hand the brick to the service instead of connecting it in the spec, and check what the service did. Open Cloud's execution session doesn't simulate physics, so these specs need Studio; without it they time out.
+This is where `Touched` and the death of a Humanoid that isn't a player's character are tested, which ree never fires: the real engine runs physics and every Humanoid. A spec drops an unanchored part onto a brick to fire `Touched` and sets a rig's `Health` to 0 to fire `Died`, then waits for the event on the engine's own clock. To test a service's own `Touched` handler, hand the brick to the service instead of connecting it in the spec, and check what the service did. Open Cloud's execution session doesn't simulate physics, so these specs need Studio; without it they time out.
 
 ```luau
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

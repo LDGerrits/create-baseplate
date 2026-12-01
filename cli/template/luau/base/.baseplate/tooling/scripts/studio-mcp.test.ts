@@ -18,17 +18,19 @@ function fake(home: string, options: Partial<Host> & { tools?: string[]; known?:
 	const calls: string[][] = [];
 	const lines: string[] = [];
 	const { tools = [], known = [], ...rest } = options;
+	// Windows' C: drive as WSL sees it, with one user's Local AppData folder in the temp folder.
+	const onC = (file: string) => file.replace(/^\/mnt\/c\/Users\/me\/AppData\/Local/, path.join(home, "win"));
 	const host: Host = {
 		platform: "linux",
 		env: {},
 		home,
-		exists: (file) => fs.existsSync(file),
+		exists: (file) => fs.existsSync(onC(file)),
+		readDir: (dir) =>
+			dir === "/mnt/c/Users" ? ["Public", "me"] : fs.existsSync(onC(dir)) ? fs.readdirSync(onC(dir)) : [],
 		readFile: (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined),
 		isWsl: () => true,
 		run: (command, args, cwd) => {
 			calls.push([command, ...args, ...(cwd === undefined ? [] : [`@${cwd}`])]);
-			if (command === "cmd.exe") return { status: 0, stdout: "warning\r\nC:\\Users\\me\\AppData\\Local\r\n" };
-			if (command === "wslpath") return { status: 0, stdout: `${path.join(home, "win")}\n` };
 			if (args[0] === "--version") return { status: tools.includes(command) ? 0 : 1, stdout: "" };
 			if (args[1] === "get") return { status: known.includes(command) ? 0 : 1, stdout: "" };
 			if (args[0] === "plugin") return { status: 0, stdout: "" };
@@ -50,7 +52,8 @@ function withHome(body: (home: string) => void) {
 }
 
 const installStudio = (home: string) => {
-	fs.mkdirSync(path.join(home, "win/Roblox"), { recursive: true });
+	fs.mkdirSync(path.join(home, "win/Roblox/Versions/version-1"), { recursive: true });
+	fs.writeFileSync(path.join(home, "win/Roblox/Versions/version-1/RobloxStudioBeta.exe"), "");
 	fs.writeFileSync(path.join(home, "win/Roblox/mcp.bat"), "");
 };
 

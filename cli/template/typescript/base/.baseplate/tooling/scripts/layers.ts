@@ -1,26 +1,10 @@
+// The four layers the starter's code sits in (app, features, game, platform), and the checks of
+// where a file sits in them and of cycles between features. layer-edges.ts finds what each file
+// imports or requires, which differs by language.
 export const LAYERS = ["app", "features", "game", "platform"] as const;
 export type Layer = (typeof LAYERS)[number];
 export const SIDES = ["server", "client", "shared"];
 export const REFUSED_MODULES = ["util", "utils", "lib", "libs"];
-
-const FORBIDDEN: Record<Layer, { from: Layer[]; message: string }> = {
-	app: { from: [], message: "" },
-	features: {
-		from: ["app"],
-		message:
-			"A feature never imports app/, which only starts it. Move what it needs into the feature, game/<system>/ or platform/<module>/.",
-	},
-	game: {
-		from: ["features", "app"],
-		message:
-			"game/ never knows a feature or app/: have the feature register with game/<system> (a registry in game/), or move the code into the feature.",
-	},
-	platform: {
-		from: ["game", "features", "app"],
-		message:
-			"platform/ is game-agnostic and never imports game/, features/ or app/: move the code into game/<system>/, or pass what it needs in as arguments.",
-	},
-};
 
 export function rootOf(file: string, roots: string[]): string | undefined {
 	return roots.filter((root) => file.startsWith(`${root}/`)).sort((a, b) => b.length - a.length)[0];
@@ -31,35 +15,6 @@ export function layerOf(file: string, roots: string[]): Layer | undefined {
 	if (root === undefined) return undefined;
 	const first = file.slice(root.length + 1).split("/")[0];
 	return LAYERS.find((layer) => layer === first);
-}
-
-export function layerZones(roots: string[], places: string[] = []) {
-	const zones: { target: string; from: string; message: string }[] = [];
-	for (const layer of LAYERS) {
-		const { from, message } = FORBIDDEN[layer];
-		for (const root of roots) {
-			for (const upper of from) {
-				for (const other of roots) {
-					zones.push({ target: `./${root}/${layer}/**`, from: `./${other}/${upper}/**`, message });
-				}
-			}
-		}
-	}
-	for (const place of places) {
-		zones.push({
-			target: "./projects/common/**",
-			from: `./projects/${place}/**`,
-			message: `The shared code never imports a place: projects/${place} imports it, and the other places lack ${place}'s code. Move what both need into projects/common/src.`,
-		});
-		for (const other of places.filter((name) => name !== place)) {
-			zones.push({
-				target: `./projects/${place}/**`,
-				from: `./projects/${other}/**`,
-				message: `A place never imports another place: move what ${place} and ${other} share into projects/common/src.`,
-			});
-		}
-	}
-	return zones;
 }
 
 const SIDE_ROOT = /\/(server|client|shared)$/;
@@ -80,6 +35,7 @@ function sideFirstErrors(
 	parts: string[],
 	once: (key: string, error: string) => void,
 	errors: string[],
+	lowercase: boolean,
 ) {
 	const layer = LAYERS.find((name) => name === parts[0]);
 	if (layer === undefined || parts.length === 1) {
@@ -107,6 +63,10 @@ function sideFirstErrors(
 		);
 		return;
 	}
+	if (lowercase && !LOWERCASE.test(moduleName)) {
+		once(`${root}/${layer}/${moduleName}`, lowercaseError(root, layer, moduleName, kind));
+		return;
+	}
 	if (REFUSED_MODULES.includes(moduleName.toLowerCase())) {
 		once(
 			`${root}/${layer}/${moduleName}`,
@@ -115,7 +75,15 @@ function sideFirstErrors(
 	}
 }
 
-export function structureErrors(files: string[], roots: string[]): string[] {
+const LOWERCASE = /^[a-z][a-z0-9]*$/;
+const lowercaseError = (root: string, layer: string, name: string, kind: string) =>
+	`${root}/${layer}/${name}/: a ${kind}'s folder is lowercase letters and digits, since it is a part of the require path (ServerScriptService.${layer}.<name>.<Module>). Rename it.`;
+
+/**
+ * Where each file sits in the layers, as the errors of what doesn't fit. With `lowercase`, a module's
+ * or feature's folder is lowercase letters and digits, as where it is a part of the require path.
+ */
+export function structureErrors(files: string[], roots: string[], { lowercase = false } = {}): string[] {
 	const errors: string[] = [];
 	const seen = new Set<string>();
 	const once = (key: string, error: string) => {
@@ -128,7 +96,7 @@ export function structureErrors(files: string[], roots: string[]): string[] {
 		if (root === undefined) continue;
 		const parts = file.slice(root.length + 1).split("/");
 		if (sideOfRoot(root) !== undefined) {
-			sideFirstErrors(file, root, parts, once, errors);
+			sideFirstErrors(file, root, parts, once, errors, lowercase);
 			continue;
 		}
 		const layer = LAYERS.find((name) => name === parts[0]);
@@ -167,10 +135,14 @@ export function structureErrors(files: string[], roots: string[]): string[] {
 			);
 			continue;
 		}
+		if (lowercase && !LOWERCASE.test(moduleName) && !SIDES.includes(moduleName)) {
+			once(`${root}/${layer}/${moduleName}`, lowercaseError(root, layer, moduleName, kind));
+			continue;
+		}
 		if (REFUSED_MODULES.includes(moduleName.toLowerCase())) {
 			once(
 				`${root}/${layer}/${moduleName}`,
-				`${root}/${layer}/${moduleName}/: "${moduleName}" says nothing about what the module holds. Name each folder for the one thing it does (game/currency, platform/sound), and split this one up.`,
+				`${root}/${layer}/${moduleName}/: "${moduleName}" says nothing about what the ${kind} holds. Name each folder for the one thing it does (game/currency, platform/sound), and split this one up.`,
 			);
 			continue;
 		}
@@ -296,27 +268,4 @@ function cyclePath(graph: Map<string, Map<string, [string, string]>>, inside: Se
 		}
 	}
 	return [start, start];
-}
-
-const SPECIFIER = /\b(?:import|export)\b(?:[^"';]*?\bfrom)?\s*["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/g;
-
-export function importEdges(
-	sources: Map<string, string>,
-	posixJoin: (...parts: string[]) => string,
-): [string, string][] {
-	const edges: [string, string][] = [];
-	for (const [file, source] of sources) {
-		const text = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-		const dir = file.slice(0, file.lastIndexOf("/"));
-		for (const match of text.matchAll(SPECIFIER)) {
-			const specifier = match[1] ?? match[2];
-			if (specifier === undefined || !specifier.startsWith(".")) continue;
-			const base = posixJoin(dir, specifier);
-			const target = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`].find((candidate) =>
-				sources.has(candidate),
-			);
-			if (target !== undefined) edges.push([file, target]);
-		}
-	}
-	return edges;
 }

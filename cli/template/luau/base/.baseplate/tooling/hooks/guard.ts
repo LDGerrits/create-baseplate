@@ -45,7 +45,7 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 		],
 		[
 			// The template itself is where the tooling is written: only a game leaves it to Baseplate.
-			// The record, .baseplate/project.json, is judged by what an edit turns off, as package.json's block was.
+			// The record, .baseplate/project.json, is judged by what an edit turns off.
 			settings.template ? /^\.baseplate\/(?!tooling\/|project\.json$)/ : /^\.baseplate\/(?!project\.json$)/,
 			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
 		],
@@ -331,7 +331,7 @@ function hunksOf(patch: string, file: string): [string, string][] {
 	return hunks;
 }
 
-/** The turned-off steps and rules a tool call leaves in the record (.baseplate/project.json, or package.json in an older game), judged against the file as it is now. */
+/** The turned-off steps and rules a tool call leaves in the record (.baseplate/project.json), judged against the file as it is now. */
 function rulesReason(
 	payload: Payload,
 	input: Record<string, unknown>,
@@ -431,16 +431,14 @@ export function guardReason(
 	if (payload.hook_event_name === "beforeReadFile" || (toolName !== undefined && READS.test(toolName))) {
 		return files.some(isSecretFile) ? SECRET : undefined;
 	}
-	// The record, and package.json where an older game still keeps it there.
-	for (const record of [path.join(root, RECORD_FILE), path.join(root, "package.json")]) {
-		const patchesRecord =
-			toolName === "apply_patch" &&
-			command !== undefined &&
-			patched(command).some((file) => path.resolve(start, file).toLowerCase() === record.toLowerCase());
-		if (patchesRecord || files.some((file) => path.resolve(start, file).toLowerCase() === record.toLowerCase())) {
-			const reason = rulesReason(payload, input, record, path.relative(start, record).split(path.sep).join("/"));
-			if (reason !== undefined) return reason;
-		}
+	const record = path.join(root, RECORD_FILE);
+	const patchesRecord =
+		toolName === "apply_patch" &&
+		command !== undefined &&
+		patched(command).some((file) => path.resolve(start, file).toLowerCase() === record.toLowerCase());
+	if (patchesRecord || files.some((file) => path.resolve(start, file).toLowerCase() === record.toLowerCase())) {
+		const reason = rulesReason(payload, input, record, path.relative(start, record).split(path.sep).join("/"));
+		if (reason !== undefined) return reason;
 	}
 	if (toolName === "apply_patch" && command !== undefined) {
 		return patched(command)

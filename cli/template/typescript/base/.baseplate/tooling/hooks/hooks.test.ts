@@ -644,29 +644,6 @@ test("an agent can't turn off a step of the check, but can turn one back on", ()
 	assert.equal(bash("rbxtsc -w"), undefined, "the project's own compiler");
 });
 
-test("an agent can't turn off a step in package.json of a game from before the record moved", () => {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-legacy-"));
-	const record = { language: "typescript", adopted: "agents", check: { off: { compile: "failing when adopted" } } };
-	// A game from before the record moved out of package.json keeps it in that file's `baseplate` block.
-	const legacy = JSON.stringify({ name: "x", baseplate: record });
-	fs.writeFileSync(path.join(root, "package.json"), legacy);
-	assert.match(
-		guardReason(
-			{
-				tool_name: "Edit",
-				tool_input: {
-					file_path: "package.json",
-					old_string: '"compile":"failing when adopted"',
-					new_string: '"compile":"failing when adopted","lint":"x"',
-				},
-			},
-			root,
-			root,
-		) ?? "",
-		/step `lint` is the user's call/,
-	);
-});
-
 test("the record is the one file of .baseplate an agent may edit, and the rest of it is the tooling's", () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-record-"));
 	fs.mkdirSync(path.join(root, ".baseplate"));
@@ -861,7 +838,11 @@ test("running the check through mise x counts as the check, at the tooling's pat
 
 test("the baseline guard reads a command as the shell does: it stops a runtime running the script, however it is spelled, and nothing that only names it", () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guard-baseline-"));
-	fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "x", baseplate: { adopted: "agents" } }));
+	fs.mkdirSync(path.join(dir, ".baseplate"));
+	fs.writeFileSync(
+		path.join(dir, ".baseplate", "project.json"),
+		JSON.stringify({ language: "typescript", adopted: "agents" }),
+	);
 	const reason = (command: string) => guardReason({ tool_name: "Bash", tool_input: { command } }, dir, dir);
 	for (const command of [
 		"node .baseplate/tooling/scripts/baseline.ts",
@@ -882,7 +863,6 @@ test("the baseline guard reads a command as the shell does: it stops a runtime r
 		assert.equal(reason(command), undefined, command);
 	}
 	// The record by any case, as on a case-insensitive filesystem.
-	fs.mkdirSync(path.join(dir, ".baseplate"));
 	fs.writeFileSync(
 		path.join(dir, ".baseplate", "project.json"),
 		JSON.stringify({ language: "luau", adopted: "agents" }),
@@ -905,7 +885,11 @@ test("the baseline guard reads a command as the shell does: it stops a runtime r
 
 test("in an adopted project the guard keeps to the files the tooling writes, never the project's own project files", () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guard-adopted-"));
-	fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "x", baseplate: { adopted: "agents" } }));
+	fs.mkdirSync(path.join(dir, ".baseplate"));
+	fs.writeFileSync(
+		path.join(dir, ".baseplate", "project.json"),
+		JSON.stringify({ language: "typescript", adopted: "agents" }),
+	);
 	const edit = (file: string) =>
 		guardReason({ tool_name: "Edit", tool_input: { file_path: file, old_string: "a", new_string: "b" } }, dir, dir);
 	assert.match(edit("baseplate.game.project.json") ?? "", /is generated/);

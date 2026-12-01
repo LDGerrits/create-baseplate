@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { type Files, wslLocalAppData } from "./studio.ts";
 
 // Roblox Studio ships a stdio launcher for its MCP server. Each agent tool gets it registered at
 // user level (or in Claude Code's local scope), never in a file of the game: the command differs
@@ -13,22 +15,39 @@ export interface Launcher {
 	args: string[];
 }
 
-export interface Host {
+export interface Host extends Files {
 	platform: NodeJS.Platform;
 	env: NodeJS.ProcessEnv;
 	home: string;
-	exists: (file: string) => boolean;
 	readFile: (file: string) => string | undefined;
 	isWsl: () => boolean;
 	run: (command: string, args: string[], cwd?: string) => { status: number | null; stdout: string };
 	log: (line: string) => void;
 }
 
+// cross-spawn runs npm's .cmd shims (claude, codex) on Windows with each argument quoted for cmd.
+// `mise run doctor` may run before the tooling's packages are installed; then a command runs as Node
+// runs it.
+const run: typeof spawnSync = (() => {
+	try {
+		return (createRequire(import.meta.url)("cross-spawn") as { sync: typeof spawnSync }).sync;
+	} catch {
+		return spawnSync;
+	}
+})();
+
 export const realHost: Host = {
 	platform: process.platform,
 	env: process.env,
 	home: os.homedir(),
 	exists: (file) => fs.existsSync(file),
+	readDir: (dir) => {
+		try {
+			return fs.readdirSync(dir);
+		} catch {
+			return [];
+		}
+	},
 	readFile: (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined),
 	isWsl: () => {
 		try {
@@ -38,9 +57,7 @@ export const realHost: Host = {
 		}
 	},
 	run: (command, args, cwd) => {
-		const windows = process.platform === "win32";
-		const quoted = windows ? args.map((arg) => (/[\s"]/.test(arg) ? `"${arg.replaceAll('"', '\\"')}"` : arg)) : args;
-		const result = spawnSync(command, quoted, { cwd, encoding: "utf8", shell: windows });
+		const result = run(command, args, { cwd, encoding: "utf8" });
 		return { status: result.status, stdout: `${result.stdout ?? ""}${result.stderr ?? ""}` };
 	},
 	log: (line) => console.log(line),
@@ -58,21 +75,10 @@ export function studioLauncher(host: Host): Launcher | undefined {
 		return host.exists(launcher) ? { command: "cmd", args: ["/c", launcher] } : undefined;
 	}
 	if (host.platform !== "linux" || !host.isWsl()) return undefined;
+	const local = wslLocalAppData(host);
+	if (local === undefined || !host.exists(path.posix.join(local, "Roblox", "mcp.bat"))) return undefined;
 	// From WSL, Windows' launcher runs through cmd.exe; `cd /d` keeps cmd from warning that UNC paths
 	// (the WSL working directory) aren't supported.
-	const echoed = host.run("cmd.exe", ["/c", "echo %LOCALAPPDATA%"], "/mnt/c");
-	const windows =
-		echoed.status === 0
-			? echoed.stdout
-					.split(/\r?\n/)
-					.filter((line) => line.trim() !== "")
-					.at(-1)
-					?.trim()
-			: undefined;
-	if (windows === undefined || windows.includes("%")) return undefined;
-	const converted = host.run("wslpath", ["-u", windows]);
-	const local = converted.status === 0 ? converted.stdout.trim() : "";
-	if (local === "" || !host.exists(path.posix.join(local, "Roblox", "mcp.bat"))) return undefined;
 	return { command: "cmd.exe", args: ["/c", "cd /d %LOCALAPPDATA% && %LOCALAPPDATA%\\Roblox\\mcp.bat"] };
 }
 

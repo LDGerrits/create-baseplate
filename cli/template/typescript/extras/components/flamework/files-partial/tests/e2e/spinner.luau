@@ -1,7 +1,7 @@
 --!nolint DeprecatedApi
-local function bootServer()
+local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
 	local main = game:GetService("ServerScriptService").app.main
-	local run = assert(loadstring(main.Source, "=" .. main:GetFullName()))
+	local run = assert(loadstring(Context.ReadSource(main), "=" .. main:GetFullName()))
 	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
@@ -19,14 +19,14 @@ local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
 end
 
 return {
-	Server = function()
+	Server = function(Context)
 		local spinner = Instance.new("Part")
 		spinner.Name = "Spinner"
 		spinner.Anchored = true
 		spinner.Position = Vector3.new(0, 6, -16)
 		spinner.Parent = workspace
 		game:GetService("CollectionService"):AddTag(spinner, "Spinner")
-		bootServer()
+		bootServer(Context)
 		local start = spinner.CFrame.LookVector
 		waitFor("the spinner to turn", function()
 			return spinner.CFrame.LookVector:Dot(start) < 0.99

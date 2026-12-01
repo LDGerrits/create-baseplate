@@ -16,7 +16,9 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import spawn from "cross-spawn";
 import { folderEntries, worldDirs } from "./rojo-project.ts";
+import { forge } from "./studio-session.ts";
 import { type Conflict, describe, isOpen, snapshotWorld, syncStale } from "./world-merge.ts";
 import { worldPlace } from "./world-place.ts";
 
@@ -79,6 +81,15 @@ export function hashWorlds(dirs: string[] = worldDirs()): string {
 	return hashes.length === 1 ? (hashes[0] as string) : createHash("sha1").update(hashes.join("\0")).digest("hex");
 }
 
+/** A node's `$path`, when it has one. */
+function pathOf(node: Record<string, unknown>): string | undefined {
+	const $path = node.$path as string | { optional: string } | undefined;
+	return typeof $path === "string" ? $path : $path?.optional;
+}
+
+/** Whether a project path is in world/ or, from a place of a multi-place game, the shared world (../common/world/). */
+const inWorld = (file: string) => /^(\.\/)?(\.\.\/common\/)?world(\/|$)/.test(file);
+
 /**
  * Who owns each node of game.project.json's tree: a `$path` into world/ (or the shared world, ../common/world/) is the world's, any other
  * `$path` is the code's, and a node without one holds the children it names. A code folder mounted with `$ignoreUnknownInstances`
@@ -92,24 +103,21 @@ export function ownersOf(tree: Record<string, unknown>, entries = folderEntries)
 	for (const [name, value] of Object.entries(tree)) {
 		if (name.startsWith("$") || typeof value !== "object" || value === null) continue;
 		const node = value as Record<string, unknown>;
-		const $path = node.$path as string | { optional: string } | undefined;
-		if ($path === undefined) {
+		const file = pathOf(node);
+		if (file === undefined) {
 			owners[name] = ownersOf(node, entries);
+		} else if (inWorld(file)) {
+			const mounted = ownersOf(node, entries);
+			owners[name] = Object.keys(mounted).length === 0 ? "world" : { ...mounted, $rest: "world" };
+		} else if (node.$ignoreUnknownInstances === true) {
+			const held = Object.fromEntries(
+				entries(file)
+					.filter((entry) => entry !== "")
+					.map((entry): [string, Owner] => [entry, "code"]),
+			);
+			owners[name] = { ...held, ...ownersOf(node, entries) };
 		} else {
-			const file = typeof $path === "string" ? $path : $path.optional;
-			if (/^(\.\/)?(\.\.\/common\/)?world(\/|$)/.test(file)) {
-				const mounted = ownersOf(node, entries);
-				owners[name] = Object.keys(mounted).length === 0 ? "world" : { ...mounted, $rest: "world" };
-			} else if (node.$ignoreUnknownInstances === true) {
-				const held = Object.fromEntries(
-					entries(file)
-						.filter((entry) => entry !== "")
-						.map((entry): [string, Owner] => [entry, "code"]),
-				);
-				owners[name] = { ...held, ...ownersOf(node, entries) };
-			} else {
-				owners[name] = "code";
-			}
+			owners[name] = "code";
 		}
 	}
 	return owners;
@@ -131,8 +139,6 @@ const modified = () => (fs.existsSync(PLACE) ? fs.statSync(PLACE).mtimeMs : unde
 const STALE = `world/ changed since Studio's place was built (a pull, a branch switch or an edit by hand), and syncing the place back would undo those changes. Without git here, Studio's edits can't be merged into them.
 Studio's unsynced edits are in ${PLACE}. To keep them, put world/ back as it was, run \`mise run sync\`, then bring the changes in again.
 To drop them instead, delete ${PLACE}; the next \`mise run dev\` or \`mise run studio:restart\` builds a place from world/.`;
-
-/** The scan runs lune directly, never through a shell, so a path with a space reaches it whole. */
 
 /**
  * Why a syncback must not run now, or undefined when it may. When world/ changed and the stamp
@@ -178,10 +184,8 @@ export function compiledMounts(tree: Record<string, unknown>): string[] {
 	return Object.entries(tree).flatMap(([name, value]) => {
 		if (name.startsWith("$") || typeof value !== "object" || value === null) return [];
 		const node = value as Record<string, unknown>;
-		const $path = node.$path as string | { optional: string } | undefined;
-		const file = typeof $path === "string" ? $path : $path?.optional;
-		const own =
-			file !== undefined && node.$ignoreUnknownInstances === true && !/(^|\/)world(\/|$)/.test(file) ? [file] : [];
+		const file = pathOf(node);
+		const own = file !== undefined && node.$ignoreUnknownInstances === true && !inWorld(file) ? [file] : [];
 		return [...own, ...compiledMounts(node)];
 	});
 }
@@ -193,7 +197,7 @@ export function compiledMounts(tree: Record<string, unknown>): string[] {
  */
 function compileMissing(tree: Record<string, unknown>) {
 	if (compiledMounts(tree).every((folder) => fs.existsSync(folder))) return;
-	const run = spawnSync("mise", ["run", "compile"], { encoding: "utf8", shell: process.platform === "win32" });
+	const run = spawn.sync("mise", ["run", "compile"], { encoding: "utf8" });
 	if (run.status !== 0) {
 		throw new Error(
 			`Could not compile the code, which the sync needs to tell it from what Studio holds: ${(run.stdout + run.stderr).trim() || run.error?.message}`,
@@ -229,12 +233,9 @@ function fail(message: string): never {
 
 /** What forge is set to do: the Rojo command, the project to sync into, and the hooks that follow a syncback. */
 function forgeConfig(): { rojo: string; project: string; after: string[] } {
-	const run = spawnSync("forge", ["config", "--json"], { encoding: "utf8", shell: process.platform === "win32" });
-	const line = (run.stdout ?? "").split("\n").findLast((text) => text.includes('"config"'));
-	if (run.status !== 0 || line === undefined) {
-		throw new Error(`Couldn't read forge's config: ${run.error?.message ?? run.stderr?.trim()}`);
-	}
-	const { config } = (JSON.parse(line) as { data: { config: ForgeConfig } }).data;
+	const result = forge<{ config: ForgeConfig }>(["config"]);
+	const config = result.data?.config;
+	if (!result.ok || config === undefined) throw new Error(`Couldn't read forge's config: ${result.error?.message}`);
 	return {
 		rojo: config.rojoAlias ?? "rojo",
 		project: config.syncback.projectPath,
@@ -273,7 +274,10 @@ export function mergeStale(stamp: Stamp, place = modified()): { report: string; 
 		rojo: config.rojo,
 		settled: SETTLED,
 	});
-	if (outcome.taken.length + outcome.merged.length + outcome.removed.length > 0) {
+	const conflicted = outcome.conflicts.length > 0;
+	// A conflict stops this syncback, and with it forge's own hooks that follow, which tidy what the
+	// merge wrote and generate from it; otherwise forge runs them on the merged world.
+	if (conflicted && outcome.taken.length + outcome.merged.length + outcome.removed.length > 0) {
 		for (const command of config.after) {
 			const done = spawnSync(command, { encoding: "utf8", shell: true });
 			if (done.status !== 0) {
@@ -282,7 +286,6 @@ export function mergeStale(stamp: Stamp, place = modified()): { report: string; 
 		}
 	}
 	write({ ...stamp, place, conflicts: outcome.conflicts });
-	const conflicted = outcome.conflicts.length > 0;
 	const empty = Object.values(outcome).every((list) => list.length === 0);
 	return {
 		empty,
@@ -447,17 +450,6 @@ export function report() {
 	write(stamp);
 }
 
-/** The error message in forge's JSON output, which is one object per line. */
-function reasonOf(output: string): string | undefined {
-	for (const line of output.split("\n").reverse()) {
-		try {
-			const message = (JSON.parse(line) as { error?: { message?: string } }).error?.message;
-			if (message !== undefined) return message;
-		} catch {}
-	}
-	return undefined;
-}
-
 /** Before forge builds the place: sync back what Studio saved since the last build or sync. */
 export function beforeOpen() {
 	putBack(false);
@@ -465,10 +457,10 @@ export function beforeOpen() {
 	const now = modified();
 	if (now !== undefined && now !== stamp.place) {
 		console.error(`${PLACE} holds edits Studio saved and nothing synced: syncing them into world/ before the rebuild.`);
-		const sync = spawnSync("forge", ["syncback"], { encoding: "utf8", shell: process.platform === "win32" });
-		if (sync.status !== 0) {
+		const sync = forge(["syncback"]);
+		if (!sync.ok) {
 			fail(
-				`${reasonOf(sync.stdout ?? "") ?? sync.error?.message ?? sync.stderr?.trim()}\nNot rebuilding ${PLACE}: Studio's saved edits aren't all in world/. Fix the above, or delete ${PLACE} to drop the ones that aren't (what a merge already wrote into world/ stays: see \`git diff world/\`).`,
+				`${sync.error?.message}\nNot rebuilding ${PLACE}: Studio's saved edits aren't all in world/. Fix the above, or delete ${PLACE} to drop the ones that aren't (what a merge already wrote into world/ stays: see \`git diff world/\`).`,
 			);
 		}
 	}

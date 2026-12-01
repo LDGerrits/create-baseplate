@@ -11,7 +11,6 @@ const places = multi ? found.map((place) => place.name) : [];
 
 let args = process.argv.slice(2);
 let only: string | undefined;
-let ifMulti = false;
 let parallel = false;
 let quiet = false;
 if (args[0] === "--quiet") {
@@ -20,10 +19,6 @@ if (args[0] === "--quiet") {
 }
 if (args[0] === "--parallel") {
 	parallel = true;
-	args = args.slice(1);
-}
-if (args[0] === "--if-multi") {
-	ifMulti = true;
 	args = args.slice(1);
 }
 if (args[0] === "--one") {
@@ -49,11 +44,10 @@ const steps = dash === -1 ? args : args.slice(0, dash);
 const extra = dash === -1 ? [] : args.slice(dash + 1);
 if (steps.length === 0) {
 	console.error(
-		'Usage: node .baseplate/tooling/scripts/each-place.ts [--quiet] [--one <place> | --if-multi | --parallel] "<step>"... [-- <args>]',
+		'Usage: node .baseplate/tooling/scripts/each-place.ts [--quiet] [--one <place> | --parallel] "<step>"... [-- <args>]',
 	);
 	process.exit(1);
 }
-if (ifMulti && !multi) process.exit(0);
 
 const words = (step: string) => [...step.matchAll(/"([^"]*)"|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
 
@@ -63,8 +57,7 @@ interface Target {
 }
 const root: Target = { dir: ROOT, place: path.basename(ROOT) };
 const placeTarget = (place: string): Target => ({ dir: path.join(ROOT, "projects", place), place });
-const perPlace = multi && !ifMulti;
-const targets = perPlace ? places.filter((place) => only === undefined || place === only).map(placeTarget) : [root];
+const targets = multi ? places.filter((place) => only === undefined || place === only).map(placeTarget) : [root];
 
 // A signal sent to this process alone, as `timeout` or an agent stopping a background task sends,
 // goes on to the running steps, so a long-running one such as `forge start` shuts down itself
@@ -83,7 +76,7 @@ async function runTarget(target: Target, write: (text: string) => void, inherit:
 		...target,
 		...generatedProjects(gameSettings(ROOT).adopted),
 	};
-	if (perPlace) write(`── ${target.place}\n`);
+	if (multi) write(`── ${target.place}\n`);
 	for (const [index, step] of steps.entries()) {
 		const [command, ...stepArgs] = words(step).map((word) =>
 			word.replaceAll(/\{(root|dir|place|game|test)\}/g, (_, name: string) => placeholders[name] ?? ""),

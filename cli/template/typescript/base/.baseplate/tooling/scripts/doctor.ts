@@ -1,11 +1,11 @@
 // `mise run doctor`: what in this game is ready and, for each problem, the command that fixes it.
 // Every check is a function of a Host, so the tests give it a machine of their own. It exits with 1
 // when a check fails, not for a warning.
-import fs from "node:fs";
 import path from "node:path";
 import util from "node:util";
-import { gameRoot, gameSettings, generatedProjects, RECORD_FILE, recordIn } from "../hooks/game.ts";
-import { checkOffIn } from "./rules.ts";
+import { gameRoot, gameSettings, generatedProjects, readRecord, wallyFolders } from "../hooks/game.ts";
+import { readCheckOff } from "./rules.ts";
+import { wslLocalAppData } from "./studio.ts";
 import { type Host, realHost, SERVER, studioLauncher } from "./studio-mcp.ts";
 import { mainCheckout } from "./worktree.ts";
 
@@ -24,7 +24,6 @@ export interface DoctorHost extends Host {
 	root: string;
 	/** The game's main checkout, when `root` is a worktree of it. */
 	mainRoot: string | undefined;
-	readDir: (dir: string) => string[];
 }
 
 const SUPPORTED = ["linux-x64", "darwin-arm64", "win32-x64"];
@@ -44,13 +43,6 @@ export const realDoctorHost = (root: string): DoctorHost => ({
 	arch: process.arch,
 	root,
 	mainRoot: mainCheckout(root),
-	readDir: (dir) => {
-		try {
-			return fs.readdirSync(dir);
-		} catch {
-			return [];
-		}
-	},
 });
 
 const git = (host: DoctorHost, ...args: string[]) => host.run("git", args, host.root);
@@ -121,34 +113,6 @@ export function toolsCheck(host: DoctorHost): Check {
 	return fail("tools", `Tools not installed: ${names.join(", ")}.`, "mise install");
 }
 
-/** The Wally realms that list a package, by their package folder. */
-function wallyFolders(toml: string): string[] {
-	const folders: string[] = [];
-	let section = "";
-	for (const line of toml.split(/\r?\n/)) {
-		const header = /^\s*\[([\w-]+)\]/.exec(line);
-		if (header !== null) section = header[1] ?? "";
-		const folder = {
-			dependencies: "Packages",
-			"server-dependencies": "ServerPackages",
-			"dev-dependencies": "DevPackages",
-		}[section];
-		if (folder !== undefined && /^\s*[\w-]+\s*=\s*"[^"\s]+\/[^"\s]+@/.test(line) && !folders.includes(folder)) {
-			folders.push(folder);
-		}
-	}
-	return folders;
-}
-
-/** The game's record, from `.baseplate/project.json`, or from package.json's `baseplate` block in a game from before it moved. */
-function recordOf(host: DoctorHost): Record<string, unknown> | undefined {
-	for (const file of [RECORD_FILE, "package.json"]) {
-		const record = recordIn(host.readFile(path.join(host.root, file)) ?? "");
-		if (record !== undefined) return record;
-	}
-	return undefined;
-}
-
 export function packagesCheck(host: DoctorHost): Check {
 	const at = (...parts: string[]) => path.join(host.root, ...parts);
 	const empty = (folder: string) => host.readDir(at(folder)).length === 0;
@@ -156,7 +120,7 @@ export function packagesCheck(host: DoctorHost): Check {
 	// The kit's packages are the tooling's own; a roblox-ts game's are the game's, in its node_modules.
 	if (empty(".baseplate/tooling/node_modules")) missing.push(".baseplate/tooling/node_modules");
 	if (
-		recordOf(host)?.language === "typescript" &&
+		readRecord(host.root)?.language === "typescript" &&
 		host.readFile(at("package.json")) !== undefined &&
 		empty("node_modules")
 	) {
@@ -180,11 +144,11 @@ function placeFolders(host: DoctorHost): string[] {
 }
 
 export function generatedCheck(host: DoctorHost): Check {
-	const typed =
-		gameSettings(host.root).managed === "full" &&
-		host.exists(path.join(host.root, ".baseplate/tooling/scripts/world-types.ts"));
+	const settings = gameSettings(host.root);
+	// A roblox-ts game (one with a compiler) with its world in files has the map's types written beside its code.
+	const typed = settings.managed === "full" && settings.compiler !== "none";
 	const missing = placeFolders(host).flatMap((place) =>
-		[generatedProjects(gameSettings(host.root).adopted).game, ...(typed ? ["src/world.d.ts"] : [])]
+		[generatedProjects(settings.adopted).game, ...(typed ? ["src/world.d.ts"] : [])]
 			.map((file) => path.join(place, file))
 			.filter((file) => !host.exists(file))
 			.map((file) => path.relative(host.root, file).replaceAll("\\", "/")),
@@ -195,9 +159,7 @@ export function generatedCheck(host: DoctorHost): Check {
 
 /** The steps the record's `check.off` turns off, which no one has turned back on. */
 export function checkOffCheck(host: DoctorHost): Check | undefined {
-	const recorded =
-		host.readFile(path.join(host.root, RECORD_FILE)) ?? host.readFile(path.join(host.root, "package.json"));
-	const off = Object.entries(checkOffIn(recorded ?? ""));
+	const off = Object.entries(readCheckOff(host.root));
 	if (off.length === 0) return undefined;
 	return warn(
 		"check-off",
@@ -327,13 +289,8 @@ export function findStudio(host: DoctorHost): Studio {
 			where: app,
 		};
 	}
-	if (host.platform === "linux" && host.isWsl()) {
-		for (const user of host.readDir("/mnt/c/Users")) {
-			const local = path.posix.join("/mnt/c/Users", user, "AppData", "Local");
-			const found = roblox(local, path.posix.join);
-			if (found.installed) return { ...found, where: path.posix.join(local, "Roblox") };
-		}
-	}
+	const local = host.platform === "linux" && host.isWsl() ? wslLocalAppData(host) : undefined;
+	if (local !== undefined) return { ...roblox(local, path.posix.join), where: path.posix.join(local, "Roblox") };
 	return { installed: false, plugins: undefined };
 }
 
@@ -415,7 +372,7 @@ export function studioMcpCheck(host: DoctorHost): Check | undefined {
 	if (env.BASEPLATE_NO_STUDIO_MCP === "1" || (env.CI !== undefined && env.CI !== "" && env.CI !== "false"))
 		return undefined;
 	if (studioLauncher(host) === undefined) return undefined;
-	const agents = (recordOf(host) as { agents?: string[] } | undefined)?.agents;
+	const agents = (readRecord(host.root) as { agents?: string[] } | undefined)?.agents;
 	const tools = (Object.keys(LABELS) as Tool[]).filter((tool) => agents === undefined || agents.includes(tool));
 	const states = tools
 		.map((tool) => [tool, registered(host, tool)] as const)

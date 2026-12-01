@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { envFile, pick } from "./with-env.ts";
+import { envFile, matches, pick } from "./with-env.ts";
 
 const ENV = `# keys
 ROBLOX_OPEN_CLOUD_API_KEY=test-key
@@ -20,6 +20,8 @@ test("takes only the named variables, and prefixes ending in *", () => {
 		ROBLOX_PUBLISH_PLACE_ID: "123",
 	});
 	assert.deepEqual(pick(ENV, ["RUR_ROBLOX_CONTENT", "MISSING"]), { RUR_ROBLOX_CONTENT: "" });
+	assert.equal(matches("RUR_ROBLOX_CONTENT", ["ROBLOX_*", "RUR_*"]), true);
+	assert.equal(matches("RUR", ["RUR_*", "RUR_ROBLOX_CONTENT"]), false);
 });
 
 test("the command gets the picked variables and the environment, which wins over .env", () => {

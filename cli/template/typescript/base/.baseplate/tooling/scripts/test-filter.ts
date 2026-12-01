@@ -1,3 +1,5 @@
+import util from "node:util";
+
 export interface TestArgs {
 	project?: string;
 	testPathPattern?: string;
@@ -5,25 +7,28 @@ export interface TestArgs {
 }
 
 export function parseTestArgs(args: string[]): TestArgs {
-	const result: TestArgs = {};
-	const paths: string[] = [];
-	for (let index = 0; index < args.length; index++) {
-		const arg = args[index] ?? "";
-		const [flag = "", inline] = arg.startsWith("--") ? arg.split(/=(.*)/s) : [arg];
-		if (flag === "-t" || flag === "--testNamePattern" || flag === "--testPathPattern") {
-			const value = inline ?? args[++index];
-			if (value === undefined) throw new Error(`${flag} needs a value`);
-			if (flag === "--testPathPattern") paths.push(value);
-			else result.testNamePattern = value;
-		} else if (arg.startsWith("-")) {
-			throw new Error(`Unknown option ${flag}: use a path pattern, -t <name pattern> or --testPathPattern`);
-		} else if (arg.endsWith(".project.json")) {
-			result.project = arg;
-		} else {
-			paths.push(arg);
-		}
+	let parsed: { values: { testNamePattern?: string; testPathPattern?: string[] }; positionals: string[] };
+	try {
+		parsed = util.parseArgs({
+			args,
+			allowPositionals: true,
+			options: { testNamePattern: { type: "string", short: "t" }, testPathPattern: { type: "string", multiple: true } },
+		});
+	} catch (error) {
+		const option = /'((?:-\w, )?-[^' ]+)/.exec((error as Error).message)?.[1] ?? "";
+		throw new Error(
+			(error as { code?: string }).code === "ERR_PARSE_ARGS_UNKNOWN_OPTION"
+				? `Unknown option ${option}: use a path pattern, -t <name pattern> or --testPathPattern`
+				: `${option} needs a value`,
+		);
 	}
+	const { values, positionals } = parsed;
+	const result: TestArgs = {};
+	const project = positionals.findLast((arg) => arg.endsWith(".project.json"));
+	if (project !== undefined) result.project = project;
+	const paths = [...positionals.filter((arg) => !arg.endsWith(".project.json")), ...(values.testPathPattern ?? [])];
 	if (paths.length > 0) result.testPathPattern = paths.join("|");
+	if (values.testNamePattern !== undefined) result.testNamePattern = values.testNamePattern;
 	return result;
 }
 
