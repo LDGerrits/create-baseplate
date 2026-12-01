@@ -2,7 +2,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local React = require(ReplicatedStorage.Packages.React)
 
+local Sound = require(script.Parent.Parent.sound.Sound)
+
 local e = React.createElement
+
+-- What every button plays when pressed: a sound every Roblox client has. Put the game's own
+-- uploaded click here (`rbxassetid://…`).
+local CLICK_SOUND = "rbxasset://sounds/volume_slider.ogg"
 
 export type Props = {
 	text: string,
@@ -10,6 +16,8 @@ export type Props = {
 	-- Whether it can be pressed now; dimmed while it can't.
 	enabled: boolean?,
 	layoutOrder: number?,
+	-- The sound it plays when pressed, in the UI group: another id, or false for none.
+	clickSound: (string | false)?,
 }
 
 -- The game's button: one look for every screen.
@@ -25,6 +33,9 @@ local function Button(props: Props)
 		BackgroundColor3 = if enabled then Color3.fromRGB(60, 130, 220) else Color3.fromRGB(90, 90, 90),
 		[React.Event.Activated] = function()
 			if enabled then
+				if props.clickSound ~= false then
+					Sound.play(props.clickSound or CLICK_SOUND, "UI")
+				end
 				props.onClick()
 			end
 		end,

@@ -9,7 +9,7 @@ Vide from `ReplicatedStorage.Packages.Vide`. A component is a function that runs
 
 The UI root is `src/app/client/App.luau`: a `ScreenGui` with `ResetOnSpawn = false` (so it survives a respawn), which `Start.start()` mounts after the controllers start. A new screen goes in it. App.luau reaches a feature's client components from `script`, since client code is cloned into each player: `require(script.Parent.Parent.features.shop.ShopPanel)`, and a system's as `require(script.Parent.Parent.game.coins.CoinsCounter)` (not a local named `game`, which would hide the global).
 
-The game's UI primitives are in `src/platform/ui/client/`, starting with `Button.luau`: use them, so every screen looks the same, and add a primitive there (with its story) when a second screen needs the same piece.
+The game's UI primitives are in `src/platform/ui/client/`, starting with `Button.luau`: use them, so every screen looks the same, and add a primitive there (with its story) when a second screen needs the same piece. The button plays a click in the UI sound group when pressed: `clickSound` gives one button another sound, or `false` for none, and `CLICK_SOUND` at the top of `Button.luau` is every button's, to replace with the game's own uploaded click. Play other UI sounds with `Sound.play(id, "UI")` from `src/platform/sound/client/Sound.luau`.
 
 A story is a module that returns `CreateVideStory` with its controls and a function that builds the component:
 
