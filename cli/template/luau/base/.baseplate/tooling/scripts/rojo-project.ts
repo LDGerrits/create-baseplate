@@ -88,6 +88,17 @@ export function mergeTrees(
 	return merged;
 }
 
+/** `over`'s services laid over `base`'s tree, each one that both have merged by `mergeTrees`. */
+export function mergeServices(base: ProjectNode, over: ProjectNode, options: MergeOptions = {}): ProjectNode {
+	const tree: ProjectNode = { ...base };
+	for (const [service, node] of Object.entries(over)) {
+		if (service.startsWith("$")) continue;
+		tree[service] =
+			service in tree ? mergeTrees(tree[service] as ProjectNode, node as ProjectNode, service, options) : node;
+	}
+	return tree;
+}
+
 /** The shared world's project file in a multi-place game: projects/common/world/default.project.json. */
 export const sharedWorldProject = (placeDir: string) =>
 	path.join(placeDir, "..", "common", "world", "default.project.json");
@@ -98,10 +109,7 @@ export const sharedWorldProject = (placeDir: string) =>
  */
 export const worldDirs = (placeDir = process.cwd()): string[] => {
 	const shared = sharedWorldProject(placeDir);
-	return [
-		path.join(placeDir, "world"),
-		...(shared !== undefined && fs.existsSync(shared) ? [path.dirname(shared)] : []),
-	];
+	return [path.join(placeDir, "world"), ...(fs.existsSync(shared) ? [path.dirname(shared)] : [])];
 };
 
 /**
@@ -119,18 +127,15 @@ export function combineWorlds(
 	options: Pick<MergeOptions, "entries"> = {},
 ): ProjectNode {
 	const sharedTree = mapPaths((shared?.tree ?? {}) as ProjectNode, (p) => path.posix.join(sharedFrom, p));
-	const tree: ProjectNode = { ...mapPaths(place.tree as ProjectNode, (p) => path.posix.join("world", p)) };
-	for (const [service, node] of Object.entries(sharedTree)) {
-		if (service.startsWith("$")) continue;
-		tree[service] =
-			service in tree
-				? mergeTrees(tree[service] as ProjectNode, node as ProjectNode, service, {
-						base: "the place's world",
-						over: "the shared world",
-						...options,
-					})
-				: (node as ProjectNode);
-	}
+	const tree = mergeServices(
+		mapPaths(place.tree as ProjectNode, (p) => path.posix.join("world", p)),
+		sharedTree,
+		{
+			base: "the place's world",
+			over: "the shared world",
+			...options,
+		},
+	);
 	return { name: "world", syncbackRules: addRules(place.syncbackRules, shared?.syncbackRules), tree };
 }
 
