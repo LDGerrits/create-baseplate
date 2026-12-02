@@ -420,6 +420,8 @@ function kitToolsCommandReason(command: string, kitTools: Record<string, string>
 		const tools = words.filter((word) => !word.startsWith("-"));
 		const named = tools.map((word) => kitToolNamed(word, kitTools)).find((tool) => tool !== undefined);
 		if (match[1] === "use" || match[1] === "u") {
+			// The user's own config, or taking a tool out, leaves the game's pin as it is.
+			if (words.some((word) => /^(-g|--global|--rm|--remove)(=|$)/.test(word))) continue;
 			if (named !== undefined && named.version !== kitTools[named.name])
 				return kitToolReason(named.name, kitTools[named.name] ?? "");
 			continue;

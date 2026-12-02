@@ -1,3 +1,4 @@
+import { isNewer } from "../../../template/luau/base/.baseplate/tooling/scripts/updates.ts";
 import { runShown } from "../../base/run.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
 
@@ -8,19 +9,6 @@ Brings the game to this version as create-baseplate sync does (its agent files, 
 tools the tooling runs, such as Rojo, ree and rur, at the versions this tooling was built for), then
 installs (mise install, mise run install) and runs the check (mise run check). Review what changed
 with git diff, then commit it.`;
-
-/** A version's numbers, for comparing: `1.2.3-rc.1` is 1, 2, 3. */
-const numbers = (version: string) => version.split(/[-+]/)[0]?.split(".").map(Number) ?? [];
-
-/** Whether version `a` is newer than `b`. */
-export function isNewer(a: string, b: string): boolean {
-	const [x, y] = [numbers(a), numbers(b)];
-	for (let i = 0; i < Math.max(x.length, y.length); i++) {
-		const diff = (x[i] ?? 0) - (y[i] ?? 0);
-		if (diff !== 0) return diff > 0;
-	}
-	return false;
-}
 
 /**
  * `create-baseplate upgrade`, run in a game: `sync` (the sync command, brought to this version), then install

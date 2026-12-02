@@ -989,6 +989,8 @@ test("an agent can't move a tool the tooling runs off the version the tooling wa
 	assert.match(run("mise upgrade --bump roblox-engine-emulator node") ?? "", /roblox-engine-emulator is a tool/);
 	assert.match(run(`mise use ${ree}`) ?? "", /roblox-engine-emulator is a tool/, "to the latest");
 	assert.equal(run(`mise use ${ree}@0.17.0`), undefined, "back to the tooling's");
+	assert.equal(run(`mise use -g ${ree}@0.18.0`), undefined, "the user's own config");
+	assert.equal(run(`mise use --remove ${ree}`), undefined);
 	fs.writeFileSync(
 		path.join(root, ".baseplate", "project.json"),
 		JSON.stringify({ language: "luau", adopted: "agents" }),

@@ -23,7 +23,9 @@ import {
 	summary,
 	toolsCheck,
 	trustCheck,
+	updateCheck,
 } from "./doctor.ts";
+import type { UpdateDeps } from "./updates.ts";
 
 type Replies = Record<string, { status?: number; stdout?: string }>;
 
@@ -403,4 +405,20 @@ test("kit tools: fails where mise.toml pins a tool the tooling runs at another v
 	assert.match(check?.fix ?? "", /create-baseplate@latest upgrade/);
 	write(root, ".baseplate/project.json", JSON.stringify({ language: "luau", adopted: "agents" }));
 	assert.equal(kitToolsCheck(host), undefined, "a project that existed before Baseplate keeps its own pins");
+});
+
+test("update: warns where a newer create-baseplate is out, with the command that moves the game, and not in CI", async () => {
+	const { root } = setup();
+	write(root, ".baseplate/project.json", JSON.stringify({ version: "0.3.0" }));
+	const deps = (env: Record<string, string>): UpdateDeps => ({
+		env,
+		now: () => 0,
+		latest: async () => "0.4.0",
+		git: () => "",
+	});
+	const check = await updateCheck(root, deps({}));
+	assert.equal(check?.status, "warn");
+	assert.match(check?.message ?? "", /0\.4\.0 is out.*0\.3\.0/);
+	assert.equal(check?.fix, "pnpm dlx create-baseplate@latest upgrade");
+	assert.equal(await updateCheck(root, deps({ CI: "1" })), undefined);
 });

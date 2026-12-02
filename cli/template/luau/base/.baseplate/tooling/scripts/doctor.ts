@@ -8,6 +8,7 @@ import { readCheckOff } from "./rules.ts";
 import { wslLocalAppData } from "./studio.ts";
 import { type Host, realHost, SERVER, studioLauncher } from "./studio-mcp.ts";
 import { KIT_TOOLS_FIX, kitToolPinned, kitToolsDriftIn } from "./tool-pins.ts";
+import { findUpdate, UPGRADE_COMMAND, type UpdateDeps, updateMessage } from "./updates.ts";
 import { mainCheckout } from "./worktree.ts";
 
 export type Status = "ok" | "warn" | "fail";
@@ -175,6 +176,12 @@ export function kitToolsCheck(host: DoctorHost): Check | undefined {
 	if (drift === undefined) return undefined;
 	if (drift.length === 0) return ok("kit-tools", "The tools Baseplate's tooling runs are at its versions");
 	return fail("kit-tools", `${drift.map(kitToolPinned).join("; ")}.`, KIT_TOOLS_FIX);
+}
+
+/** A newer create-baseplate than the game pins, where Renovate doesn't bring it; never in CI. */
+export async function updateCheck(root: string, deps?: UpdateDeps): Promise<Check | undefined> {
+	const update = await findUpdate(root, deps);
+	return update === undefined ? undefined : warn("update", `${updateMessage(update)}.`, UPGRADE_COMMAND);
 }
 
 export function hooksCheck(host: DoctorHost): Check {
@@ -438,7 +445,9 @@ export function render(checks: Check[]): string {
 }
 
 if (import.meta.main) {
-	const checks = runChecks(realDoctorHost(gameRoot()));
+	const root = gameRoot();
+	const update = await updateCheck(root);
+	const checks = [...runChecks(realDoctorHost(root)), ...(update === undefined ? [] : [update])];
 	const failed = checks.some((check) => check.status === "fail");
 	if (process.argv.includes("--json")) console.log(JSON.stringify({ ok: !failed, checks }));
 	else console.log(render(checks));
