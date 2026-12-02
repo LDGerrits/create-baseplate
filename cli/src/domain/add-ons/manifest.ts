@@ -9,6 +9,12 @@ export interface TextReplacement {
 	to: string;
 }
 
+export interface Variant {
+	when: string;
+	files?: string;
+	replaceText?: TextReplacement[];
+}
+
 export interface Manifest {
 	/**
 	 * Packages to add, pinned: npm packages for package.json in TypeScript, Wally packages for
@@ -19,8 +25,15 @@ export interface Manifest {
 	serverDependencies?: Record<string, string>;
 	/** Packages the choice replaces, from dependencies or devDependencies (by alias, in wally.toml). */
 	removeDependencies?: string[];
+	/**
+	 * Folders of files several choices share, relative to the add-on's own folder, copied before its
+	 * `files/`: `["../shared/files"]`. A variant's `files` can name a shared folder the same way.
+	 */
+	include?: string[];
 	/** Base files or folders the choice replaces or drops. */
 	removeFiles?: string[];
+	/** Its section of the game's AGENTS.md, relative to its folder, when not its own `AGENTS.md`: `"../shared/AGENTS.md"`. */
+	agents?: string;
 	/** The heading of the AGENTS.md section its AGENTS.md replaces, instead of adding a section. */
 	replaceAgentsSection?: string;
 	/** Exact text to replace in the game's files. */
@@ -33,11 +46,11 @@ export interface Manifest {
 	 */
 	byManaged?: Record<string, { files?: string; agents?: string }>;
 	/**
-	 * What the choice adds when the game saves player data with that library:
-	 * `{ "lapis|profilestore": { files, replaceText } }` copies that folder over `files/` and makes those
-	 * edits too. A key is one choice, or several separated by `|`.
+	 * Files and edits for a combination of other questions' choices, each applied after `files/` when
+	 * its `when` holds, in order: `[{ "when": "data=lapis|profilestore, ui=vide", "files": "files-vide" }]`.
+	 * `when` is written as an AGENTS.md marker's condition.
 	 */
-	byData?: Record<string, { files?: string; replaceText?: TextReplacement[] }>;
+	variants?: Variant[];
 	/** Choices of other questions this one can't go with, and why. */
 	conflicts?: Record<string, Record<string, string>>;
 }

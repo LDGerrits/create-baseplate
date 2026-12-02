@@ -11,7 +11,7 @@ interface Option {
 const LANGUAGES: readonly Option[] = [{ label: "Luau" }, { label: "TypeScript" }];
 const STACK = {
 	luau: "Vide, Charm, ProfileStore and Observers",
-	ts: "React, Reflex, Lapis and Flamework Components",
+	ts: "React, Reflex and Lapis",
 };
 // The questions after the language, each answered with its first, recommended, option.
 const SHAPE: readonly (readonly [string, readonly Option[]])[] = [

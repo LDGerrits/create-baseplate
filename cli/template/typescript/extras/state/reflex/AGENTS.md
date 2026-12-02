@@ -6,7 +6,7 @@ Client state that several features or screens read lives in one Reflex store, `s
 - A feature's controller: state only that feature uses.
 - A component's `useState`: what only that component shows, such as an open panel, a selected tab or a text box's text. Move it to a slice when another screen needs it.
 
-The store starts with the player's own saved data, the `playerData` slice (`src/game/player-data/client/player-data-slice.ts`): `PlayerDataStoreController` puts each copy the server sends into it, and `selectPlayerData` reads it (undefined until the first copy arrives), or `selectCoins` one field of it. The UI root sits inside a `ReflexProvider` with the store (`src/app/client/ui-controller.tsx`). A new system's slice is written the same way and added to the store: <!-- when: data=lapis|profilestore -->
+The store starts with the player's own saved data, the `playerData` slice (`src/game/player-data/client/player-data-slice.ts`): `PlayerDataStoreController` puts each copy the server sends into it, and `selectPlayerData` reads it (undefined until the first copy arrives), or `selectCoins` one field of it; components read it through `usePlayerData()` (the Player data section), which uses that selector. The UI root sits inside a `ReflexProvider` with the store (`src/app/client/ui-controller.tsx`). A new system's slice is written the same way and added to the store: <!-- when: data=lapis|profilestore -->
 The game starts without the store. Write the first slice with `createProducer`, then the store, and wrap the UI root in `src/app/client/ui-controller.tsx` in `<ReflexProvider producer={store}>` (`ReflexProvider` from `@rbxts/react-reflex`): <!-- when: data=none -->
 
 ```ts

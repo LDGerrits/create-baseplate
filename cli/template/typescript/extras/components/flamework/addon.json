@@ -1,11 +1,5 @@
 {
 	"dependencies": {
 		"@flamework/components": "1.3.2"
-	},
-	"byManaged": {
-		"partial": {
-			"files": "files-partial",
-			"agents": "AGENTS.partial.md"
-		}
 	}
 }

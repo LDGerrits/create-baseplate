@@ -3,7 +3,7 @@ title: Add-ons
 description: The UI library, the place layout, and the libraries and tools the CLI can add for state, player data, components and assets; what each wires in, and how to take it out.
 ---
 
-The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and components. The CLI first asks how the code's folders are laid out, then how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), components (Observers in Luau, Flamework Components in TypeScript), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). State, player data, components and assets also take `none`, offered when you choose each part:
+The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and components. The CLI first asks how the code's folders are laid out, then how many places and how much of the place Rojo manages. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), components (Observers in Luau; none in TypeScript, whose starter needs no library for its tagged parts), and Asphalt when Rojo manages the whole place (with `--managed partial` you upload in Studio). State, player data, components and assets also take `none`, offered when you choose each part:
 
 | Question | Flag | Choices |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ The base game brings a UI library, networking, `t`, Janitor and Signal, and asks
 | Managed | `--managed` | `partial` (default), `full` |
 | Client state | `--state` | `charm` ([Charm](https://github.com/littensy/charm); Luau's default), `reflex` ([Reflex](https://github.com/littensy/reflex); TypeScript's default; React only), `none` |
 | Player data | `--data` | `profilestore` ([ProfileStore](https://github.com/MadStudioRoblox/ProfileStore); Luau's default), `lapis` ([Lapis](https://github.com/nezuo/lapis); TypeScript's default), `none` |
-| Components | `--components` | `flamework` ([Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components); TypeScript only, its default), `observers` ([Observers](https://sleitnick.github.io/RbxObservers/); Luau only, its default), `jecs` ([Jecs](https://github.com/Ukendio/jecs)), `none` |
+| Components | `--components` | `flamework` ([Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components); TypeScript only), `observers` ([Observers](https://sleitnick.github.io/RbxObservers/); Luau only, its default), `jecs` ([Jecs](https://github.com/Ukendio/jecs)), `none` (TypeScript's default: its starter's one tagged behaviour, the coin pickup, is a plain service) |
 | Assets | `--assets` | `asphalt` ([Asphalt](https://github.com/jackTabsCode/asphalt); the default with `--managed full`), `none` (the default with `--managed partial`) |
 
 ```sh
@@ -55,31 +55,33 @@ To remove it, `mise run add -- --state none`, which takes out its files and the 
 
 ## Player data: ProfileStore
 
-`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`, and a service that sets something up for each player once their data has loaded implements `OnPlayerLoaded`, which runs for players who loaded before it started too. New fields go in `src/game/player-data/shared/player-data.ts`; `Reconcile` gives old saves the new defaults. Studio and the specs use ProfileStore's mock store. Package: `@rbxts/profile-store`; `main.server.ts` starts the service by its file name, and `main.client.ts` the controller.
+`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`, and a service that sets something up for each player once their data has loaded implements `OnPlayerLoaded`, which runs for players who loaded before it started too. New fields go in `src/game/player-data/shared/player-data.ts`; `Reconcile` gives old saves the new defaults. The service reaches ProfileStore only through one small adapter, `server/game-storage.ts`, so the specs of the service, purchases and coins run on player data kept in memory (`MemoryStorage`), and a feature's spec builds the game's server systems with one call, `testGame()`, and the adapter's own spec on ProfileStore's mock store, which Studio uses too. What the client must not see, the purchase IDs, is saved beside the player's data (`SavedPlayerData`) and never sent. Package: `@rbxts/profile-store`; `main.server.ts` starts the service by its file name, and `main.client.ts` the controller.
 
 Each player's client gets a copy of their own data, never another player's: the service sends it once it has loaded and after each change, at most once a frame, and `PlayerDataController` (`src/game/player-data/client/`) keeps it, with `get()`, a `changed` signal and `whenLoaded`, for the UI to read. The client never sends player data.
 
 It also adds `PurchaseService` (`src/game/purchases/server/`), the game's one `ProcessReceipt`. A feature registers each developer product with a change of the buyer's data, `register(productId, (data) => ({ ...data, coins: data.coins + 100 }))`; the service grants each purchase once, keeping the latest 50 purchase IDs in the data, and tells Roblox it is granted only once a save that holds it has completed, so a crash or a failed save leaves Roblox to offer the receipt again. Beside it, `GamePassService` holds the game passes: a feature registers what a pass does, `register(passId, (player) => ...)`, which runs for each owner once their data has loaded and for a player who buys it in the game, and `owns(player, passId)` answers where it matters. The game ships no products of its own: their IDs are yours.
 
-To remove it, delete `src/game/player-data/` and `src/game/purchases/`, and run `pnpm remove @rbxts/profile-store`.
+It starts the game with coins, which tie these together: `CoinsService` (`src/game/coins/server/`) adds what a player earns in play to their saved data, doubled for owners of a VIP game pass, and sells a coin pack as a developer product; `CoinPickupService` (`src/features/coin-pickup/`) gives coins for touching a part tagged `CoinPickup` (a fully managed game has one in `world/Workspace/CoinPickup.rbxm`); `DailyBonusService` (`src/features/daily-bonus/`) gives a daily bonus when the player asks, through one rate-limited remote, with the day checked on the server from a saved time, so even a game without a coin in its world earns on first play; and a HUD in the corner, built from the UI primitives, shows the coins with a button that opens the purchase prompt, and the bonus button counting down to the next. Components read the player's data with `usePlayerData()`, which reads the state library's copy when the game has one. Nothing is on sale until you put your product and pass IDs in `src/game/coins/shared/coins.ts`.
+
+To remove it, `mise run add -- --data none`, which takes out player data, purchases and the coins, and keeps your own changes.
 
 ## Player data: Lapis
 
-`--data lapis` adds the same `PlayerDataService`, `PlayerDataController` and `PurchaseService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed (the first adds the purchase IDs). Lapis rejects data `validate` doesn't accept. Studio and the specs use `@rbxts/lapis-mockdatastore`; specs that load data skip in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
+`--data lapis` adds the same `PlayerDataService`, `PlayerDataController` and `PurchaseService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed (the first adds the purchase IDs). Lapis rejects data `validate` doesn't accept. Only its adapter, `server/game-storage.ts`, with that adapter's spec and `seed-player-data.ts`, differs; Studio and its spec use `@rbxts/lapis-mockdatastore`, and that spec skips in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
-To remove it, delete `src/game/player-data/` and `src/game/purchases/`, and run `pnpm remove @rbxts/lapis @rbxts/lapis-mockdatastore`.
+To remove it, `mise run add -- --data none`.
 
 ## Components: Flamework Components
 
-`--components flamework` adds `SpinnerComponent` (`src/features/spinner/server/spinner-component.ts`), a [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components) class that spins each part tagged `Spinner`; `world/Workspace/Spinner.rbxm` is one (with `--managed partial`, the test makes its own part), and `tests/e2e/spinner.luau` checks it turns. Package: `@flamework/components`; `main.server.ts` starts the component by its file name.
+`--components flamework` adds [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components), classes that attach behaviour to tagged instances, and its section of `AGENTS.md`: when a component earns its place over a service with a `Janitor` per tagged instance (the coin pickup's pattern), and how to name and clean one up. It adds no files. Package: `@flamework/components`; `main.server.ts` and `main.client.ts` start a component by its file name.
 
-To remove it, delete `src/features/spinner/`, the model and the end-to-end test, and run `pnpm remove @flamework/components`.
+To remove it, `mise run add -- --components none`.
 
 ## Components: Jecs
 
-`--components jecs` adds `SpinnerService`, which makes a [Jecs](https://github.com/Ukendio/jecs) entity for each part tagged `Spinner` and runs `spinnerSystem` each frame. Systems are functions of the world and the time, so `spinner-system.spec.ts` runs one on its own world. The same world part and end-to-end test come with it (with `--managed partial`, the test makes its own part). Package: `@rbxts/jecs`.
+`--components jecs` adds [Jecs](https://github.com/Ukendio/jecs), an entity component system, and its section of `AGENTS.md`: one world for the game, and systems written as functions of the world and the time, so a spec runs one on its own world. It adds no files. Package: `@rbxts/jecs`.
 
-To remove it, delete `src/features/spinner/`, the model, and the end-to-end test, and `pnpm remove @rbxts/jecs`.
+To remove it, `mise run add -- --components none`.
 
 ## Assets: Asphalt
 

@@ -180,7 +180,6 @@ const PATHS: [string, string][] = [
 	["`src/platform/", "`projects/common/src/platform/"],
 	["`world/Workspace/", "`projects/<place>/world/Workspace/"],
 	["// src/app/client/ui-controller.tsx", "// projects/<place>/src/app/client/ui-controller.tsx"],
-	["`tests/e2e/spinner.luau`", `\`projects/${SHARED_TESTS_PLACE}/tests/e2e/spinner.luau\``],
 	["`src/app/client/app.tsx`", "each place's `src/app/client/app.tsx`"],
 	["`src/app/client/main.client.ts`", "each place's `src/app/client/main.client.ts`"],
 	["`src/app/server/main.server.ts`", "each place's `src/app/server/main.server.ts`"],

@@ -337,7 +337,7 @@ test("--help gives each add-on flag its values and each language's default", () 
 	const help = spawnSync("node", [CLI, "--help"], { encoding: "utf8" }).stdout.replace(/\s+/g, " ");
 	assert.match(
 		help,
-		/--components <library> components: Luau: observers \(default\), jecs, none; TypeScript: flamework \(default\), jecs, none/,
+		/--components <library> components: Luau: observers \(default\), jecs, none; TypeScript: flamework, jecs, none \(default\)/,
 	);
 	assert.match(help, /--assets <tool> asset uploads: asphalt \(default with --managed full\), none \(default\)/);
 	assert.match(help, /--language <language> the game's language/);

@@ -1,12 +1,21 @@
 {
+	"include": [
+		"../shared/files"
+	],
+	"agents": "../shared/AGENTS.md",
 	"replaceAgentsSection": "Player data",
 	"dependencies": {
 		"@rbxts/lapis": "0.3.8",
 		"@rbxts/lapis-mockdatastore": "0.3.7"
 	},
-	"byUi": {
-		"vide": {
-			"agents": "AGENTS.vide.md"
+	"variants": [
+		{
+			"when": "ui=react",
+			"files": "../shared/files-react"
+		},
+		{
+			"when": "ui=vide",
+			"files": "../shared/files-vide"
 		}
-	}
+	]
 }
