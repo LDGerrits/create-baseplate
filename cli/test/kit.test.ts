@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { templateBase } from "../src/base/template.ts";
 import { languages } from "../src/domain/add-ons/language.ts";
 import { composeKit } from "../src/domain/kit/compose.ts";
 import {
@@ -210,4 +211,21 @@ test("the longest path covering a file decides whether the kit has it", () => {
 	assert.ok(isKitFile(kit, "x/z") && isKitFile(kit, "x/y/w") && !isKitFile(kit, "xy"));
 	assert.ok(kitHas(kit, { managed: "partial" } as Model, "x/z"));
 	assert.ok(!kitHas(kit, { managed: "partial" } as Model, "x/y/w"));
+});
+
+test("a game's Renovate leaves the tools the kit owns alone: they move with create-baseplate", () => {
+	for (const { value: language } of languages) {
+		const kit = kitOf(language);
+		const renovate = JSON.parse(
+			fs.readFileSync(path.join(templateBase(language), ".github", "renovate.json"), "utf8"),
+		) as { packageRules: { matchPackageNames?: string[]; enabled?: boolean }[] };
+		const off = renovate.packageRules
+			.filter((rule) => rule.enabled === false)
+			.flatMap((rule) => rule.matchPackageNames ?? []);
+		assert.ok((kit.ownedTools ?? []).length > 0);
+		for (const tool of kit.ownedTools ?? []) {
+			const repo = tool.replace(/^github:/, "");
+			assert.ok(off.includes(repo) && off.includes(tool), `${language}: Renovate updates ${tool}`);
+		}
+	}
 });

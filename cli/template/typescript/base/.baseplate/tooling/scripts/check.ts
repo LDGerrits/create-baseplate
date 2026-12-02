@@ -28,8 +28,10 @@ const steps: Step[] = [
 	{ name: "compile", command: "mise run --quiet --skip-deps compile", needs: FORMATTED },
 	// Tests named so they never run, and services nothing starts.
 	{ name: "sources", command: "node .baseplate/tooling/scripts/check-sources.ts", needs: FORMATTED },
-	// A project that keeps a Rokit, Aftman or Foreman file besides mise.toml: the two must pin alike.
-	...(model.toolManager === undefined
+	// A project that keeps a Rokit, Aftman or Foreman file besides mise.toml: the two must pin alike. And
+	// the tools the tooling runs stay at the versions it was built for (kit-tools.json).
+	...(model.toolManager === undefined &&
+	(model.adopted || !fs.existsSync(path.join(ROOT, ".baseplate", "tooling", "kit-tools.json")))
 		? []
 		: [{ name: "pins", command: "node .baseplate/tooling/scripts/check-pins.ts", needs: ["generate"] }]),
 	// Fails on a file in assets/ that isn't uploaded yet: `mise run assets` uploads it.

@@ -5,9 +5,9 @@ description: Keeping a game up to date, npm and yarn, Studio, removing an add-on
 
 ## How do I keep my game up to date?
 
-The game's tools and packages, with Renovate: `.github/renovate.json` proposes updates two weeks after each release, and the game's CI checks each one before it merges. A tool's pin also needs its checksums in `mise.lock`, which `.github/workflows/renovate-fixups.yml` adds on Renovate's branches.
+The game's tools and packages, with Renovate: `.github/renovate.json` proposes updates two weeks after each release, and the game's CI checks each one before it merges. A tool's pin also needs its checksums in `mise.lock`, which `.github/workflows/renovate-fixups.yml` adds on Renovate's branches. The tools Baseplate's tooling runs (Rojo, Lune, luau-lsp, ree, rur, ror and rbx-merge) are the exception: they stay at the versions the tooling was built for and move with create-baseplate, since its scripts may not work with another version.
 
-The template's agent files (`AGENTS.md`, the skills, the hooks and the agent tools' settings) follow the create-baseplate version in `.baseplate/project.json`'s `version`: Renovate moves it, and `create-baseplate sync` brings them up to that version, keeping your edits (see [keeping the agent files current](/agents/#keeping-the-agent-files-current)). The rest of the template, no: there's no command for it, and once created, the game is yours. Its `.baseplate/project.json` records where it started:
+The template's agent files (`AGENTS.md`, the skills, the hooks and the agent tools' settings) follow the create-baseplate version in `.baseplate/project.json`'s `version`: Renovate moves it, and `create-baseplate sync` brings them up to that version, keeping your edits (see [keeping the agent files current](/agents/#keeping-the-agent-files-current)). Without Renovate, `pnpm dlx create-baseplate@latest upgrade` does it in one step: it syncs the game to the latest version, then installs and runs the check. The rest of the template, no: there's no command for it, and once created, the game is yours. Its `.baseplate/project.json` records where it started:
 
 ```json
 {

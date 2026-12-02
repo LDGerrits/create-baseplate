@@ -58,6 +58,11 @@ export interface Kit {
 	edits?: KitEdit[];
 	/** The tools of base's mise.toml `[tools]` that a project made without one pins; the versions stay in base. */
 	tools?: KitName[];
+	/**
+	 * The tools of base's mise.toml that the tooling runs, at the versions it was built for: a game that pins
+	 * one gets base's version on each sync, and the check fails where its pin differs.
+	 */
+	ownedTools?: string[];
 	/** The devDependencies of base's package.json that a project made without one has; the versions stay in base. */
 	packages?: KitName[];
 }

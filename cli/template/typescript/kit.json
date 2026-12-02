@@ -610,6 +610,15 @@
 			"to": "Compile, then run the project's tests, when it has any: none yet, and no test framework (AGENTS.md says how to add one)"
 		}
 	],
+	"ownedTools": [
+		"github:rojo-rbx/rojo",
+		"github:lune-org/lune",
+		"github:JohnnyMorganz/luau-lsp",
+		"github:Anime-Vanguards/roblox-engine-emulator",
+		"github:Anime-Vanguards/roblox-ui-renderer",
+		"github:Anime-Vanguards/roblox-object-renderer",
+		"github:kennethloeffler/rbx-merge"
+	],
 	"tools": [
 		{
 			"name": "node"

@@ -18,6 +18,7 @@ import {
 	tasksLeftOut,
 	variantFiles,
 } from "./kit.ts";
+import { KIT_TOOLS_FILE, kitToolsText, kitToolVersions } from "./kit-tools.ts";
 import { addKitPackages, kitMise, kitMiseLock } from "./project-files.ts";
 import { removeTasks } from "./tasks.ts";
 
@@ -82,6 +83,11 @@ export function composeKit(
 			markDown(path.join(out, file), model);
 		} else makeLink(path.join(out, file), link);
 		written.push(file);
+	}
+	// The versions of the tools the tooling runs, which it was built for: sync keeps the game's pins at them.
+	if (fs.existsSync(path.dirname(path.join(out, KIT_TOOLS_FILE)))) {
+		fs.writeFileSync(path.join(out, KIT_TOOLS_FILE), kitToolsText(kitToolVersions(language, kit)));
+		written.push(KIT_TOOLS_FILE);
 	}
 	if (options.into === undefined) {
 		const mise = path.join(dir, "mise.toml");

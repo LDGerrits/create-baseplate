@@ -59,7 +59,7 @@ Skills in `.agents/skills/` cover what only some tasks need. `AGENTS.md` says wh
 | `edit-world` | (Not with `--managed partial`.) The map and lighting in `world/`: looking at it, changing it in Studio or in files, syncing back. |
 | `drive-studio` | Playtesting in real Studio through its MCP server. |
 | `release` | Making a commit ready to publish. Agents don't publish: a hook stops it, and the skill says what to tell you. |
-| `upgrade` | A Renovate update, a `.baseplate-new` file to merge, and the pins that need care (Rojo, Rogen, rbx-forge). |
+| `upgrade` | A Renovate update, a `.baseplate-new` file to merge, and the tools that move only with create-baseplate (Rojo, ree, rur and the rest the tooling runs, Rogen, rbx-forge). |
 
 An [empty project](/cli/#an-empty-project) has the skills that serve any Rojo project, `drive-studio`, `edit-world`, `release` and `upgrade`, and an `AGENTS.md` made of the kit's sections: where to look things up, the check, the skills, where code goes (written from `default.project.json`, with each folder's side), what the check says about tests, the map in Studio, packages and releases. It says nothing of layers, features or the starter's libraries.
 
@@ -90,7 +90,7 @@ The agent files are `AGENTS.md`, the skills, the hooks and the agent tools' sett
 - A file the game deleted stays deleted.
 - Where both changed the same lines, the game's file stays and the template's version goes beside it as `<file>.baseplate-new`. The check fails until someone merges it by hand and deletes that file.
 
-`.baseplate/agent-files.json` records the files as the template last wrote them, the base of the next merge; the guard keeps agents from editing it. The check fails while the agent files lag behind the pin, and `mise run install` runs the sync when the pin moved. To move by hand, change `version` in `.baseplate/project.json` and run `mise run install`, which runs the sync (an agent does the same, since the guard blocks `pnpm dlx`). Outside a game, or to only see whether anything would change, people run `pnpm dlx create-baseplate@<version> sync`, with `--check` to change nothing.
+`.baseplate/agent-files.json` records the files as the template last wrote them, the base of the next merge; the guard keeps agents from editing it. The check fails while the agent files lag behind the pin, and `mise run install` runs the sync when the pin moved. To move by hand, change `version` in `.baseplate/project.json` and run `mise run install`, which runs the sync (an agent does the same, since the guard blocks `pnpm dlx`). Outside a game, or to only see whether anything would change, people run `pnpm dlx create-baseplate@<version> sync`, with `--check` to change nothing. `pnpm dlx create-baseplate@latest upgrade` moves a game to the latest version in one step: the sync, then the install and the check (see [upgrading a game](/cli/#upgrading-a-game)).
 
 ## Windows
 

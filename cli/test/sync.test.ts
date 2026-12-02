@@ -679,3 +679,101 @@ test("sync replaces the tooling and leaves what is installed in it", () => {
 	assert.equal(fs.readFileSync(installed, "utf8"), "kept");
 	assert.equal(sync(dir, "--check").status, 0, "what is installed isn't the tooling's");
 });
+
+test("sync sets the tools the tooling runs back to the versions it was built for, with their lock", () => {
+	const dir = createGame("--language", "luau");
+	const kitTools = JSON.parse(fs.readFileSync(path.join(dir, ".baseplate/tooling/kit-tools.json"), "utf8"));
+	const ree = "github:Anime-Vanguards/roblox-engine-emulator";
+	const built = kitTools[ree] as string;
+	assert.match(built, /^\d+\.\d+\.\d+$/);
+	const mise = path.join(dir, "mise.toml");
+	const lock = path.join(dir, "mise.lock");
+	const original = { mise: fs.readFileSync(mise, "utf8"), lock: fs.readFileSync(lock, "utf8") };
+	fs.writeFileSync(mise, original.mise.replace(`"${ree}" = { version = "${built}"`, `"${ree}" = { version = "99.0.0"`));
+	fs.writeFileSync(
+		lock,
+		original.lock.replace(`version = "${built}"\nbackend = "${ree}"`, `version = "99.0.0"\nbackend = "${ree}"`),
+	);
+	const check = sync(dir, "--check");
+	assert.equal(check.status, 1);
+	assert.match(check.stdout, /roblox-engine-emulator.*99\.0\.0.*run create-baseplate sync/);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.match(run.stdout, new RegExp(`roblox-engine-emulator.*99\\.0\\.0.*${built.replaceAll(".", "\\.")}`));
+	assert.equal(fs.readFileSync(mise, "utf8"), original.mise);
+	assert.equal(fs.readFileSync(lock, "utf8"), original.lock);
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});
+
+test("sync leaves the tools of a project that existed before Baseplate as the project pins them", () => {
+	const dir = createGame("--language", "luau", "--start", "empty");
+	saveRecord(dir, { ...recordOf(dir), adopted: "agents" });
+	const mise = path.join(dir, "mise.toml");
+	const text = fs
+		.readFileSync(mise, "utf8")
+		.replace(/^"github:rojo-rbx\/rojo" = "[^"]+"$/m, '"github:rojo-rbx/rojo" = "7.4.4"');
+	fs.writeFileSync(mise, text);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.equal(fs.readFileSync(mise, "utf8"), text);
+});
+
+test("sync locks a tool the tooling runs that the game's lock left out", () => {
+	const dir = createGame("--language", "luau");
+	const lock = path.join(dir, "mise.lock");
+	const original = fs.readFileSync(lock, "utf8");
+	fs.writeFileSync(
+		lock,
+		original.replace(/\[\[tools\."github:kennethloeffler\/rbx-merge"\]\][\s\S]*?(?=\n\[\[tools\.)/, ""),
+	);
+	assert.notEqual(fs.readFileSync(lock, "utf8"), original);
+	assert.equal(sync(dir, "--check").status, 1);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.equal(fs.readFileSync(lock, "utf8"), original);
+});
+
+test("sync keeps Biome's new lock entry when it also moves a tool the tooling runs", () => {
+	const dir = createGame("--language", "luau", "--start", "empty");
+	fs.writeFileSync(path.join(dir, "biome.json"), "{}\n");
+	const mise = path.join(dir, "mise.toml");
+	fs.writeFileSync(mise, fs.readFileSync(mise, "utf8").replace(/^("github:rojo-rbx\/rojo" = )"[^"]+"$/m, '$1"7.0.0"'));
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	const lock = fs.readFileSync(path.join(dir, "mise.lock"), "utf8");
+	assert.match(lock, /^\[\[tools\."aqua:biomejs\/biome"\]\]$/m);
+	assert.match(fs.readFileSync(mise, "utf8"), /^"github:rojo-rbx\/rojo" = "7\.7\.1"$/m);
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});
+
+test("sync turns off a game's Renovate updates of the tools the tooling runs, in place of its rules for them", () => {
+	const dir = createGame("--language", "typescript");
+	const file = path.join(dir, ".github/renovate.json");
+	const now = fs.readFileSync(file, "utf8");
+	const rule = /,\n\t\t\{\n\t\t\t"description": "The tools Baseplate's tooling runs[\s\S]*?\n\t\t\}(?=\n)/.exec(
+		now,
+	)?.[0];
+	assert.ok(rule !== undefined);
+	const old = now.replace(
+		rule,
+		`,
+		{
+			"description": "Never merged without a person: a Rojo update needs a check that CI can't make, that rbx-forge supports its Studio plugin",
+			"matchPackageNames": ["rojo-rbx/rojo", "github:rojo-rbx/rojo"],
+			"automerge": false
+		},
+		{
+			"description": "ree, rur and ror (Anime-Vanguards' engine emulator and renderers) release together and often: one update for the three, so the tests, the pictures and the renders move as one",
+			"matchPackageNames": ["/^Anime-Vanguards\\\\//"],
+			"groupName": "ree, rur and ror"
+		}`,
+	);
+	fs.writeFileSync(file, old);
+	const check = sync(dir, "--check");
+	assert.equal(check.status, 1);
+	assert.match(check.stdout, /renovate\.json updates the tools the tooling runs/);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.equal(fs.readFileSync(file, "utf8"), now);
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+});

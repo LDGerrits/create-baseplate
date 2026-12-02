@@ -38,6 +38,7 @@ import type { GameSpec } from "../../domain/game/spec.ts";
 import { withBiomePin } from "../../domain/kit/biome-pin.ts";
 import { makeLink } from "../../domain/kit/compose.ts";
 import { baseLinks, kitOf, modelOf, TASKS_FILE } from "../../domain/kit/kit.ts";
+import { KIT_TOOLS_FILE, withKitTools, withKitToolsRenovate } from "../../domain/kit/kit-tools.ts";
 import { migrateMise } from "../../domain/kit/tasks.ts";
 import { groupsOf, withGroupPaths } from "../../domain/kit/tooling-paths.ts";
 
@@ -297,6 +298,22 @@ function applySync(
 		tooling !== undefined && language !== undefined && isLanguage(language)
 			? withBiomePin(dir, language, pathed ?? mise)
 			: {};
+	// The tools the tooling runs, at the versions this version's tooling was built for; a project that existed
+	// before Baseplate keeps its own.
+	const kitToolsText = tooling?.files[KIT_TOOLS_FILE];
+	const holdsKitTools =
+		kitToolsText !== undefined &&
+		language !== undefined &&
+		isLanguage(language) &&
+		readOrigin(dir)?.adopted === undefined;
+	const kitTools = holdsKitTools
+		? withKitTools(dir, language, JSON.parse(kitToolsText) as Record<string, string>, {
+				mise: biome.mise ?? pathed ?? mise,
+				lock: biome.lock,
+			})
+		: { moved: [] };
+	// The game's Renovate leaves them to create-baseplate.
+	const renovate = holdsKitTools ? withKitToolsRenovate(dir, language) : undefined;
 	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
 	const ours = readAgentFiles(dir);
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
@@ -333,8 +350,21 @@ function applySync(
 				"✗ The project has a biome.json but mise.toml or mise.lock lacks Biome: run create-baseplate sync, which adds it.",
 			);
 		}
+		for (const moved of kitTools.moved)
+			console.log(
+				`✗ mise.toml pins ${moved.replace(" → ", ", but this version's tooling runs ")}: run create-baseplate sync.`,
+			);
+		if (kitTools.moved.length === 0 && kitTools.lock !== undefined)
+			console.log("✗ mise.lock doesn't lock the tools the tooling runs at their pins: run create-baseplate sync.");
+		if (renovate !== undefined)
+			console.log(
+				"✗ .github/renovate.json updates the tools the tooling runs, which move with create-baseplate: run create-baseplate sync.",
+			);
 		for (const clash of clashes) console.log(`✗ ${clash} isn't merged yet: merge it by hand, then delete it.`);
 		return changed ||
+			kitTools.mise !== undefined ||
+			kitTools.lock !== undefined ||
+			renovate !== undefined ||
 			toolingStale ||
 			mise !== undefined ||
 			pathed !== undefined ||
@@ -370,6 +400,13 @@ function applySync(
 	if (biome.lock !== undefined) {
 		fs.writeFileSync(path.join(dir, "mise.lock"), biome.lock);
 		console.log("updated mise.lock: locked Biome");
+	}
+	if (kitTools.mise !== undefined) fs.writeFileSync(miseFile, kitTools.mise);
+	if (kitTools.lock !== undefined) fs.writeFileSync(path.join(dir, "mise.lock"), kitTools.lock);
+	for (const moved of kitTools.moved) console.log(`updated mise.toml: ${moved}, the version the tooling runs`);
+	if (renovate !== undefined) {
+		fs.writeFileSync(path.join(dir, ".github", "renovate.json"), renovate);
+		console.log(".github/renovate.json: leaves the tools the tooling runs to create-baseplate, which moves them");
 	}
 	if (record) writeBase(dir, { version, files: plan.base });
 	if (pinned !== version) pinVersion(dir, version);
