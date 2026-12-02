@@ -32,6 +32,16 @@ whileSimulating("Lapis storage", () => {
 		expect(gameStorage("Test_Earlier").open(7, noCancel, notLost)?.read()).toEqual({ coins: 5, purchaseIds: [], lastDailyBonus: 0 });
 	});
 
+	it("gives data the previous version saved the field added since", () => {
+		// Saved after the first migration, before the daily bonus's field existed.
+		seedPlayerData(store, "Test_Previous", 8, { coins: 5, purchaseIds: ["x"] }, 1);
+		expect(gameStorage("Test_Previous").open(8, noCancel, notLost)?.read()).toEqual({
+			coins: 5,
+			purchaseIds: ["x"],
+			lastDailyBonus: 0,
+		});
+	});
+
 	it("saves at once, and keeps what it saved for the next session", () => {
 		const name = `Test_${++collections}`;
 		const data = gameStorage(name).open(2, noCancel, notLost);
