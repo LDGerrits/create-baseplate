@@ -30,7 +30,7 @@ export const withoutBiomePin = (text: string) =>
 const pinsBiome = (mise: string) => /^\s*"?[\w:@/.-]*biome"?\s*=/m.test(mise);
 
 /** The name of each tool's table in a mise.lock, with its text, and the text before the first. */
-function lockBlocks(lock: string): { head: string; blocks: { name: string; text: string }[] } {
+export function lockBlocks(lock: string): { head: string; blocks: { name: string; text: string }[] } {
 	const [head = "", ...blocks] = lock.split(/\n(?=\[\[tools\.)/);
 	return {
 		head,

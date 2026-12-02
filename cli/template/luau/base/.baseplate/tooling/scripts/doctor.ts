@@ -7,6 +7,8 @@ import { gameRoot, gameSettings, generatedProjects, readRecord, wallyFolders } f
 import { readCheckOff } from "./rules.ts";
 import { wslLocalAppData } from "./studio.ts";
 import { type Host, realHost, SERVER, studioLauncher } from "./studio-mcp.ts";
+import { KIT_TOOLS_FIX, kitToolPinned, kitToolsDriftIn } from "./tool-pins.ts";
+import { findUpdate, UPGRADE_COMMAND, type UpdateDeps, updateMessage } from "./updates.ts";
 import { mainCheckout } from "./worktree.ts";
 
 export type Status = "ok" | "warn" | "fail";
@@ -166,6 +168,20 @@ export function checkOffCheck(host: DoctorHost): Check | undefined {
 		`The check leaves out ${off.map(([step, why]) => `${step} (${why})`).join(", ")}, turned off in .baseplate/project.json's check.off. Until they are back on, what they cover isn't checked.`,
 		"mise run check -- --include-off shows what they report; fix it, then delete the step's line from check.off in .baseplate/project.json",
 	);
+}
+
+/** The tools the tooling runs, at the versions it was built for. */
+export function kitToolsCheck(host: DoctorHost): Check | undefined {
+	const drift = kitToolsDriftIn(host.root, host.readFile);
+	if (drift === undefined) return undefined;
+	if (drift.length === 0) return ok("kit-tools", "The tools Baseplate's tooling runs are at its versions");
+	return fail("kit-tools", `${drift.map(kitToolPinned).join("; ")}.`, KIT_TOOLS_FIX);
+}
+
+/** A newer create-baseplate than the game pins, where Renovate doesn't bring it; never in CI. */
+export async function updateCheck(root: string, deps?: UpdateDeps): Promise<Check | undefined> {
+	const update = await findUpdate(root, deps);
+	return update === undefined ? undefined : warn("update", `${updateMessage(update)}.`, UPGRADE_COMMAND);
 }
 
 export function hooksCheck(host: DoctorHost): Check {
@@ -398,6 +414,7 @@ export function runChecks(host: DoctorHost): Check[] {
 		packagesCheck(host),
 		generatedCheck(host),
 		checkOffCheck(host),
+		kitToolsCheck(host),
 		hooksCheck(host),
 		...(mise.status === "ok" ? [rbxMergeCheck(host)] : []),
 		...envCheck(host),
@@ -428,7 +445,9 @@ export function render(checks: Check[]): string {
 }
 
 if (import.meta.main) {
-	const checks = runChecks(realDoctorHost(gameRoot()));
+	const root = gameRoot();
+	const update = await updateCheck(root);
+	const checks = [...runChecks(realDoctorHost(root)), ...(update === undefined ? [] : [update])];
 	const failed = checks.some((check) => check.status === "fail");
 	if (process.argv.includes("--json")) console.log(JSON.stringify({ ok: !failed, checks }));
 	else console.log(render(checks));

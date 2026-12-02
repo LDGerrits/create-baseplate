@@ -1,8 +1,10 @@
 [tools]
 node = "24.22.1"
 pnpm = "12.18.0"
-# rbx-forge patches Rojo's Studio plugin to connect by itself, and supports the plugin of Rojo 7.7.0
-# and 7.7.1. Before upgrading Rojo, check that rbx-forge supports the new version.
+# Some of these are the tools Baseplate's tooling runs, which .baseplate/tooling/kit-tools.json lists:
+# they are pinned at the versions it was built for and move with it (create-baseplate sync or upgrade
+# sets them), and the check fails on one changed by hand. rbx-forge patches Rojo's Studio plugin to
+# connect by itself, and supports the plugin of Rojo 7.7.0 and 7.7.1.
 "github:rojo-rbx/rojo" = "7.7.1"
 "github:howmanyslop/sloptor" = "2.8.3"
 "github:lune-org/lune" = "0.11.1"

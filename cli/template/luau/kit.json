@@ -626,6 +626,15 @@
 			"to": "\"kampfkarren.selene-vscode\""
 		}
 	],
+	"ownedTools": [
+		"github:rojo-rbx/rojo",
+		"github:lune-org/lune",
+		"github:JohnnyMorganz/luau-lsp",
+		"github:Anime-Vanguards/roblox-engine-emulator",
+		"github:Anime-Vanguards/roblox-ui-renderer",
+		"github:Anime-Vanguards/roblox-object-renderer",
+		"github:kennethloeffler/rbx-merge"
+	],
 	"tools": [
 		{
 			"name": "node"

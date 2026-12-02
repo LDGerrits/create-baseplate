@@ -12,6 +12,7 @@ import {
 	generatedCheck,
 	gitCheck,
 	hooksCheck,
+	kitToolsCheck,
 	packagesCheck,
 	platformCheck,
 	rbxMergeCheck,
@@ -22,7 +23,9 @@ import {
 	summary,
 	toolsCheck,
 	trustCheck,
+	updateCheck,
 } from "./doctor.ts";
+import type { UpdateDeps } from "./updates.ts";
 
 type Replies = Record<string, { status?: number; stdout?: string }>;
 
@@ -386,4 +389,36 @@ test("without mise the tool checks are left out, and mise is what fails", () => 
 		checks.find((check) => check.id === "mise")?.fix,
 		"curl https://mise.run | sh, then open a new terminal",
 	);
+});
+
+test("kit tools: fails where mise.toml pins a tool the tooling runs at another version, and says how to move it", () => {
+	const { host, root } = setup();
+	assert.equal(kitToolsCheck(host), undefined, "no tooling, nothing to say");
+	write(root, ".baseplate/project.json", JSON.stringify({ language: "luau" }));
+	write(root, ".baseplate/tooling/kit-tools.json", JSON.stringify({ "github:rojo-rbx/rojo": "7.7.1" }));
+	write(root, "mise.toml", '[tools]\n"github:rojo-rbx/rojo" = "7.7.1"\n');
+	assert.equal(kitToolsCheck(host)?.status, "ok");
+	write(root, "mise.toml", '[tools]\n"github:rojo-rbx/rojo" = "7.8.0"\n');
+	const check = kitToolsCheck(host);
+	assert.equal(check?.status, "fail");
+	assert.match(check?.message ?? "", /rojo-rbx\/rojo at 7\.8\.0.*7\.7\.1/);
+	assert.match(check?.fix ?? "", /create-baseplate@latest upgrade/);
+	write(root, ".baseplate/project.json", JSON.stringify({ language: "luau", adopted: "agents" }));
+	assert.equal(kitToolsCheck(host), undefined, "a project that existed before Baseplate keeps its own pins");
+});
+
+test("update: warns where a newer create-baseplate is out, with the command that moves the game, and not in CI", async () => {
+	const { root } = setup();
+	write(root, ".baseplate/project.json", JSON.stringify({ version: "0.3.0" }));
+	const deps = (env: Record<string, string>): UpdateDeps => ({
+		env,
+		now: () => 0,
+		latest: async () => "0.4.0",
+		git: () => "",
+	});
+	const check = await updateCheck(root, deps({}));
+	assert.equal(check?.status, "warn");
+	assert.match(check?.message ?? "", /0\.4\.0 is out.*0\.3\.0/);
+	assert.equal(check?.fix, "pnpm dlx create-baseplate@latest upgrade");
+	assert.equal(await updateCheck(root, deps({ CI: "1" })), undefined);
 });

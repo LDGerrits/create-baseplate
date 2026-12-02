@@ -108,6 +108,16 @@ pnpm dlx create-baseplate@<version> sync --check  # change nothing; exit 1 if an
 
 `sync` brings a game's agent files (`AGENTS.md`, skills, hooks and the agent tools' settings) up to that version's template, for the add-ons in `.baseplate/project.json`'s `addOns` (an empty project has none), and keeps the game's own edits. It exits with 1 when an edit clashes with the template's change, leaving the template's version beside the file as `<file>.baseplate-new`. A starter game normally doesn't need it run by hand: Renovate moves the `version` in `.baseplate/project.json` and the game's workflow runs the sync. An empty project has no Renovate setup, so it stays on its version until you move it: change that version in `.baseplate/project.json` and run `mise run install`, which runs `sync` (an agent does this too: its guard blocks `pnpm dlx`). With `BASEPLATE_CLI` set to a build's `dist/index.js`, `mise run install` runs that build's `sync` instead, as for a version not on npm; so do `mise run add` and `mise run doc`. See [keeping the agent files current](/agents/#keeping-the-agent-files-current). A game made before the kit's npm packages moved into `.baseplate/tooling` is moved by its first `sync`: the record leaves `package.json`'s `baseplate` field for `.baseplate/project.json`; the kit's packages leave `package.json` (a Luau game's `package.json`, lockfile, workspace file and root `node_modules` go when nothing else is in them, and the project's own packages stay); `tsconfig.node.json` goes; `rbx-forge.config.ts` and `jest.config.ts` import only the types of the kit's packages; and `mise.toml`'s paths, `.gitignore` and the Renovate files follow. It names each change and what it left for you, and `mise run install` then installs the tooling's packages.
 
+`sync` also sets the tools Baseplate's tooling runs (Rojo, Lune, luau-lsp, ree, rur, ror and rbx-merge) to the versions that version's tooling was built for, in `mise.toml`, with their entries in `mise.lock` taken from the template's lock. The tooling lists those versions in `.baseplate/tooling/kit-tools.json`; the check (its `pins` step) and `mise run doctor` fail where `mise.toml` pins one at another version, the guard keeps agents from moving one, and the game's Renovate leaves them alone, so they move only with create-baseplate. A project that existed before Baseplate (`adopt`) keeps its own pins.
+
+## Upgrading a game
+
+```sh
+pnpm dlx create-baseplate@latest upgrade   # in the game's folder
+```
+
+`upgrade` moves a game to the create-baseplate that runs it, in one step: it does what `sync` does (the agent files, `.baseplate/tooling`, the tools the tooling runs and the `version` in `.baseplate/project.json`), then runs `mise install`, `mise run install` and `mise run check`, and stops at the first that fails. Look over the change with `git diff` and commit it. Where an edit of yours clashes with the template's, it stops after the sync, leaving `<file>.baseplate-new` files to merge, and names the commands to run after. It won't move a game to an older version than the one it pins. To create a game in a folder named `upgrade`, write `./upgrade`.
+
 ## Changing a game's add-ons
 
 ```sh
@@ -140,5 +150,7 @@ mise run doctor                            # in a game, for the game alone
 ```
 
 `doctor` is for when something doesn't work, and before creating a game. On any machine it checks Node against the CLI's `engines`, the platform, git and its name and email, mise (and whether it is installed in a folder this terminal doesn't search yet), the coding agents it finds, and Roblox Studio with Rojo's plugin (on Windows, macOS, and under WSL the Windows one). In a game it also runs the game's own `mise run doctor`: whether mise trusts the folder, the pinned tools and packages are installed, the generated files are there, the commit hook and rbx-merge's git driver are set up, `.env` has all the keys of a task that has some of them (it names the task, and never prints a value), and Studio's MCP server is registered with the agent tools the game was made for. For a missing piece the fix is usually `mise install` or `mise run install`.
+
+Where a newer create-baseplate is out than the game pins, the game's doctor warns, with `pnpm dlx create-baseplate@latest upgrade` as the fix, unless Renovate runs for the game (it has a Renovate config and a commit or branch of Renovate's), since Renovate then opens the update. It asks npm at most once a day, for two seconds at most, and says nothing offline, in CI (`CI` or `GITHUB_ACTIONS` set) or with `BASEPLATE_NO_UPDATE_CHECK=1`.
 
 Each check is `ok`, `warn` or `fail`. It exits with 1 only when a check fails. A game made before `doctor` has no `mise run doctor` until `create-baseplate sync` brings its tooling up to date. To create a game in a folder named `doctor`, write `./doctor`.

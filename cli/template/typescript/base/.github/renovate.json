@@ -31,14 +31,24 @@
 			"allowedVersions": "<0.10.0"
 		},
 		{
-			"description": "Never merged without a person: a Rojo update needs a check that CI can't make, that rbx-forge supports its Studio plugin",
-			"matchPackageNames": ["rojo-rbx/rojo", "github:rojo-rbx/rojo"],
-			"automerge": false
-		},
-		{
-			"description": "ree, rur and ror (Anime-Vanguards' engine emulator and renderers) release together and often: one update for the three, so the tests, the pictures and the renders move as one",
-			"matchPackageNames": ["/^Anime-Vanguards\\//"],
-			"groupName": "ree, rur and ror"
+			"description": "The tools Baseplate's tooling runs (Rojo, Lune, luau-lsp, ree, rur, ror, rbx-merge) stay at the versions it was built for: the update of create-baseplate's version moves them with it",
+			"matchPackageNames": [
+				"rojo-rbx/rojo",
+				"github:rojo-rbx/rojo",
+				"lune-org/lune",
+				"github:lune-org/lune",
+				"JohnnyMorganz/luau-lsp",
+				"github:JohnnyMorganz/luau-lsp",
+				"Anime-Vanguards/roblox-engine-emulator",
+				"github:Anime-Vanguards/roblox-engine-emulator",
+				"Anime-Vanguards/roblox-ui-renderer",
+				"github:Anime-Vanguards/roblox-ui-renderer",
+				"Anime-Vanguards/roblox-object-renderer",
+				"github:Anime-Vanguards/roblox-object-renderer",
+				"kennethloeffler/rbx-merge",
+				"github:kennethloeffler/rbx-merge"
+			],
+			"enabled": false
 		}
 	],
 	"description": "Updates for this game. Its CI runs the full check on each update, so an update merges only when the game still builds and passes its tests.",

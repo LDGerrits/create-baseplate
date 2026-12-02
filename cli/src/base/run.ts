@@ -14,3 +14,10 @@ export function run(command: string, args: string[], dir: string): Promise<strin
 		child.on("close", (code) => resolve(code === 0 ? undefined : output.trim()));
 	});
 }
+
+/** Runs a command in `dir` with its output on the terminal, and waits for it. Returns its exit code, or why it didn't start. */
+export function runShown(command: string, args: string[], dir: string): { status: number; error?: string } {
+	const result = spawn.sync(command, args, { cwd: dir, stdio: "inherit" });
+	if (result.error) return { status: 1, error: result.error.message };
+	return { status: result.status ?? 1 };
+}

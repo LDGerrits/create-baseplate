@@ -1,6 +1,6 @@
 ---
 name: upgrade
-description: Update the game's tools and packages, or bring its agent files up to a new create-baseplate version. Use for a Renovate pull request, a `.baseplate-new` file, a failing `agent-files` check, or a tool or package update.
+description: Update the game's tools and packages, or bring its agent files and tooling up to a new create-baseplate version. Use for a Renovate pull request, a `.baseplate-new` file, a failing `agent-files` check, or a tool or package update.
 ---
 
 # Upgrade
@@ -19,7 +19,9 @@ description: Update the game's tools and packages, or bring its agent files up t
 
 A tool's pin in `mise.toml` is locked: `mise install` refuses a tool the lock doesn't list. The edit hook runs `mise lock` after each change to `mise.toml` (in a tool without hooks, run it yourself), and Renovate's branches do it in CI.
 
-- **Rojo** is pinned to a version rbx-forge supports, because forge patches Rojo's Studio plugin. Before a Rojo update, check forge's release notes for support of the new version, and test `mise run dev`.
+- **Rojo, Lune, luau-lsp, ree, rur, ror and rbx-merge** are the tools Baseplate's tooling runs, pinned in `mise.toml` at the versions it was built for (`.baseplate/tooling/kit-tools.json`). They move with create-baseplate, not on their own: `create-baseplate sync` sets them to the new version's, the check fails on one moved by hand, the guard won't let you move one, and Renovate leaves them alone. To move them, the user runs `pnpm dlx create-baseplate@latest upgrade`, which syncs, installs and runs the check. <!-- when: starter=true -->
+- **Rojo, Lune, luau-lsp** and the other tools Baseplate's tooling runs are pinned in `mise.toml` at the versions it was built for (`.baseplate/tooling/kit-tools.json`). They move with create-baseplate, not on their own: `create-baseplate sync` sets them to the new version's, the check fails on one moved by hand, and the guard won't let you move one. To move them, the user runs `pnpm dlx create-baseplate@latest upgrade`, which syncs, installs and runs the check. <!-- when: starter=false, adopted=false -->
+- **Rojo** is pinned to a version rbx-forge supports, because forge patches Rojo's Studio plugin. Before a Rojo update, check forge's release notes for support of the new version, and test `mise run dev`. <!-- when: adopted=true -->
 - **Rogen, rbx-forge, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand, and Renovate leaves them alone. After a sync, run `mise run install` and `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.
 
 ## Packages

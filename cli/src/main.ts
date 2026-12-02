@@ -9,6 +9,7 @@ import { runCreate } from "./commands/create/create-command.ts";
 import { runDoc } from "./commands/doc/doc-command.ts";
 import { runDoctor } from "./commands/doctor/doctor-command.ts";
 import { runSync, SYNC_HELP } from "./commands/sync/sync-command.ts";
+import { runUpgrade, UPGRADE_HELP } from "./commands/upgrade/upgrade-command.ts";
 
 const { version, engines } = createRequire(import.meta.url)("../package.json") as {
 	version: string;
@@ -16,7 +17,7 @@ const { version, engines } = createRequire(import.meta.url)("../package.json") a
 };
 const keepToolingTests = process.env.BASEPLATE_TOOLING_TESTS === "1";
 
-const COMMANDS = ["add", "adopt", "sync", "doc", "doctor", "help"];
+const COMMANDS = ["add", "adopt", "sync", "upgrade", "doc", "doctor", "help"];
 
 const [command, ...rest] = process.argv.slice(2);
 
@@ -27,6 +28,13 @@ if (command === "sync") {
 		process.exit(0);
 	}
 	process.exit(runSync(process.cwd(), version, rest.includes("--check"), keepToolingTests));
+}
+if (command === "upgrade") {
+	if (rest.includes("--help") || rest.includes("-h")) {
+		console.log(UPGRADE_HELP);
+		process.exit(0);
+	}
+	process.exit(runUpgrade(process.cwd(), version, () => runSync(process.cwd(), version, false, keepToolingTests)));
 }
 // A command typed a letter wrong would otherwise create a game in a folder of that name.
 const meant =

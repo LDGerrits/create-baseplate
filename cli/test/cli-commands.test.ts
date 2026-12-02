@@ -97,3 +97,59 @@ test("a game is made only on the platforms ree, ror and rbx-merge ship builds fo
 		assert.match(platformProblem(platform, arch) ?? "", new RegExp(`no build for ${platform}-${arch}`));
 	}
 });
+
+/** A `mise` that records each call in `calls.log` beside it, and answers as `status` says. */
+function fakeMise(status = 0) {
+	const bin = tempDir();
+	const log = path.join(bin, "calls.log");
+	fs.writeFileSync(path.join(bin, "mise"), `#!/bin/sh\necho "$*" >> "${log}"\nexit ${status}\n`, { mode: 0o755 });
+	return {
+		env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+		calls: () => fs.readFileSync(log, "utf8").trim().split("\n"),
+	};
+}
+
+test("upgrade moves a game to this version, the tools its tooling runs with it, then installs and checks", {
+	skip: process.platform === "win32",
+}, () => {
+	const cwd = tempDir();
+	assert.equal(create(cwd, "game", "--no-git", "--language", "luau").status, 0);
+	const dir = path.join(cwd, "game");
+	const recordFile = path.join(dir, ".baseplate/project.json");
+	fs.writeFileSync(recordFile, fs.readFileSync(recordFile, "utf8").replace(/"version": "[^"]+"/, '"version": "0.0.1"'));
+	const mise = path.join(dir, "mise.toml");
+	const pinned = fs.readFileSync(mise, "utf8");
+	fs.writeFileSync(mise, pinned.replace(/("github:rojo-rbx\/rojo" = )"[^"]+"/, '$1"7.0.0"'));
+	const fake = fakeMise();
+	const upgrade = spawnSync("node", [CLI, "upgrade"], { cwd: dir, encoding: "utf8", env: fake.env });
+	assert.equal(upgrade.status, 0, upgrade.stdout + upgrade.stderr);
+	const version = JSON.parse(fs.readFileSync(path.join(path.dirname(CLI), "..", "package.json"), "utf8")).version;
+	assert.match(upgrade.stdout, new RegExp(`from create-baseplate 0\\.0\\.1 to ${version.replaceAll(".", "\\.")}`));
+	assert.equal(recordOf(dir).version, version);
+	assert.equal(fs.readFileSync(mise, "utf8"), pinned, "Rojo is back at the tooling's version");
+	assert.deepEqual(fake.calls(), ["install", "run install", "run check"]);
+	assert.match(upgrade.stdout, /git diff/);
+});
+
+test("upgrade stops where the check or the install fails, and won't move a game back", {
+	skip: process.platform === "win32",
+}, () => {
+	const cwd = tempDir();
+	assert.equal(create(cwd, "game", "--no-git", "--language", "luau").status, 0);
+	const dir = path.join(cwd, "game");
+	const failing = fakeMise(1);
+	const upgrade = spawnSync("node", [CLI, "upgrade"], { cwd: dir, encoding: "utf8", env: failing.env });
+	assert.equal(upgrade.status, 1);
+	assert.deepEqual(failing.calls(), ["install"]);
+	const recordFile = path.join(dir, ".baseplate/project.json");
+	fs.writeFileSync(
+		recordFile,
+		fs.readFileSync(recordFile, "utf8").replace(/"version": "[^"]+"/, '"version": "999.0.0"'),
+	);
+	const back = spawnSync("node", [CLI, "upgrade"], { cwd: dir, encoding: "utf8", env: fakeMise().env });
+	assert.equal(back.status, 1);
+	assert.match(back.stdout, /999\.0\.0, newer than/);
+	assert.equal(recordOf(dir).version, "999.0.0");
+	assert.match(run(tempDir(), "upgrade").stdout, /No game here/);
+	assert.match(run(tempDir(), "upgrade", "--help").stdout, /^Usage: create-baseplate upgrade/);
+});

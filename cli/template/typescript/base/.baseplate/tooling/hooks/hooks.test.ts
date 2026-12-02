@@ -897,3 +897,47 @@ test("in an adopted project the guard keeps to the files the tooling writes, nev
 	assert.equal(edit("game.project.json"), undefined, "the project's own game.project.json");
 	assert.equal(edit("test.project.json"), undefined);
 });
+
+test("an agent can't move a tool the tooling runs off the version the tooling was built for", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-kit-tools-"));
+	fs.mkdirSync(path.join(root, ".baseplate", "tooling"), { recursive: true });
+	fs.writeFileSync(path.join(root, ".baseplate", "project.json"), JSON.stringify({ language: "luau" }));
+	const ree = "github:Anime-Vanguards/roblox-engine-emulator";
+	fs.writeFileSync(path.join(root, ".baseplate", "tooling", "kit-tools.json"), JSON.stringify({ [ree]: "0.17.0" }));
+	const pinned = (version: string) => `[tools]\nnode = "24.0.0"\n"${ree}" = { version = "${version}", bin = "ree" }\n`;
+	const edit = (now: string, tool_input: Record<string, unknown>, tool_name = "Edit") => {
+		fs.writeFileSync(path.join(root, "mise.toml"), now);
+		return guardReason({ tool_name, tool_input: { file_path: "mise.toml", ...tool_input } }, root, root);
+	};
+	assert.match(
+		edit(pinned("0.17.0"), { old_string: '"0.17.0"', new_string: '"0.18.0"' }) ?? "",
+		/roblox-engine-emulator.*0\.17\.0.*create-baseplate@latest upgrade/,
+	);
+	assert.match(edit(pinned("0.17.0"), { content: pinned("0.18.0") }, "Write") ?? "", /roblox-engine-emulator/);
+	assert.equal(
+		edit(pinned("0.18.0"), { old_string: '"0.18.0"', new_string: '"0.17.0"' }),
+		undefined,
+		"back to the tooling's",
+	);
+	assert.equal(edit(pinned("0.17.0"), { old_string: '"24.0.0"', new_string: '"24.1.0"' }), undefined, "another tool");
+	const run = (command: string) => guardReason({ tool_name: "Bash", tool_input: { command } }, root, root);
+	assert.match(run("mise use github:Anime-Vanguards/roblox-engine-emulator@0.18.0") ?? "", /tooling runs/);
+	assert.match(run("mise upgrade --bump") ?? "", /tooling runs/);
+	assert.equal(run("mise use node@24"), undefined);
+	assert.equal(run("mise upgrade --bump node"), undefined, "names only other tools");
+	assert.match(run("mise upgrade --bump roblox-engine-emulator node") ?? "", /roblox-engine-emulator is a tool/);
+	assert.match(run(`mise use ${ree}`) ?? "", /roblox-engine-emulator is a tool/, "to the latest");
+	assert.equal(run(`mise use ${ree}@0.17.0`), undefined, "back to the tooling's");
+	assert.equal(run(`mise use -g ${ree}@0.18.0`), undefined, "the user's own config");
+	assert.equal(run(`mise use --remove ${ree}`), undefined);
+	fs.writeFileSync(
+		path.join(root, ".baseplate", "project.json"),
+		JSON.stringify({ language: "luau", adopted: "agents" }),
+	);
+	assert.equal(
+		edit(pinned("0.17.0"), { content: pinned("0.18.0") }, "Write"),
+		undefined,
+		"an adopted project's own pins",
+	);
+	fs.rmSync(root, { recursive: true, force: true });
+});

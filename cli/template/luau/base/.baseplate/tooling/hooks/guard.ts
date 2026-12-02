@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { checkOffAdded, rulesTurnedOff } from "../scripts/rules.ts";
+import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../scripts/tool-pins.ts";
 import { type GameSettings, gameRoot, gameSettings, generatedProjects, RECORD_FILE } from "./game.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { runsScript } from "./shell-words.ts";
@@ -331,13 +332,13 @@ function hunksOf(patch: string, file: string): [string, string][] {
 	return hunks;
 }
 
-/** The turned-off steps and rules a tool call leaves in the record (.baseplate/project.json), judged against the file as it is now. */
-function rulesReason(
+/** A file as it is now, and as each edit a tool call makes leaves it. */
+function aftersOf(
 	payload: Payload,
 	input: Record<string, unknown>,
 	file: string,
 	named: string,
-): string | undefined {
+): { current: string; afters: string[] } {
 	let current = "";
 	try {
 		current = fs.readFileSync(file, "utf8");
@@ -364,6 +365,17 @@ function rulesReason(
 		}
 		afters.push(text);
 	}
+	return { current, afters };
+}
+
+/** The turned-off steps and rules a tool call leaves in the record (.baseplate/project.json), judged against the file as it is now. */
+function rulesReason(
+	payload: Payload,
+	input: Record<string, unknown>,
+	file: string,
+	named: string,
+): string | undefined {
+	const { current, afters } = aftersOf(payload, input, file, named);
 	const stepsOff = [...new Set(afters.flatMap((after) => checkOffAdded(current, after)))];
 	if (stepsOff.length > 0) {
 		return `Turning off the check's step ${stepsOff.map((step) => `\`${step}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this project should skip it (\`check.off\` in .baseplate/project.json). Taking a step out of that list, to turn it back on, is fine.`;
@@ -371,6 +383,66 @@ function rulesReason(
 	const off = [...new Set(afters.flatMap((after) => rulesTurnedOff(current, after)))];
 	if (off.length === 0) return undefined;
 	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (\`rules\` in .baseplate/project.json). Removing the record of the add-ons there turns off every convention rule too.`;
+}
+
+const kitToolReason = (name: string, built: string) =>
+	`${name} is a tool Baseplate's tooling runs, at ${built}, the version it was built for, and may not work with another: leave its pin. ${KIT_TOOLS_MOVE}, which is the user's call.`;
+
+/** A pin of a tool the tooling runs that a tool call moves off the tooling's version, in mise.toml. */
+function kitToolsReason(
+	payload: Payload,
+	input: Record<string, unknown>,
+	file: string,
+	named: string,
+	kitTools: Record<string, string>,
+): string | undefined {
+	const { current, afters } = aftersOf(payload, input, file, named);
+	const before = miseVersions(current);
+	for (const after of afters) {
+		const now = miseVersions(after);
+		for (const [name, built] of Object.entries(kitTools)) {
+			const pinned = now.get(name);
+			if (pinned !== undefined && pinned !== before.get(name) && pinned !== built) return kitToolReason(name, built);
+		}
+	}
+	return undefined;
+}
+
+/** The tool the tooling runs that a word of a mise command names (`github:rojo-rbx/rojo@7.8.0`, `rojo`), and the version it gives. */
+function kitToolNamed(word: string, kitTools: Record<string, string>): { name: string; version?: string } | undefined {
+	const [tool = "", version] = word.toLowerCase().split("@");
+	const name = Object.keys(kitTools).find((one) => {
+		const repo = one.toLowerCase().replace(/^[\w-]+:/, "");
+		return tool === one.toLowerCase() || tool === repo || tool.endsWith(`:${repo}`) || tool === repo.split("/").at(-1);
+	});
+	return name === undefined ? undefined : { name, ...(version === undefined ? {} : { version }) };
+}
+
+/** A mise command that moves the pin of a tool the tooling runs. */
+function kitToolsCommandReason(command: string, kitTools: Record<string, string>): string | undefined {
+	for (const part of command.split(/;|&&|\|\||\n/)) {
+		const match = /\bmise\s+(use|u|upgrade|up)\b(.*)$/.exec(part);
+		if (match === null) continue;
+		const words = (match[2] ?? "")
+			.trim()
+			.split(/\s+/)
+			.filter((word) => word !== "");
+		const tools = words.filter((word) => !word.startsWith("-"));
+		const named = tools.map((word) => kitToolNamed(word, kitTools)).find((tool) => tool !== undefined);
+		if (match[1] === "use" || match[1] === "u") {
+			// The user's own config, or taking a tool out, leaves the game's pin as it is.
+			if (words.some((word) => /^(-g|--global|--rm|--remove)(=|$)/.test(word))) continue;
+			if (named !== undefined && named.version !== kitTools[named.name])
+				return kitToolReason(named.name, kitTools[named.name] ?? "");
+			continue;
+		}
+		if (!words.includes("--bump")) continue;
+		if (named !== undefined) return kitToolReason(named.name, kitTools[named.name] ?? "");
+		if (tools.length === 0) {
+			return `\`mise upgrade --bump\` would move the tools Baseplate's tooling runs (${Object.keys(kitTools).join(", ")}) off the versions it was built for. Name the tools to bump, others than those. ${KIT_TOOLS_MOVE.replace(" it ", " them ")}, which is the user's call.`;
+		}
+	}
+	return undefined;
 }
 
 export function guardReason(
@@ -439,6 +511,28 @@ export function guardReason(
 	if (patchesRecord || files.some((file) => path.resolve(start, file).toLowerCase() === record.toLowerCase())) {
 		const reason = rulesReason(payload, input, record, path.relative(start, record).split(path.sep).join("/"));
 		if (reason !== undefined) return reason;
+	}
+	const kitTools = kitToolsOf(root);
+	if (kitTools !== undefined) {
+		const mise = path.join(root, "mise.toml");
+		const patchesMise =
+			toolName === "apply_patch" &&
+			command !== undefined &&
+			patched(command).some((file) => path.resolve(start, file).toLowerCase() === mise.toLowerCase());
+		if (patchesMise || files.some((file) => path.resolve(start, file).toLowerCase() === mise.toLowerCase())) {
+			const reason = kitToolsReason(
+				payload,
+				input,
+				mise,
+				path.relative(start, mise).split(path.sep).join("/"),
+				kitTools,
+			);
+			if (reason !== undefined) return reason;
+		}
+		if (command !== undefined && toolName !== "apply_patch") {
+			const reason = kitToolsCommandReason(command, kitTools);
+			if (reason !== undefined) return reason;
+		}
 	}
 	if (toolName === "apply_patch" && command !== undefined) {
 		return patched(command)
