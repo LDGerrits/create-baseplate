@@ -27,7 +27,7 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		const manifest = manifestOf(language, name, value);
 		if (manifest === undefined) continue;
 		const from = path.join(templateExtras(language), name, value);
-		const variant = manifest.byUi?.[chosen.ui ?? ""];
+		const uiVariant = manifest.byUi?.[chosen.ui ?? ""];
 		const managedVariant = manifest.byManaged?.[managedOf(chosen)];
 		const variants = (manifest.variants ?? []).filter((variant) => holdsFor(full, variant.when));
 
@@ -40,16 +40,16 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		}
 		const remove = manifest.removeDependencies ?? [];
 		if (language === "luau") {
-			editWally(dir, "dependencies", variant?.dependencies ?? manifest.dependencies ?? {}, remove);
+			editWally(dir, "dependencies", uiVariant?.dependencies ?? manifest.dependencies ?? {}, remove);
 			editWally(dir, "server-dependencies", manifest.serverDependencies ?? {}, remove);
 			editWally(dir, "dev-dependencies", {}, remove);
 		} else {
-			editPackage(dir, variant?.dependencies ?? manifest.dependencies ?? {}, remove);
+			editPackage(dir, uiVariant?.dependencies ?? manifest.dependencies ?? {}, remove);
 		}
 		const mise = path.join(from, "mise.toml");
 		if (fs.existsSync(mise)) addMise(dir, fs.readFileSync(mise, "utf8"));
 		const agents = forChoices(
-			fs.readFileSync(path.join(from, managedVariant?.agents ?? variant?.agents ?? "AGENTS.md"), "utf8"),
+			fs.readFileSync(path.join(from, managedVariant?.agents ?? uiVariant?.agents ?? "AGENTS.md"), "utf8"),
 			full,
 		);
 		const heading = manifest.replaceAgentsSection;

@@ -12,7 +12,7 @@ export const RESPAWN_SECONDS = 5;
 @Service()
 export class CoinPickupService implements OnStart {
 	private readonly taken = new Set<BasePart>();
-	private readonly janitors = new Map<Instance, Janitor<{ respawn: thread }>>();
+	private readonly janitors = new Map<Instance, Janitor<{ respawn: thread; restore: () => void }>>();
 
 	constructor(private readonly coins: CoinsService) {}
 
@@ -21,15 +21,14 @@ export class CoinPickupService implements OnStart {
 			this.watch(coin);
 		});
 		CollectionService.GetInstanceRemovedSignal(COIN_PICKUP_TAG).Connect((coin) => {
-			this.janitors.get(coin)?.Destroy();
-			this.janitors.delete(coin);
+			this.unwatch(coin);
 		});
 		for (const coin of CollectionService.GetTagged(COIN_PICKUP_TAG)) this.watch(coin);
 	}
 
 	watch(coin: Instance) {
 		if (!coin.IsA("BasePart")) return;
-		const janitor = new Janitor<{ respawn: thread }>();
+		const janitor = new Janitor<{ respawn: thread; restore: () => void }>();
 		this.janitors.set(coin, janitor);
 		janitor.Add(() => this.taken.delete(coin), true);
 		janitor.Add(
@@ -42,6 +41,12 @@ export class CoinPickupService implements OnStart {
 				if (player) this.collect(coin, player);
 			}),
 		);
+	}
+
+	/** Stops watching a part that lost its tag, showing it again if it was taken. */
+	unwatch(coin: Instance) {
+		this.janitors.get(coin)?.Destroy();
+		this.janitors.delete(coin);
 	}
 
 	playerOf(character: Model): Player | undefined {
@@ -57,11 +62,17 @@ export class CoinPickupService implements OnStart {
 
 		const transparency = coin.Transparency;
 		coin.Transparency = 1;
-		const respawn = task.delay(RESPAWN_SECONDS, () => {
+		let restored = false;
+		const restore = () => {
+			if (restored) return;
+			restored = true;
 			coin.Transparency = transparency;
 			this.taken.delete(coin);
-		});
-		this.janitors.get(coin)?.Add(respawn, true, "respawn");
+		};
+		const respawn = task.delay(RESPAWN_SECONDS, restore);
+		const janitor = this.janitors.get(coin);
+		janitor?.Add(restore, true, "restore");
+		janitor?.Add(respawn, true, "respawn");
 		return true;
 	}
 }

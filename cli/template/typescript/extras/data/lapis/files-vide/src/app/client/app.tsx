@@ -1,5 +1,5 @@
 import Vide from "@rbxts/vide";
-import { CoinsScreen } from "../../game/coins/client/coins-hud";
+import { CoinsScreen } from "../../game/coins/client/coins-screen";
 
 /**
  * The game's UI root: one ScreenGui, kept across respawns, holding every screen. Add a feature's

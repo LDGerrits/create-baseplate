@@ -57,4 +57,13 @@ describe("CoinPickupService", () => {
 		expect(new CoinPickupService(coins).collect(coin, player)).toBe(false);
 		expect(coin.Transparency).toBe(0);
 	});
+
+	it("shows a taken coin again when it loses its tag", () => {
+		const { coins } = fakeCoins();
+		const service = new CoinPickupService(coins);
+		service.watch(coin);
+		service.collect(coin, fakePlayer());
+		service.unwatch(coin);
+		expect(coin.Transparency).toBe(0);
+	});
 });

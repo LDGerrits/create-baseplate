@@ -31,7 +31,10 @@ export class CoinsService implements OnStart {
 		if (vipPassId !== undefined) this.gamePasses.register(vipPassId, () => {});
 	}
 
-	/** Adds coins the player earned in play to their saved data, doubled with VIP. False when their data isn't loaded. */
+	/**
+	 * Adds coins the player earned in play to their saved data, doubled with VIP once Roblox has said
+	 * they own it (asked when their data loads). False when their data isn't loaded.
+	 */
 	earn(player: Player, amount: number): boolean {
 		const { vipPassId } = this.shop;
 		const vip = vipPassId !== undefined && this.gamePasses.owns(player, vipPassId);

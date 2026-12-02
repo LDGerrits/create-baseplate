@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
+import { forChoices } from "../src/domain/add-ons/apply.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
 import { create, recordOf, tasksOf, tempDir } from "./helpers.ts";
 
@@ -469,6 +470,7 @@ test("a game with player data starts with the coin slice, read the same way what
 			"src/game/coins/server/coins-service.ts",
 			"src/game/coins/shared/coins.ts",
 			"src/game/coins/client/coins-hud.tsx",
+			"src/game/coins/client/coins-screen.tsx",
 			"src/features/coin-pickup/server/coin-pickup-service.ts",
 			"src/game/player-data/client/use-player-data.ts",
 		]) {
@@ -485,6 +487,12 @@ test("a game with player data starts with the coin slice, read the same way what
 	assert.match(read("vide", "src/game/coins/client/coins-hud.tsx"), /@rbxts\/vide/);
 	assert.ok(!has("nodata", "src/game/coins"), "no coins without player data");
 	assert.ok(!has("nodata", "src/features"), "and no feature");
+});
+
+test("an add-on's condition fails on a question the language doesn't ask, rather than dropping its text", () => {
+	const chosen = { ui: "react", data: "lapis" };
+	assert.equal(forChoices("a\nb <!-- when: data=lapis|profilestore -->\nc <!-- when: ui=vide -->", chosen), "a\nb");
+	assert.throws(() => forChoices("b <!-- when: dat=lapis -->", chosen), /"dat", which isn't a question/);
 });
 
 test("refuses Reflex with Vide", () => {

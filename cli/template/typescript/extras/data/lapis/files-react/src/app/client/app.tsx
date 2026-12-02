@@ -1,5 +1,5 @@
 import React from "@rbxts/react";
-import { CoinsScreen } from "../../game/coins/client/coins-hud";
+import { CoinsScreen } from "../../game/coins/client/coins-screen";
 import { ErrorBoundary } from "../../platform/ui/client/error-boundary";
 
 /**

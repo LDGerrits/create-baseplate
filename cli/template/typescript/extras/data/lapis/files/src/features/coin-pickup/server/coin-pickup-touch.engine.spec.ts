@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, jest } from "@rbxts/jest-globals";
-import { Workspace } from "@rbxts/services";
+import { RunService, Workspace } from "@rbxts/services";
 import { type CoinsService } from "../../../game/coins/server/coins-service";
 import { CoinPickupService, PICKUP_COINS } from "./coin-pickup-service";
 
-describe("CoinPickupService touch", () => {
+// Touching needs physics, which an Open Cloud execution session (CI's engine job) doesn't run; there it skips.
+const whileSimulating = RunService.IsRunning() ? describe : describe.skip;
+
+whileSimulating("CoinPickupService touch", () => {
 	const made = new Array<Instance>();
 
 	afterEach(() => {
