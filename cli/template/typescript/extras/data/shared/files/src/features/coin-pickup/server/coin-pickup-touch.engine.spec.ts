@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from "@rbxts/jest-globals";
 import { RunService, Workspace } from "@rbxts/services";
-import { type CoinsService } from "../../../game/coins/server/coins-service";
+import { testGame } from "../../../game/testing/server/test-game";
 import { CoinPickupService, PICKUP_COINS } from "./coin-pickup-service";
 
 // Touching needs physics, which an Open Cloud execution session (CI's engine job) doesn't run; there it skips.
@@ -15,16 +15,10 @@ whileSimulating("CoinPickupService touch", () => {
 	});
 
 	it("collects when a character's part runs into the coin", () => {
-		let earned = 0;
-		const coins = {
-			earn(_: Player, amount: number) {
-				earned += amount;
-				return true;
-			},
-		} as unknown as CoinsService;
+		const { coins, playerData, join } = testGame();
 		const service = new CoinPickupService(coins);
 		// No player joins a test run, so say who the character belongs to.
-		jest.spyOn(service, "playerOf").mockReturnValue(new Instance("Folder") as unknown as Player);
+		jest.spyOn(service, "playerOf").mockReturnValue(join(1));
 
 		const coin = new Instance("Part");
 		coin.Anchored = true;
@@ -43,8 +37,8 @@ whileSimulating("CoinPickupService touch", () => {
 		made.push(coin, character);
 
 		const deadline = os.clock() + 5;
-		while (earned === 0 && os.clock() < deadline) task.wait();
+		while (playerData.get(1)?.coins === 0 && os.clock() < deadline) task.wait();
 
-		expect(earned).toBe(PICKUP_COINS);
+		expect(playerData.get(1)?.coins).toBe(PICKUP_COINS);
 	});
 });

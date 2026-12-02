@@ -1,21 +1,18 @@
 import { describe, expect, it } from "@rbxts/jest-globals";
-import { MemoryStorage } from "../../player-data/server/memory-storage";
-import { PlayerDataService } from "../../player-data/server/player-data-service";
 import { DEFAULT_PLAYER_DATA } from "../../player-data/shared/player-data";
-import { KEPT_PURCHASE_IDS, PurchaseService } from "./purchase-service";
+import { testGame } from "../../testing/server/test-game";
+import { KEPT_PURCHASE_IDS } from "./purchase-service";
 
 const COINS_PRODUCT = 1001;
 const { NotProcessedYet, PurchaseGranted } = Enum.ProductPurchaseDecision;
 
-/** A purchase service over player data in memory, with player 1 loaded and a product that gives 100 coins. */
+/** A game with player 1 in it and a product that gives 100 coins, and the purchase IDs player 1's data last saved. */
 function setUp() {
-	const storage = new MemoryStorage();
-	const playerData = PlayerDataService.withStorage(storage);
-	playerData.load(1);
-	const purchases = new PurchaseService(playerData);
-	purchases.register(COINS_PRODUCT, (data) => ({ ...data, coins: data.coins + 100 }));
-	const purchaseIds = () => storage.saved.get(1)?.purchaseIds ?? [];
-	return { storage, playerData, purchases, purchaseIds };
+	const server = testGame();
+	server.join(1);
+	server.purchases.register(COINS_PRODUCT, (data) => ({ ...data, coins: data.coins + 100 }));
+	const purchaseIds = () => server.storage.saved.get(1)?.purchaseIds ?? [];
+	return { ...server, purchaseIds };
 }
 
 const receipt = (purchaseId: string, productId = COINS_PRODUCT, userId = 1) =>
