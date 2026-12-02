@@ -20,7 +20,8 @@ export interface OnPlayerLoaded {
 
 /**
  * Each player's saved data, from when they join until they leave: it loads it, hands it to the game,
- * sends the player their copy after each change, and saves it.
+ * sends the player their copy after each change, and saves it. The game sees `PlayerData` only; the
+ * server's bookkeeping in `SavedPlayerData` is `commit`'s.
  */
 @Service()
 export class PlayerDataService implements OnInit, OnStart {
@@ -118,7 +119,8 @@ export class PlayerDataService implements OnInit, OnStart {
 	}
 
 	get(userId: number): Readonly<PlayerData> | undefined {
-		return this.open.get(userId)?.read();
+		const saved = this.open.get(userId)?.read();
+		return saved === undefined ? undefined : clientCopy(saved);
 	}
 
 	/** Replaces the player's data with what `change` returns, a changed copy, and sends it to the player. False when it isn't loaded. */
@@ -126,8 +128,9 @@ export class PlayerDataService implements OnInit, OnStart {
 		const data = this.open.get(userId);
 		if (data === undefined) return false;
 		const saved = data.read();
-		const changed = change(saved);
-		if (changed !== saved) this.write(userId, data, { ...changed, purchaseIds: saved.purchaseIds });
+		const current = clientCopy(saved);
+		const changed = change(current);
+		if (changed !== current) this.write(userId, data, { ...changed, purchaseIds: saved.purchaseIds });
 		return true;
 	}
 
@@ -171,16 +174,16 @@ export class PlayerDataService implements OnInit, OnStart {
 	}
 
 	private announce(player: Player) {
-		const saved = this.open.get(player.UserId)?.read();
-		if (saved === undefined) return;
+		const data = this.get(player.UserId);
+		if (data === undefined) return;
 		this.players.set(player.UserId, player);
-		this.sender.queue(player, clientCopy(saved));
+		this.sender.queue(player, data);
 		const callbacks = this.waiting.get(player.UserId);
 		this.waiting.delete(player.UserId);
-		for (const callback of callbacks ?? []) task.spawn(callback, player, saved);
+		for (const callback of callbacks ?? []) task.spawn(callback, player, data);
 		for (const listener of this.listeners) {
 			task.spawn(() => {
-				listener.onPlayerLoaded(player, saved);
+				listener.onPlayerLoaded(player, data);
 			});
 		}
 	}

@@ -25,7 +25,7 @@ describe("PurchaseService", () => {
 	it("grants a purchase, and says so once a save holds it", () => {
 		const { playerData, purchases, purchaseIds } = setUp();
 		expect(purchases.processReceipt(receipt("a"))).toBe(PurchaseGranted);
-		expect(playerData.get(1)?.coins).toBe(100);
+		expect(playerData.get(1)).toEqual({ coins: 100 });
 		expect(purchaseIds()).toEqual(["a"]);
 	});
 
@@ -49,7 +49,7 @@ describe("PurchaseService", () => {
 	it("waits with a product nothing registered", () => {
 		const { playerData, purchases } = setUp();
 		expect(purchases.processReceipt(receipt("a", 2002))).toBe(NotProcessedYet);
-		expect(playerData.get(1)).toMatchObject(DEFAULT_PLAYER_DATA);
+		expect(playerData.get(1)).toEqual(DEFAULT_PLAYER_DATA);
 	});
 
 	it("waits with a player whose data isn't loaded", () => {
@@ -62,7 +62,7 @@ describe("PurchaseService", () => {
 		const { playerData, purchases, purchaseIds } = setUp();
 		purchases.register(3003, () => error("out of stock"));
 		expect(purchases.processReceipt(receipt("a", 3003))).toBe(NotProcessedYet);
-		expect(playerData.get(1)).toMatchObject(DEFAULT_PLAYER_DATA);
+		expect(playerData.get(1)).toEqual(DEFAULT_PLAYER_DATA);
 		expect(purchaseIds()).toEqual([]);
 	});
 

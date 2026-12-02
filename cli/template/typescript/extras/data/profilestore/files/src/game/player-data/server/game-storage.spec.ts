@@ -31,6 +31,15 @@ describe("ProfileStore storage", () => {
 		expect(storage.open(2, noCancel, notLost)?.read()).toEqual({ coins: 7, purchaseIds: ["a"] });
 	});
 
+	it("gives up on a save when the session ends first", () => {
+		const data = gameStorage(newStore()).open(5, noCancel, notLost);
+		data?.write({ coins: 1, purchaseIds: [] });
+		task.defer(() => {
+			data?.close();
+		});
+		expect(data?.save((saved) => saved.coins === 2)).toBe(false);
+	});
+
 	it("doesn't call the session lost when this server closes it", () => {
 		let lost = false;
 		const data = gameStorage(newStore()).open(3, noCancel, () => {

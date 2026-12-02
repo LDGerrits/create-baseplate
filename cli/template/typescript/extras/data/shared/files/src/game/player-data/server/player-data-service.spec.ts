@@ -37,7 +37,7 @@ describe("PlayerDataService", () => {
 	it("starts a new player with the defaults", () => {
 		const service = PlayerDataService.withStorage(new MemoryStorage());
 		expect(service.load(1)).toBe(true);
-		expect(service.get(1)).toMatchObject(DEFAULT_PLAYER_DATA);
+		expect(service.get(1)).toEqual(DEFAULT_PLAYER_DATA);
 	});
 
 	it("keeps an update after the player leaves and rejoins", () => {

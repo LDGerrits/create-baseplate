@@ -67,7 +67,7 @@ To remove it, `mise run add -- --data none`, which takes out player data, purcha
 
 ## Player data: Lapis
 
-`--data lapis` adds the same `PlayerDataService`, `PlayerDataController` and `PurchaseService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed (the first adds the purchase IDs). Lapis rejects data `validate` doesn't accept. Its adapter, `server/game-storage.ts`, is the only file that differs; Studio and its spec use `@rbxts/lapis-mockdatastore`, and that spec skips in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
+`--data lapis` adds the same `PlayerDataService`, `PlayerDataController` and `PurchaseService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed (the first adds the purchase IDs). Lapis rejects data `validate` doesn't accept. Only its adapter, `server/game-storage.ts`, with that adapter's spec and `seed-player-data.ts`, differs; Studio and its spec use `@rbxts/lapis-mockdatastore`, and that spec skips in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
 To remove it, `mise run add -- --data none`.
 
