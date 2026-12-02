@@ -25,6 +25,11 @@ export interface Manifest {
 	serverDependencies?: Record<string, string>;
 	/** Packages the choice replaces, from dependencies or devDependencies (by alias, in wally.toml). */
 	removeDependencies?: string[];
+	/**
+	 * Folders of files several choices share, relative to the add-on's own folder, copied before its
+	 * `files/`: `["../shared/files"]`. A variant's `files` can name a shared folder the same way.
+	 */
+	include?: string[];
 	/** Base files or folders the choice replaces or drops. */
 	removeFiles?: string[];
 	/** The heading of the AGENTS.md section its AGENTS.md replaces, instead of adding a section. */

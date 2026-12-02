@@ -32,6 +32,7 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		const variants = (manifest.variants ?? []).filter((variant) => holdsFor(full, variant.when));
 
 		for (const file of manifest.removeFiles ?? []) fs.rmSync(path.join(dir, file), { force: true, recursive: true });
+		for (const shared of manifest.include ?? []) fs.cpSync(path.join(from, shared), dir, { recursive: true });
 		const files = path.join(from, "files");
 		if (fs.existsSync(files)) fs.cpSync(files, dir, { recursive: true });
 		if (managedVariant?.files !== undefined) fs.cpSync(path.join(from, managedVariant.files), dir, { recursive: true });

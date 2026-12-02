@@ -28,6 +28,7 @@ A new question, or a choice of an existing one, also goes in its language's list
 | `dependencies` | no | Packages to add, pinned to exact versions. TypeScript: npm packages for `package.json`'s `dependencies`, `{ "@rbxts/charm": "0.11.1" }`. Luau: Wally packages for `wally.toml`'s `[dependencies]`, by alias, `{ "Charm": "littensy/charm@=0.11.1" }`. |
 | `serverDependencies` | no | Luau: Wally packages only the server loads, for `wally.toml`'s `[server-dependencies]`, such as ProfileStore. |
 | `removeDependencies` | no | Packages the choice replaces, removed from `dependencies` or `devDependencies` (in Luau, by alias from any table of `wally.toml`). |
+| `include` | no | Folders of files several choices of a question share, relative to the add-on's folder, copied before its `files/`: `["../shared/files"]`. A folder without an `addon.json`, such as `extras/data/shared/`, is no choice. A variant's `files` can name one the same way. |
 | `removeFiles` | no | Base files or folders the choice replaces or drops, deleted before `files/` is copied. |
 | `replaceAgentsSection` | no | The heading of the game's `AGENTS.md` section that this choice's `AGENTS.md` replaces (`"UI"`), instead of adding a section. |
 | `replaceText` | no | Exact edits to the game's files: `[{ "file": "mise.toml", "from": "…", "to": "…" }]`. The CLI fails if `from` isn't there, so a template change can't silently skip an edit. |

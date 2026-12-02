@@ -83,7 +83,12 @@ for (const language of LANGUAGES) {
 		const alone = fs
 			.readdirSync(extras)
 			.filter((question) => !["layout", "places"].includes(question))
-			.flatMap((question) => fs.readdirSync(path.join(extras, question)).map((choice) => [`--${question}`, choice]));
+			.flatMap((question) =>
+				fs
+					.readdirSync(path.join(extras, question))
+					.filter((choice) => fs.existsSync(path.join(extras, question, choice, "addon.json")))
+					.map((choice) => [`--${question}`, choice]),
+			);
 		const together =
 			language === "luau"
 				? ["--ui", "react", "--state", "reflex", "--data", "lapis", "--components", "jecs"]

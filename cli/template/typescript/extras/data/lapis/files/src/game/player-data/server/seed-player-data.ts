@@ -3,7 +3,7 @@ import type DataStoreServiceMock from "@rbxts/lapis-mockdatastore";
 /**
  * Saves `saved` in the mock store for `userId`, as an earlier version of the game would have left it,
  * for a spec of a migration or of a field added since: load it from a collection of the same name
- * (`PlayerDataService.withCollection(collection)`) and read what the migrations made of it. Lapis
+ * (`gameStorage(collection)`) and read what the migrations made of it. Lapis
  * wraps a document with the migration version it was saved at, `migrationVersion` (0 before any
  * migration existed, as for data from before a field).
  */

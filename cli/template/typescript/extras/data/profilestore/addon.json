@@ -1,4 +1,7 @@
 {
+	"include": [
+		"../shared/files"
+	],
 	"replaceAgentsSection": "Player data",
 	"dependencies": {
 		"@rbxts/profile-store": "1.0.3"
@@ -11,11 +14,11 @@
 	"variants": [
 		{
 			"when": "ui=react",
-			"files": "files-react"
+			"files": "../shared/files-react"
 		},
 		{
 			"when": "ui=vide",
-			"files": "files-vide"
+			"files": "../shared/files-vide"
 		}
 	]
 }
