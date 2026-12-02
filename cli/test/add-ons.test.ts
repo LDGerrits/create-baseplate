@@ -134,7 +134,7 @@ test("applies the chosen add-ons", () => {
 	assert.match(agents, /## Components/);
 });
 
-test("takes Reflex, Lapis and Flamework Components by default, partially managed, and Asphalt only when Rojo manages the whole place", () => {
+test("takes Reflex and Lapis, and no components library, by default, partially managed, and Asphalt only when Rojo manages the whole place", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
@@ -144,7 +144,7 @@ test("takes Reflex, Lapis and Flamework Components by default, partially managed
 		managed: "partial",
 		state: "reflex",
 		data: "lapis",
-		components: "flamework",
+		components: "none",
 		assets: "none",
 	});
 	assert.doesNotMatch(fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8"), /asphalt/);
@@ -472,11 +472,15 @@ test("a game with player data starts with the coin slice, read the same way what
 			"src/game/coins/client/coins-hud.tsx",
 			"src/game/coins/client/coins-screen.tsx",
 			"src/features/coin-pickup/server/coin-pickup-service.ts",
+			"src/features/daily-bonus/server/daily-bonus-service.ts",
+			"src/features/daily-bonus/client/daily-bonus-screen.tsx",
+			"tests/e2e/daily-bonus.luau",
 			"src/game/player-data/client/use-player-data.ts",
 		]) {
 			assert.ok(has(game, file), `${game} has ${file}`);
 		}
-		assert.match(read(game, "src/app/client/app.tsx"), /<CoinsScreen \/>/, `${game} mounts the HUD`);
+		assert.match(read(game, "src/app/client/app.tsx"), /<CoinsScreen layoutOrder/, `${game} mounts the HUD`);
+		assert.match(read(game, "src/app/client/app.tsx"), /<DailyBonusScreen layoutOrder/, `${game} mounts the bonus`);
 		assert.ok(!has(game, "src/features/spinner"), `${game} has no spinner`);
 		assert.match(read(game, "AGENTS.md"), /usePlayerData\(\)/);
 	}

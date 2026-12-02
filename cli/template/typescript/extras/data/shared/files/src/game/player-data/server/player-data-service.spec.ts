@@ -112,11 +112,11 @@ describe("PlayerDataService", () => {
 			(saved) => ({ ...saved, purchaseIds: ["a"] }),
 			() => true,
 		);
-		service.update(1, (data) => ({ coins: data.coins + 1 }));
+		service.update(1, (data) => ({ ...data, coins: data.coins + 1 }));
 		endFrame();
-		expect(sent).toEqual([{ coins: 1 }]);
+		expect(sent).toEqual([{ coins: 1, lastDailyBonus: 0 }]);
 		service.release(1);
-		expect(storage.saved.get(1)).toEqual({ coins: 1, purchaseIds: ["a"] });
+		expect(storage.saved.get(1)).toEqual({ coins: 1, lastDailyBonus: 0, purchaseIds: ["a"] });
 	});
 
 	it("commits only with a save that holds the change", () => {

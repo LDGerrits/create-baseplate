@@ -41,4 +41,9 @@ export class CoinsService implements OnStart {
 		const earned = vip ? amount * 2 : amount;
 		return this.playerData.update(player.UserId, (data) => ({ ...data, coins: data.coins + earned }));
 	}
+
+	/** Gives the player coins as a reward, such as a daily bonus, as they are: VIP doesn't double them. False when their data isn't loaded. */
+	grant(player: Player, amount: number): boolean {
+		return this.playerData.update(player.UserId, (data) => ({ ...data, coins: data.coins + amount }));
+	}
 }

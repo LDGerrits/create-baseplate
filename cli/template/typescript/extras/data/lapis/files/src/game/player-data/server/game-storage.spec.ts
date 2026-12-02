@@ -29,13 +29,13 @@ whileSimulating("Lapis storage", () => {
 	it("loads data saved by an earlier version", () => {
 		// Saved before any migration existed, when a player's data was only this. The migration adds the rest.
 		seedPlayerData(store, "Test_Earlier", 7, { coins: 5 });
-		expect(gameStorage("Test_Earlier").open(7, noCancel, notLost)?.read()).toEqual({ coins: 5, purchaseIds: [] });
+		expect(gameStorage("Test_Earlier").open(7, noCancel, notLost)?.read()).toEqual({ coins: 5, purchaseIds: [], lastDailyBonus: 0 });
 	});
 
 	it("saves at once, and keeps what it saved for the next session", () => {
 		const name = `Test_${++collections}`;
 		const data = gameStorage(name).open(2, noCancel, notLost);
-		data?.write({ coins: 7, purchaseIds: ["a"] });
+		data?.write({ coins: 7, lastDailyBonus: 0, purchaseIds: ["a"] });
 		expect(data?.save((saved) => saved.purchaseIds.includes("a"))).toBe(true);
 		const saved = (store as unknown as DataStoreService).GetDataStore(name).GetAsync<{ data: { coins: number } }>(
 			"Player_2",

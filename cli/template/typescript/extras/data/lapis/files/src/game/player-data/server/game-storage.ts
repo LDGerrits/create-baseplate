@@ -7,7 +7,7 @@ import { DEFAULT_SAVED_PLAYER_DATA, type SavedPlayerData } from "./saved-player-
 
 if (RunService.IsStudio()) setConfig({ dataStoreService: new DataStoreServiceMock() });
 
-const validate = t.strictInterface({ coins: t.number, purchaseIds: t.array(t.string) });
+const validate = t.strictInterface({ coins: t.number, lastDailyBonus: t.number, purchaseIds: t.array(t.string) });
 
 // Lapis allows one collection per name, so each is made once, on first use.
 const collections = new Map<string, Collection<SavedPlayerData>>();
@@ -19,7 +19,10 @@ function collectionNamed(name: string) {
 		defaultData: DEFAULT_SAVED_PLAYER_DATA,
 		validate,
 		// Data saved before a field existed gets it here: add one migration per change, after the others, and never edit one that shipped.
-		migrations: [(data: Omit<SavedPlayerData, "purchaseIds">) => ({ ...data, purchaseIds: [] })],
+		migrations: [
+			(data: Pick<SavedPlayerData, "coins">) => ({ ...data, purchaseIds: [] as string[] }),
+			(data: Omit<SavedPlayerData, "lastDailyBonus">) => ({ ...data, lastDailyBonus: 0 }),
+		],
 	});
 	collections.set(name, collection);
 	return collection;

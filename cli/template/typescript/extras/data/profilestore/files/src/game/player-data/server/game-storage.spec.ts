@@ -25,15 +25,15 @@ describe("ProfileStore storage", () => {
 		const store = newStore();
 		const storage = gameStorage(store);
 		const data = storage.open(2, noCancel, notLost);
-		data?.write({ coins: 7, purchaseIds: ["a"] });
+		data?.write({ coins: 7, lastDailyBonus: 0, purchaseIds: ["a"] });
 		expect(data?.save((saved) => saved.purchaseIds.includes("a"))).toBe(true);
 		data?.close();
-		expect(storage.open(2, noCancel, notLost)?.read()).toEqual({ coins: 7, purchaseIds: ["a"] });
+		expect(storage.open(2, noCancel, notLost)?.read()).toEqual({ coins: 7, lastDailyBonus: 0, purchaseIds: ["a"] });
 	});
 
 	it("gives up on a save when the session ends first", () => {
 		const data = gameStorage(newStore()).open(5, noCancel, notLost);
-		data?.write({ coins: 1, purchaseIds: [] });
+		data?.write({ coins: 1, lastDailyBonus: 0, purchaseIds: [] });
 		task.defer(() => {
 			data?.close();
 		});

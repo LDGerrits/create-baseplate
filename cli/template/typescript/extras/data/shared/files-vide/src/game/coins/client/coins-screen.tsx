@@ -6,7 +6,7 @@ import { COIN_SHOP } from "../shared/coins";
 import { CoinsHud } from "./coins-hud";
 
 /** The HUD with the local player's coins. Buying the pack is Roblox's prompt; the server grants it. */
-export function CoinsScreen() {
+export function CoinsScreen({ layoutOrder = 0 }: { layoutOrder?: number }) {
 	const data = usePlayerData();
 	const { packProductId } = COIN_SHOP;
 	const buy =
@@ -15,5 +15,5 @@ export function CoinsScreen() {
 			: () => {
 					MarketplaceService.PromptProductPurchase(Players.LocalPlayer, packProductId);
 				};
-	return <CoinsHud coins={() => data()?.coins} onBuy={buy} packCoins={COIN_SHOP.packCoins} />;
+	return <CoinsHud coins={() => data()?.coins} onBuy={buy} packCoins={COIN_SHOP.packCoins} layoutOrder={layoutOrder} />;
 }

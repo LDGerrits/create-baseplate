@@ -32,6 +32,8 @@ export interface Manifest {
 	include?: string[];
 	/** Base files or folders the choice replaces or drops. */
 	removeFiles?: string[];
+	/** Its section of the game's AGENTS.md, relative to its folder, when not its own `AGENTS.md`: `"../shared/AGENTS.md"`. */
+	agents?: string;
 	/** The heading of the AGENTS.md section its AGENTS.md replaces, instead of adding a section. */
 	replaceAgentsSection?: string;
 	/** Exact text to replace in the game's files. */

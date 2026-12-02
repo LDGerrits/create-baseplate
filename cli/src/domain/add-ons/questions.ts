@@ -141,7 +141,8 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 				{ value: "flamework", label: "Flamework Components" },
 				{ value: "jecs", label: "Jecs" },
 			],
-			defaultValue: "flamework",
+			// The starter's tagged behaviour is a plain service, so a library for it is a choice, not a default.
+			defaultValue: NONE,
 			allowNone: true,
 			group: "stack",
 		},

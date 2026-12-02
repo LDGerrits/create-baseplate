@@ -50,7 +50,10 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		const mise = path.join(from, "mise.toml");
 		if (fs.existsSync(mise)) addMise(dir, fs.readFileSync(mise, "utf8"));
 		const agents = forChoices(
-			fs.readFileSync(path.join(from, managedVariant?.agents ?? uiVariant?.agents ?? "AGENTS.md"), "utf8"),
+			fs.readFileSync(
+				path.join(from, managedVariant?.agents ?? uiVariant?.agents ?? manifest.agents ?? "AGENTS.md"),
+				"utf8",
+			),
 			full,
 		);
 		const heading = manifest.replaceAgentsSection;

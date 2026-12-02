@@ -25,7 +25,7 @@ describe("PurchaseService", () => {
 	it("grants a purchase, and says so once a save holds it", () => {
 		const { playerData, purchases, purchaseIds } = setUp();
 		expect(purchases.processReceipt(receipt("a"))).toBe(PurchaseGranted);
-		expect(playerData.get(1)).toEqual({ coins: 100 });
+		expect(playerData.get(1)).toEqual({ ...DEFAULT_PLAYER_DATA, coins: 100 });
 		expect(purchaseIds()).toEqual(["a"]);
 	});
 
