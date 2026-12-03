@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { rewritePaths } from "../cli/src/domain/layout/rojo-layout.ts";
 import { moveSources, rewriteImports } from "../cli/src/domain/layout/sides-first.ts";
+import { intoPlace } from "../cli/src/domain/places/multi-place-typescript.ts";
 
 export const CORPUS_DIR = path.resolve(import.meta.dirname, "..", "cli", "corpus");
 
@@ -144,7 +145,9 @@ export function examplesMissing(dir: string, language: Language, corpus: string[
 	const code = [...listed("src"), ...listed("tests"), ...listed("projects")]
 		.filter((file) => ours(file) && CODE.test(file))
 		.map((file) => fs.readFileSync(path.join(dir, file), "utf8"));
-	const texts = [...code, ...corpus];
+	// In a multi-place game the skill's examples of a place's UI root moved into the place, as its files did.
+	const multiPlace = fs.existsSync(path.join(dir, "projects", "common"));
+	const texts = [...code, ...corpus, ...(multiPlace ? corpus.map(intoPlace) : [])];
 	return markdown
 		.sort()
 		.flatMap((file) =>
