@@ -70,6 +70,14 @@ const isStale = ({ from, to }: { from: string; to: string }) =>
 	!fs.readFileSync(from).equals(fs.readFileSync(to)) ||
 	(process.platform !== "win32" && executable(from) !== executable(to));
 
+/** The file in shared/ that a template file (`<language>/base/<file>`) is a copy of, if it is one. */
+export function sourceOf(template: string, file: string): string | undefined {
+	const match = /^[^/]+\/base\/(.+)$/.exec(file.split(path.sep).join("/"));
+	if (match === null || match[1] === undefined || !fs.existsSync(path.join(template, SHARED, match[1])))
+		return undefined;
+	return `${SHARED}/${match[1]}`;
+}
+
 /** The bases' copies of shared/ that are missing or differ from it, as `<language>/base/<file>`. */
 export function staleCopies(template: string): string[] {
 	return copies(template)
@@ -103,8 +111,9 @@ export function share(
 	return { written, kept };
 }
 
-// A copy was edited in its base when it isn't what this script last wrote there.
-function gitEdits(template: string) {
+// A copy was edited in its base when it is neither what this script last wrote there nor its source as
+// committed: a copy git or an earlier run wrote, before this checkout's record, is the script's too.
+export function gitEdits(template: string) {
 	const record = recordFile(template, RECORD);
 	let last: Record<string, string> = {};
 	try {
@@ -115,7 +124,12 @@ function gitEdits(template: string) {
 			.update(fs.readFileSync(path.join(template, copy)))
 			.digest("hex");
 	return {
-		edited: (copy: string) => hash(copy) !== last[copy],
+		edited: (copy: string) => {
+			if (hash(copy) === last[copy]) return false;
+			const source = sourceOf(template, copy);
+			const committed = spawnSync("git", ["show", `HEAD:./${source}`], { cwd: template, maxBuffer: 64 * 1024 * 1024 });
+			return committed.status !== 0 || !committed.stdout.equals(fs.readFileSync(path.join(template, copy)));
+		},
 		wrote: (copy: string) => {
 			last[copy] = hash(copy);
 		},
@@ -132,9 +146,11 @@ export function shareTemplate(template: string): void {
 	git.save();
 	if (written.length > 0) {
 		// The bases' checks skip what passed on the same files, but git doesn't see the copies.
-		for (const name of BASE_RECORDS) {
-			const file = recordFile(template, name);
-			if (file !== undefined) fs.rmSync(file, { force: true });
+		for (const base of basesIn(template)) {
+			for (const name of BASE_RECORDS) {
+				const file = recordFile(path.join(template, base), name);
+				if (file !== undefined) fs.rmSync(file, { force: true });
+			}
 		}
 		console.log(
 			`Copied ${written.length} file${written.length === 1 ? "" : "s"} of cli/template/shared/ into the bases.`,

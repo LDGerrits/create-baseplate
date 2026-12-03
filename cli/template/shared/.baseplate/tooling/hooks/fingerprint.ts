@@ -51,7 +51,9 @@ export function partId(cwd: string, tree: string, belongs: (file: string) => boo
 }
 
 export function recordFile(cwd: string, name: string): string | undefined {
-	const at = out(cwd, ["rev-parse", "--git-path", name]);
+	// A project in a folder of its repo, as each of Baseplate's templates is, keeps its own records.
+	const folder = (out(cwd, ["rev-parse", "--show-prefix"]) ?? "").replace(/\/$/, "").replaceAll("/", "-");
+	const at = out(cwd, ["rev-parse", "--git-path", folder === "" ? name : `${folder}-${name}`]);
 	return at === undefined || at === "" ? undefined : path.resolve(cwd, at);
 }
 

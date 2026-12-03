@@ -5,6 +5,10 @@ pnpm = "12.18.0"
 # Lints the workflows: this repository's and the templates'.
 "aqua:rhysd/actionlint" = "1.7.12"
 
+# The bases' copies of cli/template/shared/, which git ignores.
+[hooks]
+postinstall = "node scripts/share.ts"
+
 [env]
 _.path = ["{{config_root}}/node_modules/.bin"]
 

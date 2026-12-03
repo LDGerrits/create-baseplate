@@ -113,6 +113,17 @@ test("a pass is recorded in the worktree's own git folder, which no commit holds
 	});
 });
 
+test("projects in folders of one repo keep their passes apart", () => {
+	inRepo((dir) => {
+		write(dir, "a/x.ts", "1");
+		write(dir, "b/x.ts", "1");
+		writeRecord(path.join(dir, "a"), CHECK_RECORD, "passed-a");
+		assert.equal(readRecord(path.join(dir, "b"), CHECK_RECORD), undefined);
+		assert.equal(readRecord(path.join(dir, "a"), CHECK_RECORD), "passed-a");
+		assert.equal(readRecord(dir, CHECK_RECORD), undefined);
+	});
+});
+
 test("a part's id moves only with the files it picks", () => {
 	inRepo((dir) => {
 		write(dir, "scripts/x.ts", "1");

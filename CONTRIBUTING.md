@@ -2,7 +2,7 @@
 
 Thanks for helping. [AGENTS.md](AGENTS.md) explains the repo's parts and how to check your work, for people and agents alike; read it first.
 
-- **Set up:** install [mise](https://mise.jdx.dev/getting-started.html), then `mise install`, `pnpm install`, `node scripts/share.ts` (it copies `cli/template/shared/` into the bases; the check and the build run it too) and `git config core.hooksPath .githooks`, which turns on the commit hook.
+- **Set up:** install [mise](https://mise.jdx.dev/getting-started.html), then `mise install` (which also copies `cli/template/shared/` into the bases, with `node scripts/share.ts`), `pnpm install` and `git config core.hooksPath .githooks`, which turns on the commit hook.
 - **Check:** `mise run check` at the root; in `cli/template/<language>/base`, its own `mise run check`. The commit hook runs both as needed; don't skip it.
 - **Machinery both templates share:** edit it in `cli/template/shared/`, not in a base, where git ignores the copies; `node scripts/share.ts` (which `mise run check`, the build and the hooks run) copies it into both.
 - **A rule or a skill example:** a rule the check enforces must accept the corpus of correct code in `cli/corpus/<language>/` (`mise run try -- --corpus`; CI runs it). When you add or tighten a rule, add to the corpus the legitimate code it must let through, such as a file that rightly opts out; a skill's code example must appear in a corpus file (`cli/test/corpus.test.ts`), so it passes the check and the formatter too.

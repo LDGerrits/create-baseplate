@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { share, staleCopies } from "../../scripts/share.ts";
+import { gitEdits, share, sourceOf, staleCopies } from "../../scripts/share.ts";
 
 const template = (files: Record<string, string>) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "share-"));
@@ -93,4 +94,40 @@ test("sharing has git ignore the copies, which it makes, and only them", (t) => 
 		.split("\n")
 		.filter((line) => line !== "" && !line.startsWith("#"));
 	assert.deepEqual(ignored, ["/*/base/.agents/hooks/run", "/*/base/.baseplate/tooling/scripts/a.ts"]);
+});
+
+test("a base's file that is a copy of shared/ names its source there, and only such a file does", (t) => {
+	const dir = template({
+		"shared/.baseplate/tooling/scripts/a.ts": "a\n",
+		"luau/base/.baseplate/tooling/scripts/b.ts": "b\n",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	assert.equal(sourceOf(dir, "luau/base/.baseplate/tooling/scripts/a.ts"), "shared/.baseplate/tooling/scripts/a.ts");
+	assert.equal(
+		sourceOf(dir, "typescript/base/.baseplate/tooling/scripts/a.ts"),
+		"shared/.baseplate/tooling/scripts/a.ts",
+	);
+	assert.equal(sourceOf(dir, "luau/base/.baseplate/tooling/scripts/b.ts"), undefined);
+	assert.equal(sourceOf(dir, "luau/extras/x/files/.baseplate/tooling/scripts/a.ts"), undefined);
+	assert.equal(sourceOf(dir, "shared/.baseplate/tooling/scripts/a.ts"), undefined);
+});
+
+test("in a repo, a copy as committed in shared/ is the script's to update, and one changed since is not", (t) => {
+	const dir = template({
+		"shared/.baseplate/tooling/scripts/a.ts": "a\n",
+		"shared/.baseplate/tooling/scripts/b.ts": "b\n",
+		"luau/base/.baseplate/tooling/scripts/a.ts": "a\n",
+		"luau/base/.baseplate/tooling/scripts/b.ts": "edited in the base\n",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+	git("init", "-q");
+	git("add", "shared");
+	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "shared");
+	fs.writeFileSync(path.join(dir, "shared/.baseplate/tooling/scripts/a.ts"), "a, changed\n");
+	fs.writeFileSync(path.join(dir, "shared/.baseplate/tooling/scripts/b.ts"), "b, changed\n");
+	assert.deepEqual(share(dir, gitEdits(dir)), {
+		written: ["luau/base/.baseplate/tooling/scripts/a.ts"],
+		kept: ["luau/base/.baseplate/tooling/scripts/b.ts"],
+	});
 });
