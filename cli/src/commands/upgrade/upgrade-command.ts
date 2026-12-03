@@ -1,4 +1,4 @@
-import { isNewer } from "../../../template/luau/base/.baseplate/tooling/scripts/updates.ts";
+import { isNewer } from "../../../template/shared/.baseplate/tooling/scripts/updates.ts";
 import { runShown } from "../../base/run.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
 

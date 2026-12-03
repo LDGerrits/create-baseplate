@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { generatedProjects } from "../../../template/luau/base/.baseplate/tooling/hooks/game.ts";
+import { generatedProjects } from "../../../template/shared/.baseplate/tooling/hooks/game.ts";
 import { mergeJson, stringifyLike } from "../../base/json-text.ts";
 import { templateBase, templateEmpty } from "../../base/template.ts";
 import { CLASH_SUFFIX, type Files, readAgentFiles, writeBase } from "../agent-files/agent-files.ts";

@@ -16,7 +16,7 @@ import {
 	syncbackProblem,
 } from "../src/domain/adopt/place.ts";
 import { modelOf } from "../src/domain/kit/kit.ts";
-import { parsePins, pinDrift } from "../template/luau/base/.baseplate/tooling/scripts/tool-pins.ts";
+import { parsePins, pinDrift } from "../template/shared/.baseplate/tooling/scripts/tool-pins.ts";
 import { CLI, create, GIT_IDENTITY, recordOf, saveRecord, tempDir } from "./helpers.ts";
 
 const TEMPLATE = path.join(import.meta.dirname, "..", "template");
