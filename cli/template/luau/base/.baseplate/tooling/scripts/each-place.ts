@@ -1,3 +1,9 @@
+// Each runs only if the one before it passed. In a step, {root} is the repo root, {dir} the place's
+// folder, {place} its name, {game} and {test} the game project file and its copy for Jest that
+// `mise run generate` writes, and, in a TypeScript game, {tsconfig} the tsconfig that compiles it (the
+// root's tsconfig.json, or tsconfig.<place>.json: Sloptor writes only inside its tsconfig's folder).
+// `mkdir <folder>` makes a folder and the folders above it. The steps also get ROOT, PLACE and
+// TSCONFIG as environment variables.
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
@@ -54,9 +60,14 @@ const words = (step: string) => [...step.matchAll(/"([^"]*)"|(\S+)/g)].map((matc
 interface Target {
 	dir: string;
 	place: string;
+	tsconfig: string;
 }
-const root: Target = { dir: ROOT, place: path.basename(ROOT) };
-const placeTarget = (place: string): Target => ({ dir: path.join(ROOT, "projects", place), place });
+const root: Target = { dir: ROOT, place: path.basename(ROOT), tsconfig: path.join(ROOT, "tsconfig.json") };
+const placeTarget = (place: string): Target => ({
+	dir: path.join(ROOT, "projects", place),
+	place,
+	tsconfig: path.join(ROOT, `tsconfig.${place}.json`),
+});
 const targets = multi ? places.filter((place) => only === undefined || place === only).map(placeTarget) : [root];
 
 // A signal sent to this process alone, as `timeout` or an agent stopping a background task sends,
@@ -79,7 +90,7 @@ async function runTarget(target: Target, write: (text: string) => void, inherit:
 	if (multi) write(`── ${target.place}\n`);
 	for (const [index, step] of steps.entries()) {
 		const [command, ...stepArgs] = words(step).map((word) =>
-			word.replaceAll(/\{(root|dir|place|game|test)\}/g, (_, name: string) => placeholders[name] ?? ""),
+			word.replaceAll(/\{(root|dir|place|tsconfig|game|test)\}/g, (_, name: string) => placeholders[name] ?? ""),
 		);
 		if (command === undefined) continue;
 		if (index === steps.length - 1) stepArgs.push(...extra);
@@ -91,7 +102,7 @@ async function runTarget(target: Target, write: (text: string) => void, inherit:
 			const child = spawn(command, stepArgs, {
 				cwd: target.dir,
 				stdio: inherit ? "inherit" : ["ignore", "pipe", "pipe"],
-				env: { ...process.env, ROOT, PLACE: target.place },
+				env: { ...process.env, ROOT, PLACE: target.place, TSCONFIG: target.tsconfig },
 			});
 			child.stdout?.on("data", (chunk: Buffer) => write(chunk.toString("utf8")));
 			child.stderr?.on("data", (chunk: Buffer) => write(chunk.toString("utf8")));

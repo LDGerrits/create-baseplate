@@ -17,6 +17,7 @@ const languages = new Set<string>();
 for (const file of listed.stdout.split("\0").filter((f) => f !== "" && fs.existsSync(f))) {
 	const relative = path.relative(SOURCE, file);
 	const parts = relative.split(path.sep);
+	if (parts[0] === "shared") continue;
 	// A language is a folder with a base; the adopt kit beside them is none.
 	if (parts[1] === "base") languages.add(parts[0] ?? "");
 	const stat = fs.lstatSync(file);

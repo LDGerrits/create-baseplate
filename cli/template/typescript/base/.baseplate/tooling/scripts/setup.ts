@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { languageOf } from "../hooks/game.ts";
 import { installRbxMerge } from "./rbx-merge.ts";
 import { restoreLink } from "./restore-link.ts";
 import { registerStudioMcp } from "./studio-mcp.ts";
@@ -40,17 +41,18 @@ if (restored !== undefined) {
 	console.log(`.claude/skills was a file; made it a ${restored} to .agents/skills.`);
 }
 
-// The language server is a plugin in .claude/plugins/roblox-ts, which Claude Code installs from a
+// The language server is a plugin in .claude/plugins/<luau or roblox-ts>, which Claude Code installs from a
 // marketplace named after the clone's path, so deleting one clone can't break another's. In a git
 // worktree, Claude Code reads the main checkout's .claude/settings.local.json, so a worktree
 // registers the main checkout's plugin rather than one of its own that would outlive it.
 const root = mainCheckout(".") ?? canonical(".");
+const plugin = languageOf(root) === "typescript" ? "roblox-ts" : "luau";
 registerStudioMcp(root);
 // A game set up without Claude Code (the record's agents) has no plugin to register.
 if (!fs.existsSync(path.join(root, ".claude/settings.json"))) process.exit(0);
-if (!fs.existsSync(path.join(root, ".claude/plugins/roblox-ts"))) {
+if (!fs.existsSync(path.join(root, ".claude/plugins", plugin))) {
 	console.warn(
-		`No language server for Claude Code: ${root} has no .claude/plugins/roblox-ts; run \`mise run install\` there.`,
+		`No language server for Claude Code: ${root} has no .claude/plugins/${plugin}; run \`mise run install\` there.`,
 	);
 	process.exit(0);
 }
@@ -59,7 +61,7 @@ fs.mkdirSync(path.join(root, ".claude/plugins/.claude-plugin"), { recursive: tru
 fs.writeFileSync(
 	path.join(root, ".claude/plugins/.claude-plugin/marketplace.json"),
 	`${JSON.stringify(
-		{ name: marketplace, owner: { name: "baseplate" }, plugins: [{ name: "roblox-ts", source: "./roblox-ts" }] },
+		{ name: marketplace, owner: { name: "baseplate" }, plugins: [{ name: plugin, source: `./${plugin}` }] },
 		undefined,
 		"\t",
 	)}\n`,
@@ -70,12 +72,12 @@ if (run("claude", ["--version"]).status !== 0) process.exit(0);
 const claude = (args: string[]) =>
 	spawnSync("claude", args, { cwd: root, encoding: "utf8", shell: process.platform === "win32" });
 for (const name of staleMarketplaces(root, marketplace)) {
-	claude(["plugin", "uninstall", `roblox-ts@${name}`, "--scope", "local"]);
+	claude(["plugin", "uninstall", `${plugin}@${name}`, "--scope", "local"]);
 	claude(["plugin", "marketplace", "remove", name]);
 }
 for (const args of [
 	["plugin", "marketplace", "add", "./.claude/plugins", "--scope", "local"],
-	["plugin", "install", `roblox-ts@${marketplace}`, "--scope", "local"],
+	["plugin", "install", `${plugin}@${marketplace}`, "--scope", "local"],
 ]) {
 	const result = claude(args);
 	if (result.status !== 0) {

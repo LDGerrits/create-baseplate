@@ -1,8 +1,9 @@
 // Each runs only if the one before it passed. In a step, {root} is the repo root, {dir} the place's
-// folder, {place} its name, {game} and {test} the game project file and its copy for Jest that `mise run generate` writes, and {tsconfig} the tsconfig that compiles it (the root's tsconfig.json,
-// or tsconfig.<place>.json: Sloptor writes only inside its tsconfig's folder). `mkdir <folder>` makes
-// a folder and the folders above it. The steps also get ROOT, PLACE and TSCONFIG as environment
-// variables.
+// folder, {place} its name, {game} and {test} the game project file and its copy for Jest that
+// `mise run generate` writes, and, in a TypeScript game, {tsconfig} the tsconfig that compiles it (the
+// root's tsconfig.json, or tsconfig.<place>.json: Sloptor writes only inside its tsconfig's folder).
+// `mkdir <folder>` makes a folder and the folders above it. The steps also get ROOT, PLACE and
+// TSCONFIG as environment variables.
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";

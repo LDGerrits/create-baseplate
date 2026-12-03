@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { share, staleCopies } from "../../scripts/share.ts";
+
+const template = (files: Record<string, string>) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "share-"));
+	for (const [file, text] of Object.entries(files)) {
+		fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+		fs.writeFileSync(path.join(dir, file), text);
+	}
+	return dir;
+};
+
+test("a base copy that is missing or differs from shared/ is stale", (t) => {
+	const dir = template({
+		"shared/.baseplate/tooling/scripts/a.ts": "a\n",
+		"shared/.baseplate/tooling/scripts/b.ts": "b\n",
+		"luau/base/.baseplate/tooling/scripts/a.ts": "a\n",
+		"luau/base/.baseplate/tooling/scripts/b.ts": "old\n",
+		"typescript/base/.baseplate/tooling/scripts/a.ts": "a\n",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	assert.deepEqual(staleCopies(dir), [
+		"luau/base/.baseplate/tooling/scripts/b.ts",
+		"typescript/base/.baseplate/tooling/scripts/b.ts",
+	]);
+});
+
+test("sharing writes each stale copy, executable bit included, and leaves nothing stale", (t) => {
+	const dir = template({
+		"shared/.agents/hooks/run": "#!/bin/sh\n",
+		"luau/base/AGENTS.md": "",
+		"typescript/base/AGENTS.md": "",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	fs.chmodSync(path.join(dir, "shared/.agents/hooks/run"), 0o755);
+	assert.deepEqual(share(dir, { edited: () => false }), {
+		written: ["luau/base/.agents/hooks/run", "typescript/base/.agents/hooks/run"],
+		kept: [],
+	});
+	assert.equal(fs.readFileSync(path.join(dir, "luau/base/.agents/hooks/run"), "utf8"), "#!/bin/sh\n");
+	if (process.platform !== "win32") {
+		assert.equal(fs.statSync(path.join(dir, "typescript/base/.agents/hooks/run")).mode & 0o111, 0o111);
+	}
+	assert.deepEqual(staleCopies(dir), []);
+});
+
+test("sharing keeps a copy edited in its base, and names it instead of writing it", (t) => {
+	const dir = template({
+		"shared/.baseplate/tooling/scripts/a.ts": "a\n",
+		"luau/base/.baseplate/tooling/scripts/a.ts": "edited in the base\n",
+		"typescript/base/.baseplate/tooling/scripts/a.ts": "old\n",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const edited = (copy: string) => copy.startsWith("luau/");
+	assert.deepEqual(share(dir, { edited }), {
+		written: ["typescript/base/.baseplate/tooling/scripts/a.ts"],
+		kept: ["luau/base/.baseplate/tooling/scripts/a.ts"],
+	});
+	assert.equal(
+		fs.readFileSync(path.join(dir, "luau/base/.baseplate/tooling/scripts/a.ts"), "utf8"),
+		"edited in the base\n",
+	);
+});
+
+test("sharing refuses to write a copy through a symbolic link in a base", (t) => {
+	const dir = template({
+		"shared/.claude/skills/a/SKILL.md": "a\n",
+		"luau/base/.agents/skills/a/SKILL.md": "the real one\n",
+		"typescript/base/AGENTS.md": "",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	fs.mkdirSync(path.join(dir, "luau/base/.claude"));
+	fs.symlinkSync("../.agents/skills", path.join(dir, "luau/base/.claude/skills"));
+	assert.throws(() => share(dir, { edited: () => false }), /symbolic link luau\/base\/\.claude\/skills/);
+	assert.equal(fs.readFileSync(path.join(dir, "luau/base/.agents/skills/a/SKILL.md"), "utf8"), "the real one\n");
+});

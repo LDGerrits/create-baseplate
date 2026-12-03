@@ -2,11 +2,14 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { gameSettings, generatedProjects } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, languageOf } from "../hooks/game.ts";
 import { studioDefaults } from "./studio.ts";
 
 const settings = gameSettings();
 const GAME_PROJECT = generatedProjects(settings.adopted).game;
+// A TypeScript game's stories are .story.tsx, which rur renders from what the compiler writes in out/.
+const typescript = languageOf(gameRoot()) === "typescript";
+const STORY = typescript ? "<path>.story.tsx" : "<path>.story.luau";
 
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 
@@ -21,7 +24,7 @@ const args = process.argv.slice(2).filter((arg) => arg !== "--check");
 if (args.includes("--help") || args.includes("-h")) {
 	console.log(`mise run ui                                  render every story and list each picture
 mise run ui -- --filter <name>               only the stories whose path matches
-mise run ui -- --story <path>.story.tsx    one story; add --controls '{"count":3}' to set its controls,
+${`mise run ui -- --story ${STORY}`.padEnd(45)}one story; add --controls '{"count":3}' to set its controls,
                                              --actions '[{"type":"click","node":"buy","t":0.2}]' to use it
 mise run ui -- diff <git ref> --story <path> that story before and after, and diff.png
 Any of them takes --viewport <width>x<height> (800x600 by default).`);
@@ -51,10 +54,12 @@ if (story !== -1) {
 	const inProjects = path.relative(path.join(root, "projects"), path.resolve(root, given));
 	const multi = settings.multiPlace && !inProjects.startsWith("..");
 	if (multi && !["common", place].includes(inProjects.split(path.sep)[0] ?? "")) process.exit(0);
-	const compiled = (multi ? path.join(root, "out", place, inProjects) : given.replace(/^src\//, "out/")).replace(
-		/\.story\.tsx$/,
-		".story.luau",
-	);
+	const compiled = typescript
+		? (multi ? path.join(root, "out", place, inProjects) : given.replace(/^src\//, "out/")).replace(
+				/\.story\.tsx$/,
+				".story.luau",
+			)
+		: path.resolve(root, given);
 	const rest = args.filter((_, i) => i !== story && i !== story + 1);
 	const at = rest.indexOf("diff");
 	const diff = at !== -1;
@@ -108,7 +113,7 @@ const oneStoryOnly = args.filter((arg) => /^--(controls|actions)(=|$)/.test(arg)
 if (oneStoryOnly.length > 0) {
 	const names = [...new Set(oneStoryOnly.map((arg) => arg.split("=")[0]))];
 	console.log(
-		`✗ ${names.join(" and ")} set${names.length > 1 ? "" : "s"} up one story: add --story <path>.story.tsx (\`mise run ui -- --help\`).`,
+		`✗ ${names.join(" and ")} set${names.length > 1 ? "" : "s"} up one story: add --story ${STORY} (\`mise run ui -- --help\`).`,
 	);
 	process.exit(1);
 }
@@ -133,7 +138,9 @@ if (report.records.length === 0) {
 		say("No story matches the filter; `mise run ui` renders them all.");
 		process.exit(1);
 	}
-	say("No stories found. Add a `<component>.story.tsx` beside a component (see .agents/skills/build-ui/SKILL.md).");
+	say(
+		`No stories found. Add a \`${typescript ? "<component>.story.tsx" : "<Component>.story.luau"}\` beside a component (see .agents/skills/build-ui/SKILL.md).`,
+	);
 	process.exit(0);
 }
 
@@ -156,7 +163,7 @@ let failed = 0;
 for (const record of report.records) {
 	const name = record.story
 		.replaceAll("\\", "/")
-		.replace(/^(.*\/)?out\//, "")
+		.replace(typescript ? /^(.*\/)?out\// : /^(.*\/)?src\//, "")
 		.replace(/\.story\.luau$/, "");
 	const picture = path.join(OUT, record.out, "render.png");
 	const missingFonts = check || noStudio ? [] : (record.missingFonts ?? []);
@@ -173,6 +180,6 @@ for (const record of report.records) {
 	for (const error of record.errors ?? []) console.log(`  ${String(error).replaceAll("\n", "\n  ")}`);
 	if (fs.existsSync(picture)) console.log(`  picture: ${shown(picture)}`);
 }
-if (check && failed > 0) console.log("Render one story to see it: mise run ui -- --story <path>.story.tsx");
+if (check && failed > 0) console.log(`Render one story to see it: mise run ui -- --story ${STORY}`);
 if (!check || failed > 0) console.log(`Full report: ${shown(path.join(OUT, "summary.md"))}`);
 process.exit(failed > 0 ? 1 : 0);

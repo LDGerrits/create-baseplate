@@ -1,0 +1,19 @@
+#!/bin/sh
+# Runs the full check on exactly what is being committed: .baseplate/tooling/scripts/pre-commit.ts.
+# `mise run install` turns this folder on with `git config core.hooksPath .githooks`.
+# A Rokit, Aftman or Foreman shim answers for any tool name, and fails outside its own project
+# ("Failed to find tool 'rojo'") or runs another version. The tools here are mise's, which `mise exec`
+# puts first; these shims go last, so they can only answer for a tool mise and the system don't have.
+front=
+back=
+IFS=:
+for dir in $PATH; do
+	case $dir in
+	*/.rokit/bin | */.aftman/bin | */.foreman/bin) back="$back:$dir" ;;
+	*) front="$front:$dir" ;;
+	esac
+done
+unset IFS
+PATH="${front#:}$back"
+export PATH
+exec mise exec -- node .baseplate/tooling/scripts/pre-commit.ts

@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { shortFloat, tidyJson, tidyWorld } from "./world-tidy.ts";
+
+test("shortFloat writes a 32-bit float as typed, and leaves other numbers alone", () => {
+	assert.equal(shortFloat(0.6000000238418579), 0.6);
+	assert.equal(shortFloat(17.600000381469727), 17.6);
+	assert.equal(shortFloat(0.27450981736183167), 0.27450982);
+	assert.equal(Math.fround(shortFloat(0.27450981736183167)), 0.27450981736183167);
+	assert.equal(shortFloat(2), 2);
+	assert.equal(shortFloat(0.1), 0.1, "a 64-bit number that isn't a 32-bit float is kept");
+	assert.equal(shortFloat(0.123456789012), 0.123456789012);
+});
+
+test("tidyJson drops ignored properties and a TimeOfDay that repeats ClockTime, wherever properties are", () => {
+	const ignored = new Set(["SerializedOverrides"]);
+	assert.deepEqual(
+		tidyJson(
+			{
+				tree: {
+					$properties: {
+						ClockTime: 17.600000381469727,
+						TimeOfDay: "17:36:00",
+						SerializedOverrides: { BinaryString: "" },
+					},
+					Sky: { $properties: { TimeOfDay: "12:00:00" } },
+				},
+			},
+			ignored,
+		),
+		{ tree: { $properties: { ClockTime: 17.6 }, Sky: { $properties: { TimeOfDay: "12:00:00" } } } },
+	);
+	assert.deepEqual(
+		tidyJson({ $properties: { ClockTime: 14, TimeOfDay: "14:30:00" } }, ignored),
+		{ $properties: { ClockTime: 14.5 } },
+		"Studio saves the time as TimeOfDay, so a stale ClockTime beside it gives way",
+	);
+	assert.deepEqual(tidyJson({ $properties: { TimeOfDay: "14:30:00", ClockTime: 14 } }, ignored), {
+		$properties: { ClockTime: 14.5 },
+	});
+	assert.deepEqual(tidyJson({ className: "Atmosphere", properties: { Density: 0.27000001072883606 } }, ignored), {
+		className: "Atmosphere",
+		properties: { Density: 0.27 },
+	});
+});
+
+test("tidyWorld rewrites only the files that change, with the world's own ignore list", () => {
+	const world = fs.mkdtempSync(path.join(os.tmpdir(), "world-tidy-"));
+	try {
+		const rules = { syncbackRules: { ignoreProperties: { Instance: ["ExplorerIconContent"] } }, tree: {} };
+		fs.writeFileSync(path.join(world, "default.project.json"), `${JSON.stringify(rules, null, "\t")}\n`);
+		fs.mkdirSync(path.join(world, "Lighting"));
+		const atmosphere = path.join(world, "Lighting", "Atmosphere.model.json");
+		fs.writeFileSync(atmosphere, JSON.stringify({ properties: { Haze: 1.0, Glare: 0.4000000059604645 } }));
+		const workspace = path.join(world, "workspace.project.json");
+		fs.writeFileSync(
+			workspace,
+			JSON.stringify({ tree: { $properties: { ExplorerIconContent: { Content: "None" } } } }),
+		);
+		const before = fs.statSync(path.join(world, "default.project.json")).mtimeMs;
+
+		tidyWorld(world);
+		assert.deepEqual(JSON.parse(fs.readFileSync(atmosphere, "utf8")), { properties: { Haze: 1, Glare: 0.4 } });
+		assert.deepEqual(JSON.parse(fs.readFileSync(workspace, "utf8")), { tree: { $properties: {} } });
+		assert.equal(fs.statSync(path.join(world, "default.project.json")).mtimeMs, before);
+	} finally {
+		fs.rmSync(world, { recursive: true, force: true });
+	}
+});
