@@ -2,7 +2,7 @@ import React from "@rbxts/react";
 import { ReflexProvider } from "@rbxts/react-reflex";
 import ReactRoblox from "@rbxts/react-roblox";
 import { CreateReactStory } from "@rbxts/ui-labs";
-import { store } from "./round-store";
+import { store } from "../../store/client/client-store";
 import { RoundTimer } from "./round-timer";
 
 export = CreateReactStory({ react: React, reactRoblox: ReactRoblox, controls: { secondsLeft: 30 } }, ({ controls }) => {
