@@ -3,10 +3,11 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, test } from "node:test";
+import { after } from "node:test";
 import { emptiesOf, exportIndex, scopeOf, shorten, templatesOf, withoutGitEnv } from "../../scripts/repo-check.ts";
 import { stagedFiles, stateId } from "../../scripts/state.ts";
 import { stateId as templateStateId } from "../template/shared/.baseplate/tooling/hooks/fingerprint.ts";
+import { test } from "./helpers.ts";
 
 const temps: string[] = [];
 const tempDir = () => {

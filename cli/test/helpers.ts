@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after } from "node:test";
+import { after, test as nodeTest } from "node:test";
 
 export const CLI = path.resolve(import.meta.dirname, "../dist/index.js");
 const temps: string[] = [];
@@ -32,7 +32,35 @@ export const tasksOf = (dir: string) =>
 	["mise.toml", ".baseplate/tooling/tasks.toml"]
 		.map((file) => fs.readFileSync(path.join(dir, file), "utf8"))
 		.join("\n");
-export const create = (cwd: string, ...args: string[]) =>
+/**
+ * Whether the tests that create whole games run: in CI, or with BASEPLATE_GAME_TESTS=1
+ * (`mise run check -- --games`). Elsewhere a test that creates one is skipped, so the check after an
+ * edit stays quick; `mise run try` creates real games.
+ */
+export const GAMES = process.env.CI === "true" || process.env.BASEPLATE_GAME_TESTS === "1";
+class GamesOff extends Error {}
+/** Skips the test calling it where games are off (see GAMES). */
+export const needGames = () => {
+	if (!GAMES) throw new GamesOff("creates a game: CI runs it, or BASEPLATE_GAME_TESTS=1");
+};
+/** node:test's test, which skips a test that creates a game where games are off. */
+export const test = ((name: string, ...rest: unknown[]) => {
+	const fn = rest.pop() as (t: unknown) => unknown;
+	return (nodeTest as (...args: unknown[]) => unknown)(name, ...rest, async (t: { skip: (why: string) => void }) => {
+		try {
+			return await fn(t);
+		} catch (error) {
+			if (!(error instanceof GamesOff)) throw error;
+			t.skip(error.message);
+			return undefined;
+		}
+	});
+}) as typeof nodeTest;
+export const create = (cwd: string, ...args: string[]) => {
+	needGames();
+	return createNow(cwd, ...args);
+};
+const createNow = (cwd: string, ...args: string[]) =>
 	// Every agent tool, whichever this machine has installed, so the games are the same everywhere.
 	spawnSync(
 		"node",

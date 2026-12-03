@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { test } from "node:test";
 import {
 	type Answers,
 	allMatrices,
@@ -15,6 +14,7 @@ import {
 } from "../../.github/scripts/generate-matrix.ts";
 import { DEFAULT_LANGUAGE, type Language } from "../src/domain/add-ons/language.ts";
 import { addOnsByLanguage } from "../src/domain/add-ons/questions.ts";
+import { test } from "./helpers.ts";
 
 for (const [language, generator] of Object.entries(generators) as [Language, (typeof generators)[Language]][]) {
 	const { allowed, allPairs, flagsOf, matrices, pairsOf, questions } = generator;

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
 import { adoptAgents, adoptKit, adoptTools, ignoreGenerated, limitTsconfig } from "../src/domain/adopt/adopt.ts";
 import { detectProject, eslintSetup, packageManagerOf } from "../src/domain/adopt/detect.ts";
 import { hasThinKit, migrateThinMise } from "../src/domain/adopt/migrate.ts";
@@ -17,7 +16,7 @@ import {
 } from "../src/domain/adopt/place.ts";
 import { modelOf } from "../src/domain/kit/kit.ts";
 import { parsePins, pinDrift } from "../template/shared/.baseplate/tooling/scripts/tool-pins.ts";
-import { CLI, create, GIT_IDENTITY, recordOf, saveRecord, tempDir } from "./helpers.ts";
+import { CLI, create, GAMES, GIT_IDENTITY, needGames, recordOf, saveRecord, tempDir, test } from "./helpers.ts";
 
 const TEMPLATE = path.join(import.meta.dirname, "..", "template");
 
@@ -48,7 +47,11 @@ function rojoProject(files: Record<string, string | undefined> = {}): string {
 	return dir;
 }
 
-const adopt = (dir: string, ...args: string[]) =>
+const adopt = (dir: string, ...args: string[]) => {
+	needGames();
+	return adoptNow(dir, ...args);
+};
+const adoptNow = (dir: string, ...args: string[]) =>
 	spawnSync("node", [CLI, "adopt", dir, "--json", "--no-install", ...args], {
 		encoding: "utf8",
 		env: { ...process.env, ...GIT_IDENTITY },
@@ -122,8 +125,14 @@ const KIT_VERSION = (
 	JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "package.json"), "utf8")) as { version: string }
 ).version;
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-const sync = (dir: string, ...args: string[]) =>
-	spawnSync("node", [CLI, "sync", ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, ...GIT_IDENTITY } });
+const sync = (dir: string, ...args: string[]) => {
+	needGames();
+	return spawnSync("node", [CLI, "sync", ...args], {
+		cwd: dir,
+		encoding: "utf8",
+		env: { ...process.env, ...GIT_IDENTITY },
+	});
+};
 
 test("adopt gives a Rojo project the kit it qualifies for, beside its own files, and sync keeps it current", () => {
 	const dir = rojoProject();
@@ -712,9 +721,11 @@ const viaMise =
 		const run = spawnSync(bin, args, { cwd, encoding: "utf8" });
 		return { status: run.status ?? 1, output: run.status === 0 ? run.stdout : `${run.stdout}${run.stderr}` };
 	};
-const hasTools = ["rojo", "lune"].every(
-	(tool) => spawnSync("mise", ["exec", "--", tool, "--version"], { cwd: TEMPLATE_BASE }).status === 0,
-);
+const hasTools =
+	GAMES &&
+	["rojo", "lune"].every(
+		(tool) => spawnSync("mise", ["exec", "--", tool, "--version"], { cwd: TEMPLATE_BASE }).status === 0,
+	);
 
 // A place as Studio saves one: parts of the same name straight in Workspace, a model in
 // ReplicatedStorage whose children share names, and scripts in services the project won't map.
@@ -757,7 +768,9 @@ fs.writeFile(process.args[1], roblox.serializePlace(game))
 `;
 
 test("extractPlace makes a Rojo project from a real place", {
-	skip: !hasTools && "needs mise and the template's Rojo and Lune",
+	skip: !GAMES
+		? "makes a place from Studio's: CI runs it, or BASEPLATE_GAME_TESTS=1"
+		: !hasTools && "needs mise and the template's Rojo and Lune",
 }, () => {
 	const source = tempDir();
 	fs.writeFileSync(path.join(source, "make.luau"), MAKE_PLACE);

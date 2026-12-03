@@ -3,9 +3,9 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, test } from "node:test";
+import { after } from "node:test";
 import { type Files, mergeText, planSync } from "../src/domain/agent-files/agent-files.ts";
-import { recordOf, saveRecord } from "./helpers.ts";
+import { needGames, recordOf, saveRecord, test } from "./helpers.ts";
 
 const plan = (base: Files, ours: Files, theirs: Files) => planSync(base, ours, theirs, mergeText);
 
@@ -80,6 +80,7 @@ after(() => {
 	for (const dir of temps) fs.rmSync(dir, { recursive: true, force: true });
 });
 const createGame = (...args: string[]) => {
+	needGames();
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	temps.push(cwd);
 	const run = spawnSync("node", [CLI, "game", "--json", "--no-install", "--no-git", "--agents", "all", ...args], {

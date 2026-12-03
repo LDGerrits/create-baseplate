@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
-import { create, tempDir } from "./helpers.ts";
+import { create, tempDir, test } from "./helpers.ts";
 
 const MAPPED = [
 	"Lighting",

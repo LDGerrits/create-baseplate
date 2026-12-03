@@ -2,12 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
 import { forChoices } from "../src/domain/add-ons/apply.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
-import { create, recordOf, tasksOf, tempDir } from "./helpers.ts";
+import { create, recordOf, tasksOf, tempDir, test } from "./helpers.ts";
 
 async function guardsEdit(dir: string, file: string): Promise<string | undefined> {
 	const guard = (await import(pathToFileURL(path.join(dir, ".baseplate/tooling/hooks/guard.ts")).href)) as {

@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
 import { mergeText } from "../src/domain/agent-files/agent-files.ts";
 import { planChoiceChange, type Tree } from "../src/domain/game/change-add-ons.ts";
-import { CLI, create, GIT_IDENTITY, recordOf, tempDir } from "./helpers.ts";
+import { CLI, create, GIT_IDENTITY, recordOf, tempDir, test } from "./helpers.ts";
 
 const tree = (files: Record<string, string>): Tree =>
 	new Map(Object.entries(files).map(([file, text]) => [file, Buffer.from(text)]));
