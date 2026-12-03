@@ -1,5 +1,0 @@
----
-"create-baseplate": minor
----
-
-`create-baseplate adopt` gives an existing Rojo project the same agent kit as an empty project: the check with luau-lsp, the commit and edit hooks, the guard, the skills and an `AGENTS.md` whose "Where code goes" is written from the project's own project file, with `write-tests` and `mise run test` when it has Jest and specs. The steps of the check that fail on the code the project already had are turned off in `package.json`'s `baseplate.check.off` and named each time the check passes, in `mise run doctor` and in `AGENTS.md`; agents can't add to that list. `mise run check -- --include-off` shows what those steps report. `sync` reads the project's own files again, so an empty or adopted project's `AGENTS.md` and skills follow what it has added, and a project adopted with the earlier kit takes the full one on its first sync. The check's pin comparison for Rokit, Aftman and Foreman files is part of the tooling now, and `mise run install` leaves a `core.hooksPath` the project already sets alone.
