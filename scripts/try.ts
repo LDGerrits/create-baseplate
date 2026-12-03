@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { MAIN_VARIANTS } from "../cli/test/variants.ts";
-import { applyCorpus, CORPUS_LAYOUTS, corpusFlags, type Language } from "./corpus.ts";
+import { applyCorpus, CORPUS_LAYOUTS, corpusFlags, examplesMissing, type Language, overlaysOf } from "./corpus.ts";
 import { run } from "./run.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -15,14 +15,24 @@ const corpus = args.includes("--corpus");
 const flags = args.filter((arg) => arg !== "--keep" && arg !== "--matrix" && arg !== "--corpus");
 if (corpus && (matrix || flags.length > 0)) {
 	console.log(
-		"✗ --corpus makes one game of each language and layout with no add-ons, as CI does; it takes no other flags.",
+		"✗ --corpus makes one game of each language and layout with no add-ons, and one for each add-on overlay, as CI does; it takes no other flags.",
 	);
 	process.exit(1);
 }
 const given = new Set(flags.filter((flag) => flag.startsWith("--")));
 const languages: Language[] = ["typescript", "luau"];
+// The corpus's own games, and one per add-on overlay (cli/corpus/<language>.<name>), which holds the code
+// an add-on's examples teach.
+const overlays = new Map<string, string>();
 const variants = corpus
-	? languages.flatMap((language) => CORPUS_LAYOUTS.map((layout) => corpusFlags(language, layout)))
+	? languages.flatMap((language) => [
+			...CORPUS_LAYOUTS.map((layout) => corpusFlags(language, layout)),
+			...overlaysOf(language).map(({ name, flags: extra }) => {
+				const variant = [...corpusFlags(language), ...extra];
+				overlays.set(variant.join(" "), name);
+				return variant;
+			}),
+		])
 	: matrix
 		? MAIN_VARIANTS.filter((variant) => !variant.some((flag) => given.has(flag))).map((variant) => [
 				...variant,
@@ -57,9 +67,19 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 	try {
 		result = JSON.parse(created.stdout.slice(created.stdout.indexOf("{")));
 	} catch {}
+	const language: Language = variant.includes("typescript") ? "typescript" : "luau";
+	if (created.code === 0 && result.ok === true && !corpus) {
+		const missing = examplesMissing(dir, language);
+		if (missing.length > 0) {
+			console.log(
+				`✗ ${name}: code examples an agent reads here are in neither the game's code nor the corpus (cli/corpus):\n  ${missing.join("\n  ")}`,
+			);
+			return false;
+		}
+	}
 	if (created.code === 0 && result.ok === true && corpus) {
 		const layout = variant[variant.indexOf("--layout") + 1] === "rogen" ? "rogen" : "rojo";
-		applyCorpus(dir, variant.includes("typescript") ? "typescript" : "luau", layout);
+		applyCorpus(dir, language, layout, overlays.get(variant.join(" ")));
 		const checked = await run("mise", ["run", "ci"], dir, { env, echo: "none" });
 		seconds = ((performance.now() - started) / 1000).toFixed(1);
 		if (checked.code !== 0) {

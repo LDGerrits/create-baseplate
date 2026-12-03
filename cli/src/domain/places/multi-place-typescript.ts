@@ -169,10 +169,19 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 	if (fs.existsSync(buildUi)) {
 		let skill = fs.readFileSync(buildUi, "utf8");
 		for (const [from, to] of PATHS) skill = skill.replaceAll(from, to);
+		skill = intoPlace(skill);
 		fs.writeFileSync(buildUi, skill);
 	}
 	addSkillNotes(dir, skillNote(managed));
 }
+
+/**
+ * Code in a place's `src/app/client/` reaching the shared code, as moving it there from `src/app/client/`
+ * does: \`from "../../game/x"\` becomes \`from "../../../../common/src/game/x"\`. The build-ui skill's
+ * examples of the UI root and its controller move so.
+ */
+export const intoPlace = (code: string) =>
+	code.replace(/from "\.\.\/\.\.\/(features|game|platform)\//g, 'from "../../../../common/src/$1/');
 
 const PATHS: [string, string][] = [
 	["`src/features/", "`projects/common/src/features/"],

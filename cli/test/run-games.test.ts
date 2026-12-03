@@ -30,6 +30,8 @@ function fakeSteps(options: {
 	create?: (flags: string) => { code: number | null; committed?: boolean; checked?: boolean; created?: boolean };
 	exits?: (args: string[], dir: string) => number | null;
 	hooks?: string;
+	overlays?: { name: string; flags: string[] }[];
+	missing?: (dir: string) => string[];
 }): Steps & { calls: string[] } {
 	const calls: string[] = [];
 	return {
@@ -44,8 +46,12 @@ function fakeSteps(options: {
 			return options.exits?.(args, dir) ?? 0;
 		},
 		hooksPath: async () => options.hooks ?? ".githooks",
-		applyCorpus: (dir, language, layout) =>
-			void calls.push(`corpus ${language} ${layout} in ${dir.split("/").slice(-3).join("/")}`),
+		applyCorpus: (dir, language, layout, overlay) =>
+			void calls.push(
+				`corpus ${language} ${layout}${overlay === undefined ? "" : ` ${overlay}`} in ${dir.split("/").slice(-3).join("/")}`,
+			),
+		overlays: () => options.overlays ?? [],
+		examplesMissing: (dir) => options.missing?.(dir) ?? [],
 	};
 }
 
@@ -136,6 +142,27 @@ test("a batch of passing games passes, and the first batch checks its template f
 		"create --ui vide",
 	]);
 	assert.match(log, /5 of 5 passed/);
+});
+
+test("the first batch checks each add-on overlay of the corpus in a game made with its flags", async () => {
+	const steps = fakeSteps({ overlays: [{ name: "vide", flags: ["--ui", "vide"] }] });
+	const { result } = await quietly(() => runBatch(batch([], true), "/g", steps, "/t"));
+	assert.equal(result, 0);
+	assert.deepEqual(steps.calls.slice(-3), [
+		"create --language typescript --managed full --layout rogen --ui vide",
+		"corpus typescript rogen vide in corpus/vide/coin-rush",
+		"mise run ci in corpus/vide/coin-rush",
+	]);
+});
+
+test("a game whose agent reads a code example found in neither its code nor the corpus fails, naming it", async () => {
+	const steps = fakeSteps({ missing: () => ["AGENTS.md, example 2: onStart() {"] });
+	const { result, log } = await quietly(() => runBatch(batch(["--ui vide"]), "/g", steps, "/t"));
+	assert.equal(result, 1);
+	assert.match(
+		log,
+		/--ui vide::code examples its agent reads are in neither its code nor the corpus.*AGENTS\.md, example 2: onStart\(\) \{/,
+	);
 });
 
 test("a failing template fails the batch but the games still run", async () => {
