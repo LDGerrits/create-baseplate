@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
-import { create, tasksOf, tempDir } from "./helpers.ts";
+import { create, tasksOf, tempDir, test } from "./helpers.ts";
 import { MAIN_VARIANTS } from "./variants.ts";
 
 const taskNames = (miseToml: string) =>

@@ -18,6 +18,10 @@
 	"linter": { "enabled": true },
 	"overrides": [
 		{
+			"includes": ["cli/template/shared/**"],
+			"linter": { "enabled": false }
+		},
+		{
 			"includes": ["**/*.astro"],
 			"linter": { "rules": { "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" } } }
 		}

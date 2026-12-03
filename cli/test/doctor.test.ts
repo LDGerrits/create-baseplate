@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import { render, runDoctor, summary } from "../src/commands/doctor/doctor-command.ts";
 import type { Check } from "../src/domain/doctor/check.ts";
@@ -10,7 +9,7 @@ import { diagnose } from "../src/domain/doctor/diagnose.ts";
 import type { Host } from "../src/domain/doctor/host.ts";
 import { agentCheck, miseCheck, nodeCheck, platformCheck } from "../src/domain/doctor/machine.ts";
 import { findStudio, studioChecks } from "../src/domain/doctor/studio.ts";
-import { CLI, create, tempDir } from "./helpers.ts";
+import { CLI, create, tempDir, test } from "./helpers.ts";
 
 const RANGE = ">=22.12";
 

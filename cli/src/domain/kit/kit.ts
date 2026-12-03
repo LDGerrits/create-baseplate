@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { type GameModel, gameModel } from "../../../template/luau/base/.baseplate/tooling/hooks/game.ts";
+import { type GameModel, gameModel } from "../../../template/shared/.baseplate/tooling/hooks/game.ts";
 import { SYMLINKS_FILE, templateBase, templateKit, templateRoot } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 

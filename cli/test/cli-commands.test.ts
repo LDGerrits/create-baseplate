@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
 import { platformProblem } from "../src/base/platform.ts";
 import { oneTypoFrom } from "../src/base/typo.ts";
 import { detectAgentTools, parseAgentTools } from "../src/domain/agent-files/agent-tools.ts";
-import { CLI, create, recordOf, tempDir } from "./helpers.ts";
+import { CLI, create, recordOf, tempDir, test } from "./helpers.ts";
 
 test("oneTypoFrom counts one letter added, dropped, changed, or a swapped pair", () => {
 	for (const typo of ["adpot", "adop", "adoptt", "adapt"]) assert.ok(oneTypoFrom(typo, "adopt"), typo);

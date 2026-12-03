@@ -2,12 +2,11 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
 import { languages } from "../src/domain/add-ons/language.ts";
 import { emptyProblem } from "../src/domain/game/start.ts";
 import { composeAgents, conditionsIn, generatedAgents, parseCondition } from "../src/domain/kit/agents.ts";
 import { fieldOf, type Model, modelOf } from "../src/domain/kit/kit.ts";
-import { CLI, create, GIT_IDENTITY, recordOf, saveRecord, tempDir } from "./helpers.ts";
+import { CLI, create, GIT_IDENTITY, recordOf, saveRecord, tempDir, test } from "./helpers.ts";
 
 const TEMPLATE = path.resolve(import.meta.dirname, "../template");
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");

@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { CLI, recordOf, tempDir } from "./helpers.ts";
+import { CLI, recordOf, tempDir, test } from "./helpers.ts";
 
 const hasScript = spawnSync("script", ["--version"]).status === 0;
 test("rejects a bad name before asking anything", { skip: !hasScript }, () => {

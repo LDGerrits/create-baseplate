@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
 import { makeRojoLayout, rewritePaths } from "../src/domain/layout/rojo-layout.ts";
 import { sideFirstPath } from "../src/domain/layout/sides-first.ts";
 import { LEFTOVERS } from "../src/domain/layout/text.ts";
-import { create, recordOf, tempDir } from "./helpers.ts";
+import { create, recordOf, tempDir, test } from "./helpers.ts";
 
 const LANGUAGES = ["luau", "typescript"] as const;
 

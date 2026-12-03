@@ -29,11 +29,6 @@ const root = git("rev-parse", "--show-toplevel").trim();
 if (root === "") process.exit(0);
 process.chdir(root);
 
-const changed = [
-	...git("diff", "-z", "--name-only", "HEAD").split("\0"),
-	...git("ls-files", "-z", "--others", "--exclude-standard").split("\0"),
-].filter((file) => file !== "");
-
 const failures: { name: string; output: string }[] = [];
 const run = (name: string, command: string, args: string[], cwd: string) => {
 	const done = spawnSync(command, args, {
@@ -44,6 +39,13 @@ const run = (name: string, command: string, args: string[], cwd: string) => {
 	});
 	if (done.error === undefined && done.status !== 0) failures.push({ name, output: `${done.stdout}${done.stderr}` });
 };
+
+run("node scripts/share.ts", process.execPath, ["scripts/share.ts"], root);
+
+const changed = [
+	...git("diff", "-z", "--name-only", "HEAD").split("\0"),
+	...git("ls-files", "-z", "--others", "--exclude-standard").split("\0"),
+].filter((file) => file !== "");
 
 if (scopeOf(changed) !== "none") {
 	const state = stateId(root, "files");

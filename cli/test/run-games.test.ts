@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import {
 	checkGame,
 	type EditHookProbe,
@@ -14,6 +13,7 @@ import {
 	summarise,
 	withRetry,
 } from "../../.github/scripts/run-games.ts";
+import { test } from "./helpers.ts";
 
 const quietly = async <T>(body: () => Promise<T>): Promise<{ result: T; log: string }> => {
 	const lines: string[] = [];

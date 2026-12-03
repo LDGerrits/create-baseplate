@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
 import { SIDEBAR } from "../../www/src/sidebar.ts";
 import { closestTopic } from "../src/commands/doc/doc-command.ts";
+import { test } from "./helpers.ts";
 
 const CLI = path.resolve(import.meta.dirname, "../dist/index.js");
 const doc = (...args: string[]) => spawnSync("node", [CLI, "doc", ...args], { encoding: "utf8" });

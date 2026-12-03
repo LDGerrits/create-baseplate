@@ -33,13 +33,21 @@ export function scopeOf(files: string[]): Scope {
 	return docsOnly(files) ? "docs" : "full";
 }
 
+/** The files, with each of cli/template/shared/ as its copy in every base (scripts/share.ts). */
+const inBases = (files: string[]) =>
+	files.flatMap((file) =>
+		file.startsWith("cli/template/shared/")
+			? languages.map(({ value }) => `cli/template/${value}/base/${file.slice("cli/template/shared/".length)}`)
+			: [file],
+	);
+
 /**
  * The templates' bases (`cli/template/<language>/base`) whose own check these files need. A base
  * that only Markdown changed needs none: its check doesn't read Markdown.
  */
 export function templatesOf(files: string[]): string[] {
 	const bases = new Map<string, boolean>();
-	for (const file of files) {
+	for (const file of inBases(files)) {
 		const base = /^(cli\/template\/[^/]+\/base)\//.exec(file)?.[1];
 		if (base !== undefined) bases.set(base, bases.get(base) === true || !isMarkdown(file));
 	}
@@ -54,7 +62,8 @@ const COMPOSED = new Set(["AGENTS.md", "mise.toml", "package.json"]);
  * managed choice's variants the kit takes files from, the kit's files in `base/` and the files the
  * project's AGENTS.md, mise.toml and package.json are composed from, or the code that makes it.
  */
-export function emptiesOf(files: string[]): Language[] {
+export function emptiesOf(given: string[]): Language[] {
+	const files = inBases(given);
 	const code = (file: string) =>
 		/^cli\/src\/(domain\/(kit|game|agent-files|add-ons)|commands\/(create|sync)|base)\//.test(file) ||
 		file === "scripts/check-empty.ts";

@@ -15,8 +15,10 @@
 		"typecheck": { "dependsOn": ["^build"], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.github/scripts/**"] },
 		// `astro sync` and `astro build` write the same files in `.astro/`, so they can't run at once.
 		"www#typecheck": { "dependsOn": ["^build", "build"] },
+		// The CLI's tests that create whole games run only where one of these is set (cli/test/helpers.ts).
 		"test": {
 			"dependsOn": ["build"],
+			"env": ["CI", "BASEPLATE_GAME_TESTS"],
 			"inputs": [
 				"$TURBO_DEFAULT$",
 				"$TURBO_ROOT$/.github/scripts/**",

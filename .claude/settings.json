@@ -3,6 +3,18 @@
 		"allow": ["Bash(mise run:*)", "Bash(pnpm changeset:*)"]
 	},
 	"hooks": {
+		"PreToolUse": [
+			{
+				"matcher": "Edit|Write|MultiEdit|NotebookEdit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "mise exec -C \"$CLAUDE_PROJECT_DIR\" -- node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/shared-copy.ts",
+						"timeout": 30
+					}
+				]
+			}
+		],
 		"Stop": [
 			{
 				"hooks": [
