@@ -23,6 +23,8 @@ jobs:
           working_directory: cli/template/typescript/base
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The bases' copies of cli/template/shared/, which git ignores.
+      - run: node scripts/share.ts
       - run: mise run install
         working-directory: cli/template/typescript/base
       - run: mise trust --quiet . && mise install && mise run install

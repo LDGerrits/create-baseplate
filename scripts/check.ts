@@ -36,7 +36,7 @@ const workflowFiles = (dir: string) =>
 const commands: { command: string[]; cwd?: string }[] = [
 	...(flag("no-install") ? [] : [{ command: ["pnpm", "install", "--frozen-lockfile", "--silent"] }]),
 	{ command: ci ? ["biome", "ci", "."] : ["biome", "check", "--write", "."] },
-	{ command: ["node", "scripts/share.ts", ...(ci ? ["--check"] : [])] },
+	{ command: ["node", "scripts/share.ts"] },
 ];
 const afterFormat: { command: string[]; cwd?: string }[] =
 	scope === "docs"

@@ -78,3 +78,19 @@ test("sharing refuses to write a copy through a symbolic link in a base", (t) =>
 	assert.throws(() => share(dir, { edited: () => false }), /symbolic link luau\/base\/\.claude\/skills/);
 	assert.equal(fs.readFileSync(path.join(dir, "luau/base/.agents/skills/a/SKILL.md"), "utf8"), "the real one\n");
 });
+
+test("sharing has git ignore the copies, which it makes, and only them", (t) => {
+	const dir = template({
+		"shared/.agents/hooks/run": "#!/bin/sh\n",
+		"shared/.baseplate/tooling/scripts/a.ts": "a\n",
+		"luau/base/AGENTS.md": "",
+		"typescript/base/AGENTS.md": "",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	share(dir, { edited: () => false });
+	const ignored = fs
+		.readFileSync(path.join(dir, ".gitignore"), "utf8")
+		.split("\n")
+		.filter((line) => line !== "" && !line.startsWith("#"));
+	assert.deepEqual(ignored, ["/*/base/.agents/hooks/run", "/*/base/.baseplate/tooling/scripts/a.ts"]);
+});

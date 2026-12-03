@@ -11,6 +11,7 @@ import {
 	templatesOf,
 	withoutGitEnv,
 } from "./repo-check.ts";
+import { sharedFiles } from "./share.ts";
 import { readRecord, recordFile, stagedFiles, stateId, writeRecord } from "./state.ts";
 
 const git = (...args: string[]) => spawnSync("git", args, { encoding: "utf8" });
@@ -19,9 +20,18 @@ const top = git("rev-parse", "--show-toplevel").stdout.trim();
 if (top === "") process.exit(0);
 process.chdir(top);
 
-for (const base of templatesOf(stagedFiles(top))) {
-	const run = spawnSync("mise", ["exec", "--", "node", ".baseplate/tooling/scripts/pre-commit.ts"], {
+const staged = stagedFiles(top);
+const shared = new Set(sharedFiles(path.join(top, "cli", "template")));
+for (const base of templatesOf(staged)) {
+	// A base whose only change is to its copies of cli/template/shared/, which git ignores, has nothing
+	// of its own for its hook to check: check it as it is.
+	const own = staged.some((file) => file.startsWith(`${base}/`) && !shared.has(file.slice(base.length + 1)));
+	if (!own && spawnSync(process.execPath, ["scripts/share.ts"], { stdio: "inherit" }).status !== 0) process.exit(1);
+	const hook = own ? ["node", ".baseplate/tooling/scripts/pre-commit.ts"] : ["mise", "run", "--quiet", "ci"];
+	const run = spawnSync("mise", ["exec", "--", ...hook], {
 		cwd: path.join(top, base),
+		// The commit's git variables name its index; a check of the files on disk mustn't see them.
+		...(own ? {} : { env: withoutGitEnv() }),
 		encoding: "utf8",
 		shell: process.platform === "win32",
 	});

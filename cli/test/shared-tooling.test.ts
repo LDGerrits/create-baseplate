@@ -65,8 +65,14 @@ const files = (language: string) => {
 
 const read = (language: string, file: string) => fs.readFileSync(path.join(TEMPLATE, language, "base", file), "utf8");
 
-test("each base's copy of shared/ is up to date", () => {
+test("each base's copy of shared/ is up to date, and git ignores the copies", () => {
 	assert.deepEqual(staleCopies(TEMPLATE), [], "edit cli/template/shared/, then run `node scripts/share.ts`");
+	const ignored = fs.readFileSync(path.join(TEMPLATE, ".gitignore"), "utf8").split("\n");
+	assert.deepEqual(
+		ignored.filter((line) => line.startsWith("/")),
+		sharedFiles(TEMPLATE).map((file) => `/*/base/${file}`),
+		"run `node scripts/share.ts`, which writes cli/template/.gitignore",
+	);
 });
 
 test("shared/ holds no file Renovate updates, which it updates in each base", () => {

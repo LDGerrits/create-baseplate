@@ -50,6 +50,15 @@ test("a template's check runs when its code changed, not only its Markdown", () 
 	assert.deepEqual(templatesOf(["cli/template/typescript/extras/data/lapis/addon.json"]), [], "add-ons have no check");
 });
 
+test("a change to the files the bases share is a change to each base", () => {
+	assert.deepEqual(templatesOf(["cli/template/shared/.baseplate/tooling/scripts/ui.ts"]), [
+		"cli/template/luau/base",
+		"cli/template/typescript/base",
+	]);
+	assert.deepEqual(templatesOf(["cli/template/shared/.claude/rules/edit-world.md"]), []);
+	assert.deepEqual(emptiesOf(["cli/template/shared/.baseplate/tooling/scripts/steps.ts"]), ["luau", "typescript"]);
+});
+
 test("the empty projects are made again when any code that makes them changes", () => {
 	for (const file of [
 		"cli/src/domain/kit/agents.ts",

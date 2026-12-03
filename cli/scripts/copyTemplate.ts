@@ -2,10 +2,12 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { SHARED, sharedFiles, shareTemplate } from "../../scripts/share.ts";
 
 const SOURCE = "template";
 const OUT = "dist/template";
 
+shareTemplate(SOURCE);
 const listed = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", SOURCE], {
 	encoding: "utf8",
 });
@@ -17,7 +19,7 @@ const languages = new Set<string>();
 for (const file of listed.stdout.split("\0").filter((f) => f !== "" && fs.existsSync(f))) {
 	const relative = path.relative(SOURCE, file);
 	const parts = relative.split(path.sep);
-	if (parts[0] === "shared") continue;
+	if (parts[0] === SHARED || relative === ".gitignore") continue;
 	// A language is a folder with a base; the adopt kit beside them is none.
 	if (parts[1] === "base") languages.add(parts[0] ?? "");
 	const stat = fs.lstatSync(file);
@@ -33,6 +35,22 @@ for (const file of listed.stdout.split("\0").filter((f) => f !== "" && fs.exists
 	fs.mkdirSync(path.dirname(to), { recursive: true });
 	fs.copyFileSync(file, to);
 	fs.chmodSync(to, stat.mode);
+}
+// Git ignores the bases' copies of shared/, so copy them from there.
+for (const language of languages) {
+	for (const file of sharedFiles(SOURCE)) {
+		const from = path.join(SOURCE, SHARED, file);
+		const to = path.join(
+			OUT,
+			language,
+			"base",
+			path.dirname(file),
+			path.basename(file) === ".gitignore" ? "_gitignore" : path.basename(file),
+		);
+		fs.mkdirSync(path.dirname(to), { recursive: true });
+		fs.copyFileSync(from, to);
+		fs.chmodSync(to, fs.statSync(from).mode);
+	}
 }
 for (const [top, list] of Object.entries(links)) {
 	fs.writeFileSync(path.join(OUT, top, "_symlinks.json"), `${JSON.stringify(list, undefined, "\t")}\n`);

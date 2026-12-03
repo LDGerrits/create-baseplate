@@ -1,11 +1,14 @@
-// Copies cli/template/shared/ into each language's base; `--check` fails on a stale copy instead.
+// Copies cli/template/shared/ into each language's base, where git ignores the copies.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { recordFile } from "./state.ts";
 
 export const SHARED = "shared";
 const RECORD = "baseplate-shared.json";
+// What the bases' checks record they passed on (.baseplate/tooling/scripts/steps.ts).
+const BASE_RECORDS = ["check-passed", "check-tooling-passed"];
 
 const filesIn = (dir: string): string[] => {
 	const listed = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
@@ -92,28 +95,29 @@ export function share(
 		wrote?.(copy);
 		written.push(copy);
 	}
+	const ignore = path.join(template, ".gitignore");
+	const ignored = `# Written by scripts/share.ts: each base's copies of shared/.\n${sharedFiles(template)
+		.map((file) => `/*/base/${file}\n`)
+		.join("")}`;
+	if (!fs.existsSync(ignore) || fs.readFileSync(ignore, "utf8") !== ignored) fs.writeFileSync(ignore, ignored);
 	return { written, kept };
 }
 
-// A copy was edited in its base when it is neither HEAD's nor what this script last wrote there.
+// A copy was edited in its base when it isn't what this script last wrote there.
 function gitEdits(template: string) {
 	const record = recordFile(template, RECORD);
 	let last: Record<string, string> = {};
 	try {
 		if (record !== undefined) last = JSON.parse(fs.readFileSync(record, "utf8"));
 	} catch {}
-	const blob = (args: string[]) => {
-		const run = spawnSync("git", args, { cwd: template, encoding: "utf8" });
-		return run.status === 0 ? run.stdout.trim() : undefined;
-	};
+	const hash = (copy: string) =>
+		createHash("sha256")
+			.update(fs.readFileSync(path.join(template, copy)))
+			.digest("hex");
 	return {
-		edited: (copy: string) => {
-			const now = blob(["hash-object", "--", copy]);
-			return now !== blob(["rev-parse", "--verify", "--quiet", `HEAD:./${copy}`]) && now !== last[copy];
-		},
+		edited: (copy: string) => hash(copy) !== last[copy],
 		wrote: (copy: string) => {
-			const now = blob(["hash-object", "--", copy]);
-			if (now !== undefined) last[copy] = now;
+			last[copy] = hash(copy);
 		},
 		save: () => {
 			if (record !== undefined) fs.writeFileSync(record, `${JSON.stringify(last, undefined, "\t")}\n`);
@@ -121,26 +125,33 @@ function gitEdits(template: string) {
 	};
 }
 
+/** Shares cli/template/shared/ into the bases; fails, naming them, when copies were edited in a base. */
+export function shareTemplate(template: string): void {
+	const git = gitEdits(template);
+	const { written, kept } = share(template, git);
+	git.save();
+	if (written.length > 0) {
+		// The bases' checks skip what passed on the same files, but git doesn't see the copies.
+		for (const name of BASE_RECORDS) {
+			const file = recordFile(template, name);
+			if (file !== undefined) fs.rmSync(file, { force: true });
+		}
+		console.log(
+			`Copied ${written.length} file${written.length === 1 ? "" : "s"} of cli/template/shared/ into the bases.`,
+		);
+	}
+	if (kept.length > 0) {
+		throw new Error(
+			`These files are copies of cli/template/shared/, edited in the base. Make the edit in shared/ instead (it is copied to every base), then run \`node scripts/share.ts\`:\n${kept.map((file) => `  ${file}`).join("\n")}`,
+		);
+	}
+}
+
 if (import.meta.main) {
-	const template = path.join(import.meta.dirname, "..", "cli", "template");
-	if (process.argv.includes("--check")) {
-		const stale = staleCopies(template);
-		if (stale.length > 0) {
-			console.error(
-				`These copies of cli/template/shared/ are stale; edit shared/ and run \`node scripts/share.ts\`:\n${stale.map((file) => `  ${file}`).join("\n")}`,
-			);
-			process.exit(1);
-		}
-	} else {
-		const git = gitEdits(template);
-		const { written, kept } = share(template, git);
-		git.save();
-		for (const file of written) console.log(`Copied shared/ to ${file}`);
-		if (kept.length > 0) {
-			console.error(
-				`These files are copies of cli/template/shared/, edited in the base. Make the edit in shared/ instead (it is copied to every base), then run \`node scripts/share.ts\`:\n${kept.map((file) => `  ${file}`).join("\n")}`,
-			);
-			process.exit(1);
-		}
+	try {
+		shareTemplate(path.join(import.meta.dirname, "..", "cli", "template"));
+	} catch (error) {
+		console.error((error as Error).message);
+		process.exit(1);
 	}
 }
