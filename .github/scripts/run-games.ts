@@ -5,7 +5,14 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { dropBadDownloads, isDownloadFailure, RETRY_DELAYS_MS } from "../../cli/src/domain/game/mise.ts";
-import { applyCorpus, CORPUS_LAYOUTS, corpusFlags, type Layout } from "../../scripts/corpus.ts";
+import {
+	applyCorpus,
+	CORPUS_LAYOUTS,
+	corpusFlags,
+	examplesMissing,
+	type Layout,
+	overlaysOf,
+} from "../../scripts/corpus.ts";
 import { type Outcome, run as runCommand } from "../../scripts/run.ts";
 import type { Batch } from "./generate-matrix.ts";
 
@@ -120,8 +127,12 @@ export interface Steps {
 	hooksPath(dir: string): Promise<string>;
 	/** Calls a TypeScript game's edit hook twice on a file with a lint problem; see `editHookFailure`. */
 	probeEditHook?(dir: string): Promise<EditHookProbe>;
-	/** Copies the language's corpus of correct code over the game in `dir`, made in `layout` (scripts/corpus.ts). */
-	applyCorpus(dir: string, language: Batch["language"], layout: Layout): void;
+	/** Copies the language's corpus of correct code, or one of its add-on overlays, over the game in `dir`, made in `layout` (scripts/corpus.ts). */
+	applyCorpus(dir: string, language: Batch["language"], layout: Layout, overlay?: string): void;
+	/** A language's add-on overlays of the corpus, and the flags of the game each is checked in. */
+	overlays(language: Batch["language"]): { name: string; flags: string[] }[];
+	/** The code examples a game's agent reads that neither its code nor the corpus holds (scripts/corpus.ts). */
+	examplesMissing(dir: string, language: Batch["language"]): string[];
 }
 
 /** What calling a game's edit hook twice, on the same edited file, printed, and whether its ESLint server was up after. */
@@ -219,15 +230,24 @@ export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, tem
 		);
 	}
 	if (batch.template) {
-		for (const layout of CORPUS_LAYOUTS) {
-			const name = `corpus ${batch.language} ${layout}`;
+		const corpora = [
+			...CORPUS_LAYOUTS.map((layout) => ({ name: layout, flags: corpusFlags(batch.language, layout), layout })),
+			...steps.overlays(batch.language).map(({ name, flags }) => ({
+				name,
+				flags: [...corpusFlags(batch.language), ...flags],
+				layout: "rogen" as const,
+				overlay: name,
+			})),
+		];
+		for (const corpus of corpora) {
+			const name = `corpus ${batch.language} ${corpus.name}`;
 			rows.push(
 				await group(name, () =>
 					timed(name, async () => {
-						const dir = path.join(gamesDir, "corpus", layout, "coin-rush");
-						const created = await steps.create(corpusFlags(batch.language, layout).join(" "), dir);
+						const dir = path.join(gamesDir, "corpus", corpus.name, "coin-rush");
+						const created = await steps.create(corpus.flags.join(" "), dir);
 						if (created.code !== 0) return "creating the corpus's game failed; the output is above";
-						steps.applyCorpus(dir, batch.language, layout);
+						steps.applyCorpus(dir, batch.language, corpus.layout, "overlay" in corpus ? corpus.overlay : undefined);
 						const code = await steps.mise(["run", "ci"], dir);
 						return code === 0
 							? undefined
@@ -247,7 +267,14 @@ export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, tem
 			await group(name, () =>
 				timed(name, async () => {
 					const checked = await checkGame(flags, dir, steps);
-					if (checked.failure !== undefined || !probe) return checked;
+					if (checked.failure !== undefined) return checked;
+					const missing = steps.examplesMissing(dir, batch.language);
+					if (missing.length > 0) {
+						return {
+							failure: `code examples its agent reads are in neither its code nor the corpus (cli/corpus): ${missing.join("; ")}`,
+						};
+					}
+					if (!probe) return checked;
 					const failure = editHookFailure(
 						(await steps.probeEditHook?.(dir)) ?? { first: "", second: "", listening: false },
 					);
@@ -416,6 +443,8 @@ if (import.meta.main) {
 		hooksPath: async (dir) => (await run("git", ["config", "core.hooksPath"], dir, { quiet: true })).stdout.trim(),
 		probeEditHook,
 		applyCorpus,
+		overlays: overlaysOf,
+		examplesMissing: (dir, language) => examplesMissing(dir, language),
 	};
 	if (mode === "check") {
 		process.exitCode = await runBatch(JSON.parse(need("GAMES")) as Batch, gamesDir, steps, templateDir);

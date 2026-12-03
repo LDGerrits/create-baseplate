@@ -1,31 +1,11 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { appearsIn, codeBlocks, codeLines } from "../../scripts/corpus.ts";
 import { test } from "./helpers.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..");
 const LANGUAGES = ["typescript", "luau"] as const;
-
-export function codeBlocks(markdown: string): string[] {
-	return [...markdown.matchAll(/^```(?:tsx|ts|typescript|luau|lua)\n([\s\S]*?)^```$/gm)].map(([, code = ""]) => code);
-}
-
-export const codeLines = (code: string) =>
-	code
-		.split("\n")
-		.map((line) => line.trim())
-		.filter((line) => line !== "" && !line.startsWith("//") && !line.startsWith("--"));
-
-export function appearsIn(lines: string[], file: string): boolean {
-	const fileLines = file.split("\n").map((line) => line.trim());
-	let at = 0;
-	for (const line of lines) {
-		const found = fileLines.indexOf(line, at);
-		if (found === -1) return false;
-		at = found + 1;
-	}
-	return true;
-}
 
 const filesUnder = (dir: string): string[] =>
 	fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

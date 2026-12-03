@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { examplesMissing } from "../../scripts/corpus.ts";
+import { tempDir, test } from "./helpers.ts";
+
+const game = (files: Record<string, string>) => {
+	const dir = tempDir();
+	for (const [file, text] of Object.entries(files)) {
+		fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+		fs.writeFileSync(path.join(dir, file), text);
+	}
+	return dir;
+};
+
+const example = (code: string) => `Some prose.\n\n\`\`\`luau\n${code}\`\`\`\n`;
+
+test("an example an agent reads in a game is found in the game's own code or the corpus", () => {
+	const dir = game({
+		"AGENTS.md": example("-- src/Coins.luau\nlocal coins = 0\nreturn coins\n"),
+		".agents/skills/write-tests/SKILL.md": example("local spec = true\n"),
+		".baseplate/docs/luau.md": example("type Remotes = {}\n"),
+		"src/Coins.luau": "local coins = 0\nlocal other = 1\nreturn coins\n",
+	});
+	assert.deepEqual(examplesMissing(dir, "luau", ["local spec = true", "type Remotes = {}"]), []);
+});
+
+test("an example found nowhere is named by file and first line, and other languages' docs are not read", () => {
+	const dir = game({
+		"AGENTS.md": "```ts\nconst a = 1;\n```\n",
+		".agents/skills/build-ui/SKILL.md": example("local stale = require(script.Parent.Gone)\n"),
+		".baseplate/docs/roblox-ts.md": "```ts\nconst notThisGame = 1;\n```\n",
+		".baseplate/tooling/node_modules/x/SKILL.md": example("local packaged = true\n"),
+	});
+	assert.deepEqual(examplesMissing(dir, "luau", []), [
+		".agents/skills/build-ui/SKILL.md, example 1: local stale = require(script.Parent.Gone)",
+		"AGENTS.md, example 1: const a = 1;",
+	]);
+});
