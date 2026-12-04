@@ -7,7 +7,7 @@
 // after each syncback (rbx-forge.config.ts), and .baseplate/tooling/scripts/world-merge.ts on Studio's side of a merge.
 import fs from "node:fs";
 import path from "node:path";
-import { worldDirs } from "./rojo-project.ts";
+import { worldDirs } from "../lib/rojo-project.ts";
 
 /** The shortest number that is the same 32-bit float as `value`, or `value` when it isn't one. */
 export function shortFloat(value: number): number {

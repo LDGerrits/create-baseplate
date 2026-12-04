@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import util from "node:util";
-import { gameSettings } from "../hooks/game.ts";
+import { gameSettings } from "../lib/game.ts";
 
 const API = "https://apis.roblox.com";
 /** Roblox keeps performance metrics, such as the error count, for 28 days; the details default to 7. */

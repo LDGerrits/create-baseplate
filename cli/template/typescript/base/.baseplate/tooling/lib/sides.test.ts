@@ -3,7 +3,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
-import type { Mount } from "../hooks/game.ts";
+import type { Mount } from "./game.ts";
 import { type SideGame, sideRestrictions, sideZones } from "./sides.ts";
 
 const linter = (game: SideGame) =>

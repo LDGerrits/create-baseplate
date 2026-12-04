@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import type { UpdateDeps } from "../lib/updates.ts";
 import {
 	type Check,
 	checkOffCheck,
@@ -25,7 +26,6 @@ import {
 	trustCheck,
 	updateCheck,
 } from "./doctor.ts";
-import type { UpdateDeps } from "./updates.ts";
 
 type Replies = Record<string, { status?: number; stdout?: string }>;
 

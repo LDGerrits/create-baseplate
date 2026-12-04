@@ -4,7 +4,7 @@
 // file is written by hand has nothing to write here.
 import path from "node:path";
 import spawn from "cross-spawn";
-import { gameModel } from "../hooks/game.ts";
+import { gameModel } from "../lib/game.ts";
 
 const model = gameModel();
 if (model.generator === "rogen") {

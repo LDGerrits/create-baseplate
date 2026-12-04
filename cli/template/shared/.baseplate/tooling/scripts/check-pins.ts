@@ -3,8 +3,8 @@
 // version than the one the tooling was built for.
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot } from "../hooks/game.ts";
-import { kitToolProblems, managerPins, pinDrift } from "./tool-pins.ts";
+import { gameRoot } from "../lib/game.ts";
+import { kitToolProblems, managerPins, pinDrift } from "../lib/tool-pins.ts";
 
 const root = gameRoot();
 const found = managerPins(root);

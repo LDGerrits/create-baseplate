@@ -1,6 +1,6 @@
 import path from "node:path";
 import spawn from "cross-spawn";
-import { gameModel } from "../hooks/game.ts";
+import { gameModel } from "../lib/game.ts";
 
 // Compiles on save, and serves the place whose folder this runs in (each-place.ts starts it there):
 // through Rogen, or, in a game whose project file is written by hand, through Rojo.

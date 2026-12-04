@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { managerPins, type Pins } from "../../../template/shared/.baseplate/tooling/scripts/tool-pins.ts";
+import { managerPins, type Pins } from "../../../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 import { readRecord } from "../game/origin.ts";
 
 /** A Roblox project that already exists in a folder, as far as its files tell. */

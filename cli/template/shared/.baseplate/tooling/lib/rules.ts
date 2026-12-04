@@ -11,7 +11,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, isStarter, RECORD_FILE, recordIn, type Stack } from "../hooks/game.ts";
+import { gameRoot, isStarter, RECORD_FILE, recordIn, type Stack } from "./game.ts";
 
 export const RULES = {
 	layers: "code sits in the four layers (app, features, game, platform), and each requires only those below it",

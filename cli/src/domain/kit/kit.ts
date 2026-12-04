@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { type GameModel, gameModel } from "../../../template/shared/.baseplate/tooling/hooks/game.ts";
+import { type GameModel, gameModel } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { SYMLINKS_FILE, templateBase, templateKit, templateRoot } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 
 /**
  * What a condition reads: a game's model, which `gameModel` (the template's
- * .baseplate/tooling/hooks/game.ts) makes from the project's files and its package.json. The two
+ * .baseplate/tooling/lib/game.ts) makes from the project's files and its package.json. The two
  * languages' copies of that file are the same, so the CLI imports one.
  */
 export type Model = GameModel;

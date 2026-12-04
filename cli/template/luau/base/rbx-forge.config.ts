@@ -1,10 +1,10 @@
 import type { ForgeConfig } from "rbx-forge";
-import { gameModel } from "./.baseplate/tooling/hooks/game.ts";
+import { gameModel } from "./.baseplate/tooling/lib/game.ts";
 import { worldPlace } from "./.baseplate/tooling/scripts/world-place.ts";
 
 const world = worldPlace();
 
-// Type only: rbx-forge is installed in .baseplate/tooling/node_modules, which this file cannot import from at run time.
+// Type only: rbx-forge is installed in .baseplate/tooling, which this file cannot import from at run time.
 export default {
 	projectType: "luau",
 	// Rogen wraps Rojo, where the game has Rogen configs.

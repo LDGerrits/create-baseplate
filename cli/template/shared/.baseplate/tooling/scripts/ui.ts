@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, gameSettings, generatedProjects, languageOf } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, languageOf } from "../lib/game.ts";
 import { studioDefaults } from "./studio.ts";
 
 const settings = gameSettings();

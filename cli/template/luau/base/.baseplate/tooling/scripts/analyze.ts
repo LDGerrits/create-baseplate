@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 // cross-spawn finds luau-lsp on Windows without a shell, which would split paths with spaces.
 import spawn from "cross-spawn";
-import { gameModel, generatedProjects } from "../hooks/game.ts";
+import { gameModel, generatedProjects } from "../lib/game.ts";
 import { ROBLOX_TYPES } from "./luau-types.ts";
 
 const ROOT = process.env.ROOT ?? process.cwd();

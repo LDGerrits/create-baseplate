@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
-import { folderEntries, worldDirs } from "./rojo-project.ts";
+import { folderEntries, worldDirs } from "../lib/rojo-project.ts";
 import { forge } from "./studio-session.ts";
 import { type Conflict, describe, isOpen, snapshotWorld, syncStale } from "./world-merge.ts";
 import { worldPlace } from "./world-place.ts";

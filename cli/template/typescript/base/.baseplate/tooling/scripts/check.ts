@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { mappedIn } from "../hooks/game.ts";
 import { hintsFor } from "../hooks/hints.ts";
+import { mappedIn } from "../lib/game.ts";
 import { prepare, ROOT, runCheck, type Step, workflowFiles } from "./steps.ts";
 
 const model = prepare();
@@ -65,7 +65,7 @@ const steps: Step[] = [
 	{
 		name: "tooling-tests",
 		command:
-			'node --test --test-reporter=dot ".baseplate/tooling/hooks/*.test.ts" ".baseplate/tooling/scripts/*.test.ts"',
+			'node --test --test-reporter=dot ".baseplate/tooling/hooks/*.test.ts" ".baseplate/tooling/lib/*.test.ts" ".baseplate/tooling/scripts/*.test.ts"',
 		needs: FORMATTED,
 		tooling: true,
 		ownTooling: true,

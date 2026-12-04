@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { e2eFolderOf, filesIn, gameModel, mappedIn } from "../hooks/game.ts";
-import { importEdges } from "./layer-edges.ts";
-import { cycleErrors, rootOf, structureErrors } from "./layers.ts";
-import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
+import { e2eFolderOf, filesIn, gameModel, mappedIn } from "../lib/game.ts";
+import { importEdges } from "../lib/layer-edges.ts";
+import { cycleErrors, rootOf, structureErrors } from "../lib/layers.ts";
+import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "../lib/rules.ts";
 import {
 	disableErrors,
 	duplicateErrors,

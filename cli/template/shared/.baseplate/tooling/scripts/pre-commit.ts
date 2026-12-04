@@ -5,8 +5,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { commitSkip, stagedFiles } from "../hooks/fingerprint.ts";
-import { toolsOf } from "../hooks/game.ts";
+import { commitSkip, stagedFiles } from "../lib/fingerprint.ts";
+import { toolsOf } from "../lib/game.ts";
 
 const quoted = (files: string[]) => files.map((file) => JSON.stringify(file)).join(" ");
 

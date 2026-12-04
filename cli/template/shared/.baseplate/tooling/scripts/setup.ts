@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { languageOf } from "../hooks/game.ts";
+import { languageOf } from "../lib/game.ts";
 import { installRbxMerge } from "./rbx-merge.ts";
 import { restoreLink } from "./restore-link.ts";
 import { registerStudioMcp } from "./studio-mcp.ts";

@@ -4,7 +4,7 @@
 // A file's side is its mount's, from the project file, so a hand-written project's folders are as
 // safe as the starter's. Where Rogen writes the project file, its folder names count too, for a folder
 // the project file doesn't map until the next `mise run generate`.
-import type { Generator, Mount, Side, Stack } from "../hooks/game.ts";
+import type { Generator, Mount, Side, Stack } from "./game.ts";
 import { stackRuleOn } from "./rules.ts";
 import {
 	CLIENT_ONLY_MEMBERS,

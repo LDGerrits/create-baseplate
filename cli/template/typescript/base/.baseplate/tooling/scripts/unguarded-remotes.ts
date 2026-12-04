@@ -1,5 +1,5 @@
 import path from "node:path";
-import { typescriptCode } from "./code.ts";
+import { typescriptCode } from "../lib/code.ts";
 
 const TRUSTS = /\/\/\s*trusts-client:\s*\S/;
 

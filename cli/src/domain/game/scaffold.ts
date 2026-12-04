@@ -90,7 +90,7 @@ export function scaffoldEmpty(dir: string, language: Language): string[] {
  * edited the tooling: they test Baseplate's code, which the game's developers don't change.
  */
 export function dropToolingTests(dir: string) {
-	for (const folder of [".baseplate/tooling/hooks", ".baseplate/tooling/scripts"]) {
+	for (const folder of [".baseplate/tooling/hooks", ".baseplate/tooling/lib", ".baseplate/tooling/scripts"]) {
 		for (const file of fs.readdirSync(path.join(dir, folder))) {
 			if (file.endsWith(".test.ts")) fs.rmSync(path.join(dir, folder, file));
 		}

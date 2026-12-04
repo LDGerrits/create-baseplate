@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { checkOffAdded, rulesTurnedOff } from "../scripts/rules.ts";
-import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../scripts/tool-pins.ts";
-import { type GameSettings, gameRoot, gameSettings, RECORD_FILE } from "./game.ts";
+import { type GameSettings, gameRoot, gameSettings, RECORD_FILE } from "../lib/game.ts";
+import { checkOffAdded, rulesTurnedOff } from "../lib/rules.ts";
+import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { runsScript } from "./shell-words.ts";
 import { isShell, stampShell } from "./written.ts";

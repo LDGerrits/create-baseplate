@@ -10,7 +10,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, gameSettings, generatedProjects, placesOf, tsOption } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, placesOf, tsOption } from "../lib/game.ts";
 
 export interface SourcemapNode {
 	name: string;

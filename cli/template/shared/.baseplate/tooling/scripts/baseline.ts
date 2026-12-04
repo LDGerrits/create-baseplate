@@ -8,8 +8,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { gameRoot, RECORD_FILE } from "../hooks/game.ts";
-import { readCheckOff } from "./rules.ts";
+import { gameRoot, RECORD_FILE } from "../lib/game.ts";
+import { readCheckOff } from "../lib/rules.ts";
 
 export const REASON = "failing when adopted";
 /** Steps no one can turn off: another step works on what they make, so passing without them would check stale files. */

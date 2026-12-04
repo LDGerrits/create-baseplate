@@ -1,7 +1,7 @@
 {
 	"name": "luau",
 	"description": "The project's own luau-lsp, so Claude sees type errors after each edit, with the game's instances and Roblox's API typed",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"lspServers": {
 		"luau": {
 			"command": "mise",
@@ -11,7 +11,7 @@
 				"${CLAUDE_PROJECT_DIR}",
 				"--",
 				"node",
-				"${CLAUDE_PROJECT_DIR}/.baseplate/tooling/hooks/luau-lsp.ts",
+				"${CLAUDE_PROJECT_DIR}/.baseplate/tooling/scripts/luau-lsp.ts",
 				"lsp",
 				"--stdio",
 				"--settings=${CLAUDE_PROJECT_DIR}/.vscode/settings.json",

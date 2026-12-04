@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { SourceMap } from "node:module";
 import path from "node:path";
-import { gameModel, generatedProjects, pathsIn } from "../hooks/game.ts";
+import { gameModel, generatedProjects, pathsIn } from "../lib/game.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
 
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a

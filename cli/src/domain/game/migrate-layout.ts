@@ -281,7 +281,7 @@ function typeOnlyConfigs(dir: string, into: Migrated) {
 				.replace(old, `import type { ${type} } from "${pkg}";`)
 				.replace(
 					call,
-					`// Type only: ${pkg.replace("@isentinel/", "")} is installed in .baseplate/tooling/node_modules, which this file cannot import from at run time.\nexport default {`,
+					`// Type only: ${pkg.replace("@isentinel/", "")} is installed in .baseplate/tooling, which this file cannot import from at run time.\nexport default {`,
 				)
 				.trimEnd()
 				.slice(0, -"});".length);
