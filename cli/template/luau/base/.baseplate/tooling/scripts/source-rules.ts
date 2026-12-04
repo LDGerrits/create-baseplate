@@ -77,7 +77,7 @@ export function e2eErrors(
 	});
 }
 
-const NOT_COMPONENT = /(Controller|\.story|\.storybook|\.spec|\.server|\.client|\/Start)\.luau$|(^|\/)app\//;
+const NOT_COMPONENT = /(Controller|\.story|\.storybook|\.spec|\.server|\.client)\.luau$|(^|\/)App\.luau$/;
 
 export function storyErrors(files: string[], read: (file: string) => string): string[] {
 	const present = new Set(files);

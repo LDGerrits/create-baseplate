@@ -102,7 +102,7 @@ test("a Rogen config whose project file isn't written yet still names it", () =>
 	});
 });
 
-test("a project without a Rogen config is in the Rojo layout, starter or not, and its layers sit in the side folders", () => {
+test("a project without a Rogen config is in the Rojo layout, starter or not, and its code sits in the side folders", () => {
 	const files = {
 		"default.project.json": {
 			name: "plain",
@@ -114,12 +114,12 @@ test("a project without a Rogen config is in the Rojo layout, starter or not, an
 		"src/server/app/Main.server.luau": "",
 	};
 	for (const baseplate of [
-		{ start: "empty", rules: { layers: true } },
+		{ start: "empty", rules: { naming: true } },
 		{ start: "starter", addOns: {} },
 	]) {
 		game({ ...files, ".baseplate/project.json": { language: "luau", ...baseplate } }, (root) => {
 			assert.equal(gameSettings(root).layout, "rojo");
-			assert.deepEqual(gameModel(root).layerRoots, ["src/server", "src/client", "src/shared"]);
+			assert.deepEqual(gameModel(root).sideRoots, ["src/server", "src/client", "src/shared"]);
 		});
 	}
 	game(rogenLuau, (root) => assert.equal(gameSettings(root).layout, "rogen"));
@@ -562,9 +562,9 @@ test("a game is the nearest folder with a mise.toml and .baseplate", () => {
 });
 
 test("the record is .baseplate/project.json; a package.json's baseplate block, from before it moved, reads as one", () => {
-	assert.deepEqual(recordIn(JSON.stringify({ language: "luau", rules: { layers: false } })), {
+	assert.deepEqual(recordIn(JSON.stringify({ language: "luau", rules: { naming: false } })), {
 		language: "luau",
-		rules: { layers: false },
+		rules: { naming: false },
 	});
 	assert.deepEqual(recordIn(JSON.stringify({ name: "x", baseplate: { language: "typescript" } })), {
 		language: "typescript",

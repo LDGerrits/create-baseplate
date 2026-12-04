@@ -33,8 +33,8 @@ end
 return {
 	Server = function(Context)
 		local ServerScriptService = game:GetService("ServerScriptService")
-		boot(Context, ServerScriptService.game.currency.Currency)
-		boot(Context, ServerScriptService.features.dailyreward.DailyReward)
+		boot(Context, ServerScriptService.currency.Currency)
+		boot(Context, ServerScriptService.dailyreward.DailyReward)
 	end,
 
 	Client = function()

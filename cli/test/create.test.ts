@@ -40,7 +40,7 @@ test("creates a named project an agent can read", () => {
 	);
 	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
 	assert.match(read("AGENTS.md"), /^# coin-rush\n/);
-	assert.doesNotMatch(read("src/app/client/ui.storybook.ts"), /my-game/);
+	assert.doesNotMatch(read("src/client/ui.storybook.ts"), /my-game/);
 	assert.ok(fs.existsSync(path.join(dir, ".gitignore")), ".gitignore restored from _gitignore");
 	assert.ok(!fs.existsSync(path.join(dir, "_symlinks.json")));
 	assert.ok(fs.lstatSync(path.join(dir, ".claude/skills")).isSymbolicLink());

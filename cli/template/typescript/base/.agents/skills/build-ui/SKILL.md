@@ -5,16 +5,16 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 # Build UI
 
-React from `@rbxts/react`. `src/app/client/runtime.client.tsx` mounts the root, `App` in `src/app/client/app.tsx`, into the player's PlayerGui inside a `RemProvider`. `App` puts each screen in a `Layer` (`src/platform/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself:
+React from `@rbxts/react`. `src/client/runtime.client.tsx` mounts the root, `App` in `src/client/app.tsx`, into the player's PlayerGui inside a `RemProvider`. `App` puts each screen in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself:
 
 ```tsx
-// src/app/client/app.tsx
+// src/client/app.tsx
 import { Dependency } from "@flamework/core";
 import React from "@rbxts/react";
-import { type DailyRewardController } from "../../features/daily-reward/client/daily-reward-controller";
-import { DailyRewardPanel } from "../../features/daily-reward/client/daily-reward-panel";
-import { RoundTimer } from "../../game/round/client/round-timer";
-import { Layer } from "../../platform/ui/client/layer";
+import { type DailyRewardController } from "../daily-reward/client/daily-reward-controller";
+import { DailyRewardPanel } from "../daily-reward/client/daily-reward-panel";
+import { RoundTimer } from "../round/client/round-timer";
+import { Layer } from "../ui/client/layer";
 
 export function App() {
 	return (
@@ -26,12 +26,12 @@ export function App() {
 }
 ```
 
-Size in rem, not pixels: `const rem = useRem()` from `src/platform/ui/client/rem.tsx`, then `UDim2.fromOffset(rem(12), rem(3))`. One rem is 16 pixels on a 1080p screen and follows the screen's size, so a screen fits a phone and a monitor; `Scale` parts and 1-pixel strokes stay as they are. Draw with Roblox's own instances:
+Size in rem, not pixels: `const rem = useRem()` from `src/ui/client/rem.tsx`, then `UDim2.fromOffset(rem(12), rem(3))`. One rem is 16 pixels on a 1080p screen and follows the screen's size, so a screen fits a phone and a monitor; `Scale` parts and 1-pixel strokes stay as they are. Draw with Roblox's own instances:
 
 ```tsx
-// src/features/daily-reward/client/streak-bar.tsx
+// src/daily-reward/client/streak-bar.tsx
 import React from "@rbxts/react";
-import { useRem } from "../../../platform/ui/client/rem";
+import { useRem } from "../../ui/client/rem";
 
 export function StreakBar({ days }: { days: number }) {
 	const rem = useRem();
@@ -50,7 +50,7 @@ export function StreakBar({ days }: { days: number }) {
 A screen takes what it shows as props, so its story can show any state. A component that shows a controller's value takes the controller and subscribes in an effect (React 17 has no `useSyncExternalStore`):
 
 ```tsx
-// src/features/daily-reward/client/daily-reward-panel.tsx
+// src/daily-reward/client/daily-reward-panel.tsx
 import React, { useEffect, useState } from "@rbxts/react";
 import { DailyRewardButton } from "./daily-reward-button";
 import { type DailyRewardController } from "./daily-reward-controller";
@@ -76,7 +76,7 @@ A value only one feature uses stays in its controller, as above. A value several
 
 `exactOptionalPropertyTypes` is on, so a prop that may be passed `undefined` is typed `reward?: Reward | undefined`.
 
-React reads its dev flags once, when it first loads: `src/app/client/react-config.ts` sets them, and the runtime imports it first; keep it first.
+React reads its dev flags once, when it first loads: `src/client/react-config.ts` sets them, and the runtime imports it first; keep it first.
 
 Each component has a story beside it, `<component>.story.tsx`, made with `CreateReactStory` from `@rbxts/ui-labs`. A story renders the component alone, inside a `Frame`, so pass in through props what comes from controllers; a root that is a `ScreenGui` draws nothing there.
 

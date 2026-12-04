@@ -239,7 +239,7 @@ test("several places take Rogen's layout without asking, and say so", { skip: !h
 		{ waitFor: /Which coding agents will you use/, send: "\r" },
 	]);
 	assert.equal(status, 0, shown);
-	assert.match(shown, /Several places are laid out by feature, with Rogen/);
+	assert.match(shown, /Several places are laid out by area, with Rogen/);
 	assert.doesNotMatch(shown, /folders be laid out/);
 	const record = recordOf(path.join(cwd, "coin-rush"));
 	assert.deepEqual([record.addOns.places, record.addOns.layout], ["multi", "rogen"]);

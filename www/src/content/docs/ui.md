@@ -3,7 +3,7 @@ title: UI
 description: React or Vide components, stories, and checking them as pictures without Studio.
 ---
 
-In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--ui vide`. A [Luau game](/luau/) starts with Vide, and takes react-lua from Wally with `--ui react`, written with `React.createElement`. The client's entry mounts the root, `src/app/client/app.tsx` (`App.luau` in a Luau game), where the screens go; with player data, it holds a coin counter, the one component the game starts with. The `build-ui` skill (`.agents/skills/build-ui/SKILL.md`) covers the rest. Each component worth looking at has a story beside it, `<component>.story.tsx`, in UI Labs' format, so it shows in the UI Labs plugin in Studio too. In a Luau game, stories are `<Component>.story.luau`; the commands below are the same.
+In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--ui vide`. A [Luau game](/luau/) starts with Vide, and takes react-lua from Wally with `--ui react`, written with `React.createElement`. The client's entry mounts the root, `src/client/app.tsx` (`App.luau` in a Luau game), where the screens go; with player data, it holds a coin counter, the one component the game starts with. The `build-ui` skill (`.agents/skills/build-ui/SKILL.md`) covers the rest. Each component worth looking at has a story beside it, `<component>.story.tsx`, in UI Labs' format, so it shows in the UI Labs plugin in Studio too. In a Luau game, stories are `<Component>.story.luau`; the commands below are the same.
 
 - `mise run ui` renders every story to a picture, offline, and prints each picture's path.
 - `mise run ui -- --story <path>.story.tsx --actions '<json>'` (`.story.luau` in a Luau game) clicks or types into a story and prints what it printed, to check a component responds.
@@ -12,7 +12,7 @@ In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--
 
 ## Layout and size
 
-Each screen sits in the root's ScreenGui (a `Layer` in TypeScript, kept across respawns) and places itself. Sizes are in rem, from `src/platform/ui/client/rem.tsx` (`Rem.luau` in a Luau game): `const rem = useRem()`, then `rem(3)` for three of them. One rem is 16 pixels on a 1080p screen and follows the screen's size (more slowly below 1080p, so text stays readable on a phone), so the same screen fits a phone and a monitor. A story's rem stays 16; render it with `--viewport 844x390` to see it at a phone's size. In React, the game's development checks are on in Studio only (`react-config.ts`, which the client's entry imports first).
+Each screen sits in the root's ScreenGui (a `Layer` in TypeScript, kept across respawns) and places itself. Sizes are in rem, from `src/ui/client/rem.tsx` (`Rem.luau` in a Luau game): `const rem = useRem()`, then `rem(3)` for three of them. One rem is 16 pixels on a 1080p screen and follows the screen's size (more slowly below 1080p, so text stays readable on a phone), so the same screen fits a phone and a monitor. A story's rem stays 16; render it with `--viewport 844x390` to see it at a phone's size. In React, the game's development checks are on in Studio only (`react-config.ts`, which the client's entry imports first).
 
 ## Vide
 

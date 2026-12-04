@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { e2eFolderOf, filesIn, gameModel, mappedIn } from "../lib/game.ts";
-import { importEdges } from "../lib/layer-edges.ts";
-import { cycleErrors, rootOf, structureErrors } from "../lib/layers.ts";
 import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "../lib/rules.ts";
+import { sideFolderErrors } from "../lib/side-folders.ts";
 import {
 	disableErrors,
 	duplicateErrors,
@@ -19,7 +18,6 @@ import { unguardedRemotes } from "./unguarded-remotes.ts";
 
 const model = gameModel();
 const sourceRoots = model.roots;
-const layerRoots = model.layerRoots;
 const errors: string[] = [];
 const rules = readRules();
 errors.push(...unknownRuleErrors(rules.unknown));
@@ -50,22 +48,7 @@ for (const file of sources) {
 	errors.push(...underRule("startByName", rules.off, startErrors(file, read(file), model.layout === "rojo")));
 }
 
-errors.push(...underRule("layers", rules.off, structureErrors(sources, layerRoots)));
-if (model.layout === "rojo") {
-	errors.push(
-		...underRule(
-			"layers",
-			rules.off,
-			sources
-				.filter((file) => rootOf(file, layerRoots) === undefined)
-				.map(
-					(file) =>
-						`${file}: ${sourceRoots.join(", ")} holds three folders, server/, client/ and shared/, and nothing else: code goes in the one that runs it.`,
-				),
-		),
-	);
-}
-errors.push(...cycleErrors(importEdges(texts), layerRoots));
+if (model.layout === "rojo") errors.push(...sideFolderErrors(sources, sourceRoots, model.sideRoots));
 
 if (stackRuleOn("remotes", model)) errors.push(...unguardedRemotes(texts));
 const testDirs = model.tests.map((dir) => `${dir}/e2e`);

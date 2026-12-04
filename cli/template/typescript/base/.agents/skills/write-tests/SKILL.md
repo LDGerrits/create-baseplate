@@ -45,7 +45,7 @@ A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player'
 ```luau
 --!nolint DeprecatedApi
 local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
-	local runtime = game:GetService("ServerScriptService").app.runtime
+	local runtime = game:GetService("ServerScriptService").runtime
 	local run = assert(loadstring(Context.ReadSource(runtime), "=" .. runtime:GetFullName()))
 	setfenv(run, setmetatable({ script = runtime }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)

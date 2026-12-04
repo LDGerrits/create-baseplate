@@ -80,8 +80,8 @@ end
 return {
 	Server = function(Context)
 		local ServerScriptService = game:GetService("ServerScriptService")
-		boot(Context, ServerScriptService.game.currency.Currency)
-		boot(Context, ServerScriptService.features.dailyreward.DailyReward)
+		boot(Context, ServerScriptService.currency.Currency)
+		boot(Context, ServerScriptService.dailyreward.DailyReward)
 	end,
 
 	Client = function()
@@ -191,5 +191,5 @@ jest-roblox uses Roblox Studio when it finds it, and Open Cloud otherwise. From 
 
 ## When a test fails
 
-`mise run test` prints each failing run's output, with the spec and line: each frame of a trace in the game's code is followed by its file, `→ src/features/shop/server/ShopService.spec.luau:22`. Fix the code or the test until it passes, or tell the user why it stays failing.
+`mise run test` prints each failing run's output, with the spec and line: each frame of a trace in the game's code is followed by its file, `→ src/shop/server/ShopService.spec.luau:22`. Fix the code or the test until it passes, or tell the user why it stays failing.
 A test that fails only in ree while it passes in `mise run test:engine` is an emulation gap: make it an engine spec and tell the user. <!-- when: starter=true -->

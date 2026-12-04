@@ -16,14 +16,14 @@
 /*/base/.baseplate/tooling/lib/fingerprint.ts
 /*/base/.baseplate/tooling/lib/game.test.ts
 /*/base/.baseplate/tooling/lib/game.ts
-/*/base/.baseplate/tooling/lib/layers.test.ts
-/*/base/.baseplate/tooling/lib/layers.ts
 /*/base/.baseplate/tooling/lib/lsp.ts
 /*/base/.baseplate/tooling/lib/rojo-project.test.ts
 /*/base/.baseplate/tooling/lib/rojo-project.ts
 /*/base/.baseplate/tooling/lib/rules.test.ts
 /*/base/.baseplate/tooling/lib/rules.ts
 /*/base/.baseplate/tooling/lib/side-apis.ts
+/*/base/.baseplate/tooling/lib/side-folders.test.ts
+/*/base/.baseplate/tooling/lib/side-folders.ts
 /*/base/.baseplate/tooling/lib/sourcemap.test.ts
 /*/base/.baseplate/tooling/lib/sourcemap.ts
 /*/base/.baseplate/tooling/lib/tool-pins.test.ts

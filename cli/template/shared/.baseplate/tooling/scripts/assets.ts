@@ -19,7 +19,7 @@ if (process.argv.includes("--check")) {
 const config = fs.readFileSync("asphalt.toml", "utf8");
 const MODULE =
 	languageOf(gameRoot()) === "luau"
-		? `${/^output_path = "([^"]+)"/m.exec(config)?.[1] ?? (gameSettings().layout === "rojo" ? "src/shared/game/assets" : "src/game/assets/shared")}/Assets.luau`
+		? `${/^output_path = "([^"]+)"/m.exec(config)?.[1] ?? (gameSettings().layout === "rojo" ? "src/shared/assets" : "src/assets/shared")}/Assets.luau`
 		: undefined;
 
 if (/^id = 0$/m.test(config)) {

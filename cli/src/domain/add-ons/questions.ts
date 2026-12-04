@@ -35,14 +35,14 @@ const layout: AddOn = {
 	question: "How should the code's folders be laid out?",
 	choices: [
 		{ value: "rojo", label: "By side, in Rojo's standard folders: src/server, src/client, src/shared" },
-		{ value: "rogen", label: "By feature, with Rogen: features/<feature>/server, client, shared" },
+		{ value: "rogen", label: "By area, with Rogen: src/<area>/server, client, shared" },
 	],
 	defaultValue: "rojo",
 	allowNone: false,
 	group: "shape",
-	topic: "how the code's folders are laid out, by side in Rojo's standard folders or by feature with Rogen",
+	topic: "how the code's folders are laid out, by side in Rojo's standard folders or by area with Rogen",
 	note: "with --places multi, rogen is taken",
-	onlyFit: "Several places are laid out by feature, with Rogen, so the code's folders follow.",
+	onlyFit: "Several places are laid out by area, with Rogen, so the code's folders follow.",
 };
 
 const places: AddOn = {

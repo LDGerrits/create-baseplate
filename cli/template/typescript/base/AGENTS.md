@@ -32,7 +32,7 @@ Where this file and the code disagree, the code is right: follow it, and say so 
 
 - For one question, narrower commands answer sooner: `mise run compile` for type errors, `mise run test -- shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui -- --filter <name>` for one story's picture. They print only their own result: the packages, generated files and compiling they need first run silently, and show their output only when they fail. <!-- when: starter=true -->
 - For one question, a narrower command answers sooner: `mise run compile` for type errors. It prints only its own result: the packages, generated files and compiling it needs first run silently, and show their output only when they fail. <!-- when: starter=false -->
-- Some of the check's rules are this template's conventions, each named in its failure: `layers`, `naming` and `startByName` are on; `specs`, `stories` and `e2e` are off until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules are always on. <!-- when: starter=true -->
+- Some of the check's rules are this template's conventions, each named in its failure: `naming` and `startByName` are on; `specs`, `stories` and `e2e` are off until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules are always on. <!-- when: starter=true -->
 - The check's safety rules, such as which side code runs on, are always on; its conventions are off here until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Don't turn one on or off yourself (a hook stops it): fix what the check reports, or ask the user. <!-- when: starter=false -->
 - The project's tools come from mise: `rogen`, `forge`, `ror`, `ree`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rogen where <path>`, and so on for the commands below and in the skills. <!-- when: starter=true -->
 - The project's tools come from mise: `forge`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=false -->
@@ -58,24 +58,14 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 ## Where code goes
 
-Code in `src/` sits in four layers, and imports only go down: `app`, then `features`, then `game`, then `platform`. The check fails on anything else.
+Code is in `src/`, by where it runs: a `server/` folder only on the server, never sent to clients (rules, validation and secrets go there); `client/` only on the player's device; `shared/` on both, which can't import server or client code (ESLint enforces the sides). The game's own code sits in `src/server/`, `src/client/` and `src/shared/` directly:
 
-- `app/`: the entry scripts and the UI root. `app/server/runtime.server.ts` starts every Flamework service and component in a `server/` folder named `<name>-service.ts` or `<name>-component.ts`, and `app/client/runtime.client.tsx` every controller and component in a `client/` folder named `<name>-controller.ts` or `<name>-component.ts`, then mounts the UI: their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported. It may import every layer.
-- `features/<feature>/`: what the game could ship without: a shop, quests, a season. Its service is `server/<name>-service.ts` and its controller `client/<name>-controller.ts`. It may import `game`, `platform` and other features, but the features never import each other in a cycle.
-- `game/<system>/`: the always-on systems: the player's saved data, what features build on (currency, teams) and concepts several features write. It never imports a feature or `app`.
-- `platform/<module>/`: game-agnostic Roblox code that would move unchanged to another game: network middleware, UI primitives. It imports none of the other layers.
+- `server/runtime.server.ts` starts every Flamework service and component in a `server/` folder named `<name>-service.ts` or `<name>-component.ts`, and `client/runtime.client.tsx` every controller and component in a `client/` folder named `<name>-controller.ts` or `<name>-component.ts`, then mounts the UI. Their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported.
+- `client/app.tsx` is the UI root.
 
-A feature or a system? Delete the folder: if the game still works, it's a feature; if other code breaks, it belongs in `game/`.
+An area of the game with several files of its own gets a folder, holding its sides: the UI's building blocks are in `src/ui/client/`, and a shop would be `src/shop/server/`, `src/shop/client/` and `src/shop/shared/`. Keep a file flat until its area needs that. Name each file after what it holds: `inventory-service.ts`.
 
-Inside a feature or module, and in `app/`, the folder a file sits in decides where it runs:
-
-- `server/`: only on the server, never sent to clients. Rules, validation and secrets go here.
-- `client/`: only on the player's device.
-- `shared/`: both. It can't import `server/` or `client/` code; ESLint enforces the sides.
-
-Name each file after what it holds: `inventory-service.ts`.
-
-Code meets in three ways. Import directly by default: a feature imports the service it needs. When one owner has many contributors, put a registry in `game/` that each feature registers with, so `game/` never imports a feature. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, a `Signal` from `@rbxutil/signal`: `readonly changed = new Signal<[player: Player, coins: number]>();`. Never a string-keyed event bus.
+Code meets in two ways. Import directly by default: a feature imports the service it needs. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, a `Signal` from `@rbxutil/signal`: `readonly changed = new Signal<[player: Player, coins: number]>();`. Never a string-keyed event bus.
 
 ## Server and client
 
@@ -96,7 +86,7 @@ Code meets in three ways. Import directly by default: a feature imports the serv
 
 React from `@rbxts/react`. Look at each component's picture: `mise run ui` renders its story offline.
 
-`App` (`src/app/client/app.tsx`) holds the screens, each in a `Layer` (`src/platform/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` (`src/platform/ui/client/rem.tsx`), then `UDim2.fromOffset(rem(12), rem(3))`, so the UI fits a phone as well as a monitor. When a second screen needs the same piece, make it a component in `src/platform/ui/client/` with its story.
+`App` (`src/client/app.tsx`) holds the screens, each in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` (`src/ui/client/rem.tsx`), then `UDim2.fromOffset(rem(12), rem(3))`, so the UI fits a phone as well as a monitor. When a second screen needs the same piece, make it a component in `src/ui/client/` with its story.
 
 ## World and Studio
 <!-- kit -->

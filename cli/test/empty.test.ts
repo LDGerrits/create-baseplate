@@ -83,13 +83,7 @@ for (const { value: language } of languages) {
 		assert.equal(read(dir, "mise.lock").includes('[[tools."aqua:biomejs/biome"]]'), language === "typescript");
 		assert.match(read(dir, ".baseplate/tooling/pnpm-workspace.yaml"), /^minimumReleaseAge: 20160$/m);
 		if (language === "luau") {
-			for (const file of [
-				"package.json",
-				"pnpm-lock.yaml",
-				"pnpm-workspace.yaml",
-				"tsconfig.json",
-				"tsconfig.node.json",
-			]) {
+			for (const file of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.node.json"]) {
 				assert.ok(!fs.existsSync(path.join(dir, file)), `a Luau project has no ${file}`);
 			}
 		} else {
@@ -154,7 +148,7 @@ for (const { value: language } of languages) {
 		assert.match(agents, /^## Where code goes$/m);
 		assert.match(agents, /default\.project\.json/);
 		assert.ok(agents.split(/\s+/).length < 1700, "it is shorter than the starter's");
-		for (const rule of ["`layers`", "`naming`", "`startByName`"]) assert.ok(!agents.includes(rule), rule);
+		for (const rule of ["`naming`", "`startByName`"]) assert.ok(!agents.includes(rule), rule);
 	});
 
 	test(`${language}: an empty project's texts name no tool or file it doesn't have`, () => {

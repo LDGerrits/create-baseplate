@@ -15,9 +15,9 @@ Models know roblox-ts, Flamework and Rogen poorly, and the Roblox API changes fa
 
 Rules an agent would otherwise have to remember are part of the check, each failing with the fix in its message:
 
-- **Layers and sides**: imports only go down the four layers, never in a cycle between features; each side's APIs stay on its side; files sit in side folders, named kebab-case (PascalCase in Luau).
+- **Sides**: each side's APIs stay on its side, and shared code never imports server or client code; files sit in side folders, named kebab-case (PascalCase in Luau).
 - **What never runs**: a spec named or placed where Jest doesn't find it, a service or controller no entry script starts, a focused test.
-- **What's untested or unseen**: a service without a spec, a feature whose clients send remotes and that has no end-to-end test, a component without a story (the UI root in `app/` and the script that mounts it need none). A file that rightly has none says why, such as `// no-spec: a timer that gives every player a coin each minute.`.
+- **What's untested or unseen**: a service without a spec, a feature whose clients send remotes and that has no end-to-end test, a component without a story (the UI root and the script that mounts it need none). A file that rightly has none says why, such as `// no-spec: a timer that gives every player a coin each minute.`.
 - **Trust and data**: a client-to-server remote with no rate limit, player data saved with `DataStoreService` by hand instead of through a data library.
 - **Packages**: a runtime package from a scope the game doesn't mount (in a TypeScript game), and one of the game's packages installed in two versions.
 - **Silenced tools**: a lint disable (`eslint-disable`, `selene: allow`) or a Luau `:: any` with no reason after ` -- `.

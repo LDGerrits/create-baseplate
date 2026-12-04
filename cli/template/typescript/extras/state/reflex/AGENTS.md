@@ -7,26 +7,14 @@ State that several features or screens read lives in Reflex, one slice per game 
 - A component's `useState`: what only that component shows, such as an open panel. Move it to a slice when another screen needs it.
 
 <!-- when: data=lapis|profilestore -->
-The server and every client hold the same slices, listed in `src/game/store/shared/slices.ts`. The server's store (`src/game/store/server/store.ts`) is the one to change: its broadcaster sends each action to the clients, whose stores (`src/game/store/client/store.ts`) receive them. The player's saved data is the `playerData` slice, keyed by player name. A slice only the client holds, such as a round's time the client counts down, joins the client's store alone:
+The server and every client hold the same slices, listed in `src/shared/slices.ts`. The server's store (`src/server/store.ts`) is the one to change: its broadcaster sends each action to the clients, whose stores (`src/client/store.ts`) receive them. The player's saved data is the `playerData` slice, keyed by player name. A slice only the client holds, such as a round's time the client counts down, joins the client's store alone:
 <!-- end -->
 <!-- when: data=none -->
-The game starts without a store. Write the first slice with `createProducer`, then a store in `src/game/store/client/store.ts`, and wrap the root in `src/app/client/runtime.client.tsx` in `<ReflexProvider producer=import { combineProducers, createBroadcastReceiver } from "@rbxts/reflex";
-import { roundSlice } from "../../round/client/round-slice";
-import { slices } from "../shared/slices";
-import { StoreNetwork } from "../shared/store-network";
-
-const events = StoreNetwork.createClient({});
-
-const receiver = createBroadcastReceiver({ start: () => events.start.fire() });
-
-events.dispatch.connect((actions) => receiver.dispatch(actions));
-
-export const store = combineProducers({ ...slices, round: roundSlice });
-store.applyMiddleware(receiver.middleware);>` (`ReflexProvider` from `@rbxts/react-reflex`):
+The game starts without a store. Write the first slice with `createProducer`, then a store in `src/client/store.ts`, and wrap the root in `src/client/runtime.client.tsx` in `<ReflexProvider producer={store}>` (`ReflexProvider` from `@rbxts/react-reflex`):
 <!-- end -->
 
 ```ts
-// src/game/round/client/round-slice.ts
+// src/round/client/round-slice.ts
 import { createProducer } from "@rbxts/reflex";
 
 export interface RoundState {
@@ -44,9 +32,9 @@ export const selectSecondsLeft = (state: { readonly round: RoundState }) => stat
 
 <!-- when: data=lapis|profilestore -->
 ```ts
-// src/game/store/client/store.ts
+// src/client/store.ts
 import { combineProducers, createBroadcastReceiver } from "@rbxts/reflex";
-import { roundSlice } from "../../round/client/round-slice";
+import { roundSlice } from "../round/client/round-slice";
 import { slices } from "../shared/slices";
 import { StoreNetwork } from "../shared/store-network";
 
@@ -62,9 +50,9 @@ store.applyMiddleware(receiver.middleware);
 <!-- end -->
 <!-- when: data=none -->
 ```ts
-// src/game/store/client/store.ts
+// src/client/store.ts
 import { combineProducers } from "@rbxts/reflex";
-import { roundSlice } from "../../round/client/round-slice";
+import { roundSlice } from "../round/client/round-slice";
 
 export const store = combineProducers({ round: roundSlice });
 ```

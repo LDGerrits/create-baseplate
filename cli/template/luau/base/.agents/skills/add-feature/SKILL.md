@@ -5,9 +5,7 @@ description: Add a feature to the game: a service, its remotes, a controller, UI
 
 # Add a feature
 
-Is it a feature? If the game could ship without it, yes; if other code would break without it (currency, the player's data), it's a system: put it in `game/<system>/` instead of `features/`, laid out the same way, and let features require it. `game/` never imports a feature: for many contributors to one owner, have the feature register with a registry in `game/`; for a fact others react to, export a typed signal from the emitter.
-
-Create the feature's folder, lowercase letters and digits (`features/dailyreward/`, since folders are part of a Roblox path), with `server/<Name>Service.luau`, a module holding its state and rules and a `start` function that connects them, and `server/<Name>.server.luau`, the script that calls it: `require(script.Parent.<Name>Service).start()`. If the client takes part, `client/<Name>Controller.luau` and `client/<Name>.client.luau` the same way. Roblox runs each script when the game starts, so there is nothing to list. In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`. Then make it do something:
+A small feature goes flat in the side folders: `src/server/<Name>Service.luau`, a module holding its state and rules and a `start` function that connects them, and `src/server/<Name>.server.luau`, the script that calls it: `require(script.Parent.<Name>Service).start()`. If the client takes part, `<Name>Controller.luau` and `<Name>.client.luau` in `src/client/` the same way. One with several files of its own gets a folder, lowercase letters and digits since folders are part of a Roblox path, holding its sides: `src/dailyreward/server/`, `src/dailyreward/client/` and `src/dailyreward/shared/`. Roblox runs each script when the game starts, so there is nothing to list. In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`. Then make it do something:
 
 1. **Rules first.** Put the rules in the service, as functions a spec can call: ownership, cost, cooldowns, limits. The clients ask; nothing the client sends is true until the service checks it. Write the spec for each rule before the code that uses it (`write-tests` skill).
 2. **Remotes**, when client and server talk: a `shared/<Name>Network.luau` that both require. Give each argument a client sends a `t` validator, and each client-to-server remote a `throttleMiddleware` that fits the action (a purchase is one a second, not twenty). A daily reward's is below.
@@ -47,7 +45,7 @@ return remotes.dailyReward
 
 ## Signals and cleanup
 
-A system announces a change with a typed signal; features subscribe, so the system never requires them:
+A service announces a change with a typed signal; the code that cares subscribes, so the service never requires it:
 
 ```luau
 local Signal = require(ReplicatedStorage.Packages.Signal)

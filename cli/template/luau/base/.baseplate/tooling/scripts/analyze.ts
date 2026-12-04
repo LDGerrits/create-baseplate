@@ -53,9 +53,7 @@ const ignored = (project.globIgnorePaths ?? []).map((glob) => `--ignore=${glob}`
 const HINTS: [RegExp, string][] = [
 	[
 		/not found in external type 'StarterPlayer'/,
-		"client code is copied into StarterPlayerScripts, so drop one `.Parent`: from `" +
-			(model.layout === "rojo" ? "src/client/app/" : "src/app/client/") +
-			"`, a feature's client code is `script.Parent.Parent.features.<feature>`, there once the feature has client code.",
+		"client code is copied into StarterPlayerScripts, so drop one `.Parent`: from a file directly in `src/client/`, an area's client code is `script.Parent.<area>`, there once the area has client code.",
 	],
 	[
 		/not found in external type '(Model|Instance|Player|PlayerGui|Folder|Backpack)'/,

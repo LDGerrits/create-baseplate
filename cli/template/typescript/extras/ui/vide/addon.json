@@ -11,8 +11,8 @@
 		"eslint-plugin-react-x"
 	],
 	"removeFiles": [
-		"src/app/client/react-config.ts",
-		"src/platform/ui/client/rem.tsx"
+		"src/client/react-config.ts",
+		"src/ui/client/rem.tsx"
 	],
 	"replaceAgentsSection": "UI",
 	"replaceText": [

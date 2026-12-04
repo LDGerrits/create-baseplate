@@ -7,9 +7,9 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 React from `ReplicatedStorage.Packages.React` (react-lua), written with `React.createElement`. Each component has a story beside it, `<Component>.story.luau`, made with `CreateReactStory` from `ReplicatedStorage.DevPackages.UILabs`. A story renders the component alone, so pass in through props what comes from controllers.
 
-The UI root is `src/app/client/App.luau`: a `ScreenGui` with `ResetOnSpawn = false` (so it survives a respawn), which `Ui.client.luau` mounts inside a `Rem.Provider`. A new screen goes in it, and places itself. App.luau reaches a feature's client components from `script`, since client code is cloned into each player: `require(script.Parent.Parent.features.shop.ShopPanel)`, and a system's as `require(script.Parent.Parent.game.coins.CoinsCounter)` (not a local named `game`, which would hide the global).
+The UI root is `src/client/App.luau`: a `ScreenGui` with `ResetOnSpawn = false` (so it survives a respawn), which `Ui.client.luau` mounts inside a `Rem.Provider`. A new screen goes in it, and places itself. App.luau reaches the client components from `script`, since client code is cloned into each player: `require(script.Parent.ShopPanel)`, or `require(script.Parent.shop.ShopPanel)` for one in an area's folder.
 
-Draw with Roblox's instances, and size in rem, not pixels: `local rem = Rem.useRem()` (`src/platform/ui/client/Rem.luau`), then `TextSize = rem(1.5)`. One rem is 16 pixels on a 1080p screen and follows the screen's size. When a second screen needs the same piece, make it a component in `src/platform/ui/client/` with its story.
+Draw with Roblox's instances, and size in rem, not pixels: `local rem = Rem.useRem()` (`src/ui/client/Rem.luau`), then `TextSize = rem(1.5)`. One rem is 16 pixels on a 1080p screen and follows the screen's size. When a second screen needs the same piece, make it a component in `src/ui/client/` with its story.
 
 A value only one feature uses stays in its controller. A value several features read goes in the game's client state library instead (the State section of `AGENTS.md`, when the game has one), and a component reads it with that library's hook rather than from a controller.
 

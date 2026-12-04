@@ -31,7 +31,7 @@ Where this file and the code disagree, the code is right: follow it, and say so 
 
 - For one question, narrower commands answer sooner: `mise run analyze` for type errors, `mise run test -- shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui -- --filter <name>` for one story's picture. They print only their own result: the packages, generated files they need first run silently, and show their output only when they fail. <!-- when: starter=true -->
 - For one question, a narrower command answers sooner: `mise run analyze` for type errors. It prints only its own result: the packages and generated files it needs first run silently, and show their output only when they fail. <!-- when: starter=false -->
-- Some of the check's rules are this template's conventions, each named in its failure: `layers`, `naming` and `startByName` are on; `specs`, `stories` and `e2e` are off until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules are always on. <!-- when: starter=true -->
+- Some of the check's rules are this template's conventions, each named in its failure: `naming` is on; `specs`, `stories` and `e2e` are off until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules are always on. <!-- when: starter=true -->
 - The check's safety rules, such as which side code runs on, are always on; its conventions are off here until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Don't turn one on or off yourself (a hook stops it): fix what the check reports, or ask the user. <!-- when: starter=false -->
 - The project's tools come from mise: `rogen`, `forge`, `ror`, `ree`, `rojo`, `wally`, `stylua`, `selene`, `luau-lsp`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rogen where <path>`, and so on for the commands below and in the skills. <!-- when: starter=true -->
 - The project's tools come from mise: `forge`, `rojo`, `stylua`, `selene`, `luau-lsp`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=false -->
@@ -57,26 +57,15 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 ## Where code goes
 
-Code in `src/` sits in four layers, and a module requires only down: `app`, then `features`, then `game`, then `platform`. The check reads every `require` through `sourcemap.json` and fails on anything else.
+Code is in `src/`, by where it runs: a `server/` folder only on the server, never sent to clients (`ServerScriptService`; rules, validation and secrets go there); `client/` only on the player's device (`StarterPlayerScripts`, copied into each player); `shared/` on both (`ReplicatedStorage.Shared`), which can't require server or client code: the server's folders are empty on clients, and the check fails on client-visible code that reaches for `ServerScriptService` or `ServerStorage`. The game's own code sits in `src/server/`, `src/client/` and `src/shared/` directly, and `client/App.luau` is the UI root, which `Ui.client.luau` mounts.
 
-- `app/`: the UI root, `app/client/App.luau`, which `Ui.client.luau` mounts; a screen goes in it (`.agents/skills/build-ui/SKILL.md`). It may require every layer.
-- `features/<feature>/`: what the game could ship without: a shop, quests, a season. Its service is `server/<Name>Service.luau` and its controller `client/<Name>Controller.luau`, modules that hold its state and rules, each started by a script beside it, `server/<Name>.server.luau` and `client/<Name>.client.luau`, which Roblox runs. It may require `game`, `platform` and other features, but the features never require each other in a cycle.
-- `game/<system>/`: the always-on systems: the player's saved data, what features build on (currency, teams) and concepts several features write, laid out as a feature is. It never requires a feature or `app`.
-- `platform/<module>/`: game-agnostic Roblox code that would move unchanged to another game: network middleware, UI primitives. It requires none of the other layers.
+Each system is a module and a script that starts it: a shop's `ShopService.luau` holds its state and rules and a `start` function, and `Shop.server.luau` beside it, a script Roblox runs when the server starts, calls it (`require(script.Parent.ShopService).start()`); a controller and its `.client.luau` script are the same on the client. Nothing lists them.
 
-A feature or a system? Delete the folder: if the game still works, it's a feature; if other code breaks, it belongs in `game/`.
+An area of the game with several files of its own gets a folder, holding its sides: the UI's building blocks are in `src/ui/client/`, and a shop would be `src/shop/server/`, `src/shop/client/` and `src/shop/shared/`, a lowercase name since it is part of the require path. Keep a file flat until its area needs that. Name each file after what it holds: `InventoryService.luau`.
 
-Inside a feature or module, and in `app/`, the folder a file sits in decides where it runs, and its path in the game: `ServerScriptService.<layer>.<name>`:
+Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.PlayerData)` is `src/shared/PlayerData.luau`, and `require(ReplicatedStorage.Shared.shop.ShopNetwork)` is `src/shop/shared/ShopNetwork.luau`. Client code requires other client code by where it lands in `StarterPlayerScripts`: `require(script.Parent.ui.Rem)` from `src/client/App.luau`.
 
-- `server/`: only on the server, never sent to clients: `ServerScriptService.features.<feature>`. Rules, validation and secrets go here.
-- `client/`: only on the player's device: `StarterPlayerScripts.features.<feature>`, copied into each player.
-- `shared/`: both: `ReplicatedStorage.Shared.features.<feature>`. It can't require `server/` or `client/` code: the server's folders are empty on clients, and the check fails on client-visible code that reaches for `ServerScriptService` or `ServerStorage`.
-
-Name each file after what it holds: `InventoryService.luau`.
-
-Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.features.shop.ShopNetwork)`. A client file's folder on disk (`features/shop/client/`) is not in the instance tree, so a client module requires another by where it lands in `StarterPlayerScripts`: `require(script.Parent.Parent.Parent.platform.ui.Rem)` from `features/shop/client/ShopController.luau`.
-
-Code meets in three ways. Require directly by default: a feature requires the service it needs. When one owner has many contributors, put a registry in `game/` that each feature registers with, so `game/` never requires a feature. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, made with the `Signal` package: `changed = Signal.new() :: Signal.Signal<Player, number>`. Never a string-keyed event bus.
+Code meets in two ways. Require directly by default: a feature requires the service it needs. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, made with the `Signal` package: `changed = Signal.new() :: Signal.Signal<Player, number>`. Never a string-keyed event bus.
 
 ## Server and client
 
@@ -96,13 +85,13 @@ Remotes are [Remo](https://github.com/littensy/remo)'s, as its network module sh
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
 - Physics (a character's walk or fall), `Touched`, a Humanoid that isn't a player's character, or real DataStore limits, which ree doesn't emulate: an engine spec, `<Name>.engine.spec.luau`, run in real Roblox by `mise run test:engine`. A player's character, and its Humanoid's damage and death, ree does emulate: test them end to end.
 
-A failing test's trace names the instance and the file: `ServerScriptService.features.shop.ShopService.spec:22 → src/features/shop/server/ShopService.spec.luau:22`.
+A failing test's trace names the instance and the file: `ServerScriptService.shop.ShopService.spec:22 → src/shop/server/ShopService.spec.luau:22`.
 
 ## UI
 
 Vide from `ReplicatedStorage.Packages.Vide`. Look at each component's picture: `mise run ui` renders its story offline.
 
-`App` (`src/app/client/App.luau`) is a ScreenGui kept across respawns that holds the screens, and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `rem(1.5)` from `src/platform/ui/client/Rem.luau`, read inside a function property so it follows the screen, so the UI fits a phone as well as a monitor.
+`App` (`src/client/App.luau`) is a ScreenGui kept across respawns that holds the screens, and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `rem(1.5)` from `src/ui/client/Rem.luau`, read inside a function property so it follows the screen, so the UI fits a phone as well as a monitor.
 
 ## World and Studio
 <!-- kit -->
