@@ -12,7 +12,17 @@
 		{
 			"file": ".agents/skills/build-ui/SKILL.md",
 			"from": "A value several features read goes in the game's client state library instead (the State section of `AGENTS.md`, when the game has one), and a component reads it with that library's hook rather than from a controller.",
-			"to": "A value several features or screens read goes in the Reflex store, in the slice of the system that owns it (the State section of `AGENTS.md`), and a component reads it with `ReactReflex.useSelector` and that slice's selector, not from a controller; what only one component shows, such as an open panel or a selected tab, stays in its own `React.useState`. `Start.luau` wraps the portal in a `ReflexProvider` from `ReplicatedStorage.Packages.ReactReflex`, with the store from `src/game/store/client/ClientStore.luau`: `React.createElement(ReactReflex.ReflexProvider, { producer = ClientStore.store }, ReactRoblox.createPortal(...))`.\n\n```luau\n-- src/game/currency/client/CoinsCounter.luau\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\n\nlocal React = require(ReplicatedStorage.Packages.React)\nlocal ReactReflex = require(ReplicatedStorage.Packages.ReactReflex)\n\nlocal CurrencySlice = require(script.Parent.CurrencySlice)\n\nlocal function CoinsCounter()\n\tlocal coins = ReactReflex.useSelector(CurrencySlice.selectCoins)\n\treturn React.createElement(\"TextLabel\", {\n\t\tText = `Coins: {coins or \"...\"}`,\n\t\tSize = UDim2.fromOffset(120, 30),\n\t})\nend\n\nreturn CoinsCounter\n```\n\nThe story of a component that reads the store wraps it in a `ReflexProvider` with an `initialState` (`{ currency = { coins = 120 } }`), which sets the state it shows."
+			"to": "A value several features or screens read goes in the Reflex store, in the slice of the system that owns it (the State section of `AGENTS.md`), and a component reads it with `ReactReflex.useSelector` and that slice's selector, not from a controller; what only one component shows, such as an open panel or a selected tab, stays in its own `React.useState`. `Ui.client.luau` wraps the UI in a `ReflexProvider` from `ReplicatedStorage.Packages.ReactReflex` with the client's store: `e(ReactReflex.ReflexProvider, { producer = Store }, ...)`.\n\n```luau\n-- src/game/currency/client/CoinsCounter.luau\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\n\nlocal React = require(ReplicatedStorage.Packages.React)\nlocal ReactReflex = require(ReplicatedStorage.Packages.ReactReflex)\n\nlocal CurrencySlice = require(script.Parent.CurrencySlice)\n\nlocal function CoinsCounter()\n\tlocal coins = ReactReflex.useSelector(CurrencySlice.selectCoins)\n\treturn React.createElement(\"TextLabel\", {\n\t\tText = `Coins: {coins or \"...\"}`,\n\t\tSize = UDim2.fromOffset(120, 30),\n\t})\nend\n\nreturn CoinsCounter\n```\n\nThe story of a component that reads the store wraps it in a `ReflexProvider` with an `initialState` (`{ currency = { coins = 120 } }`), which sets the state it shows."
+		}
+	],
+	"variants": [
+		{
+			"when": "data=lapis|profilestore",
+			"files": "files-data"
+		},
+		{
+			"when": "data=lapis|profilestore, ui=react",
+			"files": "files-data-react"
 		}
 	]
 }

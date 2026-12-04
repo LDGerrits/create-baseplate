@@ -60,7 +60,6 @@ for (const language of ["typescript", "luau"]) {
 		assert.doesNotMatch(editWorld, /world\/|syncback|mise run sync/);
 		assert.match(read(".agents/skills/release/SKILL.md"), /published from Studio/);
 		assert.doesNotMatch(read(".agents/skills/drive-studio/SKILL.md"), /--syncback/);
-		if (language === "luau") assert.match(read("tests/e2e/spinner.luau"), /Instance\.new\("Part"\)/);
 	});
 
 	test(`${language}: a fully managed game keeps its world, publishing and edit-world skill`, () => {

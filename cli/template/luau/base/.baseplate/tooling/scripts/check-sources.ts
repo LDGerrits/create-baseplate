@@ -14,7 +14,6 @@ import {
 	namingErrors,
 	silencedErrors,
 	specErrors,
-	startErrors,
 	storyErrors,
 } from "./source-rules.ts";
 import { unguardedRemotes } from "./unguarded-remotes.ts";
@@ -90,14 +89,6 @@ function routeOf(file: string): { side: string; names: string[] } | undefined {
 		names.push(part.replace(SUFFIX, ""));
 	}
 	return side === undefined ? undefined : { side, names };
-}
-
-if (!rules.off.has("startByName")) {
-	for (const file of sources) {
-		const route = routeOf(file);
-		if (route !== undefined)
-			errors.push(...underRule("startByName", rules.off, startErrors(file, route.side, route.names, code(file))));
-	}
 }
 
 errors.push(...underRule("layers", rules.off, structureErrors(sources, layerRoots, { lowercase: true })));

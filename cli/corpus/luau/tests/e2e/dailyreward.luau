@@ -1,8 +1,8 @@
 --!nolint DeprecatedApi
-local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
-	local main = game:GetService("ServerScriptService").app.Main
-	local run = assert(loadstring(Context.ReadSource(main), "=" .. main:GetFullName()))
-	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
+-- ree doesn't run the game's scripts by itself: the test runs the ones it needs.
+local function boot(Context: { ReadSource: (LuaSourceContainer) -> string }, source: LuaSourceContainer)
+	local run = assert(loadstring(Context.ReadSource(source), "=" .. source:GetFullName()))
+	setfenv(run, setmetatable({ script = source }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
 
@@ -32,7 +32,9 @@ end
 
 return {
 	Server = function(Context)
-		bootServer(Context)
+		local ServerScriptService = game:GetService("ServerScriptService")
+		boot(Context, ServerScriptService.game.currency.Currency)
+		boot(Context, ServerScriptService.features.dailyreward.DailyReward)
 	end,
 
 	Client = function()

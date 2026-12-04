@@ -137,7 +137,6 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 		);
 	}
 	agents = replaceIn(agents, "builds the place", "builds every place");
-	agents = agents.replaceAll("`tests/e2e/spinner.luau`", `\`projects/${SHARED_TESTS_PLACE}/tests/e2e/spinner.luau\``);
 	agents = agents
 		.replaceAll("`src/app/", "`projects/<place>/src/app/")
 		.replaceAll("`src/", "`projects/common/src/")

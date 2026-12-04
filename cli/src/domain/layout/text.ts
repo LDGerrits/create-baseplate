@@ -82,8 +82,8 @@ const LUAU: TextEdit[] = [
 	),
 	edit(
 		FEATURE,
-		"Create the feature's folder, lowercase letters and digits (`features/dailyreward/`, since folders are part of a Roblox path), with `server/<Name>Service.luau` and, if the client takes part, `client/<Name>Controller.luau`: each a module with a `start` function. The entry scripts start every module named `…Service` in a `server/` folder and `…Controller` in a `client/` folder, so there is nothing to list.",
-		"Create the feature's folder, lowercase letters and digits (`dailyreward/`, since folders are part of a Roblox path), in each side that has code for it: `src/server/features/dailyreward/<Name>Service.luau` and, if the client takes part, `src/client/features/dailyreward/<Name>Controller.luau`: each a module with a `start` function. The entry scripts start every module named `…Service` in `src/server/` and `…Controller` in `src/client/`, so there is nothing to list.",
+		"Create the feature's folder, lowercase letters and digits (`features/dailyreward/`, since folders are part of a Roblox path), with `server/<Name>Service.luau`, a module holding its state and rules and a `start` function that connects them, and `server/<Name>.server.luau`, the script that calls it: `require(script.Parent.<Name>Service).start()`. If the client takes part, `client/<Name>Controller.luau` and `client/<Name>.client.luau` the same way. Roblox runs each script when the game starts, so there is nothing to list.",
+		"Create the feature's folder, lowercase letters and digits (`dailyreward/`, since folders are part of a Roblox path), in each side that has code for it: `src/server/features/dailyreward/<Name>Service.luau`, a module holding its state and rules and a `start` function that connects them, and `<Name>.server.luau` beside it, the script that calls it: `require(script.Parent.<Name>Service).start()`. If the client takes part, `src/client/features/dailyreward/<Name>Controller.luau` and `<Name>.client.luau` the same way. Roblox runs each script when the game starts, so there is nothing to list.",
 	),
 	edit(FEATURE, MULTI, ""),
 	edit(
@@ -104,17 +104,11 @@ const LUAU: TextEdit[] = [
 	),
 	edit(
 		README,
-		"  app/                 entry scripts: start the services and controllers\n  features/            one folder per feature\n  game/                the always-on systems features build on, one folder each\n  platform/            game-agnostic code that would move unchanged to another game\n",
-		"  server/              code that runs on the server\n  client/              code that runs on the player's device\n  shared/              code that runs on both\n                       each holds the layers: app/ (entry scripts), features/ (one folder per feature),\n                       game/ (the always-on systems) and platform/ (game-agnostic code)\n",
+		"  app/                 the UI root and the script that mounts it\n  features/            one folder per feature\n  game/                the always-on systems features build on, one folder each\n  platform/            game-agnostic code that would move unchanged to another game\n",
+		"  server/              code that runs on the server\n  client/              code that runs on the player's device\n  shared/              code that runs on both\n                       each holds the layers: app/ (the UI root), features/ (one folder per feature),\n                       game/ (the always-on systems) and platform/ (game-agnostic code)\n",
 	),
 	edit(README, SYNC, "[Rojo](https://rojo.space)"),
 	edit(README, "(Rogen, rbx-forge, jest-roblox)", "(rbx-forge, jest-roblox)"),
-	edit(
-		"AGENTS.md",
-		"(in a `client` folder, so it ships only to players)",
-		"(in `src/client/`, so it ships only to players)",
-		{ state: "reflex" },
-	),
 ];
 
 const TYPESCRIPT: TextEdit[] = [

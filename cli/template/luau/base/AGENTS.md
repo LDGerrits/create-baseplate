@@ -1,6 +1,6 @@
 # my-game
 
-A Roblox game in Luau: Rojo serves it, Rogen places each file in the game, Wally brings the packages, and luau-lsp type-checks it in strict mode against every instance in the game. Services and controllers are plain modules; Vide draws the UI.
+A Roblox game in Luau: Rojo serves it, Rogen places each file in the game, Wally brings the packages, and luau-lsp type-checks it in strict mode against every instance in the game. Each system is a module and a script that starts it; Vide draws the UI.
 
 Read this file on its own: printed with other files in one command, it is cut off in the middle.
 
@@ -11,7 +11,7 @@ What you remember of Luau's type system, this project's libraries and the Roblox
 
 - Roblox API: search `.luau-lsp/globalTypes.d.luau` for the class or member, as luau-lsp types it. For what it does, read its page on create.roblox.com: add `.md` to a page's link for Markdown, and start from https://create.roblox.com/docs/llms.txt rather than guessing a URL.
 - Luau itself (types, generics, `--!strict`, string interpolation): https://luau.org, and https://luau.org/typecheck for the type checker.
-- Vide: https://centau.github.io/vide/ (a crash course, then the API), and its source in `Packages/_Index/centau_vide@*/vide/src/`. Ripple's Vide hooks: `Packages/_Index/littensy_vide-ripple@*/vide-ripple/src/`; the `README.md` beside them covers Ripple's springs, tweens and their options. <!-- when: starter=true -->
+- Vide: https://centau.github.io/vide/ (a crash course, then the API), and its source in `Packages/_Index/centau_vide@*/vide/src/`. <!-- when: starter=true -->
 - Any other package: its folder under `Packages/_Index/` (or `ServerPackages/`, `DevPackages/`): the `README.md` when there is one, and the types its source exports. <!-- when: tools.wally=true -->
 - Rogen: `rogen doc <topic>` and `rogen help <command> --json`. <!-- when: generator=rogen -->
 - Other tools: `<tool> --help`, and the skills below for how this game uses them.
@@ -59,10 +59,10 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 Code in `src/` sits in four layers, and a module requires only down: `app`, then `features`, then `game`, then `platform`. The check reads every `require` through `sourcemap.json` and fails on anything else.
 
-- `app/`: the entry scripts: `app/server/Main.server.luau` starts every service, a module named `…Service` in a `server/` folder, and `app/client/Start.luau` (which `Main.client.luau` runs) every controller, a module named `…Controller` in a `client/` folder, each by calling its `start` function: lower layers first (`platform`, then `game`, then `features`). They find them by name (`platform/loader`), so a new one starts without being listed. It may require every layer. `app/client/App.luau` is the UI root, which `Start.luau` mounts; a screen goes in it (`.agents/skills/build-ui/SKILL.md`).
-- `features/<feature>/`: what the game could ship without: a shop, quests, a season. Its service is `server/<Name>Service.luau` and its controller `client/<Name>Controller.luau`, each a module with a `start` function. It may require `game`, `platform` and other features, but the features never require each other in a cycle.
-- `game/<system>/`: the always-on systems: platform singletons (the one `ProcessReceipt`, the player's saved data), what features build on (currency, teams) and concepts several features write. It never requires a feature or `app`.
-- `platform/<module>/`: game-agnostic Roblox code that would move unchanged to another game: network middleware, sound playback, UI primitives. It requires none of the other layers.
+- `app/`: the UI root, `app/client/App.luau`, which `Ui.client.luau` mounts; a screen goes in it (`.agents/skills/build-ui/SKILL.md`). It may require every layer.
+- `features/<feature>/`: what the game could ship without: a shop, quests, a season. Its service is `server/<Name>Service.luau` and its controller `client/<Name>Controller.luau`, modules that hold its state and rules, each started by a script beside it, `server/<Name>.server.luau` and `client/<Name>.client.luau`, which Roblox runs. It may require `game`, `platform` and other features, but the features never require each other in a cycle.
+- `game/<system>/`: the always-on systems: the player's saved data, what features build on (currency, teams) and concepts several features write, laid out as a feature is. It never requires a feature or `app`.
+- `platform/<module>/`: game-agnostic Roblox code that would move unchanged to another game: network middleware, UI primitives. It requires none of the other layers.
 
 A feature or a system? Delete the folder: if the game still works, it's a feature; if other code breaks, it belongs in `game/`.
 
@@ -74,9 +74,9 @@ Inside a feature or module, and in `app/`, the folder a file sits in decides whe
 
 Name each file after what it holds: `InventoryService.luau`.
 
-Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.features.shop.ShopNetwork)`. A client file's folder on disk (`features/shop/client/`) is not in the instance tree, so a client module requires another by where it lands in `StarterPlayerScripts`: `require(script.Parent.Parent.Parent.platform.ui.Button)` from `features/shop/client/ShopController.luau`.
+Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.features.shop.ShopNetwork)`. A client file's folder on disk (`features/shop/client/`) is not in the instance tree, so a client module requires another by where it lands in `StarterPlayerScripts`: `require(script.Parent.Parent.Parent.platform.ui.Rem)` from `features/shop/client/ShopController.luau`.
 
-Code meets in three ways. Require directly by default: a feature requires the service it needs. When one owner has many contributors, put a registry in `game/`: the one `ProcessReceipt` handler lives there, and each feature registers its product handlers with it, so `game/` never requires a feature. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, made with the `Signal` package: `changed = Signal.new() :: Signal.Signal<Player, number>`. Never a string-keyed event bus.
+Code meets in three ways. Require directly by default: a feature requires the service it needs. When one owner has many contributors, put a registry in `game/` that each feature registers with, so `game/` never requires a feature. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, made with the `Signal` package: `changed = Signal.new() :: Signal.Signal<Player, number>`. Never a string-keyed event bus.
 
 ## Server and client
 
@@ -102,7 +102,7 @@ A failing test's trace names the instance and the file: `ServerScriptService.fea
 
 Vide from `ReplicatedStorage.Packages.Vide`. Look at each component's picture: `mise run ui` renders its story offline.
 
-Sound plays through `src/platform/sound/client/Sound.luau`, in one of three sound groups, `"Effects"`, `"Music"` or `"UI"`: `Sound.play(id, "Effects")`. Music plays one looped track at a time, which `Sound.stop("Music")` ends. A settings screen sets each group's volume with `Sound.setVolume`. The button already clicks in the UI group.
+`App` (`src/app/client/App.luau`) is a ScreenGui kept across respawns that holds the screens, and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `rem(1.5)` from `src/platform/ui/client/Rem.luau`, read inside a function property so it follows the screen, so the UI fits a phone as well as a monitor.
 
 ## World and Studio
 <!-- kit -->

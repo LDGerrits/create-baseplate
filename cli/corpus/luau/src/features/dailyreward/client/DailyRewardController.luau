@@ -1,9 +1,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DailyRewardNetwork = require(ReplicatedStorage.Shared.features.dailyreward.DailyRewardNetwork)
-local DailyReward = require(script.Parent.DailyReward)
+local Reward = require(script.Parent.Reward)
 
-type DailyReward = DailyReward.DailyReward
+type DailyReward = Reward.DailyReward
 
 local DailyRewardController = {}
 
@@ -12,7 +12,7 @@ local listeners: { [(DailyReward) -> ()]: true } = {}
 
 function DailyRewardController.start()
 	DailyRewardNetwork.changed:connect(function(secondsLeft)
-		reward = DailyReward.fromSecondsLeft(secondsLeft)
+		reward = Reward.fromSecondsLeft(secondsLeft)
 		for listener in listeners do
 			listener(reward)
 		end

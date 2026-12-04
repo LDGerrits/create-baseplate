@@ -3,9 +3,34 @@
 	"serverDependencies": {
 		"ProfileStore": "lm-loleris/profilestore@=1.0.3"
 	},
-	"byUi": {
-		"react": {
-			"agents": "AGENTS.react.md"
+	"include": [
+		"../shared/files"
+	],
+	"variants": [
+		{
+			"when": "state=reflex",
+			"files": "files-reflex"
+		},
+		{
+			"when": "state=charm",
+			"files": "files-charm"
+		},
+		{
+			"when": "state=none",
+			"files": "files-none"
+		},
+		{
+			"when": "state=none",
+			"files": "../shared/files-none"
+		},
+		{
+			"when": "state=reflex|charm, ui=react",
+			"files": "../shared/files-react"
+		},
+		{
+			"when": "state=charm, ui=vide",
+			"files": "../shared/files-vide"
 		}
-	}
+	],
+	"agents": "../shared/AGENTS.md"
 }

@@ -2,11 +2,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
-local DailyReward = require(script.Parent.DailyReward)
+local Reward = require(script.Parent.Reward)
 
 local create = Vide.create
 
-export type Props = { reward: () -> DailyReward.DailyReward }
+export type Props = { reward: () -> Reward.DailyReward }
 
 local function Counter(props: Props)
 	return create("TextLabel")({

@@ -4,7 +4,7 @@ local UILabs = require(ReplicatedStorage.DevPackages.UILabs)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local Counter = require(script.Parent.Counter)
-local DailyReward = require(script.Parent.DailyReward)
+local Reward = require(script.Parent.Reward)
 
 return UILabs.CreateVideStory({
 	vide = Vide,
@@ -12,7 +12,7 @@ return UILabs.CreateVideStory({
 }, function(props)
 	return Counter({
 		reward = function()
-			return DailyReward.fromSecondsLeft(props.controls.secondsLeft())
+			return Reward.fromSecondsLeft(props.controls.secondsLeft())
 		end,
 	})
 end)

@@ -1,11 +1,5 @@
 {
 	"dependencies": {
 		"Observers": "sleitnick/observers@=1.0.0"
-	},
-	"byManaged": {
-		"partial": {
-			"files": "files-partial",
-			"agents": "AGENTS.partial.md"
-		}
 	}
 }

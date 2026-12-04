@@ -27,7 +27,7 @@ To change an answer after the game is made, run `mise run add` in it: `mise run 
 
 ## UI: Vide
 
-`--ui vide` swaps React for [Vide](https://github.com/centau/vide), fine-grained reactivity without re-renders. The JSX settings in `tsconfig.json` and the `build-ui` skill, which shows how to mount a root, become Vide's; React, its hooks, Ripple, React DevTools and React's lint rules go. [UI](/ui/#vide) has the differences. Going back to React means changing those settings and the UI's code by hand: create a game without the flag and compare. A Luau game starts with Vide; `--ui react` gives it react-lua instead (see [below](#in-a-luau-game)).
+`--ui vide` swaps React for [Vide](https://github.com/centau/vide), fine-grained reactivity without re-renders. The JSX settings in `tsconfig.json` and the `build-ui` skill, which shows how to mount a root, become Vide's; React, its hooks and React's lint rules go. [UI](/ui/#vide) has the differences. Going back to React means changing those settings and the UI's code by hand: create a game without the flag and compare. A Luau game starts with Vide; `--ui react` gives it react-lua instead (see [below](#in-a-luau-game)).
 
 ## Layout: by feature or by side
 
@@ -43,37 +43,31 @@ By default, a game follows Roblox's [partially managed](https://create.roblox.co
 
 ## State: Charm
 
-`--state charm` adds [Charm](https://github.com/littensy/charm), whose signals hold client state: a controller owns its signals, and UI reads one with `useSignalState` from `@rbxts/react-charm` (with Vide, `@rbxts/vide-charm`). Packages: `@rbxts/charm` and its UI binding. With player data, the player's own copy is a signal from the start, `playerData` in `src/game/player-data/client/player-data-signal-controller.ts`, which its controller sets to each copy the server sends, so UI reads it with `useSignalState(playerData)`; without player data it adds no files, only its section of `AGENTS.md`.
+`--state charm` adds [Charm](https://github.com/littensy/charm), whose signals hold state several systems or screens read, and UI reads one with `useAtom` from `@rbxts/react-charm` (with Vide, `@rbxts/vide-charm`). Packages: `@rbxts/charm`, its UI binding and `@rbxts/charm-sync`. With player data, the server keeps each player's data in a signal, and CharmSync sends each player their own copy into a client signal, as in littensy's fishing-minigame; without player data it adds no files, only its section of `AGENTS.md`.
 
 To remove it, `mise run add -- --state none`, which takes out its packages, files and section and keeps your own changes.
 
 ## State: Reflex
 
-`--state reflex` adds [Reflex](https://github.com/littensy/reflex), one store for the client made of a slice per game system. Controllers change it through its actions, and UI reads it with `useSelector` inside a `ReflexProvider`. Packages: `@rbxts/reflex`, `@rbxts/react-reflex`. With player data, the game starts with the store, `src/game/store/client/client-store.ts`, holding a `playerData` slice that `PlayerDataStoreController` fills with each copy the server sends, and the UI root inside a `ReflexProvider`, so a component reads the player's data with `useSelector(selectPlayerData)` or `useSelector(selectCoins)`. Without player data the game starts without the store, and its section of `AGENTS.md` shows how to write it with the first slice. Either way the section says where a value goes (a slice, a feature's controller, or a component's own state), and the `build-ui` skill shows a component reading the store. Reflex has no Vide binding, so a Vide game takes Charm by default.
+`--state reflex` adds [Reflex](https://github.com/littensy/reflex), a store made of a slice per game system, read with `useSelector` inside a `ReflexProvider`. Packages: `@rbxts/reflex`, `@rbxts/react-reflex`. With player data, the server and every client hold the same slices (`src/game/store/`): the server changes its store, whose broadcaster sends each action to the clients, as in littensy's slither and Christopher Buss's template, and the player's data is the `playerData` slice. Without player data the game starts without the store, and its section of `AGENTS.md` shows how to write it with the first slice. Reflex has no Vide binding, so a Vide game takes Charm by default.
 
 To remove it, `mise run add -- --state none`, which takes out its files and the provider and keeps your own changes.
 
 ## Player data: ProfileStore
 
-`--data profilestore` adds `PlayerDataService` in `src/game/player-data/server/`: it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and saves it when they leave, with session locking (another server taking the session kicks the player to rejoin). Other services use `get(userId)` and `update(userId, fn)`, and a service that sets something up for each player once their data has loaded implements `OnPlayerLoaded`, which runs for players who loaded before it started too. New fields go in `src/game/player-data/shared/player-data.ts`; `Reconcile` gives old saves the new defaults. The service reaches ProfileStore only through one small adapter, `server/game-storage.ts`, so the specs of the service, purchases and coins run on player data kept in memory (`MemoryStorage`), and a feature's spec builds the game's server systems with one call, `testGame()`, and the adapter's own spec on ProfileStore's mock store, which Studio uses too. What the client must not see, the purchase IDs, is saved beside the player's data (`SavedPlayerData`) and never sent. Package: `@rbxts/profile-store`; `main.server.ts` starts the service by its file name, and `main.client.ts` the controller.
+`--data profilestore` adds `PlayerDataService` (`src/game/player-data/server/player-data-service.ts`): it loads each player's data with [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) when they join and ends the session when they leave, with session locking (another server taking the session kicks the player to rejoin). The data's shape is `src/game/player-data/shared/player-data.ts`, where new fields go; `Reconcile` gives old saves the new defaults. Where the data lives follows the state library: in the store's `playerData` slice with Reflex, or a server signal with Charm, which a subscription writes to the save; without one, in the save itself, which other services change with `update(player, fn)`, and the leaderboard shows the coins. `CoinsService` gives every player a coin a minute, the game's one change to saved data, and with a state library a `Coins` component, with its story, shows them. Package: `@rbxts/profile-store`.
 
-Each player's client gets a copy of their own data, never another player's: the service sends it once it has loaded and after each change, at most once a frame, and `PlayerDataController` (`src/game/player-data/client/`) keeps it, with `get()`, a `changed` signal and `whenLoaded`, for the UI to read. The client never sends player data.
-
-It also adds `PurchaseService` (`src/game/purchases/server/`), the game's one `ProcessReceipt`. A feature registers each developer product with a change of the buyer's data, `register(productId, (data) => ({ ...data, coins: data.coins + 100 }))`; the service grants each purchase once, keeping the latest 50 purchase IDs in the data, and tells Roblox it is granted only once a save that holds it has completed, so a crash or a failed save leaves Roblox to offer the receipt again. Beside it, `GamePassService` holds the game passes: a feature registers what a pass does, `register(passId, (player) => ...)`, which runs for each owner once their data has loaded and for a player who buys it in the game, and `owns(player, passId)` answers where it matters. The game ships no products of its own: their IDs are yours.
-
-It starts the game with coins, which tie these together: `CoinsService` (`src/game/coins/server/`) adds what a player earns in play to their saved data, doubled for owners of a VIP game pass, and sells a coin pack as a developer product; `CoinPickupService` (`src/features/coin-pickup/`) gives coins for touching a part tagged `CoinPickup` (a fully managed game has one in `world/Workspace/CoinPickup.rbxm`); `DailyBonusService` (`src/features/daily-bonus/`) gives a daily bonus when the player asks, through one rate-limited remote, with the day checked on the server from a saved time, so even a game without a coin in its world earns on first play; and a HUD in the corner, built from the UI primitives, shows the coins with a button that opens the purchase prompt, and the bonus button counting down to the next. Components read the player's data with `usePlayerData()`, which reads the state library's copy when the game has one. Nothing is on sale until you put your product and pass IDs in `src/game/coins/shared/coins.ts`.
-
-To remove it, `mise run add -- --data none`, which takes out player data, purchases and the coins, and keeps your own changes.
+To remove it, `mise run add -- --data none`, which takes out player data and the coins, and keeps your own changes.
 
 ## Player data: Lapis
 
-`--data lapis` adds the same `PlayerDataService`, `PlayerDataController` and `PurchaseService`, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed (the first adds the purchase IDs). Lapis rejects data `validate` doesn't accept. Only its adapter, `server/game-storage.ts`, with that adapter's spec and `seed-player-data.ts`, differs; Studio and its spec use `@rbxts/lapis-mockdatastore`, and that spec skips in an Open Cloud session, where Lapis doesn't move without physics. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
+`--data lapis` adds the same, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. Lapis rejects data `validate` doesn't accept. Studio uses `@rbxts/lapis-mockdatastore`. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
 To remove it, `mise run add -- --data none`.
 
 ## Components: Flamework Components
 
-`--components flamework` adds [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components), classes that attach behaviour to tagged instances, and its section of `AGENTS.md`: when a component earns its place over a service with a `Janitor` per tagged instance (the coin pickup's pattern), and how to name and clean one up. It adds no files. Package: `@flamework/components`; `main.server.ts` and `main.client.ts` start a component by its file name.
+`--components flamework` adds [Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components), classes that attach behaviour to tagged instances, and its section of `AGENTS.md`: when a component earns its place over a service with a `Janitor` per tagged instance, and how to name and clean one up. It adds no files. Package: `@flamework/components`; `runtime.server.ts` and `runtime.client.tsx` start a component by its file name.
 
 To remove it, `mise run add -- --components none`.
 
@@ -98,16 +92,16 @@ A [Luau game](/luau/) asks the same questions, with what Luau games use, and eac
 | --- | --- | --- |
 | `--managed partial` | | As in a TypeScript game: no `world/`, `sync` task, `edit-world` skill or publishing; the code alone is tested and typed |
 | `--places multi` | | Rogen's Luau layout: `<place>.rogen.json` at the root, shared code in `projects/common/src`, each place in `projects/<place>/` (see [Luau games](/luau/#several-places)); `projects/common/src/platform/places/server/Places.luau`, which teleports players by place name, and its spec |
-| `--ui react` | `jsdotlua/react`, `jsdotlua/react-roblox`, `littensy/react-ripple`, in place of Vide | React's `build-ui` skill (mounting a root, `CreateReactStory`) and UI section in `AGENTS.md`; the game starts without a UI |
-| `--state charm` | `littensy/charm`, with `littensy/vide-charm` or `littensy/react-charm` | Charm's section in `AGENTS.md`: a controller keeps a signal, and the UI reads it |
-| `--state reflex` | `littensy/reflex`, `littensy/react-reflex` (with `--ui react`) | Reflex's section in `AGENTS.md`: where a value goes, and the store to write with the first slice; the `build-ui` skill's example of a component reading it |
-| `--data profilestore` | `lm-loleris/profilestore`, a server package | `src/game/playerdata/`: `shared/PlayerData.luau` and `PlayerDataNetwork.luau`, `server/PlayerDataService.luau`, which sends each player their data, `client/PlayerDataController.luau`, which holds the client's copy; `src/game/purchases/server/PurchaseService.luau`, the one `ProcessReceipt`; their specs and `tests/e2e/playerdata.luau` |
+| `--ui react` | `jsdotlua/react`, `jsdotlua/react-roblox`, in place of Vide | `src/app/client/`'s root and mount script, and `Rem.luau`, in react-lua; React's `build-ui` skill and UI section in `AGENTS.md` |
+| `--state charm` | `littensy/charm`, `littensy/charm-sync`, with `littensy/vide-charm` or `littensy/react-charm` | Charm's section in `AGENTS.md`; with player data, the server's and client's `PlayerDataState.luau` signals and the scripts that sync them with CharmSync |
+| `--state reflex` | `littensy/reflex`, `littensy/react-reflex` (with `--ui react`) | Reflex's section in `AGENTS.md`; with player data, `src/game/store/` (the slices, the server's store and its broadcaster, the client's) and `PlayerDataSlice.luau` |
+| `--data profilestore` | `lm-loleris/profilestore`, a server package | `src/game/playerdata/`: `shared/PlayerData.luau`, the data's shape, and `server/PlayerData.server.luau`, the script that loads and saves it; `src/game/coins/server/Coins.server.luau`, and, with a state library, `client/Coins.luau` and its story |
 | `--data lapis` | `nezuo/lapis`, `nezuo/data-store-service-mock`, server packages | the same files, on Lapis |
-| `--components observers` | `sleitnick/observers` | `src/features/spinner/server/`: `SpinnerService.luau`, which spins each part tagged `Spinner` with `Observers.observeTag`, and its spec; the world part and `tests/e2e/spinner.luau` |
-| `--components jecs` | `ukendio/jecs` | `src/features/spinner/server/`: `SpinnerSystem.luau` and its spec, `SpinnerService.luau`; the world part and `tests/e2e/spinner.luau` |
+| `--components observers` | `sleitnick/observers` | Its section in `AGENTS.md` |
+| `--components jecs` | `ukendio/jecs` | Its section in `AGENTS.md` |
 | `--assets asphalt` | | `assets/`, `asphalt.toml`, `.baseplate/tooling/scripts/assets.ts`; uploads write `src/game/assets/shared/Assets.luau`, which luau-lsp types from its table |
 
-A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines there and run `mise run install`. The entry scripts start an add-on's services by name, so deleting its folder stops them. Flamework Components is a roblox-ts choice; Reflex needs `--ui react`.
+A Luau add-on's packages are in `wally.toml`; to remove one, delete its lines there and run `mise run install`. Each system starts from a script of its own, so deleting its folder stops it. Flamework Components is a roblox-ts choice; Reflex needs `--ui react`.
 
 ## Removing an add-on
 

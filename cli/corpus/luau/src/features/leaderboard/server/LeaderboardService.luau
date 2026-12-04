@@ -17,6 +17,4 @@ function LeaderboardService.recordWin(userId: number)
 	DataStoreService:GetOrderedDataStore("Wins"):IncrementAsync(tostring(userId), 1)
 end
 
-function LeaderboardService.start() end
-
 return LeaderboardService

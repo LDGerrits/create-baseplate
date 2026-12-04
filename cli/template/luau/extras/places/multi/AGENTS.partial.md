@@ -26,7 +26,7 @@ Inside a feature or module, and in `app/`, the folder a file sits in decides whe
 
 Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.features.shop.ShopNetwork)`. Shared code can't require what only one place has: the other places don't have it.
 
-Code meets in three ways: a direct `require` by default; a registry in `game/` when one owner has many contributors (the one `ProcessReceipt` handler, with the features registering their product handlers), so `game/` never requires a feature; a typed signal the emitter exports, for a fact others react to. Never a string-keyed event bus.
+Code meets in three ways: a direct `require` by default; a registry in `game/` when one owner has many contributors, so `game/` never requires a feature; a typed signal the emitter exports, for a fact others react to. Never a string-keyed event bus.
 
 `mise run check` builds, type-checks and tests every place; `mise run dev` names the place it serves: `mise run dev lobby`. luau-lsp types each place against its own sourcemap in the check; your editor types one place at a time, `game`, from `sourcemap.json` at the root: to switch, change the place in `luau-lsp.sourcemap.generatorCommand` in `.vscode/settings.json` and run `mise run generate`. Name each file after what it holds: `InventoryService.luau`.
 

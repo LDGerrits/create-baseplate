@@ -7,18 +7,13 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 Vide from `@rbxts/vide`. Components are functions that run once and return instances. State lives in sources, read by calling them (`clicks()`), and a prop given a function updates when the sources it reads change (`` Text={() => `Clicks: ${clicks()}`} ``). Make state with `source`, derive values with `derive`, run code when sources change with `effect`, and dispose of subscriptions with `cleanup`.
 
-The runtime mounts the root, `App` in `src/app/client/app.tsx`, into the player's PlayerGui:
+After starting Flamework, the client's runtime mounts the root, `App` in `src/app/client/app.tsx`, into the player's PlayerGui:
 
 ```tsx
 // src/app/client/runtime.client.tsx
-import { Flamework } from "@flamework/core";
 import { Players, RunService } from "@rbxts/services";
 import Vide, { mount } from "@rbxts/vide";
 import { App } from "./app";
-
-Flamework.addPathsGlob("src/**/client/*-controller.ts");
-Flamework.addPathsGlob("src/**/client/*-component.ts");
-Flamework.ignite();
 
 Vide.strict = RunService.IsStudio();
 mount(() => <App />, Players.LocalPlayer.WaitForChild("PlayerGui"));

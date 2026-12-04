@@ -39,7 +39,7 @@ Keys and local paths go in `.env`: copy `.env.example`, which lists each one.
 
 ```
 src/
-  app/                 entry scripts: start the services and controllers
+  app/                 the UI root and the script that mounts it
   features/            one folder per feature
   game/                the always-on systems features build on, one folder each
   platform/            game-agnostic code that would move unchanged to another game
@@ -73,8 +73,8 @@ The docs for this game's create-baseplate version are offline, in `mise run doc 
 | Language  | [Luau](https://luau.org), strict, type-checked by [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp)                                                                                                    |
 | Sync      | [Rogen](https://github.com/LDGerrits/rogen) over [Rojo](https://rojo.space); [rbx-forge](https://github.com/christopher-buss/rbx-forge) runs Studio and syncback                                           |
 | Packages  | [Wally](https://wally.run), typed by [wally-package-types](https://github.com/JohnnyMorganz/wally-package-types)                                                                                            |
-| Structure | Services and controllers as plain modules; remotes declared once with [Remo](https://github.com/littensy/remo), checked with [`t`](https://github.com/osyrisrblx/t) and throttled                                                                    |
-| UI        | [Vide](https://github.com/centau/vide), [Ripple](https://github.com/littensy/ripple) for animation, stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                  |
+| Structure | A module and a script per system; remotes declared once with [Remo](https://github.com/littensy/remo), checked with [`t`](https://github.com/osyrisrblx/t) and throttled                                                                             |
+| UI        | [Vide](https://github.com/centau/vide), stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                                                                              |
 | Checks    | [StyLua](https://github.com/JohnnyMorganz/StyLua) for formatting, [Selene](https://github.com/Kampfkarren/selene) for lint, luau-lsp for types; Lune for place checks; Biome for JSON and the tooling scripts |
 | Tests     | [Jest](https://github.com/jsdotlua/jest-lua) run in [ree](https://github.com/Anime-Vanguards/roblox-engine-emulator), and in Studio or Open Cloud through [jest-roblox](https://github.com/christopher-buss/jest-roblox-cli) |
 | Tools     | [mise](https://mise.jdx.dev) pins every tool; pnpm installs the tools written for Node (Rogen, rbx-forge, jest-roblox)                                                                                     |

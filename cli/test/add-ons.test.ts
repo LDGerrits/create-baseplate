@@ -185,15 +185,14 @@ test("creates a Luau game from the Luau template", () => {
 	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
 	assert.match(read("src/app/client/Game.storybook.luau"), /name = "coin-rush"/);
 	assert.match(read("AGENTS.md"), /^# coin-rush\n\nA Roblox game in Luau/);
-	// The entry scripts start every …Service and …Controller by name.
-	assert.match(read("src/app/server/Main.server.luau"), /Loader\.MatchesName\("Service\$"\)/);
-	assert.match(read("src/app/client/Start.luau"), /Loader\.MatchesName\("Controller\$"\)/);
-	assert.deepEqual(fs.readdirSync(path.join(dir, "src/features")), ["spinner"], "only the components example");
-	assert.ok(!fs.existsSync(path.join(dir, "tests/e2e/clicker.luau")), "no example end-to-end test");
-	// The UI starts as an empty root and one primitive with its story, in Vide.
+	// Each system is a script Roblox runs; nothing loads modules by name.
+	assert.ok(!fs.existsSync(path.join(dir, "src/platform/loader")), "no loader");
+	assert.ok(!fs.existsSync(path.join(dir, "src/features")), "no feature to start with");
+	assert.match(read("src/game/playerdata/server/PlayerData.server.luau"), /CharmSync\.server\.addSignalsToClient/);
+	// The UI is a root the client mounts, holding the coin counter, in Vide.
 	assert.match(read("src/app/client/App.luau"), /create\("ScreenGui"\)/);
-	assert.match(read("src/app/client/Start.luau"), /Vide\.mount\(App/);
-	assert.match(read("src/platform/ui/client/Button.story.luau"), /CreateVideStory/);
+	assert.match(read("src/app/client/Ui.client.luau"), /Vide\.mount\(App/);
+	assert.match(read("src/game/coins/client/Coins.story.luau"), /CreateVideStory/);
 	assert.ok(fs.existsSync(path.join(dir, ".claude/plugins/luau/.claude-plugin/plugin.json")));
 	assert.ok(fs.lstatSync(path.join(dir, ".claude/skills")).isSymbolicLink());
 	assert.ok(fs.existsSync(path.join(dir, ".gitignore")), ".gitignore restored from _gitignore");
@@ -238,13 +237,16 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 	assert.match(wally, /\[server-dependencies\]\nProfileStore = "lm-loleris\/profilestore@=/);
 	assert.ok(!fs.existsSync(path.join(dir, "package.json")), "no npm packages for the game");
 
-	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.luau")));
-	assert.ok(fs.existsSync(path.join(dir, "src/features/spinner/server/SpinnerService.luau")));
-	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/server/PlayerDataService.spec.luau")));
-	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/shared/PlayerData.luau")));
-	assert.ok(fs.existsSync(path.join(dir, "src/game/playerdata/client/PlayerDataController.luau")));
-	assert.ok(fs.existsSync(path.join(dir, "src/game/purchases/server/PurchaseService.luau")));
-	assert.ok(fs.existsSync(path.join(dir, "tests/e2e/spinner.luau")));
+	for (const file of [
+		"src/game/playerdata/server/PlayerData.server.luau",
+		"src/game/playerdata/server/PlayerDataState.luau",
+		"src/game/playerdata/shared/PlayerData.luau",
+		"src/game/playerdata/client/PlayerData.client.luau",
+		"src/game/coins/server/Coins.server.luau",
+	]) {
+		assert.ok(fs.existsSync(path.join(dir, file)), file);
+	}
+	assert.ok(!fs.existsSync(path.join(dir, "src/features")), "the components add-on brings its package alone");
 
 	const agents = read("AGENTS.md");
 	assert.ok(agents.indexOf("## Player data") < agents.indexOf("<!-- rogen -->"), "add-on notes come before Rogen's");
@@ -274,14 +276,14 @@ test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () =
 	assert.match(wally, /React = "jsdotlua\/react@=/);
 	assert.match(wally, /ReactRoblox = "jsdotlua\/react-roblox@=/);
 	assert.match(wally, /ReactCharm = "littensy\/react-charm@=/);
-	for (const vide of ["Vide =", "VideRipple =", "VideCharm ="]) {
+	for (const vide of ["Vide =", "VideCharm ="]) {
 		assert.doesNotMatch(wally, new RegExp(`^${vide}`, "m"), `${vide} is gone`);
 	}
 	// The starting UI is react-lua's, with nothing of Vide left.
 	assert.match(read("src/app/client/App.luau"), /React\.createElement\("ScreenGui"/);
-	assert.match(read("src/app/client/Start.luau"), /ReactRoblox\.createRoot/);
-	assert.match(read("src/platform/ui/client/Button.story.luau"), /CreateReactStory/);
-	for (const file of ["src/app/client/App.luau", "src/app/client/Start.luau", "src/platform/ui/client/Button.luau"]) {
+	assert.match(read("src/app/client/Ui.client.luau"), /ReactRoblox\.createRoot/);
+	assert.match(read("src/game/coins/client/Coins.story.luau"), /CreateReactStory/);
+	for (const file of ["src/app/client/App.luau", "src/app/client/Ui.client.luau", "src/platform/ui/client/Rem.luau"]) {
 		assert.doesNotMatch(read(file), /Vide/, file);
 	}
 	const agents = read("AGENTS.md");
@@ -330,10 +332,9 @@ test("lays out a multi-place Luau game as Rogen prescribes for Luau", async () =
 	for (const place of ["lobby", "game"]) {
 		const config = JSON.parse(read(`${place}.rogen.json`));
 		assert.deepEqual(config.sourcePaths, ["projects/common/src", `projects/${place}/src`]);
-		assert.ok(exists(`projects/${place}/src/app/server/Main.server.luau`));
+		assert.ok(exists(`projects/${place}/src/app/client/Ui.client.luau`));
 		assert.ok(exists(`projects/${place}/world/default.project.json`));
 	}
-	assert.ok(exists("projects/common/src/platform/loader/shared/Loader.luau"), "the shared code holds the loader");
 	assert.ok(exists("projects/common/src/platform/places/server/Places.luau"), "the shared code finds places by name");
 	assert.ok(exists("projects/common/src/platform/places/server/Places.spec.luau"));
 	assert.ok(!exists("projects/common/src/features"), "no feature to start with");

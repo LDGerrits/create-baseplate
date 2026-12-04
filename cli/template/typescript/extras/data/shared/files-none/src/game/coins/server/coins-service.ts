@@ -1,7 +1,7 @@
 // no-spec: a timer that gives every player a coin each minute.
 import { type OnStart, Service } from "@flamework/core";
 import { Players } from "@rbxts/services";
-import { PlayerDataService } from "../../player-data/server/player-data-service";
+import { type PlayerDataService } from "../../player-data/server/player-data-service";
 
 @Service()
 export class CoinsService implements OnStart {
