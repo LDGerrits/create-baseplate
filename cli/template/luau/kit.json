@@ -357,8 +357,8 @@
 				"managed": "partial"
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types\"",
-			"to": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (the code as a game, for builds and tests), sourcemap.json (every instance of it, for luau-lsp); then the packages' and Roblox's types\""
+			"from": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world, where they have to be joined), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types\"",
+			"to": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (the code as a game, where it has to be written), sourcemap.json (every instance of it, for luau-lsp); then the packages' and Roblox's types\""
 		},
 		{
 			"when": {

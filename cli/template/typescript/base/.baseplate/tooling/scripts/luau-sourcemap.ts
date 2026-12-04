@@ -10,7 +10,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, gameSettings, generatedProjects, placesOf, tsOption } from "../lib/game.ts";
+import { gameProjectOf, gameRoot, placesOf, tsOption } from "../lib/game.ts";
 import { mergeSourcemaps, type SourcemapNode } from "../lib/sourcemap.ts";
 
 export type { SourcemapNode };
@@ -40,7 +40,7 @@ export function placeDirs(root: string): string[] {
 /** The sourcemap of the place in `placeDir`, or a problem. */
 export function sourcemapOf(placeDir: string): SourcemapNode | string {
 	const root = gameRoot(placeDir);
-	const project = path.join(placeDir, generatedProjects(gameSettings(root).adopted).game);
+	const project = path.join(placeDir, gameProjectOf(root, path.relative(root, placeDir).replaceAll("\\", "/") || "."));
 	if (!fs.existsSync(project)) return `${path.relative(root, project)} is missing: run \`mise run generate\`.`;
 	// A multi-place game's place compiles from tsconfig.<place>.json at the root.
 	const tsconfig = placeDir === root ? "tsconfig.json" : `tsconfig.${path.basename(placeDir)}.json`;

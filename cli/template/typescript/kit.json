@@ -366,8 +366,8 @@
 				"managed": "partial"
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (code and world), src/world.d.ts (its map's types)\"\ndepends = [\"deps\"]\nrun = [\n\t\"node .baseplate/tooling/scripts/generate.ts\",\n\t'node .baseplate/tooling/scripts/each-place.ts --quiet \"node {root}/.baseplate/tooling/scripts/game-project.ts\" \"node {root}/.baseplate/tooling/scripts/world-types.ts\"',\n]",
-			"to": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (the code as a game, for builds and tests)\"\ndepends = [\"deps\"]\nrun = [\n\t\"node .baseplate/tooling/scripts/generate.ts\",\n\t'node .baseplate/tooling/scripts/each-place.ts --quiet \"node {root}/.baseplate/tooling/scripts/game-project.ts\"',\n]"
+			"from": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (code and world, where they have to be joined), src/world.d.ts (its map's types)\"\ndepends = [\"deps\"]\nrun = [\n\t\"node .baseplate/tooling/scripts/generate.ts\",\n\t'node .baseplate/tooling/scripts/each-place.ts --quiet \"node {root}/.baseplate/tooling/scripts/game-project.ts\" \"node {root}/.baseplate/tooling/scripts/world-types.ts\"',\n]",
+			"to": "description = \"Write the generated files of each place: default.project.json (code), game.project.json (the code as a game, where it has to be written)\"\ndepends = [\"deps\"]\nrun = [\n\t\"node .baseplate/tooling/scripts/generate.ts\",\n\t'node .baseplate/tooling/scripts/each-place.ts --quiet \"node {root}/.baseplate/tooling/scripts/game-project.ts\"',\n]"
 		},
 		{
 			"when": {

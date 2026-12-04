@@ -5,6 +5,11 @@
 	"replaceAgentsSection": "World and Studio",
 	"replaceText": [
 		{
+			"file": ".vscode/settings.json",
+			"from": "\"luau-lsp.sourcemap.rojoProjectFile\": \"game.project.json\"",
+			"to": "\"luau-lsp.sourcemap.rojoProjectFile\": \"default.project.json\""
+		},
+		{
 			"file": ".env.example",
 			"from": "# Open Cloud, for `mise run publish` from your machine, to a test place of your own; never the dev\n# or live place, which CI's publish workflow publishes with keys of its own per environment. A key\n# with universe-places:write on the experience you publish to, its ID, and the place's ID (in a\n# multi-place game, each place's: lobby=123,game=456). Keep it apart from the test key above.\nROBLOX_PUBLISH_API_KEY=\nROBLOX_PUBLISH_UNIVERSE_ID=\nROBLOX_PUBLISH_PLACE_ID=\n\n",
 			"to": ""

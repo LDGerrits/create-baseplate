@@ -66,6 +66,19 @@ export function generatedProjects(adopted: boolean): { game: string; test: strin
 		: { game: "game.project.json", test: "test.project.json" };
 }
 
+/**
+ * The project file a place is built, tested and typed from, from the place's folder: the code's own
+ * where there is nothing to merge into it (one place, its world in Studio), else the generated one.
+ * An adopted project always gets the generated one, which its editor settings name.
+ */
+export function gameProjectOf(root: string, dir = "."): string {
+	const settings = gameSettings(root);
+	const code = placesOf(root).find((place) => place.dir === dir)?.codeProject;
+	const alone =
+		!settings.adopted && dir === "." && settings.managed === "partial" && code !== undefined && !code.includes("/");
+	return alone ? code : generatedProjects(settings.adopted).game;
+}
+
 /** A file the tooling writes as a project file of its own: never taken for the project's code. */
 const isGeneratedProject = (name: string) => /^baseplate\.(game|test)\.project\.json$/.test(name);
 

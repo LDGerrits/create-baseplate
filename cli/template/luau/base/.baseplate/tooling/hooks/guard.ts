@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { type GameSettings, gameRoot, gameSettings, generatedProjects, RECORD_FILE } from "../lib/game.ts";
+import { type GameSettings, gameProjectOf, gameRoot, gameSettings, RECORD_FILE } from "../lib/game.ts";
 import { checkOffAdded, rulesTurnedOff } from "../lib/rules.ts";
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
@@ -69,7 +69,7 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 		],
 		[
 			/^(projects\/[^/]+\/)?sourcemap\.json$/,
-			`Rojo writes it from ${generatedProjects(settings.adopted).game} for luau-lsp: change the code${world ? " or world/" : ""} and run \`mise run generate\``,
+			`Rojo writes it from ${gameProjectOf(gameRoot())} for luau-lsp: change the code${world ? " or world/" : ""} and run \`mise run generate\``,
 		],
 		...(rogen
 			? ([

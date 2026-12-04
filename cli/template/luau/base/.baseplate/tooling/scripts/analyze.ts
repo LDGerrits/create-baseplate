@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 // cross-spawn finds luau-lsp on Windows without a shell, which would split paths with spaces.
 import spawn from "cross-spawn";
-import { gameModel, generatedProjects } from "../lib/game.ts";
+import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { ROBLOX_TYPES } from "./luau-types.ts";
 
 const ROOT = process.env.ROOT ?? process.cwd();
@@ -43,7 +43,7 @@ const sources =
 				)
 				.map((file) => path.relative(process.cwd(), file));
 if (sources.length === 0) process.exit(0);
-const gameProject = generatedProjects(model.adopted).game;
+const gameProject = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 const project = (fs.existsSync(gameProject) ? JSON.parse(fs.readFileSync(gameProject, "utf8")) : {}) as {
 	globIgnorePaths?: string[];
 };

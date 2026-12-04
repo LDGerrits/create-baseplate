@@ -3,7 +3,7 @@
 // when a check fails, not for a warning.
 import path from "node:path";
 import util from "node:util";
-import { gameRoot, gameSettings, generatedProjects, readRecord, wallyFolders } from "../lib/game.ts";
+import { gameProjectOf, gameRoot, gameSettings, readRecord, wallyFolders } from "../lib/game.ts";
 import { readCheckOff } from "../lib/rules.ts";
 import { KIT_TOOLS_FIX, kitToolPinned, kitToolsDriftIn } from "../lib/tool-pins.ts";
 import { findUpdate, UPGRADE_COMMAND, type UpdateDeps, updateMessage } from "../lib/updates.ts";
@@ -150,7 +150,10 @@ export function generatedCheck(host: DoctorHost): Check {
 	// A roblox-ts game (one with a compiler) with its world in files has the map's types written beside its code.
 	const typed = settings.managed === "full" && settings.compiler !== "none";
 	const missing = placeFolders(host).flatMap((place) =>
-		[generatedProjects(settings.adopted).game, ...(typed ? ["src/world.d.ts"] : [])]
+		[
+			gameProjectOf(host.root, path.relative(host.root, place).replaceAll("\\", "/") || "."),
+			...(typed ? ["src/world.d.ts"] : []),
+		]
 			.map((file) => path.join(place, file))
 			.filter((file) => !host.exists(file))
 			.map((file) => path.relative(host.root, file).replaceAll("\\", "/")),
