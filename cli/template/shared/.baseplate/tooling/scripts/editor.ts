@@ -1,0 +1,134 @@
+// Opens every source file in the language servers the editor and the agents' plugins run, with the
+// game's .vscode/settings.json, and fails on an error any of them shows: the check's own steps run the
+// same tools with other options, so an error can show in the editor while they pass. --tooling opens
+// Baseplate's tooling instead of the game's files.
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gameRoot } from "../lib/game.ts";
+import { type Diagnostic, errorsIn, nestSettings, tsserverErrors } from "../lib/lsp.ts";
+import { ROBLOX_TYPES, robloxTypes } from "./luau-types.ts";
+
+const ROOT = gameRoot();
+process.chdir(ROOT);
+const tooling = process.argv.includes("--tooling");
+const SKIPPED = new Set(["node_modules", "out", "include", "build", "Packages", "DevPackages", "ServerPackages"]);
+
+function readSettings(): Record<string, unknown> {
+	const file = path.join(".vscode", "settings.json");
+	if (!fs.existsSync(file)) return {};
+	try {
+		return JSON.parse(fs.readFileSync(file, "utf8").replace(/^\s*\/\/.*$/gm, "")) as Record<string, unknown>;
+	} catch {
+		return {};
+	}
+}
+const settings = readSettings();
+
+const globPattern = (glob: string) =>
+	new RegExp(
+		`^${glob
+			.replace(/[.+^${}()|[\]\\]/g, "\\$&")
+			.replace(/\*\*\//g, "(?:.*/)?")
+			.replace(/\*\*/g, ".*")
+			.replace(/\*/g, "[^/]*")}$`,
+	);
+const ignored = ((settings["luau-lsp.ignoreGlobs"] as string[] | undefined) ?? []).map(globPattern);
+
+function sources(extensions: string[]): string[] {
+	const found: string[] = [];
+	const walk = (dir: string) => {
+		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+			const file = path.join(dir, entry.name);
+			if (entry.isDirectory()) {
+				if (!SKIPPED.has(entry.name) && (tooling || !entry.name.startsWith("."))) walk(file);
+			} else if (extensions.some((extension) => entry.name.endsWith(extension))) {
+				found.push(file);
+			}
+		}
+	};
+	walk(tooling ? path.join(".baseplate", "tooling") : ".");
+	return found.filter((file) => !ignored.some((pattern) => pattern.test(file.split(path.sep).join("/"))));
+}
+
+/** The sourcemap luau-lsp reads, made as the editor's settings make it. */
+function writeSourcemap(): string | undefined {
+	const generator = settings["luau-lsp.sourcemap.generatorCommand"];
+	// Once: the editor runs a generator with --watch for as long as it is open.
+	const run =
+		typeof generator === "string"
+			? spawnSync(generator.replace(/\s--watch\b/, ""), { shell: true, encoding: "utf8", timeout: 120_000 })
+			: spawnSync(
+					"rojo",
+					[
+						"sourcemap",
+						(settings["luau-lsp.sourcemap.rojoProjectFile"] as string | undefined) ?? "default.project.json",
+						...(settings["luau-lsp.sourcemap.includeNonScripts"] === true ? ["--include-non-scripts"] : []),
+						"--output",
+						"sourcemap.json",
+					],
+					{ encoding: "utf8", shell: process.platform === "win32", timeout: 120_000 },
+				);
+	return run.status === 0 ? undefined : `the sourcemap: ${run.stderr || run.error?.message || ""}`.trim();
+}
+
+const errors: Diagnostic[] = [];
+
+const luau = sources([".luau", ".lua"]);
+if (luau.length > 0) {
+	const problem = writeSourcemap() ?? (await robloxTypes());
+	if (problem !== undefined) {
+		console.error(problem);
+		process.exit(1);
+	}
+	errors.push(
+		...(await errorsIn(
+			{
+				command: "luau-lsp",
+				args: [
+					"lsp",
+					"--stdio",
+					...(fs.existsSync(path.join(".vscode", "settings.json"))
+						? [`--settings=${path.join(".vscode", "settings.json")}`]
+						: []),
+					`--flag:LuauSolverV2=${settings["luau-lsp.fflags.enableNewSolver"] === true}`,
+					`--definitions=@roblox=${ROBLOX_TYPES}`,
+					...(fs.existsSync(".luaurc") ? ["--base-luaurc=.luaurc"] : []),
+				],
+				cwd: ROOT,
+				settings: nestSettings(settings),
+			},
+			luau.map((file) => path.resolve(file)),
+			() => "luau",
+		)),
+	);
+}
+
+// The TypeScript the editor opens: the game's own TypeScript where it has one (VS Code's
+// typescript.tsdk), else the tooling's, as close as the project has to the one VS Code brings.
+const tsserver = [
+	path.join("node_modules", "typescript", "lib", "tsserver.js"),
+	path.join(".baseplate", "tooling", "packages", "starter", "node_modules", "typescript", "lib", "tsserver.js"),
+].find((file) => fs.existsSync(file));
+const typescript = sources([".ts", ".tsx"]);
+if (typescript.length > 0 && tsserver !== undefined) {
+	errors.push(
+		...(await tsserverErrors(
+			path.resolve(tsserver),
+			ROOT,
+			typescript.map((file) => path.resolve(file)),
+		)),
+	);
+}
+
+for (const error of errors) {
+	const file = path.relative(ROOT, fileURLToPath(error.uri)).split(path.sep).join("/");
+	console.log(`${file}:${error.line}:${error.character}: ${error.message}`);
+}
+if (errors.length > 0) {
+	console.log(
+		`${errors.length} error${errors.length === 1 ? "" : "s"} the editor shows, which the check's other steps passed.`,
+	);
+	process.exit(1);
+}

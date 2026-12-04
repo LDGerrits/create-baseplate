@@ -268,19 +268,9 @@ version = "1.5.3"
 dependencies = [["Promise", "evaera/promise@4.0.0"]]
 
 [[package]]
-name = "littensy/ripple"
-version = "0.10.2"
-dependencies = []
-
-[[package]]
-name = "littensy/vide-ripple"
-version = "0.10.2"
-dependencies = [["Ripple", "littensy/ripple@0.10.2"], ["Vide", "centau/vide@0.4.1"]]
-
-[[package]]
 name = "local/game"
 version = "0.1.0"
-dependencies = [["Janitor", "howmanysmall/janitor@1.18.3"], ["Remo", "littensy/remo@1.5.3"], ["Signal", "sleitnick/signal@2.0.3"], ["Vide", "centau/vide@0.4.1"], ["VideRipple", "littensy/vide-ripple@0.10.2"], ["t", "osyrisrblx/t@3.1.1"], ["Jest", "jsdotlua/jest@3.10.0"], ["JestGlobals", "jsdotlua/jest-globals@3.10.0"], ["UILabs", "pepeeltoro41/ui-labs@2.4.2"]]
+dependencies = [["Janitor", "howmanysmall/janitor@1.18.3"], ["Remo", "littensy/remo@1.5.3"], ["Signal", "sleitnick/signal@2.0.3"], ["Vide", "centau/vide@0.4.1"], ["t", "osyrisrblx/t@3.1.1"], ["Jest", "jsdotlua/jest@3.10.0"], ["JestGlobals", "jsdotlua/jest-globals@3.10.0"], ["UILabs", "pepeeltoro41/ui-labs@2.4.2"]]
 
 [[package]]
 name = "osyrisrblx/t"

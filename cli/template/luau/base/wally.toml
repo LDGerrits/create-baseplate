@@ -15,7 +15,6 @@ Remo = "littensy/remo@=1.5.3"
 Signal = "sleitnick/signal@=2.0.3"
 t = "osyrisrblx/t@=3.1.1"
 Vide = "centau/vide@=0.4.1"
-VideRipple = "littensy/vide-ripple@=0.10.2"
 
 [dev-dependencies]
 Jest = "jsdotlua/jest@=3.10.0"

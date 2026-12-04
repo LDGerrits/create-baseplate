@@ -4,9 +4,8 @@ The game has several places, laid out as [Rogen](https://github.com/LDGerrits/ro
 
 ```
 projects/
-  common/src/            code every place shares, in the four layers:
-    features/ game/ platform/   (app/ is each place's own)
-  lobby/                 a place: default.rogen.json, src/app (its entry scripts), tests/e2e/
+  common/src/            code every place shares: server/, client/, shared/
+  lobby/                 a place: default.rogen.json, src/ (its entry scripts and UI root), tests/e2e/
   game/                  another place, laid out the same
 tsconfig.<place>.json    compiles each place into out/<place>/
 ```

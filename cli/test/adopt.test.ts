@@ -157,9 +157,10 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	]) {
 		assert.ok(out.added.includes(file), file);
 	}
-	for (const none of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", "tsconfig.node.json"]) {
+	for (const none of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.node.json"]) {
 		assert.ok(!fs.existsSync(path.join(dir, none)), `a Luau project doesn't get a ${none} for the kit`);
 	}
+	assert.match(read(dir, "tsconfig.json"), /"files": \[\]/, "its tsconfig.json only points editors at the tooling's");
 	for (const gone of [".agents/scripts", ".agents/package.json", ".codex", ".cursor", "world", "src/app"]) {
 		assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} isn't there`);
 	}
@@ -191,6 +192,8 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 		agents: ["claude"],
 	});
 	assert.deepEqual(Object.keys(JSON.parse(read(dir, ".baseplate/tooling/package.json")).devDependencies), [
+		"@types/cross-spawn",
+		"@types/node",
 		"cross-spawn",
 		"lint-staged",
 		"rbx-forge",

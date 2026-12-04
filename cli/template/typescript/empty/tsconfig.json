@@ -27,5 +27,7 @@
 		"sourceMap": true,
 		"skipLibCheck": true
 	},
-	"include": ["src"]
+	"include": ["src"],
+	// Editors find the project of the config files at the root through this.
+	"references": [{ "path": ".baseplate/tooling" }]
 }

@@ -45,9 +45,9 @@ A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player'
 ```luau
 --!nolint DeprecatedApi
 local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
-	local main = game:GetService("ServerScriptService").app.main
-	local run = assert(loadstring(Context.ReadSource(main), "=" .. main:GetFullName()))
-	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
+	local runtime = game:GetService("ServerScriptService").runtime
+	local run = assert(loadstring(Context.ReadSource(runtime), "=" .. runtime:GetFullName()))
+	setfenv(run, setmetatable({ script = runtime }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
 
@@ -105,7 +105,7 @@ return {
 - `Client` talks to the server through the game's remotes, the way the real client would, and `assert`s on what comes back. Wait for what you expect with `waitFor`, not a fixed `task.wait`.
 - The test passes when the client prints `@done`. A failed `assert`, or any script error on either side, fails it.
 - ree loads the player's character but runs no physics: it never walks or falls, and `Touched` never fires, so a test that waits for them times out. Call the handler a touch would call from a spec, and test the touch itself in an engine spec.
-- The client can't run a script's source in ree, so a test of what the player sees can't boot `main.client.ts`: test the controller's logic in a spec, and look at the UI through its stories.
+- The client can't run a script's source in ree, so a test of what the player sees can't boot `runtime.client.tsx`: test the controller's logic in a spec, and look at the UI through its stories.
 
 ## Engine specs
 

@@ -16,23 +16,24 @@ const filesUnder = (dir: string, skip: RegExp): string[] =>
 		.filter((file) => !skip.test(file));
 
 test("a file's place in the Rojo layout puts its side first", () => {
-	assert.equal(sideFirstPath("app/server/Main.server.luau"), "server/app/Main.server.luau");
-	assert.equal(sideFirstPath("features/shop/client/ui/ShopPanel.luau"), "client/features/shop/ui/ShopPanel.luau");
-	assert.equal(sideFirstPath("platform/loader/shared/Loader.luau"), "shared/platform/loader/Loader.luau");
-	assert.throws(() => sideFirstPath("features/shop/ShopService.luau"), /no side to put it in/);
+	assert.equal(sideFirstPath("ui/client/Coins.luau"), "client/ui/Coins.luau");
+	assert.equal(sideFirstPath("shop/items/server/ItemService.luau"), "server/shop/items/ItemService.luau");
+	assert.equal(sideFirstPath("server/PlayerData.server.luau"), "server/PlayerData.server.luau", "already side first");
+	assert.equal(sideFirstPath("world.d.ts"), "world.d.ts", "in no side folder");
 });
 
 test("the paths a text names are rewritten, and the ones it can't are left", () => {
 	assert.equal(
-		rewritePaths("`src/features/<feature>/server/<Name>Service.luau` and `app/client/Start.luau`"),
-		"`src/server/features/<feature>/<Name>Service.luau` and `src/client/app/Start.luau`",
+		rewritePaths("`src/shop/server/<Name>Service.luau` and `src/ui/client/Coins.luau`"),
+		"`src/server/shop/<Name>Service.luau` and `src/client/ui/Coins.luau`",
 	);
 	assert.equal(
 		rewritePaths('Flamework.addPathsGlob("src/**/server/*-service.ts");'),
 		'Flamework.addPathsGlob("src/server/**/*-service.ts");',
 	);
-	assert.equal(rewritePaths("`ServerScriptService.features.shop`"), "`ServerScriptService.features.shop`");
-	assert.equal(rewritePaths("src/game/assets/shared/Assets.luau"), "src/shared/game/assets/Assets.luau");
+	assert.equal(rewritePaths("`src/server/coins-service.ts`"), "`src/server/coins-service.ts`", "already side first");
+	assert.equal(rewritePaths("`ServerScriptService.shop`"), "`ServerScriptService.shop`");
+	assert.equal(rewritePaths("src/assets/shared/Assets.luau"), "src/shared/assets/Assets.luau");
 });
 
 test("makeRojoLayout fails where the template's text is gone", () => {
@@ -61,7 +62,7 @@ for (const language of LANGUAGES) {
 		const src = filesUnder(path.join(dir, "src"), /^$/);
 		assert.ok(src.length > 0);
 		assert.ok(
-			src.every((file) => /^(server|client|shared)\/(app|features|game|platform)\//.test(file)),
+			src.every((file) => /^(server|client|shared)\//.test(file)),
 			src.join("\n"),
 		);
 		assert.equal(fs.existsSync(path.join(dir, "default.rogen.json")), false);

@@ -8,6 +8,12 @@ importers:
 
   .:
     devDependencies:
+      '@types/cross-spawn':
+        specifier: 6.0.6
+        version: 6.0.6
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
       cross-spawn:
         specifier: 7.0.6
         version: 7.0.6
@@ -29,12 +35,6 @@ importers:
       '@isentinel/jest-roblox':
         specifier: 0.4.12
         version: 0.4.12(jiti@2.7.0)(typescript@5.9.3)
-      '@types/cross-spawn':
-        specifier: 6.0.6
-        version: 6.0.6
-      '@types/node':
-        specifier: ^24.19.2
-        version: 24.19.2
       typescript:
         specifier: 5.9.3
         version: 5.9.3

@@ -81,7 +81,10 @@ export function e2eErrors(
 export function storyErrors(files: string[], read: (file: string) => string): string[] {
 	const present = new Set(files);
 	return files
-		.filter((file) => file.endsWith(".tsx") && !/\.(story|spec)\.tsx$|-controller\.tsx$|(^|\/)app\//.test(file))
+		.filter(
+			(file) =>
+				file.endsWith(".tsx") && !/\.(story|spec)\.tsx$|-controller\.tsx$|(^|\/)(app|runtime\.client)\.tsx$/.test(file),
+		)
 		.filter((file) => !present.has(file.replace(/\.tsx$/, ".story.tsx")) && !optedOut(read(file), "no-story"))
 		.map(
 			(file) =>

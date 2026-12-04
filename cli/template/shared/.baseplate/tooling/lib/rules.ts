@@ -4,7 +4,7 @@
 // remotes taken without validators; ProfileStore or Lapis for player data saved by hand), and for a
 // starter game. Convention rules, below, are how the starter lays out and covers a game: they run for a
 // starter game and, for another project, only when .baseplate/project.json turns one on,
-// `"rules": { "layers": true }`. A starter game turns one off the same way
+// `"rules": { "naming": true }`. A starter game turns one off the same way
 // (`"naming": false`), or on (`"specs": true`) one that is off until it does, and the check says
 // which are off each time it passes. Agents follow the rules left on and never turn one off
 // themselves (the guard hook stops them); that is the user's call.
@@ -14,7 +14,6 @@ import path from "node:path";
 import { gameRoot, isStarter, RECORD_FILE, recordIn, type Stack } from "./game.ts";
 
 export const RULES = {
-	layers: "code sits in the four layers (app, features, game, platform), and each requires only those below it",
 	naming: "file and folder names follow the template's case",
 	startByName: "services and controllers are named and placed so the entry scripts start them",
 	specs: "every service has a spec beside it",

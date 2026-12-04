@@ -42,8 +42,6 @@ const BY_LANGUAGE = new Set([
 	".baseplate/tooling/scripts/check-place.luau",
 	".baseplate/tooling/scripts/check-sources.ts",
 	".baseplate/tooling/scripts/check.ts",
-	".baseplate/tooling/lib/layer-edges.test.ts",
-	".baseplate/tooling/lib/layer-edges.ts",
 	".baseplate/tooling/lib/sides.test.ts",
 	".baseplate/tooling/lib/sides.ts",
 	".baseplate/tooling/scripts/source-rules.test.ts",

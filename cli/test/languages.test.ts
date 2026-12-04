@@ -60,7 +60,6 @@ for (const language of ["typescript", "luau"]) {
 		assert.doesNotMatch(editWorld, /world\/|syncback|mise run sync/);
 		assert.match(read(".agents/skills/release/SKILL.md"), /published from Studio/);
 		assert.doesNotMatch(read(".agents/skills/drive-studio/SKILL.md"), /--syncback/);
-		if (language === "luau") assert.match(read("tests/e2e/spinner.luau"), /Instance\.new\("Part"\)/);
 	});
 
 	test(`${language}: a fully managed game keeps its world, publishing and edit-world skill`, () => {
@@ -70,7 +69,6 @@ for (const language of ["typescript", "luau"]) {
 		const dir = path.join(cwd, "my-game");
 		for (const kept of [
 			"world/default.project.json",
-			language === "luau" ? "world/Workspace/Spinner.rbxm" : "world/Workspace/CoinPickup.rbxm",
 			"world/Workspace/Baseplate.rbxm",
 			".baseplate/tooling/scripts/rbx-merge.ts",
 			".baseplate/tooling/scripts/publish.ts",
@@ -115,62 +113,5 @@ for (const language of ["typescript", "luau"]) {
 		assert.doesNotMatch(read("README.md"), /mise run sync/);
 		assert.doesNotMatch(read(".gitignore"), /world/);
 		assert.match(read(".agents/skills/release/SKILL.md"), /^# .+\n\n> This game has several places/m);
-	});
-}
-
-for (const [label, args] of [
-	[
-		"a roblox-ts game",
-		["--language", "typescript", "--layout", "rogen", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"],
-	],
-	[
-		"a multi-place roblox-ts game",
-		[
-			"--language",
-			"typescript",
-			"--places",
-			"multi",
-			"--data",
-			"profilestore",
-			"--components",
-			"flamework",
-			"--assets",
-			"asphalt",
-		],
-	],
-	[
-		"a Luau game",
-		["--language", "luau", "--layout", "rogen", "--data", "lapis", "--components", "jecs", "--assets", "asphalt"],
-	],
-	[
-		"a multi-place Luau game",
-		["--language", "luau", "--places", "multi", "--data", "profilestore", "--assets", "asphalt"],
-	],
-] as const) {
-	test(`keeps every file of ${label} inside the layers`, () => {
-		const cwd = tempDir();
-		const run = create(cwd, "my-game", "--no-git", ...args);
-		assert.equal(run.status, 0, run.stderr);
-		const dir = path.join(cwd, "my-game");
-		const script = `
-			import fs from "node:fs";
-			import path from "node:path";
-			import { structureErrors } from "./.baseplate/tooling/lib/layers.ts";
-			const multi = fs.existsSync("projects");
-			const roots = multi
-				? ["projects/common/src", ...fs.readdirSync("projects").filter((p) => fs.existsSync("projects/" + p + "/src")).map((p) => "projects/" + p + "/src")]
-				: ["src"];
-			const files = (dir) => !fs.existsSync(dir) ? [] : fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? files(path.posix.join(dir, e.name)) : /\\.(tsx?|luau?)$/.test(e.name) && !e.name.endsWith(".d.ts") ? [path.posix.join(dir, e.name)] : []);
-			console.log(JSON.stringify(structureErrors(roots.flatMap(files), [...new Set(roots)])));
-		`;
-		const check = spawnSync("node", ["--input-type=module", "-e", script], { cwd: dir, encoding: "utf8" });
-		assert.equal(check.status, 0, check.stderr);
-		assert.deepEqual(JSON.parse(check.stdout), []);
-		for (const layer of ["Where code goes"])
-			assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), new RegExp(`## ${layer}`));
-		assert.match(
-			fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"),
-			/`app`, then `features`, then `game`, then `platform`|app`, then `features`/,
-		);
 	});
 }

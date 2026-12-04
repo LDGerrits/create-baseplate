@@ -354,8 +354,8 @@ export async function runEngine(
 
 async function probeEditHook(dir: string): Promise<EditHookProbe> {
 	const folder = fs.existsSync(path.join(dir, "projects", "common", "src"))
-		? "projects/common/src/probe"
-		: "src/game/probe";
+		? "projects/common/src/shared"
+		: "src/shared";
 	const file = `${folder}/probe.ts`;
 	const full = path.join(dir, file);
 	fs.mkdirSync(path.dirname(full), { recursive: true });

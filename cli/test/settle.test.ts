@@ -21,7 +21,7 @@ test("settleChoices fills each question's default", () => {
 	);
 });
 
-test("settleChoices lays several places out by feature, and refuses Rojo's layout for them", () => {
+test("settleChoices lays several places out by area, and refuses Rojo's layout for them", () => {
 	for (const language of ["luau", "typescript"] as const) {
 		const settled = settleChoices(language, { places: "multi" });
 		assert.ok("choices" in settled && settled.choices.layout === "rogen", language);

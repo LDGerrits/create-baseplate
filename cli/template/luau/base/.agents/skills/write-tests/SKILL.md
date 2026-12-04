@@ -46,10 +46,10 @@ A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player'
 
 ```luau
 --!nolint DeprecatedApi
-local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
-	local main = game:GetService("ServerScriptService").app.Main
-	local run = assert(loadstring(Context.ReadSource(main), "=" .. main:GetFullName()))
-	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
+-- ree doesn't run the game's scripts by itself: the test runs the ones it needs.
+local function boot(Context: { ReadSource: (LuaSourceContainer) -> string }, source: LuaSourceContainer)
+	local run = assert(loadstring(Context.ReadSource(source), "=" .. source:GetFullName()))
+	setfenv(run, setmetatable({ script = source }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
 
@@ -79,7 +79,9 @@ end
 
 return {
 	Server = function(Context)
-		bootServer(Context)
+		local ServerScriptService = game:GetService("ServerScriptService")
+		boot(Context, ServerScriptService.currency.Currency)
+		boot(Context, ServerScriptService.dailyreward.DailyReward)
 	end,
 
 	Client = function()
@@ -98,11 +100,11 @@ return {
 ```
 
 
-- `Server` boots the game's own server script; keep `bootServer` as it is.
+- `Server` runs the scripts of the systems the test needs with `boot`, each by its path in the game; keep `boot` as it is.
 - `Client` talks to the server through the game's remotes, the way the real client would, and `assert`s on what comes back. Wait for what you expect with `waitFor`, not a fixed `task.wait`; to check that the server dropped something, wait a moment after the last answer you do expect.
 - The test passes when the client prints `@done`. A failed `assert`, or any script error on either side, fails it.
 - ree loads the player's character but runs no physics: it never walks or falls, and `Touched` never fires, so a test that waits for them times out. Call the handler a touch would call from a spec, and test the touch itself in an engine spec.
-- To test what the player sees, start the client's own UI: the client can't run a script's source in ree, so call `start()` from `src/app/client/Start.luau` (`require(game:GetService("StarterPlayer").StarterPlayerScripts.app.Start).start()`), which `Main.client.luau` runs in the game, and read the instances it mounts from `Players.LocalPlayer.PlayerGui`.
+- To test what the player sees, mount the UI yourself: the client can't run a script's source in ree, so require the root and mount it as `Ui.client.luau` does (`Vide.mount(require(game:GetService("StarterPlayer").StarterPlayerScripts.app.App), Players.LocalPlayer.PlayerGui)`), then read the instances it mounts from `Players.LocalPlayer.PlayerGui`.
 
 ## Engine specs
 
@@ -189,5 +191,5 @@ jest-roblox uses Roblox Studio when it finds it, and Open Cloud otherwise. From 
 
 ## When a test fails
 
-`mise run test` prints each failing run's output, with the spec and line: each frame of a trace in the game's code is followed by its file, `→ src/features/shop/server/ShopService.spec.luau:22`. Fix the code or the test until it passes, or tell the user why it stays failing.
+`mise run test` prints each failing run's output, with the spec and line: each frame of a trace in the game's code is followed by its file, `→ src/shop/server/ShopService.spec.luau:22`. Fix the code or the test until it passes, or tell the user why it stays failing.
 A test that fails only in ree while it passes in `mise run test:engine` is an emulation gap: make it an engine spec and tell the user. <!-- when: starter=true -->

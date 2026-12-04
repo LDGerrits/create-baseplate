@@ -25,7 +25,32 @@ export const placesExtra = (language: Language, managed: Managed, file: string) 
 		"utf8",
 	);
 
-/** The add-on's files, copied over the game once its code is in place: the shared `platform/places` module. */
+/** A starter's files that are each place's own, its entry scripts and UI root; the rest of `src/` is shared. */
+export const PLACE_FILES: Record<Language, string[]> = {
+	typescript: [
+		"src/server/runtime.server.ts",
+		"src/client/runtime.client.tsx",
+		"src/client/react-config.ts",
+		"src/client/app.tsx",
+		"src/client/ui.storybook.ts",
+	],
+	luau: ["src/client/App.luau", "src/client/Ui.client.luau", "src/client/Game.storybook.luau"],
+};
+
+/** Moves every file of `src/` but the places' own (and `keep`) into the shared code, `projects/common/src`, at the same path. */
+export function moveSharedCode(dir: string, language: Language, keep: string[] = []) {
+	const own = new Set([...PLACE_FILES[language], ...keep]);
+	for (const entry of fs.readdirSync(path.join(dir, "src"), { recursive: true, withFileTypes: true })) {
+		if (!entry.isFile()) continue;
+		const file = path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/");
+		if (own.has(file)) continue;
+		const to = path.join(dir, "projects", "common", file);
+		fs.mkdirSync(path.dirname(to), { recursive: true });
+		fs.renameSync(path.join(dir, file), to);
+	}
+}
+
+/** The add-on's files, copied over the game once its code is in place: the shared `places` module. */
 export function copyPlacesFiles(dir: string, language: Language) {
 	fs.cpSync(path.join(templateExtras(language), "places", "multi", "files"), dir, { recursive: true });
 }

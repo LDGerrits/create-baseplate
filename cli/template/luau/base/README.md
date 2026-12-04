@@ -7,7 +7,7 @@ A Roblox game in Luau, set up for coding agents: one command checks everything, 
 `create-baseplate` set the game up, so it's ready to play and change:
 
 1. Run `mise run dev` (with the place's name, in a game with several places) and press Play in Studio.
-2. Ask your coding agent for a first change, in your own words: *"Give players 10 coins every minute, and show the count at the top of the screen."* It puts the coins in `game/`, which features build on, and the payout in a feature folder, with their tests and a UI story; it looks at the story's picture and runs `mise run check` before it stops.
+2. Ask your coding agent for a first change, in your own words: *"Give players 10 coins every minute, and show the count at the top of the screen."* It writes the payout and the counter, with their tests and a UI story; it looks at the story's picture and runs `mise run check` before it stops.
 3. Play the change in Studio, then commit; the commit hook checks exactly what you commit.
 
 `AGENTS.md` is what the agent reads; the rest of this file is for you.
@@ -39,10 +39,11 @@ Keys and local paths go in `.env`: copy `.env.example`, which lists each one.
 
 ```
 src/
-  app/                 entry scripts: start the services and controllers
-  features/            one folder per feature
-  game/                the always-on systems features build on, one folder each
-  platform/            game-agnostic code that would move unchanged to another game
+  server/              code that runs on the server: its scripts and services
+  client/              code that runs on the player's device: the UI root, its scripts and controllers
+  shared/              code that runs on both: remotes, types
+  ui/client/           the UI's building blocks
+                       an area with several files of its own gets a folder like ui/, holding its sides
 tests/e2e/             end-to-end tests
 world/                 the map and lighting, edited in Studio and synced back
 wally.toml             the Roblox packages
@@ -73,8 +74,8 @@ The docs for this game's create-baseplate version are offline, in `mise run doc 
 | Language  | [Luau](https://luau.org), strict, type-checked by [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp)                                                                                                    |
 | Sync      | [Rogen](https://github.com/LDGerrits/rogen) over [Rojo](https://rojo.space); [rbx-forge](https://github.com/christopher-buss/rbx-forge) runs Studio and syncback                                           |
 | Packages  | [Wally](https://wally.run), typed by [wally-package-types](https://github.com/JohnnyMorganz/wally-package-types)                                                                                            |
-| Structure | Services and controllers as plain modules; remotes declared once with [Remo](https://github.com/littensy/remo), checked with [`t`](https://github.com/osyrisrblx/t) and throttled                                                                    |
-| UI        | [Vide](https://github.com/centau/vide), [Ripple](https://github.com/littensy/ripple) for animation, stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                  |
+| Structure | A module and a script per system; remotes declared once with [Remo](https://github.com/littensy/remo), checked with [`t`](https://github.com/osyrisrblx/t) and throttled                                                                             |
+| UI        | [Vide](https://github.com/centau/vide), stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                                                                              |
 | Checks    | [StyLua](https://github.com/JohnnyMorganz/StyLua) for formatting, [Selene](https://github.com/Kampfkarren/selene) for lint, luau-lsp for types; Lune for place checks; Biome for JSON and the tooling scripts |
 | Tests     | [Jest](https://github.com/jsdotlua/jest-lua) run in [ree](https://github.com/Anime-Vanguards/roblox-engine-emulator), and in Studio or Open Cloud through [jest-roblox](https://github.com/christopher-buss/jest-roblox-cli) |
 | Tools     | [mise](https://mise.jdx.dev) pins every tool; pnpm installs the tools written for Node (Rogen, rbx-forge, jest-roblox)                                                                                     |

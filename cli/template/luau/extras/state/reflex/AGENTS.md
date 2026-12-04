@@ -1,15 +1,17 @@
 ## State
 
-Client state that several features or screens read lives in one Reflex store, `src/game/store/client/ClientStore.luau` (in a `client` folder, so it ships only to players), made of a slice per game system: `game/<system>/client/<System>Slice.luau`, a producer holding the system's state and the actions that change it, beside the selectors that read it. The store is always on, so it never requires a feature. Where a value goes:
+State that several features or screens read lives in Reflex, one slice per game system: a producer holding the system's state and the actions that change it, beside the selectors that read it. Where a value goes:
 
-- A slice, the one of the system that owns the value: what the server sends or the game works out and several features or screens show, such as coins, the inventory or a round's time left. A new concept gets a system of its own in `game/`, with its slice.
+- A slice of the system that owns it: what several features or screens show, such as coins, the inventory or a round's time left.
 - A feature's controller: state only that feature uses.
-- A component's `React.useState`: what only that component shows, such as an open panel, a selected tab or a text box's text. Move it to a slice when another screen needs it.
+- A component's `React.useState`: what only that component shows, such as an open panel. Move it to a slice when another screen needs it.
 
-The game starts without the store. Write the first slice with `Reflex.createProducer`, then the store:
+The server and every client hold the same slices, listed in `src/shared/Slices.luau`. The server's store (`src/server/Store.luau`) is the one to change: its broadcaster sends each action to the clients, whose stores (`src/client/Store.luau`) receive them; `Ui.client.luau` wraps the UI in a `ReflexProvider` with the client's. Reflex types a combined store's actions only as strings, so each store names its type from the slices' `Actions`, and a new slice adds its own there. <!-- when: data=lapis|profilestore -->
+The game starts without a store. Write the first slice with `Reflex.createProducer`, then the store: <!-- when: data=none -->
 
+<!-- when: data=none -->
 ```luau
--- src/game/currency/client/CurrencySlice.luau
+-- src/currency/client/CurrencySlice.luau
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Reflex = require(ReplicatedStorage.Packages.Reflex)
@@ -34,11 +36,11 @@ return CurrencySlice
 ```
 
 ```luau
--- src/game/store/client/ClientStore.luau
+-- src/client/ClientStore.luau
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Reflex = require(ReplicatedStorage.Packages.Reflex)
-local CurrencySlice = require(script.Parent.Parent.currency.CurrencySlice)
+local CurrencySlice = require(script.Parent.currency.CurrencySlice)
 
 local ClientStore = {}
 
@@ -47,5 +49,6 @@ export type RootState = typeof(ClientStore.store:getState())
 
 return ClientStore
 ```
+<!-- end -->
 
-A controller puts what the server sends into the store with a slice's action, which the store has too (`ClientStore.store.setCoins(coins)`), and sends the player's requests to the server. A component reads the store with `ReactReflex.useSelector(CurrencySlice.selectCoins)` from `ReplicatedStorage.Packages.ReactReflex`, inside a `ReflexProvider` around the UI root (the build-ui skill shows both), and changes client-only state, such as which menu is open, with the actions of `ReactReflex.useProducer()`. A selector returns a value the state holds, not a table it makes, or the component renders again on every action; derive one with `Reflex.createSelector`. Give each slice a spec and add it to `combineProducers`. Reflex's API is in `Packages/_Index/littensy_reflex@*/reflex/src/types.lua`, and its README beside `src/`.
+A controller puts what the server sends into a client slice with its action, which the store has too (`ClientStore.store.setCoins(coins)`). A component reads the store with `ReactReflex.useSelector(CurrencySlice.selectCoins)` from `ReplicatedStorage.Packages.ReactReflex`, inside a `ReflexProvider` around the UI root (the build-ui skill shows both), and changes client-only state, such as which menu is open, with the actions of `ReactReflex.useProducer()`. A selector returns a value the state holds, not a table it makes, or the component renders again on every action; derive one with `Reflex.createSelector`. Reflex's API is in `Packages/_Index/littensy_reflex@*/reflex/src/types.lua`, and its README beside `src/`.

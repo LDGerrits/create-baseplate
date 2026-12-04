@@ -8,7 +8,9 @@ import {
 	copyPlaceTests,
 	makePlaceWorld,
 	makeSharedWorld,
+	moveSharedCode,
 	multiPlaceReadme,
+	PLACE_FILES,
 	PLACES,
 	placesExtra,
 	SHARED_TESTS_PLACE,
@@ -43,31 +45,29 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 	const common = at("projects", "common", "src");
 	fs.mkdirSync(common, { recursive: true });
 
-	for (const entry of fs.readdirSync(at("src"))) {
-		if (entry !== "app" && entry !== "world.d.ts") fs.renameSync(at("src", entry), path.join(common, entry));
-	}
+	moveSharedCode(dir, "typescript", ["src/world.d.ts"]);
 	copyPlacesFiles(dir, "typescript");
 
 	const rogen = JSON.parse(read("default.rogen.json")) as Record<string, unknown>;
 	if (managed === "full") makeSharedWorld(dir);
 	for (const place of PLACES) {
 		const placeDir = at("projects", place);
-		fs.cpSync(at("src", "app"), path.join(placeDir, "src", "app"), { recursive: true });
-		for (const file of fs.readdirSync(path.join(placeDir, "src", "app"), { recursive: true, encoding: "utf8" })) {
-			const source = path.join(placeDir, "src", "app", file);
-			if (!fs.statSync(source).isFile()) continue;
-			const code = fs.readFileSync(source, "utf8");
+		for (const file of PLACE_FILES.typescript) {
+			if (!fs.existsSync(at(file))) continue;
 			// A place compiles from the root (tsconfig.<place>.json), so its entry scripts' globs name the
-			// shared code and the place's own, from there.
-			fs.writeFileSync(
-				source,
-				code
-					.replace(/^((?:import|export)\b[^"\n]*")\.\.\/\.\.\/(?!\.\.)/gm, "$1../../../../common/src/")
-					.replace(
-						/^(\s*)Flamework\.addPathsGlob\("src\/([^"]*)"\);$/gm,
-						`$1Flamework.addPathsGlob("projects/common/src/$2");\n$1Flamework.addPathsGlob("projects/${place}/src/$2");`,
-					),
-			);
+			// shared code and the place's own, from there, and what it imports of the shared code is there.
+			const code = read(file)
+				.replace(/(\b(?:from|import)\s*\(?\s*")(\.{1,2}\/[^"]*)"/g, (whole, lead: string, specifier: string) => {
+					const target = path.posix.join(path.posix.dirname(file), specifier);
+					if (PLACE_FILES.typescript.some((own) => own.replace(/\.tsx?$/, "") === target)) return whole;
+					return `${lead}${path.posix.relative(path.posix.dirname(file), `../../projects/common/${target}`)}"`;
+				})
+				.replace(
+					/^(\s*)Flamework\.addPathsGlob\("src\/([^"]*)"\);$/gm,
+					`$1Flamework.addPathsGlob("projects/common/src/$2");\n$1Flamework.addPathsGlob("projects/${place}/src/$2");`,
+				);
+			fs.mkdirSync(path.dirname(path.join(placeDir, file)), { recursive: true });
+			fs.writeFileSync(path.join(placeDir, file), code);
 		}
 		if (managed === "full") makePlaceWorld(dir, placeDir, place);
 		copyPlaceTests(dir, placeDir, place);
@@ -118,7 +118,10 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 					: { exclude: ["projects/common/src/**/*.spec.ts", "projects/common/src/**/*.spec.tsx"] }),
 			}),
 		);
-		fs.writeFileSync(path.join(placeDir, "tsconfig.json"), json({ extends: `../../tsconfig.${place}.json` }));
+		fs.writeFileSync(
+			path.join(placeDir, "tsconfig.json"),
+			json({ extends: `../../tsconfig.${place}.json`, references: [{ path: "../../.baseplate/tooling" }] }),
+		);
 	}
 
 	for (const gone of ["src", "world", "tests", "default.rogen.json", "rbx-forge.config.ts", "jest.config.ts"]) {
@@ -139,8 +142,8 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 			at("asphalt.toml"),
 			replaceIn(
 				read("asphalt.toml"),
-				'output_path = "src/game/assets/shared"',
-				'output_path = "projects/common/src/game/assets/shared"',
+				'output_path = "src/assets/shared"',
+				'output_path = "projects/common/src/assets/shared"',
 			),
 		);
 	}
@@ -159,7 +162,7 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 		"in `default.rogen.json` and add it to",
 		"in each place's `default.rogen.json` and add it to",
 	);
-	for (const [from, to] of PATHS) agents = agents.replaceAll(from, to);
+	agents = placePaths(agents);
 	if (managed === "full") agents = agents.replaceAll("under `world/`", "under a place's `world/`");
 	fs.writeFileSync(at("AGENTS.md"), agents);
 
@@ -168,33 +171,41 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 	const buildUi = at(".agents", "skills", "build-ui", "SKILL.md");
 	if (fs.existsSync(buildUi)) {
 		let skill = fs.readFileSync(buildUi, "utf8");
-		for (const [from, to] of PATHS) skill = skill.replaceAll(from, to);
-		skill = intoPlace(skill);
+		skill = examplesIntoPlace(placePaths(skill));
 		fs.writeFileSync(buildUi, skill);
 	}
 	addSkillNotes(dir, skillNote(managed));
 }
 
 /**
- * Code in a place's `src/app/client/` reaching the shared code, as moving it there from `src/app/client/`
- * does: \`from "../../game/x"\` becomes \`from "../../../../common/src/game/x"\`. The build-ui skill's
- * examples of the UI root and its controller move so.
+ * An import of the shared code in one of a place's own files, as it reads once the file is in the place:
+ * `from "../ui/client/layer"` in `src/client/app.tsx` becomes `from "../../../common/src/ui/client/layer"`.
  */
-export const intoPlace = (code: string) =>
-	code.replace(/from "\.\.\/\.\.\/(features|game|platform)\//g, 'from "../../../../common/src/$1/');
+export const intoPlace = (code: string) => code.replace(/(\bfrom ")\.\.\/(?!\.\.\/)/g, "$1../../../common/src/");
 
-const PATHS: [string, string][] = [
-	["`src/features/", "`projects/common/src/features/"],
-	["`src/game/", "`projects/common/src/game/"],
-	["`src/platform/", "`projects/common/src/platform/"],
-	["`world/Workspace/", "`projects/<place>/world/Workspace/"],
-	["// src/app/client/ui-controller.tsx", "// projects/<place>/src/app/client/ui-controller.tsx"],
-	["`src/app/client/app.tsx`", "each place's `src/app/client/app.tsx`"],
-	["`src/app/client/main.client.ts`", "each place's `src/app/client/main.client.ts`"],
-	["`src/app/server/main.server.ts`", "each place's `src/app/server/main.server.ts`"],
-];
+/** The build-ui skill's examples of a place's own files, named `// projects/<place>/src/...`, moved into the place. */
+const examplesIntoPlace = (skill: string) =>
+	skill.replace(/```tsx?\n\/\/ projects\/<place>\/src\/[^\n]*\n[\s\S]*?```/g, intoPlace);
+
+const PLACE_PATHS = PLACE_FILES.typescript.filter((file) => !file.endsWith("ui.storybook.ts"));
+
+/** A path in the template's text, as it reads in a game with several places. */
+function placePaths(text: string) {
+	let result = text;
+	for (const file of PLACE_PATHS) {
+		result = result
+			.replaceAll(`// ${file}`, `// projects/<place>/${file}`)
+			.replaceAll(`\`${file}\``, `each place's \`${file}\``);
+	}
+	return result
+		.replace(/`src\/(?!world\.d\.ts`)/g, (whole, offset: number) =>
+			result.slice(Math.max(0, offset - 13), offset) === "each place's " ? whole : "`projects/common/src/",
+		)
+		.replace(/(\/\/ )src\//g, "$1projects/common/src/")
+		.replaceAll("`world/Workspace/", "`projects/<place>/world/Workspace/");
+}
 
 const skillNote = (managed: Managed) =>
 	managed === "full"
-		? "> This game has several places (see `AGENTS.md`). Below, `world/`, `src/app/`, `src/world.d.ts`, `tests/e2e/`, `build/` and `game.project.json` are each place's, under `projects/<place>/`, and shared features are in `projects/common/src/features/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`, `mise run sync <place>`. The world is the place's `world/` and the shared `projects/common/world/` (`ReplicatedStorage.Assets`, `ServerStorage`, `MaterialService`), merged: `mise run sync <place>` writes an edit to the folder of the node it is in, so a place's own assets and props go in its `Assets.<Place>` and `ServerStorage.<Place>` folders (`projects/<place>/world/ReplicatedStorage/Assets/<Place>/`, `.../ServerStorage/<Place>/`)."
-		: "> This game has several places (see `AGENTS.md`). Below, `src/app/`, `tests/e2e/`, `build/` and `game.project.json` are each place's, under `projects/<place>/`, and shared features are in `projects/common/src/features/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`.";
+		? "> This game has several places (see `AGENTS.md`). Below, `world/`, `src/world.d.ts`, `tests/e2e/`, `build/`, `game.project.json`, the entry scripts and the UI root (`src/server/runtime.server.ts`, `src/client/runtime.client.tsx`, `src/client/app.tsx`) are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`, `mise run sync <place>`. The world is the place's `world/` and the shared `projects/common/world/` (`ReplicatedStorage.Assets`, `ServerStorage`, `MaterialService`), merged: `mise run sync <place>` writes an edit to the folder of the node it is in, so a place's own assets and props go in its `Assets.<Place>` and `ServerStorage.<Place>` folders (`projects/<place>/world/ReplicatedStorage/Assets/<Place>/`, `.../ServerStorage/<Place>/`)."
+		: "> This game has several places (see `AGENTS.md`). Below, `tests/e2e/`, `build/`, `game.project.json`, the entry scripts and the UI root (`src/server/runtime.server.ts`, `src/client/runtime.client.tsx`, `src/client/app.tsx`) are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`.";

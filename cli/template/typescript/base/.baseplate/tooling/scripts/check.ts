@@ -99,6 +99,15 @@ const steps: Step[] = [
 		tooling: true,
 		ownTooling: true,
 	},
+	// What the editor and the agents' plugins show: their language servers, with .vscode/settings.json.
+	{ name: "editor", command: "node .baseplate/tooling/scripts/editor.ts", needs: ["luau-lsp"] },
+	{
+		name: "editor-tooling",
+		command: "node .baseplate/tooling/scripts/editor.ts --tooling",
+		needs: ["luau-lsp-tooling"],
+		tooling: true,
+		ownTooling: true,
+	},
 	{
 		name: "selene",
 		command: "node .baseplate/tooling/scripts/luau.ts selene",

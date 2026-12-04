@@ -19,7 +19,7 @@ const SHAPE: readonly (readonly [string, readonly Option[]])[] = [
 	["Will your game have one place, or several?", [{ label: "One place" }, { label: "Several places" }]],
 	[
 		"How should the code's folders be laid out?",
-		[{ label: "By side, in Rojo's standard folders" }, { label: "By feature, with Rogen" }],
+		[{ label: "By side, in Rojo's standard folders" }, { label: "By area, with Rogen" }],
 	],
 	[
 		"Should the map live in files in git, or stay in Studio?",

@@ -200,11 +200,8 @@ export interface GameModel extends GameSettings {
 	tools: Tools;
 	/** The folders that hold the code that exist: a place's `src`, or the top folder of what its project file mounts. */
 	roots: string[];
-	/**
-	 * The folders the layers (`app`, `features`, `game`, `platform`) sit in: each of `roots`, or, in the
-	 * Rojo layout, its `server`, `client` and `shared` folders, the side being the folder.
-	 */
-	layerRoots: string[];
+	/** In the Rojo layout, each of `roots`' `server`, `client` and `shared` folders, the side being the folder; in Rogen's, none. */
+	sideRoots: string[];
 	/** The folders of tests that exist (`tests/`, or a place's). */
 	tests: string[];
 	/** Every file under `roots` and `tests`, from the game's root, without packages and build output. */
@@ -469,7 +466,7 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		stack: stackOf(root),
 		tools: toolsOf(root),
 		roots,
-		layerRoots: layerRootsOf(roots, settings.layout),
+		sideRoots: sideRootsOf(roots, settings.layout),
 		tests,
 		files: found,
 		hasSpecs,
@@ -547,11 +544,11 @@ function packageJson(root: string): {
 	}
 }
 
-/** The folders the layers sit in: the code folders, or each side folder of them in the Rojo layout. */
-export const layerRootsOf = (roots: string[], layout: Layout): string[] =>
+/** In the Rojo layout, each code folder's side folders, `src/server` and the others; in Rogen's, none. */
+export const sideRootsOf = (roots: string[], layout: Layout): string[] =>
 	layout === "rojo"
 		? roots.flatMap((root) => (["server", "client", "shared"] as const).map((side) => `${root}/${side}`))
-		: roots;
+		: [];
 
 /** The folders a Rogen game's configs name as its code (`sourcePaths`), else `src` and `projects`, that exist. */
 function rogenSources(root: string, places: ReturnType<typeof placesOf>): string[] {

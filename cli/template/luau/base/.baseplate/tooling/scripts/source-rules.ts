@@ -77,7 +77,7 @@ export function e2eErrors(
 	});
 }
 
-const NOT_COMPONENT = /(Controller|\.story|\.storybook|\.spec|\.server|\.client|\/Start)\.luau$|(^|\/)app\//;
+const NOT_COMPONENT = /(Controller|\.story|\.storybook|\.spec|\.server|\.client)\.luau$|(^|\/)App\.luau$/;
 
 export function storyErrors(files: string[], read: (file: string) => string): string[] {
 	const present = new Set(files);
@@ -143,35 +143,4 @@ export function focusedErrors(file: string, source: string): string[] {
 					]
 				: [],
 		);
-}
-
-/**
- * The entry scripts start every module named …Service in server/ and …Controller in client/, by
- * name (platform/loader): what a module named otherwise, or on the other side, misses.
- */
-export function startErrors(file: string, side: string, names: string[], source: string): string[] {
-	const name = names.at(-1) ?? "";
-	if (names[0] === "app" || /\.(engine\.)?spec$|\.story$|\.storybook$/.test(name)) return [];
-	if (name.endsWith("Service") && side !== "server") {
-		return [
-			`${file}: only a module in server/ named …Service starts as a service, so this one never starts. Move it to server/, or rename it.`,
-		];
-	}
-	if (name.endsWith("Controller") && side !== "client") {
-		return [
-			`${file}: only a module in client/ named …Controller starts as a controller, so this one never starts. Move it to client/, or rename it.`,
-		];
-	}
-	const suffix = side === "server" ? "Service" : side === "client" ? "Controller" : undefined;
-	const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	if (
-		suffix !== undefined &&
-		!name.endsWith(suffix) &&
-		new RegExp(`\\b${escaped}\\.start\\s*=|function\\s+${escaped}\\.start\\s*\\(`).test(source)
-	) {
-		return [
-			`${file}: has a start function, but only modules named …${suffix} are started, so it never runs. Rename it to ${name}${suffix}, or have the ${suffix.toLowerCase()} that uses it call it.`,
-		];
-	}
-	return [];
 }

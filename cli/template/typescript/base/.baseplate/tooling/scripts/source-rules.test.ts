@@ -85,7 +85,7 @@ test("a component has a story, unless it says why not", () => {
 		"src/features/shop/client/shop-panel.tsx": "",
 		"src/features/shop/client/shop-panel.story.tsx": "",
 		"src/features/shop/client/price-tag.tsx": "",
-		"src/app/client/app.tsx": "",
+		"src/client/app.tsx": "",
 		"src/features/shop/client/shop-controller.tsx": "",
 		"src/features/shop/client/frame-wrapper.tsx": "// no-story: it only passes its children through",
 	});

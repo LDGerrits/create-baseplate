@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import type { Rule } from "eslint";
 import { defineConfig } from "eslint/config";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
@@ -9,17 +8,12 @@ import reactX from "eslint-plugin-react-x";
 import roblox from "eslint-plugin-roblox-ts";
 import tseslint from "typescript-eslint";
 import { gameModel } from "./.baseplate/tooling/lib/game.ts";
-import { layerZones } from "./.baseplate/tooling/lib/layer-edges.ts";
-import { readRules } from "./.baseplate/tooling/lib/rules.ts";
 import { sideRestrictions, sideZones } from "./.baseplate/tooling/lib/sides.ts";
 
 // Which side code runs on comes from where the project file mounts it, the same for a game Rogen writes
 // the project file of and one written by hand. The config is read again whenever a project file changes,
 // since the lint server restarts when any file it watches does.
 const game = gameModel();
-const places = fs.existsSync("projects")
-	? fs.readdirSync("projects").filter((place) => place !== "common" && fs.existsSync(`projects/${place}/src`))
-	: [];
 const roots = game.roots.length > 0 ? game.roots : ["src"];
 
 // roblox-ts Jest spells `.not` as `.never`, which jest/valid-expect doesn't know. Its other checks stay.
@@ -42,14 +36,10 @@ const robloxValidExpect: Rule.RuleModule = {
 	},
 };
 
-// The layers rule is a convention a game can turn off (.baseplate/tooling/lib/rules.ts); which side code runs on isn't.
-const zones = [
-	...sideZones(game),
-	...(readRules().off.has("layers") ? [] : layerZones(game.layerRoots.length > 0 ? game.layerRoots : roots, places)),
-];
+const zones = sideZones(game);
 
 export default defineConfig(
-	// The game's code only: the tooling and config files are Node's, which tsconfig.node.json type-checks.
+	// The game's code only: the tooling and config files are Node's, which the tooling's tsconfig.json type-checks.
 	{
 		ignores: [
 			"**/out/",
@@ -95,6 +85,10 @@ export default defineConfig(
 				{ allowString: false, allowNumber: false, allowNullableObject: true, allowNullableBoolean: true },
 			],
 			"@typescript-eslint/switch-exhaustiveness-check": "error",
+			"@typescript-eslint/no-confusing-void-expression": [
+				"error",
+				{ ignoreArrowShorthand: true, ignoreVoidReturningFunctions: true },
+			],
 			"@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
 			// Flamework lifecycle classes (services, controllers) often have no fields.
 			"@typescript-eslint/no-extraneous-class": "off",

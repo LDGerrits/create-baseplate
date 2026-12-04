@@ -1,4 +1,3 @@
 ## Components
 
 Flamework Components (`@flamework/components`) attach behaviour to tagged instances. A component is a class with `@Component({ tag })`, extending `BaseComponent<Attributes, InstanceType>`; name its file `<name>-component.ts`, in `server/` or `client/`, and the entry scripts start it; clean up what it starts in `destroy()`. Keep the rules a component applies in a service it calls, so a spec tests them without an instance. Reach for one when a tagged instance carries its own attributes or several behaviours share an instance; one behaviour on one tag is a service over `CollectionService` and a `Janitor` per instance, as the add-feature skill shows.
-The coin pickup (`src/features/coin-pickup/server/coin-pickup-service.ts`) is such a service: give it a component when coins grow attributes of their own, such as a value per coin. <!-- when: data=lapis|profilestore -->

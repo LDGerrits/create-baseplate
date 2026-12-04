@@ -2,9 +2,9 @@
 -- ree never fires `Touched`; the engine spec beside the service covers the touch.
 
 local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
-	local main = game:GetService("ServerScriptService").app.main
-	local run = assert(loadstring(Context.ReadSource(main), "=" .. main:GetFullName()))
-	setfenv(run, setmetatable({ script = main }, { __index = getfenv(0) }) :: any)
+	local runtime = game:GetService("ServerScriptService").runtime
+	local run = assert(loadstring(Context.ReadSource(runtime), "=" .. runtime:GetFullName()))
+	setfenv(run, setmetatable({ script = runtime }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
 

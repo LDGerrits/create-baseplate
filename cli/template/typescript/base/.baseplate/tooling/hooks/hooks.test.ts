@@ -677,7 +677,7 @@ test("an agent can't turn off one of the check's rules, but can edit the record 
 		edit({ old_string: '"stories": false', new_string: '"stories": false, "naming": false' }) ?? "",
 		/`naming` is the user's call/,
 	);
-	assert.match(edit({ old_string: '"stories": false', new_string: '"layers": false' }) ?? "", /`layers`/);
+	assert.match(edit({ old_string: '"stories": false', new_string: '"naming": false' }) ?? "", /`naming`/);
 	assert.equal(edit({ old_string: '"stories": false', new_string: '"stories": false, "private": false' }), undefined);
 	assert.equal(edit({ old_string: '"private": true', new_string: '"private": false' }), undefined);
 	assert.equal(
@@ -686,8 +686,8 @@ test("an agent can't turn off one of the check's rules, but can edit the record 
 		"a rule already off stays off",
 	);
 	assert.match(
-		edit({ content: text.replace('"stories": false', '"stories": false, "layers": false') }, "Write") ?? "",
-		/`layers`/,
+		edit({ content: text.replace('"stories": false', '"stories": false, "naming": false') }, "Write") ?? "",
+		/`naming`/,
 	);
 	const record = /\t"addOns": \{[^}]*\},?\n/.exec(text)?.[0] ?? "";
 	assert.notEqual(record, "");

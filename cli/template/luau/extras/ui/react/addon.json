@@ -1,29 +1,27 @@
 {
 	"dependencies": {
 		"React": "jsdotlua/react@=17.2.1",
-		"ReactRipple": "littensy/react-ripple@=3.0.1",
 		"ReactRoblox": "jsdotlua/react-roblox@=17.2.1"
 	},
 	"removeDependencies": [
-		"Vide",
-		"VideRipple"
+		"Vide"
 	],
 	"replaceAgentsSection": "UI",
 	"replaceText": [
 		{
 			"file": "AGENTS.md",
-			"from": "Services and controllers are plain modules; Vide draws the UI.",
-			"to": "Services and controllers are plain modules; React draws the UI."
+			"from": "Each system is a module and a script that starts it; Vide draws the UI.",
+			"to": "Each system is a module and a script that starts it; React draws the UI."
 		},
 		{
 			"file": "AGENTS.md",
-			"from": "- Vide: https://centau.github.io/vide/ (a crash course, then the API), and its source in `Packages/_Index/centau_vide@*/vide/src/`. Ripple's Vide hooks: `Packages/_Index/littensy_vide-ripple@*/vide-ripple/src/`; the `README.md` beside them covers Ripple's springs, tweens and their options.\n",
-			"to": "- React: react-lua follows React 17; how it differs is at https://jsdotlua.github.io/react-lua/, and what it exports in `Packages/_Index/jsdotlua_react@*/react/src/init.luau`. Ripple's hooks: `Packages/_Index/littensy_react-ripple@*/`.\n"
+			"from": "- Vide: https://centau.github.io/vide/ (a crash course, then the API), and its source in `Packages/_Index/centau_vide@*/vide/src/`.\n",
+			"to": "- React: react-lua follows React 17; how it differs is at https://jsdotlua.github.io/react-lua/, and what it exports in `Packages/_Index/jsdotlua_react@*/react/src/init.luau`.\n"
 		},
 		{
 			"file": "README.md",
-			"from": "| UI        | [Vide](https://github.com/centau/vide), [Ripple](https://github.com/littensy/ripple) for animation, stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                  |",
-			"to": "| UI        | [React](https://github.com/jsdotlua/react-lua) (react-lua), [Ripple](https://github.com/littensy/ripple) for animation, stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format              |"
+			"from": "| UI        | [Vide](https://github.com/centau/vide), stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                                                                              |",
+			"to": "| UI        | [React](https://github.com/jsdotlua/react-lua) (react-lua), stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                                                          |"
 		},
 		{
 			"file": "selene.toml",

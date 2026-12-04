@@ -7,9 +7,9 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 React from `ReplicatedStorage.Packages.React` (react-lua), written with `React.createElement`. Each component has a story beside it, `<Component>.story.luau`, made with `CreateReactStory` from `ReplicatedStorage.DevPackages.UILabs`. A story renders the component alone, so pass in through props what comes from controllers.
 
-The UI root is `src/app/client/App.luau`: a `ScreenGui` with `ResetOnSpawn = false` (so it survives a respawn), which `Start.start()` mounts after the controllers start. A new screen goes in it. App.luau reaches a feature's client components from `script`, since client code is cloned into each player: `require(script.Parent.Parent.features.shop.ShopPanel)`, and a system's as `require(script.Parent.Parent.game.coins.CoinsCounter)` (not a local named `game`, which would hide the global).
+The UI root is `src/client/App.luau`: a `ScreenGui` with `ResetOnSpawn = false` (so it survives a respawn), which `Ui.client.luau` mounts inside a `Rem.Provider`. A new screen goes in it, and places itself. App.luau reaches the client components from `script`, since client code is cloned into each player: `require(script.Parent.ShopPanel)`, or `require(script.Parent.shop.ShopPanel)` for one in an area's folder.
 
-The game's UI primitives are in `src/platform/ui/client/`, starting with `Button.luau`: use them, so every screen looks the same, and add a primitive there (with its story) when a second screen needs the same piece. The button plays a click in the UI sound group when pressed: `clickSound` gives one button another sound, or `false` for none, and `CLICK_SOUND` at the top of `Button.luau` is every button's, to replace with the game's own uploaded click. Play other UI sounds with `Sound.play(id, "UI")` from `src/platform/sound/client/Sound.luau`.
+Draw with Roblox's instances, and size in rem, not pixels: `local rem = Rem.useRem()` (`src/ui/client/Rem.luau`), then `TextSize = rem(1.5)`. One rem is 16 pixels on a 1080p screen and follows the screen's size. When a second screen needs the same piece, make it a component in `src/ui/client/` with its story.
 
 A value only one feature uses stays in its controller. A value several features read goes in the game's client state library instead (the State section of `AGENTS.md`, when the game has one), and a component reads it with that library's hook rather than from a controller.
 
@@ -31,6 +31,6 @@ end)
 - To render a story in another state, set its controls: `mise run ui -- --story <path>.story.luau --controls '{"count":0}'`, rather than editing the story. `mise run ui -- --help` lists every option.
 - To see what your change did to a component: `mise run ui -- diff HEAD --story <path>.story.luau` renders it before and after, and writes `diff.png`. Do this for every change to how a component looks, and show the user both pictures. Add `--viewport 320x240` (any size) to render on a smaller or larger screen.
 
-- Animate with `useSpring` or `useMotion` from `ReplicatedStorage.Packages.ReactRipple`: the animation drives a binding, so nothing re-renders.
+- Animate through a binding (`React.useBinding`), set from an effect, so nothing re-renders.
 - A story renders inside a `Frame`, so a component whose root is a `ScreenGui` draws nothing.
 - rur needs Roblox Studio's fonts to draw text; outside Windows and WSL, set `RUR_ROBLOX_CONTENT` (see `.env.example`). Without them, as in a cloud session, the pictures have no text: judge layout, size and overlap.

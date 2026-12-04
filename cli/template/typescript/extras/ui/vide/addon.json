@@ -6,25 +6,16 @@
 		"@rbxts/react",
 		"@rbxts/react-roblox",
 		"@rbxts/pretty-react-hooks",
-		"@rbxts/ripple",
-		"@rbxts/react-devtools-core",
 		"@rbxts/react-globals",
 		"eslint-plugin-react-hooks",
 		"eslint-plugin-react-x"
 	],
 	"removeFiles": [
-		"src/app/client/react-flags.ts",
-		"src/platform/ui/client/use-rem.tsx",
-		"src/platform/ui/client/error-boundary.tsx",
-		"src/platform/ui/client/error-boundary.story.tsx"
+		"src/client/react-config.ts",
+		"src/ui/client/rem.tsx"
 	],
 	"replaceAgentsSection": "UI",
 	"replaceText": [
-		{
-			"file": "src/app/client/main.client.ts",
-			"from": "import \"./react-flags\";\n",
-			"to": ""
-		},
 		{
 			"file": "AGENTS.md",
 			"from": "and React for the UI",
@@ -32,18 +23,13 @@
 		},
 		{
 			"file": "README.md",
-			"from": "| UI        | [React](https://github.com/jsdotlua/react-lua) with [pretty-react-hooks](https://github.com/littensy/pretty-react-hooks), [Ripple](https://github.com/littensy/ripple) for animation, stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format, React DevTools in Studio |",
+			"from": "| UI        | [React](https://github.com/jsdotlua/react-lua) with [pretty-react-hooks](https://github.com/littensy/pretty-react-hooks), stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                                                                       |",
 			"to": "| UI | [Vide](https://github.com/centau/vide), stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format |"
 		},
 		{
 			"file": "README.md",
 			"from": "| Checks    | ESLint with typescript-eslint, eslint-plugin-roblox-ts, React's rules (react-hooks, react-x) and eslint-plugin-jest; Biome for formatting; Lune for place checks; the tooling scripts are TypeScript, type-checked too                                                               |",
 			"to": "| Checks | ESLint with typescript-eslint, eslint-plugin-roblox-ts and eslint-plugin-jest; Biome for formatting; Lune for place checks; the tooling scripts are TypeScript, type-checked too |"
-		},
-		{
-			"file": "README.md",
-			"from": "- **React DevTools:** once the UI is mounted as the build-ui skill (`.agents/skills/build-ui/SKILL.md`) shows, in the file that sets React's dev flags also set `ReactGlobals.__PROFILE__ = true` and call `backend.connectToDevtools()` from `@rbxts/react-devtools-core` when `Workspace.GetAttribute(\"ReactDevTools\") === true`. Then run `mise x -- pnpm dlx react-devtools` in your own terminal, set the attribute `ReactDevTools` to true on Workspace in Studio, and play: the app shows the UI's component tree, props and state. React logs one harmless telemetry error when it connects.\n",
-			"to": ""
 		},
 		{
 			"file": "tsconfig.json",
