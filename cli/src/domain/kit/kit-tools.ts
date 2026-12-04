@@ -4,7 +4,7 @@ import {
 	KIT_TOOLS_FILE,
 	kitToolDrift,
 	miseVersions,
-} from "../../../template/shared/.baseplate/tooling/scripts/tool-pins.ts";
+} from "../../../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import { lockBlocks } from "./biome-pin.ts";

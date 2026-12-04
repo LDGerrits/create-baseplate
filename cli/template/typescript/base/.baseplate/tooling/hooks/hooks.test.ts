@@ -4,9 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { gameSettings } from "../lib/game.ts";
 import { changedFiles, failureOutput, wantsCheck } from "./check.ts";
 import { biomeProblems, compilerProblems, editedFiles, editedOutput, filesToCheck } from "./edited.ts";
-import { gameSettings } from "./game.ts";
 import { guardOutput, guardReason, type Payload } from "./guard.ts";
 import { isShell, movesFiles, runsCheck, writtenSince } from "./written.ts";
 

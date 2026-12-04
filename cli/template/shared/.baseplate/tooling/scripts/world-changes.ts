@@ -5,8 +5,8 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { worldDirs } from "../lib/rojo-project.ts";
 import { diffsAsText } from "./rbx-merge.ts";
-import { worldDirs } from "./rojo-project.ts";
 import { worldPlace } from "./world-place.ts";
 
 const MAX_VALUES = 6;

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { typescriptCode } from "./code.ts";
+import { typescriptCode } from "../lib/code.ts";
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z]+)*\.tsx?$/;
 

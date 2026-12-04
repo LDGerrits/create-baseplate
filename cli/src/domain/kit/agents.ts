@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { recordIn } from "../../../template/shared/.baseplate/tooling/hooks/game.ts";
-import { checkOffIn } from "../../../template/shared/.baseplate/tooling/scripts/rules.ts";
+import { recordIn } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
+import { checkOffIn } from "../../../template/shared/.baseplate/tooling/lib/rules.ts";
 import { templateBase, templateExtras } from "../../base/template.ts";
 import { keepMarked, replaceExact, replaceSection } from "../../base/text-edit.ts";
 import type { Language } from "../add-ons/language.ts";

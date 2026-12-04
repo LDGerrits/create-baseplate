@@ -1,8 +1,8 @@
 // Session start: where a newer create-baseplate is out and Renovate doesn't bring it, tells the agent
-// to tell the user, once a day (scripts/updates.ts). Never in CI, and never holds up the session for
+// to tell the user, once a day (lib/updates.ts). Never in CI, and never holds up the session for
 // long: npm is asked at most once a day, for two seconds at most.
 import fs from "node:fs";
-import { type UpdateDeps, updateNotice } from "../scripts/updates.ts";
+import { type UpdateDeps, updateNotice } from "../lib/updates.ts";
 import { projectRoot } from "./project.ts";
 
 export async function sessionNotice(root: string, deps?: UpdateDeps): Promise<string | undefined> {

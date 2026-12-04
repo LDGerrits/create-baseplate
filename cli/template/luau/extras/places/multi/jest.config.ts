@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import type { ConfigInput } from "@isentinel/jest-roblox";
-import { pathsIn } from "../../.baseplate/tooling/scripts/rojo-project.ts";
+import { pathsIn } from "../../.baseplate/tooling/lib/rojo-project.ts";
 
 // jest-roblox matches the folders it runs against the project's $path strings as written, which in
 // this place's own project files start with ../. So it runs from the repo root, on the root's copy of
@@ -19,7 +19,7 @@ const sourceFolders = pathsIn(fs.existsSync(projectFile) ? JSON.parse(fs.readFil
 	},
 );
 
-// Type only: jest-roblox is installed in .baseplate/tooling/node_modules, which this file cannot import from at run time.
+// Type only: jest-roblox is installed in .baseplate/tooling, which this file cannot import from at run time.
 export default {
 	rootDir: "../..",
 	placeFile: "projects/PLACE/build/test.rbxl",

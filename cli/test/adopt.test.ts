@@ -15,7 +15,7 @@ import {
 	syncbackProblem,
 } from "../src/domain/adopt/place.ts";
 import { modelOf } from "../src/domain/kit/kit.ts";
-import { parsePins, pinDrift } from "../template/shared/.baseplate/tooling/scripts/tool-pins.ts";
+import { parsePins, pinDrift } from "../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 import { CLI, create, GAMES, GIT_IDENTITY, needGames, recordOf, saveRecord, tempDir, test } from "./helpers.ts";
 
 const TEMPLATE = path.join(import.meta.dirname, "..", "template");

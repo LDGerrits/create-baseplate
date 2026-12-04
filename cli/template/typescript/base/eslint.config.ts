@@ -8,10 +8,10 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactX from "eslint-plugin-react-x";
 import roblox from "eslint-plugin-roblox-ts";
 import tseslint from "typescript-eslint";
-import { gameModel } from "./.baseplate/tooling/hooks/game.ts";
-import { layerZones } from "./.baseplate/tooling/scripts/layer-edges.ts";
-import { readRules } from "./.baseplate/tooling/scripts/rules.ts";
-import { sideRestrictions, sideZones } from "./.baseplate/tooling/scripts/sides.ts";
+import { gameModel } from "./.baseplate/tooling/lib/game.ts";
+import { layerZones } from "./.baseplate/tooling/lib/layer-edges.ts";
+import { readRules } from "./.baseplate/tooling/lib/rules.ts";
+import { sideRestrictions, sideZones } from "./.baseplate/tooling/lib/sides.ts";
 
 // Which side code runs on comes from where the project file mounts it, the same for a game Rogen writes
 // the project file of and one written by hand. The config is read again whenever a project file changes,
@@ -42,7 +42,7 @@ const robloxValidExpect: Rule.RuleModule = {
 	},
 };
 
-// The layers rule is a convention a game can turn off (.baseplate/tooling/scripts/rules.ts); which side code runs on isn't.
+// The layers rule is a convention a game can turn off (.baseplate/tooling/lib/rules.ts); which side code runs on isn't.
 const zones = [
 	...sideZones(game),
 	...(readRules().off.has("layers") ? [] : layerZones(game.layerRoots.length > 0 ? game.layerRoots : roots, places)),

@@ -1,4 +1,4 @@
-import { luauCode } from "./code.ts";
+import { luauCode } from "../lib/code.ts";
 
 export function unguardedRemotes(files: Map<string, string>): string[] {
 	const problems: string[] = [];

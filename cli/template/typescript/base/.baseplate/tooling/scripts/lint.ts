@@ -3,7 +3,7 @@ import net from "node:net";
 import path from "node:path";
 import { ESLint } from "eslint";
 import { ask, fixable, socketPath } from "../hooks/eslint-server.ts";
-import { gameModel } from "../hooks/game.ts";
+import { gameModel } from "../lib/game.ts";
 
 const fix = process.argv.includes("--fix");
 const root = process.cwd();

@@ -63,7 +63,7 @@ const steps: Step[] = [
 	{
 		name: "tooling-tests",
 		command:
-			'node --test --test-reporter=dot ".baseplate/tooling/hooks/*.test.ts" ".baseplate/tooling/scripts/*.test.ts"',
+			'node --test --test-reporter=dot ".baseplate/tooling/hooks/*.test.ts" ".baseplate/tooling/lib/*.test.ts" ".baseplate/tooling/scripts/*.test.ts"',
 		needs: FORMATTED,
 		tooling: true,
 		ownTooling: true,

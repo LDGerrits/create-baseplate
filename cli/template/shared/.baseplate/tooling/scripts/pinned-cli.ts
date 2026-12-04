@@ -2,7 +2,7 @@
 // as that version's template makes it. BASEPLATE_CLI runs another build of it instead: a checkout's
 // cli/dist/index.js, for a version not on npm.
 import { spawnSync } from "node:child_process";
-import { readRecord } from "../hooks/game.ts";
+import { readRecord } from "../lib/game.ts";
 
 export const pinnedVersion = (): string | undefined => (readRecord() as { version?: string } | undefined)?.version;
 

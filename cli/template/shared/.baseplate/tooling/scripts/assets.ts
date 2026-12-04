@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import spawn from "cross-spawn";
-import { gameRoot, gameSettings, languageOf } from "../hooks/game.ts";
+import { gameRoot, gameSettings, languageOf } from "../lib/game.ts";
 
 if (process.argv.includes("--check")) {
 	const dry = spawn.sync("asphalt", ["sync", "cloud", "--dry-run", "--quiet"], { encoding: "utf8" });

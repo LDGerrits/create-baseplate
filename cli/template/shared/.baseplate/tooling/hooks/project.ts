@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { languageOf } from "./game.ts";
+import { languageOf } from "../lib/game.ts";
 
 const toplevel = (dir: string) => {
 	const result = spawnSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8" });

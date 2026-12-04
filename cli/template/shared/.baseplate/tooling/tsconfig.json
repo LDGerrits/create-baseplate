@@ -25,5 +25,5 @@
 			"cross-spawn": ["./packages/starter/node_modules/@types/cross-spawn"]
 		}
 	},
-	"include": ["scripts/**/*.ts", "hooks/*.ts", "../../*.config.ts"]
+	"include": ["scripts/**/*.ts", "hooks/*.ts", "lib/*.ts", "../../*.config.ts"]
 }

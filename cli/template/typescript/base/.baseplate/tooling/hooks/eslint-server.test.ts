@@ -195,10 +195,10 @@ test("a linter that throws is reported, and the server carries on", async () => 
 	});
 });
 
-test("a snapshot sees sources, the config and the two scripts it imports, and not build output", async () => {
+test("a snapshot sees sources, the config and the tooling modules it imports, and not build output", async () => {
 	await inProject(async (root) => {
 		for (const [file, text] of [
-			[".baseplate/tooling/scripts/sides.ts", "x"],
+			[".baseplate/tooling/lib/sides.ts", "x"],
 			[".baseplate/tooling/scripts/other.ts", "x"],
 			["out/a.luau", "x"],
 			["node_modules/p/index.ts", "x"],
@@ -211,13 +211,7 @@ test("a snapshot sees sources, the config and the two scripts it imports, and no
 		}
 		assert.deepEqual(
 			[...snapshot(root).keys()].sort(),
-			[
-				"eslint.config.ts",
-				"projects/lobby/src/x.ts",
-				".baseplate/tooling/scripts/sides.ts",
-				"src/a.ts",
-				"src/b.ts",
-			].sort(),
+			["eslint.config.ts", "projects/lobby/src/x.ts", ".baseplate/tooling/lib/sides.ts", "src/a.ts", "src/b.ts"].sort(),
 		);
 		const before = snapshot(root);
 		fs.writeFileSync(path.join(root, "src/a.ts"), "changed, and longer");

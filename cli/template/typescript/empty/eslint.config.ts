@@ -3,8 +3,8 @@ import { createTypeScriptImportResolver } from "eslint-import-resolver-typescrip
 import importX from "eslint-plugin-import-x";
 import roblox from "eslint-plugin-roblox-ts";
 import tseslint from "typescript-eslint";
-import { gameModel } from "./.baseplate/tooling/hooks/game.ts";
-import { sideRestrictions, sideZones } from "./.baseplate/tooling/scripts/sides.ts";
+import { gameModel } from "./.baseplate/tooling/lib/game.ts";
+import { sideRestrictions, sideZones } from "./.baseplate/tooling/lib/sides.ts";
 
 // Which side code runs on comes from where default.project.json mounts it: the check fails server code
 // imported by a client file, and Roblox services a side doesn't have.

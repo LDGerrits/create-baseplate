@@ -55,7 +55,7 @@ for (const language of ["typescript", "luau"]) {
 	test(`${language}: leaves the tooling's own tests out of the game, unless BASEPLATE_TOOLING_TESTS=1 keeps them`, () => {
 		const cwd = tempDir();
 		const testsIn = (game: string) =>
-			[".baseplate/tooling/hooks", ".baseplate/tooling/scripts"].flatMap((folder) =>
+			[".baseplate/tooling/hooks", ".baseplate/tooling/lib", ".baseplate/tooling/scripts"].flatMap((folder) =>
 				fs.readdirSync(path.join(cwd, game, folder)).filter((file) => file.endsWith(".test.ts")),
 			);
 		const { BASEPLATE_TOOLING_TESTS: _, ...env } = process.env;

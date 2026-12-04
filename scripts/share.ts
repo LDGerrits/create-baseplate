@@ -88,9 +88,10 @@ export function staleCopies(template: string): string[] {
 export function share(
 	template: string,
 	{ edited, wrote }: { edited: (copy: string) => boolean; wrote?: (copy: string) => void },
-): { written: string[]; kept: string[] } {
+): { written: string[]; kept: string[]; removed: string[] } {
 	const written: string[] = [];
 	const kept: string[] = [];
+	const removed: string[] = [];
 	for (const { from, to, copy } of copies(template).filter(isStale)) {
 		throughLink(template, copy);
 		if (fs.existsSync(to) && edited(copy)) {
@@ -104,11 +105,28 @@ export function share(
 		written.push(copy);
 	}
 	const ignore = path.join(template, ".gitignore");
-	const ignored = `# Written by scripts/share.ts: each base's copies of shared/.\n${sharedFiles(template)
+	const shared = sharedFiles(template);
+	// A copy of a file that left shared/ would stop being ignored and ship with the base.
+	const before = fs.existsSync(ignore) ? fs.readFileSync(ignore, "utf8").split("\n") : [];
+	for (const line of before) {
+		const file = line.startsWith("/*/base/") ? line.slice("/*/base/".length) : undefined;
+		if (file === undefined || shared.includes(file)) continue;
+		for (const base of basesIn(template)) {
+			const copy = `${base}/${file}`;
+			if (!fs.existsSync(path.join(template, copy))) continue;
+			if (edited(copy)) {
+				kept.push(copy);
+				continue;
+			}
+			fs.rmSync(path.join(template, copy));
+			removed.push(copy);
+		}
+	}
+	const ignored = `# Written by scripts/share.ts: each base's copies of shared/.\n${shared
 		.map((file) => `/*/base/${file}\n`)
 		.join("")}`;
 	if (!fs.existsSync(ignore) || fs.readFileSync(ignore, "utf8") !== ignored) fs.writeFileSync(ignore, ignored);
-	return { written, kept };
+	return { written, kept, removed };
 }
 
 // A copy was edited in its base when it is neither what this script last wrote there nor its source as
@@ -127,6 +145,7 @@ export function gitEdits(template: string) {
 		edited: (copy: string) => {
 			if (hash(copy) === last[copy]) return false;
 			const source = sourceOf(template, copy);
+			if (source === undefined) return true;
 			const committed = spawnSync("git", ["show", `HEAD:./${source}`], { cwd: template, maxBuffer: 64 * 1024 * 1024 });
 			return committed.status !== 0 || !committed.stdout.equals(fs.readFileSync(path.join(template, copy)));
 		},
@@ -142,7 +161,7 @@ export function gitEdits(template: string) {
 /** Shares cli/template/shared/ into the bases; fails, naming them, when copies were edited in a base. */
 export function shareTemplate(template: string): void {
 	const git = gitEdits(template);
-	const { written, kept } = share(template, git);
+	const { written, kept, removed } = share(template, git);
 	git.save();
 	if (written.length > 0) {
 		// The bases' checks skip what passed on the same files, but git doesn't see the copies.
@@ -156,9 +175,10 @@ export function shareTemplate(template: string): void {
 			`Copied ${written.length} file${written.length === 1 ? "" : "s"} of cli/template/shared/ into the bases.`,
 		);
 	}
+	if (removed.length > 0) console.log(`Removed ${removed.length} copies of files that left cli/template/shared/.`);
 	if (kept.length > 0) {
 		throw new Error(
-			`These files are copies of cli/template/shared/, edited in the base. Make the edit in shared/ instead (it is copied to every base), then run \`node scripts/share.ts\`:\n${kept.map((file) => `  ${file}`).join("\n")}`,
+			`These files are copies of cli/template/shared/, edited in the base. Make the edit in shared/ instead (it is copied to every base), then run \`node scripts/share.ts\`; a copy of a file that left shared/ is yours to delete once its edit is where the file went:\n${kept.map((file) => `  ${file}`).join("\n")}`,
 		);
 	}
 }

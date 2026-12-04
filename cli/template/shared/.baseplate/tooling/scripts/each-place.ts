@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
-import { gameRoot, gameSettings, generatedProjects, placesOf } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, placesOf } from "../lib/game.ts";
 
 const ROOT = gameRoot();
 // The places, from the game's files: a game with several keeps each in projects/<place>.

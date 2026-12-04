@@ -41,6 +41,7 @@ test("sharing writes each stale copy, executable bit included, and leaves nothin
 	assert.deepEqual(share(dir, { edited: () => false }), {
 		written: ["luau/base/.agents/hooks/run", "typescript/base/.agents/hooks/run"],
 		kept: [],
+		removed: [],
 	});
 	assert.equal(fs.readFileSync(path.join(dir, "luau/base/.agents/hooks/run"), "utf8"), "#!/bin/sh\n");
 	if (process.platform !== "win32") {
@@ -60,6 +61,7 @@ test("sharing keeps a copy edited in its base, and names it instead of writing i
 	assert.deepEqual(share(dir, { edited }), {
 		written: ["typescript/base/.baseplate/tooling/scripts/a.ts"],
 		kept: ["luau/base/.baseplate/tooling/scripts/a.ts"],
+		removed: [],
 	});
 	assert.equal(
 		fs.readFileSync(path.join(dir, "luau/base/.baseplate/tooling/scripts/a.ts"), "utf8"),
@@ -129,5 +131,24 @@ test("in a repo, a copy as committed in shared/ is the script's to update, and o
 	assert.deepEqual(share(dir, gitEdits(dir)), {
 		written: ["luau/base/.baseplate/tooling/scripts/a.ts"],
 		kept: ["luau/base/.baseplate/tooling/scripts/b.ts"],
+		removed: [],
 	});
+});
+
+test("sharing deletes a base's copy of a file shared/ no longer has, unless it was edited in the base", (t) => {
+	const dir = template({
+		".gitignore": "# Written by scripts/share.ts: each base's copies of shared/.\n/*/base/hooks/old.ts\n",
+		"shared/lib/new.ts": "new\n",
+		"luau/base/hooks/old.ts": "old\n",
+		"typescript/base/hooks/old.ts": "edited in the base\n",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const edited = (copy: string) => copy.startsWith("typescript/");
+	assert.deepEqual(share(dir, { edited }), {
+		written: ["luau/base/lib/new.ts", "typescript/base/lib/new.ts"],
+		kept: ["typescript/base/hooks/old.ts"],
+		removed: ["luau/base/hooks/old.ts"],
+	});
+	assert.ok(!fs.existsSync(path.join(dir, "luau/base/hooks/old.ts")));
+	assert.ok(fs.existsSync(path.join(dir, "typescript/base/hooks/old.ts")));
 });

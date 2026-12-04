@@ -155,7 +155,7 @@ for (const [label, args] of [
 		const script = `
 			import fs from "node:fs";
 			import path from "node:path";
-			import { structureErrors } from "./.baseplate/tooling/scripts/layers.ts";
+			import { structureErrors } from "./.baseplate/tooling/lib/layers.ts";
 			const multi = fs.existsSync("projects");
 			const roots = multi
 				? ["projects/common/src", ...fs.readdirSync("projects").filter((p) => fs.existsSync("projects/" + p + "/src")).map((p) => "projects/" + p + "/src")]

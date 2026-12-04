@@ -2,8 +2,8 @@
 // checker can't tell, so `Players.LocalPlayer` in server/ analyzes cleanly and is nil at runtime, and
 // `DataStoreService` in client/ throws or is a design error. check-sources.ts runs `sideErrors` on
 // every file under a side folder.
-import type { Side } from "../hooks/game.ts";
 import { luauCode } from "./code.ts";
+import type { Side } from "./game.ts";
 import {
 	CLIENT_ONLY_MEMBERS,
 	CLIENT_ONLY_SERVICES,

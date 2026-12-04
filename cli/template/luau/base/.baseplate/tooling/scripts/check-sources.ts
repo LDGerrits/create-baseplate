@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { e2eFolderOf, filesIn, gameModel, sideOfFile } from "../hooks/game.ts";
-import { luauCode } from "./code.ts";
-import { layerErrors, requireEdges, type SourcemapNode } from "./layer-edges.ts";
-import { cycleErrors, rootOf, sideOfRoot, structureErrors } from "./layers.ts";
-import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "./rules.ts";
-import { sideErrors } from "./sides.ts";
+import { luauCode } from "../lib/code.ts";
+import { e2eFolderOf, filesIn, gameModel, sideOfFile } from "../lib/game.ts";
+import { layerErrors, requireEdges, type SourcemapNode } from "../lib/layer-edges.ts";
+import { cycleErrors, rootOf, sideOfRoot, structureErrors } from "../lib/layers.ts";
+import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "../lib/rules.ts";
+import { sideErrors } from "../lib/sides.ts";
 import {
 	dataStoreErrors,
 	duplicateErrors,

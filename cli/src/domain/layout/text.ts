@@ -54,7 +54,7 @@ const MULTI =
 	" In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`.";
 
 const LUAU: TextEdit[] = [
-	edit("rbx-forge.config.ts", 'import { gameModel } from "./.baseplate/tooling/hooks/game.ts";\n', ""),
+	edit("rbx-forge.config.ts", 'import { gameModel } from "./.baseplate/tooling/lib/game.ts";\n', ""),
 	edit(
 		"rbx-forge.config.ts",
 		'\t// Rogen wraps Rojo, where the game has Rogen configs.\n\trojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",\n',
@@ -205,8 +205,8 @@ const TYPESCRIPT: TextEdit[] = [
 	),
 	edit(
 		".vscode/settings.json",
-		'"*.rogen.json": "${capture}.project.json, test.${capture}.project.json, game.project.json, test.project.json"',
-		'"default.project.json": "game.project.json, test.project.json"',
+		'"*.rogen.json": "${capture}.project.json, test.${capture}.project.json, game.project.json, test.project.json, sourcemap.json"',
+		'"default.project.json": "game.project.json, test.project.json, sourcemap.json"',
 	),
 	edit(
 		README,

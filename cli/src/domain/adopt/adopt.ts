@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { generatedProjects } from "../../../template/shared/.baseplate/tooling/hooks/game.ts";
+import { generatedProjects } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { mergeJson, stringifyLike } from "../../base/json-text.ts";
 import { templateBase, templateEmpty } from "../../base/template.ts";
 import { CLASH_SUFFIX, type Files, readAgentFiles, writeBase } from "../agent-files/agent-files.ts";
@@ -689,7 +689,7 @@ function writeAdoption(dir: string, project: ExistingProject, spec: AdoptSpec) {
 
 /** The template's tests of its own tooling stay out of a project: they test Baseplate's code, not the project's. */
 function dropToolingTests(dir: string) {
-	for (const folder of [".baseplate/tooling/hooks", ".baseplate/tooling/scripts"]) {
+	for (const folder of [".baseplate/tooling/hooks", ".baseplate/tooling/lib", ".baseplate/tooling/scripts"]) {
 		for (const file of fs.readdirSync(path.join(dir, folder))) {
 			if (file.endsWith(".test.ts")) fs.rmSync(path.join(dir, folder, file));
 		}

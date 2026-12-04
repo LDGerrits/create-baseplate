@@ -3,12 +3,12 @@
 // when a check fails, not for a warning.
 import path from "node:path";
 import util from "node:util";
-import { gameRoot, gameSettings, generatedProjects, readRecord, wallyFolders } from "../hooks/game.ts";
-import { readCheckOff } from "./rules.ts";
+import { gameRoot, gameSettings, generatedProjects, readRecord, wallyFolders } from "../lib/game.ts";
+import { readCheckOff } from "../lib/rules.ts";
+import { KIT_TOOLS_FIX, kitToolPinned, kitToolsDriftIn } from "../lib/tool-pins.ts";
+import { findUpdate, UPGRADE_COMMAND, type UpdateDeps, updateMessage } from "../lib/updates.ts";
 import { wslLocalAppData } from "./studio.ts";
 import { type Host, realHost, SERVER, studioLauncher } from "./studio-mcp.ts";
-import { KIT_TOOLS_FIX, kitToolPinned, kitToolsDriftIn } from "./tool-pins.ts";
-import { findUpdate, UPGRADE_COMMAND, type UpdateDeps, updateMessage } from "./updates.ts";
 import { mainCheckout } from "./worktree.ts";
 
 export type Status = "ok" | "warn" | "fail";

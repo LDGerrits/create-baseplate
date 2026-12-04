@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { readRecord } from "../hooks/game.ts";
+import { readRecord } from "../lib/game.ts";
 import { fetchProblem, runCreateBaseplate } from "./pinned-cli.ts";
 
 const BASE = ".baseplate/agent-files.json";

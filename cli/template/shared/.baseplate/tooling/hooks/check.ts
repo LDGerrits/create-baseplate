@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { alreadyPassed, isMarkdown } from "./fingerprint.ts";
+import { alreadyPassed, isMarkdown } from "../lib/fingerprint.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 
 export interface StopPayload {

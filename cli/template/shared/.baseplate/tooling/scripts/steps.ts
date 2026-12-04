@@ -10,10 +10,10 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../hooks/fingerprint.ts";
-import { filesIn, type GameModel, gameModel, gameRoot } from "../hooks/game.ts";
+import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
+import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
+import { ALL_RULES, readCheckOff, readRules, turnedOffSinceCommit } from "../lib/rules.ts";
 import { NEVER_OFF } from "./baseline.ts";
-import { ALL_RULES, readCheckOff, readRules, turnedOffSinceCommit } from "./rules.ts";
 
 export interface Step {
 	name: string;

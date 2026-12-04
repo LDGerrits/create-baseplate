@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, gameSettings, generatedProjects, placesOf } from "../hooks/game.ts";
+import { gameRoot, gameSettings, generatedProjects, placesOf } from "../lib/game.ts";
 import {
 	combineWorlds,
 	mapPaths,
@@ -12,7 +12,7 @@ import {
 	sharedWorldProject,
 	testProjectOf,
 	writeIfChanged,
-} from "./rojo-project.ts";
+} from "../lib/rojo-project.ts";
 
 // It runs in the place's folder: the game's root, or projects/<place> in a multi-place game.
 const root = gameRoot();

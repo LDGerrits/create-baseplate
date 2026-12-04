@@ -5,7 +5,7 @@
 // with the tooling. create-baseplate reads the same files with this module.
 import fs from "node:fs";
 import path from "node:path";
-import { MANAGER_FILES } from "../hooks/game.ts";
+import { MANAGER_FILES } from "./game.ts";
 
 export interface Pin {
 	/** The binary's name, as the manager's file calls it. */

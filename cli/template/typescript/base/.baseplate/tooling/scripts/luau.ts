@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
-import { gameModel } from "../hooks/game.ts";
+import { gameModel } from "../lib/game.ts";
 import { placeDirs, writeSourcemap } from "./luau-sourcemap.ts";
 import { luneTypes, ROBLOX_TYPES, robloxTypes, seleneLibrary } from "./luau-types.ts";
 

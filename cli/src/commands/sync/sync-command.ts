@@ -35,6 +35,7 @@ import { hasOldLayout, migrateLayout } from "../../domain/game/migrate-layout.ts
 import { pinVersion, readOrigin, readRecord, writeRecord } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
+import { toolingImports } from "../../domain/game/tooling-imports.ts";
 import { withBiomePin } from "../../domain/kit/biome-pin.ts";
 import { makeLink } from "../../domain/kit/compose.ts";
 import { baseLinks, kitOf, modelOf, TASKS_FILE } from "../../domain/kit/kit.ts";
@@ -312,6 +313,8 @@ function applySync(
 				lock: biome.lock,
 			})
 		: { moved: [] };
+	// The game's configs import some of the tooling's modules, which sync doesn't replace with it.
+	const imports = tooling !== undefined ? toolingImports(dir) : {};
 	// The game's Renovate leaves them to create-baseplate.
 	const renovate = holdsKitTools ? withKitToolsRenovate(dir, language) : undefined;
 	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
@@ -360,8 +363,11 @@ function applySync(
 			console.log(
 				"✗ .github/renovate.json updates the tools the tooling runs, which move with create-baseplate: run create-baseplate sync.",
 			);
+		for (const file of Object.keys(imports))
+			console.log(`✗ ${file} imports the tooling's modules from where they were: run create-baseplate sync.`);
 		for (const clash of clashes) console.log(`✗ ${clash} isn't merged yet: merge it by hand, then delete it.`);
 		return changed ||
+			Object.keys(imports).length > 0 ||
 			kitTools.mise !== undefined ||
 			kitTools.lock !== undefined ||
 			renovate !== undefined ||
@@ -404,6 +410,10 @@ function applySync(
 	if (kitTools.mise !== undefined) fs.writeFileSync(miseFile, kitTools.mise);
 	if (kitTools.lock !== undefined) fs.writeFileSync(path.join(dir, "mise.lock"), kitTools.lock);
 	for (const moved of kitTools.moved) console.log(`updated mise.toml: ${moved}, the version the tooling runs`);
+	for (const [file, text] of Object.entries(imports)) {
+		fs.writeFileSync(path.join(dir, file), text);
+		console.log(`updated ${file}: imports the tooling's modules from .baseplate/tooling/lib`);
+	}
 	if (renovate !== undefined) {
 		fs.writeFileSync(path.join(dir, ".github", "renovate.json"), renovate);
 		console.log(".github/renovate.json: leaves the tools the tooling runs to create-baseplate, which moves them");
