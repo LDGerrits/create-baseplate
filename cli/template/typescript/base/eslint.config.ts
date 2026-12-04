@@ -95,6 +95,10 @@ export default defineConfig(
 				{ allowString: false, allowNumber: false, allowNullableObject: true, allowNullableBoolean: true },
 			],
 			"@typescript-eslint/switch-exhaustiveness-check": "error",
+			"@typescript-eslint/no-confusing-void-expression": [
+				"error",
+				{ ignoreArrowShorthand: true, ignoreVoidReturningFunctions: true },
+			],
 			"@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
 			// Flamework lifecycle classes (services, controllers) often have no fields.
 			"@typescript-eslint/no-extraneous-class": "off",

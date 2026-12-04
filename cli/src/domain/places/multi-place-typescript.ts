@@ -178,7 +178,7 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 /**
  * Code in a place's `src/app/client/` reaching the shared code, as moving it there from `src/app/client/`
  * does: \`from "../../game/x"\` becomes \`from "../../../../common/src/game/x"\`. The build-ui skill's
- * examples of the UI root and its controller move so.
+ * examples of the UI root move so.
  */
 export const intoPlace = (code: string) =>
 	code.replace(/from "\.\.\/\.\.\/(features|game|platform)\//g, 'from "../../../../common/src/$1/');
@@ -188,10 +188,11 @@ const PATHS: [string, string][] = [
 	["`src/game/", "`projects/common/src/game/"],
 	["`src/platform/", "`projects/common/src/platform/"],
 	["`world/Workspace/", "`projects/<place>/world/Workspace/"],
-	["// src/app/client/ui-controller.tsx", "// projects/<place>/src/app/client/ui-controller.tsx"],
+	["// src/app/client/app.tsx", "// projects/<place>/src/app/client/app.tsx"],
+	["// src/app/client/runtime.client.tsx", "// projects/<place>/src/app/client/runtime.client.tsx"],
 	["`src/app/client/app.tsx`", "each place's `src/app/client/app.tsx`"],
-	["`src/app/client/main.client.ts`", "each place's `src/app/client/main.client.ts`"],
-	["`src/app/server/main.server.ts`", "each place's `src/app/server/main.server.ts`"],
+	["`src/app/client/runtime.client.tsx`", "each place's `src/app/client/runtime.client.tsx`"],
+	["`src/app/server/runtime.server.ts`", "each place's `src/app/server/runtime.server.ts`"],
 ];
 
 const skillNote = (managed: Managed) =>

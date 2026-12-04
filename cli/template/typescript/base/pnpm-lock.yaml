@@ -190,18 +190,12 @@ importers:
       '@rbxts/react':
         specifier: 17.3.13-ts.1
         version: 17.3.13-ts.1
-      '@rbxts/react-devtools-core':
-        specifier: 17.3.13-ts.1
-        version: 17.3.13-ts.1
       '@rbxts/react-globals':
         specifier: 17.3.13-ts.1
         version: 17.3.13-ts.1
       '@rbxts/react-roblox':
         specifier: 17.3.13-ts.1
         version: 17.3.13-ts.1(@rbxts/react@17.3.13-ts.1)
-      '@rbxts/ripple':
-        specifier: 0.9.3
-        version: 0.9.3
       '@rbxts/services':
         specifier: 1.6.0
         version: 1.6.0
@@ -602,23 +596,11 @@ packages:
   '@rbxts-js/pretty-format@3.16.0-ts.1':
     resolution: {integrity: sha512-/V3PUKzJissbq3A3vZZkdFEMYbtf0cZtPCgL3g23Jhb5GauSbqLK2TylIbi597X5qxjMkhIPKBa/Ih4aV6qEXw==}
 
-  '@rbxts-js/react-debug-tools@17.3.13-ts.2':
-    resolution: {integrity: sha512-5uC1587a2xhJGU7Fy93EMh1bmCTcvgQEJntA14F8UEVHD63vo4pgEjLHkz22dUcTwO0C8CWp7iVR6fO1XF2A1Q==}
-
-  '@rbxts-js/react-devtools-core@17.3.13-ts.2':
-    resolution: {integrity: sha512-jjpHOOK2NXGfUpMQ/iYi3Prn8vDTsvbUNovdL+QksAZDHu/XfbpGY8AoKI6ZB4syZrbhTan7k9k5LxFRjmZ04w==}
-
-  '@rbxts-js/react-devtools-shared@17.3.13-ts.2':
-    resolution: {integrity: sha512-Gqt39ypGyJlvwSoxpUQTEV7WSAK6/pTR+du19QXgldprdwTj/iRfxuvAfD302E0fH2Ew7AduybgxP+7F/Wzqrg==}
-
   '@rbxts-js/react-globals@17.3.13-ts.2':
     resolution: {integrity: sha512-mw9GlbLUJm0Z1aXrkm3ptAUK6nhuP0SxtnpyZUsYw/EceKyNOFLxuFHo7rHwH4xy4RmcwgpAuMwn6EDq0WFwtA==}
 
   '@rbxts-js/react-globals@17.3.7-ts.1':
     resolution: {integrity: sha512-vwMHsc3Oy2MDAw2M212nQJ8A7nEG5O/lyXDyMGzYJp4832awhrf34YCkU4dxBE4sdMDcoWykhmuPjmzwrcS9Eg==}
-
-  '@rbxts-js/react-is@17.3.13-ts.2':
-    resolution: {integrity: sha512-tLUfYcNCNp8NgXIrsVB1d0Lktd2FFZfaiqmZqOwnLExQcXwN6Jyk0iD7p7wWEhtDNtGoW5QnazizVDqQi4uSXw==}
 
   '@rbxts-js/react-is@17.3.7-ts.1':
     resolution: {integrity: sha512-jTGn3lJWCrFhQ2kMogQXb430+JMSZhsD0VgM1HDYDGwmQpNQhnal5/ERa4Fa0B40HrZFvUbDvZsDX2tB6mqO+w==}
@@ -628,9 +610,6 @@ packages:
 
   '@rbxts-js/react-roblox@17.3.13-ts.2':
     resolution: {integrity: sha512-nvLh2zW0PV7k2UMMOm6YRpNdwiDaGBXOupEtt9Lu1YxZWh7EQvNZEEfWHRr8mLi9E6+ujgcsYD8jyr1CUUnHkQ==}
-
-  '@rbxts-js/react-telemetry@17.3.13-ts.2':
-    resolution: {integrity: sha512-v4V+lxnIOh4HOUFRg0pDWZDBpBZFP+lJOOQe49I8b34PEx7Sx/AXhQOIk3u7A3SBWss9S9hCcj9YR2tk2dGo6w==}
 
   '@rbxts-js/react@17.3.13-ts.2':
     resolution: {integrity: sha512-GPHfux4iNhaE5LbNL/3IvF5ajE3bosNKA8iOmsB5WPpOY/P+sdTI/XHwZhDa00wS415GnqZ5rn4YCugDrWCEIg==}
@@ -703,9 +682,6 @@ packages:
     peerDependencies:
       '@rbxts/react': '*'
       '@rbxts/react-roblox': '*'
-
-  '@rbxts/react-devtools-core@17.3.13-ts.1':
-    resolution: {integrity: sha512-cUNNELSDWbjGEsinMsIn/slZ/NEYD2zJ9rv7OG42Pc4Jo58jaZjwhoCqDR/lL4bMYghuzg0V3896RhZuIunxyQ==}
 
   '@rbxts/react-globals@17.3.13-ts.1':
     resolution: {integrity: sha512-yeUhtRog6umWWhwJM9YRW2AhvGGPXYTIXF19RIpoOkLyUP15VzbOqDNktTsgQtc58eYN7FquIUCdReRkYT6vXA==}
@@ -2004,31 +1980,6 @@ snapshots:
       '@rbxts-js/react-is': 17.3.7-ts.1
       '@rbxts-js/roblox-shared': 3.16.0-ts.1
 
-  '@rbxts-js/react-debug-tools@17.3.13-ts.2':
-    dependencies:
-      '@rbxts-js/luau-polyfill': 1.2.3-ts.1
-      '@rbxts-js/react-globals': 17.3.13-ts.2
-      '@rbxts-js/react-reconciler': 17.3.13-ts.2
-      '@rbxts-js/shared': 17.3.13-ts.2
-
-  '@rbxts-js/react-devtools-core@17.3.13-ts.2':
-    dependencies:
-      '@rbxts-js/luau-polyfill': 1.2.3-ts.1
-      '@rbxts-js/react-devtools-shared': 17.3.13-ts.2
-      '@rbxts-js/react-globals': 17.3.13-ts.2
-      '@rbxts-js/react-telemetry': 17.3.13-ts.2
-
-  '@rbxts-js/react-devtools-shared@17.3.13-ts.2':
-    dependencies:
-      '@rbxts-js/luau-polyfill': 1.2.3-ts.1
-      '@rbxts-js/react': 17.3.13-ts.2
-      '@rbxts-js/react-debug-tools': 17.3.13-ts.2
-      '@rbxts-js/react-globals': 17.3.13-ts.2
-      '@rbxts-js/react-is': 17.3.13-ts.2
-      '@rbxts-js/react-reconciler': 17.3.13-ts.2
-      '@rbxts-js/react-roblox': 17.3.13-ts.2
-      '@rbxts-js/shared': 17.3.13-ts.2
-
   '@rbxts-js/react-globals@17.3.13-ts.2':
     dependencies:
       '@rbxts-js/safe-flags': 17.3.13-ts.2
@@ -2036,12 +1987,6 @@ snapshots:
   '@rbxts-js/react-globals@17.3.7-ts.1':
     dependencies:
       '@rbxts-js/safe-flags': 17.3.7-ts.1
-
-  '@rbxts-js/react-is@17.3.13-ts.2':
-    dependencies:
-      '@rbxts-js/react-globals': 17.3.13-ts.2
-      '@rbxts-js/safe-flags': 17.3.13-ts.2
-      '@rbxts-js/shared': 17.3.13-ts.2
 
   '@rbxts-js/react-is@17.3.7-ts.1':
     dependencies:
@@ -2067,12 +2012,6 @@ snapshots:
       '@rbxts-js/react-reconciler': 17.3.13-ts.2
       '@rbxts-js/scheduler': 17.3.13-ts.2
       '@rbxts-js/shared': 17.3.13-ts.2
-
-  '@rbxts-js/react-telemetry@17.3.13-ts.2':
-    dependencies:
-      '@rbxts-js/luau-polyfill': 1.2.3-ts.1
-      '@rbxts-js/react-globals': 17.3.13-ts.2
-      '@rbxts-js/safe-flags': 17.3.13-ts.2
 
   '@rbxts-js/react@17.3.13-ts.2':
     dependencies:
@@ -2176,10 +2115,6 @@ snapshots:
       '@rbxts/ripple': 0.9.3
       '@rbxts/services': 1.6.0
       '@rbxts/set-timeout': 1.1.2
-
-  '@rbxts/react-devtools-core@17.3.13-ts.1':
-    dependencies:
-      '@rbxts-js/react-devtools-core': 17.3.13-ts.2
 
   '@rbxts/react-globals@17.3.13-ts.1':
     dependencies:

@@ -1,0 +1,8 @@
+import React from "@rbxts/react";
+import ReactRoblox from "@rbxts/react-roblox";
+import { CreateReactStory } from "@rbxts/ui-labs";
+import { Coins } from "./coins";
+
+export = CreateReactStory({ react: React, reactRoblox: ReactRoblox, controls: { amount: 120 } }, ({ controls }) => (
+	<Coins amount={controls.amount} />
+));

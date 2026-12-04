@@ -1,7 +1,6 @@
 import { createProducer } from "@rbxts/reflex";
 
 export interface RoundState {
-	/** Seconds until the round ends, as the server last said; undefined between rounds. */
 	readonly secondsLeft: number | undefined;
 }
 

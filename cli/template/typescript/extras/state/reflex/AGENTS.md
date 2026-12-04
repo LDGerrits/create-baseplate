@@ -1,20 +1,35 @@
 ## State
 
-Client state that several features or screens read lives in one Reflex store, `src/game/store/client/client-store.ts` (in a `client` folder, so it ships only to players), made of a slice per game system: `game/<system>/client/<system>-slice.ts`, a producer holding the system's state and the actions that change it, beside the selectors that read it. The store is always on, so it never imports a feature. Where a value goes:
+State that several features or screens read lives in Reflex, one slice per game system: a producer holding the system's state and the actions that change it, beside the selectors that read it. Where a value goes:
 
-- A slice, the one of the system that owns the value: what the server sends or the game works out and several features or screens show, such as coins, the inventory or a round's time left. A new concept gets a system of its own in `game/`, with its slice.
+- A slice of the system that owns it: what several features or screens show, such as coins, the inventory or a round's time left.
 - A feature's controller: state only that feature uses.
-- A component's `useState`: what only that component shows, such as an open panel, a selected tab or a text box's text. Move it to a slice when another screen needs it.
+- A component's `useState`: what only that component shows, such as an open panel. Move it to a slice when another screen needs it.
 
-The store starts with the player's own saved data, the `playerData` slice (`src/game/player-data/client/player-data-slice.ts`): `PlayerDataStoreController` puts each copy the server sends into it, and `selectPlayerData` reads it (undefined until the first copy arrives), or `selectCoins` one field of it; components read it through `usePlayerData()` (the Player data section), which uses that selector. The UI root sits inside a `ReflexProvider` with the store (`src/app/client/ui-controller.tsx`). A new system's slice is written the same way and added to the store: <!-- when: data=lapis|profilestore -->
-The game starts without the store. Write the first slice with `createProducer`, then the store, and wrap the UI root in `src/app/client/ui-controller.tsx` in `<ReflexProvider producer={store}>` (`ReflexProvider` from `@rbxts/react-reflex`): <!-- when: data=none -->
+<!-- when: data=lapis|profilestore -->
+The server and every client hold the same slices, listed in `src/game/store/shared/slices.ts`. The server's store (`src/game/store/server/store.ts`) is the one to change: its broadcaster sends each action to the clients, whose stores (`src/game/store/client/store.ts`) receive them. The player's saved data is the `playerData` slice, keyed by player name. A slice only the client holds, such as a round's time the client counts down, joins the client's store alone:
+<!-- end -->
+<!-- when: data=none -->
+The game starts without a store. Write the first slice with `createProducer`, then a store in `src/game/store/client/store.ts`, and wrap the root in `src/app/client/runtime.client.tsx` in `<ReflexProvider producer=import { combineProducers, createBroadcastReceiver } from "@rbxts/reflex";
+import { roundSlice } from "../../round/client/round-slice";
+import { slices } from "../shared/slices";
+import { StoreNetwork } from "../shared/store-network";
+
+const events = StoreNetwork.createClient({});
+
+const receiver = createBroadcastReceiver({ start: () => events.start.fire() });
+
+events.dispatch.connect((actions) => receiver.dispatch(actions));
+
+export const store = combineProducers({ ...slices, round: roundSlice });
+store.applyMiddleware(receiver.middleware);>` (`ReflexProvider` from `@rbxts/react-reflex`):
+<!-- end -->
 
 ```ts
 // src/game/round/client/round-slice.ts
 import { createProducer } from "@rbxts/reflex";
 
 export interface RoundState {
-	/** Seconds until the round ends, as the server last said; undefined between rounds. */
 	readonly secondsLeft: number | undefined;
 }
 
@@ -29,24 +44,30 @@ export const selectSecondsLeft = (state: { readonly round: RoundState }) => stat
 
 <!-- when: data=lapis|profilestore -->
 ```ts
-// src/game/store/client/client-store.ts
-import { combineProducers, type InferState } from "@rbxts/reflex";
-import { playerDataSlice } from "../../player-data/client/player-data-slice";
+// src/game/store/client/store.ts
+import { combineProducers, createBroadcastReceiver } from "@rbxts/reflex";
 import { roundSlice } from "../../round/client/round-slice";
+import { slices } from "../shared/slices";
+import { StoreNetwork } from "../shared/store-network";
 
-export const store = combineProducers({ playerData: playerDataSlice, round: roundSlice });
-export type RootState = InferState<typeof store>;
+const events = StoreNetwork.createClient({});
+
+const receiver = createBroadcastReceiver({ start: () => events.start.fire() });
+
+events.dispatch.connect((actions) => receiver.dispatch(actions));
+
+export const store = combineProducers({ ...slices, round: roundSlice });
+store.applyMiddleware(receiver.middleware);
 ```
 <!-- end -->
 <!-- when: data=none -->
 ```ts
-// src/game/store/client/client-store.ts
-import { combineProducers, type InferState } from "@rbxts/reflex";
+// src/game/store/client/store.ts
+import { combineProducers } from "@rbxts/reflex";
 import { roundSlice } from "../../round/client/round-slice";
 
 export const store = combineProducers({ round: roundSlice });
-export type RootState = InferState<typeof store>;
 ```
 <!-- end -->
 
-A controller puts what the server sends into the store with a slice's action, which the store has too (`store.setSecondsLeft(seconds)`), and sends the player's requests to the server. A component reads the store with `useSelector(selectSecondsLeft)` from `@rbxts/react-reflex`, and changes client-only state, such as which menu is open, with the actions of `useProducer<typeof store>()`. A selector returns a value the state holds, not a table it makes, or the component renders again on every action; derive one with `createSelector`. Give each slice a spec and add it to `combineProducers`. Reflex's API is its README, `node_modules/@rbxts/reflex/README.md`.
+A controller puts what the server sends into a client slice with its action (`store.setSecondsLeft(seconds)`). A component reads the store with `useSelector(selectSecondsLeft)` from `@rbxts/react-reflex`. A selector returns a value the state holds, not a table it makes, or the component renders again on every action; derive one with `createSelector`. Reflex's API is its README, `node_modules/@rbxts/reflex/README.md`.

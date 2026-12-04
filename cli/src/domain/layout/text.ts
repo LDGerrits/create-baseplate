@@ -151,12 +151,6 @@ const TYPESCRIPT: TextEdit[] = [
 	),
 	edit(
 		".agents/skills/build-ui/SKILL.md",
-		"starts every controller in a `client/` file named `<name>-controller.ts` or `.tsx`.",
-		"starts every controller, a file named `<name>-controller.ts` or `.tsx` in `src/client/`.",
-		{ ui: "react" },
-	),
-	edit(
-		".agents/skills/build-ui/SKILL.md",
 		'import { type DailyRewardController } from "../../features/daily-reward/client/daily-reward-controller";',
 		'import { type DailyRewardController } from "../features/daily-reward/daily-reward-controller";',
 		{ ui: "react" },
@@ -169,39 +163,21 @@ const TYPESCRIPT: TextEdit[] = [
 	),
 	edit(
 		".agents/skills/build-ui/SKILL.md",
-		'import { ErrorBoundary } from "../../platform/ui/client/error-boundary";',
-		'import { ErrorBoundary } from "../platform/ui/error-boundary";',
+		'import { RoundTimer } from "../../game/round/client/round-timer";',
+		'import { RoundTimer } from "../game/round/round-timer";',
 		{ ui: "react" },
 	),
 	edit(
 		".agents/skills/build-ui/SKILL.md",
-		'import { useRem } from "../../platform/ui/client/use-rem";',
-		'import { useRem } from "../platform/ui/use-rem";',
+		'import { Layer } from "../../platform/ui/client/layer";',
+		'import { Layer } from "../platform/ui/layer";',
 		{ ui: "react" },
 	),
 	edit(
 		".agents/skills/build-ui/SKILL.md",
-		'import { RemProvider } from "../../platform/ui/client/use-rem";',
-		'import { RemProvider } from "../platform/ui/use-rem";',
+		'import { useRem } from "../../../platform/ui/client/rem";',
+		'import { useRem } from "../../platform/ui/rem";',
 		{ ui: "react" },
-	),
-	edit(
-		".agents/skills/build-ui/SKILL.md",
-		'import { theme } from "../../../platform/ui/client/theme";',
-		'import { theme } from "../../platform/ui/theme";',
-		{ ui: "react" },
-	),
-	edit(
-		".agents/skills/build-ui/SKILL.md",
-		'import { useRem } from "../../../platform/ui/client/use-rem";',
-		'import { useRem } from "../../platform/ui/use-rem";',
-		{ ui: "react" },
-	),
-	edit(
-		".agents/skills/build-ui/SKILL.md",
-		'import { followScreen } from "../../platform/ui/client/use-rem";',
-		'import { followScreen } from "../platform/ui/use-rem";',
-		{ ui: "vide" },
 	),
 	edit(
 		".vscode/settings.json",
@@ -220,18 +196,16 @@ const TYPESCRIPT: TextEdit[] = [
 	edit("biome.json", "**/src/game/assets/shared/assets.d.ts", "**/src/shared/game/assets/assets.d.ts", {
 		assets: "asphalt",
 	}),
-	edit(
-		"AGENTS.md",
-		"(in a `client` folder, so it ships only to players)",
-		"(in `src/client/`, so it ships only to players)",
-		{ state: "reflex" },
-	),
 	edit("AGENTS.md", '"../../round/client/round-slice"', '"../round/round-slice"', { state: "reflex" }),
-	edit("AGENTS.md", '"../../player-data/client/player-data-slice"', '"../player-data/player-data-slice"', {
+	edit("AGENTS.md", '"../shared/slices"', '"../../../shared/game/store/slices"', {
 		state: "reflex",
 		data: "lapis|profilestore",
 	}),
-	edit(".agents/skills/build-ui/SKILL.md", '"../../../platform/ui/client/text"', '"../../platform/ui/text"', {
+	edit("AGENTS.md", '"../shared/store-network"', '"../../../shared/game/store/store-network"', {
+		state: "reflex",
+		data: "lapis|profilestore",
+	}),
+	edit(".agents/skills/build-ui/SKILL.md", '"../../../platform/ui/client/rem"', '"../../platform/ui/rem"', {
 		state: "reflex",
 	}),
 	edit("AGENTS.md", "in `server/` or `client/`, and the", "in `src/server/` or `src/client/`, and the", {

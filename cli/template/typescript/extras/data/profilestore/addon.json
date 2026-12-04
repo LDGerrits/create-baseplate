@@ -9,11 +9,27 @@
 	},
 	"variants": [
 		{
-			"when": "ui=react",
+			"when": "state=reflex",
+			"files": "files-reflex"
+		},
+		{
+			"when": "state=charm",
+			"files": "files-charm"
+		},
+		{
+			"when": "state=none",
+			"files": "files-none"
+		},
+		{
+			"when": "state=none",
+			"files": "../shared/files-none"
+		},
+		{
+			"when": "state=reflex|charm, ui=react",
 			"files": "../shared/files-react"
 		},
 		{
-			"when": "ui=vide",
+			"when": "state=charm, ui=vide",
 			"files": "../shared/files-vide"
 		}
 	]

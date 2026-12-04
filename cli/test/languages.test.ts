@@ -70,7 +70,6 @@ for (const language of ["typescript", "luau"]) {
 		const dir = path.join(cwd, "my-game");
 		for (const kept of [
 			"world/default.project.json",
-			language === "luau" ? "world/Workspace/Spinner.rbxm" : "world/Workspace/CoinPickup.rbxm",
 			"world/Workspace/Baseplate.rbxm",
 			".baseplate/tooling/scripts/rbx-merge.ts",
 			".baseplate/tooling/scripts/publish.ts",
