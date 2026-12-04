@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
-          version: 2026.11.8
+          version: 2026.12.2
       - run: node .github/scripts/check-mise-pins.ts
       - run: mise run ci
       - name: Check for a changeset
@@ -70,7 +70,7 @@ jobs:
           fetch-depth: 2
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
-          version: 2026.11.8
+          version: 2026.12.2
       - id: generate
         run: |
           if [ "$EVENT" = pull_request ]; then
@@ -104,7 +104,7 @@ jobs:
       - run: sh .github/scripts/mesa.sh start
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
-          version: 2026.11.8
+          version: 2026.12.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
@@ -174,7 +174,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
-          version: 2026.11.8
+          version: 2026.12.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
@@ -223,7 +223,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
-          version: 2026.11.8
+          version: 2026.12.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
@@ -282,7 +282,7 @@ jobs:
       - run: sh .github/scripts/mesa.sh start
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
-          version: 2026.11.8
+          version: 2026.12.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
