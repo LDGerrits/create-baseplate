@@ -1,5 +1,68 @@
 # create-baseplate
 
+## 0.4.0
+
+### Minor Changes
+
+- f91e8f6: `create-baseplate adopt` adds Baseplate to a project that already exists: a Luau or roblox-ts game Rojo builds, or a Luau place saved in Studio, which Rojo's syncback turns into a Rojo project. It pins the project's tools in mise from its Rokit, Aftman or Foreman file (and the check fails when the two drift), gives it the same agent kit as an empty project, written from its own project file, and never writes over a file of the project's own: ours lands beside it as `<file>.baseplate-new`. The check steps that fail on the code the project already had are recorded as off, and `mise run doctor` lists them.
+- f91e8f6: Agents get more done with less said:
+  
+  - The edit hook runs after every write, the shell's included: it formats, applies lint fixes, reports what's left and type-checks what no language server saw. The stop hook runs the check; the guard stops edits to generated files, publishing however it's asked for, reading any `.env` but `.env.example`, and writing scripts in Studio.
+  - `AGENTS.md` is shorter and lists the skills near the top; the hooks name a skill once a session when an agent writes a file it covers, and again after the conversation is compacted.
+  - `mise run install` registers Roblox Studio's MCP with the installed agent tools, and `mise run studio` opens Studio and prints the `studio_id` to drive; `studio:restart` and `studio:stop` close the loop. A game whose map stays in Studio says what to do when the MCP isn't connected.
+  - Claude Code's shell finds the game's tools by name, and its language server sees modules added during a session.
+- f91e8f6: The check catches more, faster:
+  
+  - Its rules come in three tiers: safety rules always run, stack rules run for the libraries the game uses (a client remote without a rate limit or validators, in Remo or Flamework), and convention rules (layers, naming, start by name in roblox-ts, a spec per service, a story per component, an end-to-end test per feature with client remotes) are turned on or off in `.baseplate/project.json`'s `rules`. A starter has the last three off until it turns them on, the check names what is off, and the guard won't let an agent turn a rule off.
+  - It enforces what `AGENTS.md` only asked: file names, a reason after each lint disable or `:: any`, the Roblox API for a JavaScript global, saving player data by hand, and scripts or `require(<asset id>)` in the world.
+  - It checks the place too: a part built twice, one that falls at start, and, in a game that publishes from files, the release place.
+  - It lints the workflows with actionlint, checks the Luau a TypeScript game keeps, follows a hand-written project file, works outside git and in worktrees, and takes a few seconds on a default game.
+- f91e8f6: Creating a game asks less and does more:
+  
+  - Luau is the default language, with Vide for UI; `--language typescript` makes a roblox-ts game, with React. A Luau game can take react-lua (`--ui react`) and Reflex.
+  - The first question is the game's name (`Coin Rush` becomes `coin-rush`); in an empty folder it offers to create the game there. The prompt shows a recommended setup you can take in one answer or choose part by part, and asks which coding agents to set the game up for (`--agents`), picking the installed ones.
+  - `--start empty` makes a plain Rojo project with the agent kit and none of the starter game.
+  - A starter's code is in Rojo's standard folders by default (`src/server`, `src/client`, `src/shared`, with a `default.project.json` you edit); `--layout rogen` keeps each feature's sides together and lets Rogen place them.
+  - A game is partially managed by default: Studio keeps the place and its world, files hold the code. `--managed full` keeps the world in files as `.rbxm` models that git diffs and merges as text (rbx-merge), with Asphalt for assets.
+  - `--components` offers Observers (Luau's default) or Jecs in a Luau game, and Flamework Components or Jecs in a TypeScript game, which has none by default.
+  - Baseplate supports Linux on x64 (and WSL), macOS on Apple silicon and Windows on x64, and refuses other platforms up front. Without mise the prompt offers to install it; without a git identity the game is created but not committed, and the next steps say how to finish. A failed download is retried. A command typed wrong suggests the right one instead of creating a game of that name, and `--json` says whether the first commit's check ran.
+- 4c5bfcb: A one-place game whose map stays in Studio is built, tested and typed from `default.project.json` itself, so no `game.project.json` repeats it. `test.project.json` is written only by `mise run test:engine`.
+- f91e8f6: A game keeps up with Baseplate:
+  
+  - `mise run add` (or `create-baseplate add`) adds, swaps or takes out an add-on after the game is made, as if it had been created with the new choice, keeping your changes.
+  - The tooling (the scripts the tasks run and the hooks' code) lives in `.baseplate/tooling/`, with its own npm packages and lockfile, so a Luau game has no `package.json`. `create-baseplate sync` replaces it whole, merges the new agent files into yours three ways, and sets the tools the tooling runs (Rojo, Lune, luau-lsp, ree, rur, ror, rbx-merge) to the versions it was built for; `create-baseplate upgrade` syncs, installs and checks. Biome comes from mise, one binary per machine.
+  - `mise run doc` reads this version's docs offline, from `.baseplate/docs`. Where Renovate doesn't run, `mise run doctor` and the agent say when a newer create-baseplate is out.
+  - `create-baseplate doctor` checks the machine and the game and prints the fix for each problem.
+  - A game's workflows read mise's version from `.agents/hooks/cloud-setup.sh --pin`. A game made before this keeps the version in its workflows, which sync doesn't change: replace each `version:` under `jdx/mise-action` with the template's step.
+- ffcaa76: Installed packages no longer show type errors or lint warnings in the editor: `node_modules`, `include`, `Packages`, `ServerPackages` and `DevPackages` are left unchecked. Project files name their folders directly instead of as `{ "optional": ... }`, and the tasks make any folder that is missing. The game's code and configs carry no comments apart from the markers the check reads, and the Luau code separates its steps with blank lines. The questions about the map and the code's folders are reworded.
+- f91e8f6: The starter game is its wiring and one example of each connection, set up the way Christopher Buss's template and littensy's games are:
+  
+  - Code sits by where it runs, in `src/server`, `src/client` and `src/shared`, files flat until an area has several of its own, which then gets a folder: `src/ui/client/` with `--layout rogen`, `src/client/ui/` in Rojo's layout. The `layers` rule is gone, and the layout prompt says "by area" for Rogen's. In roblox-ts, `runtime.server.ts` and `runtime.client.tsx` start Flamework, which finds `<name>-service.ts`, `-controller.ts` and `-component.ts` by name, and the client's entry mounts the UI. In Luau, each system is a module and a script that starts it, which Roblox runs.
+  - The UI is a root of layers (ScreenGuis kept across respawns) sized in rem.
+  - With player data, the data lives in the state library: a Reflex slice the server's store broadcasts to the clients, or a Charm signal CharmSync sends each player, written to the save by a subscription; without a state library the save holds it and the leaderboard shows it. A player earns a coin a minute, and a coin counter with its story shows them.
+  - Signals and cleanup come with Sleitnick's Signal and Janitor.
+  - A multi-place game has a `Places` module that looks place IDs up by name and teleports with retries.
+  - The world is Studio's Baseplate template, with the current chat.
+- f91e8f6: Tests:
+  
+  - `mise run test -- shop` runs the specs and end-to-end tests whose path matches, `-t <name>` those whose name does. An end-to-end test gets 300 simulated seconds and its failure points at its line.
+  - ree and rur are at 0.17 and ror at 0.15. ree refuses a game script another script's `Source` in a play run, as Roblox does: an end-to-end test runs the server scripts it needs from `Context.ReadSource(script)` (`Server = function(Context)`); change your own end-to-end tests the same way.
+  - Each task that reads `.env` gets only its own keys, so the tests never see the publish key.
+- f91e8f6: Working on the world in Studio loses nothing:
+  
+  - `world/` maps the services a world uses, and a sync writes values as typed and drops what syncback adds noise with.
+  - Pulling or switching branch while Studio is open merges Studio's edits into the new `world/` three ways and lists conflicts with the steps to resolve them; `mise run sync` ends with what changed and a map check.
+  - A multi-place game shares `projects/common/world` (assets, props, materials) across its places.
+  - `mise run render` takes pictures of the built map offline, and each checkout's place is named after it, so an agent can tell its Studio from another's.
+
+### Patch Changes
+
+- fa7408b: The check opens every file in the language servers the editor runs, luau-lsp and TypeScript's, with the game's `.vscode/settings.json`, and fails on an error they show, so the editor shows a game clean when the check passes. Fixed what it found: the config files at the root (`rbx-forge.config.ts`, `jest.config.ts`, `eslint.config.ts`) had no project in the editor, so it reported missing modules and Node's types; the game's `tsconfig.json` now refers the editor to the tooling's, which a Luau game gets too. A multi-place Luau game's editor types every place's files, from one sourcemap of them all.
+- f91e8f6: A new game shows no problems in VS Code in either language, with the type solver the check uses; its root holds fewer files, the explorer folds configs under the file they belong with, the code carries far fewer comments, and the README is a page for day one, with the rest in `mise run doc`.
+- d769c33: In a multi-place TypeScript game, the build-ui skill's examples of a place's UI root and its controller import the shared code from `projects/common/src`, where it is, instead of the paths of a one-place game that don't resolve there.
+- f91e8f6: Publishing and CI: `mise run publish` ships the checked release place; `mise run errors -- <version>` lists the errors first seen in a place version, from Roblox's Error Reporting API. A game's CI installs Mesa for the story pictures in the background, its `mise.lock` covers every supported platform, and its Renovate leaves a minor update below 1.0 to a person.
+- 3a272f7: The tooling's modules that the hooks, the scripts and the game's own configs all import (the game model, the rules, the source checks' parsers, the Rojo project helpers) moved into `.baseplate/tooling/lib/`; `create-baseplate sync` points a game's `*.config.ts` at them. VS Code's explorer nests each file under the one it belongs with: the Luau tools' configs and Selene's `roblox.yml` under `.luaurc`, the kit's tool configs under `mise.toml`, a place file's Studio lock under the place, `asphalt.lock.toml` under `asphalt.toml`; the place file itself stays in view. Empty and adopted projects nest the same way.
+
 ## 0.3.0
 
 ### Minor Changes
