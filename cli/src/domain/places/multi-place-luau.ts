@@ -111,18 +111,14 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 		);
 	}
 
-	// Editors type one place at a time, from sourcemap.json at the root: the shared-tests place's,
-	// with absolute paths, since its own sourcemap's paths are from its folder.
-	const settings = Object.fromEntries(
-		Object.entries(JSON.parse(read(".vscode/settings.json")) as Record<string, unknown>).map(([key, value]) =>
-			key === "luau-lsp.sourcemap.rojoProjectFile"
-				? [
-						"luau-lsp.sourcemap.generatorCommand",
-						`rojo sourcemap projects/${SHARED_TESTS_PLACE}/game.project.json --include-non-scripts --absolute --watch --output sourcemap.json`,
-					]
-				: [key, value],
-		),
-	);
+	// Editors type from one sourcemap.json at the root, every place's merged, which the tooling writes.
+	const settings: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(JSON.parse(read(".vscode/settings.json")) as Record<string, unknown>)) {
+		if (key === "luau-lsp.sourcemap.rojoProjectFile") {
+			settings["luau-lsp.sourcemap.generatorCommand"] = "mise exec -- node .baseplate/tooling/scripts/sourcemap.ts";
+			settings["luau-lsp.sourcemap.useVSCodeWatcher"] = true;
+		} else settings[key] = value;
+	}
 	if (settings["luau-lsp.sourcemap.generatorCommand"] === undefined) {
 		throw new Error("places: the template's .vscode/settings.json no longer has luau-lsp.sourcemap.rojoProjectFile");
 	}

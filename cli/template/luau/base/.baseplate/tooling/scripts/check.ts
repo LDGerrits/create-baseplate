@@ -82,6 +82,15 @@ const steps: Step[] = [
 		tooling: true,
 		ownTooling: true,
 	},
+	// What the editor and the agents' plugins show: their language servers, with .vscode/settings.json.
+	{ name: "editor", command: "node .baseplate/tooling/scripts/editor.ts", needs: ["analyze"] },
+	{
+		name: "editor-tooling",
+		command: "node .baseplate/tooling/scripts/editor.ts --tooling",
+		needs: ["analyze-tooling"],
+		tooling: true,
+		ownTooling: true,
+	},
 	// The folders the project file mounts, and tests/, which a multi-place game keeps in each place.
 	{
 		name: "selene",

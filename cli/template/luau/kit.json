@@ -3,7 +3,8 @@
 		{
 			"name": "tooling",
 			"paths": [
-				".baseplate/tooling"
+				".baseplate/tooling",
+				"tsconfig.json"
 			]
 		},
 		{

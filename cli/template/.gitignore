@@ -18,11 +18,14 @@
 /*/base/.baseplate/tooling/lib/game.ts
 /*/base/.baseplate/tooling/lib/layers.test.ts
 /*/base/.baseplate/tooling/lib/layers.ts
+/*/base/.baseplate/tooling/lib/lsp.ts
 /*/base/.baseplate/tooling/lib/rojo-project.test.ts
 /*/base/.baseplate/tooling/lib/rojo-project.ts
 /*/base/.baseplate/tooling/lib/rules.test.ts
 /*/base/.baseplate/tooling/lib/rules.ts
 /*/base/.baseplate/tooling/lib/side-apis.ts
+/*/base/.baseplate/tooling/lib/sourcemap.test.ts
+/*/base/.baseplate/tooling/lib/sourcemap.ts
 /*/base/.baseplate/tooling/lib/tool-pins.test.ts
 /*/base/.baseplate/tooling/lib/tool-pins.ts
 /*/base/.baseplate/tooling/lib/updates.test.ts
@@ -39,6 +42,7 @@
 /*/base/.baseplate/tooling/scripts/doctor.test.ts
 /*/base/.baseplate/tooling/scripts/doctor.ts
 /*/base/.baseplate/tooling/scripts/each-place.ts
+/*/base/.baseplate/tooling/scripts/editor.ts
 /*/base/.baseplate/tooling/scripts/errors.test.ts
 /*/base/.baseplate/tooling/scripts/errors.ts
 /*/base/.baseplate/tooling/scripts/game-project.ts

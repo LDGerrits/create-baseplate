@@ -118,7 +118,10 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 					: { exclude: ["projects/common/src/**/*.spec.ts", "projects/common/src/**/*.spec.tsx"] }),
 			}),
 		);
-		fs.writeFileSync(path.join(placeDir, "tsconfig.json"), json({ extends: `../../tsconfig.${place}.json` }));
+		fs.writeFileSync(
+			path.join(placeDir, "tsconfig.json"),
+			json({ extends: `../../tsconfig.${place}.json`, references: [{ path: "../../.baseplate/tooling" }] }),
+		);
 	}
 
 	for (const gone of ["src", "world", "tests", "default.rogen.json", "rbx-forge.config.ts", "jest.config.ts"]) {
