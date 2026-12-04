@@ -5,7 +5,7 @@
 hide = true
 quiet = true
 description = "Make the tooling's node_modules match its pnpm-lock.yaml and the Wally packages match wally.toml; instant when they already do, so every task runs on the locked packages"
-run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "node .baseplate/tooling/scripts/packages.ts"]
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "node .baseplate/tooling/scripts/packages.ts", "node .baseplate/tooling/scripts/package-folders.ts"]
 
 [generate]
 quiet = true
@@ -16,6 +16,7 @@ run = [
 	"node .baseplate/tooling/scripts/generate.ts",
 	'node .baseplate/tooling/scripts/each-place.ts --quiet "node {root}/.baseplate/tooling/scripts/game-project.ts"',
 	"node .baseplate/tooling/scripts/packages.ts --types",
+	"node .baseplate/tooling/scripts/package-folders.ts",
 ]
 
 [install]

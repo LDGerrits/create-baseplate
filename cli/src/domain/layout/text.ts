@@ -53,7 +53,7 @@ const LUAU: TextEdit[] = [
 	edit("rbx-forge.config.ts", 'import { gameModel } from "./.baseplate/tooling/lib/game.ts";\n', ""),
 	edit(
 		"rbx-forge.config.ts",
-		'\t// Rogen wraps Rojo, where the game has Rogen configs.\n\trojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",\n',
+		'\trojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",\n',
 		'\trojoAlias: "rojo",\n',
 	),
 	edit("mise.toml", '\t"{{config_root}}/.baseplate/tooling/packages/rogen/node_modules/.bin",\n', ""),
@@ -77,7 +77,6 @@ const LUAU: TextEdit[] = [
 		"A service's spec, `<Name>Service.spec.luau` beside it, requires",
 	),
 	edit(FEATURE, MULTI, ""),
-	edit("wally.toml", "# Where default.rogen.json mounts", "# Where default.project.json mounts"),
 	edit(
 		".vscode/settings.json",
 		'"*.rogen.json": "${capture}.project.json, test.${capture}.project.json, game.project.json, test.project.json, sourcemap.json"',
@@ -100,7 +99,7 @@ const LUAU: TextEdit[] = [
 const TYPESCRIPT: TextEdit[] = [
 	edit(
 		"rbx-forge.config.ts",
-		'\t// Rogen wraps Rojo, where the game has Rogen configs.\n\trojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",\n',
+		'\trojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",\n',
 		'\trojoAlias: "rojo",\n',
 	),
 	edit("mise.toml", '\t"{{config_root}}/.baseplate/tooling/packages/rogen/node_modules/.bin",\n', ""),

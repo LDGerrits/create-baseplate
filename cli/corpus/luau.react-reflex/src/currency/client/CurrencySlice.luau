@@ -10,6 +10,7 @@ CurrencySlice.producer = Reflex.createProducer({ coins = nil } :: CurrencyState,
 	setCoins = function(state: CurrencyState, coins: number): CurrencyState
 		local changed = table.clone(state)
 		changed.coins = coins
+
 		return changed
 	end,
 })

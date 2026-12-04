@@ -5,6 +5,7 @@ local Rem = require(script.Parent.Rem)
 
 local function Coins(props: { amount: number })
 	local rem = Rem.useRem()
+
 	return React.createElement("TextLabel", {
 		Text = `{props.amount} coins`,
 		FontFace = Font.fromEnum(Enum.Font.BuilderSansBold),

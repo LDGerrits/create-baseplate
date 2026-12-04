@@ -4,9 +4,7 @@
 		"$className": "DataModel",
 		"ReplicatedStorage": {
 			"rbxts_include": {
-				"$path": {
-					"optional": "include"
-				},
+				"$path": "include",
 				"node_modules": {
 					"$className": "Folder",
 					"@rbxts": {

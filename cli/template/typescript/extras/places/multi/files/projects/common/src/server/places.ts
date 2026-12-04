@@ -1,7 +1,5 @@
 import { AssetService, TeleportService } from "@rbxts/services";
 
-// Retries as Roblox's guide to teleports advises: a failed call a few times, a second apart, and a
-// teleport that started but failed (TeleportInitFailed) again, after longer when the place was flooded.
 const ATTEMPTS = 5;
 const RETRY_DELAY = 1;
 const FLOOD_DELAY = 15;
@@ -14,7 +12,6 @@ export type FailedTeleport = (
 	options?: TeleportOptions,
 ) => void;
 
-/** What `Places` needs from Roblox; a spec gives its own, since ree has neither service. */
 export interface PlaceServices {
 	readonly gamePlaces: () => Pages<{ Name: string; PlaceId: number }>;
 	readonly teleport: (placeId: number, players: Player[], options?: TeleportOptions) => TeleportAsyncResult;
@@ -33,22 +30,13 @@ const roblox: PlaceServices = {
 	},
 };
 
-/** The experience's places, by the names they have in it. */
 export class Places {
 	private ids: ReadonlyMap<string, number> | undefined;
 	private listening = false;
-	/** The players this is teleporting, and how often it has sent each again: only these are retried. */
 	private readonly retries = new WeakMap<Player, number>();
 
 	constructor(private readonly services: PlaceServices = roblox) {}
 
-	/**
-	 * The ID of the experience's place with this name. Each place has another ID in each experience
-	 * it is published to (dev, stable, prod), so look it up rather than write it down. The name is the
-	 * one the place has in the experience, set in its settings on the Creator Hub, which must be its
-	 * folder's name in projects/ in every one of them. The places are read once, on the first lookup,
-	 * which errors when they can't be read.
-	 */
 	idOf(name: string): number {
 		const ids = this.ids ?? this.loadIds();
 		this.ids = ids;
@@ -65,10 +53,6 @@ export class Places {
 		return id;
 	}
 
-	/**
-	 * Sends players to the experience's place with this name, retrying a failed teleport. Returns the
-	 * teleport's result, or undefined when every attempt failed; errors like `idOf`. Call it on the server.
-	 */
 	teleport(players: Player[], name: string, options?: TeleportOptions): TeleportAsyncResult | undefined {
 		const placeId = this.idOf(name);
 		if (!this.listening) {
@@ -81,7 +65,6 @@ export class Places {
 		return this.teleportTo(placeId, players, options);
 	}
 
-	/** Reading the places is a web call, which can fail for a moment: tried as often as a teleport. */
 	private loadIds(): ReadonlyMap<string, number> {
 		let problem = "";
 		for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
@@ -142,5 +125,4 @@ export class Places {
 	}
 }
 
-/** The game's places, for server code: `places.teleport([player], "game")`. */
 export const places = new Places();

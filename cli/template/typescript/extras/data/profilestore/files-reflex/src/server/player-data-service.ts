@@ -20,7 +20,6 @@ export class PlayerDataService implements OnStart {
 	}
 
 	private load(player: Player) {
-		// StartSessionAsync returns nil when the session can't start or is cancelled, though its types say otherwise.
 		const profile = profiles.StartSessionAsync(`Player_${player.UserId}`, {
 			Cancel: () => !player.IsDescendantOf(Players),
 		}) as ProfileStore.Profile<PlayerData> | undefined;

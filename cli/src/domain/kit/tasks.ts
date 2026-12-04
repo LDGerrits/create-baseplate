@@ -4,7 +4,6 @@
  * `mise.toml` writes `[tasks.check]`.
  */
 export const TASK_CONFIG = `[task_config]
-# Baseplate's tasks. A task of the same name in this file takes precedence over Baseplate's.
 includes = [".baseplate/tooling/tasks.toml"]
 `;
 

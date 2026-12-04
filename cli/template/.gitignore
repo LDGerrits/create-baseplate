@@ -50,6 +50,7 @@
 /*/base/.baseplate/tooling/scripts/luau-types.test.ts
 /*/base/.baseplate/tooling/scripts/luau-types.ts
 /*/base/.baseplate/tooling/scripts/mesa.sh
+/*/base/.baseplate/tooling/scripts/package-folders.ts
 /*/base/.baseplate/tooling/scripts/pinned-cli.test.ts
 /*/base/.baseplate/tooling/scripts/pinned-cli.ts
 /*/base/.baseplate/tooling/scripts/place-checks.test.ts

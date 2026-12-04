@@ -7,6 +7,7 @@ local CurrencySlice = require(script.Parent.CurrencySlice)
 
 local function CoinsCounter()
 	local coins = ReactReflex.useSelector(CurrencySlice.selectCoins)
+
 	return React.createElement("TextLabel", {
 		Text = `Coins: {coins or "..."}`,
 		Size = UDim2.fromOffset(120, 30),

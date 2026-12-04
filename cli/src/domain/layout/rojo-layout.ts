@@ -33,7 +33,7 @@ type Tree = Record<string, unknown>;
  * deletes what it doesn't know. A roblox-ts game mounts the compiled folders, where Rogen did.
  */
 function projectFile(name: string, language: Language, tree: Tree): string {
-	const at = (side: string) => ({ optional: language === "typescript" ? `out/${side}` : `src/${side}` });
+	const at = (side: string) => (language === "typescript" ? `out/${side}` : `src/${side}`);
 	const replicated = (tree.ReplicatedStorage ?? {}) as Tree;
 	const server = (tree.ServerScriptService ?? {}) as Tree;
 	const project = {

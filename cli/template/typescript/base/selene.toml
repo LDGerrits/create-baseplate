@@ -1,1 +1,2 @@
 std = "roblox"
+exclude = ["include/**", "out/**", "**/node_modules/**"]

@@ -8,7 +8,6 @@ local expect = JestGlobals.expect
 local it = JestGlobals.it
 local jest = JestGlobals.jest
 
--- A table stands in for a Player: no test can create a real one.
 local function fakePlayer(userId: number): Player
 	local fake: any = { UserId = userId, FindFirstChild = function() end }
 	return fake

@@ -7,6 +7,7 @@ local ReactCharm = require(ReplicatedStorage.Packages.ReactCharm)
 
 local function App()
 	local data = ReactCharm.useAtom(PlayerDataState.get)
+
 	return React.createElement("ScreenGui", { ResetOnSpawn = false, IgnoreGuiInset = true }, {
 		Coins = if data then React.createElement(Coins, { amount = data.coins }) else nil,
 	})

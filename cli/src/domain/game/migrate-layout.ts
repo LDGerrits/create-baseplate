@@ -279,10 +279,7 @@ function typeOnlyConfigs(dir: string, into: Migrated) {
 			}
 			const body = text
 				.replace(old, `import type { ${type} } from "${pkg}";`)
-				.replace(
-					call,
-					`// Type only: ${pkg.replace("@isentinel/", "")} is installed in .baseplate/tooling, which this file cannot import from at run time.\nexport default {`,
-				)
+				.replace(call, "export default {")
 				.trimEnd()
 				.slice(0, -"});".length);
 			fs.writeFileSync(file, `${body}} satisfies ${type};\n`);

@@ -12,14 +12,18 @@ local shown = RoundTimerService.ROUND_SECONDS
 
 function RoundTimerService.step(deltaTime: number): number?
 	left -= deltaTime
+
 	if left <= 0 then
 		left += RoundTimerService.ROUND_SECONDS
 	end
+
 	local whole = math.ceil(left)
 	if whole == shown then
 		return nil
 	end
+
 	shown = whole
+
 	return whole
 end
 

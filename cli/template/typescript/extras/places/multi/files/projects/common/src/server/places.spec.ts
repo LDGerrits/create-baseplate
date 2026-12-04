@@ -6,7 +6,6 @@ interface Place {
 	PlaceId: number;
 }
 
-/** Pages that return these lists one after another, as GetGamePlacesAsync does. */
 function pagesOf(lists: Place[][]): Pages<Place> {
 	let index = 0;
 	const pages = {
@@ -17,10 +16,10 @@ function pagesOf(lists: Place[][]): Pages<Place> {
 			pages.IsFinished = index >= lists.size() - 1;
 		},
 	};
-	return pages as unknown as Pages<Place>; // a Pages can't be made in a spec
+	return pages as unknown as Pages<Place>;
 }
 
-const fakePlayer = (name: string) => ({ Name: name }) as unknown as Player; // a Player can't be made in a spec
+const fakePlayer = (name: string) => ({ Name: name }) as unknown as Player;
 
 describe("Places", () => {
 	let places: Places;
@@ -53,7 +52,7 @@ describe("Places", () => {
 					error("HTTP 503");
 				}
 				teleports.push({ placeId, players });
-				return {} as TeleportAsyncResult; // a TeleportAsyncResult can't be made in a spec
+				return {} as TeleportAsyncResult;
 			},
 			onTeleportFailed: (handler) => {
 				onFailed = handler;

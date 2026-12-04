@@ -16,6 +16,7 @@ local function Counter(props: Props)
 			if reward.status == "cooldown" then
 				return `{reward.secondsLeft} s`
 			end
+
 			return if reward.status == "ready" then "Claim" else "…"
 		end,
 		TextScaled = true,

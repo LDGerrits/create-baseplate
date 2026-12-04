@@ -18,6 +18,7 @@ function DailyRewardService.claimed(data: Record, now: number): Record
 	copy.history = table.clone(data.history)
 	table.insert(copy.history, now)
 	copy.claimedAt = now
+
 	return copy
 end
 
@@ -26,6 +27,7 @@ function DailyRewardService.secondsLeft(userId: number, now: number?): number
 	if record == nil or record.claimedAt == nil then
 		return 0
 	end
+
 	return math.max(0, record.claimedAt + DailyRewardService.DAY - (now or os.time()))
 end
 
@@ -34,7 +36,9 @@ function DailyRewardService.claim(userId: number, now: number?): boolean
 	if DailyRewardService.secondsLeft(userId, at) > 0 then
 		return false
 	end
+
 	records[userId] = DailyRewardService.claimed(records[userId] or { history = {} }, at)
+
 	return true
 end
 
@@ -42,10 +46,12 @@ function DailyRewardService.start()
 	DailyRewardNetwork.request:connect(function(player: Player)
 		DailyRewardNetwork.changed:fire(player, DailyRewardService.secondsLeft(player.UserId))
 	end)
+
 	DailyRewardNetwork.claim:connect(function(player: Player)
 		if DailyRewardService.claim(player.UserId) then
 			CurrencyService.add(player, DailyRewardService.REWARD)
 		end
+
 		DailyRewardNetwork.changed:fire(player, DailyRewardService.secondsLeft(player.UserId))
 	end)
 end

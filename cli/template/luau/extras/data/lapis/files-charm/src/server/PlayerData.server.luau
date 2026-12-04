@@ -31,24 +31,29 @@ local function load(player: Player)
 		player:Kick("Your data didn't load. Please rejoin.")
 		return
 	end
+
 	if player.Parent ~= Players then
 		document:close():catch(warn)
 		return
 	end
+
 	local data = Charm.computed(function()
 		return PlayerDataState.get(player.Name)
 	end)
+
 	local unsubscribe = Charm.subscribe(data, function(value)
 		if value then
 			document:write(value)
 		end
 	end)
+
 	document:beforeClose(function()
 		unsubscribe()
 		CharmSync.server.removeClient(player)
 		PlayerDataState.set(player.Name, nil)
 		documents[player] = nil
 	end)
+
 	documents[player] = document
 	PlayerDataState.set(player.Name, document:read())
 	CharmSync.server.addSignalsToClient(player, { playerData = data })
@@ -59,12 +64,14 @@ CharmSync.server.connect(function(player, payloads)
 end)
 
 Players.PlayerAdded:Connect(load)
+
 Players.PlayerRemoving:Connect(function(player)
 	local document = documents[player]
 	if document then
 		document:close():catch(warn)
 	end
 end)
+
 for _, player in Players:GetPlayers() do
 	task.spawn(load, player)
 end

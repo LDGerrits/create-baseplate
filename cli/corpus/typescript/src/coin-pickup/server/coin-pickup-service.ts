@@ -47,7 +47,6 @@ export class CoinPickupService implements OnStart {
 	}
 
 	collect(coin: BasePart, player: Player): boolean {
-		// A character touches with several parts at once; only the first one counts.
 		if (this.taken.has(coin)) return false;
 		this.taken.add(coin);
 

@@ -12,6 +12,7 @@ describe("LeaderboardService.top", function()
 			{ key = "b", value = 3 },
 			{ key = "c", value = 2 },
 		}, 2)
+
 		expect(top[1].key).toBe("b")
 		expect(top[2].key).toBe("c")
 		expect(#top).toBe(2)

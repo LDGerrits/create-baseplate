@@ -9,17 +9,19 @@ local jest = JestGlobals.jest
 
 type Place = { Name: string, PlaceId: number }
 
--- Pages that return these lists one after another, as GetGamePlacesAsync does.
 local function pagesOf(lists: { { Place } }): Pages
 	local index = 1
 	local pages = { IsFinished = #lists <= 1 }
+
 	function pages.GetCurrentPage(_self)
 		return lists[index]
 	end
+
 	function pages.AdvanceToNextPageAsync(self)
 		index += 1
 		self.IsFinished = index >= #lists
 	end
+
 	return pages :: any -- a Pages can't be made in a spec
 end
 
@@ -45,13 +47,16 @@ describe("Places", function()
 		readFailures = 0
 		onFailed = nil
 		waits = {}
+
 		Places.useRoblox({
 			gamePlaces = function()
 				if readFailures > 0 then
 					readFailures -= 1
 					error("HTTP 500")
 				end
+
 				reads += 1
+
 				return pagesOf({
 					{ { Name = "lobby", PlaceId = 101 } },
 					{ { Name = "game", PlaceId = 102 } },
@@ -62,7 +67,9 @@ describe("Places", function()
 					failures -= 1
 					error("HTTP 503")
 				end
+
 				table.insert(teleports, { placeId = placeId, players = players })
+
 				return {} :: any -- a TeleportAsyncResult can't be made in a spec
 			end,
 			onTeleportFailed = function(handler)
@@ -122,9 +129,11 @@ describe("Places", function()
 		onFailed(player, Enum.TeleportResult.Unauthorized, "not allowed", 102, nil)
 		expect(#teleports).toBe(1)
 		Places.teleport({ player }, "game")
+
 		for _ = 1, 6 do
 			onFailed(player, Enum.TeleportResult.Failure, "failed", 102, nil)
 		end
+
 		expect(#teleports).toBe(7)
 	end)
 
@@ -143,9 +152,11 @@ describe("Places", function()
 
 	it("fails a lookup when the places can't be read five times", function()
 		readFailures = 10
+
 		expect(function()
 			Places.idOf("lobby")
 		end).toThrow("Couldn't read the experience's places")
+
 		expect(readFailures).toBe(5)
 	end)
 end)

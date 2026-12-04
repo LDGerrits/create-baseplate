@@ -7,18 +7,21 @@ local expect = JestGlobals.expect
 local it = JestGlobals.it
 
 local made: { Instance } = {}
+
 local function make<T>(instance: T & Instance): T
 	table.insert(made, instance)
 	instance.Parent = workspace
+
 	return instance
 end
 
--- Waits for `done` to hold, for at most `seconds` of the engine's own time.
 local function waitUntil(done: () -> boolean, seconds: number): boolean
 	local deadline = os.clock() + seconds
+
 	while not done() and os.clock() < deadline do
 		task.wait()
 	end
+
 	return done()
 end
 
@@ -27,6 +30,7 @@ describe("Touched and Died, which only the real engine fires", function()
 		for _, instance in made do
 			instance:Destroy()
 		end
+
 		table.clear(made)
 	end)
 
@@ -37,17 +41,18 @@ describe("Touched and Died, which only the real engine fires", function()
 		brick.Position = Vector3.new(0, 0, 0)
 
 		local touchedBy: BasePart? = nil
+
 		brick.Touched:Connect(function(other)
 			touchedBy = other
 		end)
 
-		-- Physics runs in the engine: an unanchored part dropped onto it fires Touched.
 		local falling = make(Instance.new("Part"))
 		falling.Position = Vector3.new(0, 5, 0)
 
 		expect(waitUntil(function()
 			return touchedBy ~= nil
 		end, 5)).toBe(true)
+
 		expect(touchedBy).toBe(falling)
 	end)
 
@@ -56,8 +61,10 @@ describe("Touched and Died, which only the real engine fires", function()
 			game:GetService("Players")
 				:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
 		)
+
 		local humanoid = rig:FindFirstChildOfClass("Humanoid") :: Humanoid
 		local died = false
+
 		humanoid.Died:Connect(function()
 			died = true
 		end)

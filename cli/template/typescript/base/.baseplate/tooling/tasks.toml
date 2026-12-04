@@ -5,7 +5,7 @@
 hide = true
 quiet = true
 description = "Make the tooling's node_modules and the game's match their pnpm-lock.yaml; instant when they already do, so every task runs on the locked packages"
-run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "pnpm install --frozen-lockfile --silent"]
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "pnpm install --frozen-lockfile --silent", "node .baseplate/tooling/scripts/package-folders.ts"]
 
 [generate]
 quiet = true

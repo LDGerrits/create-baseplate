@@ -3,7 +3,7 @@ title: World and Studio
 description: Where the map lives, in Studio or as files, and how an agent builds in Studio.
 ---
 
-Where the map lives is the managed question: `--managed partial` (the default) leaves it in Studio, and `--managed full` keeps it in files in git. This page covers each, with the default first.
+Where the map lives is the managed question: `--managed partial` (the default) leaves it in Studio, and `--managed full` keeps it in files. This page covers each, with the default first.
 
 ## When Studio keeps the world
 

@@ -1,5 +1,4 @@
 {
-	// No code of the game's: editors find the project of the config files at the root through this.
 	"files": [],
 	"references": [{ "path": ".baseplate/tooling" }]
 }

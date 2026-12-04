@@ -32,17 +32,17 @@ export const NONE = "none";
 const layout: AddOn = {
 	name: "layout",
 	valueName: "layout",
-	question: "How should the code's folders be laid out?",
+	question: "Would you like to use Rogen, to keep each feature's server and client code in one folder?",
 	choices: [
-		{ value: "rojo", label: "By side, in Rojo's standard folders: src/server, src/client, src/shared" },
-		{ value: "rogen", label: "By area, with Rogen: src/<area>/server, client, shared" },
+		{ value: "rojo", label: "No, use Rojo's folders: src/server, src/client, src/shared" },
+		{ value: "rogen", label: "Yes, use Rogen: src/<feature>/server, client, shared" },
 	],
 	defaultValue: "rojo",
 	allowNone: false,
 	group: "shape",
-	topic: "how the code's folders are laid out, by side in Rojo's standard folders or by area with Rogen",
+	topic: "the code's folders, Rojo's standard ones or a folder per feature with Rogen",
 	note: "with --places multi, rogen is taken",
-	onlyFit: "Several places are laid out by area, with Rogen, so the code's folders follow.",
+	onlyFit: "Several places need Rogen, so it is used.",
 };
 
 const places: AddOn = {
@@ -62,16 +62,16 @@ const places: AddOn = {
 const managed: AddOn = {
 	name: "managed",
 	valueName: "mode",
-	question: "Should the map live in files in git, or stay in Studio?",
+	question: "Should the map live in files, or stay in Studio?",
 	choices: [
-		{ value: "partial", label: "In Studio (works with Team Create)" },
-		{ value: "full", label: "In files in git" },
+		{ value: "partial", label: "In Studio" },
+		{ value: "full", label: "In files" },
 	],
 	// Roblox recommends partial management for most teams: fully managed places can't use Team Create.
 	defaultValue: "partial",
 	allowNone: false,
 	group: "shape",
-	topic: "where the map lives, in files in git (full) or in Studio (partial)",
+	topic: "where the map lives, in files (full) or in Studio (partial)",
 };
 
 const assets: AddOn = {

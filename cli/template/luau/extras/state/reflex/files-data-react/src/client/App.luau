@@ -10,6 +10,7 @@ local selectOwnData = PlayerDataSlice.selectPlayerData(Players.LocalPlayer.Name)
 
 local function App()
 	local data = ReactReflex.useSelector(selectOwnData)
+
 	return React.createElement("ScreenGui", { ResetOnSpawn = false, IgnoreGuiInset = true }, {
 		Coins = if data then React.createElement(Coins, { amount = data.coins }) else nil,
 	})

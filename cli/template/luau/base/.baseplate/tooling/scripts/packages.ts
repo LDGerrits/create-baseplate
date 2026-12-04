@@ -202,7 +202,9 @@ if (!process.argv.includes("--types")) {
 	if (packages !== undefined && packages.state !== "typed") {
 		writePackages({ ...packages, state: "typing" });
 		for (const folder of FOLDERS) {
-			if (fs.existsSync(folder)) runQuiet("wally-package-types", ["--sourcemap", "sourcemap.json", `${folder}/`]);
+			if (!fs.existsSync(folder)) continue;
+			fs.rmSync(path.join(folder, ".luaurc"), { force: true });
+			runQuiet("wally-package-types", ["--sourcemap", "sourcemap.json", `${folder}/`]);
 		}
 		writePackages({ ...packages, state: "typed" });
 	}

@@ -6,6 +6,7 @@ function Reward.fromSecondsLeft(secondsLeft: number): DailyReward
 	if secondsLeft <= 0 then
 		return { status = "ready" }
 	end
+
 	return { status = "cooldown", secondsLeft = secondsLeft }
 end
 

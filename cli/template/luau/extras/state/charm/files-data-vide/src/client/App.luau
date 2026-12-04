@@ -10,6 +10,7 @@ local show = Vide.show
 
 local function App()
 	local data = VideCharm.useAtom(PlayerDataState.get)
+
 	return create("ScreenGui")({
 		Name = "App",
 		ResetOnSpawn = false,

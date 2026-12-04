@@ -7,9 +7,11 @@ export type Entry = { key: string, value: number }
 
 function LeaderboardService.top(entries: { Entry }, size: number): { Entry }
 	local sorted = table.clone(entries)
+
 	table.sort(sorted, function(a, b)
 		return a.value > b.value
 	end)
+
 	return { table.unpack(sorted, 1, math.min(size, #sorted)) }
 end
 
