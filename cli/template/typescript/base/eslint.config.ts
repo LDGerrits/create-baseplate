@@ -10,13 +10,9 @@ import tseslint from "typescript-eslint";
 import { gameModel } from "./.baseplate/tooling/lib/game.ts";
 import { sideRestrictions, sideZones } from "./.baseplate/tooling/lib/sides.ts";
 
-// Which side code runs on comes from where the project file mounts it, the same for a game Rogen writes
-// the project file of and one written by hand. The config is read again whenever a project file changes,
-// since the lint server restarts when any file it watches does.
 const game = gameModel();
 const roots = game.roots.length > 0 ? game.roots : ["src"];
 
-// roblox-ts Jest spells `.not` as `.never`, which jest/valid-expect doesn't know. Its other checks stay.
 const validExpect = jest.rules["valid-expect"] as unknown as Rule.RuleModule;
 const robloxValidExpect: Rule.RuleModule = {
 	...validExpect,
@@ -39,7 +35,6 @@ const robloxValidExpect: Rule.RuleModule = {
 const zones = sideZones(game);
 
 export default defineConfig(
-	// The game's code only: the tooling and config files are Node's, which the tooling's tsconfig.json type-checks.
 	{
 		ignores: [
 			"**/out/",
@@ -53,7 +48,6 @@ export default defineConfig(
 		],
 	},
 	tseslint.configs.strictTypeChecked,
-	// The plugin types its presets as an open record; `recommended` exists.
 	roblox.configs.recommended!,
 	reactHooks.configs.flat["recommended-latest"],
 	reactX.configs["recommended-type-checked"],
@@ -67,7 +61,6 @@ export default defineConfig(
 		plugins: { "import-x": importX },
 		settings: {
 			"import-x/resolver-next": [createTypeScriptImportResolver()],
-			// React comes from @rbxts/react, a port of React 17.
 			"react-x": { importSource: "@rbxts/react", version: "17.0.2" },
 		},
 		rules: {
@@ -75,10 +68,6 @@ export default defineConfig(
 			"import-x/no-cycle": "error",
 			"import-x/no-self-import": "error",
 
-			// roblox-ts keeps JavaScript's rule that `0`, `""` and `NaN` are falsy by adding checks to the Luau
-			// (`if n ~= 0 and n == n and n`), where Luau itself treats them as truthy. Compare numbers and
-			// strings explicitly instead. This rule covers every case roblox-ts/lua-truthiness reports (the
-			// two flag the same lines), so that one is off: its message tells agents to turn the rule off.
 			"roblox-ts/lua-truthiness": "off",
 			"@typescript-eslint/strict-boolean-expressions": [
 				"error",
@@ -90,10 +79,7 @@ export default defineConfig(
 				{ ignoreArrowShorthand: true, ignoreVoidReturningFunctions: true },
 			],
 			"@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
-			// Flamework lifecycle classes (services, controllers) often have no fields.
 			"@typescript-eslint/no-extraneous-class": "off",
-			// Its fix, useSyncExternalStore, is React 18's; react-lua is React 17, where a component
-			// subscribes to a controller by setting its state in an effect.
 			"react-x/set-state-in-effect": "off",
 			"no-restricted-globals": [
 				"error",
@@ -119,10 +105,7 @@ export default defineConfig(
 				{ name: "process", message: "There's no Node: the code runs in Roblox." },
 				{ name: "require", message: "Import with import; roblox-ts compiles it to a require." },
 			],
-			// roblox-ts's Promise isn't the built-in one, so without checkThenables the rule sees no promises:
-			// an unhandled rejection then only logs, and a fire-and-forget save fails silently.
 			"@typescript-eslint/no-floating-promises": ["error", { checkThenables: true }],
-			// A game loop is `while (true) { task.wait(1) }`.
 			"@typescript-eslint/no-unnecessary-condition": [
 				"error",
 				{ allowConstantLoopConditions: "only-allowed-literals" },
@@ -132,7 +115,6 @@ export default defineConfig(
 		},
 	},
 	{
-		// A network the server only broadcasts on gives Flamework an empty interface for what clients send.
 		files: roots.flatMap((root) => [`${root}/**/shared/*-network.ts`, `${root}/shared/**/*-network.ts`]),
 		rules: { "@typescript-eslint/no-empty-object-type": ["error", { allowInterfaces: "always" }] },
 	},

@@ -36,11 +36,11 @@ src/
 default.project.json   mounts src/server, src/client and src/shared on their services; written by hand, tracked
 ```
 
-Beside `src/` are the same `tests/e2e/`, `world/` (not with `--managed partial`), `.agents/`, `.baseplate/` and `mise.toml` as in the by-area layout below. A TypeScript game is the same with `.ts` files, compiled to `out/`, which `default.project.json` mounts. There is no `default.rogen.json` and no Rogen section in `AGENTS.md`; `--layout rogen` has both. Code sits directly in the side folders; an area with several files of its own is a folder of the same name in each side that has code for it, and the check refuses a `server`, `client` or `shared` folder inside a side.
+Beside `src/` are the same `tests/e2e/`, `world/` (not with `--managed partial`), `.agents/`, `.baseplate/` and `mise.toml` as in the Rogen layout below. A TypeScript game is the same with `.ts` files, compiled to `out/`, which `default.project.json` mounts. There is no `default.rogen.json` and no Rogen section in `AGENTS.md`; `--layout rogen` has both. Code sits directly in the side folders; an area with several files of its own is a folder of the same name in each side that has code for it, and the check refuses a `server`, `client` or `shared` folder inside a side.
 
 `.baseplate/tooling/` holds Baseplate's tooling: the mise tasks (`tasks.toml`, which `mise.toml` includes), the scripts they run and the hooks' code. It isn't the game's to edit: the guard keeps agents out of it, `create-baseplate sync` replaces it whole with each version (Renovate's update of the `version` in `.baseplate/project.json` runs that sync), and `.gitattributes` marks it generated, so reviews collapse it. To change what a task does, define a task of the same name in `mise.toml`, which takes precedence over Baseplate's; the check's rules are switched in `.baseplate/project.json`'s `rules`. Its `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml` are the kit's npm packages, installed into `node_modules` here, which git ignores.
 
-### By area, with Rogen
+### A folder per feature, with Rogen
 
 `--layout rogen` keeps an area's `server/`, `client/` and `shared/` code together in one folder, which Rogen places in the game from the folder names; a game made with `--places multi` is laid out this way too. A TypeScript game:
 
@@ -58,7 +58,7 @@ world/                 the map and lighting, edited in Studio and synced back (n
 mise.toml, mise.lock   the pinned tools and their checksums, and the game's own tasks
 ```
 
-A [Luau game](/luau/), by area:
+A [Luau game](/luau/), with Rogen:
 
 ```
 src/

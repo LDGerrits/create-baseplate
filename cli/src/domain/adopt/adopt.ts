@@ -386,7 +386,7 @@ export function ensureEditorFiles(dir: string, language: string): string[] {
 		const settings = path.join(dir, ".vscode", "settings.json");
 		fs.writeFileSync(
 			settings,
-			fs.readFileSync(settings, "utf8").replace('"game.project.json"', `"${generatedProjects(true).game}"`),
+			fs.readFileSync(settings, "utf8").replace('"default.project.json"', `"${generatedProjects(true).game}"`),
 		);
 		// The shim finds the Biome mise pins, which a project with its own doesn't have.
 		if (ownsBiome(dir)) {

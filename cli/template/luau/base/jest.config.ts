@@ -1,4 +1,3 @@
-// jest-roblox picks Roblox Studio when installed and Open Cloud otherwise.
 import fs from "node:fs";
 import type { ConfigInput } from "@isentinel/jest-roblox";
 import { pathsIn } from "./.baseplate/tooling/lib/rojo-project.ts";
@@ -8,7 +7,6 @@ const sourceFolders = pathsIn(project).filter(
 	(mount) => /^(\.\.\/)*(projects\/[^/]+\/)?src\//.test(mount) && fs.existsSync(mount),
 );
 
-// Type only: jest-roblox is installed in .baseplate/tooling, which this file cannot import from at run time.
 export default {
 	placeFile: "./build/test.rbxl",
 	rojoProject: "test.project.json",

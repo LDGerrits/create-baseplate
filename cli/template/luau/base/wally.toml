@@ -5,7 +5,6 @@ registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 private = true
 
-# Where default.rogen.json mounts the shared packages, so server and dev packages find them.
 [place]
 shared-packages = "game.ReplicatedStorage.Packages"
 

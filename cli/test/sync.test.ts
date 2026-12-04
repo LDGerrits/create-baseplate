@@ -435,7 +435,7 @@ function playOldLayout(dir: string, language: "luau" | "typescript") {
 		fs
 			.readFileSync(config, "utf8")
 			.replace(/import type \{ ForgeConfig \} from "rbx-forge";/, 'import { defineConfig } from "rbx-forge";')
-			.replace(/\/\/ Type only: .*\nexport default \{/, "export default defineConfig({")
+			.replace(/export default \{/, "export default defineConfig({")
 			.replace(/\} satisfies ForgeConfig;\n$/, "});\n"),
 	);
 	const mise = path.join(dir, "mise.toml");

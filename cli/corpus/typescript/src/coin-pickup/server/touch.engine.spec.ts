@@ -9,7 +9,6 @@ describe("Touched and Died, which only the real engine fires", () => {
 		return instance;
 	};
 
-	// Waits for `done` to hold, for at most `seconds` of the engine's own time.
 	const waitUntil = (done: () => boolean, seconds: number) => {
 		const deadline = os.clock() + seconds;
 		while (!done() && os.clock() < deadline) task.wait();
@@ -32,7 +31,6 @@ describe("Touched and Died, which only the real engine fires", () => {
 			touchedBy = other;
 		});
 
-		// Physics runs in the engine: an unanchored part dropped onto it fires Touched.
 		const falling = make(new Instance("Part"));
 		falling.Position = new Vector3(0, 5, 0);
 

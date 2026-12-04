@@ -4,7 +4,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Signal = require(ReplicatedStorage.Packages.Signal)
 
 local CurrencyService = {
-	-- Fires with a player's new balance after every change.
 	changed = Signal.new() :: Signal.Signal<Player, number>,
 }
 
@@ -40,9 +39,11 @@ end
 
 function CurrencyService.start()
 	Players.PlayerAdded:Connect(addLeaderstats)
+
 	Players.PlayerRemoving:Connect(function(player)
 		balances[player.UserId] = nil
 	end)
+
 	for _, player in Players:GetPlayers() do
 		addLeaderstats(player)
 	end

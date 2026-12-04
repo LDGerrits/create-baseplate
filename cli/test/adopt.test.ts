@@ -852,7 +852,10 @@ test("the kit never writes over a project file of the project's own, whatever th
 	const result = adopt(dir);
 	assert.equal(result.status, 0, result.stdout);
 	assert.equal(modelOf(dir).codeProject, "game.project.json", "the model reads the project's file, whatever its name");
-	const run = spawnSync("node", [".baseplate/tooling/scripts/game-project.ts"], { cwd: dir, encoding: "utf8" });
+	const run = spawnSync("node", [".baseplate/tooling/scripts/game-project.ts", "--test"], {
+		cwd: dir,
+		encoding: "utf8",
+	});
 	// It writes the sourcemap with Rojo last, which this machine may not have: the project files come first.
 	assert.ok(run.status === 0 || /rojo sourcemap/.test(run.stderr), `${run.stdout}${run.stderr}`);
 	assert.equal(read(dir, "game.project.json"), before.game, "its own game.project.json is as it was");

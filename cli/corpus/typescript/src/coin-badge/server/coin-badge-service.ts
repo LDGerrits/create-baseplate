@@ -3,7 +3,6 @@ import { BadgeService, Players } from "@rbxts/services";
 import { type CurrencyService } from "../../currency/server/currency-service";
 
 export const BADGE_COINS = 100;
-// The badge's id on the Creator Hub.
 const BADGE_ID = 0;
 
 @Service()
@@ -19,7 +18,6 @@ export class CoinBadgeService implements OnStart {
 		Players.PlayerRemoving.Connect((player) => this.earned.delete(player));
 	}
 
-	/** True the first time a player's coins reach the badge's goal. */
 	earn(player: Player, coins: number): boolean {
 		if (coins < BADGE_COINS || this.earned.has(player)) return false;
 		this.earned.add(player);

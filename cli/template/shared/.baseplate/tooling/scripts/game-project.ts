@@ -1,9 +1,9 @@
-// Also writes test.project.json, the same game with loadstring() on, for jest-roblox: Jest needs
+// With --test, also writes test.project.json, the same game with loadstring() on, for jest-roblox: Jest needs
 // it, and a live game shouldn't have it, so only the place the engine tests upload gets it.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, gameSettings, generatedProjects, placesOf } from "../lib/game.ts";
+import { gameProjectOf, gameRoot, gameSettings, generatedProjects, placesOf } from "../lib/game.ts";
 import {
 	combineWorlds,
 	mapPaths,
@@ -50,28 +50,31 @@ if (settings.managed === "full") {
 }
 
 const game = { ...code, name: "game", tree };
-writeIfChanged(names.game, `${JSON.stringify(game, undefined, "\t")}\n`);
+const gameProject = gameProjectOf(root, dir);
+if (gameProject === names.game) writeIfChanged(names.game, `${JSON.stringify(game, undefined, "\t")}\n`);
 
-const test = testProjectOf(game);
-writeIfChanged(names.test, `${JSON.stringify(test, undefined, "\t")}\n`);
+if (process.argv.includes("--test")) {
+	const test = testProjectOf(game);
+	writeIfChanged(names.test, `${JSON.stringify(test, undefined, "\t")}\n`);
 
-// jest-roblox matches its folders against the project's $path strings as written, which in a place
-// of a multi-place game start with ../../, so it also gets a copy at the repo root with paths from
-// there: test.<place>.project.json.
-if (dir !== ".") {
-	writeIfChanged(
-		path.join(root, `test.${path.posix.basename(dir)}.project.json`),
-		`${JSON.stringify(
-			mapPaths(test, (p) => path.posix.normalize(path.posix.join(dir, p))),
-			undefined,
-			"\t",
-		)}\n`,
-	);
+	// jest-roblox matches its folders against the project's $path strings as written, which in a place
+	// of a multi-place game start with ../../, so it also gets a copy at the repo root with paths from
+	// there: test.<place>.project.json.
+	if (dir !== ".") {
+		writeIfChanged(
+			path.join(root, `test.${path.posix.basename(dir)}.project.json`),
+			`${JSON.stringify(
+				mapPaths(test, (p) => path.posix.normalize(path.posix.join(dir, p))),
+				undefined,
+				"\t",
+			)}\n`,
+		);
+	}
 }
 
 // luau-lsp types a Luau game from sourcemap.json (a roblox-ts game's comes from luau-sourcemap.ts).
 if (settings.compiler === "none") {
-	const sourcemap = spawnSync("rojo", ["sourcemap", names.game, "--include-non-scripts"], {
+	const sourcemap = spawnSync("rojo", ["sourcemap", gameProject, "--include-non-scripts"], {
 		encoding: "utf8",
 		maxBuffer: 256 * 1024 * 1024,
 	});

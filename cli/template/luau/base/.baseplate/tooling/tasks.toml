@@ -5,17 +5,18 @@
 hide = true
 quiet = true
 description = "Make the tooling's node_modules match its pnpm-lock.yaml and the Wally packages match wally.toml; instant when they already do, so every task runs on the locked packages"
-run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "node .baseplate/tooling/scripts/packages.ts"]
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "node .baseplate/tooling/scripts/packages.ts", "node .baseplate/tooling/scripts/package-folders.ts"]
 
 [generate]
 quiet = true
-description = "Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types"
+description = "Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world, where they have to be joined), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types"
 depends = ["deps"]
 run = [
 	# Rogen writes the project file of each *.rogen.json, where the game has any.
 	"node .baseplate/tooling/scripts/generate.ts",
 	'node .baseplate/tooling/scripts/each-place.ts --quiet "node {root}/.baseplate/tooling/scripts/game-project.ts"',
 	"node .baseplate/tooling/scripts/packages.ts --types",
+	"node .baseplate/tooling/scripts/package-folders.ts",
 ]
 
 [install]
@@ -70,7 +71,7 @@ run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/too
 ["test:engine"]
 description = "Run every Jest spec, *.engine.spec included, in Roblox Studio or Open Cloud through jest-roblox"
 depends = ["generate"]
-run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROBLOX_UNIVERSE_ID,ROBLOX_PLACE_ID,JEST_ROBLOX_* -- node .baseplate/tooling/scripts/each-place.ts "jest-roblox --passWithNoTests" --'
+run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROBLOX_UNIVERSE_ID,ROBLOX_PLACE_ID,JEST_ROBLOX_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/game-project.ts --test" "jest-roblox --passWithNoTests" --'
 
 [ui]
 quiet = true

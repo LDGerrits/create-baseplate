@@ -18,7 +18,6 @@ local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
 	error(`timed out waiting for {what}`)
 end
 
--- Flamework creates the feature's remotes as the server starts, in a folder named after its network file.
 local NETWORK = "/daily-reward-network@DailyRewardNetwork"
 
 local function remote(name: string): RemoteEvent

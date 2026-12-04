@@ -68,9 +68,9 @@ for (const language of LANGUAGES) {
 		assert.equal(fs.existsSync(path.join(dir, "default.rogen.json")), false);
 		const project = JSON.parse(fs.readFileSync(path.join(dir, "default.project.json"), "utf8"));
 		const out = language === "typescript" ? "out" : "src";
-		assert.deepEqual(project.tree.ServerScriptService.$path, { optional: `${out}/server` });
+		assert.deepEqual(project.tree.ServerScriptService.$path, `${out}/server`);
 		assert.equal(project.tree.ServerScriptService.$ignoreUnknownInstances, true);
-		assert.deepEqual(project.tree.StarterPlayer.StarterPlayerScripts.$path, { optional: `${out}/client` });
+		assert.deepEqual(project.tree.StarterPlayer.StarterPlayerScripts.$path, `${out}/client`);
 		assert.equal(project.tree.StarterPlayer.StarterPlayerScripts.$ignoreUnknownInstances, true);
 		assert.ok(fs.readFileSync(path.join(dir, ".gitignore"), "utf8").includes("\n!/default.project.json\n"));
 		assert.equal(fs.existsSync(path.join(dir, ".baseplate/tooling/packages/rogen")), false, "no Rogen group");

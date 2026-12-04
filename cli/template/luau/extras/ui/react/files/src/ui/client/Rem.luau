@@ -16,25 +16,31 @@ local RemContext = React.createContext(BASE_REM)
 
 local function Provider(props: { children: React.ReactNode? })
 	local rem, setRem = React.useState(BASE_REM)
+
 	React.useEffect(function()
 		local camera = Workspace.CurrentCamera
 		if not camera then
 			return
 		end
+
 		local function follow()
 			setRem(remFor(camera.ViewportSize))
 		end
+
 		follow()
 		local connection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(follow)
+
 		return function()
 			connection:Disconnect()
 		end
 	end, {})
+
 	return React.createElement(RemContext.Provider, { value = rem }, props.children)
 end
 
 local function useRem(): (number) -> number
 	local rem = React.useContext(RemContext)
+
 	return function(units)
 		return units * rem
 	end

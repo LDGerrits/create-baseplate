@@ -9,9 +9,11 @@ local create = Vide.create
 
 local function App()
 	local reward = Vide.source(DailyRewardController.getReward())
+
 	Vide.cleanup(DailyRewardController.subscribe(function(value)
 		reward(value)
 	end))
+
 	return create("ScreenGui")({
 		Name = "App",
 		ResetOnSpawn = false,

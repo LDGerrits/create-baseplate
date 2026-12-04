@@ -1,10 +1,4 @@
 {
-	// Baseplate's Node tooling: scripts, agent hooks and the game's config files. Node runs these .ts files
-	// directly by stripping the types, so only erasable syntax is allowed; `mise run check` type-checks them.
-	// The configs take their types from the packages installed here, which they can't import at run time.
-	// Bundler resolution, since a Luau game has no package.json to say whether a config is a module. The
-	// game's tsconfig.json refers editors here for the configs, which needs a composite project that emits;
-	// it emits declarations alone, into node_modules/.cache.
 	"compilerOptions": {
 		"target": "ESNext",
 		"module": "Preserve",

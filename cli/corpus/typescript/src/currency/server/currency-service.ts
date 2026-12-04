@@ -4,7 +4,6 @@ import Signal from "@rbxutil/signal";
 
 @Service()
 export class CurrencyService implements OnStart {
-	/** Fires with a player's new balance after every change. */
 	readonly changed = new Signal<[player: Player, coins: number]>();
 	private readonly counters = new Map<Player, IntValue>();
 
@@ -28,7 +27,6 @@ export class CurrencyService implements OnStart {
 		const existing = this.counters.get(player);
 		if (existing) return existing;
 
-		// Roblox's leaderboard shows the values in a player's folder named "leaderstats".
 		const leaderstats = new Instance("Folder");
 		leaderstats.Name = "leaderstats";
 		const counter = new Instance("IntValue");

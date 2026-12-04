@@ -8,7 +8,6 @@ local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore)
 
 type PlayerData = PlayerData.PlayerData
 
--- ProfileStore types its data as `T & JSONAcceptable`, which the type solver doesn't see a table of named fields is.
 local STORE = ProfileStore.New("PlayerData", PlayerData.DEFAULT :: PlayerData & ProfileStore.JSONAcceptable)
 local store: typeof(STORE.Mock) = if RunService:IsStudio() then STORE.Mock else STORE
 
@@ -27,6 +26,7 @@ local function leaderstat(player: Player, coins: number): IntValue
 	value.Value = coins
 	value.Parent = leaderstats
 	leaderstats.Parent = player
+
 	return value
 end
 
@@ -40,16 +40,20 @@ local function load(player: Player)
 		player:Kick("Your data didn't load. Please rejoin.")
 		return
 	end
+
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
+
 	profile.OnSessionEnd:Connect(function()
 		sessions[player] = nil
 		player:Kick("Your data was opened in another server. Please rejoin.")
 	end)
+
 	if player.Parent ~= Players then
 		profile:EndSession()
 		return
 	end
+
 	sessions[player] = { profile = profile, coins = leaderstat(player, profile.Data.coins) }
 end
 

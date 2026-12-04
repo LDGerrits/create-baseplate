@@ -29,31 +29,37 @@ local function load(player: Player)
 		player:Kick("Your data didn't load. Please rejoin.")
 		return
 	end
+
 	if player.Parent ~= Players then
 		document:close():catch(warn)
 		return
 	end
+
 	local unsubscribe = Store:subscribe(PlayerDataSlice.selectPlayerData(player.Name), function(value)
 		if value then
 			document:write(value)
 		end
 	end)
+
 	document:beforeClose(function()
 		unsubscribe()
 		Store.closePlayerData(player.Name)
 		documents[player] = nil
 	end)
+
 	documents[player] = document
 	Store.loadPlayerData(player.Name, document:read())
 end
 
 Players.PlayerAdded:Connect(load)
+
 Players.PlayerRemoving:Connect(function(player)
 	local document = documents[player]
 	if document then
 		document:close():catch(warn)
 	end
 end)
+
 for _, player in Players:GetPlayers() do
 	task.spawn(load, player)
 end

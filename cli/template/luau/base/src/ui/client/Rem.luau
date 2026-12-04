@@ -18,6 +18,7 @@ if camera then
 	local function follow()
 		rem(remFor(camera.ViewportSize))
 	end
+
 	follow()
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(follow)
 end

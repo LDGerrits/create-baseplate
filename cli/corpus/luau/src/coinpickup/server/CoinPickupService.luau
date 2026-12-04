@@ -20,8 +20,10 @@ function CoinPickupService.collect(coin: Instance, player: Player, now: number?)
 	if time < (availableAt[coin] or 0) then
 		return false
 	end
+
 	availableAt[coin] = time + RESPAWN_SECONDS
 	CurrencyService.add(player, REWARD)
+
 	return true
 end
 
@@ -34,22 +36,27 @@ local function watch(coin: Instance)
 	if not coin:IsA("BasePart") then
 		return
 	end
+
 	local janitor = Janitor.new()
+
 	janitors[coin] = janitor
 	janitor:Add(function()
 		availableAt[coin] = nil
 	end, true)
+
 	janitor:Add(
 		coin.Touched:Connect(function(hit)
 			local character = hit.Parent
 			if not character or not character:IsA("Model") then
 				return
 			end
+
 			local player = Players:GetPlayerFromCharacter(character)
 			local humanoid = character:FindFirstChildOfClass("Humanoid")
 			if not player or not humanoid or humanoid.Health <= 0 then
 				return
 			end
+
 			if CoinPickupService.collect(coin, player) then
 				setShown(coin, false)
 				janitor:Add(task.delay(RESPAWN_SECONDS, setShown, coin, true), true, "respawn")
@@ -61,6 +68,7 @@ end
 
 function CoinPickupService.start()
 	CollectionService:GetInstanceAddedSignal(COIN_TAG):Connect(watch)
+
 	CollectionService:GetInstanceRemovedSignal(COIN_TAG):Connect(function(coin)
 		local janitor = janitors[coin]
 		if janitor then
@@ -68,6 +76,7 @@ function CoinPickupService.start()
 			janitors[coin] = nil
 		end
 	end)
+
 	for _, coin in CollectionService:GetTagged(COIN_TAG) do
 		watch(coin)
 	end

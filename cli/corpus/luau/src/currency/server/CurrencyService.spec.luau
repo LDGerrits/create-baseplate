@@ -27,6 +27,7 @@ describe("CurrencyService", function()
 		local coins = Instance.new("IntValue")
 		coins.Name = "Coins"
 		coins.Parent = leaderstats
+
 		local fake: any = {
 			UserId = 1,
 			FindFirstChild = function(_, name: string)
@@ -45,6 +46,7 @@ describe("CurrencyService", function()
 	it("announces each player's new balance", function()
 		local fake: any = { UserId = 1, FindFirstChild = function() end }
 		local heard = {}
+
 		CurrencyService.changed:Connect(function(player, coins)
 			if player == fake then
 				table.insert(heard, coins)

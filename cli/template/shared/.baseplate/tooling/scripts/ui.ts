@@ -2,11 +2,11 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, gameSettings, generatedProjects, languageOf } from "../lib/game.ts";
+import { gameProjectOf, gameRoot, gameSettings, languageOf } from "../lib/game.ts";
 import { studioDefaults } from "./studio.ts";
 
 const settings = gameSettings();
-const GAME_PROJECT = generatedProjects(settings.adopted).game;
+const GAME_PROJECT = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 // A TypeScript game's stories are .story.tsx, which rur renders from what the compiler writes in out/.
 const typescript = languageOf(gameRoot()) === "typescript";
 const STORY = typescript ? "<path>.story.tsx" : "<path>.story.luau";

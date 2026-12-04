@@ -10,15 +10,15 @@
 		"$className": "DataModel",
 		"ReplicatedStorage": {
 			"Packages": {
-				"$path": { "optional": "Packages" }
+				"$path": "Packages"
 			},
 			"DevPackages": {
-				"$path": { "optional": "DevPackages" }
+				"$path": "DevPackages"
 			}
 		},
 		"ServerScriptService": {
 			"ServerPackages": {
-				"$path": { "optional": "ServerPackages" }
+				"$path": "ServerPackages"
 			}
 		}
 	}

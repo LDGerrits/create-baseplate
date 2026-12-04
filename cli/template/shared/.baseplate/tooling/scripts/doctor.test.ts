@@ -165,6 +165,13 @@ test("each place needs the project file the generate task writes", () => {
 	assert.equal(generatedCheck(full.host).message, "Generated files missing: src/world.d.ts.");
 });
 
+test("a one-place game whose map stays in Studio builds from its own project file", () => {
+	const partial = setup();
+	write(partial.root, ".baseplate/project.json", JSON.stringify({ language: "luau", addOns: { managed: "partial" } }));
+	write(partial.root, "default.project.json", "{}");
+	assert.equal(generatedCheck(partial.host).status, "ok");
+});
+
 test("steps the project turned off are named, with the command that shows what they report", () => {
 	const none = setup();
 	write(none.root, "package.json", "{}");

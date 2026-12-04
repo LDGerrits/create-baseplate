@@ -1,5 +1,4 @@
 --!nolint DeprecatedApi
--- ree never fires `Touched`; the engine spec beside the service covers the touch.
 
 local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
 	local runtime = game:GetService("ServerScriptService").runtime

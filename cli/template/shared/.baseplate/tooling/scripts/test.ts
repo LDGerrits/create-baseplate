@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { SourceMap } from "node:module";
 import path from "node:path";
-import { gameModel, generatedProjects, pathsIn } from "../lib/game.ts";
+import { gameModel, gameProjectOf, gameRoot, pathsIn } from "../lib/game.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
 
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
@@ -50,7 +50,8 @@ try {
 // Where Jest is and where its specs are come from the project file, so a game that mounts them
 // elsewhere than the starter does runs the same.
 const model = gameModel();
-const project = filter.project ?? generatedProjects(model.adopted).game;
+const project =
+	filter.project ?? gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 const projectFile = JSON.parse(fs.readFileSync(project, "utf8")) as { tree?: unknown; globIgnorePaths?: string[] };
 const ignored = (file: string) => (projectFile.globIgnorePaths ?? []).some((glob) => path.matchesGlob(file, glob));
 

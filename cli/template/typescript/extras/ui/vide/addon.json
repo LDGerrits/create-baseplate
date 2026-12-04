@@ -63,11 +63,6 @@
 		},
 		{
 			"file": "eslint.config.ts",
-			"from": "\t\t\t// React comes from @rbxts/react, a port of React 17.\n",
-			"to": ""
-		},
-		{
-			"file": "eslint.config.ts",
 			"from": "\t\t\t\"react-x\": { importSource: \"@rbxts/react\", version: \"17.0.2\" },\n",
 			"to": ""
 		},
@@ -83,7 +78,7 @@
 		},
 		{
 			"file": "eslint.config.ts",
-			"from": "\t\t\t// Its fix, useSyncExternalStore, is React 18's; react-lua is React 17, where a component\n\t\t\t// subscribes to a controller by setting its state in an effect.\n\t\t\t\"react-x/set-state-in-effect\": \"off\",\n",
+			"from": "\t\t\t\"react-x/set-state-in-effect\": \"off\",\n",
 			"to": ""
 		}
 	]

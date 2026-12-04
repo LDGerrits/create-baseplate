@@ -1,33 +1,21 @@
 [tools]
 node = "24.22.1"
 pnpm = "12.18.0"
-# Some of these are the tools Baseplate's tooling runs, which .baseplate/tooling/kit-tools.json lists:
-# they are pinned at the versions it was built for and move with it (create-baseplate sync or upgrade
-# sets them), and the check fails on one changed by hand. rbx-forge patches Rojo's Studio plugin to
-# connect by itself, and supports the plugin of Rojo 7.7.0 and 7.7.1.
 "github:rojo-rbx/rojo" = "7.7.1"
 "github:howmanyslop/sloptor" = "2.8.3"
 "github:lune-org/lune" = "0.11.1"
-# Formats the game's JSON and TypeScript; one binary for the platform, instead of npm's.
 "aqua:biomejs/biome" = "2.6.6"
 "aqua:rhysd/actionlint" = "1.7.12"
 "github:JohnnyMorganz/luau-lsp" = "1.70.1"
 "github:JohnnyMorganz/StyLua" = "2.6.0"
-# From aqua, which marks the binary executable; the GitHub release zip doesn't.
 "aqua:Kampfkarren/selene" = "0.32.0"
 "github:Anime-Vanguards/roblox-engine-emulator" = { version = "0.17.0", bin = "ree" }
 "github:Anime-Vanguards/roblox-ui-renderer" = { version = "0.17.0", bin = "rur-native" }
 "github:Anime-Vanguards/roblox-object-renderer" = { version = "0.15.0", bin = "ror" }
-# Reads and merges .rbxm world files as text: `rbx-merge textconv <file>`, and git's diff and merge.
 "github:kennethloeffler/rbx-merge" = "0.2.0"
 
 [settings]
-# mise.lock records each tool's download and checksum for these platforms; `mise install` refuses a
-# download that doesn't match, and, being locked, a tool the lock doesn't list. After changing a pin
-# above by hand, run `mise lock` and commit mise.lock; on Renovate's updates,
-# .github/workflows/renovate-fixups.yml does it.
 locked = true
-# The platforms Baseplate supports: ree, ror and rbx-merge ship builds for these alone.
 lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]
 
 [env]
@@ -40,5 +28,4 @@ _.path = [
 NODE_COMPILE_CACHE = "{{config_root}}/.baseplate/tooling/node_modules/.cache/node-compile-cache"
 
 [task_config]
-# Baseplate's tasks. A task of the same name in this file takes precedence over Baseplate's.
 includes = [".baseplate/tooling/tasks.toml"]

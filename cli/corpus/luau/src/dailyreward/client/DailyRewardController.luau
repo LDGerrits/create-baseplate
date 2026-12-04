@@ -13,10 +13,12 @@ local listeners: { [(DailyReward) -> ()]: true } = {}
 function DailyRewardController.start()
 	DailyRewardNetwork.changed:connect(function(secondsLeft)
 		reward = Reward.fromSecondsLeft(secondsLeft)
+
 		for listener in listeners do
 			listener(reward)
 		end
 	end)
+
 	DailyRewardNetwork.request:fire()
 end
 
@@ -26,6 +28,7 @@ end
 
 function DailyRewardController.subscribe(listener: (DailyReward) -> ()): () -> ()
 	listeners[listener] = true
+
 	return function()
 		listeners[listener] = nil
 	end

@@ -15,7 +15,6 @@ describe("CoinPickupService touch", () => {
 		const currency = new CurrencyService();
 		const service = new CoinPickupService(currency);
 		const player = new Instance("Folder") as unknown as Player;
-		// No player joins a test run, so say who the character belongs to.
 		jest.spyOn(service, "playerOf").mockReturnValue(player);
 
 		const coin = new Instance("Part");

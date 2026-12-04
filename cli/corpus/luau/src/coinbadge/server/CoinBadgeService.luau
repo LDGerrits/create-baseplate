@@ -5,19 +5,19 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local CurrencyService = require(ServerScriptService.currency.CurrencyService)
 
 local BADGE_COINS = 100
--- The badge's id on the Creator Hub.
 local BADGE_ID = 0
 
 local CoinBadgeService = {}
 
 local earned: { [number]: true } = {}
 
--- True the first time a player's coins reach the badge's goal.
 function CoinBadgeService.earn(userId: number, coins: number): boolean
 	if coins < BADGE_COINS or earned[userId] then
 		return false
 	end
+
 	earned[userId] = true
+
 	return true
 end
 
@@ -34,6 +34,7 @@ function CoinBadgeService.start()
 			award(player)
 		end
 	end)
+
 	Players.PlayerRemoving:Connect(function(player)
 		earned[player.UserId] = nil
 	end)

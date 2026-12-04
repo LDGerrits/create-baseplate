@@ -5,6 +5,7 @@ local Reflex = require(ReplicatedStorage.Packages.Reflex)
 
 type PlayerData = PlayerData.PlayerData
 export type State = { [string]: PlayerData? }
+
 export type Actions = {
 	loadPlayerData: (name: string, data: PlayerData) -> State,
 	closePlayerData: (name: string) -> State,
@@ -14,6 +15,7 @@ export type Actions = {
 local function with(state: State, name: string, data: PlayerData?): State
 	local copy = table.clone(state)
 	copy[name] = data
+
 	return copy
 end
 

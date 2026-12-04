@@ -95,8 +95,8 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 			tree: JSON.parse(
 				replaceIn(
 					JSON.stringify(rogen.tree).replaceAll('"node_modules/', '"../../node_modules/'),
-					'{"optional":"include"}',
-					'{"optional":"../../include"}',
+					'"$path":"include"',
+					'"$path":"../../include"',
 				),
 			),
 		};

@@ -4,13 +4,13 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, gameSettings, generatedProjects, placesOf } from "../lib/game.ts";
+import { gameProjectOf, gameRoot, placesOf } from "../lib/game.ts";
 import { mergeSourcemaps, type SourcemapNode } from "../lib/sourcemap.ts";
 
 const root = gameRoot();
 const maps: SourcemapNode[] = [];
 for (const place of placesOf(root)) {
-	const project = path.join(root, place.dir, generatedProjects(gameSettings(root).adopted).game);
+	const project = path.join(root, place.dir, gameProjectOf(root, place.dir));
 	if (!fs.existsSync(project)) {
 		console.error(`${path.relative(root, project)} is missing: run \`mise run generate\`.`);
 		process.exit(1);

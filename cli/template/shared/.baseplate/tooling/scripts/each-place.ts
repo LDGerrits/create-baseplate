@@ -1,13 +1,13 @@
 // Each runs only if the one before it passed. In a step, {root} is the repo root, {dir} the place's
-// folder, {place} its name, {game} and {test} the game project file and its copy for Jest that
-// `mise run generate` writes, and, in a TypeScript game, {tsconfig} the tsconfig that compiles it (the
+// folder, {place} its name, {game} the project file the place is built from
+// (gameProjectOf), {test} its copy for Jest, and, in a TypeScript game, {tsconfig} the tsconfig that compiles it (the
 // root's tsconfig.json, or tsconfig.<place>.json: Sloptor writes only inside its tsconfig's folder).
 // `mkdir <folder>` makes a folder and the folders above it. The steps also get ROOT, PLACE and
 // TSCONFIG as environment variables.
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
-import { gameRoot, gameSettings, generatedProjects, placesOf } from "../lib/game.ts";
+import { gameProjectOf, gameRoot, gameSettings, generatedProjects, placesOf } from "../lib/game.ts";
 
 const ROOT = gameRoot();
 // The places, from the game's files: a game with several keeps each in projects/<place>.
@@ -86,6 +86,7 @@ async function runTarget(target: Target, write: (text: string) => void, inherit:
 		root: ROOT,
 		...target,
 		...generatedProjects(gameSettings(ROOT).adopted),
+		game: gameProjectOf(ROOT, path.relative(ROOT, target.dir).replaceAll("\\", "/") || "."),
 	};
 	if (multi) write(`── ${target.place}\n`);
 	for (const [index, step] of steps.entries()) {

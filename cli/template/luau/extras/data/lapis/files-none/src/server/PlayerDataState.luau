@@ -31,6 +31,7 @@ local function leaderstat(player: Player, coins: number): IntValue
 	value.Value = coins
 	value.Parent = leaderstats
 	leaderstats.Parent = player
+
 	return value
 end
 
@@ -40,13 +41,16 @@ local function load(player: Player)
 		player:Kick("Your data didn't load. Please rejoin.")
 		return
 	end
+
 	if player.Parent ~= Players then
 		document:close():catch(warn)
 		return
 	end
+
 	document:beforeClose(function()
 		sessions[player] = nil
 	end)
+
 	sessions[player] = { document = document, coins = leaderstat(player, document:read().coins) }
 end
 

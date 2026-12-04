@@ -15,6 +15,7 @@ local function set(name: string, data: PlayerData?)
 	setAll(function(all)
 		local copy = table.clone(all)
 		copy[name] = data
+
 		return copy
 	end)
 end

@@ -1,5 +1,5 @@
 std = "roblox"
+exclude = ["Packages/**", "ServerPackages/**", "DevPackages/**", "**/node_modules/**"]
 
 [lints]
-# Vide takes an instance's properties and its children in one table.
 mixed_table = "allow"

@@ -198,8 +198,8 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 			{ waitFor: /Will you be using Luau or TypeScript/, send: "\r" },
 			{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
 			{ waitFor: /one place, or several/, send: "\r" },
-			{ waitFor: /folders be laid out/, send: "\r" },
-			{ waitFor: /map live in files in git/, send: "\r" },
+			{ waitFor: /like to use Rogen/, send: "\r" },
+			{ waitFor: /map live in files/, send: "\r" },
 			{ waitFor: /use the recommended setup/, send: "\r" },
 			{ waitFor: /Which coding agents will you use/, send: "\r" },
 			{ waitFor: /initialize a Git repository/, send: "\u001b[C\r" },
@@ -234,13 +234,13 @@ test("several places take Rogen's layout without asking, and say so", { skip: !h
 	const { shown, status } = await atTerminal(cwd, "coin-rush --language luau --no-install --no-git", [
 		{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
 		{ waitFor: /one place, or several/, send: "\u001b[B\r" },
-		{ waitFor: /map live in files in git/, send: "\r" },
+		{ waitFor: /map live in files/, send: "\r" },
 		{ waitFor: /use the recommended setup/, send: "\r" },
 		{ waitFor: /Which coding agents will you use/, send: "\r" },
 	]);
 	assert.equal(status, 0, shown);
-	assert.match(shown, /Several places are laid out by area, with Rogen/);
-	assert.doesNotMatch(shown, /folders be laid out/);
+	assert.match(shown, /Several places need Rogen/);
+	assert.doesNotMatch(shown, /like to use Rogen/);
 	const record = recordOf(path.join(cwd, "coin-rush"));
 	assert.deepEqual([record.addOns.places, record.addOns.layout], ["multi", "rogen"]);
 });
@@ -254,7 +254,7 @@ test("choosing each part offers every UI library, whatever the later questions r
 		"coin-rush --language typescript --places single --managed partial --no-install --no-git",
 		[
 			{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
-			{ waitFor: /folders be laid out/, send: "\r" },
+			{ waitFor: /like to use Rogen/, send: "\r" },
 			{ waitFor: /use the recommended setup/, send: "\u001b[C\r" },
 			{ waitFor: /Which UI library/, send: "\u001b[B\r" },
 			{ waitFor: /client state/, send: "\r" },
@@ -305,8 +305,8 @@ test("flags for a starter's libraries imply the starter: the start question is s
 	const cwd = tempDir();
 	const { shown, status } = await atTerminal(cwd, "coin-rush --language luau --ui vide --no-install --no-git", [
 		{ waitFor: /one place, or several/, send: "\r" },
-		{ waitFor: /folders be laid out/, send: "\r" },
-		{ waitFor: /map live in files in git/, send: "\r" },
+		{ waitFor: /like to use Rogen/, send: "\r" },
+		{ waitFor: /map live in files/, send: "\r" },
 		{ waitFor: /use the recommended setup/, send: "\r" },
 		{ waitFor: /Which coding agents will you use/, send: "\r" },
 	]);
