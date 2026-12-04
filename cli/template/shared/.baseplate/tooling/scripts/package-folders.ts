@@ -4,6 +4,7 @@ import { gameRoot, pathsIn } from "../lib/game.ts";
 
 const INSTALLED = ["node_modules", "Packages", "ServerPackages", "DevPackages", "include"];
 const MOUNTED = new Set(["src", "out", "include", "Packages", "ServerPackages", "DevPackages"]);
+const SIDES = new Set(["server", "client", "shared"]);
 const UNCHECKED = `${JSON.stringify({ languageMode: "nocheck", lint: { "*": false } })}\n`;
 
 const root = gameRoot();
@@ -27,6 +28,11 @@ for (const file of [".", ...places]
 		const inside = path.relative(root, target).split(path.sep);
 		if (inside.some((part) => MOUNTED.has(part)) && path.extname(target) === "") {
 			fs.mkdirSync(target, { recursive: true });
+			const [top, side, ...below] = inside;
+			// The compiler removes an output folder that has no source folder.
+			if (top === "out" && below.length === 0 && SIDES.has(side ?? "")) {
+				fs.mkdirSync(path.join(root, "src", side as string), { recursive: true });
+			}
 		}
 	}
 }
