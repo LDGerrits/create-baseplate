@@ -5,7 +5,7 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 # Build UI
 
-React from `@rbxts/react`. `src/client/runtime.client.tsx` mounts the root, `App` in `src/client/app.tsx`, into the player's PlayerGui inside a `RemProvider`. `App` puts each screen in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself:
+React from `@rbxts/react`. After starting Flamework, `src/client/runtime.client.tsx` mounts the root, `<App />` inside `<Providers>`. `mount` (`src/ui/client/mount.tsx`) renders it into the player's PlayerGui, in React's strict mode. `Providers` (`src/client/providers.tsx`) holds what every screen reads, the rem and the game's store when it has one: a new context goes there, not in the runtime. `App` (`src/client/app.tsx`) puts each screen in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself:
 
 ```tsx
 // src/client/app.tsx
@@ -78,7 +78,7 @@ A value only one feature uses stays in its controller, as above. A value several
 
 React reads its dev flags once, when it first loads: `src/client/react-config.ts` sets them, and the runtime imports it first; keep it first.
 
-Each component has a story beside it, `<component>.story.tsx`, made with `CreateReactStory` from `@rbxts/ui-labs`. A story renders the component alone, inside a `Frame`, so pass in through props what comes from controllers; a root that is a `ScreenGui` draws nothing there.
+Each component that draws has a story beside it, `<component>.story.tsx`, made with `CreateReactStory` from `@rbxts/ui-labs`. A story renders the component alone, inside a `Frame`, so pass in through props what comes from controllers. A provider, or a `Layer` that holds only a `ScreenGui`, draws nothing there and has none.
 
 `mise run ui` renders every story offline and prints each picture's path. Open each picture you changed and look at it: text cut off, overlap, alignment, the empty state.
 

@@ -120,5 +120,13 @@ function clientToServer(text: string, name: string): string[] {
 function trustedHandler(text: string, remote: string): boolean {
 	const lines = text.split("\n");
 	const handler = new RegExp(`\\.${remote}\\s*\\.\\s*(?:connect|setCallback)\\s*\\(`);
-	return lines.some((line, i) => handler.test(line) && i > 0 && TRUSTS.test(lines[i - 1] ?? ""));
+	// Reflex's broadcaster starts a player once; a client asking again changes nothing.
+	const startsBroadcast = new RegExp(
+		`\\.${remote}\\s*\\.\\s*connect\\s*\\(\\s*\\(?\\s*(\\w+)\\s*\\)?\\s*=>\\s*\\w+\\.start\\(\\s*\\1\\s*\\)\\s*\\)`,
+	);
+	return lines.some(
+		(line, i) =>
+			(handler.test(line) && i > 0 && TRUSTS.test(lines[i - 1] ?? "")) ||
+			(startsBroadcast.test(line) && /\bcreateBroadcaster\b/.test(text)),
+	);
 }
