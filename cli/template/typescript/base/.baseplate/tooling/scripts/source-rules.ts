@@ -32,6 +32,32 @@ export function disableErrors(file: string, source: string): string[] {
 
 const optedOut = (source: string, marker: string) => new RegExp(`//\\s*${marker}:\\s*\\S`).test(source);
 
+const LIFECYCLE = new Set(["constructor", "onInit", "onStart", "onTick", "onPhysics", "onRender"]);
+
+/** The bodies of the classes `code` declares. */
+function classBodies(code: string): string[] {
+	return [...code.matchAll(/\bclass\s+\w+[^{]*\{/g)].map((found) => {
+		const open = (found.index ?? 0) + found[0].length - 1;
+		let depth = 0;
+		for (let i = open; i < code.length; i++) {
+			if (code[i] === "{") depth++;
+			else if (code[i] === "}" && --depth === 0) return code.slice(open + 1, i);
+		}
+		return code.slice(open + 1);
+	});
+}
+
+/** Whether a class in `source` has a method others call: one that is neither private nor protected, nor one of Flamework's lifecycle hooks. */
+export function hasPublicMethod(source: string): boolean {
+	return classBodies(typescriptCode(source)).some((body) =>
+		[...body.matchAll(/^\t(?:public\s+|static\s+|async\s+)*(\w+)\s*(?:<[^>\n]*>)?\s*\(/gm)].some(
+			([, name]) => !LIFECYCLE.has(name ?? ""),
+		),
+	);
+}
+
+const DATA_STORE = /\bfrom\s*["']@rbxts\/(?:lapis|profile-store)["']/;
+
 export function specErrors(files: string[], read: (file: string) => string): string[] {
 	const present = new Set(files);
 	return files
@@ -41,10 +67,13 @@ export function specErrors(files: string[], read: (file: string) => string): str
 				!present.has(file.replace(/\.ts$/, ".spec.ts")) &&
 				!present.has(file.replace(/\.ts$/, ".engine.spec.ts")),
 		)
-		.filter((file) => !optedOut(read(file), "no-spec"))
+		.filter((file) => {
+			const source = read(file);
+			return hasPublicMethod(source) && !DATA_STORE.test(source) && !optedOut(source, "no-spec");
+		})
 		.map(
 			(file) =>
-				`${file}: a service has a spec beside it, ${path.posix.basename(file, ".ts")}.spec.ts (or .engine.spec.ts, for rules only the real engine runs), that tests its rules (see .agents/skills/write-tests/SKILL.md). If it only wires other code, say so at its top: \`// no-spec: <why>\`.`,
+				`${file}: a service with a public method has a spec beside it, ${path.posix.basename(file, ".ts")}.spec.ts (or .engine.spec.ts, for rules only the real engine runs), that tests its rules (see .agents/skills/write-tests/SKILL.md). If the method only wires other code, say so at the file's top: \`// no-spec: <why>\`.`,
 		);
 }
 
@@ -78,6 +107,11 @@ export function e2eErrors(
 	});
 }
 
+const DRAWN = /(?<![\w$.)\]])<(?!(?:screengui|billboardgui|surfacegui)\b)[a-z]\w*[\s/>]/;
+
+/** Whether `source` draws something of its own: an instance besides a ScreenGui-like container, which a story can't show. */
+export const draws = (source: string) => DRAWN.test(typescriptCode(source));
+
 export function storyErrors(files: string[], read: (file: string) => string): string[] {
 	const present = new Set(files);
 	return files
@@ -85,10 +119,11 @@ export function storyErrors(files: string[], read: (file: string) => string): st
 			(file) =>
 				file.endsWith(".tsx") && !/\.(story|spec)\.tsx$|-controller\.tsx$|(^|\/)(app|runtime\.client)\.tsx$/.test(file),
 		)
-		.filter((file) => !present.has(file.replace(/\.tsx$/, ".story.tsx")) && !optedOut(read(file), "no-story"))
+		.filter((file) => !present.has(file.replace(/\.tsx$/, ".story.tsx")))
+		.filter((file) => draws(read(file)) && !optedOut(read(file), "no-story"))
 		.map(
 			(file) =>
-				`${file}: a component has a story beside it, ${path.posix.basename(file, ".tsx")}.story.tsx, which \`mise run ui\` renders (see .agents/skills/build-ui/SKILL.md). If the file draws nothing on its own, say so at its top: \`// no-story: <why>\`.`,
+				`${file}: a component that draws has a story beside it, ${path.posix.basename(file, ".tsx")}.story.tsx, which \`mise run ui\` renders (see .agents/skills/build-ui/SKILL.md). If a story can't show it, say so at its top: \`// no-story: <why>\`.`,
 		);
 }
 

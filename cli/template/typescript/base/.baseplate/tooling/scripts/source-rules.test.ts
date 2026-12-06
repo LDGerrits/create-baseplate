@@ -4,6 +4,7 @@ import {
 	disableErrors,
 	duplicateErrors,
 	e2eErrors,
+	hasPublicMethod,
 	mountedScopes,
 	namingErrors,
 	packageErrors,
@@ -45,19 +46,32 @@ test("an eslint-disable comment says why", () => {
 
 const sources = (files: Record<string, string>) => [Object.keys(files), (file: string) => files[file] ?? ""] as const;
 
-test("a service has a spec, unless it says why not", () => {
+test("a service with a public method has a spec, unless it says why not", () => {
+	const api =
+		"@Service()\nexport class X {\n\tconstructor(private readonly y: Y) {}\n\n\tbuy(player: Player) {\n\t\treturn 1;\n\t}\n}\n";
 	const [files, read] = sources({
-		"src/features/shop/server/shop-service.ts": "",
-		"src/features/shop/server/shop-service.spec.ts": "",
-		"src/features/arena/server/arena-service.ts": "",
-		"src/features/arena/server/arena-service.engine.spec.ts": "",
-		"src/features/bank/server/bank-service.ts": "",
-		"src/features/spin/server/spin-service.ts": "// no-spec: it only starts the spin system, whose spec tests it",
+		"src/shop/server/shop-service.ts": api,
+		"src/shop/server/shop-service.spec.ts": "",
+		"src/arena/server/arena-service.ts": api,
+		"src/arena/server/arena-service.engine.spec.ts": "",
+		"src/bank/server/bank-service.ts": api,
+		"src/timer/server/timer-service.ts":
+			"@Service()\nexport class X implements OnStart {\n\tonStart() {\n\t\tprint(1);\n\t}\n\n\tprivate tick() {}\n}\n",
+		"src/save/server/save-service.ts": `import { createCollection } from "@rbxts/lapis";\n${api}`,
+		"src/spin/server/spin-service.ts": `// no-spec: it only starts the spin system, whose spec tests it\n${api}`,
 	});
 	assert.deepEqual(
 		specErrors(files, read).map((error) => error.split(":")[0]),
-		["src/features/bank/server/bank-service.ts"],
+		["src/bank/server/bank-service.ts"],
 	);
+});
+
+test("a public method is one others can call", () => {
+	const wrap = (body: string) => `export class X {\n${body}\n}\nfunction helper() {\n\tprint(1);\n}\n`;
+	assert.equal(hasPublicMethod(wrap("\tbuy() {}")), true);
+	assert.equal(hasPublicMethod(wrap("\tpublic async claim<T>(value: T) {}")), true);
+	assert.equal(hasPublicMethod(wrap("\tonStart() {}\n\tprivate load() {}\n\tprotected save() {}")), false);
+	assert.equal(hasPublicMethod(wrap("\treadonly changed = new Signal();")), false);
 });
 
 test("a feature with remotes has an end-to-end test, unless it says why not", () => {
@@ -80,18 +94,22 @@ test("a feature with remotes has an end-to-end test, unless it says why not", ()
 	);
 });
 
-test("a component has a story, unless it says why not", () => {
+test("a component that draws has a story, unless it says why not", () => {
+	const label = 'export function X() {\n\treturn <textlabel Text="x" />;\n}\n';
 	const [files, read] = sources({
-		"src/features/shop/client/shop-panel.tsx": "",
-		"src/features/shop/client/shop-panel.story.tsx": "",
-		"src/features/shop/client/price-tag.tsx": "",
-		"src/client/app.tsx": "",
-		"src/features/shop/client/shop-controller.tsx": "",
-		"src/features/shop/client/frame-wrapper.tsx": "// no-story: it only passes its children through",
+		"src/shop/client/shop-panel.tsx": label,
+		"src/shop/client/shop-panel.story.tsx": "",
+		"src/shop/client/price-tag.tsx": label,
+		"src/client/app.tsx": label,
+		"src/shop/client/shop-controller.tsx": label,
+		"src/shop/client/frame-wrapper.tsx": `// no-story: it only passes its children through\n${label}`,
+		"src/ui/client/layer.tsx": "export function Layer() {\n\treturn <screengui ResetOnSpawn={false} />;\n}\n",
+		"src/client/providers.tsx":
+			"export function Providers({ children }: PropsWithChildren) {\n\tconst [x] = useState<number>(1);\n\treturn <RemProvider>{children}</RemProvider>;\n}\n",
 	});
 	assert.deepEqual(
 		storyErrors(files, read).map((error) => error.split(":")[0]),
-		["src/features/shop/client/price-tag.tsx"],
+		["src/shop/client/price-tag.tsx"],
 	);
 });
 

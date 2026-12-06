@@ -9,7 +9,6 @@ const broadcaster = createBroadcaster({
 	dispatch: (player, actions) => events.dispatch.fire(player, actions),
 });
 
-// trusts-client: starting a player's broadcast again does nothing.
 events.start.connect((player) => broadcaster.start(player));
 
 export const store = combineProducers(slices);

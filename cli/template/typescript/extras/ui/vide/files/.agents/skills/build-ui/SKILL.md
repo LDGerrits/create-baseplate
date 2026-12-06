@@ -7,21 +7,11 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 Vide from `@rbxts/vide`. Components are functions that run once and return instances. State lives in sources, read by calling them (`clicks()`), and a prop given a function updates when the sources it reads change (`` Text={() => `Clicks: ${clicks()}`} ``). Make state with `source`, derive values with `derive`, run code when sources change with `effect`, and dispose of subscriptions with `cleanup`.
 
-After starting Flamework, the client's runtime mounts the root, `App` in `src/client/app.tsx`, into the player's PlayerGui:
-
-```tsx
-// src/client/runtime.client.tsx
-import { Players, RunService } from "@rbxts/services";
-import Vide, { mount } from "@rbxts/vide";
-import { App } from "./app";
-
-Vide.strict = RunService.IsStudio();
-mount(() => <App />, Players.LocalPlayer.WaitForChild("PlayerGui"));
-```
+After starting Flamework, the client's runtime (`src/client/runtime.client.tsx`) mounts the root, `App` in `src/client/app.tsx`, with `mount(() => <App />)`. `mount` (`src/ui/client/mount.ts`) puts it in the player's PlayerGui, with Vide's strict mode on in Studio.
 
 `App` puts each screen in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` from `src/ui/client/rem.ts`, read in a function prop so it follows the screen: `Size={() => UDim2.fromOffset(rem(12), rem(3))}`. One rem is 16 pixels on a 1080p screen. When a second screen needs the same piece, make it a component in `src/ui/client/` with its story.
 
-Each component has a story beside it, `<component>.story.tsx`, made with `CreateVideStory` from `@rbxts/ui-labs`. A story renders the component alone, inside a `Frame`, so pass in through props what comes from controllers; a root that is a `ScreenGui` draws nothing there.
+Each component that draws has a story beside it, `<component>.story.tsx`, made with `CreateVideStory` from `@rbxts/ui-labs`. A story renders the component alone, inside a `Frame`, so pass in through props what comes from controllers. A `Layer`, which holds only a `ScreenGui`, draws nothing there and has none.
 
 `mise run ui` renders every story offline and prints each picture's path. Open each picture you changed and look at it: text cut off, overlap, alignment, the empty state.
 

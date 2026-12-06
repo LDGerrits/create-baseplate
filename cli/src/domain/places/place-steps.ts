@@ -25,13 +25,14 @@ export const placesExtra = (language: Language, managed: Managed, file: string) 
 		"utf8",
 	);
 
-/** A starter's files that are each place's own, its entry scripts and UI root; the rest of `src/` is shared. */
+/** A starter's files that are each place's own, its entry scripts, UI root and the root's providers; the rest of `src/` is shared. */
 export const PLACE_FILES: Record<Language, string[]> = {
 	typescript: [
 		"src/server/runtime.server.ts",
 		"src/client/runtime.client.tsx",
 		"src/client/react-config.ts",
 		"src/client/app.tsx",
+		"src/client/providers.tsx",
 		"src/client/ui.storybook.ts",
 	],
 	luau: ["src/client/App.luau", "src/client/Ui.client.luau", "src/client/Game.storybook.luau"],

@@ -68,6 +68,23 @@ events.buy.connect(() => {});`);
 	assert.deepEqual(remotes(noReason), ["click", "buy", "shop"]);
 });
 
+test("a remote that only starts Reflex's broadcast for its sender needs no middleware", () => {
+	const network = `interface ClientToServer {\n\tstart(): void;\n}\nexport const StoreNetwork = Networking.createEvent<ClientToServer, {}>();`;
+	const server = (handler: string) =>
+		unguardedRemotes(
+			new Map([
+				["src/shared/store-network.ts", network],
+				[
+					"src/server/store.ts",
+					`import { StoreNetwork } from "../shared/store-network";\nconst events = StoreNetwork.createServer({});\nconst broadcaster = createBroadcaster({ producers: slices });\n${handler}`,
+				],
+			]),
+		);
+	assert.deepEqual(server("events.start.connect((player) => broadcaster.start(player));"), []);
+	assert.equal(server("events.start.connect((player) => broadcaster.start(other));").length, 1);
+	assert.equal(server("events.start.connect((player) => { give(player); broadcaster.start(player); });").length, 1);
+});
+
 test("functions are checked too, and client code isn't", () => {
 	const fn = NETWORK.replace("createEvent", "createFunction");
 	assert.deepEqual(remotes(check("const fns = ShopNetwork.createServer({});", fn)), ["click", "buy", "shop"]);

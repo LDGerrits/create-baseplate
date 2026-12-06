@@ -60,10 +60,10 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 Code is in `src/`, by where it runs: a `server/` folder only on the server, never sent to clients (rules, validation and secrets go there); `client/` only on the player's device; `shared/` on both, which can't import server or client code (ESLint enforces the sides). The game's own code sits in `src/server/`, `src/client/` and `src/shared/` directly:
 
-- `server/runtime.server.ts` starts every Flamework service and component in a `server/` folder named `<name>-service.ts` or `<name>-component.ts`, and `client/runtime.client.tsx` every controller and component in a `client/` folder named `<name>-controller.ts` or `<name>-component.ts`, then mounts the UI. Their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported.
-- `client/app.tsx` is the UI root.
+- `server/runtime.server.ts` starts every Flamework service in a `server/` folder named `<name>-service.ts`, and `client/runtime.client.tsx` every controller in a `client/` folder named `<name>-controller.ts`, then mounts the UI. Their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported.
+- `client/app.tsx` is the UI root: the screens, in their layers. `client/providers.tsx` wraps it in what every screen reads.
 
-An area of the game with several files of its own gets a folder, holding its sides: the UI's building blocks are in `src/ui/client/`, and a shop would be `src/shop/server/`, `src/shop/client/` and `src/shop/shared/`. Keep a file flat until its area needs that. Name each file after what it holds: `inventory-service.ts`.
+An area of the game with several files of its own gets a folder, holding its sides: a shop would be `src/shop/server/`, `src/shop/client/` (its screens too) and `src/shop/shared/`. `src/ui/client/` holds the UI's building blocks, which know nothing of the game. Keep a file flat until its area needs that. Name each file after what it holds: `inventory-service.ts`.
 
 Code meets in two ways. Import directly by default: a feature imports the service it needs. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, a `Signal` from `@rbxutil/signal`: `readonly changed = new Signal<[player: Player, coins: number]>();`. Never a string-keyed event bus.
 

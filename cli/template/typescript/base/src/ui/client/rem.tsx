@@ -1,4 +1,3 @@
-// no-story: a provider and a hook.
 import { useViewport } from "@rbxts/pretty-react-hooks";
 import React, { createContext, type PropsWithChildren, useContext, useState } from "@rbxts/react";
 
