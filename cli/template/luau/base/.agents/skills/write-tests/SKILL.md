@@ -35,8 +35,6 @@ Jest tests, `<Name>.spec.luau` beside the code, with `describe`, `it`, `expect` 
 
 When a decision depends on the time, take `now: number?` as a parameter, as in `function Service.claim(userId: number, now: number?)`, so a spec passes its own times instead of waiting. Fall back to `os.time()` for anything saved or compared across servers (a daily reward, a cooldown that outlives a session): `os.clock()` counts from each server's own start and means nothing on another. Fall back to `os.clock()` only for durations within one server.
 
-To test code against data an earlier version saved (a migration, a field added since), seed the data library's mock store: Player data in `AGENTS.md` shows how for this game's library. <!-- when: starter=true -->
-
 jest-lua follows Jest's API with Luau names: `expect(x).toBe(y)`, `toEqual`, `toBeNil`, `toThrow`, `jest.fn()`. Its docs: https://jsdotlua.github.io/jest-lua/.
 
 <!-- when: starter=true -->

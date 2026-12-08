@@ -13,15 +13,28 @@ end
 
 local rem = Vide.source(BASE_REM)
 
-local camera = Workspace.CurrentCamera
-if camera then
-	local function follow()
+local resized: RBXScriptConnection?
+
+local function follow()
+	if resized then
+		resized:Disconnect()
+	end
+
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+
+	local function update()
 		rem(remFor(camera.ViewportSize))
 	end
 
-	follow()
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(follow)
+	update()
+	resized = camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
 end
+
+follow()
+Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(follow)
 
 return function(units: number): number
 	return units * rem()

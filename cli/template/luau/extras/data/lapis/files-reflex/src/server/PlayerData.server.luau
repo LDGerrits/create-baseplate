@@ -7,7 +7,6 @@ local DataStoreServiceMock = require(ServerScriptService.ServerPackages.DataStor
 local Lapis = require(ServerScriptService.ServerPackages.Lapis)
 local PlayerData = require(ReplicatedStorage.Shared.PlayerData)
 local PlayerDataSlice = require(ReplicatedStorage.Shared.PlayerDataSlice)
-local t = require(ReplicatedStorage.Packages.t)
 local Store = require(script.Parent.Store)
 
 if RunService:IsStudio() then
@@ -16,10 +15,7 @@ if RunService:IsStudio() then
 	})
 end
 
-local collection = Lapis.createCollection("PlayerData", {
-	defaultData = PlayerData.DEFAULT,
-	validate = t.strictInterface({ coins = t.number }),
-})
+local collection = Lapis.createCollection("PlayerData", PlayerData.COLLECTION)
 
 local documents = {}
 
@@ -35,7 +31,7 @@ local function load(player: Player)
 		return
 	end
 
-	local unsubscribe = Store:subscribe(PlayerDataSlice.selectPlayerData(player.Name), function(value)
+	local unsubscribe = Store:subscribe(PlayerDataSlice.selectPlayerData(player.Name), function(value: PlayerData.PlayerData?)
 		if value then
 			document:write(value)
 		end

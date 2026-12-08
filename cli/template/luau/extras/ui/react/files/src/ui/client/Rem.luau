@@ -18,20 +18,35 @@ local function Provider(props: { children: React.ReactNode? })
 	local rem, setRem = React.useState(BASE_REM)
 
 	React.useEffect(function()
-		local camera = Workspace.CurrentCamera
-		if not camera then
-			return
-		end
+		local resized: RBXScriptConnection?
 
 		local function follow()
-			setRem(remFor(camera.ViewportSize))
+			if resized then
+				resized:Disconnect()
+			end
+
+			local camera = Workspace.CurrentCamera
+			if not camera then
+				return
+			end
+
+			local function update()
+				setRem(remFor(camera.ViewportSize))
+			end
+
+			update()
+			resized = camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
 		end
 
 		follow()
-		local connection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(follow)
+		local swapped = Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(follow)
 
 		return function()
-			connection:Disconnect()
+			swapped:Disconnect()
+
+			if resized then
+				resized:Disconnect()
+			end
 		end
 	end, {})
 

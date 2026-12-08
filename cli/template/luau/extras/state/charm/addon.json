@@ -26,6 +26,26 @@
 		{
 			"when": "data=lapis|profilestore, ui=react",
 			"files": "files-data-react"
+		},
+		{
+			"when": "ui=vide",
+			"replaceText": [
+				{
+					"file": ".agents/skills/build-ui/SKILL.md",
+					"from": "What a component shows from outside itself comes from a controller; what only that component shows, such as an open panel, stays in its own `Vide.source`.",
+					"to": "A component reads what it shows from outside itself from Charm signals, with `useAtom(getter)` from `ReplicatedStorage.Packages.VideCharm` (the State section of `AGENTS.md`); a controller sets them from what the server sends, and keeps no state for the UI. What only that component shows, such as an open panel, stays in its own `Vide.source`. Its story sets the signals it reads before rendering. A component that asks the server for something takes the request as a prop (`onClaim`), and the screen that places it passes the feature's controller's function, so the story needs no controller."
+				}
+			]
+		},
+		{
+			"when": "ui=react",
+			"replaceText": [
+				{
+					"file": ".agents/skills/build-ui/SKILL.md",
+					"from": "What a component shows from outside itself comes from a controller; what only that component shows, such as an open panel, stays in its own `React.useState`.",
+					"to": "A component reads what it shows from outside itself from Charm signals, with `useAtom(getter)` from `ReplicatedStorage.Packages.ReactCharm` (the State section of `AGENTS.md`); a controller sets them from what the server sends, and keeps no state for the UI. What only that component shows, such as an open panel, stays in its own `React.useState`. Its story sets the signals it reads before rendering. A component that asks the server for something takes the request as a prop (`onClaim`), and the screen that places it passes the feature's controller's function, so the story needs no controller."
+				}
+			]
 		}
 	]
 }

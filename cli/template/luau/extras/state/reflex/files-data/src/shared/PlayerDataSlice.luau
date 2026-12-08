@@ -28,7 +28,14 @@ local slice = Reflex.createProducer({} :: State, {
 	end,
 	addCoins = function(state: State, name: string, amount: number): State
 		local data = state[name]
-		return if data then with(state, name, { coins = data.coins + amount }) else state
+		if not data then
+			return state
+		end
+
+		local changed = table.clone(data)
+		changed.coins += amount
+
+		return with(state, name, changed)
 	end,
 })
 
@@ -38,7 +45,21 @@ local function selectPlayerData(name: string)
 	end
 end
 
+local function ownPlayerDataAction(name: string, action: Reflex.BroadcastAction): Reflex.BroadcastAction?
+	if slice:getDispatchers()[action.name] ~= nil and action.arguments[1] ~= name then
+		return nil
+	end
+
+	return action
+end
+
+local function ownPlayerData(name: string, state: State): State
+	return { [name] = state[name] }
+end
+
 return {
+	ownPlayerDataAction = ownPlayerDataAction,
+	ownPlayerData = ownPlayerData,
 	slice = slice,
 	selectPlayerData = selectPlayerData,
 }
