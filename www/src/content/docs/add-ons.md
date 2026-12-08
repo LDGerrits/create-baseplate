@@ -43,13 +43,13 @@ By default, a game follows Roblox's [partially managed](https://create.roblox.co
 
 ## State: Charm
 
-`--state charm` adds [Charm](https://github.com/littensy/charm), whose signals hold state several systems or screens read, and UI reads one with `useAtom` from `@rbxts/react-charm` (with Vide, `@rbxts/vide-charm`). Packages: `@rbxts/charm`, its UI binding and `@rbxts/charm-sync`. With player data, the server keeps each player's data in a signal, and CharmSync sends each player their own copy into a client signal, as in littensy's fishing-minigame; without player data it adds no files, only its section of `AGENTS.md`.
+`--state charm` adds [Charm](https://github.com/littensy/charm), whose signals hold the state the UI shows (controllers set them and keep none of their own), and UI reads one with `useAtom` from `@rbxts/react-charm` (with Vide, `@rbxts/vide-charm`). Packages: `@rbxts/charm`, its UI binding and `@rbxts/charm-sync`. With player data, the server keeps each player's data in a signal, and CharmSync sends each player their own copy into a client signal, as in littensy's fishing-minigame; without player data it adds no files, only its section of `AGENTS.md`.
 
 To remove it, `mise run add -- --state none`, which takes out its packages, files and section and keeps your own changes.
 
 ## State: Reflex
 
-`--state reflex` adds [Reflex](https://github.com/littensy/reflex), a store made of a slice per game system, read with `useSelector` inside a `ReflexProvider`. Packages: `@rbxts/reflex`, `@rbxts/react-reflex`. With player data, the server and every client hold the same slices (`src/shared/slices.ts`): the server changes its store, whose broadcaster sends each action to the clients, as in littensy's slither and Christopher Buss's template, and the player's data is the `playerData` slice. Without player data the game starts without the store, and its section of `AGENTS.md` shows how to write it with the first slice. Reflex has no Vide binding, so a Vide game takes Charm by default.
+`--state reflex` adds [Reflex](https://github.com/littensy/reflex), a store made of a slice per game system, read with `useSelector` inside a `ReflexProvider`. Packages: `@rbxts/reflex`, `@rbxts/react-reflex`. With player data, the server and every client hold the same slices (`src/shared/slices.ts`): the server changes its store, whose broadcaster sends each client the actions on its own player's data and every other slice's, as in littensy's slither and Christopher Buss's template, and the player's data is the `playerData` slice. Without player data the game starts without the store, and its section of `AGENTS.md` shows how to write it with the first slice. Reflex has no Vide binding, so a Vide game takes Charm by default.
 
 To remove it, `mise run add -- --state none`, which takes out its files and the provider and keeps your own changes.
 
@@ -61,7 +61,7 @@ To remove it, `mise run add -- --data none`, which takes out player data and the
 
 ## Player data: Lapis
 
-`--data lapis` adds the same, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. The data's check, `isPlayerData`, sits beside its shape in `src/player-data/shared/player-data.ts`; Lapis rejects data it doesn't accept. Studio uses `@rbxts/lapis-mockdatastore`. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
+`--data lapis` adds the same, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. The data's check, `isPlayerData`, and the collection's migrations (`PLAYER_DATA_COLLECTION`) sit beside its shape in `src/player-data/shared/player-data.ts`; Lapis rejects data the check doesn't accept, and a spec runs what the first version saved through the migrations, so a field added without one fails the tests. Studio uses `@rbxts/lapis-mockdatastore`. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
 To remove it, `mise run add -- --data none`.
 

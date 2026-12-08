@@ -1,13 +1,12 @@
 ## State
 
-State that several features or screens read lives in Reflex, one slice per game system: a producer holding the system's state and the actions that change it, beside the selectors that read it. Where a value goes:
+State the UI shows lives in Reflex, one slice per game system: a producer holding the system's state and the actions that change it, beside the selectors that read it. Where a value goes:
 
-- A slice of the system that owns it: what several features or screens show, such as coins, the inventory or a round's time left.
-- A feature's controller: state only that feature uses.
-- A component's `useState`: what only that component shows, such as an open panel. Move it to a slice when another screen needs it.
+- A slice of the system that owns it: anything a component shows that comes from outside it, such as coins, a reward's cooldown or a round's time left. Controllers put there what the server sends, and keep no state for the UI themselves.
+- A component's `useState`: what only that component shows, such as an open panel. Move it to a slice when another component needs it.
 
 <!-- when: data=lapis|profilestore -->
-The server and every client hold the same slices, listed in `src/shared/slices.ts`. The server's store (`src/server/store.ts`) is the one to change: its broadcaster sends each action to the clients, whose stores (`src/client/store.ts`) receive them. The player's saved data is the `playerData` slice, keyed by player name. A slice only the client holds, such as a round's time the client counts down, joins the client's store alone:
+The server and every client hold the same slices, listed in `src/shared/slices.ts`. The server's store (`src/server/store.ts`) is the one to change: its broadcaster sends each action to the clients (of `playerData`, only their own player's), whose stores (`src/client/store.ts`) receive them. The player's saved data is the `playerData` slice, keyed by player name. A slice only the client holds, such as a round's time the client counts down, joins the client's store alone:
 <!-- end -->
 <!-- when: data=none -->
 The game starts without a store. Write the first slice with `createProducer`, then a store in `src/client/store.ts`, and add `<ReflexProvider producer={store}>` (`ReflexProvider` from `@rbxts/react-reflex`) to the root's providers, in `src/client/providers.tsx`:
@@ -34,6 +33,7 @@ export const selectSecondsLeft = (state: { readonly round: RoundState }) => stat
 ```ts
 // src/client/store.ts
 import { combineProducers, createBroadcastReceiver } from "@rbxts/reflex";
+import { RunService } from "@rbxts/services";
 import { roundSlice } from "../round/client/round-slice";
 import { slices } from "../shared/slices";
 import { StoreNetwork } from "../shared/store-network";
@@ -45,7 +45,7 @@ const receiver = createBroadcastReceiver({ start: () => events.start.fire() });
 events.dispatch.connect((actions) => receiver.dispatch(actions));
 
 export const store = combineProducers({ ...slices, round: roundSlice });
-store.applyMiddleware(receiver.middleware);
+if (RunService.IsRunning()) store.applyMiddleware(receiver.middleware);
 ```
 <!-- end -->
 <!-- when: data=none -->

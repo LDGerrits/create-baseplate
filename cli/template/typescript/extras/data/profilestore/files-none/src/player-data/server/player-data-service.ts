@@ -40,7 +40,7 @@ export class PlayerDataService implements OnStart {
 		profile.Reconcile();
 		profile.OnSessionEnd.Connect(() => {
 			this.sessions.delete(player);
-			player.Kick("Your data was opened in another server. Please rejoin.");
+			player.Kick("Your data was closed on this server. Please rejoin.");
 		});
 		if (!player.IsDescendantOf(Players)) {
 			profile.EndSession();

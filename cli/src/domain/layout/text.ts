@@ -128,8 +128,14 @@ const TYPESCRIPT: TextEdit[] = [
 		"  ui/client/           the UI's building blocks\n                       an area with several files of its own gets a folder like ui/, holding its sides\n",
 		"                       an area with several files of its own gets a folder in each side, like client/ui/\n",
 	),
-	edit(".agents/skills/build-ui/SKILL.md", '"../daily-reward/client/', '"./daily-reward/', { ui: "react" }),
-	edit(".agents/skills/build-ui/SKILL.md", '"../daily-reward/client/', '"./daily-reward/', { ui: "react" }),
+	edit(".agents/skills/build-ui/SKILL.md", '"../daily-reward/client/', '"./daily-reward/', {
+		ui: "react",
+		state: "none",
+	}),
+	edit(".agents/skills/build-ui/SKILL.md", '"../daily-reward/client/', '"./daily-reward/', {
+		ui: "react",
+		state: "none",
+	}),
 	edit(".agents/skills/build-ui/SKILL.md", '"../round/client/round-timer"', '"./round/round-timer"', { ui: "react" }),
 	edit(".agents/skills/build-ui/SKILL.md", '"../ui/client/layer"', '"./ui/layer"', { ui: "react" }),
 	edit(".agents/skills/build-ui/SKILL.md", '"../../ui/client/rem"', '"../ui/rem"', { ui: "react" }),

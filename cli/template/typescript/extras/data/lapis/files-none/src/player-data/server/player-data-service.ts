@@ -2,14 +2,11 @@ import { type OnStart, Service } from "@flamework/core";
 import { createCollection, type Document, setConfig } from "@rbxts/lapis";
 import DataStoreServiceMock from "@rbxts/lapis-mockdatastore";
 import { Players, RunService } from "@rbxts/services";
-import { DEFAULT_PLAYER_DATA, isPlayerData, type PlayerData } from "../shared/player-data";
+import { PLAYER_DATA_COLLECTION, type PlayerData } from "../shared/player-data";
 
 if (RunService.IsStudio()) setConfig({ dataStoreService: new DataStoreServiceMock() });
 
-const collection = createCollection("PlayerData", {
-	defaultData: DEFAULT_PLAYER_DATA,
-	validate: isPlayerData,
-});
+const collection = createCollection("PlayerData", PLAYER_DATA_COLLECTION);
 
 interface Session {
 	readonly document: Document<PlayerData>;

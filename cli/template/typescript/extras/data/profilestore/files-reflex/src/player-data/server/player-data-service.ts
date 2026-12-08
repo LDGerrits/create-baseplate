@@ -35,7 +35,7 @@ export class PlayerDataService implements OnStart {
 			unsubscribe();
 			store.closePlayerData(player.Name);
 			this.sessions.delete(player);
-			player.Kick("Your data was opened in another server. Please rejoin.");
+			player.Kick("Your data was closed on this server. Please rejoin.");
 		});
 		if (!player.IsDescendantOf(Players)) {
 			profile.EndSession();
