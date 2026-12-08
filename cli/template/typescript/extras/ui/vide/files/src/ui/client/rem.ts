@@ -10,12 +10,18 @@ function remFor(viewport: Vector2) {
 }
 
 const rem = source(BASE_REM);
-const camera = Workspace.CurrentCamera;
-if (camera) {
-	const follow = () => rem(remFor(camera.ViewportSize));
-	follow();
-	camera.GetPropertyChangedSignal("ViewportSize").Connect(follow);
+let resized: RBXScriptConnection | undefined;
+
+function follow(camera: Camera | undefined) {
+	resized?.Disconnect();
+	if (!camera) return;
+	const update = () => rem(remFor(camera.ViewportSize));
+	update();
+	resized = camera.GetPropertyChangedSignal("ViewportSize").Connect(update);
 }
+
+follow(Workspace.CurrentCamera);
+Workspace.GetPropertyChangedSignal("CurrentCamera").Connect(() => follow(Workspace.CurrentCamera));
 
 export function useRem() {
 	return (units: number) => units * rem();

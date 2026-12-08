@@ -1,10 +1,9 @@
 ## State
 
-State that several features or screens read lives in Reflex, one slice per game system: a producer holding the system's state and the actions that change it, beside the selectors that read it. Where a value goes:
+State the UI shows lives in Reflex, one slice per game system: a producer holding the system's state and the actions that change it, beside the selectors that read it. Where a value goes:
 
-- A slice of the system that owns it: what several features or screens show, such as coins, the inventory or a round's time left.
-- A feature's controller: state only that feature uses.
-- A component's `useState`: what only that component shows, such as an open panel. Move it to a slice when another screen needs it.
+- A slice of the system that owns it: anything a component shows that comes from outside it, such as coins, a reward's cooldown or a round's time left. Controllers put there what the server sends, and keep no state for the UI themselves.
+- A component's `useState`: what only that component shows, such as an open panel. Move it to a slice when another component needs it.
 
 <!-- when: data=lapis|profilestore -->
 The server and every client hold the same slices, listed in `src/shared/slices.ts`. The server's store (`src/server/store.ts`) is the one to change: its broadcaster sends each action to the clients, whose stores (`src/client/store.ts`) receive them. The player's saved data is the `playerData` slice, keyed by player name. A slice only the client holds, such as a round's time the client counts down, joins the client's store alone:

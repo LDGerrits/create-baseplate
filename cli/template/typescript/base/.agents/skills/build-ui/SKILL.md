@@ -72,13 +72,13 @@ export function DailyRewardPanel({ controller }: { controller: DailyRewardContro
 }
 ```
 
-A value only one feature uses stays in its controller, as above. A value several features read goes in the game's client state library instead (the State section of `AGENTS.md`, when the game has one), and a component reads it with that library's hook rather than from a controller.
+What a component shows from outside itself comes from a controller, as above; what only that component shows, such as an open panel, stays in its own `useState`.
 
 `exactOptionalPropertyTypes` is on, so a prop that may be passed `undefined` is typed `reward?: Reward | undefined`.
 
 React reads its dev flags once, when it first loads: `src/client/react-config.ts` sets them, and the runtime imports it first; keep it first.
 
-Each component that draws has a story beside it, `<component>.story.tsx`, made with `CreateReactStory` from `@rbxts/ui-labs`. A story renders the component alone, inside a `Frame`, so pass in through props what comes from controllers. A provider, or a `Layer` that holds only a `ScreenGui`, draws nothing there and has none.
+Each component that draws has a story beside it, `<component>.story.tsx`, made with `CreateReactStory` from `@rbxts/ui-labs`. A story renders the component alone, inside a `Frame`, and gives it what it shows: its props, and the state it reads from the game's state library, where it reads one. A provider, or a `Layer` that holds only a `ScreenGui`, draws nothing there and has none.
 
 `mise run ui` renders every story offline and prints each picture's path. Open each picture you changed and look at it: text cut off, overlap, alignment, the empty state.
 

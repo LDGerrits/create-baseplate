@@ -11,7 +11,7 @@ After starting Flamework, the client's runtime (`src/client/runtime.client.tsx`)
 
 `App` puts each screen in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` from `src/ui/client/rem.ts`, read in a function prop so it follows the screen: `Size={() => UDim2.fromOffset(rem(12), rem(3))}`. One rem is 16 pixels on a 1080p screen. When a second screen needs the same piece, make it a component in `src/ui/client/` with its story.
 
-Each component that draws has a story beside it, `<component>.story.tsx`, made with `CreateVideStory` from `@rbxts/ui-labs`. A story renders the component alone, inside a `Frame`, so pass in through props what comes from controllers. A `Layer`, which holds only a `ScreenGui`, draws nothing there and has none.
+Each component that draws has a story beside it, `<component>.story.tsx`, made with `CreateVideStory` from `@rbxts/ui-labs`. A story renders the component alone, inside a `Frame`, and gives it what it shows: its props, and the signals it reads, where it reads Charm's. A `Layer`, which holds only a `ScreenGui`, draws nothing there and has none.
 
 `mise run ui` renders every story offline and prints each picture's path. Open each picture you changed and look at it: text cut off, overlap, alignment, the empty state.
 

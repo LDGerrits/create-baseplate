@@ -70,8 +70,8 @@ Code meets in two ways. Import directly by default: a feature imports the servic
 ## Server and client
 
 - **Never trust the client.** Clients ask; services decide. Check every request on the server: rate limits, ownership, cost, distance, cooldowns. Flamework checks the types of remote arguments, not whether the request is allowed. Limit how often each client-to-server remote may come with middleware; the `add-feature` skill has a `rateLimit` to add with the game's first request.
-- **Services decide.** A service holds its system's rules, as methods a spec can call, and owns the state they change: other code calls its methods. Depend on another service through the constructor: `constructor(private readonly shop: ShopService) {}`. Where the game keeps state in a store (the State section), the store holds it, and a service changes it with its slice's actions.
-- **Controllers run the client side.** A controller handles input and the server's events. What only its feature's UI shows, it keeps, and that UI subscribes to it; what several features or screens read goes in the store, where the game has one.
+- **Services decide.** A service holds its system's rules, as methods a spec can call, and owns the state they change: other code calls its methods. Depend on another service through the constructor: `constructor(private readonly shop: ShopService) {}`. Where the game has a state library (the State section of this file), that holds the state, and a service changes it through the library: a slice's actions, or a signal's setter.
+- **Controllers run the client side.** A controller handles input and the server's events. Where the game has a state library, it puts there what the UI shows and keeps none of it; without one, it keeps what the UI shows, and the UI subscribes to it.
 - **Clean up what you start.** What lives as long as something else (a tagged part, a player, a round) goes in a `Janitor` from `@rbxts/janitor`: its connections, the threads `task.delay` returns, the instances it made. Destroy the Janitor when that thing ends. Connections to an instance end when it is destroyed.
 
 ## Tests
