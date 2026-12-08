@@ -462,7 +462,7 @@
 				"starter": false
 			},
 			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "to check what ree and rur can't (characters, physics, the whole UI in play)",
+			"from": "to check what the tests and story pictures can't (characters, physics, the whole UI in play)",
 			"to": "to check what the check can't (characters, physics, the game in play)"
 		},
 		{
@@ -470,7 +470,7 @@
 				"starter": false
 			},
 			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "Reach for Studio last: `mise run test` and `mise run ui` answer most questions in seconds without it. Studio is for what they don't emulate: characters and Humanoids, collisions and physics, the whole game running with its UI, and how it feels to play.",
+			"from": "Reach for Studio last: `mise run test` and `mise run ui` answer most questions in seconds without it. Studio is for what they don't cover: characters and Humanoids, collisions and physics, the whole game running with its UI, and how it feels to play.",
 			"to": "Reach for Studio last: `mise run check` answers most questions in seconds without it. Studio is for what it can't tell: characters and Humanoids, collisions and physics, the whole game running, and how it feels to play."
 		},
 		{

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
-import { missingOf, renderArgs, renderFolder } from "./render.ts";
+import { missingOf, picturesOf, renderArgs, renderFolder } from "./render.ts";
 
 test("renderFolder names the folder after the instance, or the map", () => {
 	assert.equal(renderFolder("Workspace.Town"), path.join("build", "render", "Workspace.Town"));
@@ -39,4 +39,9 @@ test("missingOf lists what ror's JSON says it couldn't load, and nothing from ot
 	assert.deepEqual(missingOf(JSON.stringify({ parts: 2, stats: { missing: [missing] } })), [missing]);
 	assert.deepEqual(missingOf(JSON.stringify({ stats: {} })), []);
 	assert.deepEqual(missingOf("ror: error"), []);
+});
+
+test("picturesOf leaves out the ids and depth images, which are data, not pictures", () => {
+	const files = ["iso.png", "iso.ids.png", "iso.depth.png", "summary.json", "top.png"];
+	assert.deepEqual(picturesOf(files), ["iso.png", "top.png"]);
 });

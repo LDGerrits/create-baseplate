@@ -20,7 +20,7 @@ Tests run in **ree**, an emulated Roblox engine: `mise run test`, a few seconds,
 
 ree runs on simulated time: a wait costs no real time, so an end-to-end test's `task.wait(10)` returns at once, and a test that passes quickly still waited. Each end-to-end test gets 300 simulated seconds; one still waiting then fails with `never printed "@done"`. A timer of a minute or two can be waited for. For a longer one (an hour, a day), split what one tick does into a function that takes the time (`now`), test that in a spec with times you choose, and leave the end-to-end test to prove only that the loop starts.
 In a spec, pass the time in (`now`) rather than waiting: Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`.
-In an end-to-end test the player has a character, as in Roblox: damaging or killing its Humanoid (`TakeDamage`, setting `Health`) fires `HealthChanged` and `Died`. A Humanoid that isn't a player's character, such as one a spec builds, never fires `Died`, and `Touched` never fires: ree doesn't emulate them, so test those in an engine spec, which has an example. <!-- when: starter=true -->
+In an end-to-end test the player has a character, as in Roblox: damaging or killing its Humanoid (`TakeDamage`, setting `Health`) fires `HealthChanged` and `Died`. Test `Touched`, and the death of a Humanoid that isn't a player's character, in an engine spec, which has an example: the tests run ree without physics, so `Touched` never fires. <!-- when: starter=true -->
 
 AGENTS.md says which kind of test fits what you test. How to write each:
 
@@ -109,7 +109,7 @@ return {
 
 Name the file `<name>.engine.spec.ts`; ree skips it. After writing or changing one, run `mise run test:engine` yourself.
 
-This is where `Touched` and the death of a Humanoid that isn't a player's character are tested, which ree never fires: the real engine runs physics and every Humanoid. A spec drops an unanchored part onto a brick to fire `Touched` and sets a rig's `Health` to 0 to fire `Died`, then waits for the event on the engine's own clock. To test a service's own `Touched` handler, hand the brick to the service instead of connecting it in the spec, and check what the service did. Open Cloud's execution session doesn't simulate physics, so these specs need Studio; without it they time out.
+This is where `Touched` and the death of a Humanoid that isn't a player's character are tested, in the real engine, which runs physics and every Humanoid. A spec drops an unanchored part onto a brick to fire `Touched` and sets a rig's `Health` to 0 to fire `Died`, then waits for the event on the engine's own clock. To test a service's own `Touched` handler, hand the brick to the service instead of connecting it in the spec, and check what the service did. Open Cloud's execution session doesn't simulate physics, so these specs need Studio; without it they time out.
 
 ```ts
 import { afterEach, describe, expect, it } from "@rbxts/jest-globals";

@@ -39,5 +39,6 @@ It prints one line per check, with the command that fixes each problem under it,
 ## Pictures and Studio
 
 - **Story pictures have no text.** rur draws text with Studio's fonts. On macOS, or Linux without Studio, set `RUR_ROBLOX_CONTENT` to Studio's `content` folder.
+- **"rur sweep wrote no report" on Linux.** rur may be failing to start for lack of `libudev.so.1`, which a minimal container can leave out: `sudo apt-get install libudev1`.
 - **"rur found no graphics adapter".** The machine has no GPU and no software renderer, so no story was rendered. On Linux, install Mesa's Vulkan driver: `sudo apt-get install mesa-vulkan-drivers`.
 - **`mise run dev` asks for a place.** A multi-place game has several: name one, as in `mise run dev lobby`.

@@ -1,11 +1,11 @@
 ---
 name: drive-studio
-description: Run and drive the game in real Roblox Studio. Use to playtest, to check what ree and rur can't (characters, physics, the whole UI in play), to read Studio's output, or to take a screenshot of the running game.
+description: Run and drive the game in real Roblox Studio. Use to playtest, to check what the tests and story pictures can't (characters, physics, the whole UI in play), to read Studio's output, or to take a screenshot of the running game.
 ---
 
 # Drive Studio
 
-Reach for Studio last: `mise run test` and `mise run ui` answer most questions in seconds without it. Studio is for what they don't emulate: characters and Humanoids, collisions and physics, the whole game running with its UI, and how it feels to play.
+Reach for Studio last: `mise run test` and `mise run ui` answer most questions in seconds without it. Studio is for what they don't cover: characters and Humanoids, collisions and physics, the whole game running with its UI, and how it feels to play.
 
 ## Open Studio
 

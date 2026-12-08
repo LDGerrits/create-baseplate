@@ -12,9 +12,8 @@ import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
 // test that never finishes. A timer longer than this is tested in a spec, with the time passed in.
 const E2E_SECONDS = 300;
 
-// ree reports these in every session a player joins (the avatar's own body, built from its assets) or
-// whose place streams, whatever the game's code does, so they fail no run.
-const SESSION_MEMBERS = [/^Player\.LoadCharacter \(the avatar's appearance\b/, /^Workspace\.StreamingEnabled\b/];
+// ree reports this in every session whose place streams, whatever the game's code does, so it fails no run.
+const SESSION_MEMBERS = [/^Workspace\.StreamingEnabled\b/];
 
 interface Run {
 	name: string;
@@ -233,7 +232,7 @@ for (const run of runs) {
 		(summary.errors === 0 && neverDone);
 	if (run.name.startsWith("e2e/") && timedOut) {
 		console.log(
-			`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.\n  If it waits on a touch or physics instead: ree doesn't emulate them. Test that in an *.engine.spec, run in Roblox by \`mise run test:engine\`.`,
+			`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.\n  If it waits on a touch or physics instead: the tests run ree without physics. Test that in an *.engine.spec, run in Roblox by \`mise run test:engine\`.`,
 		);
 	}
 }
