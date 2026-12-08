@@ -20,7 +20,6 @@ import { CLI, create, GAMES, GIT_IDENTITY, needGames, recordOf, saveRecord, temp
 
 const TEMPLATE = path.join(import.meta.dirname, "..", "template");
 
-/** An existing Rojo project, managed with Rokit, with StyLua and Selene configured. */
 function rojoProject(files: Record<string, string | undefined> = {}): string {
 	const dir = path.join(tempDir(), "old-game");
 	const all: Record<string, string | undefined> = {
@@ -571,7 +570,6 @@ test("adopt refuses what it can't take yet, and create points an existing projec
 	);
 });
 
-/** An existing roblox-ts project, as `npm init roblox-ts game` makes one, with pnpm. */
 function robloxTsProject(files: Record<string, string | undefined> = {}): string {
 	return rojoProject({
 		"rokit.toml": '[tools]\nrojo = "rojo-rbx/rojo@7.4.4"\n',
@@ -716,7 +714,6 @@ test("extractPlace drops the services the place lacks, keeps those with somethin
 });
 
 const TEMPLATE_BASE = path.join(TEMPLATE, "luau", "base");
-/** The template's own copy of a tool, run in `cwd`. */
 const viaMise =
 	(tool: string, cwd = TEMPLATE_BASE): Run =>
 	(args) => {
@@ -730,8 +727,6 @@ const hasTools =
 		(tool) => spawnSync("mise", ["exec", "--", tool, "--version"], { cwd: TEMPLATE_BASE }).status === 0,
 	);
 
-// A place as Studio saves one: parts of the same name straight in Workspace, a model in
-// ReplicatedStorage whose children share names, and scripts in services the project won't map.
 const MAKE_PLACE = `local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
@@ -816,7 +811,7 @@ test("adopt starts a place's project only with mise to install Rojo, and from a 
 		/no place \/elsewhere\/Place\.rbxl/,
 	);
 	fs.writeFileSync(path.join(dir, "rokit.toml"), '[tools]\nrojo = "rojo-rbx/rojo@7.4.4"\n');
-	assert.match(JSON.parse(adopt(dir, "--place", "Place.rbxl").stdout).error, /pins Rojo 7\.4\.4, .* Rojo 7\.5/);
+	assert.match(JSON.parse(adopt(dir, "--place", "Place.rbxl").stdout).error, /pins Rojo 7\.4\.4, .* Rojo 7\.7/);
 	fs.rmSync(path.join(dir, "rokit.toml"));
 	fs.mkdirSync(path.join(dir, "src"));
 	assert.match(JSON.parse(adopt(dir, "--place", "Place.rbxl").stdout).error, /has a src folder already/);
@@ -837,7 +832,6 @@ test("sync refuses a project whose adoption from a place never finished", () => 
 });
 
 test("the kit never writes over a project file of the project's own, whatever the project calls it", () => {
-	// A project whose only project file is game.project.json, beside a test.project.json of its own.
 	const own = {
 		"default.project.json": undefined,
 		"game.project.json": JSON.stringify({
@@ -856,7 +850,6 @@ test("the kit never writes over a project file of the project's own, whatever th
 		cwd: dir,
 		encoding: "utf8",
 	});
-	// It writes the sourcemap with Rojo last, which this machine may not have: the project files come first.
 	assert.ok(run.status === 0 || /rojo sourcemap/.test(run.stderr), `${run.stdout}${run.stderr}`);
 	assert.equal(read(dir, "game.project.json"), before.game, "its own game.project.json is as it was");
 	assert.equal(read(dir, "test.project.json"), before.test, "and its own test.project.json");
@@ -872,7 +865,6 @@ test("the kit never writes over a project file of the project's own, whatever th
 		read(dir, ".vscode/settings.json"),
 		/"luau-lsp\.sourcemap\.rojoProjectFile": "baseplate\.game\.project\.json"/,
 	);
-	// The guard stops edits to what the tooling writes, not to the project's own files.
 	const probe = (file: string) =>
 		spawnSync("node", [".baseplate/tooling/hooks/guard.ts"], {
 			cwd: dir,
@@ -944,7 +936,6 @@ test("adopting a project with its own AGENTS.md and agent settings merges the ho
 			/^AGENTS\.md was already there, so yours stays[\s\S]*merge what you want of it into AGENTS\.md/.test(warning),
 		),
 	);
-	// agent-files.ts doesn't fail the install over the clash, and words it for an adopted project.
 	const script = spawnSync("node", [".baseplate/tooling/scripts/agent-files.ts"], { cwd: dir, encoding: "utf8" });
 	assert.equal(script.status, 0, script.stdout);
 	assert.match(
@@ -967,7 +958,6 @@ test("AGENTS.md is composed after the baseline and recorded as the kit wrote it,
 	result = adoptKit(dir, spec, result);
 	assert.ok(!fs.existsSync(path.join(dir, "AGENTS.md")), "not written with the kit's other files");
 	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/agent-files.json")), "nor recorded yet");
-	// The baseline turns a step off, as baseline.ts does in the record.
 	saveRecord(dir, { ...recordOf(dir), check: { off: { analyze: "failing when adopted" } } });
 	adoptAgents(dir, spec, result);
 	assert.match(read(dir, "AGENTS.md"), /The check leaves out `analyze` \(failing when adopted\)/);
@@ -987,7 +977,6 @@ test("a project without ESLint, StyLua or Selene is told of none of them", () =>
 	assert.equal(adopt(ts).status, 0);
 	const tsText = read(ts, "AGENTS.md");
 	assert.doesNotMatch(tsText, /eslint/i);
-	// With the tool, its line stays.
 	const linted = robloxTsProject({ "AGENTS.md": undefined });
 	assert.equal(adopt(linted).status, 0);
 	assert.match(read(linted, "AGENTS.md"), /applying the fixes ESLint can make/);
@@ -999,14 +988,12 @@ test("the skills are linked, as in a created game, and sync turns copies of them
 	const skills = path.join(dir, ".claude", "skills");
 	assert.ok(fs.lstatSync(skills).isSymbolicLink(), ".claude/skills is a link");
 	assert.ok(fs.existsSync(path.join(dir, ".agents/skills/drive-studio/SKILL.md")));
-	// What an earlier adopt left: a folder of copies.
 	fs.rmSync(skills);
 	fs.cpSync(path.join(dir, ".agents", "skills"), skills, { recursive: true });
 	const run = sync(dir);
 	assert.equal(run.status, 0, run.stdout);
 	assert.match(run.stdout, /replaced \.claude\/skills/);
 	assert.ok(fs.lstatSync(skills).isSymbolicLink());
-	// Copies that differ are the user's: left alone, and said so.
 	fs.rmSync(skills);
 	fs.cpSync(path.join(dir, ".agents", "skills"), skills, { recursive: true });
 	fs.appendFileSync(path.join(skills, "drive-studio", "SKILL.md"), "\nMine.\n");
@@ -1014,7 +1001,6 @@ test("the skills are linked, as in a created game, and sync turns copies of them
 	assert.match(kept.stdout, /differ from \.agents\/skills/);
 	assert.ok(fs.lstatSync(skills).isDirectory() && !fs.lstatSync(skills).isSymbolicLink());
 	assert.match(read(dir, ".claude/skills/drive-studio/SKILL.md"), /Mine\./);
-	// A skills folder of the project's own is never replaced by adopt.
 	const own = rojoProject({ ".claude/skills/mine/SKILL.md": "mine\n", "AGENTS.md": undefined });
 	const result = JSON.parse(adopt(own, "--agents", "claude").stdout) as { notes: string[] };
 	assert.equal(read(own, ".claude/skills/mine/SKILL.md"), "mine\n");

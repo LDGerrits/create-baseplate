@@ -5,15 +5,10 @@ import { gameModel } from "../lib/game.ts";
 import { placeDirs, writeSourcemap } from "./luau-sourcemap.ts";
 import { luneTypes, ROBLOX_TYPES, robloxTypes, seleneLibrary } from "./luau-types.ts";
 
-/** Of these folders, the ones that hold a .luau file among `files` (the model's, which leave out the compiler's output). */
 export function luauFolders(files: string[], folders: string[]): string[] {
 	return folders.filter((folder) => files.some((file) => file.startsWith(`${folder}/`) && file.endsWith(".luau")));
 }
 
-/**
- * Of these folders, which the model gives with `/` on every platform, the ones that belong to the place
- * in `dir`: the root place has all of them; another has its own and the shared code's under projects/common.
- */
 export function placeFolders(root: string, dir: string, folders: string[], api: typeof path = path): string[] {
 	const place = api.relative(root, dir).split(api.sep).join("/");
 	return folders.filter(
@@ -43,9 +38,6 @@ if (import.meta.main) {
 		}
 		exec("stylua", flag === "--fix" ? folders : ["--check", ...folders]);
 	} else if (tool === "analyze") {
-		// Each place with its own sourcemap (luau-sourcemap.ts), and the editor's luau-lsp settings, so the
-		// check and the editor agree. With --tooling, the tooling's Luau instead (its Lune scripts and the
-		// test harness), typed against the first place.
 		const scripts = path.join(".baseplate", "tooling", "scripts");
 		const toolingFiles = fs
 			.readdirSync(scripts, { recursive: true, encoding: "utf8" })

@@ -1,6 +1,3 @@
-// The types luau-lsp and Selene read, kept in .luau-lsp/ (and Selene's roblox.yml) so the check
-// runs offline once they are there: Roblox's API for the installed luau-lsp, Lune's for the tooling's
-// Lune scripts (.baseplate/tooling/scripts/.luaurc aliases @lune there), and Selene's Roblox library.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -16,7 +13,6 @@ const run = (command: string, args: string[], cwd?: string) =>
 
 const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
 
-/** The version a tool prints for `--version`, or "" when it isn't installed. */
 function versionOf(tool: string): string {
 	const probe = run(tool, ["--version"]);
 	return probe.error === undefined ? (/\d+\.\d+\.\d+/.exec(probe.stdout ?? "")?.[0] ?? "") : "";

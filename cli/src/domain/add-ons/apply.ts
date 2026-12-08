@@ -6,20 +6,13 @@ import type { Language } from "./language.ts";
 import { manifestOf } from "./manifest.ts";
 import { type AddOnChoices, addOnsByLanguage, managedOf } from "./questions.ts";
 
-/**
- * Applies each chosen add-on to the project in `dir`, in the order of the language's questions: the
- * UI first. What the managed question chooses goes last, so it changes the game as the other
- * add-ons have left it.
- */
 export function installAddOns(dir: string, language: Language, chosen: AddOnChoices) {
 	const questions = addOnsByLanguage[language];
 	const full: AddOnChoices = Object.fromEntries(questions.map((q) => [q.name, chosen[q.name] ?? q.defaultValue]));
-	// State goes after player data, so a state library can adapt what the data add-on wrote; the managed
-	// question goes last, as it changes the game as the others left it.
-	const LAST = ["state", "managed"];
+	const OVERWRITE_OTHERS = ["state", "managed"];
 	const ordered = [
-		...questions.filter((q) => !LAST.includes(q.name)),
-		...LAST.flatMap((name) => questions.filter((q) => q.name === name)),
+		...questions.filter((q) => !OVERWRITE_OTHERS.includes(q.name)),
+		...OVERWRITE_OTHERS.flatMap((name) => questions.filter((q) => q.name === name)),
 	];
 	for (const addOn of ordered) {
 		const name = addOn.name;
@@ -68,11 +61,6 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 	}
 }
 
-/**
- * Whether the game's choices meet a condition written as `data=lapis|profilestore, ui=react`: each
- * question named has one of the values listed. A question the language doesn't ask fails, so a typo
- * can't quietly drop text or files.
- */
 export function holdsFor(chosen: AddOnChoices, condition: string): boolean {
 	return condition.split(",").every((pair) => {
 		const [question = "", values = ""] = pair.split("=").map((part) => part.trim());
@@ -82,11 +70,6 @@ export function holdsFor(chosen: AddOnChoices, condition: string): boolean {
 	});
 }
 
-/**
- * An add-on's AGENTS.md for the game's choices, marked as a kit file is but on the add-on questions: a
- * line ending in `<!-- when: data=lapis|profilestore -->` is kept only where the condition holds, and a
- * block from a `<!-- when: … -->` line to an `<!-- end -->` line the same way.
- */
 export const forChoices = (text: string, chosen: AddOnChoices): string =>
 	keepMarked(text, (condition) => holdsFor(chosen, condition));
 
@@ -138,10 +121,7 @@ const editFile = (dir: string, file: string, edit: (text: string) => string) => 
 	fs.writeFileSync(at, edit(fs.readFileSync(at, "utf8")));
 };
 
-/**
- * Puts the add-on's section with the other sections on the game's code, before the closing ones on
- * releases and writing, and always before the Rogen section, which Rogen manages at the end.
- */
+/** Rogen manages its section at the end of AGENTS.md. */
 function addAgentsSection(dir: string, section: string) {
 	const file = path.join(dir, "AGENTS.md");
 	const agents = fs.readFileSync(file, "utf8");
@@ -152,7 +132,6 @@ function addAgentsSection(dir: string, section: string) {
 
 const TOOLS = /^\[tools\]\n([\s\S]*?)(?=^\[|$(?![\s\S]))/m;
 
-/** The lines of a mise.toml's [tools] table, which its mise.lock covers. */
 export const miseTools = (mise: string) => TOOLS.exec(mise)?.[1];
 
 function addMise(dir: string, fragment: string) {

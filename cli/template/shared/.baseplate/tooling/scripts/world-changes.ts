@@ -1,7 +1,3 @@
-// The end of `mise run sync`: says what the world's files gained and lost since the last commit, one
-// line a file (instances by class for a model, values for a project file), then runs the map check
-// on the place Studio just saved, so a part built twice or one that would fall shows up now, not at
-// the commit. `git diff` on the files has the details.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -11,7 +7,6 @@ import { worldPlace } from "./world-place.ts";
 
 const MAX_VALUES = 6;
 
-/** How many instances of each class a model holds, from rbx-merge's text of it. */
 export function classCounts(text: string): Map<string, number> {
 	const counts = new Map<string, number>();
 	for (const line of text.split("\n")) {
@@ -71,13 +66,11 @@ function git(args: string[], cwd: string): { status: number; stdout: Buffer } {
 	return { status: run.status ?? 1, stdout: run.stdout ?? Buffer.alloc(0) };
 }
 
-/** A model on disk as rbx-merge's text, or undefined when rbx-merge can't read it. */
 function textOf(file: string): string | undefined {
 	const run = spawnSync("rbx-merge", ["textconv", file], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 	return run.status === 0 ? run.stdout : undefined;
 }
 
-/** One line for each world file that differs from the last commit. */
 export function changes(dirs: string[] = worldDirs()): string[] {
 	const root = git(["rev-parse", "--show-toplevel"], process.cwd()).stdout.toString().trim();
 	if (root === "") return [];
@@ -100,7 +93,6 @@ export function changes(dirs: string[] = worldDirs()): string[] {
 		const after = fs.existsSync(onDisk) ? fs.readFileSync(onDisk) : undefined;
 		const mark = after === undefined ? "-" : before === undefined || code.includes("?") ? "+" : "~";
 		if (/\.rbxmx?$/.test(file)) {
-			// The last commit's copy, as text through git's diff driver for models.
 			const committed = diffsAsText(onDisk) ? git(["cat-file", "--textconv", `HEAD:${file}`], root) : undefined;
 			const a = before === undefined ? "" : committed?.status === 0 ? committed.stdout.toString() : undefined;
 			const b = after === undefined ? "" : textOf(onDisk);

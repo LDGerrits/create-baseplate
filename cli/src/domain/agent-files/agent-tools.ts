@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 
-/** The coding agents a game has settings for. AGENTS.md, `.agents/` and the hooks serve them all. */
 export const AGENT_TOOLS = [
 	{ value: "claude", label: "Claude Code", commands: ["claude"] },
 	{ value: "codex", label: "Codex", commands: ["codex"] },
@@ -16,7 +15,6 @@ export const ALL_AGENT_TOOLS: AgentTool[] = AGENT_TOOLS.map((tool) => tool.value
 
 export const isAgentTool = (value: string): value is AgentTool => ALL_AGENT_TOOLS.includes(value as AgentTool);
 
-/** Each tool's own files in a game, from its root. */
 const FILES: Record<AgentTool, string[]> = {
 	claude: [".claude"],
 	codex: [".codex"],
@@ -25,11 +23,6 @@ const FILES: Record<AgentTool, string[]> = {
 	gemini: [".gemini"],
 };
 
-/**
- * Removes the settings of the agent tools the game doesn't use. Codex and Gemini CLI read which
- * skill covers a file from Claude Code's path rules (`.claude/rules/`, through the edit hook), so a
- * game with either keeps those without the rest of Claude Code's settings.
- */
 export function removeAgentTools(dir: string, kept: readonly AgentTool[]) {
 	const needsRules = kept.includes("codex") || kept.includes("gemini");
 	for (const tool of ALL_AGENT_TOOLS.filter((tool) => !kept.includes(tool))) {
@@ -44,7 +37,6 @@ export function removeAgentTools(dir: string, kept: readonly AgentTool[]) {
 	}
 }
 
-/** `--agents claude,cursor` (or `all`): the tools named, or why it can't be read. */
 export function parseAgentTools(value: string): AgentTool[] | string {
 	if (value.trim() === "all") return ALL_AGENT_TOOLS;
 	const names = value
@@ -58,14 +50,12 @@ export function parseAgentTools(value: string): AgentTool[] | string {
 	return ALL_AGENT_TOOLS.filter((tool) => names.includes(tool));
 }
 
-/** Whether a command is on the PATH, as a file the shell would find. */
 function onPath(command: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform): boolean {
 	const dirs = (env.PATH ?? "").split(path.delimiter).filter((dir) => dir !== "");
 	const names = platform === "win32" ? [".exe", ".cmd", ".bat", ""].map((ext) => command + ext) : [command];
 	return dirs.some((dir) => names.some((name) => fs.existsSync(path.join(dir, name))));
 }
 
-/** The agent tools installed here: their commands on the PATH, or the one running this. */
 export function detectAgentTools(
 	env: NodeJS.ProcessEnv = process.env,
 	platform: NodeJS.Platform = process.platform,

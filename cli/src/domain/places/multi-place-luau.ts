@@ -24,19 +24,6 @@ const gitignore = (managed: Managed) => `
 /projects/*/.jest-roblox
 ${managed === "full" ? "!/projects/*/world/**/*.project.json\n" : ""}`;
 
-/**
- * Turns the single-place Luau game in `dir` into places laid out as Rogen prescribes for Luau: each
- * place a `<place>.rogen.json` at the root, reading the shared code and its own
- * (`sourcePaths` `["projects/common/src", "projects/<place>/src"]`), so `rogen where` and
- * `rogen check` find the places of a shared file, and Rogen writes each place's code as
- * `<place>.project.json` at the root. Rogen's own example names the source folders src/common and
- * src/<place>; these follow the roblox-ts layout instead, projects/common/src and
- * projects/<place>/src, with the rest of a place (world/, tests/e2e/, its forge and jest-roblox
- * configs and generated files) in projects/<place>/, where the template's mise tasks run each
- * place's steps (.baseplate/tooling/scripts/each-place.ts). Wally's packages stay at the root, shared.
- *
- * Runs after the add-ons, so everything they put in src/ but each place's own files becomes shared code.
- */
 export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoices) {
 	const managed = managedOf(choices);
 	const at = (...parts: string[]) => path.join(dir, ...parts);
@@ -115,7 +102,6 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 		);
 	}
 
-	// Editors type from one sourcemap.json at the root, every place's merged, which the tooling writes.
 	const settings: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(JSON.parse(read(".vscode/settings.json")) as Record<string, unknown>)) {
 		if (key === "luau-lsp.sourcemap.rojoProjectFile") {

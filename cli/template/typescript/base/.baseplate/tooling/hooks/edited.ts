@@ -11,7 +11,6 @@ import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts
 import { generatedWrites, isShell, lockTools, movesFiles, runsCheck, shellStarted, writtenSince } from "./written.ts";
 
 const FORMATS = /\.(ts|tsx|js|mjs|cjs|json|jsonc)$/;
-// The folders the game's project file mounts (as source), where a TypeScript file is linted.
 const lints = (file: string, roots: readonly string[]) =>
 	roots.some((root) => file.startsWith(`${root}/`)) && /\.tsx?$/.test(file);
 
@@ -174,7 +173,6 @@ if (import.meta.main) {
 		if (since === undefined) process.exit(0);
 		raw = writtenSince(root, since);
 		if (runsCheck(command)) {
-			// The check's own output is the report on these files; say so, or its silence reads as a hook that never ran.
 			const covered = filesToCheck(raw, root, root).filter((file) => fs.existsSync(path.join(root, file)));
 			const ran =
 				covered.length === 0

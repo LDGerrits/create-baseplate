@@ -20,13 +20,10 @@ sourcemap.json
 
 /.jest-roblox
 
-# The world's project files are written by hand and by syncback; keep them
 !/world/**/*.project.json
 
-# Generated from world/ by .baseplate/tooling/scripts/world-types.ts
 /src/world.d.ts
 
-# forge's session state and logs
 /.forge
 
 /.env

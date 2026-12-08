@@ -89,7 +89,6 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(".copy")) {
 	});
 }
 
-// A figure whose lines appear once, when it comes into view.
 for (const figure of document.querySelectorAll<HTMLElement>(".reveal")) {
 	figure.classList.add("wait");
 	new IntersectionObserver(

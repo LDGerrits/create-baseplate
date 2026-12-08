@@ -25,16 +25,8 @@ ${managed === "full" ? "/projects/*/src/world.d.ts\n" : ""}/projects/*/.forge
 ${managed === "full" ? "!/projects/*/world/**/*.project.json\n" : ""}`;
 
 /**
- * Turns the single-place game in `dir` into several places. For roblox-ts: the shared code in
- * projects/common/src, and each place a folder in projects/ with its own default.rogen.json
- * (`sourcePaths` `["../common/src", "src"]`), tsconfig, entry scripts, world, tests and forge
- * config. Runs after the add-ons, so they land in the shared code.
- *
- * TypeScript 6 and later (Sloptor follows TypeScript 7) no longer infer rootDir: it must hold
- * every source, so a place that also compiles projects/common/src needs rootDir projects/. With
- * rootDir projects/, out/ can't sit in the place's folder (the compiler rejects project paths
- * into a folder inside rootDir), and Sloptor writes only inside its tsconfig's folder. So each
- * place compiles from tsconfig.<place>.json at the root to out/<place>, with the root's include/.
+ * TypeScript 6 and later no longer infer rootDir: it must hold every source. The compiler rejects
+ * project paths into a folder inside rootDir, and Sloptor writes only inside its tsconfig's folder.
  */
 export function makeMultiPlaceTypeScript(dir: string, name: string, choices: AddOnChoices) {
 	const managed = managedOf(choices);
@@ -54,8 +46,6 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 		const placeDir = at("projects", place);
 		for (const file of PLACE_FILES.typescript) {
 			if (!fs.existsSync(at(file))) continue;
-			// A place compiles from the root (tsconfig.<place>.json), so its entry scripts' globs name the
-			// shared code and the place's own, from there, and what it imports of the shared code is there.
 			const code = read(file)
 				.replace(/(\b(?:from|import)\s*\(?\s*")(\.{1,2}\/[^"]*)"/g, (whole, lead: string, specifier: string) => {
 					const target = path.posix.join(path.posix.dirname(file), specifier);
@@ -177,19 +167,13 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 	addSkillNotes(dir, skillNote(managed));
 }
 
-/**
- * An import of the shared code in one of a place's own files, as it reads once the file is in the place:
- * `from "../ui/client/layer"` in `src/client/app.tsx` becomes `from "../../../common/src/ui/client/layer"`.
- */
 export const intoPlace = (code: string) => code.replace(/(\bfrom ")\.\.\/(?!\.\.\/)/g, "$1../../../common/src/");
 
-/** The build-ui skill's examples of a place's own files, named `// projects/<place>/src/...`, moved into the place. */
 const examplesIntoPlace = (skill: string) =>
 	skill.replace(/```tsx?\n\/\/ projects\/<place>\/src\/[^\n]*\n[\s\S]*?```/g, intoPlace);
 
 const PLACE_PATHS = PLACE_FILES.typescript.filter((file) => !file.endsWith("ui.storybook.ts"));
 
-/** A path in the template's text, as it reads in a game with several places. */
 function placePaths(text: string) {
 	let result = text;
 	for (const file of PLACE_PATHS) {

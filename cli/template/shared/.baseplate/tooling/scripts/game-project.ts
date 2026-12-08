@@ -14,23 +14,15 @@ import {
 	writeIfChanged,
 } from "../lib/rojo-project.ts";
 
-// It runs in the place's folder: the game's root, or projects/<place> in a multi-place game.
 const root = gameRoot();
 const dir = path.relative(root, process.cwd()).replaceAll("\\", "/") || ".";
 const settings = gameSettings(root);
-// The project's code, from the file the model finds (an adopted project may name it anything), with
-// its paths from the place's folder.
 const codeProject = placesOf(root).find((place) => place.dir === dir)?.codeProject ?? "default.project.json";
 const from = path.posix.dirname(codeProject);
 const raw = JSON.parse(fs.readFileSync(path.join(root, codeProject), "utf8"));
 const code = from === dir ? raw : mapPaths(raw, (p) => path.posix.relative(dir, path.posix.join(from, p)) || ".");
-// The files written beside it never take the name of a file the project has (an adopted project's own
-// may be called game.project.json).
 const names = generatedProjects(settings.adopted);
 
-// A game whose world is in files (managed: full) has it merged in: the place's world/, and in a
-// multi-place game the shared world's too, as world.project.json, which forge opens Studio on and
-// syncs back to (rbx-forge.config.ts). Otherwise Studio keeps the world and the game is the code alone.
 let tree = code.tree as ProjectNode;
 if (settings.managed === "full") {
 	const sharedFile = sharedWorldProject(process.cwd());
@@ -72,7 +64,6 @@ if (process.argv.includes("--test")) {
 	}
 }
 
-// luau-lsp types a Luau game from sourcemap.json (a roblox-ts game's comes from luau-sourcemap.ts).
 if (settings.compiler === "none") {
 	const sourcemap = spawnSync("rojo", ["sourcemap", gameProject, "--include-non-scripts"], {
 		encoding: "utf8",

@@ -21,7 +21,6 @@ export function shortFloat(value: number): number {
 
 const PROPERTY_KEYS = new Set(["$properties", "properties"]);
 
-/** The hours in a TimeOfDay such as "14:30:00", or undefined when it isn't one. */
 function hours(timeOfDay: unknown): number | undefined {
 	if (typeof timeOfDay !== "string") return undefined;
 	const match = /^(-?\d+):(\d+):(\d+)$/.exec(timeOfDay);
@@ -30,7 +29,6 @@ function hours(timeOfDay: unknown): number | undefined {
 	return Number((h + m / 60 + s / 3600).toFixed(6));
 }
 
-/** `value` with its floats shortened and the `ignored` properties dropped. */
 export function tidyJson(value: unknown, ignored: ReadonlySet<string>): unknown {
 	if (typeof value === "number") return shortFloat(value);
 	if (Array.isArray(value)) return value.map((item) => tidyJson(item, ignored));
@@ -60,7 +58,6 @@ export function tidyJson(value: unknown, ignored: ReadonlySet<string>): unknown 
 	return result;
 }
 
-/** The properties a world's default.project.json tells syncback to ignore on every class. */
 function ignoredIn(world: string): Set<string> {
 	try {
 		const project = JSON.parse(fs.readFileSync(path.join(world, "default.project.json"), "utf8")) as {
@@ -72,7 +69,6 @@ function ignoredIn(world: string): Set<string> {
 	}
 }
 
-/** Tidies every JSON file under `world`, rewriting only those that change. */
 export function tidyWorld(world: string, ignored: ReadonlySet<string> = ignoredIn(world)) {
 	const walk = (folder: string) => {
 		if (!fs.existsSync(folder)) return;
@@ -100,7 +96,6 @@ export function tidyWorld(world: string, ignored: ReadonlySet<string> = ignoredI
 
 if (import.meta.main) {
 	const dirs = worldDirs();
-	// The shared world's rules apply in it; a place's own world adds its rules to them.
 	const ignored = new Set(dirs.flatMap((dir) => [...ignoredIn(dir)]));
 	for (const dir of dirs) tidyWorld(dir, ignored);
 }

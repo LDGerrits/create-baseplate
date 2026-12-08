@@ -21,10 +21,6 @@ export interface Payload {
 	workspace_roots?: string[]; // Cursor
 }
 
-// Files that only their generator writes, and what to run instead. In a multi-place game each
-// place has its own project files, world types and builds under projects/<place>/, and Rogen writes
-// its code's project file, <place>.project.json, at the root.
-/** The generated files, with what to run instead, worded for how the game is managed. */
 export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 	const world = settings.managed === "full";
 	const rogen = settings.generator === "rogen";
@@ -45,12 +41,9 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 			".baseplate/tooling/scripts/packages.ts fetches it for the pinned luau-lsp: run `mise run generate`",
 		],
 		[
-			// The template itself is where the tooling is written: only a game leaves it to Baseplate.
-			// The record, .baseplate/project.json, is judged by what an edit turns off.
 			settings.template ? /^\.baseplate\/(?!tooling\/|project\.json$)/ : /^\.baseplate\/(?!project\.json$)/,
 			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
 		],
-		// Without Rogen the code's project file is written by hand.
 		...(rogen
 			? ([
 					[
@@ -82,7 +75,6 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 	];
 }
 
-// The game this hook runs in, from the folder `.agents/hooks/run` starts it in.
 const SETTINGS = gameSettings(gameRoot());
 
 export const GENERATED = generatedFiles(SETTINGS);
@@ -93,7 +85,6 @@ const isSecretFile = (file: string) => /(^|[/\\])\.env(\.(?!example$)[\w.*-]+|\*
 const SECRET =
 	".env holds secret keys: don't print it. .env.example lists the names it can hold; ask the user which are set.";
 
-// Publishing: the publish script under any runtime, and Rojo's own upload.
 const PUBLISH_SCRIPT = /\b(node|bun|deno|tsx)\b[^|;&\n]*publish\.ts\b|\brojo\s+upload\b/;
 
 /**
@@ -182,7 +173,6 @@ export function leavesSecretUnread(part: string): boolean {
 		) {
 			return true;
 		}
-		// `git log -- .env` lists commits; with -p it would print what they changed.
 		if (/^git\s+log(?=\s)/.test(command) && !/\s(-p|--patch|-u)(?=\s|$)/.test(command)) return true;
 		if (/^(echo|printf)(?=\s)/.test(command)) return true;
 		if (/^(grep|rg)(?=\s)/.test(command)) {
@@ -233,9 +223,7 @@ export function namedFiles(payload: Payload, input = toolInput(payload)): string
 // Roblox Studio's MCP server reaches the live game. Each agent tool names its tools its own way
 // (mcp__Roblox_Studio__execute_luau, Roblox_Studio-execute_luau, execute_luau): the tool is the end.
 const STUDIO_TOOL = /(?:^|[_\-:/.])(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)$/;
-// Luau that writes a script: its source, or a new one. Read from the call's arguments as JSON, where
-// a quote is escaped: `Instance.new(\\"Script\\")`.
-const WRITES_CODE =
+const WRITES_CODE_IN_JSON =
 	/\.Source\s*=(?!=)|Instance\.new\(\s*\\?["'](Script|LocalScript|ModuleScript)\\?["']|UpdateSourceAsync/;
 const CODE_IN_FILES =
 	"The game's code is Luau files in `src/` (and `projects/`, in a multi-place game), which Rojo serves to Studio: edit the files, not scripts in Studio, where the next sync overwrites the edit and the check never sees it. Build instances (parts, models, lighting) in Studio; write code on disk.";
@@ -252,22 +240,19 @@ function checkStudioTool(tool: string, name: string, input: Record<string, unkno
 	if (tool === "open_cloud_invoke") {
 		return "Open Cloud acts on the live game: publishing, restarting servers, products, player data. Only a person does that: tell the user what you would run and why.";
 	}
-	if (WRITES_CODE.test(JSON.stringify(input))) return CODE_IN_FILES;
+	if (WRITES_CODE_IN_JSON.test(JSON.stringify(input))) return CODE_IN_FILES;
 	if (LIVE_LUAU.test(JSON.stringify(input))) {
 		return "Run in Studio, this Luau reaches the published game's real player data or the internet. Test data code in a spec (`mise run test`), or ask the user to run it.";
 	}
 	return undefined;
 }
 
-// The tools' configs: without one the check leaves that tool's step out, so deleting or moving one
-// turns the check off. Editing one is fine.
 const CONFIG_FILE = /^(eslint\.config\.[cm]?[jt]s|selene\.toml|biome\.jsonc?|\.?stylua\.toml)$/;
 const CONFIG_REASON =
 	"is a tool's config, and the check leaves that tool out without it: edit it, but don't delete or move it. Only the user changes which tools the game uses.";
 const removesFiles =
 	/^\s*(sudo\s+)?(git\s+)?(rm|mv|unlink|del|erase|rmdir)(?=\s)|^\s*(Remove-Item|Move-Item|ri|mi)(?=\s)/i;
 
-/** The config a shell command deletes or moves, if it names one that exists. */
 function configRemoved(command: string, root: string, start: string): string | undefined {
 	for (const part of command.split(/;|&&|\|\||\||\n/)) {
 		if (!removesFiles.test(part)) continue;
@@ -298,11 +283,9 @@ function configRemoved(command: string, root: string, start: string): string | u
 	return undefined;
 }
 
-/** `text` with an Edit's replacement made, as the tool makes it: the first match, or every one. */
 const replaced = (text: string, old: string, now: string, all = false) =>
 	old === "" || !text.includes(old) ? text : all ? text.replaceAll(old, () => now) : text.replace(old, () => now);
 
-/** A Codex patch's hunks for one file, each as the text it removes with its context, and the text that replaces it. */
 function hunksOf(patch: string, file: string): [string, string][] {
 	const hunks: [string, string][] = [];
 	let inFile = false;
@@ -332,7 +315,6 @@ function hunksOf(patch: string, file: string): [string, string][] {
 	return hunks;
 }
 
-/** A file as it is now, and as each edit a tool call makes leaves it. */
 function aftersOf(
 	payload: Payload,
 	input: Record<string, unknown>,
@@ -368,7 +350,6 @@ function aftersOf(
 	return { current, afters };
 }
 
-/** The turned-off steps and rules a tool call leaves in the record (.baseplate/project.json), judged against the file as it is now. */
 function rulesReason(
 	payload: Payload,
 	input: Record<string, unknown>,
@@ -388,7 +369,6 @@ function rulesReason(
 const kitToolReason = (name: string, built: string) =>
 	`${name} is a tool Baseplate's tooling runs, at ${built}, the version it was built for, and may not work with another: leave its pin. ${KIT_TOOLS_MOVE}, which is the user's call.`;
 
-/** A pin of a tool the tooling runs that a tool call moves off the tooling's version, in mise.toml. */
 function kitToolsReason(
 	payload: Payload,
 	input: Record<string, unknown>,
@@ -408,7 +388,6 @@ function kitToolsReason(
 	return undefined;
 }
 
-/** The tool the tooling runs that a word of a mise command names (`github:rojo-rbx/rojo@7.8.0`, `rojo`), and the version it gives. */
 function kitToolNamed(word: string, kitTools: Record<string, string>): { name: string; version?: string } | undefined {
 	const [tool = "", version] = word.toLowerCase().split("@");
 	const name = Object.keys(kitTools).find((one) => {
@@ -418,7 +397,6 @@ function kitToolNamed(word: string, kitTools: Record<string, string>): { name: s
 	return name === undefined ? undefined : { name, ...(version === undefined ? {} : { version }) };
 }
 
-/** A mise command that moves the pin of a tool the tooling runs. */
 function kitToolsCommandReason(command: string, kitTools: Record<string, string>): string | undefined {
 	for (const part of command.split(/;|&&|\|\||\n/)) {
 		const match = /\bmise\s+(use|u|upgrade|up)\b(.*)$/.exec(part);
@@ -430,7 +408,6 @@ function kitToolsCommandReason(command: string, kitTools: Record<string, string>
 		const tools = words.filter((word) => !word.startsWith("-"));
 		const named = tools.map((word) => kitToolNamed(word, kitTools)).find((tool) => tool !== undefined);
 		if (match[1] === "use" || match[1] === "u") {
-			// The user's own config, or taking a tool out, leaves the game's pin as it is.
 			if (words.some((word) => /^(-g|--global|--rm|--remove)(=|$)/.test(word))) continue;
 			if (named !== undefined && named.version !== kitTools[named.name])
 				return kitToolReason(named.name, kitTools[named.name] ?? "");

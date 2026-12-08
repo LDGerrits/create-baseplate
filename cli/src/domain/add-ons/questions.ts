@@ -2,28 +2,16 @@ import { type Language, languageName, languages } from "./language.ts";
 import { manifestOf } from "./manifest.ts";
 
 export interface AddOn {
-	/** The flag and the key in results, such as "state". */
 	readonly name: string;
-	/** What the flag's value is called in --help, such as "library". */
 	readonly valueName: string;
-	/** Asked as yes or no where there is one choice besides none, as for Asphalt. */
 	readonly question: string;
 	readonly choices: readonly { readonly value: string; readonly label: string }[];
-	/**
-	 * The choice taken when none is given. Where it can't go with the other answers, as Reflex can't
-	 * with Vide, the first choice that can is taken instead (see defaultFor).
-	 */
 	readonly defaultValue: string;
-	/** Where `managed` is answered, the default for that answer instead, as Asphalt's is for "partial". */
 	readonly defaultByManaged?: Partial<Record<Managed, string>>;
 	readonly allowNone: boolean;
-	/** "shape" (places, what Rojo manages) is asked first; the stack only when the person customizes it. */
 	readonly group: "shape" | "stack";
-	/** What the question picks, for the summary of the recommended stack, such as "player data". */
 	readonly topic: string;
-	/** A condition on the default, added to the question's --help line. */
 	readonly note?: string;
-	/** Said in the prompt when the earlier answers leave this question one choice, which is taken without asking. */
 	readonly onlyFit?: string;
 }
 
@@ -80,14 +68,12 @@ const assets: AddOn = {
 	valueName: "tool",
 	question: "Would you like to use Asphalt to upload images and sounds?",
 	choices: [{ value: "asphalt", label: "Asphalt" }],
-	// Asphalt uploads what the files reference; with the map in Studio, assets go in from Studio.
 	defaultValue: NONE,
 	defaultByManaged: { full: "asphalt" },
 	allowNone: true,
 	group: "stack",
 };
 
-/** Each language's questions, in the order they're asked and applied: the UI first. */
 export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 	typescript: [
 		{
@@ -141,7 +127,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 				{ value: "flamework", label: "Flamework Components" },
 				{ value: "jecs", label: "Jecs" },
 			],
-			// The starter's tagged behaviour is a plain service, so a library for it is a choice, not a default.
 			defaultValue: NONE,
 			allowNone: true,
 			group: "stack",
@@ -208,7 +193,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 	],
 };
 
-/** Every question of any language, once by name, the way the flags list them. */
 export const allAddOns: readonly AddOn[] = [
 	...new Map(
 		Object.values(addOnsByLanguage)
@@ -217,16 +201,13 @@ export const allAddOns: readonly AddOn[] = [
 	).values(),
 ];
 
-/** The answers to a language's questions, by question name. */
 export type AddOnChoices = Record<string, string>;
 
-/** The values a question accepts, with "none" where it has one. */
 export const valuesOf = (addOn: AddOn) => [
 	...addOn.choices.map((choice) => choice.value),
 	...(addOn.allowNone ? [NONE] : []),
 ];
 
-/** Whether Rojo manages the whole place, world included, or only the code (the managed question). */
 export type Managed = "full" | "partial";
 
 export const managedOf = (chosen: Partial<AddOnChoices>): Managed =>
@@ -234,13 +215,8 @@ export const managedOf = (chosen: Partial<AddOnChoices>): Managed =>
 
 export const isMultiPlace = (chosen: AddOnChoices) => chosen.places === "multi";
 
-/** Whether the starter's code is in Rojo's standard folders (`src/server`, `src/client`, `src/shared`) rather than Rogen's feature folders. */
 export const isRojoLayout = (chosen: AddOnChoices) => chosen.layout === "rojo";
 
-/**
- * A flag's --help line: what it picks, then each language's values with its default marked, as
- * "player data: profilestore (default), lapis, none" or, where the languages differ, one per language.
- */
 export function flagHelp(name: string): string {
 	const asked = languages.flatMap((language) => {
 		const addOn = addOnsByLanguage[language.value].find((candidate) => candidate.name === name);
@@ -266,7 +242,6 @@ export function flagHelp(name: string): string {
 	return `${asked[0]?.addOn.topic ?? name}: ${body}${note === undefined ? "" : ` (${note})`}`;
 }
 
-/** Every value a flag accepts in any language. */
 export const flagValuesOf = (name: string) => [
 	...new Set(
 		Object.values(addOnsByLanguage)
@@ -276,11 +251,6 @@ export const flagValuesOf = (name: string) => [
 	),
 ];
 
-/**
- * The choice `addOn` takes when none is given, with `chosen` the other answers: its default (for
- * the managed answer, where it has one), or, where that can't go with them (Reflex with Vide), its
- * first choice that can, else none.
- */
 export function defaultFor(language: Language, addOn: AddOn, chosen: Partial<AddOnChoices>): string {
 	const fits = (value: string) =>
 		findConflict(language, { ...chosen, [addOn.name]: value } as AddOnChoices) === undefined;
@@ -289,7 +259,6 @@ export function defaultFor(language: Language, addOn: AddOn, chosen: Partial<Add
 	return addOn.choices.map((choice) => choice.value).find(fits) ?? (addOn.allowNone ? NONE : addOn.defaultValue);
 }
 
-/** A language's answers: `given` where set, each question's default otherwise, in question order. */
 export function choicesFor(language: Language, given: Partial<AddOnChoices>): AddOnChoices {
 	const chosen: AddOnChoices = {};
 	for (const addOn of addOnsByLanguage[language]) {
@@ -301,7 +270,6 @@ export function choicesFor(language: Language, given: Partial<AddOnChoices>): Ad
 	return chosen;
 }
 
-/** Why a flag's value doesn't fit the language, such as Flamework Components in a Luau game. */
 export function flagProblem(language: Language, given: Partial<AddOnChoices>): string | undefined {
 	for (const [name, value] of Object.entries(given)) {
 		if (value === undefined) continue;
@@ -314,7 +282,6 @@ export function flagProblem(language: Language, given: Partial<AddOnChoices>): s
 	return undefined;
 }
 
-/** Why the chosen add-ons can't go together, if they can't. */
 export function findConflict(language: Language, chosen: AddOnChoices): string | undefined {
 	for (const [name, value] of Object.entries(chosen)) {
 		const conflicts = manifestOf(language, name, value)?.conflicts ?? {};
@@ -326,10 +293,6 @@ export function findConflict(language: Language, chosen: AddOnChoices): string |
 	return undefined;
 }
 
-/**
- * A language's answers from the choices given, each missing one its default, or why they can't
- * make a game: a choice the language doesn't have, or choices that can't go together.
- */
 export function settleChoices(
 	language: Language,
 	given: Partial<AddOnChoices>,

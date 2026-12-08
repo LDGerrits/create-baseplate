@@ -19,7 +19,6 @@ import { guardOutput, guardReason, type Payload } from "./guard.ts";
 import { isShell, movesFiles, runsCheck, writtenSince } from "./written.ts";
 
 const root = "/game";
-// A Rogen game, as the template is.
 const rogenGame = {
 	managed: "full",
 	multiPlace: false,
@@ -185,7 +184,7 @@ test("finds the edited files in each tool's payload, and none where it names non
 				},
 			},
 			["src/a.ts", "src/b.ts", "src/c.ts"],
-		], // Codex; a deleted file no longer exists, so the hook drops it
+		], // Codex
 		[{ toolName: "edit", toolArgs: '{"path":"/game/src/a.ts","old_str":"a","new_str":"b"}' }, ["/game/src/a.ts"]], // Copilot
 		[{ toolName: "create", toolArgs: { path: "src/b.ts", file_text: "" } }, ["src/b.ts"]],
 		[{ tool_name: "replace", tool_input: { file_path: "src/a.ts", old_string: "a", new_string: "b" } }, ["src/a.ts"]], // Gemini CLI
@@ -338,7 +337,6 @@ test("the hook shim and the commit hook put Rokit's, Aftman's and Foreman's shim
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "shims-"));
 	const bin = path.join(home, "bin");
 	fs.mkdirSync(bin);
-	// A mise that says the PATH it was started with.
 	fs.writeFileSync(path.join(bin, "mise"), '#!/bin/sh\nprintf "%s" "$PATH"\n', { mode: 0o755 });
 	const shims = [".rokit", ".aftman", ".foreman"].map((tool) => path.join(home, tool, "bin"));
 	const start = [...shims, bin, "/usr/bin", "/bin"];
@@ -923,7 +921,6 @@ test("the baseline guard reads a command as the shell does: it stops a runtime r
 	]) {
 		assert.equal(reason(command), undefined, command);
 	}
-	// The record by any case, as on a case-insensitive filesystem.
 	fs.writeFileSync(
 		path.join(dir, ".baseplate", "project.json"),
 		JSON.stringify({ language: "luau", adopted: "agents" }),

@@ -27,7 +27,6 @@ errors.push(...unknownRuleErrors(rules.unknown));
 const isSource = (file: string) => /\.luau?$/.test(file);
 const sources = model.files.filter((file) => isSource(file) && sourceRoots.some((root) => file.startsWith(`${root}/`)));
 const inSources = new Set(sources);
-// Each source, read once.
 const texts = new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]));
 const read = (file: string) => texts.get(file) ?? (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
 const code = (file: string) => luauCode(read(file));
@@ -91,8 +90,6 @@ function routeOf(file: string): { side: string; names: string[] } | undefined {
 
 if (model.layout === "rojo") errors.push(...sideFolderErrors(sources, sourceRoots, model.sideRoots));
 
-// A file's side is the one of the folder the project file mounts it in. Where Rogen writes the project
-// file, the folder names' meaning also counts, for a folder the project file doesn't map yet.
 for (const file of sources) {
 	const side = sideOfFile(model.mounts, file) ?? (model.generator === "rogen" ? routeOf(file)?.side : undefined);
 	if (side === "server" || side === "client" || side === "shared") {

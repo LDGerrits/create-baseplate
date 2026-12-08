@@ -1,6 +1,3 @@
-// A multi-place game's shared world, offline: game-project.ts joins it to a place's world as
-// world.project.json, forge builds Studio's place from that, and Rojo's syncback writes each edit
-// into the folder of the node that holds it. A Lune script stands in for Studio.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -31,7 +28,6 @@ function write(root: string, files: Record<string, string>) {
 
 const json = (value: unknown) => `${JSON.stringify(value)}\n`;
 
-/** Two places and the shared world, as `create-baseplate --places multi` lays them out. */
 function multiPlaceGame() {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "shared-world-"));
 	const code = {
@@ -39,7 +35,6 @@ function multiPlaceGame() {
 		tree: { $className: "DataModel", ServerScriptService: { $className: "ServerScriptService" } },
 	};
 	write(root, {
-		// Rogen's code project: at the root for Luau, in the place's folder for roblox-ts.
 		"lobby.project.json": json(code),
 		"projects/lobby/default.project.json": json(code),
 		"projects/common/world/default.project.json": json({
@@ -112,7 +107,6 @@ test("syncback writes an edit to the shared world's folder or the place's, by th
 	assert.ok(exists(lobby, "world.project.json"));
 	fs.mkdirSync(path.join(lobby, "build"));
 
-	// forge builds Studio's place from the combined world and syncs back to it.
 	run("rojo", ["build", "world.project.json", "--output", "build/world.rbxl"], lobby);
 	fs.writeFileSync(path.join(root, "studio.luau"), STUDIO);
 	run("lune", ["run", path.join(root, "studio.luau"), path.join(lobby, "build", "world.rbxl")], root);
@@ -138,7 +132,6 @@ test("syncback writes an edit to the shared world's folder or the place's, by th
 		"nothing shared went to the place",
 	);
 
-	// The place's game holds both, and so does the sourcemap luau-lsp types from.
 	run("node", [path.join(SCRIPTS, "game-project.ts")], lobby);
 	run("rojo", ["build", "game.project.json", "--output", "build/game.rbxl"], lobby);
 	const names = run("rojo", ["sourcemap", "game.project.json", "--include-non-scripts"], lobby);

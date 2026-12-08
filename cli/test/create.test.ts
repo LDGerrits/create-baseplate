@@ -211,7 +211,6 @@ test("creates into a freshly cloned repo, and commits there", () => {
 	const cwd = tempDir();
 	const dir = path.join(cwd, "coin-rush");
 	const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
-	// What GitHub's "Create repository" with a README and a license, then a clone, leaves.
 	fs.mkdirSync(dir);
 	git("init", "--quiet", "--initial-branch", "main");
 	fs.writeFileSync(path.join(dir, "README.md"), "# coin-rush\n");

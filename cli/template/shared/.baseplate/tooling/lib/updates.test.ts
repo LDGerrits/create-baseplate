@@ -11,7 +11,6 @@ after(() => {
 	for (const dir of temps) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** A game on create-baseplate 0.3.0, without Renovate, on a machine where npm says `latest`. */
 function setup(latest: string | Error = "0.4.0", over: Partial<UpdateDeps> = {}) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "updates-"));
 	temps.push(root);

@@ -5,10 +5,8 @@ import { DEFAULT_LANGUAGE, type Language, languages } from "../../cli/src/domain
 import { addOnsByLanguage, choicesFor, valuesOf } from "../../cli/src/domain/add-ons/questions.ts";
 
 const WEIGHT_PER_ADD_ON = 0.05;
-/** What an empty project costs a job, against 1 for the default starter: it installs fewer tools and runs fewer steps. */
 const EMPTY_WEIGHT = 0.6;
 
-/** One game's answers: the value for each question, by its name. */
 export type Answers = Record<string, string>;
 
 interface Question {
@@ -21,7 +19,6 @@ function pairKey(a: [string, string], b: [string, string]): string {
 	return [a.join("="), b.join("=")].sort().join(" ");
 }
 
-/** One language's questions, and the sets of games that cover them. */
 export function generatorFor(language: Language) {
 	const EXTRAS = path.resolve(import.meta.dirname, "../../cli/template", language, "extras");
 
@@ -47,19 +44,17 @@ export function generatorFor(language: Language) {
 		}
 	}
 
-	/** Whether `answers`, complete or not, holds no two choices that conflict. */
 	function allowed(answers: Answers): boolean {
 		const entries = Object.entries(answers);
 		return entries.every((a, i) => entries.slice(i + 1).every((b) => !conflicts.has(pairKey(a, b))));
 	}
 
-	const withDefaults = (answers: Answers = {}): Answers => choicesFor(language, answers);
-	const defaults = () => withDefaults();
+	const choicesWith = (answers: Answers = {}): Answers => choicesFor(language, answers);
+	const defaults = () => choicesWith();
 
-	/** The flags that create a game with `answers`; what the CLI would take anyway is left out. */
 	function flagsOf(answers: Answers): string {
 		const implied = (name: string) =>
-			withDefaults(Object.fromEntries(Object.entries(answers).filter(([other]) => other !== name)))[name];
+			choicesWith(Object.fromEntries(Object.entries(answers).filter(([other]) => other !== name)))[name];
 		return [
 			...(language === DEFAULT_LANGUAGE ? [] : [`--language ${language}`]),
 			...questions
@@ -68,7 +63,6 @@ export function generatorFor(language: Language) {
 		].join(" ");
 	}
 
-	/** Every pair of values of two different questions that can go together. */
 	function allPairs(): string[] {
 		const pairs: string[] = [];
 		questions.forEach((a, i) => {
@@ -123,12 +117,10 @@ export function generatorFor(language: Language) {
 	const recommended = defaults();
 
 	const alone = questions.flatMap((question) =>
-		question.values.slice(1).map((value) => withDefaults({ [question.name]: value })),
+		question.values.slice(1).map((value) => choicesWith({ [question.name]: value })),
 	);
 
 	const everything = (questions.find((question) => question.name === "ui")?.values ?? [""]).map((ui, i) => {
-		// Only what is chosen counts against a choice, not the defaults around it: a default can be what
-		// refuses a choice, as Rojo's layout refuses several places, and the game then takes another.
 		const chosen: Answers = { ui };
 		for (const question of i % 2 === 0 ? questions : questions.toReversed()) {
 			if (question.name === "ui") continue;
@@ -137,7 +129,7 @@ export function generatorFor(language: Language) {
 			const [first] = fits;
 			if (first !== undefined) chosen[question.name] = fits[i % fits.length] ?? first;
 		}
-		return withDefaults(chosen);
+		return choicesWith(chosen);
 	});
 
 	const unique = (games: Answers[]) => [...new Map(games.map((game) => [flagsOf(game), game])).values()];
@@ -161,20 +153,17 @@ export function generatorFor(language: Language) {
 	const weightOf = (answers: Answers) =>
 		1 + WEIGHT_PER_ADD_ON * questions.filter((question) => answers[question.name] !== question.defaultValue).length;
 
-	/** The flags of the empty project, which every run creates besides the starter's games. */
 	const emptyFlags = [...(language === DEFAULT_LANGUAGE ? [] : [`--language ${language}`]), "--start empty"].join(" ");
 
 	return { questions, allowed, allPairs, pairsOf, flagsOf, weightOf, emptyFlags, matrices };
 }
 
-/** Each language's generator. */
 export const generators = Object.fromEntries(
 	languages.map((language) => [language.value, generatorFor(language.value)]),
 ) as Record<Language, ReturnType<typeof generatorFor>>;
 
 export type Job = "pull" | "full" | "windows" | "macos" | "engine";
 
-/** The sets of every language together, as the flags that create each game. */
 export const allMatrices = Object.fromEntries(
 	(["pull", "full", "windows", "macos", "engine"] as const).map((job) => [
 		job,
@@ -185,10 +174,8 @@ export const allMatrices = Object.fromEntries(
 	]),
 ) as Record<Job, string[]>;
 
-/** The most games one job creates and checks. */
 export const BATCH_SIZE = 6;
 
-/** The oldest Node the CLI supports, as a full version: the CLI's `engines`, rounded to its first release. */
 export const MIN_NODE = (() => {
 	const range = (
 		JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../../cli/package.json"), "utf8")) as {
@@ -199,24 +186,14 @@ export const MIN_NODE = (() => {
 	return version.split(".").length === 2 ? `${version}.0` : version;
 })();
 
-/** What a job needs: the games to create and check, one after another, and a template to check first. */
 export interface Batch {
-	/** Shown in the job's name. */
 	name: string;
 	language: Language;
-	/** The flags that create each game. */
 	games: string[];
-	/** Whether the job checks the language's template (cli/template/<language>/base) and its corpus, in both layouts, too. */
 	template: boolean;
-	/** The Node this batch runs the CLI under, when it isn't the default one. */
 	node?: string;
 }
 
-/**
- * `games` of one language, in as few batches of at most `size` as it takes, balanced by what each is
- * expected to cost (the longest first into the lightest batch). The first batch also takes the
- * template's check, which counts as a game. Games keep their order within a batch.
- */
 export function batchesOf(
 	language: Language,
 	games: { flags: string; weight: number }[],
@@ -246,18 +223,11 @@ export function batchesOf(
 	}));
 }
 
-/** The events whose runs differ. A push is to main; the others are by what triggered the run. */
 export type Event = "pull_request" | "push" | "schedule" | "workflow_dispatch";
 export const events: Event[] = ["pull_request", "push", "schedule", "workflow_dispatch"];
 
-/** Whether a path is a Markdown file: the repository's one definition (the local check scopes by it too). */
 export const isMarkdown = (file: string) => /\.md$/i.test(file);
 
-/**
- * Whether `files` (a pull request's changed paths) are all the docs site (`www/`) or Markdown files
- * outside the templates (a template's Markdown files ship in every game). No files, or none known,
- * is not docs only.
- */
 export function docsOnly(files: string[]): boolean {
 	return (
 		files.length > 0 &&
@@ -269,22 +239,12 @@ export function docsOnly(files: string[]): boolean {
 }
 
 export interface Plan {
-	/** The batches of games to create and check on Linux. */
 	create: Batch[];
-	/** The batches of games to create and check on Windows. */
 	windows: Batch[];
-	/** The batches of games to create and check on macOS: the nightly run and a run by hand only. */
 	macos: Batch[];
-	/** The flags of the games the engine job creates and runs in real Roblox. */
 	engine: string[];
 }
 
-/**
- * What CI runs for a run of `event`. A pull request takes the pairwise sets, and the engine games only
- * from Renovate (`headRef` starts with renovate/), where an update that breaks only in the real engine
- * is what to find; the other events take the full sets and the engine. A pull request that changes only
- * the docs (`changedFiles`) creates no game.
- */
 export function plan({
 	event,
 	headRef = "",
@@ -331,7 +291,6 @@ export function plan({
 	};
 }
 
-/** The step's outputs: the matrices of the jobs, and whether each job runs. */
 export function outputsOf(result: Plan): Record<string, string> {
 	return {
 		create: JSON.stringify({ include: result.create }),

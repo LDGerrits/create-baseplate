@@ -13,7 +13,6 @@ const NAMED_FILES = [
 	".gitignore",
 ];
 
-/** Replaces the template's name with the project's in the files that hold it. */
 export function setProjectName(dir: string, name: string) {
 	for (const file of NAMED_FILES) {
 		const at = path.join(dir, file);

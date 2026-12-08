@@ -1,8 +1,3 @@
-/**
- * A JSON file's text with a change made to its value, in the file's own style: its indentation (none,
- * for a file on one line), its line endings and whether it ends in a newline. Rewriting a file the
- * user keeps in its own style would change every line of it.
- */
 export function stringifyLike(value: unknown, original: string | undefined): string {
 	if (original === undefined) return `${JSON.stringify(value, undefined, "\t")}\n`;
 	const eol = original.includes("\r\n") ? "\r\n" : "\n";
@@ -14,11 +9,6 @@ export function stringifyLike(value: unknown, original: string | undefined): str
 	return `${text.replaceAll("\n", eol)}${final}`;
 }
 
-/**
- * `ours` with what `theirs` has that it lacks: an object takes the missing keys and merges the ones
- * both have; an array takes the elements it doesn't hold yet, after its own; anything else stays as
- * `ours` has it. Where nothing is missing the result equals `ours`.
- */
 export function mergeJson(ours: unknown, theirs: unknown): unknown {
 	if (Array.isArray(ours) && Array.isArray(theirs)) {
 		const have = new Set(ours.map((item) => JSON.stringify(item)));

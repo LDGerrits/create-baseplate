@@ -1,12 +1,3 @@
-// Merges what Studio changed in a place into a world/ that has moved on since the place was built
-// (a pull or a branch switch while Studio was open). .baseplate/tooling/scripts/world-session.ts runs it when a
-// syncback finds world/ changed; plain syncback would write Studio's older copy over those changes.
-//
-// The place's base is a git tree of world/ recorded when it was built. Syncback against that base
-// gives Studio's version; each file Studio changed is then merged into the current world/: a file
-// only Studio changed is taken, a file both changed is merged three ways (rbx-merge for .rbxm and
-// .rbxmx, a key by key merge for the project files, git merge-file for other text), and a file
-// only the pull changed stays.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -39,7 +30,6 @@ export const realRun: Run = (command, args, options) => {
 
 const posix = (file: string) => file.replaceAll("\\", "/");
 
-/** Where `dir` is in its git repository: the repository's root and `dir`'s path from it. */
 function locate(dir: string, run: Run): { top: string; rel: string } | undefined {
 	const top = run("git", ["rev-parse", "--show-toplevel"], { cwd: dir });
 	if (top.status !== 0 || top.stdout.trim() === "") return undefined;
@@ -103,9 +93,7 @@ export function restoreWorld(tree: string, dir: string, into: string, run: Run =
 }
 
 export interface Conflict {
-	/** The file's path in world/. */
 	file: string;
-	/** What to do about it. */
 	steps: string;
 	/** The folder rbx-merge or the merge keeps the sides in; the conflict is open while it exists. */
 	stash: string;
@@ -143,7 +131,6 @@ type Json = unknown;
 const isObject = (value: Json): value is Record<string, Json> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** A JSON value as a string that doesn't depend on key order or layout. */
 function canonical(value: Json): string {
 	if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
 	if (isObject(value)) {
@@ -181,7 +168,6 @@ function parseJson(buffer: Buffer | undefined): Json {
 	return buffer === undefined ? undefined : JSON.parse(buffer.toString("utf8"));
 }
 
-/** Writes the three sides of a merge to a temporary folder (`ext` keeps a model's extension), for `use`. */
 function withSides<T>(
 	sides: { base: Buffer; ours: Buffer; theirs: Buffer },
 	ext: string,
@@ -205,9 +191,7 @@ export interface MergeInput {
 	base: string;
 	studio: string;
 	current: string;
-	/** The folder to write to: the world itself. */
 	world: string;
-	/** The world's path from the repository's root, and the root. */
 	rel: string;
 	top: string;
 	/**
@@ -229,15 +213,10 @@ export function isOpen(conflict: Conflict): boolean {
 	return !fs.existsSync(report) || fs.readFileSync(report, "utf8").includes("= unresolved");
 }
 
-/** The command that resolves a stashed conflict, as one to run from the repository's root. */
 export function resolveSteps(stash: string, file: string): string {
 	return `rbx-merge resolve --stash-dir ${stash} --out ${file}`;
 }
 
-/**
- * Applies what Studio changed (base to studio) to the world, three-way per file. Writes into
- * `world` and returns what it did.
- */
 export function mergeWorlds(input: MergeInput): Outcome {
 	const run = input.run ?? realRun;
 	const base = listFiles(input.base);
@@ -398,7 +377,6 @@ export function mergeWorlds(input: MergeInput): Outcome {
 	return outcome;
 }
 
-/** The outcome as text for a person: what merged, what stayed and each conflict with its steps. */
 export function describe(outcome: Outcome): string {
 	const lines: string[] = [];
 	const list = (title: string, files: string[]) => {
@@ -421,9 +399,7 @@ export interface SyncInput {
 	project: string;
 	/** The place's folder, which `project`'s paths are relative to; the first world by default. */
 	from?: string;
-	/** The place to read. */
 	place: string;
-	/** The command that runs Rojo's syncback. */
 	rojo: string;
 	/** A folder that keeps Studio's side of each conflict (see MergeInput), a subfolder per world. */
 	settled?: string;
@@ -455,7 +431,6 @@ export function syncStale(input: SyncInput): Outcome {
 		const studioRoot = path.join(work, "studio");
 		fs.cpSync(baseRoot, studioRoot, { recursive: true });
 		const project = path.join(studioRoot, ...place.rel.split("/").filter(Boolean), input.project);
-		// A generated project (world.project.json) isn't part of the worlds' files.
 		if (!fs.existsSync(project)) {
 			fs.mkdirSync(path.dirname(project), { recursive: true });
 			fs.copyFileSync(path.resolve(from, input.project), project);

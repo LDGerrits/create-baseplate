@@ -1,24 +1,13 @@
 import type { Language } from "../add-ons/language.ts";
 
-/**
- * What the game's own text says about where code goes, in Rogen's layout, and what it says in Rojo's.
- * The paths are rewritten by rule; what else Rogen's layout or Rogen itself shapes is an exact edit,
- * which fails when the template's text is gone, so a change to the template can't leave it behind.
- */
-
 const REST = "((?:\\/[\\w<>.@*-]*)*)";
 const AREA = "(?<![\\w/.<>-])src\\/(?!(?:server|client|shared)\\/)([\\w<>.-]+)\\/(server|client|shared)(?![\\w-])";
 
-/**
- * A path in Rogen's layout, an area's folder holding its sides (`src/ui/client/<file>`), or the glob
- * `src/**\/server/*`, as it reads in Rojo's: the side first (`src/client/ui/<file>`).
- */
 export const PATH_RULES: [RegExp, string][] = [
 	[new RegExp(`${AREA}${REST}`, "g"), "src/$2/$1$3"],
 	[/src\/\*\*\/(server|client)\/\*/g, "src/$1/**/*"],
 ];
 
-/** What is left of Rogen's layout in a text: an area's folder with a side in it, or Rogen itself. */
 export const LEFTOVERS = [
 	new RegExp(AREA),
 	/\{server,client,shared\}|\bserver\/, client\/|\bclient\/, server\/|server\/ or client\/|client\/ or shared\//,
@@ -31,7 +20,6 @@ export interface TextEdit {
 	file: string;
 	from: string;
 	to: string;
-	/** The add-on choices whose text it edits: it applies only to a game that has them all (`a|b` for either). */
 	when?: Record<string, string>;
 }
 
@@ -153,5 +141,4 @@ const TYPESCRIPT: TextEdit[] = [
 	}),
 ];
 
-/** The edits that Rojo's layout makes to the text of a language's game, once the paths are rewritten. */
 export const textEditsOf = (language: Language): TextEdit[] => (language === "luau" ? LUAU : TYPESCRIPT);

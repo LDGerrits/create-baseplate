@@ -3,16 +3,13 @@ import path from "node:path";
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 
-/** Biome's name in mise.toml and mise.lock. */
 export const BIOME_TOOL = "aqua:biomejs/biome";
 
 const readText = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined);
 
-/** Whether the project configures Biome, which is when the kit gives it Biome. */
 const hasBiomeConfig = (dir: string) =>
 	["biome.json", "biome.jsonc"].some((file) => fs.existsSync(path.join(dir, file)));
 
-/** Whether the project's package.json lists Biome: its own copy comes first on the path, so the kit pins none. */
 export function ownsBiome(dir: string): boolean {
 	try {
 		const pkg = JSON.parse(readText(path.join(dir, "package.json")) ?? "{}") as Record<string, Record<string, string>>;
@@ -22,14 +19,11 @@ export function ownsBiome(dir: string): boolean {
 	}
 }
 
-/** `text` without the Biome pin and the comment above it. */
 export const withoutBiomePin = (text: string) =>
 	text.replace(new RegExp(`(?:^#[^\\n]*\\n)*^"${BIOME_TOOL}" = "[^"]+"\\n`, "m"), "");
 
-/** Whether mise.toml pins a Biome, by any backend. */
 const pinsBiome = (mise: string) => /^\s*"?[\w:@/.-]*biome"?\s*=/m.test(mise);
 
-/** The name of each tool's table in a mise.lock, with its text, and the text before the first. */
 export function lockBlocks(lock: string): { head: string; blocks: { name: string; text: string }[] } {
 	const [head = "", ...blocks] = lock.split(/\n(?=\[\[tools\.)/);
 	return {
@@ -41,12 +35,6 @@ export function lockBlocks(lock: string): { head: string; blocks: { name: string
 	};
 }
 
-/**
- * mise.toml and mise.lock with Biome pinned and locked, at the version the template pins, for a project that
- * has a `biome.json` and pins no Biome (a game made before Biome came through mise, or one that got a
- * `biome.json` since); `edited` is mise.toml's text when sync has changed it already. Each is undefined where it needs no change. Locking from the template's own lock keeps
- * the checksums the template recorded, and needs no network.
- */
 export function withBiomePin(dir: string, language: Language, edited?: string): { mise?: string; lock?: string } {
 	const miseText = edited ?? readText(path.join(dir, "mise.toml"));
 	if (miseText === undefined || !hasBiomeConfig(dir) || ownsBiome(dir)) return {};

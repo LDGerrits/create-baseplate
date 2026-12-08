@@ -20,7 +20,6 @@ install_from_network() {
 		{ sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends "$package"; }
 }
 
-# What the network install downloaded is in apt's archive: keep it for the cache.
 keep_debs() {
 	mkdir -p "$debs" &&
 		sudo find "$archives" -maxdepth 1 -name '*.deb' -exec cp -t "$debs" {} + &&

@@ -10,10 +10,6 @@ tools the tooling runs, such as Rojo, ree and rur, at the versions this tooling 
 installs (mise install, mise run install) and runs the check (mise run check). Review what changed
 with git diff, then commit it.`;
 
-/**
- * `create-baseplate upgrade`, run in a game: `sync` (the sync command, brought to this version), then install
- * and check. Returns the exit code.
- */
 export function runUpgrade(dir: string, version: string, sync: () => number): number {
 	const origin = readOrigin(dir);
 	if (origin === undefined) {

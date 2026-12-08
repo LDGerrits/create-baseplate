@@ -1,10 +1,4 @@
 --!strict
--- Opens a built place and checks what the type checker can't: that no code a client can see
--- reaches for a server-only service. luau-lsp resolves every require through sourcemap.json, but
--- `require(ServerScriptService.X)` type-checks in a client module too, and only fails in game,
--- where ServerScriptService and ServerStorage are empty on clients. Packages are left out.
---
--- Usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl>
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -20,7 +14,6 @@ end
 
 local game = roblox.deserializePlace(fs.readFile(placePath))
 
--- Where clients can see code: what replicates, and what each player gets a copy of.
 local CLIENT_VISIBLE =
 	{ "ReplicatedStorage", "ReplicatedFirst", "StarterPlayer", "StarterGui", "StarterPack", "Workspace" }
 local SERVER_ONLY = { "ServerScriptService", "ServerStorage" }
@@ -54,7 +47,6 @@ for _, serviceName in CLIENT_VISIBLE do
 		end
 		local source = (descendant :: any).Source :: string
 		for _, serverOnly in SERVER_ONLY do
-			-- game:GetService("X"), game:GetService "X", game:FindService("X"), game.X, game["X"]
 			local reached = string.find(source, `[GF][ei][tn]d?Service%s*%(?%s*["']{serverOnly}["']`)
 				or string.find(source, `game%s*%.%s*{serverOnly}%f[^%w_]`)
 				or string.find(source, `game%s*%[%s*["']{serverOnly}["']%s*%]`)

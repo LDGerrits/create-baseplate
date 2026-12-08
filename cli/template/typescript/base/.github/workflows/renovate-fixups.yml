@@ -64,8 +64,6 @@ jobs:
             synced=$(sed -n 's/^\t"version": *"\([^"]*\)".*/\1/p' .baseplate/agent-files.json)
             if [ -n "$pin" ] && [ "$pin" != "$synced" ]; then
               mise install --quiet node pnpm
-              # A clash exits 1 and leaves a .baseplate-new file beside the game's, which the check
-              # fails on until a person merges it; any other failure stops here.
               mise exec -- pnpm dlx "create-baseplate@$pin" sync || git status --porcelain | grep -q '\.baseplate-new' || exit 1
             fi
           fi

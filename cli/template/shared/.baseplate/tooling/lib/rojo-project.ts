@@ -9,13 +9,11 @@ export const writeIfChanged = (file: string, text: string) => {
 
 const pathOf = (value: unknown) => (typeof value === "string" ? value : (value as { optional: string }).optional);
 
-/** Every `$path` in a project tree, in tree order. */
 export function pathsIn(node: unknown): string[] {
 	if (Array.isArray(node) || node === null || typeof node !== "object") return [];
 	return Object.entries(node).flatMap(([key, value]) => (key === "$path" ? [pathOf(value)] : pathsIn(value)));
 }
 
-/** The project with each path in it, `$path` and `globIgnorePaths`, moved by `move`. */
 export function mapPaths<T>(node: T, move: (path: string) => string): T {
 	if (Array.isArray(node) || node === null || typeof node !== "object") return node;
 	return Object.fromEntries(
@@ -27,7 +25,6 @@ export function mapPaths<T>(node: T, move: (path: string) => string): T {
 	) as T;
 }
 
-/** What `mergeTrees` calls its two sides in errors, and how it lists a folder's entries. */
 interface MergeOptions {
 	base?: string;
 	over?: string;
@@ -88,7 +85,6 @@ export function mergeTrees(
 	return merged;
 }
 
-/** `over`'s services laid over `base`'s tree, each one that both have merged by `mergeTrees`. */
 export function mergeServices(base: ProjectNode, over: ProjectNode, options: MergeOptions = {}): ProjectNode {
 	const tree: ProjectNode = { ...base };
 	for (const [service, node] of Object.entries(over)) {
@@ -99,14 +95,9 @@ export function mergeServices(base: ProjectNode, over: ProjectNode, options: Mer
 	return tree;
 }
 
-/** The shared world's project file in a multi-place game: projects/common/world/default.project.json. */
 export const sharedWorldProject = (placeDir: string) =>
 	path.join(placeDir, "..", "common", "world", "default.project.json");
 
-/**
- * The folders a place's world is in: its own, and the shared world's in a multi-place game. The
- * check on whether the world changed (world-session.ts) hashes all of them.
- */
 export const worldDirs = (placeDir = process.cwd()): string[] => {
 	const shared = sharedWorldProject(placeDir);
 	return [path.join(placeDir, "world"), ...(fs.existsSync(shared) ? [path.dirname(shared)] : [])];

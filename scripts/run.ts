@@ -2,9 +2,7 @@ import { spawn } from "node:child_process";
 
 export interface Outcome {
 	code: number | null;
-	/** Standard output. */
 	stdout: string;
-	/** Standard output and error, as printed. */
 	output: string;
 }
 

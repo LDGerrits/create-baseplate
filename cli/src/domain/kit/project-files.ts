@@ -10,10 +10,6 @@ const names = (list: KitName[] | undefined, model: Model) =>
 
 const toolKey = (line: string) => /^\s*(?:"([^"]+)"|([\w:.-]+))\s*=/.exec(line)?.slice(1).find(Boolean);
 
-/**
- * A mise.toml for a project that has none: base's, with only the tools the kit lists in `[tools]`
- *, at base's versions, and its other tables as they are.
- */
 export function kitMise(language: Language, kit: Kit, model: Model): string {
 	const mise = fs.readFileSync(path.join(templateBase(language), "mise.toml"), "utf8");
 	const wanted = names(kit.tools, model);
@@ -34,7 +30,6 @@ export function kitMise(language: Language, kit: Kit, model: Model): string {
 		if (key !== undefined && wanted.has(key)) out.push(line);
 	}
 	let text = out.join("\n");
-	// The binaries of a group of the tooling's packages are on the path only where the project has the group.
 	for (const entry of kit.entries) {
 		const group = /^tooling-(.+)$/.exec(entry.name)?.[1];
 		if (group === undefined || holds(model, entry.when)) continue;
@@ -43,11 +38,6 @@ export function kitMise(language: Language, kit: Kit, model: Model): string {
 	return text;
 }
 
-/**
- * A mise.lock for a project that has none: base's, with only the tools the project's mise.toml
- * pins, so `mise install` needs no lookup and Renovate's lock workflow, which keeps base's current,
- * keeps these checksums current too. Returns undefined when base has no lock.
- */
 export function kitMiseLock(language: Language, mise: string): string | undefined {
 	const file = path.join(templateBase(language), "mise.lock");
 	if (!fs.existsSync(file)) return undefined;
@@ -61,7 +51,6 @@ export function kitMiseLock(language: Language, mise: string): string | undefine
 	return [head, ...kept].join("\n");
 }
 
-/** The names of the tools in a mise.toml's `[tools]` table. */
 function miseToolNames(mise: string): string[] {
 	const names: string[] = [];
 	let inTools = false;
@@ -75,14 +64,6 @@ function miseToolNames(mise: string): string[] {
 	return names;
 }
 
-/**
- * Gives the project's package.json the game's packages the kit lists for it (devDependencies, at base's
- * versions: a roblox-ts game's compiler types and ESLint, which an empty project has none of), and base's
- * `packageManager`; makes the file when the project has none. A project without a package.json of its own
- * and a language without one in base (Luau) gets none: the kit's Node packages are in `.baseplate/tooling`.
- * A file the project has keeps its keys in their order, its indentation and its line endings; the new packages
- * follow its own devDependencies unless those are sorted. Returns the names of the packages it added.
- */
 export function addKitPackages(
 	dir: string,
 	language: Language,

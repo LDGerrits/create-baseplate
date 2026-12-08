@@ -1,9 +1,3 @@
-// The ESLint rules that keep one side's Roblox APIs (side-apis.ts) out of the other side's folder:
-// the compiler can't tell, so `Players.LocalPlayer` in server/ type-checks and is nil at runtime, and
-// `DataStoreService` in client/ throws or is a design error. eslint.config.ts adds `sideRestrictions`.
-// A file's side is its mount's, from the project file, so a hand-written project's folders are as
-// safe as the starter's. Where Rogen writes the project file, its folder names count too, for a folder
-// the project file doesn't map until the next `mise run generate`.
 import type { Generator, Mount, Side, Stack } from "./game.ts";
 import { stackRuleOn } from "./rules.ts";
 import {
@@ -69,7 +63,6 @@ export function sideRules(side: Side, engineSpec = false, saveByHand = true) {
 	};
 }
 
-/** What the side rules need of the game: the model's mounts and roots, who writes its project file, and its stack. */
 export interface SideGame {
 	mounts: Mount[];
 	roots: string[];
@@ -78,7 +71,6 @@ export interface SideGame {
 	stack: Stack[];
 }
 
-/** The folders of one side the project file mounts, shallowest first, so a folder inside another of a different side wins. */
 const foldersOf = (mounts: Mount[], side: Side) =>
 	[...new Set(mounts.filter((mount) => mount.side === side).map((mount) => mount.path))].sort(
 		(a, b) => a.length - b.length,
@@ -104,7 +96,6 @@ export function sideRestrictions(game: SideGame) {
 			files: [`${mount.path}/**/*.{ts,tsx}`, mount.path],
 			rules: sideRules(mount.side, false, saveByHand),
 		}));
-	// A script's suffix decides its side, wherever it is mounted.
 	const scripts =
 		game.mounts.length === 0
 			? []
@@ -112,7 +103,6 @@ export function sideRestrictions(game: SideGame) {
 					files: [...new Set(game.mounts.map((mount) => `${mount.path}/**/*.${side}.{ts,tsx}`))],
 					rules: sideRules(side, false, saveByHand),
 				}));
-	// Engine specs in server folders, which come after and so win.
 	const engineSpecs = {
 		files: [
 			...(rogen
@@ -142,11 +132,6 @@ const ZONES: { target: Side; from: Side[]; message: string }[] = [
 	{ target: "server", from: ["client"], message: "Server code can't import client code." },
 ];
 
-/**
- * Globs for the files under `base`, leaving out the folders inside it that `below` lists (their paths
- * from `base`, as segments): each level takes its own files, every folder but the excluded ones, and
- * goes on into the folders that hold a deeper exclusion.
- */
 function globsAround(base: string, below: string[][]): string[] {
 	if (below.length === 0) return [`${base}/**`];
 	if (below.some((segments) => segments.length === 0)) return [];
@@ -159,7 +144,6 @@ function globsAround(base: string, below: string[][]): string[] {
 	];
 }
 
-/** The files of a mounted folder, without the folders inside it that are mounted with another side. */
 const ownFiles = (mounts: Mount[], side: Side, folder: string) =>
 	globsAround(
 		`./${folder}`,
@@ -168,7 +152,6 @@ const ownFiles = (mounts: Mount[], side: Side, folder: string) =>
 			.map((mount) => mount.path.slice(folder.length + 1).split("/")),
 	);
 
-/** The imports a side may not make, for `import-x/no-restricted-paths`: from the mounted folders, and from Rogen's folder names. */
 export function sideZones(game: Pick<SideGame, "mounts" | "generator">) {
 	const folders = (side: Side) => foldersOf(game.mounts, side);
 	return ZONES.flatMap(({ target, from, message }) => {

@@ -14,7 +14,6 @@ export { KIT_TOOLS_FILE };
 
 const readText = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined);
 
-/** The tools the kit owns, at the versions base's mise.toml pins: what kit-tools.json holds. */
 export function kitToolVersions(language: Language, kit: Kit): Record<string, string> {
 	const pinned = miseVersions(fs.readFileSync(path.join(templateBase(language), "mise.toml"), "utf8"));
 	const out: Record<string, string> = {};
@@ -30,11 +29,6 @@ export const kitToolsText = (versions: Record<string, string>) => `${JSON.string
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/**
- * mise.toml and mise.lock with each tool the kit owns that the game pins at the version `kitTools` gives,
- * and its lock entry taken from the template's lock, which needs no network; `edited` holds mise.toml's and
- * mise.lock's text where sync has changed them already. Each file is undefined where it needs no change; `moved` says what moved.
- */
 export function withKitTools(
 	dir: string,
 	language: Language,
@@ -69,7 +63,6 @@ export function withKitTools(
 			const wanted = relock.some(([name]) => name === block.name) ? theirs.get(block.name) : undefined;
 			return { name: block.name, text: (wanted ?? block.text).replace(/\n*$/, "\n") };
 		});
-		// A tool the lock doesn't list yet goes where `mise lock` would put it, in order of name.
 		for (const [name] of relock) {
 			const text = theirs.get(name);
 			if (text === undefined || blocks.some((block) => block.name === name)) continue;
@@ -88,19 +81,12 @@ export function withKitTools(
 	};
 }
 
-/** The rule of the template's renovate.json that leaves the tools the tooling runs to create-baseplate. */
 const KIT_TOOLS_RULE = /\t\t\{\n\t\t\t"description": "The tools Baseplate's tooling runs[\s\S]*?\n\t\t\}/;
-/** The rules a game had for those tools before they moved with create-baseplate: Rojo's and the one for ree, rur and ror. */
 const OLD_RULES = [
 	/,\n\t\t\{\n\t\t\t"description": "Never merged without a person: a Rojo update[\s\S]*?\n\t\t\}(?=,?\n)/,
 	/,\n\t\t\{\n\t\t\t"description": "ree, rur and ror[\s\S]*?\n\t\t\}(?=,?\n)/,
 ];
 
-/**
- * The game's `.github/renovate.json` with the template's rule that turns off updates of the tools the
- * tooling runs, in place of the rules it had for them; undefined where it has the rule already, or where
- * its text isn't as the template wrote it.
- */
 export function withKitToolsRenovate(dir: string, language: Language): string | undefined {
 	const text = readText(path.join(dir, ".github", "renovate.json"));
 	const rule = KIT_TOOLS_RULE.exec(readText(path.join(templateBase(language), ".github", "renovate.json")) ?? "")?.[0];

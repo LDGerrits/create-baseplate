@@ -13,7 +13,6 @@ const STACK = {
 	luau: "Vide, Charm, ProfileStore and Observers",
 	ts: "React, Reflex and Lapis",
 };
-// The questions after the language, each answered with its first, recommended, option.
 const SHAPE: readonly (readonly [string, readonly Option[]])[] = [
 	["Start from a starter game, or an empty project?", [{ label: "A starter game" }, { label: "An empty project" }]],
 	["Will your game have one place, or several?", [{ label: "One place" }, { label: "Several places" }]],

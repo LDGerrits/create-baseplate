@@ -1,11 +1,3 @@
-// Makes an empty project of each language (or the one named) with the CLI, as a person would, and
-// runs its check. The empty project is the language's `empty/` folder plus the kit composed for it
-// (kit.json), so a change to the kit, to what base's files say, or to `empty/` shows here: the starter's
-// own check never sees a project without the starter.
-//
-//   node scripts/check-empty.ts [luau|typescript] [--no-build] [--keep]
-//
-// The projects go in .check-empty/, which git ignores; --keep leaves them to look at.
 import fs from "node:fs";
 import path from "node:path";
 import { languages } from "../cli/src/domain/add-ons/language.ts";
@@ -24,7 +16,6 @@ if (chosen.length === 0) {
 	process.exit(1);
 }
 
-// A copy of the staged files (the commit hook's) has no packages until they are installed.
 if (!fs.existsSync(path.join(ROOT, "node_modules"))) {
 	const installed = await run("pnpm", ["install", "--frozen-lockfile", "--silent"], ROOT, { echo: "none" });
 	if (installed.code !== 0) {
@@ -41,7 +32,6 @@ if (!args.includes("--no-build")) {
 	}
 }
 
-// Without the Claude plugin and Studio's MCP registration, which would touch the person's own settings.
 const env = { ...withoutGitEnv(), BASEPLATE_NO_CLAUDE_PLUGIN: "1", BASEPLATE_NO_STUDIO_MCP: "1" };
 const folder = path.join(ROOT, EMPTY_FOLDER);
 fs.mkdirSync(folder, { recursive: true });
@@ -71,7 +61,6 @@ async function checkOne(language: string): Promise<boolean> {
 	try {
 		result = JSON.parse(created.stdout.slice(created.stdout.lastIndexOf("\n{") + 1));
 	} catch {}
-	// Inside this repository the project is no repo of its own, so nothing commits it: its check runs here.
 	if (created.code !== 0 || result.ok !== true) {
 		const why = (result.error ?? created.output).trim();
 		console.log(`✗ the empty ${language} project (${seconds()}s): ${dir}\n  ${shorten(why).split("\n").join("\n  ")}`);

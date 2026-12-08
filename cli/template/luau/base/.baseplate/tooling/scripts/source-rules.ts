@@ -103,10 +103,6 @@ export function dataStoreErrors(file: string, source: string): string[] {
 	});
 }
 
-/**
- * Packages that hold state the whole game shares (a renderer, a store, an ECS world, the remotes):
- * two copies of one don't see each other's, which breaks the game in ways no type shows.
- */
 const ONE_COPY = new Set([
 	"jsdotlua/react",
 	"jsdotlua/react-roblox",

@@ -1,4 +1,4 @@
-// Each runs only if the one before it passed. In a step, {root} is the repo root, {dir} the place's
+// Each step runs only if the one before it passed. In a step, {root} is the repo root, {dir} the place's
 // folder, {place} its name, {game} the project file the place is built from
 // (gameProjectOf), {test} its copy for Jest, and, in a TypeScript game, {tsconfig} the tsconfig that compiles it (the
 // root's tsconfig.json, or tsconfig.<place>.json: Sloptor writes only inside its tsconfig's folder).
@@ -10,7 +10,6 @@ import spawn from "cross-spawn";
 import { gameProjectOf, gameRoot, gameSettings, generatedProjects, placesOf } from "../lib/game.ts";
 
 const ROOT = gameRoot();
-// The places, from the game's files: a game with several keeps each in projects/<place>.
 const found = placesOf(ROOT);
 const multi = found.some((place) => place.dir !== ".");
 const places = multi ? found.map((place) => place.name) : [];

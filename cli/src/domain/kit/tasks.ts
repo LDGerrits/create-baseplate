@@ -1,20 +1,12 @@
-/**
- * The kit's tasks are `.baseplate/tooling/tasks.toml`, which a game's `mise.toml` includes
- * (`[task_config]`). A task file names each task by its table: `[check]`, `["test:engine"]`; a
- * `mise.toml` writes `[tasks.check]`.
- */
 export const TASK_CONFIG = `[task_config]
 includes = [".baseplate/tooling/tasks.toml"]
 `;
 
 interface Table {
-	/** The task's name, or undefined for text before the first table. */
 	name: string | undefined;
-	/** The table as written, from its header to the next table. */
 	text: string;
 }
 
-/** `[name]`, `["name"]`, `[tasks.name]` or `[tasks."name"]`, as the name it gives a task. */
 const taskName = (header: string, prefix: string) =>
 	new RegExp(`^\\[${prefix}(?:"([^"]+)"|([\\w:-]+))\\]\\s*$`)
 		.exec(header)
@@ -32,7 +24,6 @@ function tablesOf(text: string, prefix: string): Table[] {
 
 const tidy = (text: string) => `${text.replace(/\n+$/, "")}\n`;
 
-/** The task file without the tasks `names` lists. */
 export function removeTasks(tasks: string, names: readonly string[]): string {
 	const left = new Set(names);
 	return tidy(
@@ -43,12 +34,6 @@ export function removeTasks(tasks: string, names: readonly string[]): string {
 	);
 }
 
-/**
- * A `mise.toml` of a game made before the kit's tasks moved into `.baseplate/tooling/tasks.toml`,
- * made like a new game's: its tasks that are the kit's as they stand are dropped (a task the game
- * changed stays, and takes precedence over the kit's), and the include is added. Undefined when
- * nothing changes.
- */
 export function migrateMise(mise: string, kitTasks: string): string | undefined {
 	const kit = new Map(
 		tablesOf(kitTasks, "").flatMap((table) => (table.name === undefined ? [] : [[table.name, table]])),

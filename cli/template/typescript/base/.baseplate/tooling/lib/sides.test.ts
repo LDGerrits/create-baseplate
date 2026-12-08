@@ -29,7 +29,6 @@ const rogen: SideGame = {
 };
 const eslint = linter(rogen);
 
-/** The messages ESLint gives code at `file`, which needs no file on disk. */
 async function lint(file: string, code: string, using: ESLint = eslint) {
 	const [result] = await using.lintText(code, { filePath: path.resolve(import.meta.dirname, "../../..", file) });
 	return result?.messages.map((message) => message.message) ?? [];

@@ -38,11 +38,6 @@ const fail = (json: boolean, message: string) => {
 	return 1;
 };
 
-/**
- * Creating a game formats it with its Biome, where it has a biome.json, which can change a file as the
- * template writes it: the renders add compares are formatted the same way, with the game's own Biome.
- * Nothing when the game's Biome isn't installed, as when it was created without the install.
- */
 function biomeFormatter(dir: string): ((render: string) => void) | undefined {
 	if (!fs.existsSync(path.join(dir, "biome.json"))) return undefined;
 	const which = spawnSync("mise", ["which", "biome"], {
@@ -57,7 +52,6 @@ function biomeFormatter(dir: string): ((render: string) => void) | undefined {
 	};
 }
 
-/** `--name value` and `--name=value` pairs, or the first argument that is neither. */
 function parseChoices(args: readonly string[]): { given: Record<string, string> } | { problem: string } {
 	const given: Record<string, string> = {};
 	for (let i = 0; i < args.length; i++) {
@@ -72,11 +66,6 @@ function parseChoices(args: readonly string[]): { given: Record<string, string> 
 	return { given };
 }
 
-/**
- * `create-baseplate add`, run in a starter game: changes its add-on choices (changeAddOns), then
- * installs what they need. Returns the exit code: 1 when it changed nothing for a reason, or left a
- * clash to merge.
- */
 export async function runAdd(
 	version: string,
 	args: readonly string[],
@@ -159,7 +148,6 @@ export async function runAdd(
 	});
 	const clashes = result.clashes.map((file) => file + CLASH_SUFFIX);
 	const before = Object.fromEntries(changes.map(([question]) => [question, current.choices[question]]));
-	// Code of the game's own that uses the library it had keeps using it: the check shows where.
 	const replaced = Object.values(before).filter((value) => value !== NONE);
 	const warnings: string[] = [];
 	const dataBefore = before.data;

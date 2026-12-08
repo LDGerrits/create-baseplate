@@ -8,11 +8,9 @@ import path from "node:path";
 import spawn from "cross-spawn";
 import { studioDefaults } from "./studio.ts";
 
-/** The folder a render of `target` goes in. */
 export const renderFolder = (target: string | undefined) =>
 	path.join("build", "render", target === undefined || target === "" ? "map" : target.replace(/[^\w.-]/g, "-"));
 
-/** ror's arguments: the same camera as the render before, when there is one. */
 export function renderArgs(place: string, out: string, target: string | undefined, before: string | undefined) {
 	const framing =
 		before !== undefined
@@ -25,7 +23,6 @@ export function renderArgs(place: string, out: string, target: string | undefine
 export const picturesOf = (files: string[]) =>
 	files.filter((file) => file.endsWith(".png") && !file.endsWith(".ids.png") && !file.endsWith(".depth.png"));
 
-/** What ror couldn't load and so didn't draw, from its JSON summary. */
 export function missingOf(stdout: string): string[] {
 	try {
 		const { stats } = JSON.parse(stdout) as { stats?: { missing?: unknown } };

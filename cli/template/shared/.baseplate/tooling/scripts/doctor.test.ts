@@ -34,8 +34,6 @@ const write = (dir: string, file: string, text = "") => {
 	fs.writeFileSync(path.join(dir, file), text);
 };
 
-// A machine whose files are real (a temp folder for the game and for home) and whose commands are
-// the canned replies, keyed by the command line; a command not listed fails.
 function setup(replies: Replies = {}, over: Partial<DoctorHost> = {}) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "doctor-"));
 	const root = path.join(dir, "game");

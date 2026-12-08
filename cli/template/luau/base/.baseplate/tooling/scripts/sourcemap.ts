@@ -1,6 +1,5 @@
 // Writes the sourcemap.json at the root that editors type from: every place's, merged, as luau-lsp
-// reads one, so a file of any place types where that place puts it. A multi-place game's
-// .vscode/settings.json runs it (generatorCommand); the check writes each place's own.
+// reads one, so a file of any place types where that place puts it.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

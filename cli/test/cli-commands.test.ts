@@ -97,7 +97,6 @@ test("a game is made only on the platforms ree, ror and rbx-merge ship builds fo
 	}
 });
 
-/** A `mise` that records each call in `calls.log` beside it, and answers as `status` says. */
 function fakeMise(status = 0) {
 	const bin = tempDir();
 	const log = path.join(bin, "calls.log");

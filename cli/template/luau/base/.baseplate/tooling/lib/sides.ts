@@ -1,7 +1,3 @@
-// The check that keeps one side's Roblox APIs (side-apis.ts) out of the other side's folder: the type
-// checker can't tell, so `Players.LocalPlayer` in server/ analyzes cleanly and is nil at runtime, and
-// `DataStoreService` in client/ throws or is a design error. check-sources.ts runs `sideErrors` on
-// every file under a side folder.
 import { luauCode } from "./code.ts";
 import type { Side } from "./game.ts";
 import {

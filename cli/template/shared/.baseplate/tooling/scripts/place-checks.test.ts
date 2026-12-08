@@ -30,7 +30,6 @@ function build(root: string, projectFile = "game.project.json", output = "build/
 
 const luneScript = (name: string) => path.join(SCRIPTS, name);
 
-/** A game folder, built: code in src/, a world folder, and what the test adds. */
 function game(files: Record<string, string>, tree: object = {}) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "place-checks-"));
 	write(root, {

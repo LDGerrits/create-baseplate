@@ -10,12 +10,9 @@ import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts
 import { generatedWrites, isShell, lockTools, movesFiles, runsCheck, shellStarted, writtenSince } from "./written.ts";
 
 const LUAU = /\.luau?$/;
-// The folders the game's project file mounts, and its tests: where Selene lints and where a new module
-// changes the sourcemap.
 const under = (folders: readonly string[], file: string) => folders.some((folder) => file.startsWith(`${folder}/`));
 const lints = (file: string, folders: readonly string[]) => under(folders, file) && /\.luau?$/.test(file);
 const mapped = (file: string, roots: readonly string[]) => under(roots, file) && /\.(luau?|json)$/.test(file);
-// A Rogen config, or a project file written by hand (the generated ones never get here: `filesToCheck` drops them).
 const RESHAPES = /^(projects\/[^/]+\/)?(world\/|[^/]+\.(rogen|project)\.json$)/;
 const BIOME = /\.(ts|js|mjs|cjs|json|jsonc)$/;
 
@@ -216,7 +213,6 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		if (since === undefined) process.exit(0);
 		raw = writtenSince(root, since);
 		if (runsCheck(command)) {
-			// The check's own output is the report on these files; say so, or its silence reads as a hook that never ran.
 			const covered = filesToCheck(raw, root, root).filter((file) => fs.existsSync(path.join(root, file)));
 			const ran =
 				covered.length === 0

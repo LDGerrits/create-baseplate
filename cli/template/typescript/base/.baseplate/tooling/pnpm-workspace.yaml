@@ -1,6 +1,3 @@
-# The kit's packages: the ones every project uses are in this folder's package.json, the rest in
-# packages/*, which a project has only where it needs them (kit.json). One lockfile covers them all,
-# so every install is locked.
 packages:
   - .
   - packages/*

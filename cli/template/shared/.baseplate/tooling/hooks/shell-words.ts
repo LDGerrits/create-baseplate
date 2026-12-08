@@ -1,7 +1,3 @@
-// A shell command read as the shell reads its structure, not its text: the commands it runs, each
-// with its words. A name inside a quoted string (a commit message, a grep pattern) is no command, and
-// a script run through `mise x -- node` or `sh -c "..."` still is.
-
 const WRAPPERS = new Set(["sudo", "env", "time", "nohup", "exec", "command", "nice", "xargs", "stdbuf", "builtin"]);
 const RUNTIMES = new Set(["node", "nodejs", "bun", "deno", "tsx", "ts-node"]);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "fish", "pwsh", "powershell"]);
@@ -45,9 +41,7 @@ export function commandsOf(command: string): string[][] {
 			endWord();
 		} else if (/[;&|()`\n]/.test(char)) {
 			endCommand();
-		} else if (char === "$" && command[i + 1] === "(") {
-			// the command substitution's own commands are read as the ones they are
-		} else {
+		} else if (!(char === "$" && command[i + 1] === "(")) {
 			word = (word ?? "") + char;
 		}
 	}

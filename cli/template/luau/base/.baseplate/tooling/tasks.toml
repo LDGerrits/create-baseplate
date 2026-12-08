@@ -12,7 +12,6 @@ quiet = true
 description = "Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world, where they have to be joined), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types"
 depends = ["deps"]
 run = [
-	# Rogen writes the project file of each *.rogen.json, where the game has any.
 	"node .baseplate/tooling/scripts/generate.ts",
 	'node .baseplate/tooling/scripts/each-place.ts --quiet "node {root}/.baseplate/tooling/scripts/game-project.ts"',
 	"node .baseplate/tooling/scripts/packages.ts --types",

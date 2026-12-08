@@ -7,7 +7,6 @@ import { test } from "node:test";
 
 const SCRIPTS = import.meta.dirname;
 
-/** A game pinning `version`, whose agent files are `filesVersion`'s, and a stand-in build of create-baseplate that records its arguments. */
 function game(version: string, filesVersion: string) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pinned-cli-"));
 	fs.writeFileSync(path.join(root, "mise.toml"), "");

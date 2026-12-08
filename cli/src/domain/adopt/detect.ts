@@ -3,33 +3,21 @@ import path from "node:path";
 import { managerPins, type Pins } from "../../../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 import { readRecord } from "../game/origin.ts";
 
-/** A Roblox project that already exists in a folder, as far as its files tell. */
 export interface ExistingProject {
 	language: "luau" | "typescript";
-	/** Rojo's project file: default.project.json, else the first *.project.json. */
 	projectFile: string | undefined;
-	/** The tool manager's file and its pins: Rokit's, Aftman's or Foreman's. */
 	manager: ({ file: string } & Pins) | undefined;
 	wally: boolean;
 	stylua: string | undefined;
 	selene: boolean;
-	/** The folders and files of the project's own Luau code that the project file maps, at the top. */
 	sources: string[];
-	/** The place an adoption made the project from (the record's `place`), which keeps its world. */
 	fromPlace: string | undefined;
-	/** package.json's name, when it has one. */
 	name: string | undefined;
-	/** How much of Baseplate a create-baseplate added to it before, if one did. */
 	adopted: "agents" | "tools" | undefined;
-	/** Why package.json can't be read, when it can't. */
 	packageProblem: string | undefined;
-	/** The folder already has a mise.toml. */
 	mise: boolean;
-	/** Places saved from Studio: *.rbxl and *.rbxlx. */
 	places: string[];
-	/** package.json lists the roblox-ts compiler, so the project compiles with its own version. */
 	compiler: boolean;
-	/** The Node side of a project with a package.json: how it installs its packages, and its linters. */
 	node: NodeSide | undefined;
 }
 
@@ -37,23 +25,15 @@ export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
 
 export interface NodeSide {
 	manager: PackageManager;
-	/** The version package.json's `packageManager` names, if it names one. */
 	managerVersion: string | undefined;
-	/** ESLint is a package and has a config the installed major reads. */
 	eslint: boolean;
-	/** ESLint's major version, which decides how it finds TypeScript files. */
 	eslintMajor: number | undefined;
-	/** Why ESLint is a package but can't run as set up, when it can't. */
 	eslintProblem: string | undefined;
 	prettier: boolean;
-	/** Biome is a package of the project's own, which its `node_modules/.bin` puts ahead of mise's. */
 	biome: boolean;
 }
 
-/**
- * Whether the project's ESLint can read its config: ESLint 9 and later read only eslint.config.*,
- * and earlier ones .eslintrc* (create-roblox-ts writes an .eslintrc beside ESLint 10).
- */
+/** ESLint 9 and later read only eslint.config.*, and earlier ones .eslintrc* (create-roblox-ts writes an .eslintrc beside ESLint 10). */
 export function eslintSetup(
 	range: string | undefined,
 	files: string[],
@@ -81,7 +61,6 @@ const LOCKFILES: [string, PackageManager][] = [
 	["package-lock.json", "npm"],
 ];
 
-/** How the project installs its packages: package.json's `packageManager`, else its lockfile, else npm. */
 export function packageManagerOf(
 	field: unknown,
 	files: string[],
@@ -101,10 +80,6 @@ const readJson = (file: string): unknown => {
 	}
 };
 
-/**
- * The top folders a Rojo project file's `$path`s point into, and the Luau files it maps at the top,
- * that hold the project's own code.
- */
 export function mappedSources(project: unknown, dir: string): string[] {
 	const found = new Set<string>();
 	const visit = (node: unknown) => {
@@ -124,11 +99,9 @@ export function mappedSources(project: unknown, dir: string): string[] {
 	return [...found].sort();
 }
 
-/** What Roblox project `dir` holds, or undefined when nothing in it says it is one. */
 export function detectProject(dir: string): ExistingProject | undefined {
 	if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return undefined;
 	const files = fs.readdirSync(dir);
-	// The files the tooling writes (baseplate.game.project.json) are not the project's own.
 	const projects = files
 		.filter((file) => file.endsWith(".project.json") && !/^baseplate\.(game|test)\.project\.json$/.test(file))
 		.sort();
@@ -174,7 +147,7 @@ export function detectProject(dir: string): ExistingProject | undefined {
 					prettier: deps.includes("prettier"),
 					biome: deps.includes("@biomejs/biome"),
 				};
-	// roblox-ts compiles src/ into out/, which the project file maps: the code to lint is the TypeScript.
+	// roblox-ts compiles src/ into out/, which the project file maps.
 	const tsSources = fs.existsSync(path.join(dir, "src")) ? ["src"] : [];
 	return {
 		language: typescript ? "typescript" : "luau",

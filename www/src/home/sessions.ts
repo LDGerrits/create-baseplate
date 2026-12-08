@@ -2,9 +2,7 @@ export interface Step {
 	readonly t: number;
 	readonly text: string;
 	readonly kind?: "fail" | "pass";
-	/** The check's duration, after a passing check. */
-	readonly note?: string;
-	/** The first line of what failed. */
+	readonly checkDuration?: string;
 	readonly error?: string;
 }
 
@@ -14,8 +12,7 @@ export interface Session {
 	readonly duration: number;
 	readonly steps: readonly Step[];
 	readonly component: string;
-	/** When the agent opened the picture of its UI. */
-	readonly lookAt: number;
+	readonly pictureOpenedAt: number;
 	readonly picture: string;
 	readonly crop: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 }
@@ -29,10 +26,10 @@ export const SESSIONS: readonly Session[] = [
 		duration: 162,
 		steps: [
 			{ t: 100.3, text: "Wrote 17 files, tests included" },
-			{ t: 104.3, kind: "pass", text: "Check passed", note: "3.6s" },
+			{ t: 104.3, kind: "pass", text: "Check passed", checkDuration: "3.6s" },
 		],
 		component: "ShopScreen",
-		lookAt: 108.6,
+		pictureOpenedAt: 108.6,
 		picture: "/home/shop.png",
 		crop: { x: 22, y: 109, w: 904, h: 651 },
 	},
@@ -49,10 +46,10 @@ export const SESSIONS: readonly Session[] = [
 				error: "TypeError: Unknown type used in * operation; consider adding a type annotation to 'value'",
 			},
 			{ t: 213.3, text: "Fixed" },
-			{ t: 219.4, kind: "pass", text: "Check passed", note: "5.6s" },
+			{ t: 219.4, kind: "pass", text: "Check passed", checkDuration: "5.6s" },
 		],
 		component: "QuestWindow",
-		lookAt: 231.9,
+		pictureOpenedAt: 231.9,
 		picture: "/home/quests.png",
 		crop: { x: 215, y: 107, w: 779, h: 671 },
 	},
@@ -69,10 +66,10 @@ export const SESSIONS: readonly Session[] = [
 				error: "TypeError: Expected this to be 'nil', but got '() -> ()'",
 			},
 			{ t: 156.6, text: "Fixed" },
-			{ t: 164.1, kind: "pass", text: "Check passed", note: "6.9s" },
+			{ t: 164.1, kind: "pass", text: "Check passed", checkDuration: "6.9s" },
 		],
 		component: "DailyRewardPanel",
-		lookAt: 173.2,
+		pictureOpenedAt: 173.2,
 		picture: "/home/daily-reward.png",
 		crop: { x: 109, y: 40, w: 1009, h: 759 },
 	},

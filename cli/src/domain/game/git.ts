@@ -6,10 +6,6 @@ const git = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: di
 
 export const isGitInstalled = () => spawnSync("git", ["--version"]).status === 0;
 
-/**
- * Makes the project its own git repo, unless it's already inside one. Returns why it didn't, if it
- * didn't.
- */
 export function initGit(dir: string): string | undefined {
 	if (!isGitInstalled()) return "git isn't installed, so the game isn't a git repo.";
 	const inside = git(dir, "rev-parse", "--show-toplevel");
@@ -21,20 +17,13 @@ export function initGit(dir: string): string | undefined {
 	return init.status === 0 ? undefined : `git init failed, so the game isn't a git repo:\n${init.stderr.trim()}`;
 }
 
-/**
- * Whether git knows who commits here. Without a name and an email git refuses the commit, or makes up
- * an identity from the machine's user and host names that would then be in the history for good.
- */
+/** Without a name and an email git refuses the commit, or makes up an identity from the machine's user and host names. */
 export function hasGitIdentity(dir: string, env = process.env): boolean {
 	const set = (key: string, variable: string) =>
 		(env[variable] ?? "") !== "" || git(dir, "config", "--get", key).stdout.trim() !== "";
 	return set("user.name", "GIT_AUTHOR_NAME") && set("user.email", "GIT_AUTHOR_EMAIL");
 }
 
-/**
- * The first commit. Once installed, the project's commit hook checks it, which takes a while, so it
- * doesn't block. Returns the error, if any.
- */
 export async function commitAll(dir: string, message: string): Promise<string | undefined> {
 	git(dir, "add", "--all");
 	return run("git", ["commit", "--quiet", "--message", message], dir);

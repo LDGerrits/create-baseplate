@@ -16,7 +16,6 @@ import {
 	unknownRuleErrors,
 } from "./rules.ts";
 
-/** A game folder whose record, .baseplate/project.json, holds `record`; with none it is the template itself. */
 const recordWith = (record: object | undefined) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rules-"));
 	fs.mkdirSync(path.join(dir, ".baseplate"));
@@ -80,7 +79,6 @@ test("an edit that turns a rule off is found, including one that drops the start
 		"startByName",
 	]);
 	assert.deepEqual(rulesTurnedOff(before, before), []);
-	// The block of package.json, where a game from before the record moved keeps it, reads the same.
 	const legacy = JSON.stringify({ baseplate: { ...starter, rules: { naming: true } } });
 	assert.deepEqual(rulesTurnedOff(legacy, before.replace('"naming":true', '"naming":false')), ["naming"]);
 });
@@ -109,7 +107,6 @@ test("checkOffIn reads the steps a project turns off, and only adding one counts
 	assert.deepEqual(checkOffAdded(JSON.stringify({}), before), ["analyze"]);
 });
 
-/** A git repository holding `committed` as `file`, and `working` as the record on disk after it. */
 function repoWith(committed: object | undefined, working: object, file = RECORD_FILE): string {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "since-commit-"));
 	const git = (...args: string[]) =>
@@ -138,10 +135,8 @@ test("what the record turns off is judged against the last commit, whatever wrot
 	const dropped = { ...starter, rules: { naming: false } };
 	assert.deepEqual(turnedOffSinceCommit(repoWith(starter, dropped), env).added, ["rules.naming"]);
 	assert.deepEqual(turnedOffSinceCommit(repoWith(more, adopted), env).added, [], "turning one back on is fine");
-	// Nothing to compare with: no commit, or a commit before Baseplate's record.
 	assert.match(turnedOffSinceCommit(repoWith(undefined, more), env).note ?? "", /isn't committed yet/);
 	assert.match(turnedOffSinceCommit(repoWith({ name: "x" }, more), env).note ?? "", /has no record yet/);
-	// A game from before the record moved out of package.json is compared with its package.json.
 	const before = { baseplate: adopted };
 	assert.deepEqual(turnedOffSinceCommit(repoWith(before, more, "package.json"), env).added, ["check.off.place"]);
 	assert.deepEqual(turnedOffSinceCommit(repoWith(before, adopted, "package.json"), env).added, []);

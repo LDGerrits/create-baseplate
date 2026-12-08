@@ -13,12 +13,10 @@ interface Fake {
 	lines: string[];
 }
 
-// A machine with the given tools: `tools` maps a command to its canned replies by subcommand.
 function fake(home: string, options: Partial<Host> & { tools?: string[]; known?: string[] } = {}): Fake {
 	const calls: string[][] = [];
 	const lines: string[] = [];
 	const { tools = [], known = [], ...rest } = options;
-	// Windows' C: drive as WSL sees it, with one user's Local AppData folder in the temp folder.
 	const onC = (file: string) => file.replace(/^\/mnt\/c\/Users\/me\/AppData\/Local/, path.join(home, "win"));
 	const host: Host = {
 		platform: "linux",

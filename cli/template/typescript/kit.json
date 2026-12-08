@@ -549,14 +549,6 @@
 			"when": {
 				"starter": false
 			},
-			"file": ".devcontainer/devcontainer.json",
-			"from": "It has no Roblox Studio, so story pictures have no text.",
-			"to": "It has no Roblox Studio."
-		},
-		{
-			"when": {
-				"starter": false
-			},
 			"file": ".agents/hooks/cloud-setup.sh",
 			"from": "# rur renders the stories in the check through Vulkan; with no GPU it needs Mesa's software driver.\ninstall_vulkan() {\n\tgrep -qs roblox-ui-renderer mise.toml || return 0\n\tcommand -v apt-get >/dev/null || return 0\n\tdpkg -s mesa-vulkan-drivers >/dev/null 2>&1 && return 0\n\tlocal sudo=\"\"\n\tif [ \"$(id -u)\" != 0 ]; then\n\t\tsudo -n true 2>/dev/null || return 0\n\t\tsudo=\"sudo -n\"\n\tfi\n\t$sudo apt-get update -q && $sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers ||\n\t\techo \"Couldn't install mesa-vulkan-drivers; story pictures may fail to render.\" >&2\n}\n\n",
 			"to": ""

@@ -107,7 +107,6 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
@@ -145,11 +144,10 @@ jobs:
           GAMES_DIR: ${{ runner.temp }}/games
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Pull requests only read main's stores: theirs would crowd main's out of the cache. Pruning drops
-      # what no game here links to, so a store restored from an older lockfile doesn't keep growing;
-      # not on macOS, where pnpm clones files instead of linking them and pruning would empty it.
+      # what no game here links to, so a store restored from an older lockfile doesn't keep growing.
       - id: pnpm-save
         if: success() && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
-        run: if [ "$RUNNER_OS" != macOS ]; then pnpm store prune; fi
+        run: pnpm store prune
       - if: steps.pnpm-save.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -177,7 +175,6 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
@@ -197,11 +194,10 @@ jobs:
           GAMES_DIR: ${{ runner.temp }}/games
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Pull requests only read main's stores: theirs would crowd main's out of the cache. Pruning drops
-      # what no game here links to, so a store restored from an older lockfile doesn't keep growing;
-      # not on macOS, where pnpm clones files instead of linking them and pruning would empty it.
+      # what no game here links to, so a store restored from an older lockfile doesn't keep growing.
       - id: pnpm-save
         if: success() && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
-        run: if [ "$RUNNER_OS" != macOS ]; then pnpm store prune; fi
+        run: pnpm store prune
       - if: steps.pnpm-save.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -226,7 +222,6 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
@@ -285,7 +280,6 @@ jobs:
           version: 2026.11.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Each game installs from this store, so npm counts a package once per new lockfile, not per run.
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
@@ -312,11 +306,10 @@ jobs:
           ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
           ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
       # Pull requests only read main's stores: theirs would crowd main's out of the cache. Pruning drops
-      # what no game here links to, so a store restored from an older lockfile doesn't keep growing;
-      # not on macOS, where pnpm clones files instead of linking them and pruning would empty it.
+      # what no game here links to, so a store restored from an older lockfile doesn't keep growing.
       - id: pnpm-save
         if: success() && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
-        run: if [ "$RUNNER_OS" != macOS ]; then pnpm store prune; fi
+        run: pnpm store prune
       - if: steps.pnpm-save.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

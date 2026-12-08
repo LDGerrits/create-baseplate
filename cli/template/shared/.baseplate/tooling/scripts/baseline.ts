@@ -1,9 +1,3 @@
-// Run once by `create-baseplate adopt`, on a project whose code was written before the check existed:
-// runs the check without writing fixes, turns off each step that fails on the project's own code
-// (`check.off` in .baseplate/project.json, with the reason), and runs it again, since a step that
-// failed held back the ones after it, until it passes. Nothing in the project's code changes. The
-// user turns a step back on by deleting its line once the code passes; the check names those that
-// are off each time it passes, and `mise run doctor` lists them.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -34,7 +28,6 @@ export function withStepsOff(text: string, steps: string[], reason = REASON): st
 	const off = { ...record.check?.off };
 	for (const step of steps) off[step] ??= reason;
 	record.check = { ...record.check, off };
-	// In the file's own style: its indentation (none on one line), line endings and final newline.
 	const eol = text.includes("\r\n") ? "\r\n" : "\n";
 	const body = text.replace(/\s+$/, "");
 	const indent = body.includes("\n") ? (/^([ \t]+)"/m.exec(body)?.[1] ?? "\t") : undefined;
@@ -60,7 +53,6 @@ if (import.meta.main) {
 		);
 		last = `${result.stdout}${result.stderr}`.trim();
 		if (!fs.existsSync(report)) {
-			// The check stopped before its steps (the packages, the generated files): nothing to record.
 			console.error(`The check couldn't run, so nothing was turned off:\n${last}`);
 			process.exit(1);
 		}
@@ -86,7 +78,6 @@ if (import.meta.main) {
 		console.error(`The check still fails after turning off ${turnedOff.join(", ")}:\n${last}`);
 		process.exit(1);
 	}
-	// A step that can't be turned off and fails stays failing: the check says so until the project's code passes it.
 	console.log(
 		JSON.stringify({
 			off: Object.keys(readCheckOff(root)),

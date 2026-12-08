@@ -8,7 +8,6 @@ import { gameModel } from "../lib/game.ts";
 const fix = process.argv.includes("--fix");
 const root = process.cwd();
 
-// The check names the rules whose fixes ran: it gives this file, and reads the rules from it.
 const noteFixed = (rules: Iterable<string>) => {
 	const file = process.env.BASEPLATE_FIXED_RULES;
 	const list = [...rules];

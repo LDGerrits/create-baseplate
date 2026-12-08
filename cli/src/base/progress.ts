@@ -1,7 +1,6 @@
 import * as p from "@clack/prompts";
 import { logger } from "./logger.ts";
 
-/** Progress through a long step: a spinner at a terminal, one line per step otherwise, nothing for --json. */
 export interface Progress {
 	start(message: string): void;
 	message(message: string): void;

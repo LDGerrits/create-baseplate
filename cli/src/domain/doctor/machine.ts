@@ -7,7 +7,6 @@ import { studioChecks } from "./studio.ts";
 
 const versionOf = (text: string) => /(\d+)\.(\d+)/.exec(text)?.slice(1).map(Number) ?? [];
 
-/** Node against `engines.node`, which is a `>=` range. */
 export function nodeCheck(host: Host, range: string): Check {
 	const [major = 0, minor = 0] = versionOf(host.nodeVersion);
 	const [needMajor, needMinor = 0] = range.startsWith(">=") ? versionOf(range) : [];
@@ -84,7 +83,6 @@ export function agentCheck(host: Host): Check {
 	);
 }
 
-/** What this machine needs, game or not. `dir` is where git's identity is read from. */
 export function machineChecks(host: Host, dir: string, nodeRange: string): Check[] {
 	return [
 		nodeCheck(host, nodeRange),

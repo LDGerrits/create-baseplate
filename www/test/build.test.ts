@@ -1,5 +1,3 @@
-// Checks the built site (`pnpm build` first; turbo's test task does): every page also exists as
-// Markdown for agents, llms.txt lists them in the sidebar's order, and the copies link to each other.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +8,6 @@ import { SITE_URL } from "../src/site.ts";
 const DOCS = path.resolve(import.meta.dirname, "../src/content/docs");
 const DIST = path.resolve(import.meta.dirname, "../dist");
 
-// Pages are Markdown files: `cli.md` is the page `cli`.
 const pages = fs
 	.readdirSync(DOCS, { recursive: true, encoding: "utf8" })
 	.filter((file) => file.endsWith(".md"))

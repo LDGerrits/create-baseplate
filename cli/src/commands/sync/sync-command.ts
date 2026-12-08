@@ -53,12 +53,10 @@ file as <file>.baseplate-new to merge by hand.
 Options:
   --check  change nothing; exit 1 when the agent files aren't this version's`;
 
-/** Whether `dir` is a game create-baseplate made, where `create-baseplate sync` applies. */
 export const isGame = (dir: string) => readOrigin(dir) !== undefined;
 
 type Tooling = ReturnType<typeof readTooling>;
 
-/** The files that say which npm packages the tooling installs: every package.json in it, and its lockfile. */
 const isPackageFile = (file: string) => file === `${TOOLING_DIR}/pnpm-lock.yaml` || /(^|\/)package\.json$/.test(file);
 
 function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFiles & { tooling: Tooling } {
@@ -72,11 +70,6 @@ function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFil
 	}
 }
 
-/**
- * `.claude/skills` as a folder of copies, which an earlier adopt made of the kit's link to .agents/skills, so
- * sync never updated them: the link again, where the copies are the same as .agents/skills. Returns what it
- * did, or why it left them.
- */
 function relinkSkills(dir: string, language: Language, check: boolean): { text: string; stale: boolean } | undefined {
 	const at = path.join(dir, ".claude", "skills");
 	const target = baseLinks(language)[".claude/skills"];
@@ -117,7 +110,6 @@ function relinkSkills(dir: string, language: Language, check: boolean): { text: 
 
 const THIN_KIT_AGENTS: AgentTool[] = ["claude", "codex"];
 
-/** This version's kit for the project in `dir`, composed from the project's own files. */
 function ownKit(dir: string, spec: AdoptSpec, keepToolingTests: boolean): AgentFiles & { tooling: Tooling } {
 	const temp = renderKit(dir, spec, keepToolingTests);
 	try {
@@ -127,11 +119,6 @@ function ownKit(dir: string, spec: AdoptSpec, keepToolingTests: boolean): AgentF
 	}
 }
 
-/**
- * A project adopted with the thin kit: mise.toml is made like a new adoption's, keeping the project's
- * pins and everything of its own (what Baseplate wrote is told from what the project added by the exact text). Its old hooks and scripts leave with the
- * agent files merge, since this version's kit doesn't have them. Says what it changed.
- */
 function migrateThinKit(dir: string, project: NonNullable<ReturnType<typeof detectProject>>, spec: AdoptSpec) {
 	const model = modelOf(dir);
 	const miseFile = path.join(dir, "mise.toml");
@@ -143,8 +130,6 @@ function migrateThinKit(dir: string, project: NonNullable<ReturnType<typeof dete
 	fs.writeFileSync(miseFile, text);
 	const written = ensureEditorFiles(dir, project.language);
 	const ignored = ignoreGenerated(dir, project.language);
-	// The record may still be package.json's `baseplate` field, which `migrateLayout` moves next; this
-	// writes where it is now.
 	if (spec.adoption === "agents") {
 		const read = readRecord(dir);
 		if (read?.legacy === true) {
@@ -179,11 +164,6 @@ function migrateThinKit(dir: string, project: NonNullable<ReturnType<typeof dete
 	);
 }
 
-/**
- * `create-baseplate sync`, run in a game: brings its agent files (AGENTS.md, skills, hooks, the
- * agent tools' settings) up to this version's template, keeping the game's own edits. With
- * `--check` it changes nothing and fails when they're out of date. Returns the exit code.
- */
 export function runSync(dir: string, version: string, check: boolean, keepToolingTests: boolean): number {
 	const origin = readOrigin(dir);
 	let oldLayout = false;
@@ -221,7 +201,6 @@ function syncGame(dir: string, version: string, check: boolean, keepToolingTests
 			return 1;
 		}
 		const migrating = hasThinKit(dir);
-		// The thin kit wrote settings for Claude Code and Codex only, and recorded no agents.
 		const spec: AdoptSpec = {
 			name,
 			adoption: origin.adopted,
@@ -241,8 +220,6 @@ function syncGame(dir: string, version: string, check: boolean, keepToolingTests
 		const code = applySync(dir, version, origin.version, theirs, check, origin.adopted === "agents");
 		return (migrating && check) || relinked?.stale === true ? 1 : code;
 	}
-	// A game from before the tooling moved into .baseplate/tooling still runs it from scripts/, which
-	// its mise.toml, configs and commit hook name: replacing the hooks alone would break its check.
 	if (fs.existsSync(path.join(dir, "scripts", "check.ts")) && !fs.existsSync(path.join(dir, TOOLING_DIR))) {
 		console.log(
 			`✗ This game keeps its tooling in scripts/ and .agents/hooks/, from before create-baseplate moved it into ${TOOLING_DIR}: sync can't update it. Create a new game with this version and move the game's code into it.`,
@@ -254,7 +231,6 @@ function syncGame(dir: string, version: string, check: boolean, keepToolingTests
 		return 1;
 	}
 	if (origin.start === "empty") {
-		// From the game's own files, so what it added since (a wally.toml, specs) is in what sync writes.
 		const empty = ownKit(dir, { name, adoption: "agents", agents: origin.agents, version }, keepToolingTests);
 		return applySync(dir, version, origin.version, empty, check);
 	}
@@ -272,7 +248,6 @@ function syncGame(dir: string, version: string, check: boolean, keepToolingTests
 	return applySync(dir, version, origin.version, theirs, check);
 }
 
-/** Merges `theirs`, this version's agent files, into the game's three ways; with `check`, only says whether it would change them. */
 function applySync(
 	dir: string,
 	version: string,
@@ -283,24 +258,19 @@ function applySync(
 ): number {
 	const tooling = theirs.tooling;
 	const toolingStale = tooling !== undefined && !sameTooling(readTooling(dir).files, tooling.files);
-	// A game made before the kit's tasks moved into the tooling still holds them in its mise.toml.
 	const miseFile = path.join(dir, "mise.toml");
 	const tasks = tooling?.files[TASKS_FILE];
 	const mise =
 		tasks !== undefined && fs.existsSync(miseFile) ? migrateMise(fs.readFileSync(miseFile, "utf8"), tasks) : undefined;
-	// Each group of the tooling's packages the project has puts its binaries on mise.toml's path.
 	const pathed =
 		tooling !== undefined && fs.existsSync(miseFile)
 			? withGroupPaths(mise ?? fs.readFileSync(miseFile, "utf8"), groupsOf(tooling.files))
 			: undefined;
-	// Biome comes through mise where the project has a biome.json.
 	const language = readOrigin(dir)?.language;
 	const biome =
 		tooling !== undefined && language !== undefined && isLanguage(language)
 			? withBiomePin(dir, language, pathed ?? mise)
 			: {};
-	// The tools the tooling runs, at the versions this version's tooling was built for; a project that existed
-	// before Baseplate keeps its own.
 	const kitToolsText = tooling?.files[KIT_TOOLS_FILE];
 	const holdsKitTools =
 		kitToolsText !== undefined &&
@@ -313,14 +283,11 @@ function applySync(
 				lock: biome.lock,
 			})
 		: { moved: [] };
-	// The game's configs import some of the tooling's modules, which sync doesn't replace with it.
 	const imports = tooling !== undefined ? toolingImports(dir) : {};
-	// The game's Renovate leaves them to create-baseplate.
 	const renovate = holdsKitTools ? withKitToolsRenovate(dir, language) : undefined;
 	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
 	const ours = readAgentFiles(dir);
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
-	// A project adopted with the tools alone has no agent files, and records none.
 	const changed = record
 		? planChanges(plan, base.files) || base.version !== version || pinned !== version
 		: pinned !== version;

@@ -17,7 +17,6 @@ import { type Commit, firstCommit, type Git, type Install } from "./outcome.ts";
 
 let json = false;
 
-/** `create-baseplate [folder]`: asks what to create, unless the flags say, and creates the game. */
 export async function runCreate(version: string, keepToolingTests: boolean): Promise<AdoptRequest | undefined> {
 	try {
 		return await create(version, keepToolingTests);
@@ -28,7 +27,6 @@ export async function runCreate(version: string, keepToolingTests: boolean): Pro
 	}
 }
 
-/** Creates the game, or hands back the request to add Baseplate to the project the folder already holds. */
 async function create(version: string, keepToolingTests: boolean): Promise<AdoptRequest | undefined> {
 	const options = await runCli(version);
 	if (options === undefined) return;
@@ -158,7 +156,6 @@ async function installGame(
 		: { state: "installed", addedToPath: mise.addedToPath };
 }
 
-/** mise installs every tool a game pins; without it a beginner stops here, so the prompt offers its installer. */
 async function offerMise(dir: string): Promise<ReturnType<typeof findMise>> {
 	const answer = await p.confirm({
 		message: `The game's tools install with mise, which isn't installed. Install it now? (${miseInstallCommand()})`,

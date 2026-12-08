@@ -7,7 +7,6 @@ const TITLE = String.raw` ___     _     ___   ___   ___   _        _     _____  
 
 type Rgb = readonly [number, number, number];
 
-/** Grass green to the baseplate's light grey, then its dark grey: the docs site's colours. */
 const GREEN: Rgb = [134, 199, 154];
 const LIGHT: Rgb = [231, 234, 236];
 const GREY: Rgb = [154, 162, 168];
@@ -20,7 +19,6 @@ const mix = (from: Rgb, to: Rgb, t: number): Rgb => [
 
 const colourAt = (at: number): Rgb => (at < 0.5 ? mix(GREEN, LIGHT, at * 2) : mix(LIGHT, GREY, (at - 0.5) * 2));
 
-/** The title shown before the questions, in a gradient where the terminal has true colour. */
 export function renderTitle(columns = process.stdout.columns ?? 80): string | undefined {
 	const lines = TITLE.split("\n");
 	const width = Math.max(...lines.map((line) => line.length));

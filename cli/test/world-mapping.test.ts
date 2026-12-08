@@ -17,19 +17,16 @@ const MAPPED = [
 	"Workspace",
 ];
 
-/** The folders and project files the world's tree names, which Rojo needs to find on disk. */
 function pathsOf(node: unknown): string[] {
 	if (typeof node !== "object" || node === null) return [];
 	return Object.entries(node).flatMap(([key, value]) => (key === "$path" ? [String(value)] : pathsOf(value)));
 }
 
-/** The children of a node a project file names, not its settings. */
 const childrenOf = (node: object) => Object.keys(node).filter((key) => !key.startsWith("$"));
 
 function checkWorld(world: string, place?: string) {
 	const project = JSON.parse(fs.readFileSync(path.join(world, "default.project.json"), "utf8"));
 	const services = childrenOf(project.tree);
-	// A place of a multi-place game leaves MaterialService to the shared world.
 	assert.deepEqual(services.sort(), place === undefined ? MAPPED : MAPPED.filter((name) => name !== "MaterialService"));
 	assert.deepEqual(childrenOf(project.tree.ReplicatedStorage), ["Assets"]);
 	if (place !== undefined) {

@@ -34,7 +34,6 @@ const optedOut = (source: string, marker: string) => new RegExp(`//\\s*${marker}
 
 const LIFECYCLE = new Set(["constructor", "onInit", "onStart", "onTick", "onPhysics", "onRender"]);
 
-/** The bodies of the classes `code` declares. */
 function classBodies(code: string): string[] {
 	return [...code.matchAll(/\bclass\s+\w+[^{]*\{/g)].map((found) => {
 		const open = (found.index ?? 0) + found[0].length - 1;
@@ -47,7 +46,6 @@ function classBodies(code: string): string[] {
 	});
 }
 
-/** Whether a class in `source` has a method others call: one that is neither private nor protected, nor one of Flamework's lifecycle hooks. */
 export function hasPublicMethod(source: string): boolean {
 	return classBodies(typescriptCode(source)).some((body) =>
 		[...body.matchAll(/^\t(?:public\s+|static\s+|async\s+)*(\w+)\s*(?:<[^>\n]*>)?\s*\(/gm)].some(
@@ -109,7 +107,6 @@ export function e2eErrors(
 
 const DRAWN = /(?<![\w$.)\]])<(?!(?:screengui|billboardgui|surfacegui)\b)[a-z]\w*[\s/>]/;
 
-/** Whether `source` draws something of its own: an instance besides a ScreenGui-like container, which a story can't show. */
 export const draws = (source: string) => DRAWN.test(typescriptCode(source));
 
 export function storyErrors(files: string[], read: (file: string) => string): string[] {
@@ -127,15 +124,10 @@ export function storyErrors(files: string[], read: (file: string) => string): st
 		);
 }
 
-/** The scopes the project's package mounts are of: `node_modules/@rbxts`, as the model lists them, gives `@rbxts`. */
 export function mountedScopes(packagePaths: string[]): Set<string> {
 	return new Set(packagePaths.flatMap((mounted) => /^node_modules\/(@[\w.-]+)$/.exec(mounted)?.[1] ?? []));
 }
 
-/**
- * Runtime packages that won't run in Roblox: a package runs only from a scope the project files
- * mount, as they do `@rbxts` and `@flamework`.
- */
 export function packageErrors(packageJson: string, mounted: Set<string>, projectFile = "default.rogen.json"): string[] {
 	const { dependencies = {} } = JSON.parse(packageJson) as { dependencies?: Record<string, string> };
 	return Object.keys(dependencies)
@@ -147,10 +139,6 @@ export function packageErrors(packageJson: string, mounted: Set<string>, project
 		);
 }
 
-/**
- * Packages that hold state the whole game shares (a renderer, a store, an ECS world, Flamework's
- * registry): two copies of one don't see each other's, which breaks the game in ways no type shows.
- */
 const ONE_COPY = new Set([
 	"@rbxts/react",
 	"@rbxts/react-roblox",
@@ -179,11 +167,6 @@ export function duplicateErrors(lockfile: string): string[] {
 		);
 }
 
-/**
- * Where the entry scripts' `Flamework.addPathsGlob` finds each kind of class, by its file's name: in a
- * `server/` or `client/` folder (`src/**\/server/*-service.ts`), or, in the Rojo layout, anywhere in the
- * folder of its side (`src/server/**\/*-service.ts`).
- */
 const STARTED: Record<string, { file: RegExp; whole: RegExp; where: string }> = {
 	Service: {
 		file: /\/server\/[^/]+-service\.ts$/,
@@ -202,7 +185,6 @@ const STARTED: Record<string, { file: RegExp; whole: RegExp; where: string }> = 
 	},
 };
 
-/** A Flamework class the entry scripts won't find, because its file's name or folder doesn't match. */
 export function startErrors(file: string, source: string, sidesFirst = false): string[] {
 	const code = typescriptCode(source);
 	const kind = /^\s*@(Service|Controller|Component)\s*\(/m.exec(code)?.[1];

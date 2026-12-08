@@ -5,7 +5,6 @@ import { type AgentTool, detectAgentTools } from "../agent-files/agent-tools.ts"
 import { hasGitIdentity } from "../game/git.ts";
 import { findMise } from "../game/mise.ts";
 
-/** What doctor asks of the machine, so tests can give it another one. */
 export interface Host {
 	platform: NodeJS.Platform;
 	arch: string;
@@ -16,7 +15,6 @@ export interface Host {
 	readDir: (dir: string) => string[];
 	isWsl: () => boolean;
 	run: (command: string, args: string[], cwd?: string) => { status: number | null; stdout: string };
-	/** Whether mise runs, and the folder it was found in when that isn't on the PATH. */
 	findMise: () => { found: boolean; addedToPath?: string };
 	hasGitIdentity: (dir: string) => boolean;
 	agentTools: () => AgentTool[];

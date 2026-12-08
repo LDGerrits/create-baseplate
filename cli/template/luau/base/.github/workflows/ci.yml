@@ -45,7 +45,6 @@ jobs:
       - run: sh .baseplate/tooling/scripts/mesa.sh wait
       - run: mise run ci
       # GitHub can't show the world's .rbxm files, so a reviewer reads them here, as rbx-merge's text.
-      # It writes nothing when the pull request leaves the world alone, and never fails the check.
       - name: Summarise world changes
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true

@@ -10,7 +10,6 @@ const scope = (process.argv[process.argv.indexOf("--scope") + 1] === "docs" ? "d
 const root = process.cwd();
 const started = performance.now();
 
-// --games runs the CLI's tests that create whole games, which CI runs and a check elsewhere skips.
 const games = flag("games") ? { BASEPLATE_GAME_TESTS: "1" } : {};
 const env = quiet
 	? { ...process.env, ...games, NODE_OPTIONS: "--test-reporter=dot", NO_COLOR: "1", FORCE_COLOR: "0" }

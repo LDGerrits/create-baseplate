@@ -11,7 +11,6 @@ const MAX_BYTES = 800_000;
 
 export type Change = { status: "A" | "M" | "D"; file: string };
 
-/** The world's models among `git diff --name-status` lines: world/ in the game, projects/<place>/world/ in a multi-place game, with projects/common/world/, its shared world. */
 export function worldChanges(nameStatus: string): Change[] {
 	return nameStatus
 		.split("\n")
@@ -32,7 +31,6 @@ export function section(change: Change, text: string): string {
 	return `<details><summary><code>${change.file}</code> ${label}</summary>\n\n\`\`\`diff\n${shown}${cut}\n\`\`\`\n\n</details>\n`;
 }
 
-/** What changed in the file between the commits, as a diff of rbx-merge's text, through git's diff driver for models. */
 function render(change: Change, base: string, head: string): string {
 	if (!diffsAsText(change.file)) {
 		return "rbx-merge's diff driver isn't set up in this clone, so git can't show this model as text: `mise run install` sets it up.";

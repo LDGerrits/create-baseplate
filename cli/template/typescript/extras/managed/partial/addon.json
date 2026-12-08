@@ -16,7 +16,7 @@
 		},
 		{
 			"file": ".gitignore",
-			"from": "# The world's project files are written by hand and by syncback; keep them\n!/world/**/*.project.json\n\n# Generated from world/ by .baseplate/tooling/scripts/world-types.ts\n/src/world.d.ts\n\n",
+			"from": "!/world/**/*.project.json\n\n/src/world.d.ts\n\n",
 			"to": ""
 		},
 		{

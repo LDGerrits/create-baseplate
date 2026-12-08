@@ -2,11 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ExistingProject } from "./detect.ts";
 
-/**
- * A project adopted before the full kit has the thin one: hooks and scripts in `.agents/`, a generated
- * `check`, `build` and `install` in mise.toml. Its check script is the sign: `check-passed.ts` with
- * the agent setup, `check-pins.ts` alone with `--tools-only`.
- */
 export const hasThinKit = (dir: string) =>
 	!fs.existsSync(path.join(dir, ".baseplate", "tooling")) &&
 	["check-passed.ts", "check-pins.ts"].some((file) => fs.existsSync(path.join(dir, ".agents", "scripts", file)));
@@ -27,7 +22,6 @@ function blocksOf(text: string): Block[] {
 
 const toolKey = (line: string) => /^\s*("[^"]+"|[\w-]+)\s*=/.exec(line)?.[1];
 
-/** The `key = value` entries of a table, each with the lines it spans (an array can run over several). */
 function entriesOf(block: string): { key: string; text: string }[] {
 	const entries: { key: string; text: string }[] = [];
 	let open: { key: string; lines: string[]; depth: number } | undefined;
@@ -55,17 +49,12 @@ function entriesOf(block: string): { key: string; text: string }[] {
 
 const word = (file: string) => (/^[\w./@+-]+$/.test(file) ? file : `"${file.replaceAll('"', '\\"')}"`);
 
-/** What the thin kit's adopt wrote into mise.toml for this project, which the full kit's own tasks replace. */
 interface Generated {
 	install: Set<string>;
 	build: Set<string>;
 	check: Set<string>;
 }
 
-/**
- * The steps the thin kit's adopt wrote, rebuilt from the project's files as that adopt built them
- * (the code is 0efc45d's `planOf`): a step is Baseplate's only if it is byte for byte one of these.
- */
 export function generatedSteps(project: Pick<ExistingProject, "sources" | "projectFile">): Generated {
 	const sources = project.sources.map(word).join(" ");
 	return {
@@ -95,7 +84,6 @@ export function generatedSteps(project: Pick<ExistingProject, "sources" | "proje
 	};
 }
 
-/** The thin kit's `[settings]` and `[env]` lines, which the full kit writes its own version of. */
 const GENERATED_ENTRIES: Record<string, Record<string, string>> = {
 	"[settings]": {
 		locked: "locked = true",
@@ -111,7 +99,6 @@ const GENERATED_DESCRIPTIONS: Record<string, RegExp> = {
 	check: /^The one command to run after every change: .*create-baseplate wrote these steps from the project's files/,
 };
 
-/** The commands of a task's `run`, whether a string or a list. */
 function stepsOf(entry: string | undefined): string[] {
 	if (entry === undefined) return [];
 	const value = entry.slice(entry.indexOf("=") + 1).trim();
@@ -124,21 +111,10 @@ function stepsOf(entry: string | undefined): string[] {
 
 export interface Migrated {
 	text: string;
-	/** The steps the project added to the thin kit's check, which `project-check` holds now. */
 	ownSteps: string[];
-	/** One line for each thing of the project's that moved or stayed, for the user. */
 	notes: string[];
 }
 
-/**
- * The mise.toml of a project adopted with the thin kit, made like a new adoption's (`fresh`): the
- * kit's tasks and tools are the new ones, the project's tools keep their pins (the new kit's tools
- * are added), its own tasks stay, and so do the keys of `[env]` and `[settings]` it set itself (a key
- * counts as Baseplate's only when it is what the thin kit wrote). In the thin kit's `check`, `build`
- * and `install` tasks, a step counts as Baseplate's only when it is what that adopt wrote; the
- * project's own go to `project-check`, `project-build` and `project-install`, which the kit's tasks
- * don't run.
- */
 export function migrateThinMise(
 	old: string,
 	fresh: string,
@@ -189,7 +165,6 @@ export function migrateThinMise(
 		for (const [key, line] of oldTools) if (!seen.has(key)) lines.push(line);
 		return `${lines.join("\n")}\n\n`;
 	});
-	// A table of the project's the fresh mise.toml lacks altogether (its own [env] or [settings]).
 	const freshHeaders = new Set(blocksOf(fresh).map((block) => block.header));
 	const extraTables = oldBlocks.filter(
 		(block) => (block.header === "[settings]" || block.header === "[env]") && !freshHeaders.has(block.header),

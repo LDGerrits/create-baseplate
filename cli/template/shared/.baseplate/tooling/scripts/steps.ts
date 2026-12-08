@@ -63,7 +63,6 @@ export interface Schedule {
 
 const passed = (status: Status | undefined) => status?.state === "passed" || status?.state === "unchanged";
 
-/** Runs the steps, each as soon as the steps it needs have passed, and returns where each ended. */
 export function runSteps(steps: Step[], schedule: Schedule): Promise<Map<string, Status>> {
 	const warm = new Map(steps.filter((step) => step.warm === true).map((step) => [step.name, schedule.launch(step)]));
 	const statuses = new Map<string, Status>();
@@ -123,7 +122,6 @@ export const ROOT = gameRoot();
 const ci = process.argv.includes("--ci");
 const verb = ci ? "ci" : "check";
 
-/** Stops the check before its steps, saying why. */
 export function fail(reason: string, seconds?: string): never {
 	console.log(`✗ ${verb} failed${seconds === undefined ? "" : ` in ${seconds}s`}: ${reason}`);
 	process.exit(1);
@@ -136,7 +134,6 @@ export function workflowFiles(): string {
 	return names.map((name) => `".github/workflows/${name}"`).join(" ");
 }
 
-/** Installs the packages and writes the generated files, which the model reads, and returns the model. */
 export function prepare(): GameModel {
 	const deps = spawnSync("mise", ["run", "--quiet", "deps"], {
 		cwd: ROOT,
@@ -150,8 +147,6 @@ export function prepare(): GameModel {
 		);
 		process.exit(1);
 	}
-	// The model reads the project file Rogen writes, which a fresh clone doesn't have yet: generate
-	// runs before the steps are chosen.
 	const generating = performance.now();
 	const generated = spawnSync("mise", ["run", "--quiet", "--skip-deps", "generate"], {
 		cwd: ROOT,
@@ -165,8 +160,6 @@ export function prepare(): GameModel {
 		fail("generate", seconds);
 	}
 	const model = gameModel(ROOT);
-	// A starter game ships its tools' configs, and a missing one would turn its step off: that fails the
-	// check, naming the file. Another project has only the configs it chose.
 	const configs: [string, boolean][] = [
 		["stylua.toml", model.tools.stylua],
 		["biome.json", model.tools.biome],
@@ -182,12 +175,8 @@ export function prepare(): GameModel {
 	return model;
 }
 
-/** What check.off turns off, checked against the steps and the last commit; each step it names gets its reason. */
 function applyCheckOff(steps: Step[]) {
-	// `--include-off` runs them anyway, to see what they report.
 	const recordedOff = process.argv.includes("--include-off") ? {} : readCheckOff(ROOT);
-	// compile makes the Luau the other steps check (the place, the type-check, the tests): without it they would
-	// pass on a stale out/, so a project whose TypeScript doesn't compile fails the check until it does.
 	const impossible = Object.keys(recordedOff).filter(
 		(name) => NEVER_OFF.has(name) && steps.some((s) => s.name === name),
 	);
@@ -202,9 +191,6 @@ function applyCheckOff(steps: Step[]) {
 			`.baseplate/project.json's check.off names ${unknown.join(", ")}, which the check has no step for here. Its steps: ${steps.map((step) => step.name).join(", ")}. Delete the entry.`,
 		);
 	}
-	// What the record turns off must be what the user committed: an agent can edit the file in ways the guard
-	// doesn't see (a script), and this is where it is caught. `baseline.ts`, which adopt runs, writes the
-	// first entries, which the first commit records.
 	const sinceCommit: { added: string[]; note?: string } = process.argv.includes("--baseline")
 		? { added: [] }
 		: turnedOffSinceCommit(ROOT);
@@ -229,7 +215,6 @@ const GENERATED_FILE = /(^|\/)(world\.d\.ts|[^/]*\.project\.json|sourcemap\.json
 
 const words = (command: string) => [...command.matchAll(/"([^"]*)"|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
 
-/** The game's sources and tests, each with its hash, to tell which files the check's fixes changed. */
 function sourceHashes(model: GameModel): Map<string, string> {
 	const folders = [...new Set(["src", "tests", "projects", ...model.roots, ...model.tests])];
 	const hashes = new Map<string, string>();
@@ -252,7 +237,6 @@ export interface CheckOptions {
 	hints?: (output: string) => string[];
 }
 
-/** Runs the steps the game uses, reports them, records a pass and exits. */
 export async function runCheck(model: GameModel, steps: Step[], options: CheckOptions = {}): Promise<never> {
 	const note = applyCheckOff(steps);
 	const { default: spawn } = await import("cross-spawn");
@@ -293,22 +277,20 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	};
 
 	const before = ci ? undefined : sourceHashes(model);
-	// The lint step writes the ESLint rules whose fixes it applied here.
 	const fixedRules = path.join(os.tmpdir(), `baseplate-fixed-${process.pid}.txt`);
 	process.env.BASEPLATE_FIXED_RULES = fixedRules;
 	const started = performance.now();
 	const used = steps.filter((step) => step.off === undefined && (model.starter || step.ownTooling !== true));
 	const notRun = steps.flatMap((step) => (step.off === undefined ? [] : [`${step.name} (${step.off})`]));
-	// A step that waits for one left out waits for what that one waited for.
-	const needsOf = (names: string[]): string[] =>
+	const needsThatRun = (names: string[]): string[] =>
 		names.flatMap((name) => {
 			if (name === "generate") return [];
 			const step = steps.find((one) => one.name === name);
-			return step === undefined || step.off === undefined ? [name] : needsOf(step.needs);
+			return step === undefined || step.off === undefined ? [name] : needsThatRun(step.needs);
 		});
 	const list = used.map((step) => ({
 		...step,
-		needs: needsOf(step.needs),
+		needs: needsThatRun(step.needs),
 		command: (!ci && !process.argv.includes("--include-off") && step.fixCommand) || step.command,
 	}));
 
@@ -340,8 +322,6 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 		}
 	}
 	fs.rmSync(fixedRules, { force: true });
-	// What the check saw: the files as formatting left them, unless something changed them after, such
-	// as a fix the lint applied: then it runs once more, on the files as they are now.
 	const after = stateId(ROOT, "files");
 	const files: { state: "unknown" } | { state: "settled"; id: string } | { state: "changed" } =
 		formatted?.files === undefined
@@ -385,7 +365,6 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 			}
 		}
 	}
-	// `--failed <file>`: the steps that failed on the project's own code, each with its output, for baseline.ts.
 	const failedAt = process.argv.indexOf("--failed");
 	const report = failedAt === -1 ? undefined : process.argv[failedAt + 1];
 	if (report !== undefined) {

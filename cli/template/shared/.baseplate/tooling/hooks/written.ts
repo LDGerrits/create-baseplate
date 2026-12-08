@@ -30,7 +30,6 @@ export function stampShell(root: string) {
 
 export const shellStarted = (root: string) => fs.statSync(stampFile(root), { throwIfNoEntry: false })?.mtimeMs;
 
-/** Whether the command runs the whole check, which formats, lints and type-checks what it wrote itself. */
 export const runsCheck = (command: string) =>
 	/(^|[;&|(]|\n)\s*mise\s+(run|r)\s+(-q\s+|--quiet\s+)?(check|ci)\b/.test(command) ||
 	/(^|[;&|(]|\n)\s*mise\s+x\s+--\s+node\s+\.baseplate\/tooling\/scripts\/check/.test(command);
@@ -48,6 +47,8 @@ const SKIPPED = new Set([
 	"DevPackages",
 ]);
 
+const ROOT_FILES_ONLY = "";
+
 export function writtenSince(root: string, since: number): string[] {
 	const found: string[] = [];
 	const walk = (dir: string) => {
@@ -58,9 +59,9 @@ export function writtenSince(root: string, since: number): string[] {
 			return;
 		}
 		for (const entry of entries) {
-			const relative = dir === "" ? entry.name : `${dir}/${entry.name}`;
+			const relative = dir === ROOT_FILES_ONLY ? entry.name : `${dir}/${entry.name}`;
 			if (entry.isDirectory()) {
-				if (dir !== "" && !SKIPPED.has(entry.name)) walk(relative);
+				if (dir !== ROOT_FILES_ONLY && !SKIPPED.has(entry.name)) walk(relative);
 			} else if (
 				entry.isFile() &&
 				(fs.statSync(path.join(root, relative), { throwIfNoEntry: false })?.mtimeMs ?? 0) >= since
@@ -69,7 +70,7 @@ export function writtenSince(root: string, since: number): string[] {
 			}
 		}
 	};
-	walk(""); // the root's own files, not its folders
+	walk(ROOT_FILES_ONLY);
 	for (const dir of SOURCES) walk(dir);
 	return found;
 }

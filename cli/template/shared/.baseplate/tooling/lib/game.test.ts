@@ -16,7 +16,6 @@ import {
 	wallyFolders,
 } from "./game.ts";
 
-/** A game folder holding these files (JSON given as values), with a package.json and a mise.toml. */
 function game(files: Record<string, unknown>, body: (root: string) => void) {
 	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "game-model-")));
 	try {

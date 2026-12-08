@@ -20,7 +20,6 @@ for (const file of listed.stdout.split("\0").filter((f) => f !== "" && fs.exists
 	const relative = path.relative(SOURCE, file);
 	const parts = relative.split(path.sep);
 	if (parts[0] === SHARED || relative === ".gitignore") continue;
-	// A language is a folder with a base; the adopt kit beside them is none.
 	if (parts[1] === "base") languages.add(parts[0] ?? "");
 	const stat = fs.lstatSync(file);
 	if (stat.isSymbolicLink()) {
@@ -36,7 +35,6 @@ for (const file of listed.stdout.split("\0").filter((f) => f !== "" && fs.exists
 	fs.copyFileSync(file, to);
 	fs.chmodSync(to, stat.mode);
 }
-// Git ignores the bases' copies of shared/, so copy them from there.
 for (const language of languages) {
 	for (const file of sharedFiles(SOURCE)) {
 		const from = path.join(SOURCE, SHARED, file);

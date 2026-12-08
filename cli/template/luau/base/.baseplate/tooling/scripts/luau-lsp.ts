@@ -1,9 +1,6 @@
-// Starts luau-lsp for Claude Code's Luau plugin (.claude/plugins/luau) and sits between the two.
 // Claude Code tells language servers it doesn't watch files and never sends
 // workspace/didChangeWatchedFiles, so luau-lsp would keep the sourcemap.json it read at startup,
 // and a module or world part added during the session would stay "not found" until the next one.
-// This claims the capability, answers luau-lsp's registration for it, and sends the change itself
-// when sourcemap.json or .luaurc changes in the folder it runs in.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

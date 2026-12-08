@@ -1,13 +1,6 @@
-// The game the tooling works on, and what it was made with: the nearest folder with a mise.toml
-// and a `.baseplate` folder, from where a task or hook runs (a multi-place game's place folders have neither), and the choices
-// create-baseplate recorded in `.baseplate/project.json`.
-// `gameModel` adds what the project files say: the places, the folders the Rojo project mounts and
-// the side of each, and whether Rogen writes the project file. A hand-written project file reads the
-// same way, so the tooling needs no Rogen to know where the code is.
 import fs from "node:fs";
 import path from "node:path";
 
-/** Where create-baseplate records what it made: its version, language, add-ons, and what the user turned off in the check. */
 export const RECORD_FILE = ".baseplate/project.json";
 
 /** The game's folder: the nearest one from `from` up that holds mise.toml and `.baseplate`. */
@@ -34,11 +27,9 @@ export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
 /** What compiles the game's TypeScript: Sloptor in the starter, `rbxtsc` in a roblox-ts project that has its own. */
 export type Compiler = "sloptor" | "rbxtsc" | "none";
 
-/** The choices that change what the tooling does. */
 export interface GameSettings {
 	/** Rojo manages the whole place (`full`), or Studio keeps the place and its world (`partial`). */
 	managed: "full" | "partial";
-	/** The game is several places, each a folder in projects/. */
 	multiPlace: boolean;
 	/** Asphalt uploads the game's images and sounds. */
 	assets: boolean;
@@ -46,7 +37,6 @@ export interface GameSettings {
 	generator: Generator;
 	/** This is the template itself, which records no game: its tooling is written here. */
 	template: boolean;
-	/** The package manager that installs the project's packages. */
 	packageManager: PackageManager;
 	compiler: Compiler;
 	/** `rogen` for a project with a Rogen config, else `rojo`: the code is in side folders, as a starter in the Rojo layout, an empty project or an adopted one has it. */
@@ -79,7 +69,6 @@ export function gameProjectOf(root: string, dir = "."): string {
 	return alone ? code : generatedProjects(settings.adopted).game;
 }
 
-/** A file the tooling writes as a project file of its own: never taken for the project's code. */
 const isGeneratedProject = (name: string) => /^baseplate\.(game|test)\.project\.json$/.test(name);
 
 /**
@@ -122,7 +111,6 @@ export function gameSettings(root: string = gameRoot()): GameSettings {
 	const pkg = packageJson(root);
 	const dependencies = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
 	return {
-		// Only a starter can keep its world in files: another project's place stays in Studio.
 		managed: addOns.managed === "partial" || !starter ? "partial" : "full",
 		multiPlace: addOns.places === "multi",
 		assets: addOns.assets === "asphalt",
@@ -143,7 +131,6 @@ const LOCKFILES: [string, PackageManager][] = [
 	["package-lock.json", "npm"],
 ];
 
-/** The package manager package.json's `packageManager` names, else the one whose lockfile is there, else pnpm, the starter's. */
 function packageManagerOf(root: string, field: unknown): PackageManager {
 	const named = typeof field === "string" ? /^(pnpm|npm|yarn|bun)@/.exec(field)?.[1] : undefined;
 	if (named !== undefined) return named as PackageManager;
@@ -157,13 +144,11 @@ export interface Place {
 	name: string;
 	/** `.`, or `projects/<name>` in a multi-place game. */
 	dir: string;
-	/** The Rogen config that writes the code's project file, if the place has one. */
 	rogenConfig: string | undefined;
 	/** The code's project file: what Rogen writes from the config (it may not be written yet), else a hand-written one that exists. */
 	codeProject: string | undefined;
 }
 
-/** A folder or file the code's project file maps into the place, and the side it runs on. */
 export interface Mount {
 	place: string;
 	/** From the game's root. In a roblox-ts game, a compiled folder is its TypeScript source (`out/` mapped back to `src/`). */
@@ -175,7 +160,6 @@ export interface Mount {
 	optional: boolean;
 }
 
-/** The libraries the stack rules are about, found in the game's Wally or npm dependencies. */
 export type Stack = "remo" | "flamework-networking" | "profilestore" | "lapis";
 
 /** The tool managers whose files a project may keep besides mise.toml, in the order they are read. */
@@ -187,7 +171,6 @@ export interface Tools {
 	selene: boolean;
 	biome: boolean;
 	eslint: boolean;
-	/** The game has Wally packages: a wally.toml. */
 	wally: boolean;
 }
 
@@ -208,7 +191,6 @@ export interface GameModel extends GameSettings {
 	mounts: Mount[];
 	/** The package folders it maps, as written in the project: Wally's, or node_modules' scopes and `include/` in roblox-ts. */
 	packages: Mount[];
-	/** The libraries in the dependencies that the stack rules are about. */
 	stack: Stack[];
 	tools: Tools;
 	/** The folders that hold the code that exist: a place's `src`, or the top folder of what its project file mounts. */
@@ -248,7 +230,6 @@ export function isStarter(baseplate: unknown): boolean {
 	return typeof block.addOns === "object" && block.addOns !== null;
 }
 
-/** Whether the record says that the project existed before create-baseplate. */
 export const isAdopted = (baseplate: unknown): boolean =>
 	typeof baseplate === "object" && baseplate !== null && "adopted" in baseplate;
 
@@ -340,7 +321,6 @@ export function placesOf(root: string): Place[] {
 	} catch {}
 	const config = configs.includes("default.rogen.json") ? "default.rogen.json" : configs.sort()[0];
 	const name = path.basename(root);
-	// A project that already existed may keep its Rojo project under another name.
 	let others: string[] = [];
 	try {
 		others = fs
@@ -367,7 +347,6 @@ const CLIENT_NODES = new Set([
 	"ReplicatedFirst",
 ]);
 
-/** The side an instance runs on, from where it sits: the server's services, the client's containers, else both. */
 export function sideOf(instance: string[]): Side {
 	if (instance.some((name) => CLIENT_NODES.has(name))) return "client";
 	return SERVER_SERVICES.has(instance[0] ?? "") ? "server" : "shared";
@@ -378,7 +357,6 @@ const PACKAGE_FOLDERS = {
 	typescript: new Set(["node_modules", "include"]),
 };
 
-/** The game's language: what the record says, else what its files say. */
 export function languageOf(root: string): GameModel["language"] {
 	const language = readRecord(root)?.language;
 	if (language === "luau" || language === "typescript") return language;
@@ -401,7 +379,6 @@ interface Found {
 	optional: boolean;
 }
 
-/** Every `$path` of a project's tree, with the names of the instances above it. */
 export function pathsIn(tree: unknown, instance: string[] = []): Found[] {
 	if (typeof tree !== "object" || tree === null || Array.isArray(tree)) return [];
 	const node = tree as Record<string, unknown>;
@@ -421,10 +398,6 @@ export function pathsIn(tree: unknown, instance: string[] = []): Found[] {
 	];
 }
 
-/**
- * The game as its files describe it: the settings, and, from each place's code project (the file Rogen
- * writes, or a hand-written one), the folders it mounts and the side of each.
- */
 export function gameModel(root: string = gameRoot()): GameModel {
 	const language = languageOf(root);
 	const places = placesOf(root);
@@ -438,7 +411,6 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		} catch {
 			continue;
 		}
-		// A multi-place game compiles each place from its own tsconfig at the root.
 		const tsconfig = place.dir === "." ? "tsconfig.json" : `tsconfig.${place.name}.json`;
 		const outDir = tsOption(root, tsconfig, "outDir", "out");
 		const rootDir = tsOption(root, tsconfig, "rootDir", "src");
@@ -457,7 +429,6 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		}
 	}
 	const mounted = [...new Set(mounts.map((mount) => rootOf(mount.path)))].filter((dir) => isDirectory(root, dir));
-	// Before the first generate a Rogen game has no project file: its config says where the code is.
 	const roots = mounted.length > 0 ? mounted : rogenSources(root, places);
 	const tests = places.map((place) => path.posix.join(place.dir, "tests")).filter((dir) => isDirectory(root, dir));
 	const found = filesIn(root, [...roots, ...tests]);
@@ -513,7 +484,6 @@ export function wallyFolders(toml: string): string[] {
 	return folders;
 }
 
-/** Jest among the packages the project lists: Wally's `jsdotlua/jest`, or roblox-ts's `@rbxts/jest` and `@rbxts-js/jest`. */
 function jestPackage(root: string): boolean {
 	try {
 		if (/\/jest(-globals)?@/i.test(fs.readFileSync(path.join(root, "wally.toml"), "utf8"))) return true;
@@ -557,13 +527,11 @@ function packageJson(root: string): {
 	}
 }
 
-/** In the Rojo layout, each code folder's side folders, `src/server` and the others; in Rogen's, none. */
 export const sideRootsOf = (roots: string[], layout: Layout): string[] =>
 	layout === "rojo"
 		? roots.flatMap((root) => (["server", "client", "shared"] as const).map((side) => `${root}/${side}`))
 		: [];
 
-/** The folders a Rogen game's configs name as its code (`sourcePaths`), else `src` and `projects`, that exist. */
 function rogenSources(root: string, places: ReturnType<typeof placesOf>): string[] {
 	if (!places.some((place) => place.rogenConfig !== undefined)) return [];
 	const named = places.flatMap((place) => {
@@ -584,7 +552,6 @@ function rogenSources(root: string, places: ReturnType<typeof placesOf>): string
 	return [...new Set(found)].filter((dir) => isDirectory(root, dir));
 }
 
-/** The folder that holds the code a mount is in: the `src` folder it sits under, else its top folder. */
 function rootOf(mountPath: string): string {
 	const parts = mountPath.split("/");
 	const src = parts.indexOf("src");
@@ -625,7 +592,6 @@ const STACK: [RegExp, Stack][] = [
 	[/^(nezuo\/lapis|@rbxts\/lapis)$/, "lapis"],
 ];
 
-/** The stack's libraries among the game's Wally packages and npm dependencies. */
 function stackOf(root: string): Stack[] {
 	const names: string[] = [];
 	try {
@@ -638,7 +604,6 @@ function stackOf(root: string): Stack[] {
 	return STACK.filter(([pattern]) => names.some((name) => pattern.test(name))).map(([, stack]) => stack);
 }
 
-/** The tools whose config the game has. */
 export function toolsOf(root: string): Tools {
 	const has = (...files: string[]) => files.some((file) => fs.existsSync(path.join(root, file)));
 	return {
@@ -677,7 +642,6 @@ function jestOf(root: string, packages: Mount[]): string[] | undefined {
 	return found === undefined ? undefined : [...found.instance, "Jest"];
 }
 
-/** The service, or the folder under it, a mount's code runs in: where Jest looks for its specs. */
 function containerOf(instance: string[]): string[] {
 	const client = instance.findIndex((name) => CLIENT_NODES.has(name));
 	if (client !== -1) return instance.slice(0, client + 1);

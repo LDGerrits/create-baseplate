@@ -1,6 +1,7 @@
-// Git's stash, which lint-staged uses for that, deletes a file whose deletion is staged but that
-// is still on disk, such as `.env` after `git rm --cached .env`, and lint-staged drops the stash
-// once the check passes. So copy those files first and put back any that went missing.
+// Lint-staged checks only what is staged by setting the rest aside with git's stash, which deletes a
+// file whose deletion is staged but that is still on disk, such as `.env` after `git rm --cached
+// .env`, and lint-staged drops the stash once the check passes. So copy those files first and put
+// back any that went missing.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -32,7 +33,6 @@ const ours = (file: string) => !path.relative(process.cwd(), file).split(path.se
 
 function format(files: readonly string[]) {
 	const present = files.filter((file) => fs.existsSync(file) && ours(file));
-	// Each formatter runs only where the project configures it.
 	const { stylua, biome } = toolsOf(process.cwd());
 	return [
 		...(stylua

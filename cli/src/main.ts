@@ -36,7 +36,6 @@ if (command === "upgrade") {
 	}
 	process.exit(runUpgrade(process.cwd(), version, () => runSync(process.cwd(), version, false, keepToolingTests)));
 }
-// A command typed a letter wrong would otherwise create a game in a folder of that name.
 const meant =
 	command === undefined || command.startsWith("-") || /[/\\.]/.test(command) || fs.existsSync(command)
 		? undefined

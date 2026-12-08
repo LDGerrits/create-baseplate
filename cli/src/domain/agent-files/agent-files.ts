@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { DOCS_DIR } from "../../base/template.ts";
 
-/** Files by path from the game's root, with `/` between folders. */
 export type Files = Record<string, string>;
 
 // Workflows stay out: pushing one needs a GitHub App with the Workflows permission, which the
@@ -36,16 +35,8 @@ const AGENT_FOLDERS = [
 	".devcontainer",
 ];
 
-/**
- * Baseplate's tooling in a game (its scripts and the hooks' code). Unlike the agent files, which a
- * game may edit and a sync merges, the guard keeps agents out of it and a sync replaces it whole.
- */
 export const TOOLING_DIR = ".baseplate/tooling";
 
-/**
- * The tooling's files in `dir`, by path from the game's root, and which are executable. Not what is
- * installed (`node_modules`, with its cache): the tooling's package.json and lockfile say what it is.
- */
 export function readTooling(dir: string): { files: Files; executable: Set<string> } {
 	const found = { files: {} as Files, executable: new Set<string>() };
 	const root = path.join(dir, TOOLING_DIR);
@@ -67,14 +58,11 @@ export function readTooling(dir: string): { files: Files; executable: Set<string
 	return found;
 }
 
-/** Whether two sets of tooling files are the same. */
 export const sameTooling = (a: Files, b: Files) =>
 	Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([file, text]) => b[file] === text);
 
-/** Replaces the game's tooling with `tooling`, whole; the packages installed in it stay, for the install to bring up to date. */
 export function writeTooling(dir: string, tooling: { files: Files; executable: Set<string> }) {
 	const root = path.join(dir, TOOLING_DIR);
-	// Each folder of installed packages stays: the lockfile's install, not this, says what it holds.
 	const clear = (folder: string) => {
 		if (!fs.existsSync(folder)) return;
 		for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
@@ -87,7 +75,6 @@ export function writeTooling(dir: string, tooling: { files: Files; executable: S
 		}
 	};
 	clear(root);
-	// A group of packages the project no longer qualifies for leaves its installed packages behind.
 	const groups = path.join(root, "packages");
 	for (const group of fs.existsSync(groups) ? fs.readdirSync(groups) : []) {
 		if (!(`${TOOLING_DIR}/packages/${group}/package.json` in tooling.files)) {
@@ -102,32 +89,22 @@ export function writeTooling(dir: string, tooling: { files: Files; executable: S
 	}
 }
 
-/** Where a game records its agent files as the template last wrote them, the base of a three-way update. */
 export const BASE_FILE = ".baseplate/agent-files.json";
-/** Beside a file whose update clashed with the game's own edit: the template's version, for a person to merge. */
 export const CLASH_SUFFIX = ".baseplate-new";
 
 export interface Base {
-	/** The create-baseplate whose template wrote the files. */
 	version: string;
 	files: Files;
 }
 
 export interface AgentFiles {
 	files: Files;
-	/** Agent files with a clash left beside them (`<file>.baseplate-new`) that no one has merged yet. */
 	clashes: string[];
-	/** The files that are executable, such as hook scripts. */
 	executable: Set<string>;
 }
 
 const isAgentFile = (relative: string) => AGENT_FILES.some((re) => re.test(relative));
 
-/**
- * The agent files in a game or a rendered template. Symbolic links (such as `.claude/skills`)
- * aren't files of their own, and nested checkouts (an agent's worktree under `.claude/worktrees`)
- * are their own games.
- */
 export function readAgentFiles(dir: string): AgentFiles {
 	const found: AgentFiles = { files: {}, clashes: [], executable: new Set() };
 	const visit = (relative: string, entry: fs.Dirent) => {
@@ -167,8 +144,7 @@ export function writeBase(dir: string, base: Base) {
 	const sorted = Object.fromEntries(Object.entries(base.files).sort(([a], [b]) => (a < b ? -1 : 1)));
 	fs.mkdirSync(path.join(dir, path.dirname(BASE_FILE)), { recursive: true });
 	fs.writeFileSync(path.join(dir, BASE_FILE), `${JSON.stringify({ ...base, files: sorted }, undefined, "\t")}\n`);
-	// The record holds every agent file's text again; searches (ripgrep, and the agent tools built on
-	// it) skip it, so a search for a rule finds AGENTS.md once.
+	// ripgrep, and the agent tools built on it, skip what .ignore names.
 	fs.writeFileSync(
 		path.join(dir, path.dirname(BASE_FILE), ".ignore"),
 		`# What create-baseplate sync merges against, and this version's docs (\`mise run doc\` reads them);\n# not for searching.\n${path.basename(BASE_FILE)}\ndocs/\n`,
@@ -180,7 +156,6 @@ export function writeBase(dir: string, base: Base) {
 	}
 }
 
-/** A line-based three-way merge (git's), or undefined when the two sides change the same lines. */
 export function mergeText(ours: string, base: string, theirs: string): string | undefined {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-merge-"));
 	try {
@@ -203,27 +178,17 @@ export function mergeText(ours: string, base: string, theirs: string): string | 
 }
 
 export interface SyncPlan {
-	/** Files to write, by path; a clash writes the template's version beside the game's. */
 	write: Files;
 	remove: string[];
-	/** Files where the game's edit and the template's change touch the same lines. */
 	conflicts: string[];
-	/** The base to record for the next update. */
 	base: Files;
 }
 
-/**
- * Brings the template's changes to the agent files into the game's, as git merges a branch: `base`
- * is what the template wrote last time, `ours` the game's files now, `theirs` what the template
- * writes now. A file the game didn't touch takes the template's version; an edit the template
- * didn't touch stays; edits to different lines merge; a file the game deleted stays deleted.
- */
 export function planSync(
 	base: Files,
 	ours: Files,
 	theirs: Files,
 	merge: (ours: string, base: string, theirs: string) => string | undefined,
-	/** Files with an earlier clash beside them that no one has merged yet. */
 	unmerged: string[] = [],
 ): SyncPlan {
 	const plan: SyncPlan = { write: {}, remove: [], conflicts: [], base: {} };
@@ -276,13 +241,11 @@ export function planSync(
 	return plan;
 }
 
-/** Whether applying the plan would change anything in the game. */
 export const planChanges = (plan: SyncPlan, before: Files) =>
 	Object.keys(plan.write).length > 0 ||
 	plan.remove.length > 0 ||
 	JSON.stringify(Object.entries(plan.base).sort()) !== JSON.stringify(Object.entries(before).sort());
 
-/** Writes the plan into the game; `executable` are the template's executable files, which stay so. */
 export function applyPlan(dir: string, plan: SyncPlan, executable: Set<string>) {
 	for (const [file, text] of Object.entries(plan.write)) {
 		fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
@@ -299,7 +262,6 @@ export function applyPlan(dir: string, plan: SyncPlan, executable: Set<string>) 
 	}
 }
 
-/** Records the agent files a new game starts with, the base its later updates merge against. */
 export function recordAgentFiles(dir: string, version: string) {
 	writeBase(dir, { version, files: readAgentFiles(dir).files });
 }

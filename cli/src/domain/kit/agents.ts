@@ -8,24 +8,10 @@ import type { Language } from "../add-ons/language.ts";
 import { manifestOf } from "../add-ons/manifest.ts";
 import { type Condition, holds, type Model, modelOf } from "./kit.ts";
 
-/**
- * The game's AGENTS.md is written once, for the starter, and marked for the empty project's share of it:
- *
- * - `<!-- kit -->` on the line after a `## ` heading: the whole section is the kit's, which an empty
- *   project keeps; `<!-- kit when: managed=partial -->` keeps it where the model has that value.
- *   A section without one is the starter's: a starter keeps every section, an empty project none of these.
- * - `<!-- when: tools.wally=true -->` at the end of a line: the line is kept where the condition holds,
- *   in a starter's AGENTS.md too, so a line can have a variant for each case.
- *
- * A condition is `field=value` pairs separated by commas, each a field of the model (`starter`,
- * `generator`, `tools.wally`), a value `true`, `false` or a word.
- */
-
 const SECTION_MARKER = /^<!-- kit(?: when: (.+?))? -->\s*$/;
 const LINE_MARKER = /\s*<!-- when: (.+?) -->\s*$/;
 const ROGEN_START = "<!-- rogen -->";
 
-/** A condition written as `a=b, c=true`. */
 export function parseCondition(text: string): Condition {
 	return Object.fromEntries(
 		text.split(",").map((pair) => {
@@ -36,7 +22,6 @@ export function parseCondition(text: string): Condition {
 }
 
 interface Block {
-	/** The `## ` heading's text; undefined for what comes before the first one. */
 	heading: string | undefined;
 	lines: string[];
 }
@@ -57,14 +42,12 @@ function blocksOf(text: string): Block[] {
 	return blocks;
 }
 
-/** The marker on a block's first line after the heading: undefined when unmarked. */
 function markerOf(block: Block): { when: Condition | undefined } | undefined {
 	const at = block.lines.findIndex((line) => /^## /.test(line)) + 1;
 	const found = SECTION_MARKER.exec(block.lines[at] ?? "");
 	return found === null ? undefined : { when: found[1] === undefined ? undefined : parseCondition(found[1]) };
 }
 
-/** A block's lines without the section marker, and without the lines whose condition fails, markers stripped. */
 const linesOf = (block: Block, model: Model): string[] =>
 	block.lines
 		.filter((line) => !SECTION_MARKER.test(line))
@@ -74,31 +57,17 @@ const linesOf = (block: Block, model: Model): string[] =>
 		})
 		.map((line) => line.replace(LINE_MARKER, ""));
 
-/** Whether a text has markers: a line's `<!-- when: … -->` or a block's. */
 export const hasMarkers = (text: string) => /<!-- when: .+? -->/.test(text);
 
-/**
- * A skill's or rule's text for the project the model describes: the lines and blocks whose condition
- * fails are left out and the markers stripped. A block is its own `<!-- when: … -->` line to a
- * `<!-- end -->` line; a line's marker comes at its end, as in AGENTS.md.
- */
 export function composeMarked(text: string, model: Model): string {
 	return keepMarked(text, (condition) => holds(model, parseCondition(condition)));
 }
 
-/** What an empty project's AGENTS.md says that the starter's text can't: written from the project's own files. */
 export interface Generated {
-	/** Replaces the title and what follows it, up to the first section. */
 	intro: string;
-	/** Replace the sections of these headings, unmarked or marked. */
 	sections: Record<string, string>;
 }
 
-/**
- * The AGENTS.md of the project the model describes, from the template's marked one. A starter keeps
- * every section; an empty project keeps the kit's sections whose condition holds, and the lines of
- * them whose condition holds, with `generated`'s intro and sections in place of the starter's.
- */
 export function composeAgents(text: string, model: Model, generated: Generated): string {
 	const out: string[] = [];
 	for (const block of blocksOf(text)) {
@@ -122,14 +91,8 @@ export function composeAgents(text: string, model: Model, generated: Generated):
 	return `${out.join("\n\n")}\n`;
 }
 
-/** The Studio section of the managed add-on points at the starter's components pattern, which an empty project lacks. */
 const NO_COMPONENTS = { from: ", or react to tagged instances through the components pattern.", to: "." };
 
-/**
- * Writes the project's AGENTS.md from the template's marked one. A starter has it in `dir` already; an
- * empty project takes it from the language's `base/` and has the notes of the managed choice its model
- * says (Studio keeps the map) applied, where their text is among the sections it keeps.
- */
 export function composeAgentsFile(dir: string, language: Language, name: string, into: string = dir) {
 	const model = modelOf(dir);
 	const file = path.join(into, "AGENTS.md");
@@ -152,7 +115,6 @@ export function composeAgentsFile(dir: string, language: Language, name: string,
 	fs.writeFileSync(file, text);
 }
 
-/** The conditions a marked AGENTS.md uses, for a test that each names a field of the model. */
 export function conditionsIn(text: string): Condition[] {
 	const found: Condition[] = [];
 	for (const line of text.split("\n")) {
@@ -163,7 +125,6 @@ export function conditionsIn(text: string): Condition[] {
 	return found;
 }
 
-/** The text the empty project's intro and "Where code goes" are generated from: its Rojo tree. */
 export function generatedAgents(dir: string, model: Model, name: string): Generated {
 	return {
 		intro: model.adopted ? adoptedIntro(dir, model, name) : introOf(model, name),
@@ -175,10 +136,6 @@ export function generatedAgents(dir: string, model: Model, name: string): Genera
 	};
 }
 
-/**
- * What an adopted project's AGENTS.md says in other words than the starter's, where the starter's would be wrong for
- * it: its check lints with ESLint, StyLua and Selene only where the project has their configs.
- */
 function adoptedEditsFor(model: Model): [from: string, to: string][] {
 	const { stylua, selene, eslint } = model.tools;
 	if (model.language === "luau") {
@@ -215,7 +172,6 @@ function adoptedEdits(text: string, model: Model): string {
 	return adoptedEditsFor(model).reduce((out, [from, to]) => replaceExact(out, from, to, "AGENTS.md"), text);
 }
 
-/** What the record (.baseplate/project.json, or package.json's `baseplate` field in an older game) says of how the project was adopted. */
 function adoption(dir: string): { place: string | undefined; off: Record<string, string> } {
 	for (const file of [".baseplate/project.json", "package.json"]) {
 		try {
@@ -228,10 +184,8 @@ function adoption(dir: string): { place: string | undefined; off: Record<string,
 	return { place: undefined, off: {} };
 }
 
-/** The command that adds a package, by package manager. */
 export const ADD_PACKAGE = { pnpm: "pnpm add", npm: "npm install", yarn: "corepack yarn add", bun: "bun add" } as const;
 
-/** The intro of a project that existed before Baseplate: what it is, what it was added to, and what is turned off. */
 function adoptedIntro(dir: string, model: Model, name: string): string {
 	const typescript = model.language === "typescript";
 	const { place, off } = adoption(dir);
@@ -273,7 +227,6 @@ The project's packages are ${manager}'s: add one with \`${ADD_PACKAGE[manager]} 
 If the package's scope is new, such as \`@rbxts-js\`, mount it under \`ReplicatedStorage.rbxts_include.node_modules\` in \`${model.codeProject ?? "default.project.json"}\` and add it to \`typeRoots\` in \`tsconfig.json\`, like the existing scopes.`;
 }
 
-/** "Tests", from what the project has: Jest and specs, or what it lacks. */
 function testsOf(model: Model): string {
 	if (model.jestSpecs) {
 		return `## Tests
@@ -299,7 +252,6 @@ There are no tests yet, and no test framework: the check says \`test (no specs)\
 
 const LANGUAGE_NAME = { luau: "Luau", typescript: "roblox-ts" } as const;
 
-/** The starter's AGENTS.md says it in its own words, since a project's intro is its own. */
 const READ_ALONE = "Read this file on its own: printed with other files in one command, it is cut off in the middle.";
 
 function introOf(model: Model, name: string): string {
@@ -323,7 +275,6 @@ const WHAT_SIDE = {
 
 const instanceOf = (instance: string[]) => instance.join(".");
 
-/** "Where code goes", from the folders the project file mounts and what runs where. */
 export function whereCodeGoes(dir: string, model: Model): string {
 	const typescript = model.language === "typescript";
 	const order = ["server", "client", "shared"];
@@ -356,7 +307,6 @@ To add a folder to the game, edit \`${model.codeProject ?? "default.project.json
 The client is the player's machine: never trust what it sends. The server decides, and checks every request (who may ask, what it costs, how often).`;
 }
 
-/** The name of the first module a folder holds, which a script that runs on its own is not. */
 function firstModule(folder: string): string | undefined {
 	try {
 		return fs
