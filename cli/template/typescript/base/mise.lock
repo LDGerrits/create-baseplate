@@ -72,72 +72,72 @@ url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/3849249
 provenance = "github-attestations"
 
 [[tools."github:Anime-Vanguards/roblox-engine-emulator"]]
-version = "0.17.0"
+version = "0.23.0"
 backend = "github:Anime-Vanguards/roblox-engine-emulator"
-specifiers = ["0.17.0"]
+specifiers = ["0.23.0"]
 
 [tools."github:Anime-Vanguards/roblox-engine-emulator"."platforms.linux-x64"]
-checksum = "sha256:e2584699107c568373ef1c510acb6b9cd965451389664f598623ec3187afdd8e"
-url = "https://github.com/Anime-Vanguards/roblox-engine-emulator/releases/download/v0.17.0/ree-0.17.0-linux-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-engine-emulator/releases/assets/814883270"
+checksum = "sha256:59d3b651bbc06d0f15333a8b01a8237b51c0f0f01a094ac57433e626b62c6ac3"
+url = "https://github.com/Anime-Vanguards/roblox-engine-emulator/releases/download/v0.23.0/ree-0.23.0-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-engine-emulator/releases/assets/848488853"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/roblox-engine-emulator"."platforms.macos-arm64"]
-checksum = "sha256:4340ba6d90eb6e93cf9b8ba9c1883d3dc8dedbe5ec66e81cdda1995ec03ad300"
-url = "https://github.com/Anime-Vanguards/roblox-engine-emulator/releases/download/v0.17.0/ree-0.17.0-macos-aarch64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-engine-emulator/releases/assets/814883274"
+checksum = "sha256:13e5da57c93fd350511e2e838688a9dc5eb9a2420153c97710b68e4dc69923be"
+url = "https://github.com/Anime-Vanguards/roblox-engine-emulator/releases/download/v0.23.0/ree-0.23.0-macos-aarch64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-engine-emulator/releases/assets/848488850"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/roblox-engine-emulator"."platforms.windows-x64"]
-checksum = "sha256:0e3aeee3f35cd10547714608bf509f70dbaed10348a8fb84035372195a583301"
-url = "https://github.com/Anime-Vanguards/roblox-engine-emulator/releases/download/v0.17.0/ree-0.17.0-windows-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-engine-emulator/releases/assets/814883278"
+checksum = "sha256:57a4c0a50902a6125bc32bef0ef48fb08ff7e5c6c5fdf97b45901c13670ff7fb"
+url = "https://github.com/Anime-Vanguards/roblox-engine-emulator/releases/download/v0.23.0/ree-0.23.0-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-engine-emulator/releases/assets/848488846"
 provenance = "github-attestations"
 
 [[tools."github:Anime-Vanguards/roblox-object-renderer"]]
-version = "0.15.0"
+version = "0.23.0"
 backend = "github:Anime-Vanguards/roblox-object-renderer"
-specifiers = ["0.15.0"]
+specifiers = ["0.23.0"]
 
 [tools."github:Anime-Vanguards/roblox-object-renderer"."platforms.linux-x64"]
-checksum = "sha256:83e38327109eae1c7e0e53097d227197c47d1c7cb2155fdbf4e1eed954e245b3"
-url = "https://github.com/Anime-Vanguards/roblox-object-renderer/releases/download/v0.15.0/ror-0.15.0-linux-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-object-renderer/releases/assets/814185797"
+checksum = "sha256:18e27e99b86a26b9c8da579a5682dcd84723d79373a5145b97a8014ff4846c7c"
+url = "https://github.com/Anime-Vanguards/roblox-object-renderer/releases/download/v0.23.0/ror-0.23.0-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-object-renderer/releases/assets/852386423"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/roblox-object-renderer"."platforms.macos-arm64"]
-checksum = "sha256:b378f9d9f86983cf71a6ca0e28d80a824eb984aa24985411dfd279b1e2b35a3f"
-url = "https://github.com/Anime-Vanguards/roblox-object-renderer/releases/download/v0.15.0/ror-0.15.0-macos-aarch64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-object-renderer/releases/assets/814185794"
+checksum = "sha256:d78dcac665ad3b53330238350736a0e0e518057a3ac2fd5526c6b3e1340c5448"
+url = "https://github.com/Anime-Vanguards/roblox-object-renderer/releases/download/v0.23.0/ror-0.23.0-macos-aarch64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-object-renderer/releases/assets/852386421"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/roblox-object-renderer"."platforms.windows-x64"]
-checksum = "sha256:4d5a96d02738120451f2d3eb47a3fdf2d931e5fc015792d6f3304d949782daab"
-url = "https://github.com/Anime-Vanguards/roblox-object-renderer/releases/download/v0.15.0/ror-0.15.0-windows-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-object-renderer/releases/assets/814185798"
+checksum = "sha256:c47d481dce4d015407482d26024a89dffbe30b3f7123a4dfefbea5fe937cd532"
+url = "https://github.com/Anime-Vanguards/roblox-object-renderer/releases/download/v0.23.0/ror-0.23.0-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-object-renderer/releases/assets/852386426"
 provenance = "github-attestations"
 
 [[tools."github:Anime-Vanguards/roblox-ui-renderer"]]
-version = "0.17.0"
+version = "0.23.0"
 backend = "github:Anime-Vanguards/roblox-ui-renderer"
-specifiers = ["0.17.0"]
+specifiers = ["0.23.0"]
 
 [tools."github:Anime-Vanguards/roblox-ui-renderer"."platforms.linux-x64"]
-checksum = "sha256:ccd813f707146b57dd98880d2773726a92663847039960e0a4e65ce558fa2e95"
-url = "https://github.com/Anime-Vanguards/roblox-ui-renderer/releases/download/v0.17.0/rur-native-0.17.0-linux-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-ui-renderer/releases/assets/815567793"
+checksum = "sha256:bf436a19afb4102444d266207b17e3291665ab925815323db98948c88ff58155"
+url = "https://github.com/Anime-Vanguards/roblox-ui-renderer/releases/download/v0.23.0/rur-native-0.23.0-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-ui-renderer/releases/assets/849721661"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/roblox-ui-renderer"."platforms.macos-arm64"]
-checksum = "sha256:be26cab337fe1d4bea590937c9dec674be9f0bd2bc2026bb0b61beb2d78a487a"
-url = "https://github.com/Anime-Vanguards/roblox-ui-renderer/releases/download/v0.17.0/rur-native-0.17.0-macos-aarch64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-ui-renderer/releases/assets/815567801"
+checksum = "sha256:05ca4c1c7cfbaa7b41241b9b1443af183e9fdabba575405583b0d433a4b5dd8c"
+url = "https://github.com/Anime-Vanguards/roblox-ui-renderer/releases/download/v0.23.0/rur-native-0.23.0-macos-aarch64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-ui-renderer/releases/assets/849721658"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/roblox-ui-renderer"."platforms.windows-x64"]
-checksum = "sha256:75f87f58ee64d20de9dc43ada0ec6f356ee70d026c3815c58f8137230a3339a0"
-url = "https://github.com/Anime-Vanguards/roblox-ui-renderer/releases/download/v0.17.0/rur-native-0.17.0-windows-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-ui-renderer/releases/assets/815567798"
+checksum = "sha256:2a11ac5724047bd61c41b3d64912e2894c3c987cb68fab10d2b6890078c1bd87"
+url = "https://github.com/Anime-Vanguards/roblox-ui-renderer/releases/download/v0.23.0/rur-native-0.23.0-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/roblox-ui-renderer/releases/assets/849721670"
 provenance = "github-attestations"
 
 [[tools."github:JohnnyMorganz/StyLua"]]

@@ -21,6 +21,10 @@ export function renderArgs(place: string, out: string, target: string | undefine
 	return ["render", place, ...framing, "--ids", "--json", "--out", out];
 }
 
+/** The pictures among a render's files: `--ids` also writes each view's ids and depth, which are data. */
+export const picturesOf = (files: string[]) =>
+	files.filter((file) => file.endsWith(".png") && !file.endsWith(".ids.png") && !file.endsWith(".depth.png"));
+
 /** What ror couldn't load and so didn't draw, from its JSON summary. */
 export function missingOf(stdout: string): string[] {
 	try {
@@ -56,10 +60,7 @@ if (import.meta.main) {
 	if (hadOne) fs.renameSync(out, before);
 	else fs.rmSync(out, { recursive: true, force: true });
 	fs.renameSync(fresh, out);
-	const pictures = fs
-		.readdirSync(out)
-		.filter((file) => file.endsWith(".png") && !file.endsWith(".ids.png"))
-		.map((file) => path.join(out, file));
+	const pictures = picturesOf(fs.readdirSync(out)).map((file) => path.join(out, file));
 	console.log(`Pictures (open each one):\n${pictures.map((file) => `  ${file}`).join("\n")}`);
 	const missing = missingOf(run.stdout).slice(0, 5);
 	if (missing.length > 0) {

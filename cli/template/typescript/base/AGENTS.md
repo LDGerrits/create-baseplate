@@ -80,7 +80,7 @@ Code meets in two ways. Import directly by default: a feature imports the servic
 
 - A service's rules and decisions: a spec, `<name>.spec.ts` beside the code. Pass time in as a parameter (`now`, see `.agents/skills/write-tests/SKILL.md` for which clock) so the spec doesn't wait.
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
-- Physics (a character's walk or fall), `Touched`, a Humanoid that isn't a player's character, or real DataStore limits, which ree doesn't emulate: an engine spec, `<name>.engine.spec.ts`, run in real Roblox by `mise run test:engine`. A player's character, and its Humanoid's damage and death, ree does emulate: test them end to end.
+- Physics (a character's walk or fall), `Touched`, a Humanoid that isn't a player's character, or real DataStore limits, which the offline tests don't simulate: an engine spec, `<name>.engine.spec.ts`, run in real Roblox by `mise run test:engine`. A player's character, and its Humanoid's damage and death, ree does emulate: test them end to end.
 
 ## UI
 

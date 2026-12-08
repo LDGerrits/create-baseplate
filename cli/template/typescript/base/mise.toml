@@ -9,9 +9,9 @@ pnpm = "12.18.0"
 "github:JohnnyMorganz/luau-lsp" = "1.70.1"
 "github:JohnnyMorganz/StyLua" = "2.6.0"
 "aqua:Kampfkarren/selene" = "0.32.0"
-"github:Anime-Vanguards/roblox-engine-emulator" = { version = "0.17.0", bin = "ree" }
-"github:Anime-Vanguards/roblox-ui-renderer" = { version = "0.17.0", bin = "rur-native" }
-"github:Anime-Vanguards/roblox-object-renderer" = { version = "0.15.0", bin = "ror" }
+"github:Anime-Vanguards/roblox-engine-emulator" = { version = "0.23.0", bin = "ree" }
+"github:Anime-Vanguards/roblox-ui-renderer" = { version = "0.23.0", bin = "rur-native" }
+"github:Anime-Vanguards/roblox-object-renderer" = { version = "0.23.0", bin = "ror" }
 "github:kennethloeffler/rbx-merge" = "0.2.0"
 
 [settings]

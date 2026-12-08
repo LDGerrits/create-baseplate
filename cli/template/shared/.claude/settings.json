@@ -14,6 +14,7 @@
 			"Bash(forge status *)",
 			"Bash(ror render *)",
 			"Bash(ror diff *)",
+			"Bash(ror inspect *)",
 			"Bash(mise x -- rogen check *)",
 			"Bash(mise x -- rogen where *)",
 			"Bash(mise x -- rogen write *)",
@@ -24,7 +25,8 @@
 			"Bash(mise x -- forge show *)",
 			"Bash(mise x -- forge status *)",
 			"Bash(mise x -- ror render *)",
-			"Bash(mise x -- ror diff *)"
+			"Bash(mise x -- ror diff *)",
+			"Bash(mise x -- ror inspect *)"
 		],
 		"deny": [
 			"Read(./.env)",
