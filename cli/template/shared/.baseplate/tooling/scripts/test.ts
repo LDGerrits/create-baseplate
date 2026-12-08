@@ -46,8 +46,6 @@ try {
 	console.error(`✗ ${(error as Error).message}`);
 	process.exit(2);
 }
-// Where Jest is and where its specs are come from the project file, so a game that mounts them
-// elsewhere than the starter does runs the same.
 const model = gameModel();
 const project =
 	filter.project ?? gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
@@ -122,7 +120,6 @@ for (const run of runs) {
 
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 const maps = new Map<string, SourceMap | undefined>();
-// A script compiled from TypeScript has a source map beside it, which leads to the line it came from.
 function origin(file: string, line: number): string | undefined {
 	if (!maps.has(file)) {
 		try {
@@ -163,7 +160,6 @@ const ownLines = (text: string) =>
 		.filter((line, index) => index === 0 || !(FRAME.test(line) && NOT_OURS.test(line)))
 		.join("\n");
 
-// A multi-place game runs each place's tests apart, and one place may have none, or none the filter matches.
 const filtered = filter.testPathPattern !== undefined || filter.testNamePattern !== undefined;
 if (runs.length === 0 && !model.multiPlace && !filtered) {
 	console.log("No specs or end-to-end tests yet: add a <name>.spec beside the code, or tests/e2e/<feature>.luau.");

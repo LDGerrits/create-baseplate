@@ -12,7 +12,6 @@ const TEMPLATE = path.resolve(import.meta.dirname, "../template");
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 const pkgOf = (dir: string) => JSON.parse(read(dir, "package.json")) as Record<string, any>;
 
-/** Every file under `dir`, as a path relative to it, without .git, node_modules and the offline docs' folder walked into. */
 function walk(dir: string, at = ""): string[] {
 	return fs.readdirSync(path.join(dir, at), { withFileTypes: true }).flatMap((entry) => {
 		const file = at === "" ? entry.name : `${at}/${entry.name}`;
@@ -21,13 +20,11 @@ function walk(dir: string, at = ""): string[] {
 	});
 }
 
-/** The files of `dir` a pattern names, where `*` stands for part of one name. */
 function filesMatching(dir: string, pattern: string): string[] {
 	const regex = new RegExp(`^${pattern.replace(/[.]/g, "\\.").replace(/\*/g, "[^/]*")}$`);
 	return walk(dir).filter((file) => regex.test(file));
 }
 
-/** The words of the starter, which an empty project's agent docs must not mention. */
 const STARTER_WORDS =
 	/features\/|app\/|game\/|platform\/|Rogen|startByName|Vide|Flamework|Remo\b|ProfileStore|Lapis|Charm|Reflex|Jecs|Janitor|add-feature|write-tests|build-ui/;
 
@@ -72,11 +69,9 @@ for (const { value: language } of languages) {
 		assert.equal(record.language, language);
 		assert.equal(record.name, "game");
 		assert.equal(record.addOns, undefined, "an empty project has no add-ons to record");
-		// The kit's packages are the tooling's own, with their own lockfile and release-age wait.
 		const tooling = JSON.parse(read(dir, ".baseplate/tooling/package.json")).devDependencies;
 		assert.ok(tooling["cross-spawn"] && tooling["lint-staged"] && tooling["rbx-forge"], "the kit's packages");
 		assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/pnpm-lock.yaml")));
-		// It installs only what it uses, never Rogen or the starter's checks; Biome comes from mise, where it has a biome.json.
 		assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/packages")), `${language}: the groups it installs`);
 		assert.equal(fs.existsSync(path.join(dir, "biome.json")), language === "typescript");
 		assert.equal(/^"aqua:biomejs\/biome" = /m.test(read(dir, "mise.toml")), language === "typescript");
@@ -87,7 +82,6 @@ for (const { value: language } of languages) {
 				assert.ok(!fs.existsSync(path.join(dir, file)), `a Luau project has no ${file}`);
 			}
 		} else {
-			// Made outside any workspace, the project needs its own pnpm settings: the two-week wait, and roblox-ts's hoisting.
 			const pkg = pkgOf(dir);
 			assert.equal(pkg.name, "game");
 			assert.equal(pkg.baseplate, undefined, "the record isn't in package.json");
@@ -165,7 +159,6 @@ for (const { value: language } of languages) {
 			".agents/hooks/cloud-setup.sh",
 			"mise.toml",
 		].flatMap((pattern) => filesMatching(dir, pattern));
-		// What the project lacks, and the words that name it.
 		const absent: [string, RegExp][] = [
 			["Renovate", /renovate/i],
 			["Mesa", /mesa/i],
@@ -184,8 +177,6 @@ for (const { value: language } of languages) {
 		};
 		for (const file of files) {
 			let text = read(dir, file);
-			// AGENTS.md's Tests and Packages sections tell what to propose and add; they name what isn't there yet.
-			// A rule file's front matter holds the globs that bring it in, such as wally.toml.
 			if (/^\.(cursor|github)\//.test(file)) text = text.replace(/^---\n[\s\S]*?\n---\n/, "");
 			if (file === "AGENTS.md") text = text.replace(/^## (Tests|Packages)\n[\s\S]*?(?=^## |(?![\s\S]))/gm, "");
 			check(file, text);
@@ -202,11 +193,9 @@ for (const { value: language } of languages) {
 		const texts = new Map(all.map((file) => [file, read(dir, file)]));
 		const unused = all
 			.filter((file) => file.startsWith(".baseplate/tooling/"))
-			// pnpm reads its own files beside package.json: the lockfile and its settings.
 			.filter((file) => !/^\.baseplate\/tooling\/pnpm-(lock|workspace)\.yaml$/.test(file))
 			.filter((file) => {
 				const name = path.posix.basename(file);
-				// A script named by its path without the extension, as the check names its Luau files.
 				const stem = file.replace(/^\.baseplate\/tooling\//, "").replace(/\.[^./]+$/, "");
 				return ![...texts].some(([other, text]) => other !== file && (text.includes(name) || text.includes(stem)));
 			});

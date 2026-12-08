@@ -52,7 +52,6 @@ function sources(extensions: string[]): string[] {
 	return found.filter((file) => !ignored.some((pattern) => pattern.test(file.split(path.sep).join("/"))));
 }
 
-/** The sourcemap luau-lsp reads, made as the editor's settings make it. */
 function writeSourcemap(): string | undefined {
 	const generator = settings["luau-lsp.sourcemap.generatorCommand"];
 	// Once: the editor runs a generator with --watch for as long as it is open.

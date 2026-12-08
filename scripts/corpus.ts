@@ -10,7 +10,6 @@ export const CORPUS_DIR = path.resolve(import.meta.dirname, "..", "cli", "corpus
 
 export type Language = "typescript" | "luau";
 
-/** The flags that make the game a corpus goes into: fully managed, since the corpus has a world. */
 export const corpusFlags = (language: Language, layout: Layout = "rogen") => [
 	"--language",
 	language,
@@ -22,13 +21,8 @@ export const corpusFlags = (language: Language, layout: Layout = "rogen") => [
 
 export type Layout = "rogen" | "rojo";
 
-/** An add-on overlay's flags: `cli/corpus/<language>.<name>/corpus.json`, `{ "flags": [...] }`. */
 const OVERLAY_FILE = "corpus.json";
 
-/**
- * A language's add-on overlays: code an add-on's examples teach, checked in a game made with the
- * overlay's flags, since the corpus's own game has the default add-ons.
- */
 export const overlaysOf = (language: Language): { name: string; flags: string[] }[] =>
 	fs
 		.readdirSync(CORPUS_DIR)
@@ -40,9 +34,7 @@ export const overlaysOf = (language: Language): { name: string; flags: string[] 
 				.flags,
 		}));
 
-/** A copy of a corpus folder moved as the layout transform moves a starter into Rojo's layout; the caller removes it. */
 function inRojoLayout(from: string): string {
-	// The corpus is written in Rogen's layout: it goes into a Rojo game as the layout transform leaves a starter.
 	const moved = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-corpus-"));
 	fs.cpSync(from, moved, { recursive: true, filter: (file) => path.basename(file) !== OVERLAY_FILE });
 	rewriteImports(moved, moveSources(moved));
@@ -54,14 +46,8 @@ function inRojoLayout(from: string): string {
 	return moved;
 }
 
-/** The two layouts the corpus is checked in, which CI and `mise run try -- --corpus` both run per language. */
 export const CORPUS_LAYOUTS: Layout[] = ["rogen", "rojo"];
 
-/**
- * Copies the language's corpus over the game in `dir`, replacing the files it has, and turns on the
- * check's rules that are off by default: correct code passes every rule. In a Rojo-layout game the
- * moved imports are sorted as the game's Biome sorts them, so the game's check passes on them.
- */
 export function applyCorpus(dir: string, language: Language, layout: Layout = "rogen", overlay?: string) {
 	const from = path.join(CORPUS_DIR, overlay === undefined ? language : `${language}.${overlay}`);
 	if (layout === "rojo") {
@@ -74,13 +60,12 @@ export function applyCorpus(dir: string, language: Language, layout: Layout = "r
 	record.rules = { ...record.rules, specs: true, stories: true, e2e: true };
 	fs.writeFileSync(file, `${JSON.stringify(record, undefined, "\t")}\n`);
 	if (layout === "rojo") {
-		// Moving the corpus changes how far its imports reach, which Biome sorts by. A Luau game has no files
-		// for Biome and it exits 1 on that; the game's own check says whether the corpus passes.
+		// A Luau game has no files for Biome and it exits 1 on that; the game's own check says whether the
+		// corpus passes.
 		spawnSync("mise", ["exec", "--", "biome", "check", "--write", "src"], { cwd: dir, stdio: "ignore" });
 	}
 }
 
-/** The code examples in Markdown: its TypeScript and Luau blocks. */
 export function codeBlocks(markdown: string): string[] {
 	return [...markdown.matchAll(/^```(?:tsx|ts|typescript|luau|lua)\n([\s\S]*?)^```$/gm)].map(([, code = ""]) => code);
 }
@@ -102,7 +87,6 @@ export function appearsIn(lines: string[], file: string): boolean {
 	return true;
 }
 
-/** Every file of a language's corpus and its overlays, in both layouts. */
 export const corpusTexts = (language: Language): string[] =>
 	fs
 		.readdirSync(CORPUS_DIR)
@@ -126,11 +110,6 @@ const filesIn = (dir: string): string[] =>
 const DOCS_PAGE: Record<Language, string> = { luau: "luau.md", typescript: "roblox-ts.md" };
 const CODE = /\.(luau|lua|ts|tsx)$/;
 
-/**
- * The code examples an agent reads in a created game (its AGENTS.md, its skills and its language's docs
- * page) found neither in the game's own code, which its check compiles, nor in \`corpus\`, which the
- * corpus's games check: an example that would teach code that doesn't compile.
- */
 export function examplesMissing(dir: string, language: Language, corpus: string[] = corpusTexts(language)): string[] {
 	const listed = (from: string) =>
 		fs.existsSync(path.join(dir, from))
@@ -145,7 +124,6 @@ export function examplesMissing(dir: string, language: Language, corpus: string[
 	const code = [...listed("src"), ...listed("tests"), ...listed("projects")]
 		.filter((file) => ours(file) && CODE.test(file))
 		.map((file) => fs.readFileSync(path.join(dir, file), "utf8"));
-	// In a multi-place game the skill's examples of a place's UI root moved into the place, as its files did.
 	const multiPlace = fs.existsSync(path.join(dir, "projects", "common"));
 	const texts = [...code, ...corpus, ...(multiPlace ? corpus.map(intoPlace) : [])];
 	return markdown

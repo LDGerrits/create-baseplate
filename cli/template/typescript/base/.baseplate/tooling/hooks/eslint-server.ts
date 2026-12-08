@@ -20,9 +20,6 @@ export type Reply = { results: Linted[]; fixed?: string[] } | { stale: true } | 
 
 export type Linter = (files: string[], check: boolean) => Promise<{ results: Linted[]; fixed: string[] }>;
 
-// Fixes that would undo what the agent is in the middle of writing: an import it hasn't used yet
-// (no-unused-vars deletes it), a `let` it's about to reassign, an import it will use as a value
-// (both rewritten to fit the code as it stands). They're still reported, just not applied.
 export const UNFIXED = new Set([
 	"@typescript-eslint/no-unused-vars",
 	"prefer-const",
@@ -190,7 +187,6 @@ export async function serve({ root, linter, idleMs = IDLE_MS, onListening }: Ser
 		const listen = () => {
 			server.once("error", async (error: NodeJS.ErrnoException) => {
 				if (error.code !== "EADDRINUSE") return reject(error);
-				// Another server is listening, or one died and left its socket behind.
 				const alive = await new Promise<boolean>((done) => {
 					const probe = net.connect(where);
 					probe.on("connect", () => {

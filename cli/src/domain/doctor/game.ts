@@ -5,14 +5,8 @@ import type { Host } from "./host.ts";
 
 const SCRIPT = ".baseplate/tooling/scripts/doctor.ts";
 
-/**
- * The checks of the game in `dir`, from the doctor in the game's own tooling, which knows its layout
- * and settings (`mise run doctor`). Nothing, when `dir` isn't a game. `seen` are the checks the
- * machine's part made: the game's repeat of them is dropped.
- */
 export function gameChecks(host: Host, dir: string, seen: readonly Check[]): Check[] {
 	if (readOrigin(dir) === undefined) return [];
-	// Without mise the machine's checks already say so, and the game's can't run.
 	if (!seen.some((check) => check.id === "mise" && check.status !== "fail")) return [];
 	if (!host.exists(path.join(dir, SCRIPT))) {
 		return [

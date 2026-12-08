@@ -26,9 +26,7 @@ const PLACE = worldPlace();
 const STAMP = ".forge/world-stamp.json";
 const MAP = ".forge/world-map.json";
 const MERGED = ".forge/world-merged";
-/** Studio's side of each conflict, which a merge after the conflict is resolved starts from. */
 const SETTLED = ".forge/world-settled";
-/** How long a multi-place game's shared-world lock holds before another place may take it. */
 const LOCK_MS = 120_000;
 
 interface Stamp {
@@ -56,7 +54,6 @@ interface Stamp {
  */
 export type Owner = "world" | "code" | { [name: string]: Owner };
 
-/** A hash of every file under `dir`, by path and content. */
 export function hashDirectory(dir: string): string {
 	const hash = createHash("sha1");
 	const walk = (folder: string) => {
@@ -75,19 +72,16 @@ export function hashDirectory(dir: string): string {
 	return hash.digest("hex");
 }
 
-/** One hash of the worlds the place is built from: the same as `hashDirectory` when there is one. */
 export function hashWorlds(dirs: string[] = worldDirs()): string {
 	const hashes = dirs.map((dir) => hashDirectory(dir));
 	return hashes.length === 1 ? (hashes[0] as string) : createHash("sha1").update(hashes.join("\0")).digest("hex");
 }
 
-/** A node's `$path`, when it has one. */
 function pathOf(node: Record<string, unknown>): string | undefined {
 	const $path = node.$path as string | { optional: string } | undefined;
 	return typeof $path === "string" ? $path : $path?.optional;
 }
 
-/** Whether a project path is in world/ or, from a place of a multi-place game, the shared world (../common/world/). */
 const inWorld = (file: string) => /^(\.\/)?(\.\.\/common\/)?world(\/|$)/.test(file);
 
 /**
@@ -152,7 +146,6 @@ export function staleness(stamp: Stamp, world: string): string | "merge" | undef
 	return stamp.base === undefined ? STALE : "merge";
 }
 
-/** The lines `unmapped` found, as a message that says how to keep what they name. */
 export function unmappedMessage(lines: string[], shared = false): string {
 	const shown = lines.slice(0, 5).map((line) => {
 		const [name, className, count] = line.split("\t");
@@ -166,7 +159,6 @@ export function unmappedMessage(lines: string[], shared = false): string {
 	].join("\n");
 }
 
-/** The "duplicate" lines of the scan, as a message that says how to sync. */
 export function duplicateMessage(lines: string[]): string {
 	const names = lines.map((line) => {
 		const [, name = "", count = "2"] = line.split("\t");
@@ -179,7 +171,6 @@ export function duplicateMessage(lines: string[]): string {
 	].join("\n");
 }
 
-/** The folders the code is mounted from with `$ignoreUnknownInstances`, which hold only what is compiled into them. */
 export function compiledMounts(tree: Record<string, unknown>): string[] {
 	return Object.entries(tree).flatMap(([name, value]) => {
 		if (name.startsWith("$") || typeof value !== "object" || value === null) return [];
@@ -190,11 +181,6 @@ export function compiledMounts(tree: Record<string, unknown>): string[] {
 	});
 }
 
-/**
- * Compiles the code when a folder the project mounts isn't there yet (`out/` in a roblox-ts game after a
- * clean checkout): the scan reads what each mounted folder holds, and an empty one would report every script
- * the code makes as unmapped.
- */
 function compileMissing(tree: Record<string, unknown>) {
 	if (compiledMounts(tree).every((folder) => fs.existsSync(folder))) return;
 	const run = spawn.sync("mise", ["run", "compile"], { encoding: "utf8" });
@@ -231,7 +217,6 @@ function fail(message: string): never {
 	process.exit(1);
 }
 
-/** What forge is set to do: the Rojo command, the project to sync into, and the hooks that follow a syncback. */
 function forgeConfig(): { rojo: string; project: string; after: string[] } {
 	const result = forge<{ config: ForgeConfig }>(["config"]);
 	const config = result.data?.config;
@@ -306,7 +291,6 @@ function mergeOrFail(stamp: Stamp, place?: number): { report: string; conflicted
 	}
 }
 
-/** Copies of the worlds, set aside while forge's own syncback writes over them. */
 function setAside(dirs: string[]) {
 	fs.rmSync(MERGED, { recursive: true, force: true });
 	dirs.forEach((dir, index) => {
@@ -337,7 +321,6 @@ export function putBack(exact: boolean, dirs: string[] = worldDirs()): boolean {
 	return true;
 }
 
-/** A multi-place game's lock on its shared world, in the repository's .forge folder; undefined in a game of one place. */
 function lockFile(dirs: string[] = worldDirs()): string | undefined {
 	const shared = dirs[1];
 	return shared === undefined
@@ -345,10 +328,6 @@ function lockFile(dirs: string[] = worldDirs()): string | undefined {
 		: path.join(path.resolve(shared, "..", "..", ".."), ".forge", "world-sync.lock");
 }
 
-/**
- * Takes the shared world's lock for this place's sync: two places syncing at once would each write
- * their Studio's copy of the shared world over the other's edits.
- */
 function lock() {
 	const file = lockFile();
 	if (file === undefined) return;
@@ -377,9 +356,7 @@ function release(message: string): never {
 	return fail(message);
 }
 
-/** The place's syncback, before forge's own: exits with why it mustn't run, or merges a moved world/. */
 export function beforeSyncback() {
-	// The save this syncback reads, before anything else runs: a later save is synced next time.
 	const place = modified();
 	lock();
 	// A syncback that failed after a merge left Studio's copy in world/: the merged one comes first.
@@ -422,7 +399,6 @@ export function beforeSyncback() {
 	console.error(merged.report);
 }
 
-/** First after forge's syncback: the merged world replaces what it wrote. */
 export function afterSyncback() {
 	putBack(true);
 }
@@ -430,19 +406,16 @@ export function afterSyncback() {
 export function synced() {
 	const stamp = read();
 	if (stamp.merging === true) {
-		// Studio's place still lacks the pulled changes, so the session keeps the base it was built from.
 		const { merging: _, syncing, ...rest } = stamp;
 		write({ ...rest, place: syncing ?? modified() });
 		unlock();
 		return;
 	}
-	// world/ is now what Studio holds, so no conflict's side is needed to merge from.
 	fs.rmSync(SETTLED, { recursive: true, force: true });
 	write({ world: hashWorlds(), base: snapshotWorld(worldDirs()), place: stamp.syncing ?? modified() });
 	unlock();
 }
 
-/** Prints what the last sync merged, once. */
 export function report() {
 	const { report: text, ...stamp } = read();
 	if (text === undefined) return;
@@ -450,7 +423,6 @@ export function report() {
 	write(stamp);
 }
 
-/** Before forge builds the place: sync back what Studio saved since the last build or sync. */
 export function beforeOpen() {
 	putBack(false);
 	const stamp = read();
@@ -467,7 +439,6 @@ export function beforeOpen() {
 	write({ ...read(), pending: { at: Date.now(), world: hashWorlds(), base: snapshotWorld(worldDirs()) } });
 }
 
-/** After a build: if it rebuilt the place, record what it was built from. */
 export function built() {
 	const { pending, ...stamp } = read();
 	if (pending === undefined) return;
@@ -476,7 +447,6 @@ export function built() {
 		write(stamp);
 		return;
 	}
-	// A new place, from the world as it is: the conflicts' sides were Studio's old place.
 	fs.rmSync(SETTLED, { recursive: true, force: true });
 	write({ world: pending.world, base: pending.base, place: now, report: stamp.report });
 }

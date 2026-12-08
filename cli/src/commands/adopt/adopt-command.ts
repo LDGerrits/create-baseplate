@@ -30,7 +30,6 @@ import {
 import { isMiseInstalled, noMiseMessage, runMise } from "../../domain/game/mise.ts";
 import { modelOf } from "../../domain/kit/kit.ts";
 
-/** `create-baseplate adopt [dir]`: adds Baseplate to the Roblox project already in `dir`. */
 export async function runAdopt(version: string, argv: string[]): Promise<number> {
 	const program = new Command("create-baseplate adopt")
 		.description(
@@ -79,10 +78,6 @@ export async function runAdopt(version: string, argv: string[]): Promise<number>
 	});
 }
 
-/**
- * Runs a tool through mise in the project's folder: its own Rojo, which mise installed, or a tool at
- * a version given as `tool@version`, which the project doesn't pin.
- */
 const miseTool =
 	(dir: string, tool: string, bin: string): Run =>
 	(args) => {
@@ -95,11 +90,9 @@ const miseTool =
 		return { status, output: status === 0 ? result.stdout : `${result.stdout}${result.stderr}` };
 	};
 
-/** The last line of a baseline run: the steps it turned off, and every step that is off now. */
 interface Baseline {
 	off: string[];
 	turnedOff: string[];
-	/** Steps that fail and can't be turned off, with the start of what they report. */
 	failing?: { step: string; output: string }[];
 }
 
@@ -118,7 +111,6 @@ const INSTALL_STEPS: [string, string[]][] = [
 	["Installing the tools", ["install"]],
 ];
 
-/** Adds Baseplate to the project in `options.dir`, installs and says what's next. Returns the exit code. */
 export async function adopt(version: string, options: AdoptRequest): Promise<number> {
 	if (options.json) logToStderr();
 	const fail = (message: string) => {
@@ -175,7 +167,6 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const detectedAgents = detectAgentTools();
 	const agents: AgentTool[] = options.agents ?? (detectedAgents.length > 0 ? detectedAgents : ALL_AGENT_TOOLS);
 	const spec = { name, adoption: options.adoption, agents, version };
-	// Whether the project's git tree holds work that isn't committed, before adoption adds to it.
 	const dirty = dirtyTree(options.dir);
 	let adopted: Adopted;
 	try {
@@ -206,7 +197,6 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 			try {
 				extracted = extractPlace(options.dir, place, {
 					rojo: miseTool(options.dir, "rojo", "rojo"),
-					// Lune reads the place to list its scripts; the template's version, run once.
 					lune: miseTool(options.dir, `github:lune-org/lune@${templatePin("lune-org/lune") ?? "latest"}`, "lune"),
 				});
 			} catch (error) {
@@ -218,7 +208,6 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const lockfile = LOCKFILES[manager];
 	const lockBefore = lockfile === undefined ? undefined : readIfThere(path.join(options.dir, lockfile));
 	if (canInstall && extractError === undefined) {
-		// After the kit's files: `mise run install` installs the kit's packages and the project's own.
 		await step("Setting up", "mise", ["run", "install"]);
 		if (installError === undefined) {
 			spinner.message("Running the check once, to see which steps the project's code already fails");
@@ -231,7 +220,6 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 			if (!output.ok) installError = `The first check failed to run:\n${output.text}`;
 		}
 	}
-	// AGENTS.md last: it names the steps the baseline turned off.
 	if (place === undefined || extracted !== undefined || !canInstall) adopted = adoptAgents(options.dir, spec, adopted);
 	if (lockfile !== undefined && readIfThere(path.join(options.dir, lockfile)) !== lockBefore) {
 		if (lockBefore === undefined) adopted.added = [...adopted.added, lockfile].sort();
@@ -350,20 +338,16 @@ const LOCKFILES: Record<string, string> = {
 
 const readIfThere = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined);
 
-/** The top folder or file of a path, as `git add` takes it. */
 const topOf = (file: string) => file.split("/")[0] ?? file;
 
-/** Whether the project's git tree has changes that aren't committed; false where it isn't a git repository. */
 function dirtyTree(dir: string): boolean {
 	if (!fs.existsSync(path.join(dir, ".git"))) return false;
 	const status = spawn.sync("git", ["status", "--porcelain"], { cwd: dir, encoding: "utf8" });
 	return status.status === 0 && status.stdout.trim() !== "";
 }
 
-/** Whether the project already has what adopt adds: its kit, or the thin one an earlier create-baseplate wrote (`migrate`). */
 function alreadyAdopted(dir: string, project: NonNullable<ReturnType<typeof detectProject>>, wanted: Adoption) {
 	if (project.adopted === undefined || project.projectFile === undefined) return undefined;
-	// Adding the agent setup to a project that has the tools alone is what adopt is for.
 	if (project.adopted === "tools" && wanted === "agents") return undefined;
 	if (hasThinKit(dir)) return { migrate: true };
 	const has = fs.existsSync(path.join(dir, ".baseplate", "tooling", "tasks.toml"));
@@ -372,7 +356,6 @@ function alreadyAdopted(dir: string, project: NonNullable<ReturnType<typeof dete
 		: undefined;
 }
 
-/** What the user should know after a place became a project: the scripts that aren't files. */
 function placeWarnings(place: string | undefined, extracted: Extracted | undefined): string[] {
 	if (place === undefined || extracted === undefined) return [];
 	const mapped = extracted.services.join(", ");
@@ -394,7 +377,6 @@ function placeWarnings(place: string | undefined, extracted: Extracted | undefin
 
 const baselineVerb = (baseline: Baseline) => (baseline.off.length === 1 ? "it is" : "they are");
 
-/** Runs a command to the end and gives its output, whether it succeeded or not. */
 function runCapturing(command: string, args: string[], cwd: string): Promise<{ ok: boolean; text: string }> {
 	return new Promise((resolve) => {
 		const child = spawn(command, args, { cwd });

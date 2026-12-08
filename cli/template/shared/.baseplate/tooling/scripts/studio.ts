@@ -3,7 +3,6 @@
 import fs from "node:fs";
 import path from "node:path";
 
-/** What the lookup reads of the machine; the tests give it their own. */
 export interface Files {
 	exists: (file: string) => boolean;
 	readDir: (dir: string) => string[];
@@ -34,7 +33,6 @@ export function wslLocalAppData(files: Files = realFiles): string | undefined {
 	return undefined;
 }
 
-/** The newest version folder of the Windows Studio, from WSL. */
 function windowsStudio(): string | undefined {
 	const local = wslLocalAppData();
 	if (local === undefined) return undefined;

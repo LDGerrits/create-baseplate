@@ -1,10 +1,4 @@
 --!strict
--- Opens a built place and checks that every roblox-ts import in it resolves to
--- an instance, the way RuntimeLib resolves it in game. A missing package mount or
--- a file routed to the wrong side compiles fine but errors in Studio; this finds
--- it without opening Studio.
---
--- Usage: lune run .baseplate/tooling/scripts/check-place <place.rbxl> [<place> <place>=<file>,... | *=<file>]
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -20,9 +14,6 @@ end
 
 local game = roblox.deserializePlace(fs.readFile(placePath))
 
--- The file that maps the packages' scopes in the place checked, which a problem names: check.ts passes
--- each place's (its Rogen config where Rogen writes the project file, else the project file), named *
--- in a game of one place, whose name is its folder's and may hold a space.
 local mappedIn = "the project file"
 for name, file in string.gmatch(process.args[3] or "", "([^,=]+)=([^,]+)") do
 	if name == "*" or name == process.args[2] then
@@ -89,8 +80,6 @@ local function serviceOf(instance: Instance): string
 	return current.Name
 end
 
--- A client can't see ServerScriptService or ServerStorage, so a script that runs
--- there (or a module it can require) must not import from them.
 local function crossesToServer(script: Instance, target: Instance): boolean
 	return not SERVER_ONLY[serviceOf(script)] and SERVER_ONLY[serviceOf(target)] == true
 end

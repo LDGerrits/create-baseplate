@@ -6,22 +6,13 @@ import { docsOnly, isMarkdown } from "../.github/scripts/generate-matrix.ts";
 import { type Language, languages } from "../cli/src/domain/add-ons/language.ts";
 import { isKitFile, kitOf } from "../cli/src/domain/kit/kit.ts";
 
-/** The empty projects' check (scripts/check-empty.ts) last passed on this tree. */
 export const EMPTY_RECORD = "empty-check-passed";
-/** Where that check makes its projects: ignored by git. */
 export const EMPTY_FOLDER = ".check-empty";
 
-/** The whole root check (the CLI and the docs site) last passed on this tree. */
 export const ROOT_RECORD = "root-check-passed";
-/** What a template's own check writes when it passes (in its folder's git record), read by the Stop hook. */
 export const TEMPLATE_RECORD = "check-passed";
-/** The docs-scoped check last passed on this tree: not a pass of the whole one. */
 export const DOCS_RECORD = "root-docs-passed";
 
-/**
- * How much of the root check a change needs: `full`, `docs` (the docs site, and the CLI's tests of
- * the docs and README) or `none`, for Markdown nothing reads.
- */
 export type Scope = "none" | "docs" | "full";
 
 const readByChecks = (file: string) => file === "README.md" || file === "cli/README.md" || file.startsWith("www/");
@@ -33,7 +24,6 @@ export function scopeOf(files: string[]): Scope {
 	return docsOnly(files) ? "docs" : "full";
 }
 
-/** The files, with each of cli/template/shared/ as its copy in every base (scripts/share.ts). */
 const inBases = (files: string[]) =>
 	files.flatMap((file) =>
 		file.startsWith("cli/template/shared/")
@@ -41,10 +31,6 @@ const inBases = (files: string[]) =>
 			: [file],
 	);
 
-/**
- * The templates' bases (`cli/template/<language>/base`) whose own check these files need. A base
- * that only Markdown changed needs none: its check doesn't read Markdown.
- */
 export function templatesOf(files: string[]): string[] {
 	const bases = new Map<string, boolean>();
 	for (const file of inBases(files)) {
@@ -54,14 +40,8 @@ export function templatesOf(files: string[]): string[] {
 	return [...bases].filter(([, code]) => code).map(([base]) => base);
 }
 
-/** Base's files the empty project is composed from besides the kit's: it is made from them, not copied. */
 const COMPOSED = new Set(["AGENTS.md", "mise.toml", "package.json"]);
 
-/**
- * The languages whose empty project these files can change: its own files (`empty/`), kit.json, the
- * managed choice's variants the kit takes files from, the kit's files in `base/` and the files the
- * project's AGENTS.md, mise.toml and package.json are composed from, or the code that makes it.
- */
 export function emptiesOf(given: string[]): Language[] {
 	const files = inBases(given);
 	const code = (file: string) =>
@@ -86,7 +66,6 @@ export function emptiesOf(given: string[]): Language[] {
 
 const noise = /^(\S+:\s)?(\.+X?\.*|\s*at .*node:(internal|async_hooks).*|\s*[•]\s.*)$/;
 
-/** The tail of a failure's output, without colors or noise: where the failing test or step says what broke. */
 export function shorten(output: string, limit = 2400): string {
 	const text = stripVTControlCharacters(output)
 		.split("\n")
@@ -104,19 +83,12 @@ export function withoutGitEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.Proc
 
 const INSTALL_FILES = ["package.json", "cli/package.json", "www/package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"];
 
-/**
- * Writes what the index holds (what a commit would contain) to `dir`, so it can be checked while the
- * working tree, with its unstaged edits, stays as it is. The installed packages are linked in rather
- * than installed again, unless a file that decides them differs between the index and the disk;
- * then they are left out and the caller installs.
- */
 export function exportIndex(root: string, dir: string): { installed: boolean } {
 	fs.rmSync(dir, { recursive: true, force: true });
 	fs.mkdirSync(dir, { recursive: true });
 	const run = (args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
 	const exported = run(["checkout-index", "--all", `--prefix=${dir}${path.sep}`]);
 	if (exported.status !== 0) throw new Error(`git checkout-index failed: ${exported.stderr}`);
-	// The ignore rules of the index's own .gitignore, for tools that ask git.
 	spawnSync("git", ["init", "--quiet"], { cwd: dir, env: withoutGitEnv() });
 	const same = run(["diff", "--quiet", "--", ...INSTALL_FILES]).status === 0;
 	if (!same) return { installed: false };

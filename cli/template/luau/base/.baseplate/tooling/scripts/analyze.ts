@@ -1,11 +1,3 @@
-// Type-checks the game's Luau with luau-lsp: strict (.luaurc), against every instance in the place
-// (sourcemap.json, which `mise run generate` writes from game.project.json, with the world in a fully managed game), with
-// Roblox's API types (.luau-lsp/, from .baseplate/tooling/scripts/luau-types.ts), and the editor's luau-lsp settings
-// (.vscode/settings.json, which holds no comments: luau-lsp can't read them), so the check and the
-// editor agree: types for every instance (`luau-lsp.diagnostics.strictDatamodelTypes`; without it,
-// `game`, `script` and `workspace` are untyped). Reports problems in the game's own
-// code and tests; the packages' are theirs. Runs in a place's folder, as `mise run check` runs it. Given
-// files, it type-checks only those, as the edit hook asks after a shell command.
 import fs from "node:fs";
 import path from "node:path";
 // cross-spawn finds luau-lsp on Windows without a shell, which would split paths with spaces.
@@ -19,10 +11,8 @@ if (!fs.existsSync(definitions)) {
 	console.error("Roblox's types for luau-lsp are missing: run `mise run generate`.");
 	process.exit(1);
 }
-// With --tooling, the tooling's own Luau (its Lune scripts and the test harness), from the root.
 const tooling = process.argv[2] === "--tooling";
 const model = gameModel(ROOT);
-// This place's folders, from here, and the shared code's in a multi-place game, from the game's root.
 const placeSources = tooling
 	? [path.join(".baseplate", "tooling", "scripts")]
 	: [...model.roots, ...model.tests].flatMap((folder) => {
@@ -82,6 +72,8 @@ const run = spawn.sync(
 		// The solver .vscode/settings.json pins: jest-lua 3.10's types reject every test under the new one.
 		"--flag:LuauSolverV2=false",
 		"--platform=roblox",
+		// .vscode/settings.json holds no comments: luau-lsp can't read them. Without its
+		// `luau-lsp.diagnostics.strictDatamodelTypes`, `game`, `script` and `workspace` are untyped.
 		`--settings=${path.join(ROOT, ".vscode", "settings.json")}`,
 		"--sourcemap=sourcemap.json",
 		`--definitions=@roblox=${definitions}`,
@@ -99,7 +91,6 @@ if (run.error) {
 	console.error(`luau-lsp: ${run.error.message}`);
 	process.exit(1);
 }
-// Only the problems, each once, with paths from the repo root: luau-lsp also logs what it loads.
 const problems = [
 	...new Set(
 		`${run.stdout}${run.stderr}`

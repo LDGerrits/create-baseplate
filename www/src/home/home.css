@@ -1,4 +1,3 @@
-/* The home page (src/pages/index.astro). Rules go by part of the page, each part's states after it. */
 /* biome-ignore-all lint/style/noDescendingSpecificity: a part's state rules come after its base rules on purpose */
 :root {
 	--paper: #eef0f0;
@@ -115,7 +114,6 @@ button {
 	--e: cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-/* nav */
 .nav {
 	display: flex;
 	align-items: center;
@@ -156,7 +154,6 @@ button {
 	height: 16px;
 }
 
-/* the plate */
 .stage {
 	position: relative;
 	overflow: hidden;
@@ -204,7 +201,6 @@ button {
 	vector-effect: non-scaling-stroke;
 }
 
-/* the action */
 .act {
 	width: min(100%, 31rem);
 	margin: 0 auto;
@@ -387,7 +383,6 @@ button {
 	text-decoration-color: currentColor;
 }
 
-/* hero */
 .hero {
 	text-align: center;
 }
@@ -449,7 +444,6 @@ section > .wrap > p.lede {
 	border: 0;
 }
 
-/* ---------- the demo window ---------- */
 .demo {
 	padding-top: 24px;
 }
@@ -500,7 +494,6 @@ section > .wrap > p.lede {
 .tab:focus-visible {
 	outline-offset: -4px;
 }
-/* progress: a hairline track, an ink fill that grows with the session and slides out when it hands over */
 .tab .bar {
 	position: absolute;
 	left: 16px;
@@ -688,7 +681,6 @@ section > .wrap > p.lede {
 	opacity: 1;
 }
 
-/* the game screen */
 .screen {
 	position: relative;
 	min-width: 0;
@@ -822,14 +814,12 @@ section > .wrap > p.lede {
 .ctl[data-state="paused"] .i-pause {
 	display: none;
 }
-/* A change made without its transition. */
 .reset,
 .reset * {
 	/* biome-ignore lint/complexity/noImportantStyles: it has to beat every rule's own transition */
 	transition: none !important;
 }
 
-/* ---------- built for agents: four equal beats ---------- */
 .why {
 	padding-top: 200px;
 }
@@ -862,7 +852,6 @@ section > .wrap > p.lede {
 	text-wrap: balance;
 }
 
-/* ---------- setup: smaller, and its figure never changes size ---------- */
 .setup {
 	padding-top: 200px;
 }
@@ -1055,7 +1044,6 @@ section > .wrap > p.lede {
 	margin-top: 12px;
 }
 
-/* ---------- stack and agents ---------- */
 .stack {
 	padding-top: 200px;
 }
@@ -1130,7 +1118,6 @@ section > .wrap > p.lede {
 	flex: none;
 }
 
-/* start */
 .start {
 	padding-top: 200px;
 	text-align: center;

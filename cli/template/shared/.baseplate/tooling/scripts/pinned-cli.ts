@@ -6,7 +6,6 @@ import { readRecord } from "../lib/game.ts";
 
 export const pinnedVersion = (): string | undefined => (readRecord() as { version?: string } | undefined)?.version;
 
-/** Runs `create-baseplate <args>` at `version`, its output on this terminal, or returned with `capture`. */
 export function runCreateBaseplate(version: string, args: string[], capture = false) {
 	const stdio: ["inherit", "inherit" | "pipe", "inherit"] = ["inherit", capture ? "pipe" : "inherit", "inherit"];
 	const build = process.env.BASEPLATE_CLI ?? "";

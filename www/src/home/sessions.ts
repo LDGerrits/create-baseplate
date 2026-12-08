@@ -2,9 +2,7 @@ export interface Step {
 	readonly t: number;
 	readonly text: string;
 	readonly kind?: "fail" | "pass";
-	/** The check's duration, after a passing check. */
 	readonly note?: string;
-	/** The first line of what failed. */
 	readonly error?: string;
 }
 
@@ -14,7 +12,6 @@ export interface Session {
 	readonly duration: number;
 	readonly steps: readonly Step[];
 	readonly component: string;
-	/** When the agent opened the picture of its UI. */
 	readonly lookAt: number;
 	readonly picture: string;
 	readonly crop: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };

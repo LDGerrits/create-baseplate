@@ -1,14 +1,11 @@
-// Where code runs is the folder it sits in: in Rojo's layout, src/server, src/client or src/shared.
 export const SIDES = ["server", "client", "shared"];
 
 const SIDE_ROOT = /\/(server|client|shared)$/;
 
-/** The longest of `roots` that holds `file`. */
 export function rootOf(file: string, roots: string[]): string | undefined {
 	return roots.filter((root) => file.startsWith(`${root}/`)).sort((a, b) => b.length - a.length)[0];
 }
 
-/** The side a side folder is. */
 export const sideOfRoot = (root: string): string | undefined => SIDE_ROOT.exec(root)?.[1];
 
 /**

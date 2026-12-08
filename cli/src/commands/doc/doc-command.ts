@@ -29,7 +29,6 @@ function distance(a: string, b: string): number {
 	return previous[b.length] ?? 0;
 }
 
-/** The topic `name` was likely meant to be: one it starts, or one a few letters from it or its start. */
 export function closestTopic(name: string, topics: readonly string[]): string | undefined {
 	const prefixed = topics.find((topic) => topic.startsWith(name));
 	if (prefixed !== undefined) return prefixed;
@@ -38,13 +37,8 @@ export function closestTopic(name: string, topics: readonly string[]): string | 
 	return ranked !== undefined && ranked.edits <= Math.max(2, Math.floor(name.length / 3)) ? ranked.topic : undefined;
 }
 
-/**
- * `create-baseplate doc [topic] [--json]`: prints one page of the docs, as Markdown, from the copy
- * this version ships in `docsDir`; without a topic, lists them. Returns the exit code.
- */
 export function runDoc(docsDir: string, args: readonly string[]): number {
 	const json = args.includes("--json");
-	// Help is the list of topics, which says how to read one.
 	const [given, ...extra] = args.filter((arg) => arg !== "--json" && arg !== "--help" && arg !== "-h");
 	const index = JSON.parse(fs.readFileSync(path.join(docsDir, "topics.json"), "utf8")) as Index;
 	const names = index.topics.map((topic) => topic.topic);

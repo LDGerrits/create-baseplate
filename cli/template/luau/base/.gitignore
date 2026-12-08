@@ -12,15 +12,12 @@ sourcemap.json
 /DevPackages
 /.luau-lsp
 
-# Built places
 /build
 
 /.jest-roblox
 
-# The world's project files are written by hand and by syncback; keep them
 !/world/**/*.project.json
 
-# forge's session state and logs
 /.forge
 
 /.env

@@ -335,7 +335,6 @@ test("refuses a game whose tooling is still in scripts/, rather than break its c
 	assert.ok(fs.existsSync(path.join(dir, "scripts/check.ts")), "nothing touched");
 });
 
-/** A game's mise.toml as it was when the kit's tasks lived in it: the tasks of tasks.toml, headed `[tasks.<name>]`. */
 function withTasksInMise(dir: string, change: (tasks: string) => string = (tasks) => tasks) {
 	const mise = path.join(dir, "mise.toml");
 	const tasks = fs.readFileSync(path.join(dir, ".baseplate/tooling/tasks.toml"), "utf8");
@@ -382,11 +381,6 @@ test("takes a kit file back out when the game no longer qualifies for it", () =>
 	assert.doesNotMatch(fs.readFileSync(path.join(dir, ".baseplate/tooling/tasks.toml"), "utf8"), /^\[sync\]$/m);
 });
 
-/**
- * Plays a game made before the kit's packages moved into .baseplate/tooling: its record in package.json,
- * the kit's packages beside the game's own, a tsconfig.node.json, configs that import the kit's packages
- * and a mise.toml that looks for them at the root.
- */
 function playOldLayout(dir: string, language: "luau" | "typescript") {
 	const record = recordOf(dir);
 	fs.rmSync(path.join(dir, ".baseplate/project.json"));
@@ -506,7 +500,6 @@ test("a TypeScript game from before the kit's packages moved keeps its own packa
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 
-/** Plays a game made while Biome was an npm package of the tooling: its schema and editor path, no pin, no lock entry. */
 function playNpmBiome(
 	dir: string,
 	bin = "tooling/packages/biome/node_modules/.bin/biome",
@@ -536,7 +529,6 @@ function playNpmBiome(
 	fs.writeFileSync(path.join(dir, ".baseplate/tooling/packages/biome/package.json"), "{}\n");
 }
 
-/** Plays a game made while the kit's packages were all in .baseplate/tooling's one node_modules. */
 function playOneFolder(dir: string) {
 	const mise = path.join(dir, "mise.toml");
 	fs.writeFileSync(

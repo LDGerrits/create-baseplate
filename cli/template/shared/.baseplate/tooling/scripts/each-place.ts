@@ -10,7 +10,6 @@ import spawn from "cross-spawn";
 import { gameProjectOf, gameRoot, gameSettings, generatedProjects, placesOf } from "../lib/game.ts";
 
 const ROOT = gameRoot();
-// The places, from the game's files: a game with several keeps each in projects/<place>.
 const found = placesOf(ROOT);
 const multi = found.some((place) => place.dir !== ".");
 const places = multi ? found.map((place) => place.name) : [];

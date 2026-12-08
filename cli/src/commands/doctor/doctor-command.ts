@@ -42,10 +42,6 @@ export function render(checks: readonly Check[]): string {
 	return [...lines, "", summary(checks)].join("\n");
 }
 
-/**
- * `create-baseplate doctor [--json]`: what on this machine, and in the game in `dir`, is ready, and
- * the fix for each problem. Returns the exit code: 1 when a check fails.
- */
 export function runDoctor(
 	nodeRange: string,
 	args: readonly string[],

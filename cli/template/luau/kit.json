@@ -413,7 +413,7 @@
 				"starter": false
 			},
 			"file": ".github/workflows/ci.yml",
-			"from": "      # GitHub can't show the world's .rbxm files, so a reviewer reads them here, as rbx-merge's text.\n      # It writes nothing when the pull request leaves the world alone, and never fails the check.\n      - name: Summarise world changes\n        if: ${{ !cancelled() && github.event_name == 'pull_request' }}\n        continue-on-error: true\n        run: mise exec -- node .baseplate/tooling/scripts/world-summary.ts HEAD^1 HEAD^2 >> \"$GITHUB_STEP_SUMMARY\"\n",
+			"from": "      # GitHub can't show the world's .rbxm files, so a reviewer reads them here, as rbx-merge's text.\n      - name: Summarise world changes\n        if: ${{ !cancelled() && github.event_name == 'pull_request' }}\n        continue-on-error: true\n        run: mise exec -- node .baseplate/tooling/scripts/world-summary.ts HEAD^1 HEAD^2 >> \"$GITHUB_STEP_SUMMARY\"\n",
 			"to": ""
 		},
 		{
@@ -540,14 +540,6 @@
 			"when": {
 				"starter": false
 			},
-			"file": ".devcontainer/devcontainer.json",
-			"from": "It has no Roblox Studio, so story pictures have no text.",
-			"to": "It has no Roblox Studio."
-		},
-		{
-			"when": {
-				"starter": false
-			},
 			"file": ".agents/hooks/cloud-setup.sh",
 			"from": "# rur renders the stories in the check through Vulkan; with no GPU it needs Mesa's software driver.\ninstall_vulkan() {\n\tgrep -qs roblox-ui-renderer mise.toml || return 0\n\tcommand -v apt-get >/dev/null || return 0\n\tdpkg -s mesa-vulkan-drivers >/dev/null 2>&1 && return 0\n\tlocal sudo=\"\"\n\tif [ \"$(id -u)\" != 0 ]; then\n\t\tsudo -n true 2>/dev/null || return 0\n\t\tsudo=\"sudo -n\"\n\tfi\n\t$sudo apt-get update -q && $sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers ||\n\t\techo \"Couldn't install mesa-vulkan-drivers; story pictures may fail to render.\" >&2\n}\n\n",
 			"to": ""
@@ -600,14 +592,6 @@
 			"file": ".baseplate/tooling/tasks.toml",
 			"from": "game.project.json (the code as a game",
 			"to": "baseplate.game.project.json (the code as a game"
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".baseplate/tooling/tasks.toml",
-			"from": "\t# Rogen writes the project file of each *.rogen.json, where the game has any.\n",
-			"to": ""
 		},
 		{
 			"when": {

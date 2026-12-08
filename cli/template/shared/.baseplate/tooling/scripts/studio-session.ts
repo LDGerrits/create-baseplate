@@ -1,9 +1,3 @@
-// The forge session's Studio, opened, restarted and stopped with every choice made here rather than
-// by whoever runs it: whether the session is theirs to stop, which Studio the MCP should drive, how to
-// clear what a killed session left behind. Agents run it through `mise run studio`, `studio:restart`
-// and `studio:stop`; people through `mise run dev`. The guard hook keeps agents off forge's own
-// session commands, so these are the only way in.
-//
 // A session belongs to whoever started it. `mise run studio` records the session it started in
 // .forge/studio-session.json, and `studio:stop` ends only that one, and only while no `mise run dev`
 // terminal has joined it (forge marks the parts such a terminal holds as owned by "start").
@@ -44,7 +38,6 @@ export interface Result<Data = Session> {
 
 export interface Host {
 	forge: (args: string[]) => Result;
-	/** Runs forge in this terminal, for `mise run dev`, and returns its exit code. */
 	attach: (args: string[]) => number;
 	read: () => { sessionId: string } | undefined;
 	write: (record: { sessionId: string } | undefined) => void;
@@ -70,7 +63,6 @@ export function parseResult<Data = Session>(stdout: string, status: number, fall
 	return { ...result, status };
 }
 
-/** Runs a forge command and reads its result. */
 export function forge<Data = Session>(args: string[]): Result<Data> {
 	const run = crossSpawn.sync("forge", [...args, "--json"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 	return parseResult<Data>(run.stdout ?? "", run.status ?? 1, run.stderr?.trim() || run.error?.message);
@@ -98,13 +90,8 @@ const realHost = (): Host => ({
 	log: (line) => console.log(line),
 });
 
-/** How long a Studio forge opened takes, at most, to show up in the Studio MCP. */
 const ATTACH_MS = 120_000;
 
-/**
- * Asks Studio's MCP server, as the agent's own client would, which Studios have `file` open, until
- * one does. Undefined when the server can't be started here (no Studio installed, or its MCP off).
- */
 function findStudio(file: string): Promise<{ ids: string[]; others: Studio[] } | undefined> {
 	const launcher = studioLauncher(machine);
 	if (launcher === undefined) return Promise.resolve(undefined);
@@ -176,7 +163,6 @@ export function studiosIn(answer: string | undefined, file: string): { ids: stri
 const heldByTerminal = (session: Session | undefined) =>
 	Object.values(session?.services ?? {}).some((part) => part?.owner === "start");
 
-/** Runs a forge command, and once more with --force when a killed session's leftovers block it. */
 function retried<T>(host: Host, args: string[], run: (args: string[]) => T, status: (result: T) => number): T {
 	const first = run(args);
 	if (status(first) !== CLEANUP) return first;
@@ -191,7 +177,6 @@ function failure(result: Result): string {
 	return [error.message ?? `forge exited ${result.status}`, error.hint].filter(Boolean).join("\n");
 }
 
-/** Waits for the Studio with `file` to show up in Studio's MCP, and says which one to drive. */
 async function announce(host: Host, file: string): Promise<number> {
 	const found = await host.findStudio(file);
 	const ids = found?.ids;
@@ -210,12 +195,10 @@ async function announce(host: Host, file: string): Promise<number> {
 		);
 		if (ids.length > 1) host.log(`(${ids.length} Studios have ${file} open; the others: ${ids.slice(1).join(", ")}.)`);
 	}
-	// Studio keeps a partially managed game's map in the user's own place, not in this one.
 	if (!host.hasWorld) host.log(mapNote(found?.others));
 	return 0;
 }
 
-/** Where the map of a game Studio keeps is: the user's own place, open in their Studio or not. */
 export function mapNote(others: Studio[] | undefined): string {
 	const named = (studio: Studio) => `${studio.name ?? studio.file ?? "a place"} (studio_id "${studio.id}")`;
 	if (others === undefined || others.length === 0) {
@@ -224,7 +207,6 @@ export function mapNote(others: Studio[] | undefined): string {
 	return `This place holds the code but no map: Studio keeps the map in the user's own place. Open now: ${others.map(named).join(", ")}. To look at or change the map, ask the user which is the game's place, then use that Studio (the edit-world skill).`;
 }
 
-/** `mise run studio`: opens Studio (hidden) or joins the running session, and says what to do next. */
 export async function open(host: Host): Promise<number> {
 	const result = withCleanup(host, ["up", "--studio", ...(host.hasWorld ? ["--syncback"] : [])]);
 	if (!result.ok || result.data === undefined) {
@@ -332,7 +314,6 @@ export function sync(host: Host): number {
 	return 1;
 }
 
-/** `mise run dev`: runs the session in this terminal, joining one an agent started. */
 export function dev(host: Host): number {
 	const status = host.forge(["status"]);
 	if (status.ok && heldByTerminal(status.data)) {

@@ -2,8 +2,7 @@ packages:
   - cli
   - www
 
-# Install only versions published at least a day ago (in minutes), as Renovate proposes them. The
-# templates have their own workspace files, which wait two weeks.
+# minimumReleaseAge is in minutes.
 minimumReleaseAge: 1440
 
 # Packages whose install scripts may run: esbuild fetches its binary (tsup builds the CLI with it).

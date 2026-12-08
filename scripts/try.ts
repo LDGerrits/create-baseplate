@@ -21,8 +21,6 @@ if (corpus && (matrix || flags.length > 0)) {
 }
 const given = new Set(flags.filter((flag) => flag.startsWith("--")));
 const languages: Language[] = ["typescript", "luau"];
-// The corpus's own games, and one per add-on overlay (cli/corpus/<language>.<name>), which holds the code
-// an add-on's examples teach.
 const overlays = new Map<string, string>();
 const variants = corpus
 	? languages.flatMap((language) => [

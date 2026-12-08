@@ -52,7 +52,6 @@ local function inPackages(instance: Instance): boolean
 	return false
 end
 
--- require(<number>) loads a Roblox asset's code, whoever published it.
 local game = roblox.deserializePlace(fs.readFile(placePath))
 for _, descendant in game:GetDescendants() do
 	if not descendant:IsA("LuaSourceContainer") or inPackages(descendant) then
@@ -149,7 +148,6 @@ local function partKey(part: any): string
 	)}:{round(look.X)},{round(look.Y)},{round(look.Z)}`
 end
 
--- What an instance looks like in the world: a part's class, place and size; a model's, those of its parts.
 local function shape(instance: Instance): string?
 	if instance:IsA("BasePart") then
 		return partKey(instance)

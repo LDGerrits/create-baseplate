@@ -60,7 +60,6 @@ export function isNewer(a: string, b: string): boolean {
 	return p.localeCompare(q, "en", { numeric: true }) > 0;
 }
 
-/** Renovate runs for the game: a commit or a branch of its own, wherever its config is. Then it opens the update. */
 function renovateRuns(deps: UpdateDeps): boolean {
 	return (
 		deps.git(["log", "-1", "--format=%h", "--author=renovate"]).trim() !== "" ||
@@ -68,7 +67,6 @@ function renovateRuns(deps: UpdateDeps): boolean {
 	);
 }
 
-/** Where the state is kept: git's folder, undefined outside a repository. */
 const stateFile = (root: string, deps: UpdateDeps): string | undefined => {
 	const folder = deps.git(["rev-parse", "--git-common-dir"]).trim();
 	return folder === "" ? undefined : path.resolve(root, folder, STATE_FILE);
@@ -124,21 +122,17 @@ export async function findUpdate(
 	const latest = state.latest;
 	if (latest === undefined || !isNewer(latest, pinned)) return undefined;
 	if (options.once) {
-		// Without somewhere to remember it, the agent would hear it in every session.
 		if (file === undefined || (state.told?.version === latest && now - state.told.at <= DAY)) return undefined;
 		writeState(file, { ...state, told: { version: latest, at: now } });
 	}
 	return { latest, pinned };
 }
 
-/** The command that moves a game to the latest create-baseplate. */
 export const UPGRADE_COMMAND = "pnpm dlx create-baseplate@latest upgrade";
 
-/** What a newer version means for the game. */
 export const updateMessage = ({ latest, pinned }: { latest: string; pinned: string }) =>
 	`create-baseplate ${latest} is out, and this game is on ${pinned}: its tooling, agent files and the tools they run move with it`;
 
-/** What to tell about a newer create-baseplate for the game at `root`, with how to move to it, or undefined. */
 export async function updateNotice(
 	root: string,
 	deps: UpdateDeps = realUpdateDeps(root),

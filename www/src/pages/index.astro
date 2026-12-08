@@ -1,7 +1,5 @@
 ---
-// The home page, on its own rather than in Starlight's layout. The docs' index.md is a draft so
-// Starlight leaves this route alone; it is still the home page's Markdown copy for agents
-// (/index.md, and first in llms.txt).
+// The docs' index.md is a draft so Starlight leaves this route alone.
 import Analytics from "../components/Analytics.astro";
 import Act from "../home/Act.astro";
 import Agents from "../home/Agents.astro";
@@ -46,7 +44,6 @@ const description =
 			rel="stylesheet"
 		/>
 		<script is:inline>
-			// Before the first paint: the docs' theme choice (Starlight's key).
 			try {
 				const theme = localStorage.getItem("starlight-theme");
 				if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;

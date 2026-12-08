@@ -44,7 +44,6 @@ local function report(instance: Instance)
 	print(`{instance:GetFullName()}\t{instance.ClassName}\t{#instance:GetDescendants()}`)
 end
 
--- Syncback writes each child of a world folder as a file named after it, and a Folder as a folder.
 local function duplicates(instance: Instance)
 	local counts: { [string]: number } = {}
 	for _, child in instance:GetChildren() do

@@ -12,7 +12,6 @@ interface SourcemapNode {
 	children?: SourcemapNode[];
 }
 
-// A multi-place game's place has the shared world too: game-project.ts writes both as world.project.json.
 const project = fs.existsSync("world.project.json") ? "world.project.json" : "world/default.project.json";
 const sourcemap: SourcemapNode = JSON.parse(
 	execFileSync("rojo", ["sourcemap", project, "--include-non-scripts"], {

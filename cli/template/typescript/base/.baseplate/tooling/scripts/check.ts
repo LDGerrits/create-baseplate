@@ -5,7 +5,6 @@ import { mappedIn } from "../lib/game.ts";
 import { prepare, ROOT, runCheck, type Step, workflowFiles } from "./steps.ts";
 
 const model = prepare();
-// StyLua and Biome format different files, so they run side by side, and the other steps wait for both.
 const FORMATTED = ["stylua", "format"];
 const workflows = workflowFiles();
 const steps: Step[] = [
@@ -26,15 +25,11 @@ const steps: Step[] = [
 		off: model.tools.biome ? undefined : "no biome.json",
 	},
 	{ name: "compile", command: "mise run --quiet --skip-deps compile", needs: FORMATTED },
-	// Tests named so they never run, and services nothing starts.
 	{ name: "sources", command: "node .baseplate/tooling/scripts/check-sources.ts", needs: FORMATTED },
-	// A project that keeps a Rokit, Aftman or Foreman file besides mise.toml: the two must pin alike. And
-	// the tools the tooling runs stay at the versions it was built for (kit-tools.json).
 	...(model.toolManager === undefined &&
 	(model.adopted || !fs.existsSync(path.join(ROOT, ".baseplate", "tooling", "kit-tools.json")))
 		? []
 		: [{ name: "pins", command: "node .baseplate/tooling/scripts/check-pins.ts", needs: ["generate"] }]),
-	// Fails on a file in assets/ that isn't uploaded yet: `mise run assets` uploads it.
 	...(model.assets
 		? [{ name: "assets", command: "node .baseplate/tooling/scripts/assets.ts --check", needs: FORMATTED }]
 		: []),
@@ -44,7 +39,6 @@ const steps: Step[] = [
 		needs: FORMATTED,
 		off: fs.existsSync(path.join(ROOT, ".baseplate", "agent-files.json")) ? undefined : "no agent files recorded",
 	},
-	// The tooling's own TypeScript, by path: a `tsc` earlier on the PATH may be the game's, another version.
 	{
 		name: "tooling-types",
 		command:
@@ -70,7 +64,6 @@ const steps: Step[] = [
 		tooling: true,
 		ownTooling: true,
 	},
-	// In a multi-place game, the shared code alone, so it can't lean on one place's own code or map.
 	...(model.places.some((place) => place.dir !== ".")
 		? [
 				{
@@ -90,7 +83,6 @@ const steps: Step[] = [
 				},
 			]
 		: []),
-	// After compile: the sourcemap holds the compiled TypeScript, which Luau modules may require.
 	{ name: "luau-lsp", command: "node .baseplate/tooling/scripts/luau.ts analyze", needs: ["compile"] },
 	{
 		name: "luau-lsp-tooling",
@@ -99,7 +91,6 @@ const steps: Step[] = [
 		tooling: true,
 		ownTooling: true,
 	},
-	// What the editor and the agents' plugins show: their language servers, with .vscode/settings.json.
 	{ name: "editor", command: "node .baseplate/tooling/scripts/editor.ts", needs: ["luau-lsp"] },
 	{
 		name: "editor-tooling",

@@ -11,7 +11,6 @@ const FOLDERS = ["Packages", "ServerPackages", "DevPackages"];
 const CACHE = ".luau-lsp";
 const MARKER = path.join(CACHE, "packages.json");
 
-/** The packages of one manifest: installed, then typed. A typing that stops halfway leaves "typing". */
 interface Packages {
 	hash: string;
 	state: "installed" | "typing" | "typed";
@@ -76,9 +75,7 @@ function fixJestSuccess() {
 const manifestHash = () =>
 	createHash("sha256").update(read("wally.toml")).update("\0").update(read("wally.lock")).digest("hex");
 
-// One run at a time per game: a check, the edit hook's regeneration and an install can overlap, and
-// wally-package-types can't type a folder twice. A run waits for the one before it; a lock whose
-// process is gone, killed before it could let go, is taken over.
+// wally-package-types can't type a folder twice.
 const LOCK = path.join(CACHE, "packages.lock");
 const OWNER = path.join(LOCK, "pid");
 const alive = (pid: number) => {
@@ -168,7 +165,6 @@ function install() {
 
 if (!process.argv.includes("--types")) {
 	const packages = readPackages();
-	// A project without a wally.toml has no Wally packages to install.
 	if (
 		fs.existsSync("wally.toml") &&
 		(packages?.hash !== manifestHash() ||

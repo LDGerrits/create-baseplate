@@ -23,14 +23,11 @@ process.chdir(top);
 const staged = stagedFiles(top);
 const shared = new Set(sharedFiles(path.join(top, "cli", "template")));
 for (const base of templatesOf(staged)) {
-	// A base whose only change is to its copies of cli/template/shared/, which git ignores, has nothing
-	// of its own for its hook to check: check it as it is.
 	const own = staged.some((file) => file.startsWith(`${base}/`) && !shared.has(file.slice(base.length + 1)));
 	if (!own && spawnSync(process.execPath, ["scripts/share.ts"], { stdio: "inherit" }).status !== 0) process.exit(1);
 	const hook = own ? ["node", ".baseplate/tooling/scripts/pre-commit.ts"] : ["mise", "run", "--quiet", "ci"];
 	const run = spawnSync("mise", ["exec", "--", ...hook], {
 		cwd: path.join(top, base),
-		// The commit's git variables name its index; a check of the files on disk mustn't see them.
 		...(own ? {} : { env: withoutGitEnv() }),
 		encoding: "utf8",
 		shell: process.platform === "win32",
@@ -52,10 +49,6 @@ const onDisk = index !== undefined && stateId(top, "files") === index;
 const copy = recordFile(top, "staged-check");
 const inPlace = onDisk || index === undefined || copy === undefined;
 
-/**
- * Runs a script on exactly what is staged: in the working tree when it is that, else in a copy of the
- * index. `copyFlags` are the script's, for the copy; they get whether its packages are linked in.
- */
 let linked = false;
 let exported = false;
 function onStaged(script: string[], copyFlags: (installed: boolean) => string[]): number {
@@ -83,7 +76,6 @@ else {
 	if (!inPlace && index !== undefined) writeRecord(top, scope === "docs" ? DOCS_RECORD : ROOT_RECORD, index);
 }
 
-// The empty projects the kit and `empty/` make: nothing else checks them.
 if (
 	emptiesOf(stagedAfterTemplateHooks).length > 0 &&
 	(index === undefined || readRecord(top, EMPTY_RECORD) !== index)

@@ -48,7 +48,6 @@ const recordOf = (root: string, session: string) =>
 		`${encodeURIComponent(session)}.json`,
 	);
 
-/** The skills a shell command reads, as in `cat .agents/skills/build-ui/SKILL.md`. */
 export const skillsRead = (command: string): string[] =>
 	[...command.matchAll(/(?:\.agents|\.claude)\/skills\/([\w-]+)\/SKILL\.md/g)].map(([, skill = ""]) => skill);
 

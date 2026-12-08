@@ -43,10 +43,8 @@ export interface CliResults {
 	json: boolean;
 	language: Language;
 	start: Start;
-	/** The starter's add-ons; an empty project has none. */
 	addOns: AddOnChoices;
 	agents: AgentTool[];
-	/** A person answers at a terminal: the prompt asked, so later steps may ask too. */
 	ask: boolean;
 }
 
@@ -72,11 +70,6 @@ function flagsConflict(given: Language | undefined, addOns: Partial<AddOnChoices
 	return problems.length > 0 && problems.every((problem) => problem !== undefined) ? problems[0] : undefined;
 }
 
-/**
- * The recommended setup, one line per question with the other libraries it offers, then what every
- * game of the language has anyway, for the note shown before the person takes it. Leaving a part
- * out is offered only when choosing each part.
- */
 export function stackNote(language: Language, stack: readonly AddOn[], chosen: AddOnChoices): string {
 	const always = languages.find((option) => option.value === language)?.included ?? "";
 	const rows = stack.map((addOn) => {
@@ -99,13 +92,8 @@ function answerProblem(input: string, name: string | undefined): string | undefi
 	return nameProblem(name ?? parsed.name) ?? folderBlocker(parsed.dir);
 }
 
-/** A word that can be pasted into a shell as it is. */
 const shellWord = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`);
 
-/**
- * The command as it was run, with the game's folder swapped for a new one inside the full folder:
- * what the refusal offers when there is no terminal to ask at.
- */
 function commandInside(typedFolder: string | undefined, inside: string): string {
 	const args = process.argv.slice(2);
 	const at = typedFolder === undefined ? -1 : args.indexOf(typedFolder);
@@ -114,10 +102,6 @@ function commandInside(typedFolder: string | undefined, inside: string): string 
 	return ["create-baseplate", ...args.map(shellWord)].join(" ");
 }
 
-/**
- * Reads the options from flags, and asks for what's missing when a person runs it in a terminal.
- * With --yes, --json or no terminal (an agent, CI), it asks nothing and takes the defaults.
- */
 export async function runCli(version: string): Promise<CliResults | AdoptRequest | undefined> {
 	const program = new Command("create-baseplate")
 		.description("Create a Roblox game, in roblox-ts or Luau, set up for coding agents")
@@ -194,7 +178,6 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 			.map((addOn) => [addOn.name, opts[addOn.name]] as const)
 			.filter((entry): entry is readonly [string, string] => typeof entry[1] === "string"),
 	);
-	// With --name the folder may be named anything; without it, the folder's name names the game.
 	const named = (typed: string) => (flags.name === undefined ? withSluggedName(typed) : typed);
 	const given = program.args[0] === undefined ? undefined : named(program.args[0]);
 	const ask = !flags.yes && !flags.json && process.stdin.isTTY && process.stdout.isTTY;
@@ -212,7 +195,6 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 	let language = flags.language ?? DEFAULT_LANGUAGE;
 	let start: Start = flags.start ?? DEFAULT_START;
 	let input = given ?? DEFAULT_APP_NAME;
-	// The name the folder gives the game, when it is made in the current one.
 	let hereName: string | undefined;
 	const { install } = flags;
 	const settle = (language: Language) => {
@@ -247,7 +229,6 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 		}
 		return { dir, adoption: answer as "agents" | "tools", install: flags.install, json: false };
 	}
-	// Adopting an existing project needs none of the tools that limit the platforms; a new game does.
 	const unsupported = platformProblem();
 	if (unsupported !== undefined) refuse(unsupported);
 	if (ask && given !== undefined) {
@@ -272,7 +253,6 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 		};
 		let target = given;
 		let typedName = false;
-		// A folder that has nothing yet can take the game, named after it.
 		const hereSlug = slugOf(path.basename(process.cwd()));
 		if (
 			target === undefined &&
@@ -304,12 +284,10 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 			const { name, dir: folder } = parseNameAndPath(target);
 			const files = otherFiles(folder);
 			if (files.length === 0) break;
-			// A folder with files can't hold the game: its first commit would take them too.
 			const slug = flags.name ?? name;
 			const shown = path.relative(process.cwd(), folder);
 			const where = shown === "" ? undefined : shown.startsWith("..") || path.isAbsolute(shown) ? folder : shown;
 			const inside = where === undefined ? slug : path.join(where, slug);
-			// A name typed into the question most likely meant a new folder, not one inside a namesake.
 			const answer = await p.select({
 				message: where === undefined ? "This folder already has files in it." : `${where} already has files in it.`,
 				initialValue: typedName ? "again" : "inside",
@@ -345,9 +323,7 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 			cancelled(answer);
 			language = answer as Language;
 		}
-		// Flags that cannot go together are refused before the next question.
 		const settled = settle(language);
-		// Flags for a starter's libraries imply the starter, so there is nothing to ask.
 		if (flags.start === undefined && emptyProblem(givenAddOns) === undefined) {
 			const answer = await p.select({
 				message: "Start from a starter game, or an empty project?",
@@ -396,7 +372,6 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 		};
 		const unanswered =
 			start === "empty" ? [] : addOnsByLanguage[language].filter((addOn) => givenAddOns[addOn.name] === undefined);
-		// A default of a question not yet asked must not rule out a choice of an earlier one.
 		for (const addOn of unanswered.filter((addOn) => addOn.group === "shape")) delete picked[addOn.name];
 		for (const addOn of unanswered.filter((addOn) => addOn.group === "shape")) await choose(addOn);
 		const stack = unanswered.filter((addOn) => addOn.group === "stack");
@@ -406,7 +381,6 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 			const take = await p.confirm({ message: "Would you like to use the recommended setup?" });
 			cancelled(take);
 			if (take === false) {
-				// Only earlier answers may rule a choice out: a later question's default, such as Reflex, mustn't hide Vide.
 				for (const addOn of stack) delete picked[addOn.name];
 				for (const addOn of stack) await choose(addOn);
 			}
@@ -434,7 +408,6 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 		const { dir: folder, name } = parseNameAndPath(input);
 		const full = folderProblem(folder);
 		if (full !== undefined) {
-			// Without a terminal nothing asks, so the refusal gives the command that does it.
 			const inside = path.join(input, flags.name ?? name);
 			const retry = folderProblem(path.join(folder, flags.name ?? name)) === undefined && otherFiles(folder).length > 0;
 			refuse(

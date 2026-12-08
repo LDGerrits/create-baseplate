@@ -21,7 +21,7 @@
 		},
 		{
 			"file": ".gitignore",
-			"from": "# The world's project files are written by hand and by syncback; keep them\n!/world/**/*.project.json\n\n",
+			"from": "!/world/**/*.project.json\n\n",
 			"to": ""
 		},
 		{

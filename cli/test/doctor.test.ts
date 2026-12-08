@@ -13,7 +13,6 @@ import { CLI, create, tempDir, test } from "./helpers.ts";
 
 const RANGE = ">=22.12";
 
-/** A machine that has everything; each test takes something away. */
 function machine(
 	over: Partial<Host> = {},
 	files: Record<string, string[]> = {},

@@ -7,7 +7,6 @@ import { studioDefaults } from "./studio.ts";
 
 const settings = gameSettings();
 const GAME_PROJECT = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
-// A TypeScript game's stories are .story.tsx, which rur renders from what the compiler writes in out/.
 const typescript = languageOf(gameRoot()) === "typescript";
 const STORY = typescript ? "<path>.story.tsx" : "<path>.story.luau";
 
@@ -65,7 +64,6 @@ if (story !== -1) {
 	const diff = at !== -1;
 	const ref = diff ? (rest[at + 1] ?? "HEAD") : "";
 	const others = diff ? rest.filter((_, i) => i !== at && i !== at + 1) : rest;
-	// Each set of controls, actions and viewport gets its own folder, so renders of several states sit side by side.
 	const state = others.join(" ");
 	const suffix = state === "" ? "" : `-${createHash("sha1").update(state).digest("hex").slice(0, 8)}`;
 	const dir = `build/ui-${diff ? "diff" : "try"}/${name}${suffix}`;
@@ -108,7 +106,6 @@ if (story !== -1) {
 	process.exit(lines.some((line) => line.kind === "error") ? 1 : 0);
 }
 
-// The sweep renders every story as it is: these options belong to one story, and would be ignored.
 const oneStoryOnly = args.filter((arg) => /^--(controls|actions)(=|$)/.test(arg));
 if (oneStoryOnly.length > 0) {
 	const names = [...new Set(oneStoryOnly.map((arg) => arg.split("=")[0]))];

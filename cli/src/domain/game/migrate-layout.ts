@@ -9,20 +9,11 @@ import { ownsBiome } from "../kit/biome-pin.ts";
 import { modelOf } from "../kit/kit.ts";
 import { RECORD_FILE, readRecord, writeRecord } from "./origin.ts";
 
-/**
- * A game from before the kit's own npm packages moved into `.baseplate/tooling` keeps them in its
- * package.json, its record in package.json's `baseplate` field, the kit's types in `tsconfig.node.json`
- * and its configs' imports and mise.toml's paths at the root's node_modules. This brings it to the new
- * layout, touching a file only where it is still as the kit wrote it, and says what it left.
- */
 export interface Migrated {
-	/** What it changed, one line each. */
 	done: string[];
-	/** What it left for the user, with why. */
 	notes: string[];
 }
 
-/** The `_.path` the kit wrote once its packages were in `.baseplate/tooling`; a group's own folder is added to it by `groupPaths`. */
 const NEW_PATH = {
 	luau: `_.path = ["{{config_root}}/.baseplate/tooling/node_modules/.bin"]`,
 	typescript: `_.path = ["{{config_root}}/node_modules/.bin", "{{config_root}}/.baseplate/tooling/node_modules/.bin"]`,
@@ -32,7 +23,6 @@ const OLD_CACHE = `NODE_COMPILE_CACHE = "{{config_root}}/node_modules/.cache/nod
 const NEW_CACHE = `NODE_COMPILE_CACHE = "{{config_root}}/.baseplate/tooling/node_modules/.cache/node-compile-cache"`;
 const NODE_MODULES_LINE = "/.baseplate/tooling/**/node_modules";
 const ONE_FOLDER_LINE = "/.baseplate/tooling/node_modules";
-/** Biome's schema, editor path and `_.path` entry as the kit wrote them while Biome was an npm package. */
 const BIOME_SCHEMAS = [
 	'"$schema": "./node_modules/@biomejs/biome/configuration_schema.json"',
 	'"$schema": "./.baseplate/tooling/node_modules/@biomejs/biome/configuration_schema.json"',
@@ -42,10 +32,8 @@ const BIOME_EDITORS = [
 	'"biome.lsp.bin": "${workspaceFolder}/.baseplate/tooling/node_modules/.bin/biome",',
 	'"biome.lsp.bin": "${workspaceFolder}/.baseplate/tooling/packages/biome/node_modules/.bin/biome",',
 ];
-/** The packageRule of the template's renovate.json that reads Biome's versions from its tags. */
 const BIOME_RULE = /\t\t\{\n\t\t\t"description": "Biome's tags[\s\S]*?\n\t\t\},\n/;
 const BIOME_PATH = '\t"{{config_root}}/.baseplate/tooling/packages/biome/node_modules/.bin",\n';
-/** What they are now: the schema is online and needs nothing installed; the editor finds Biome through mise's shim. */
 const BIOME_SCHEMA = '"$schema": "https://biomejs.dev/schemas/latest/schema.json"';
 const BIOME_EDITOR = `"biome.lsp.bin": {
 \t\t"linux-x64": "\${userHome}/.local/share/mise/shims/biome",
@@ -53,7 +41,6 @@ const BIOME_EDITOR = `"biome.lsp.bin": {
 \t\t"win32-x64": "\${env:LOCALAPPDATA}/mise/shims/biome.exe"
 \t},`;
 
-/** The packages only the kit used, and those a project may also use on its own. */
 const KIT_ONLY = new Set([
 	"cross-spawn",
 	"@types/cross-spawn",
@@ -64,13 +51,11 @@ const KIT_ONLY = new Set([
 	"typescript-language-server",
 ]);
 const SHARED = new Set(["@biomejs/biome", "@types/node", "typescript"]);
-/** The keys a package.json made for the kit holds, besides its devDependencies. */
 const OURS = new Set(["name", "version", "private", "description", "type", "packageManager", "devDependencies"]);
 
 const readText = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined);
 const exact = (version: string) => /^\d/.test(version);
 
-/** The versions the kit pins, in the tooling's package.json and those of its groups. */
 function toolingPins(language: Language): Record<string, string> {
 	const folder = path.join(templateBase(language), ".baseplate", "tooling");
 	const files = [
@@ -88,7 +73,6 @@ function toolingPins(language: Language): Record<string, string> {
 	) as Record<string, string>;
 }
 
-/** Whether the game still has the layout from before: its record in package.json, or the kit's packages in it. */
 export function hasOldLayout(dir: string): boolean {
 	if (readRecord(dir)?.legacy === true) return true;
 	const pkg = readText(path.join(dir, "package.json"));
@@ -99,14 +83,12 @@ export function hasOldLayout(dir: string): boolean {
 		} catch {}
 	}
 	if (readText(path.join(dir, "mise.toml"))?.includes(OLD_PATH) === true) return true;
-	// From before the groups of packages: the kit's one node_modules, in its ignore line.
 	const ignored = (readText(path.join(dir, ".gitignore")) ?? "")
 		.split(/\r?\n/)
 		.some((line) => line.trim() === ONE_FOLDER_LINE);
 	return ignored || hasNpmBiome(dir);
 }
 
-/** Whether the game still has Biome as an npm package of the tooling, or the kit's schema and editor path for it. */
 function hasNpmBiome(dir: string): boolean {
 	const has = (file: string, texts: string[]) => {
 		const text = readText(path.join(dir, file));
@@ -120,7 +102,6 @@ function hasNpmBiome(dir: string): boolean {
 	);
 }
 
-/** Moves package.json's `baseplate` field to `.baseplate/project.json`, with the package's name. */
 function moveRecord(dir: string, into: Migrated) {
 	const read = readRecord(dir);
 	if (read?.legacy !== true) return;
@@ -134,12 +115,6 @@ function moveRecord(dir: string, into: Migrated) {
 	into.done.push(`moved package.json's "baseplate" field to ${RECORD_FILE}`);
 }
 
-/**
- * Takes the kit's packages out of package.json (the ones at the version the kit pins, or any exact one the
- * kit alone used, or, in a game the kit made, any exact one of the shared ones): they are in
- * `.baseplate/tooling` now. A Luau game's package.json, pnpm-lock.yaml and pnpm-workspace.yaml go when
- * nothing else is in them.
- */
 function removeKitPackages(dir: string, language: Language, adopted: boolean, into: Migrated): boolean {
 	const file = path.join(dir, "package.json");
 	const text = readText(file);
@@ -150,7 +125,6 @@ function removeKitPackages(dir: string, language: Language, adopted: boolean, in
 	const removed: string[] = [];
 	const kept: string[] = [];
 	for (const [name, version] of Object.entries(dev)) {
-		// A roblox-ts game's typescript is its own, which ESLint and the editor use.
 		const kit = KIT_ONLY.has(name) || (SHARED.has(name) && !(language === "typescript" && name === "typescript"));
 		if (!kit) continue;
 		const ours = version === pins[name] || (exact(version) && (KIT_ONLY.has(name) || !adopted));
@@ -178,7 +152,6 @@ function removeKitPackages(dir: string, language: Language, adopted: boolean, in
 		const settings = readText(workspace);
 		if (settings !== undefined && isKitWorkspace(settings)) fs.rmSync(workspace), gone.push("pnpm-workspace.yaml");
 		else if (settings !== undefined) into.notes.push("pnpm-workspace.yaml has settings beyond the kit's, so it stays.");
-		// Its node_modules held only the kit's packages.
 		if (fs.existsSync(path.join(dir, "node_modules"))) {
 			fs.rmSync(path.join(dir, "node_modules"), { recursive: true, force: true });
 			gone.push("node_modules");
@@ -198,7 +171,6 @@ function removeKitPackages(dir: string, language: Language, adopted: boolean, in
 	return true;
 }
 
-/** The pnpm-workspace.yaml the Luau template made: only its release-age settings. */
 function isKitWorkspace(text: string): boolean {
 	const known = new Set([
 		"minimumReleaseAge: 20160",
@@ -214,7 +186,6 @@ function isKitWorkspace(text: string): boolean {
 		.every((line) => known.has(line));
 }
 
-/** The game's pnpm-workspace.yaml without the exclusions for the kit's packages, which it installs on its own. */
 function trimWorkspace(dir: string, into: Migrated) {
 	const file = path.join(dir, "pnpm-workspace.yaml");
 	const text = readText(file);
@@ -225,7 +196,6 @@ function trimWorkspace(dir: string, into: Migrated) {
 	into.done.push("pnpm-workspace.yaml: removed the release-age exclusions for the kit's packages");
 }
 
-/** `tsconfig.node.json` types the tooling, which has a tsconfig of its own in `.baseplate/tooling` now. */
 function removeTsconfigNode(dir: string, language: Language, into: Migrated) {
 	const node = path.join(dir, "tsconfig.node.json");
 	const text = readText(node);
@@ -253,7 +223,6 @@ function removeTsconfigNode(dir: string, language: Language, into: Migrated) {
 	}
 }
 
-/** The root configs import the kit's packages by name, which only `.baseplate/tooling` can resolve: their types alone come from there. */
 function typeOnlyConfigs(dir: string, into: Migrated) {
 	const configs = [
 		["rbx-forge.config.ts", "rbx-forge", "ForgeConfig"],
@@ -290,7 +259,6 @@ function typeOnlyConfigs(dir: string, into: Migrated) {
 	}
 }
 
-/** The line in mise.toml's `[env]` for the paths of the kit's binaries and its compile cache. */
 function moveMiseEnv(dir: string, language: Language, into: Migrated) {
 	const file = path.join(dir, "mise.toml");
 	const text = readText(file);
@@ -299,11 +267,6 @@ function moveMiseEnv(dir: string, language: Language, into: Migrated) {
 	into.done.push("mise.toml: the kit's binaries and compile cache are in .baseplate/tooling now");
 }
 
-/**
- * Makes the .gitignore ignore `node_modules` in the tooling's groups of packages too: the line the kit
- * wrote before, which named the tooling's own, becomes the new one, and a game with neither gets the
- * new one. The `.styluaignore` only has that line changed.
- */
 function ignore(dir: string, into: Migrated, file = ".gitignore") {
 	const at = path.join(dir, file);
 	const text = readText(at);
@@ -323,7 +286,6 @@ function ignore(dir: string, into: Migrated, file = ".gitignore") {
 	into.done.push(`.gitignore: added ${NODE_MODULES_LINE}`);
 }
 
-/** Text edits to the files a game keeps beside the kit, each only where its text is the kit's. */
 function editBesides(dir: string, into: Migrated) {
 	const edits: [string, string, string][] = [
 		[
@@ -373,11 +335,6 @@ function editBesides(dir: string, into: Migrated) {
 	}
 }
 
-/**
- * Biome came from the tooling's npm packages; mise installs it now. Removes its group of packages and its
- * `_.path` entry, and moves the schema and the editor's path where they are still the kit's text. The pin
- * and its lock entry are `withBiomePin`'s, which sync adds wherever the project has a `biome.json`.
- */
 function moveBiomeToMise(dir: string, language: Language, into: Migrated) {
 	const group = path.join(dir, ".baseplate", "tooling", "packages", "biome");
 	if (fs.existsSync(group)) {
@@ -405,7 +362,6 @@ function moveBiomeToMise(dir: string, language: Language, into: Migrated) {
 	edit(
 		"biome.json",
 		(text) => {
-			// A project's own Biome in node_modules is what the oldest form points at.
 			const old = ownsBiome(dir) ? undefined : BIOME_SCHEMAS.find((one) => text.includes(one));
 			return old === undefined ? undefined : text.replace(old, BIOME_SCHEMA);
 		},
@@ -438,21 +394,14 @@ function moveBiomeToMise(dir: string, language: Language, into: Migrated) {
 	}
 }
 
-/**
- * The tasks a project adopted with another package manager owns in its mise.toml, written before the
- * kit installed its own packages in `.baseplate/tooling`: rewritten as `taskOverrides` writes them now,
- * where they are the ones adopt wrote.
- */
 function moveOverrides(dir: string, adoption: "agents" | "tools" | undefined, into: Migrated) {
 	if (adoption === undefined) return;
 	const file = path.join(dir, "mise.toml");
 	const text = readText(file);
 	if (text === undefined) return;
 	const fresh = taskOverrides(modelOf(dir), adoption);
-	// A table, from its header to the next one or the end.
 	const tableOf = (name: string, from: string) =>
 		new RegExp(`^\\[tasks\\.${name}\\]\\n(?:(?!\\[).*\\n?)*`, "m").exec(from)?.[0];
-	// The tables adopt wrote: told by the first words of their descriptions.
 	const wrote: Record<string, string> = {
 		deps: "Make node_modules match the lockfile",
 		install: "Install the packages, write the generated files",
@@ -472,7 +421,6 @@ function moveOverrides(dir: string, adoption: "agents" | "tools" | undefined, in
 	}
 }
 
-/** pnpm installs the kit's packages, so a project that left it out of mise.toml (it uses npm or yarn) pins it now. */
 function pinPnpm(dir: string, language: Language, into: Migrated) {
 	const file = path.join(dir, "mise.toml");
 	const text = readText(file);
@@ -485,7 +433,6 @@ function pinPnpm(dir: string, language: Language, into: Migrated) {
 	into.notes.push("pnpm joined mise.toml's tools: run `mise lock && mise install`.");
 }
 
-/** Brings the lockfile of the game's own pnpm install in line with the package.json that lost the kit's packages. */
 function refreshLockfile(dir: string, into: Migrated) {
 	if (!fs.existsSync(path.join(dir, "pnpm-lock.yaml")) || !fs.existsSync(path.join(dir, "package.json"))) return;
 	const run = spawnSync("mise", ["exec", "--", "pnpm", "install", "--lockfile-only", "--silent"], {
@@ -500,7 +447,6 @@ function refreshLockfile(dir: string, into: Migrated) {
 		);
 }
 
-/** Brings a game from before the kit's packages moved into `.baseplate/tooling` to the new layout. */
 export function migrateLayout(dir: string, language: Language, adoption: "agents" | "tools" | undefined): Migrated {
 	const into: Migrated = { done: [], notes: [] };
 	moveRecord(dir, into);

@@ -7,15 +7,12 @@
 /.luau-lsp
 .eslintcache
 
-# Written by mise run generate
 sourcemap.json
 game.project.json
 test.project.json
 
-# Built places
 /build
 
-# forge's session state and logs
 /.forge
 
 /.env

@@ -24,15 +24,11 @@ const steps: Step[] = [
 		format: true,
 		off: model.tools.biome ? undefined : "no biome.json",
 	},
-	// Tests named so they never run, services nothing starts, and remotes taken without Remo.
 	{ name: "sources", command: "node .baseplate/tooling/scripts/check-sources.ts", needs: FORMATTED },
-	// A project that keeps a Rokit, Aftman or Foreman file besides mise.toml: the two must pin alike. And
-	// the tools the tooling runs stay at the versions it was built for (kit-tools.json).
 	...(model.toolManager === undefined &&
 	(model.adopted || !fs.existsSync(path.join(ROOT, ".baseplate", "tooling", "kit-tools.json")))
 		? []
 		: [{ name: "pins", command: "node .baseplate/tooling/scripts/check-pins.ts", needs: ["generate"] }]),
-	// Fails on a file in assets/ that isn't uploaded yet: `mise run assets` uploads it.
 	...(model.assets
 		? [{ name: "assets", command: "node .baseplate/tooling/scripts/assets.ts --check", needs: FORMATTED }]
 		: []),
@@ -42,7 +38,6 @@ const steps: Step[] = [
 		needs: FORMATTED,
 		off: fs.existsSync(path.join(ROOT, ".baseplate", "agent-files.json")) ? undefined : "no agent files recorded",
 	},
-	// The tooling's own TypeScript, by path: a `tsc` earlier on the PATH may be the game's, another version.
 	{
 		name: "tooling-types",
 		command:
@@ -51,8 +46,7 @@ const steps: Step[] = [
 		tooling: true,
 		ownTooling: true,
 	},
-	// The workflows in .github/workflows: expressions, job and step names, the actions' inputs. Named
-	// one by one: with none named, actionlint looks for them through git, and the game may not be a repo.
+	// Named one by one: with none named, actionlint looks for them through git, and the game may not be a repo.
 	{
 		name: "workflows",
 		command: `actionlint ${workflows}`,
@@ -82,7 +76,6 @@ const steps: Step[] = [
 		tooling: true,
 		ownTooling: true,
 	},
-	// What the editor and the agents' plugins show: their language servers, with .vscode/settings.json.
 	{ name: "editor", command: "node .baseplate/tooling/scripts/editor.ts", needs: ["analyze"] },
 	{
 		name: "editor-tooling",
@@ -91,7 +84,6 @@ const steps: Step[] = [
 		tooling: true,
 		ownTooling: true,
 	},
-	// The folders the project file mounts, and tests/, which a multi-place game keeps in each place.
 	{
 		name: "selene",
 		command: `selene ${luauFolders.join(" ")}`,

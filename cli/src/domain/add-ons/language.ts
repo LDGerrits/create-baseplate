@@ -1,4 +1,3 @@
-/** The first question, a fork in the road: each language has its own template and questions. */
 export const languages = [
 	{
 		value: "luau",

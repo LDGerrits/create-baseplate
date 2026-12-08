@@ -1,6 +1,5 @@
 {
-	// The repo's own scripts, outside the CLI and the docs site, which have their own: what the checks,
-	// the hooks and CI run. Node runs them by stripping the types, so only erasable syntax is allowed.
+	// Node runs these scripts by stripping the types, so only erasable syntax is allowed.
 	"compilerOptions": {
 		"target": "ES2023",
 		"module": "NodeNext",

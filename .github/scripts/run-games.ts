@@ -18,7 +18,6 @@ import type { Batch } from "./generate-matrix.ts";
 
 export type { Outcome };
 
-/** Runs a command, printing what it prints as it prints it (the standard output too, unless `quiet`). */
 export const run = (
 	command: string,
 	args: string[],
@@ -46,10 +45,8 @@ export function isInfrastructureFailure(code: number | null, output: string): bo
 
 export interface Row {
 	name: string;
-	/** Why it failed; undefined when it passed. */
 	failure?: string;
 	seconds: number;
-	/** What happened besides the pass or fail, such as a retry. */
 	note?: string;
 }
 
@@ -77,7 +74,6 @@ async function timed(
 	return { name, failure, note, seconds: Math.round((Date.now() - start) / 100) / 10 };
 }
 
-/** The table of every row, as Markdown for the job's summary page, and the errors to annotate. */
 export function summarise(title: string, rows: Row[]): { markdown: string; text: string } {
 	const failed = rows.filter((row) => row.failure !== undefined);
 	const line = (row: Row) =>
@@ -107,7 +103,6 @@ function report(title: string, rows: Row[]): number {
 	return rows.some((row) => row.failure !== undefined) ? 1 : 0;
 }
 
-/** What the CLI's `--json` prints, of it. */
 export interface Created {
 	ok?: boolean;
 	created?: boolean;
@@ -117,39 +112,24 @@ export interface Created {
 	warnings?: string[];
 }
 
-/** What a game's steps need from outside, so a test can stand in for them. */
 export interface Steps {
-	/** Creates the game with the CLI; the CLI's `--json` result, parsed, if it printed one. */
 	create(flags: string, dir: string): Promise<{ code: number | null; result?: Created }>;
-	/** Runs a mise task in a folder. */
 	mise(args: string[], dir: string): Promise<number | null>;
-	/** The game's `core.hooksPath`. */
 	hooksPath(dir: string): Promise<string>;
-	/** Calls a TypeScript game's edit hook twice on a file with a lint problem; see `editHookFailure`. */
 	probeEditHook?(dir: string): Promise<EditHookProbe>;
-	/** Copies the language's corpus of correct code, or one of its add-on overlays, over the game in `dir`, made in `layout` (scripts/corpus.ts). */
 	applyCorpus(dir: string, language: Batch["language"], layout: Layout, overlay?: string): void;
-	/** A language's add-on overlays of the corpus, and the flags of the game each is checked in. */
 	overlays(language: Batch["language"]): { name: string; flags: string[] }[];
-	/** The code examples a game's agent reads that neither its code nor the corpus holds (scripts/corpus.ts). */
 	examplesMissing(dir: string, language: Batch["language"]): string[];
 }
 
-/** What calling a game's edit hook twice, on the same edited file, printed, and whether its ESLint server was up after. */
 export interface EditHookProbe {
 	first: string;
 	second: string;
 	listening: boolean;
 }
 
-/** The problem the probe file has, as ESLint names it: a `let` nothing reassigns. */
 export const PROBE_RULE = "prefer-const";
 
-/**
- * Why a probe of the edit hook shows it isn't working, or undefined when it is: both calls must report
- * the lint problem the file has, and the server the first one started must still be listening (it is
- * what the second call asks, a named pipe on Windows).
- */
 export function editHookFailure({ first, second, listening }: EditHookProbe): string | undefined {
 	if (!first.includes(PROBE_RULE))
 		return `the edit hook didn't report the lint problem on the first call: ${first.trim() || "(no output)"}`;
@@ -159,7 +139,6 @@ export function editHookFailure({ first, second, listening }: EditHookProbe): st
 	return undefined;
 }
 
-/** The last line of `stdout` that is a JSON object: what `--json` printed. */
 export function lastJson(stdout: string): Created | undefined {
 	for (const line of stdout.trim().split("\n").reverse()) {
 		if (!line.startsWith("{")) continue;
@@ -172,12 +151,6 @@ export function lastJson(stdout: string): Created | undefined {
 	return undefined;
 }
 
-/**
- * Creates one game and checks it. The first commit runs the game's commit hook, which runs
- * `mise run ci` on the committed files, so that is the game's check: a game committed there isn't
- * checked a second time. A game left uncommitted (its add-ons wait for an install) is checked here.
- * Returns why the game failed, if it did.
- */
 export async function checkGame(
 	flags: string,
 	dir: string,
@@ -211,7 +184,6 @@ export async function checkGame(
 	return { note };
 }
 
-/** A batch: its template's check first, then each game. Returns the job's exit code. */
 export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, templateDir: string): Promise<number> {
 	const rows: Row[] = [];
 	if (batch.template) {
@@ -286,7 +258,6 @@ export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, tem
 	return report(`Games in ${batch.name}`, rows);
 }
 
-/** Retries `attempt` while its outcome is `retryable`, up to `retries` times, waiting `delayMs`. */
 export async function withRetry(
 	attempt: () => Promise<Outcome>,
 	retryable: (outcome: Outcome) => boolean,
@@ -303,11 +274,6 @@ export async function withRetry(
 	return { outcome, retried };
 }
 
-/**
- * The prepared games' specs in real Roblox, one at a time (they share one test place), each retried
- * once when Roblox's side failed. When it fails again, Roblox is down: the games after it aren't run.
- * Returns the job's exit code.
- */
 export async function runEngine(
 	games: string[],
 	gamesDir: string,
@@ -423,7 +389,6 @@ if (import.meta.main) {
 	const cli = () => path.resolve(need("CLI"));
 	const create = async (flags: string, dir: string) => {
 		const { code, stdout } = await run(
-			// The Node the CLI runs on, when it isn't this one: the oldest it supports.
 			process.env.CLI_NODE || process.execPath,
 			[cli(), dir, "--json", "--agents", "all", ...flags.split(" ").filter((flag) => flag !== "")],
 			process.cwd(),

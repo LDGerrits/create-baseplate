@@ -1,4 +1,3 @@
-// Copies cli/template/shared/ into each language's base, where git ignores the copies.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -7,7 +6,6 @@ import { recordFile } from "./state.ts";
 
 export const SHARED = "shared";
 const RECORD = "baseplate-shared.json";
-// What the bases' checks record they passed on (.baseplate/tooling/scripts/steps.ts).
 const BASE_RECORDS = ["check-passed", "check-tooling-passed"];
 
 const filesIn = (dir: string): string[] => {
@@ -28,12 +26,10 @@ const filesIn = (dir: string): string[] => {
 	return files.sort();
 };
 
-// Renovate updates these in each base, never in shared/.
 export const isRenovateManaged = (file: string): boolean =>
 	/(^|\/)(package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|cloud-setup\.sh)$/.test(file) ||
 	file.startsWith(".github/workflows/");
 
-/** The languages' bases in a template folder, as `<language>/base`. */
 export const basesIn = (template: string): string[] =>
 	fs
 		.readdirSync(template, { withFileTypes: true })
@@ -41,7 +37,6 @@ export const basesIn = (template: string): string[] =>
 		.map((entry) => `${entry.name}/base`)
 		.sort();
 
-/** The files in shared/, relative to it. */
 export const sharedFiles = (template: string): string[] => filesIn(path.join(template, SHARED));
 
 const executable = (file: string) => (fs.statSync(file).mode & 0o111) !== 0;
@@ -55,7 +50,6 @@ const copies = (template: string) =>
 		})),
 	);
 
-// A copy whose path runs through a link in its base would overwrite the link's target.
 function throughLink(template: string, copy: string) {
 	const parts = copy.split("/");
 	for (let end = 3; end < parts.length; end++) {
@@ -70,7 +64,6 @@ const isStale = ({ from, to }: { from: string; to: string }) =>
 	!fs.readFileSync(from).equals(fs.readFileSync(to)) ||
 	(process.platform !== "win32" && executable(from) !== executable(to));
 
-/** The file in shared/ that a template file (`<language>/base/<file>`) is a copy of, if it is one. */
 export function sourceOf(template: string, file: string): string | undefined {
 	const match = /^[^/]+\/base\/(.+)$/.exec(file.split(path.sep).join("/"));
 	if (match === null || match[1] === undefined || !fs.existsSync(path.join(template, SHARED, match[1])))
@@ -78,7 +71,6 @@ export function sourceOf(template: string, file: string): string | undefined {
 	return `${SHARED}/${match[1]}`;
 }
 
-/** The bases' copies of shared/ that are missing or differ from it, as `<language>/base/<file>`. */
 export function staleCopies(template: string): string[] {
 	return copies(template)
 		.filter(isStale)
@@ -106,7 +98,6 @@ export function share(
 	}
 	const ignore = path.join(template, ".gitignore");
 	const shared = sharedFiles(template);
-	// A copy of a file that left shared/ would stop being ignored and ship with the base.
 	const before = fs.existsSync(ignore) ? fs.readFileSync(ignore, "utf8").split("\n") : [];
 	for (const line of before) {
 		const file = line.startsWith("/*/base/") ? line.slice("/*/base/".length) : undefined;
@@ -129,8 +120,6 @@ export function share(
 	return { written, kept, removed };
 }
 
-// A copy was edited in its base when it is neither what this script last wrote there nor its source as
-// committed: a copy git or an earlier run wrote, before this checkout's record, is the script's too.
 export function gitEdits(template: string) {
 	const record = recordFile(template, RECORD);
 	let last: Record<string, string> = {};
@@ -158,13 +147,11 @@ export function gitEdits(template: string) {
 	};
 }
 
-/** Shares cli/template/shared/ into the bases; fails, naming them, when copies were edited in a base. */
 export function shareTemplate(template: string): void {
 	const git = gitEdits(template);
 	const { written, kept, removed } = share(template, git);
 	git.save();
 	if (written.length > 0) {
-		// The bases' checks skip what passed on the same files, but git doesn't see the copies.
 		for (const base of basesIn(template)) {
 			for (const name of BASE_RECORDS) {
 				const file = recordFile(path.join(template, base), name);

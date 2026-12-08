@@ -21,7 +21,6 @@ import { migrateMise, removeTasks, TASK_CONFIG } from "../src/domain/kit/tasks.t
 import { tempDir } from "./helpers.ts";
 
 const TEMPLATE = path.resolve(import.meta.dirname, "../template");
-// What the starter is: the game's own code, tests and world, and the files that describe the game.
 const STARTER = [
 	"src",
 	"tests",
@@ -44,7 +43,6 @@ for (const { value: language } of languages) {
 
 	test(`${language}: every path kit.json lists is in base, once, and none is the starter's`, () => {
 		const listed = kit.entries.flatMap((entry) => entry.paths ?? []);
-		// A path may come twice where a condition picks which entry has it, as for the skills.
 		for (const file of new Set(listed)) {
 			const entries = kit.entries.filter((entry) => (entry.paths ?? []).includes(file));
 			if (entries.length === 1) continue;
@@ -86,7 +84,6 @@ for (const { value: language } of languages) {
 		}
 		for (const [index, edit] of (kit.edits ?? []).entries()) {
 			assert.ok(isKitFile(kit, edit.file), `${edit.file} is a kit file`);
-			// The text is in base's file, in the variant an entry takes it from, or in what an earlier edit wrote.
 			const sources = [
 				path.join(base, edit.file),
 				...kit.entries

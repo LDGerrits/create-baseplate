@@ -9,7 +9,6 @@ const check = process.argv.includes("--check");
 if (!fs.existsSync(BASE)) process.exit(0);
 const baseplate = readRecord() as { version?: string; adopted?: unknown } | undefined;
 const pin = baseplate?.version;
-// A project that existed before Baseplate keeps its own AGENTS.md, CLAUDE.md and the like, with Baseplate's beside them.
 const adopted = baseplate?.adopted !== undefined;
 const { version } = JSON.parse(fs.readFileSync(BASE, "utf8")) as { version: string };
 
@@ -69,7 +68,6 @@ if (pin !== undefined && pin !== version) {
 for (const clash of clashes) {
 	const file = clash.slice(0, -".baseplate-new".length);
 	if (adopted && !synced) {
-		// Not a failure: the project's file is its own, and what Baseplate adds works without the merge.
 		console.log(
 			`${clash} holds Baseplate's version of ${file}, which was there before Baseplate and stays as it is: merge what you want of it into ${file}, then delete ${clash}.`,
 		);

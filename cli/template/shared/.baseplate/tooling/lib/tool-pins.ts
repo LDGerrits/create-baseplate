@@ -1,8 +1,3 @@
-// The project's tools are mise's (mise.toml, locked with checksums in mise.lock), and a Rokit,
-// Aftman or Foreman file may pin them too, for whoever runs those. check-pins.ts, a step of
-// `mise run check`, fails when the two pin a tool at different versions, and when mise.toml pins a
-// tool Baseplate's tooling runs at another version than kit-tools.json, which create-baseplate writes
-// with the tooling. create-baseplate reads the same files with this module.
 import fs from "node:fs";
 import path from "node:path";
 import { MANAGER_FILES } from "./game.ts";
@@ -17,7 +12,6 @@ export interface Pin {
 
 const unquote = (text: string) => text.trim().replace(/^"(.*)"$|^'(.*)'$/, "$1$2");
 
-/** The lines of a TOML file's `[tools]` table. */
 function toolLines(toml: string): string[] {
 	const lines: string[] = [];
 	let inTools = false;
@@ -71,7 +65,6 @@ export function parsePins(toml: string): Pins {
 	return { pins, skipped };
 }
 
-/** The first tool manager's file in `dir` and its pins, if it has one. */
 export function managerPins(dir: string): ({ file: string } & Pins) | undefined {
 	for (const file of MANAGER_FILES) {
 		const at = path.join(dir, file);
@@ -105,13 +98,8 @@ export function miseVersions(mise: string): Map<string, string> {
 	return pins;
 }
 
-/** Where the tooling lists the versions of the tools it runs, for the game's create-baseplate version. */
 export const KIT_TOOLS_FILE = ".baseplate/tooling/kit-tools.json";
 
-/**
- * The tools Baseplate's tooling runs that mise.toml pins at another version than the one the tooling
- * was built for (`kitTools`, from kit-tools.json), each with both versions.
- */
 export function kitToolDrift(
 	kitTools: Record<string, string>,
 	mise: string,
@@ -138,28 +126,22 @@ export function kitToolsOf(root: string, read: Read = readFile): Record<string, 
 	return JSON.parse(listed) as Record<string, string>;
 }
 
-/** The tools the tooling runs that the game at `root` pins at another version than the tooling's. */
 export function kitToolsDriftIn(root: string, read: Read = readFile): ReturnType<typeof kitToolDrift> | undefined {
 	const kitTools = kitToolsOf(root, read);
 	return kitTools === undefined ? undefined : kitToolDrift(kitTools, read(path.join(root, "mise.toml")) ?? "");
 }
 
-/** How a tool the tooling runs moves to another version. */
 export const KIT_TOOLS_MOVE =
 	"Baseplate moves it with its tooling when the game moves to a newer create-baseplate: `pnpm dlx create-baseplate@latest upgrade`";
 
-/** How to bring a tool the tooling runs back to the tooling's version, and how it moves on. */
 export const KIT_TOOLS_FIX = `set it back in mise.toml (then \`mise lock\`); ${KIT_TOOLS_MOVE}`;
 
-/** A drifted pin, said for a person. */
 export const kitToolPinned = ({ name, pinned, built }: { name: string; pinned: string; built: string }) =>
 	`mise.toml pins ${name} at ${pinned}, but Baseplate's tooling runs it at ${built} and may not work with another version`;
 
-/** What's wrong with the pins of the tools the tooling runs, in the game at `root`, with the fix. */
 export const kitToolProblems = (root: string): string[] =>
 	(kitToolsDriftIn(root) ?? []).map((drift) => `${kitToolPinned(drift)}: ${KIT_TOOLS_FIX}.`);
 
-/** Where the manager's file and mise.toml pin a tool differently, or mise.toml lacks it. */
 export function pinDrift(managerFile: string, pins: Pin[], mise: string): string[] {
 	const pinned = misePins(mise);
 	return pins.flatMap((pin) => {

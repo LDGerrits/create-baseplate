@@ -27,7 +27,6 @@ interface Message {
 	error?: { message: string };
 }
 
-/** `{ "a.b": 1 }` as `{ a: { b: 1 } }`, the shape a server asks a section of. */
 export function nestSettings(flat: Record<string, unknown>): Record<string, unknown> {
 	const nested: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(flat)) {

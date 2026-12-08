@@ -10,7 +10,6 @@ const out = (cwd: string, args: string[], env?: Record<string, string>): string 
 	return run.status === 0 ? run.stdout.trim() : undefined;
 };
 
-/** The tree of the files on disk (`files`) or of the index (`index`), or undefined when git can't say. */
 export function stateId(cwd: string, source: "files" | "index"): string | undefined {
 	if (source === "index") return out(cwd, ["write-tree"]);
 	const real = process.env.GIT_INDEX_FILE ?? out(cwd, ["rev-parse", "--git-path", "index"]);
@@ -24,9 +23,7 @@ export function stateId(cwd: string, source: "files" | "index"): string | undefi
 			// would look newer and a same-size edit made just after that add would go unseen.
 			const at = fs.statSync(path.resolve(cwd, real)).mtimeMs / 1000 - 0.001;
 			fs.utimesSync(copy, at, at);
-		} catch {
-			// No index yet, as in a repo without a commit: start from an empty one.
-		}
+		} catch {}
 		const env = { GIT_INDEX_FILE: copy };
 		if (git(cwd, ["add", "-A", "--", "."], env).status !== 0) return undefined;
 		return out(cwd, ["write-tree"], env);
@@ -35,9 +32,7 @@ export function stateId(cwd: string, source: "files" | "index"): string | undefi
 	}
 }
 
-/** Where the record named `name` is kept: in this worktree's git folder. */
 export function recordFile(cwd: string, name: string): string | undefined {
-	// A project in a folder of its repo, as each of Baseplate's templates is, keeps its own records.
 	const folder = (out(cwd, ["rev-parse", "--show-prefix"]) ?? "").replace(/\/$/, "").replaceAll("/", "-");
 	const at = out(cwd, ["rev-parse", "--git-path", folder === "" ? name : `${folder}-${name}`]);
 	return at === undefined || at === "" ? undefined : path.resolve(cwd, at);
@@ -59,7 +54,6 @@ export function writeRecord(cwd: string, name: string, id: string): void {
 	} catch {}
 }
 
-/** The paths staged for the commit being made (a rename counts as the old path and the new one). */
 export function stagedFiles(cwd: string): string[] {
 	const run = git(cwd, ["diff", "--cached", "--no-renames", "--name-only", "-z", "--relative"]);
 	return run.status === 0 ? run.stdout.split("\0").filter((file) => file !== "") : [];

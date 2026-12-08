@@ -59,7 +59,6 @@ for (const base of templatesOf(changed)) {
 	if (state === undefined || readRecord(dir, TEMPLATE_RECORD) !== state)
 		run(`mise run check in ${base}`, "mise", ["run", "--quiet", "check"], dir);
 }
-// The empty projects, which the kit and `empty/` make: the starter's check never sees them.
 if (emptiesOf(changed).length > 0) {
 	const state = stateId(root, "files");
 	if (state === undefined || readRecord(root, EMPTY_RECORD) !== state) {

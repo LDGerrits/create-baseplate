@@ -35,7 +35,6 @@ export const SERVER_ONLY_MEMBERS = [
 ];
 export const SERVER_ONLY_HTTP = ["RequestAsync", "GetAsync", "PostAsync"];
 
-/** The side an API works on. */
 export type Works = "server" | "client";
 
 export const WHERE: Record<Works, string> = { server: "runs only on the server", client: "runs only on the client" };

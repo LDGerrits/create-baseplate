@@ -8,7 +8,6 @@ export function markdownOf(entry: CollectionEntry<"docs">): string {
 	return `${parts.filter((part) => part !== undefined && part !== "").join("\n\n")}\n`;
 }
 
-/** Every page, the home page first, then in the sidebar's order. */
 export async function pagesInOrder(): Promise<CollectionEntry<"docs">[]> {
 	const order = ["index", ...SIDEBAR.flatMap((group) => group.items)];
 	const pages = await Promise.all(order.map((id) => getEntry("docs", id)));

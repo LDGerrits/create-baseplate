@@ -23,14 +23,12 @@ export const RULES = {
 
 export type Rule = keyof typeof RULES;
 
-/** The rules a starter game has off until the record turns them on: what it covers with tests and stories. */
 export const OFF_BY_DEFAULT: readonly Rule[] = ["specs", "stories", "e2e"];
 
 export const ALL_RULES = Object.keys(RULES) as Rule[];
 
 const isRule = (name: string): name is Rule => Object.hasOwn(RULES, name);
 
-/** The stack rules: each runs when the game uses one of its libraries, and in a starter game. */
 export const STACK_RULES = {
 	remotes: ["remo", "flamework-networking"],
 	dataStore: ["profilestore", "lapis"],
@@ -81,7 +79,6 @@ export function underRule(rule: Rule, off: ReadonlySet<Rule>, errors: string[]):
 	);
 }
 
-/** An error for each name in the record's rules that isn't a rule, so a typo doesn't pass silently. */
 export const unknownRuleErrors = (unknown: string[]) =>
 	unknown.map((name) => `${RECORD_FILE}: rules has no rule "${name}". The rules: ${Object.keys(RULES).join(", ")}.`);
 
@@ -113,7 +110,6 @@ export function readCheckOff(root: string = gameRoot()): Record<string, string> 
 	return checkOffIn(recordText(root));
 }
 
-/** The steps the record text `after` turns off that `before` did not: turning one back on is fine, turning one off is the user's call. */
 export function checkOffAdded(before: string, after: string): string[] {
 	const had = checkOffIn(before);
 	return Object.keys(checkOffIn(after)).filter((step) => !(step in had));
@@ -133,7 +129,6 @@ export function turnedOffSinceCommit(
 	env: NodeJS.ProcessEnv = process.env,
 ): { added: string[]; note?: string } {
 	const from = env.GIT_INDEX_FILE === undefined ? "HEAD" : "";
-	// The variables git sets for a hook are `env`'s alone to say, so a test of this can run inside a commit hook.
 	const inherited = Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"));
 	const set = Object.entries(env).filter(([name]) => name.startsWith("GIT_"));
 	const show = (file: string) =>

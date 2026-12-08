@@ -35,7 +35,6 @@ function read(root: string, name: string): string | undefined {
 	return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
 }
 
-/** A repository with a committed world/ folder (at `place/world` when `place` is set). */
 function repository(files: Record<string, string>, place = "") {
 	const top = folder();
 	const world = path.join(top, place, "world");
@@ -51,7 +50,6 @@ function repository(files: Record<string, string>, place = "") {
 	return { top, world, run };
 }
 
-/** A stand-in for rbx-merge: "merges" by joining the sides' lines, and conflicts when a side says CONFLICT. */
 const fakeRbxMerge: Run = (command, args, options) => {
 	if (command !== "rbx-merge") return realRun(command, args, options);
 	const value = (flag: string) => args[args.indexOf(flag) + 1] as string;
@@ -66,7 +64,6 @@ const fakeRbxMerge: Run = (command, args, options) => {
 	return { status: 0, stdout: "", stderr: "" };
 };
 
-/** Merges with `base` as the build's base, `studio` as Studio's version and `current` as the world now. */
 function mergeFrom(
 	files: {
 		base: Record<string, string>;
@@ -292,7 +289,6 @@ test("a snapshot restores every file, untracked ones too, and leaves the reposit
 	assert.match(tree ?? "", /^[0-9a-f]{40}$/);
 	assert.equal(realRun("git", ["status", "--porcelain"], { cwd: top }).stdout, before);
 
-	// The world moves on; the snapshot still restores what it was.
 	put(world, { "a.txt": "later\n", "dir/untracked.txt": null });
 	run("add", "-A");
 	const into = folder();
@@ -325,7 +321,6 @@ test("syncStale takes Studio's edits against the build's base and puts them on t
 		"projects/lobby",
 	);
 	const base = snapshotWorld(world) as string;
-	// The pull: another change to a.txt, a new file and a changed b.txt.
 	put(world, { "a.txt": "1\n2\n3\n4\n5\n6\n7\npull\n9\n", "b.txt": "pulled\n", "Workspace/Crate.rbxm": "crate" });
 	run("add", "-A");
 	const place = path.join(top, "place.rbxl");
@@ -334,7 +329,6 @@ test("syncStale takes Studio's edits against the build's base and puts them on t
 	const run2: Run = (command, args, options) => {
 		if (command !== "fake-rojo") return fakeRbxMerge(command, args, options);
 		calls.push(args);
-		// Studio: edits a.txt's second line, deletes Old, adds Fresh.
 		const studio = path.dirname(args[1] as string);
 		assert.ok(fs.existsSync(path.join(studio, "a.txt")), "syncback runs in a copy of the base world");
 		put(studio, {
@@ -399,7 +393,6 @@ test("syncStale merges Studio's edits into a place's world and the shared world 
 	const base = snapshotWorld(worlds) as string;
 	assert.notEqual(base, snapshotWorld(world), "the tree holds the shared world too");
 
-	// The pull changes the shared world; Studio edits both worlds.
 	put(shared, { "s.txt": "1\n2\n3\n4\n5\n6\n7\npull\n9\n", "New.rbxm": "new" });
 	put(lobby, { "world.project.json": "{}" });
 	const place = path.join(top, "place.rbxl");

@@ -22,7 +22,6 @@ export interface Check {
 
 export interface DoctorHost extends Host {
 	arch: string;
-	/** The game's folder. */
 	root: string;
 	/** The game's main checkout, when `root` is a worktree of it. */
 	mainRoot: string | undefined;
@@ -119,7 +118,6 @@ export function packagesCheck(host: DoctorHost): Check {
 	const at = (...parts: string[]) => path.join(host.root, ...parts);
 	const empty = (folder: string) => host.readDir(at(folder)).length === 0;
 	const missing = [] as string[];
-	// The kit's packages are the tooling's own; a roblox-ts game's are the game's, in its node_modules.
 	if (empty(".baseplate/tooling/node_modules")) missing.push(".baseplate/tooling/node_modules");
 	if (
 		readRecord(host.root)?.language === "typescript" &&
@@ -134,7 +132,6 @@ export function packagesCheck(host: DoctorHost): Check {
 	return fail("packages", `Packages not installed: ${missing.join(", ")}.`, "mise run install");
 }
 
-/** The folders of the game's places: the game's own, or one for each in `projects/`. */
 function placeFolders(host: DoctorHost): string[] {
 	const projects = path.join(host.root, "projects");
 	if (!host.exists(projects)) return [host.root];
@@ -147,7 +144,6 @@ function placeFolders(host: DoctorHost): string[] {
 
 export function generatedCheck(host: DoctorHost): Check {
 	const settings = gameSettings(host.root);
-	// A roblox-ts game (one with a compiler) with its world in files has the map's types written beside its code.
 	const typed = settings.managed === "full" && settings.compiler !== "none";
 	const missing = placeFolders(host).flatMap((place) =>
 		[
@@ -162,7 +158,6 @@ export function generatedCheck(host: DoctorHost): Check {
 	return fail("generated", `Generated files missing: ${missing.join(", ")}.`, "mise run generate");
 }
 
-/** The steps the record's `check.off` turns off, which no one has turned back on. */
 export function checkOffCheck(host: DoctorHost): Check | undefined {
 	const off = Object.entries(readCheckOff(host.root));
 	if (off.length === 0) return undefined;
@@ -173,7 +168,6 @@ export function checkOffCheck(host: DoctorHost): Check | undefined {
 	);
 }
 
-/** The tools the tooling runs, at the versions it was built for. */
 export function kitToolsCheck(host: DoctorHost): Check | undefined {
 	const drift = kitToolsDriftIn(host.root, host.readFile);
 	if (drift === undefined) return undefined;
@@ -181,7 +175,6 @@ export function kitToolsCheck(host: DoctorHost): Check | undefined {
 	return fail("kit-tools", `${drift.map(kitToolPinned).join("; ")}.`, KIT_TOOLS_FIX);
 }
 
-/** A newer create-baseplate than the game pins, where Renovate doesn't bring it; never in CI. */
 export async function updateCheck(root: string, deps?: UpdateDeps): Promise<Check | undefined> {
 	const update = await findUpdate(root, deps);
 	return update === undefined ? undefined : warn("update", `${updateMessage(update)}.`, UPGRADE_COMMAND);
@@ -223,7 +216,6 @@ export function rbxMergeCheck(host: DoctorHost): Check | undefined {
 	return ok("rbx-merge", "git merges the world's .rbxm files as text");
 }
 
-/** The task that reads a key of `.env.example`. */
 function taskOf(key: string): string | undefined {
 	if (/^ROBLOX_(OPEN_CLOUD_API_KEY|UNIVERSE_ID|PLACE_ID)$/.test(key)) return "test:engine";
 	if (key.startsWith("ROBLOX_PUBLISH_")) return "publish";
@@ -253,7 +245,6 @@ export function envCheck(host: DoctorHost): Check[] {
 	const checks: Check[] = [];
 	for (const [task, keys] of wanted) {
 		const missing = keys.filter((key) => !set.has(key) && (host.env[key] ?? "") === "");
-		// A task whose keys are all unset isn't being used.
 		if (missing.length > 0 && missing.length < keys.length) {
 			checks.push(
 				warn(
@@ -385,7 +376,6 @@ const LABELS: Record<Tool, string> = {
 	gemini: "Gemini CLI",
 };
 
-/** Whether Studio's MCP server is registered with each agent tool the game was made for that is installed here. */
 export function studioMcpCheck(host: DoctorHost): Check | undefined {
 	const { env } = host;
 	if (env.BASEPLATE_NO_STUDIO_MCP === "1" || (env.CI !== undefined && env.CI !== "" && env.CI !== "false"))

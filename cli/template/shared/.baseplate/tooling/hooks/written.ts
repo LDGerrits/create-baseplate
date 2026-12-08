@@ -30,7 +30,6 @@ export function stampShell(root: string) {
 
 export const shellStarted = (root: string) => fs.statSync(stampFile(root), { throwIfNoEntry: false })?.mtimeMs;
 
-/** Whether the command runs the whole check, which formats, lints and type-checks what it wrote itself. */
 export const runsCheck = (command: string) =>
 	/(^|[;&|(]|\n)\s*mise\s+(run|r)\s+(-q\s+|--quiet\s+)?(check|ci)\b/.test(command) ||
 	/(^|[;&|(]|\n)\s*mise\s+x\s+--\s+node\s+\.baseplate\/tooling\/scripts\/check/.test(command);
@@ -69,7 +68,7 @@ export function writtenSince(root: string, since: number): string[] {
 			}
 		}
 	};
-	walk(""); // the root's own files, not its folders
+	walk("");
 	for (const dir of SOURCES) walk(dir);
 	return found;
 }

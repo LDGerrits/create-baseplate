@@ -122,7 +122,6 @@ test("applies the chosen add-ons", () => {
 		assert.ok(fs.existsSync(path.join(dir, file)), `the data add-on writes ${file}`);
 	}
 
-	// The entry scripts find the add-ons' services by file name, so their files must be named for it.
 	assert.match(read("src/server/runtime.server.ts"), /Flamework\.addPathsGlob\("src\/\*\*\/server\/\*-service\.ts"\)/);
 	assert.doesNotMatch(read("src/server/runtime.server.ts"), /-component/, "no Flamework components to start");
 	assert.doesNotMatch(read("src/client/runtime.client.tsx"), /-component/, "no Flamework components to start");
@@ -183,9 +182,7 @@ test("creates a Luau game from the Luau template", () => {
 	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
 	assert.match(read("src/client/Game.storybook.luau"), /name = "coin-rush"/);
 	assert.match(read("AGENTS.md"), /^# coin-rush\n\nA Roblox game in Luau/);
-	// Each system is a script Roblox runs; nothing loads modules by name.
 	assert.match(read("src/server/PlayerData.server.luau"), /CharmSync\.server\.addSignalsToClient/);
-	// The UI is a root the client mounts, holding the coin counter, in Vide.
 	assert.match(read("src/client/App.luau"), /create\("ScreenGui"\)/);
 	assert.match(read("src/client/Ui.client.luau"), /Vide\.mount\(App/);
 	assert.match(read("src/ui/client/Coins.story.luau"), /CreateVideStory/);
@@ -196,7 +193,6 @@ test("creates a Luau game from the Luau template", () => {
 	for (const typescript of ["eslint.config.ts", "src/server/main.server.ts"]) {
 		assert.ok(!fs.existsSync(path.join(dir, typescript)), `${typescript} is the TypeScript template's`);
 	}
-	// Its Node tooling has a tsconfig.json of its own, in .baseplate/tooling, which the root's only refers to, for editors.
 	assert.match(read("tsconfig.json"), /"files": \[\],\n\t"references": \[\{ "path": ".baseplate\/tooling" \}\]/);
 	for (const none of ["tsconfig.node.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]) {
 		assert.ok(!fs.existsSync(path.join(dir, none)), `a Luau game has no ${none}`);
@@ -275,7 +271,6 @@ test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () =
 	for (const vide of ["Vide =", "VideCharm ="]) {
 		assert.doesNotMatch(wally, new RegExp(`^${vide}`, "m"), `${vide} is gone`);
 	}
-	// The starting UI is react-lua's, with nothing of Vide left.
 	assert.match(read("src/client/App.luau"), /React\.createElement\("ScreenGui"/);
 	assert.match(read("src/client/Ui.client.luau"), /ReactRoblox\.createRoot/);
 	assert.match(read("src/ui/client/Coins.story.luau"), /CreateReactStory/);
@@ -381,7 +376,6 @@ test("swaps React for Vide", () => {
 	}
 	assert.match(read("tsconfig.json"), /"jsxFactory": "Vide\.jsx"/);
 	assert.doesNotMatch(read("eslint.config.ts"), /react/);
-	// The starting UI is Vide's, with nothing of React left.
 	assert.match(read("src/client/runtime.client.tsx"), /mount\(\(\) => <App \/>/);
 	for (const gone of ["src/client/react-config.ts", "src/client/providers.tsx", "src/ui/client/mount.tsx"]) {
 		assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} is React's`);

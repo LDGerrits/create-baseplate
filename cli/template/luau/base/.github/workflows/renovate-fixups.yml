@@ -6,10 +6,6 @@ name: Finish Renovate's updates
 #   checksums. Renovate updates a tool's pin in mise.toml but not mise.lock, so this runs `mise lock`.
 # - wally.lock records what wally.toml's packages resolve to. Renovate updates a package's pin in
 #   wally.toml but not the lock, so this runs `wally install`.
-# - .baseplate/project.json's `version` pins the create-baseplate whose agent files (AGENTS.md,
-#   skills, hooks) the game keeps. When Renovate moves it, `create-baseplate sync` brings them up to
-#   that version, keeping the game's own edits; a clash it can't merge fails the check until a
-#   person merges it.
 #
 # A push with the default GITHUB_TOKEN doesn't start CI again, so the update would stay red. Give
 # this workflow a GitHub App with Contents: read and write on this repository, installed on it, as
@@ -71,8 +67,6 @@ jobs:
             synced=$(sed -n 's/^\t"version": *"\([^"]*\)".*/\1/p' .baseplate/agent-files.json)
             if [ -n "$pin" ] && [ "$pin" != "$synced" ]; then
               mise install --quiet node pnpm
-              # A clash exits 1 and leaves a .baseplate-new file beside the game's, which the check
-              # fails on until a person merges it; any other failure stops here.
               mise exec -- pnpm dlx "create-baseplate@$pin" sync || git status --porcelain | grep -q '\.baseplate-new' || exit 1
             fi
           fi

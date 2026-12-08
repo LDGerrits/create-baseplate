@@ -26,8 +26,6 @@ export interface Host extends Files {
 }
 
 // cross-spawn runs npm's .cmd shims (claude, codex) on Windows with each argument quoted for cmd.
-// `mise run doctor` may run before the tooling's packages are installed; then a command runs as Node
-// runs it.
 const run: typeof spawnSync = (() => {
 	try {
 		return (createRequire(import.meta.url)("cross-spawn") as { sync: typeof spawnSync }).sync;
@@ -65,7 +63,6 @@ export const realHost: Host = {
 
 const MAC_LAUNCHER = "/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP";
 
-// The launcher of the Studio installed on this machine, or undefined when there is none.
 export function studioLauncher(host: Host): Launcher | undefined {
 	if (host.platform === "darwin") return host.exists(MAC_LAUNCHER) ? { command: MAC_LAUNCHER, args: [] } : undefined;
 	if (host.platform === "win32") {
@@ -84,7 +81,6 @@ export function studioLauncher(host: Host): Launcher | undefined {
 
 export type Merge = "added" | "present" | "unreadable";
 
-// Adds mcpServers.Roblox_Studio to a JSON settings file, keeping everything else in it.
 export function addToJson(host: Host, file: string, launcher: Launcher): Merge {
 	const text = host.readFile(file);
 	let settings: Record<string, unknown> = {};
@@ -106,7 +102,6 @@ export function addToJson(host: Host, file: string, launcher: Launcher): Merge {
 	return "added";
 }
 
-// Appends [mcp_servers.Roblox_Studio] to Codex's config.toml unless the table is already there.
 export function addToToml(host: Host, file: string, launcher: Launcher): Merge {
 	const text = host.readFile(file) ?? "";
 	if (new RegExp(`^\\s*\\[mcp_servers\\.("?)${SERVER}\\1(\\.[^\\]]*)?\\]`, "m").test(text)) return "present";

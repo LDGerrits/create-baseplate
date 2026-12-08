@@ -2,19 +2,16 @@ import path from "node:path";
 import { type Check, ok, warn } from "./check.ts";
 import type { Host } from "./host.ts";
 
-/** The files Rojo's Studio plugin is installed as: by `rojo plugin install`, by hand, or by rbx-forge. */
 const PLUGIN_FILES = ["RojoManagedPlugin.rbxm", "Rojo.rbxm", "Rojo.rbxmx", "ForgePlugin.rbxm"];
 const ROJO_DOCS = "https://rojo.space/docs/v7/getting-started/installation/";
 const STUDIO_DOWNLOAD = "https://create.roblox.com/landing";
 
 interface Studio {
 	installed: boolean;
-	/** Where Studio on this machine keeps plugins. */
 	plugins: string | undefined;
 	where?: string;
 }
 
-/** Roblox Studio on this machine: Windows', macOS', or from WSL the Windows one under /mnt/c. */
 export function findStudio(host: Host): Studio {
 	const windows = (local: string, join: (...parts: string[]) => string): Studio => {
 		const versions = join(local, "Roblox", "Versions");

@@ -42,7 +42,6 @@ test("ownersOf says who owns each node: a path into world/, any other path, or t
 
 test("ownersOf gives a world folder the code is mounted in the rest of its children, and the code's folder only what it holds", () => {
 	const entries = (folder: string) => (folder === "out/client" ? ["Main", "features"] : []);
-	// A Rojo-layout game: the code's folder on StarterPlayerScripts, which the world's project file ignores.
 	assert.deepEqual(
 		ownersOf(
 			{
@@ -60,7 +59,6 @@ test("ownersOf gives a world folder the code is mounted in the rest of its child
 		),
 		{ StarterPlayer: { StarterPlayerScripts: { Main: "code", features: "code" }, $rest: "world" } },
 	);
-	// A Rogen game: StarterPlayerScripts holds the code's folders by name.
 	assert.deepEqual(
 		ownersOf({
 			StarterPlayer: {
@@ -245,7 +243,6 @@ function makeGame() {
 	return dir;
 }
 
-/** What forge does around the hooks: it builds the place. */
 function build(dir: string, stray = false, env: Record<string, string> = {}) {
 	assert.equal(session(dir, "open").status, 0);
 	const lune = spawnSync("lune", ["run", "make"], {
@@ -286,7 +283,6 @@ test("in a repository, a build records the world's tree, and a moved world/ is m
 		);
 
 		fs.writeFileSync(path.join(dir, "world", "b.rbxm"), "pulled");
-		// No forge on the path: the merge can't read its config, and says so instead of syncing.
 		const stopped = session(dir, "before-syncback", { PATH: path.join(dir, "no-forge"), BASEPLATE_NO_WORLD_SCAN: "1" });
 		assert.equal(stopped.status, 1);
 		assert.match(stopped.output, /Couldn't merge Studio's edits into world\/: Couldn't read forge's config/);
@@ -374,7 +370,6 @@ test("a syncback refuses a script kept in Studio under a service the code's fold
 	}
 });
 
-/** A game as a Rojo-layout game's project file maps it, with the world's StarterPlayer and the code on StarterPlayerScripts. */
 function makeRojoGame() {
 	const dir = makeGame();
 	const tree = {
@@ -424,7 +419,6 @@ test("a syncback may run when StarterPlayer holds only what the code and the wor
 	}
 });
 
-// A fake mise that compiles: it makes the folders the project mounts, as `mise run compile` does.
 function fakeCompiler(dir: string) {
 	const bin = path.join(dir, "bin");
 	fs.mkdirSync(bin);
@@ -502,12 +496,10 @@ test("after a merge, forge's syncback is undone, the session keeps its base, and
 		build(dir);
 		const stampFile = path.join(dir, ".forge", "world-stamp.json");
 		const before = JSON.parse(fs.readFileSync(stampFile, "utf8"));
-		// What before-syncback leaves after a merge: the merged world set aside, and the stamp marked.
 		fs.mkdirSync(path.join(dir, ".forge", "world-merged", "0"), { recursive: true });
 		fs.writeFileSync(path.join(dir, ".forge", "world-merged", "0", "a.rbxm"), "merged");
 		fs.writeFileSync(path.join(dir, ".forge", "world-merged", "0", "b.rbxm"), "pulled");
 		fs.writeFileSync(stampFile, JSON.stringify({ ...before, merging: true, report: "Merged a.rbxm" }));
-		// What forge's own syncback does: writes Studio's copy, without the pulled file.
 		fs.writeFileSync(path.join(dir, "world", "a.rbxm"), "studio");
 
 		assert.equal(session(dir, "after-syncback").status, 0);

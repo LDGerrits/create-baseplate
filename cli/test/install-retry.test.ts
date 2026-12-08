@@ -5,7 +5,6 @@ import path from "node:path";
 import { test } from "node:test";
 import { mismatchedDownloads, runMise } from "../src/domain/game/mise.ts";
 
-/** A `mise` on the PATH that fails the first `failures` runs with `message`, then succeeds. */
 function fakeMise(t: { after: (fn: () => void) => void }, failures: number, message: string) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-mise-"));
 	const bad = path.join(dir, "tool.zip");

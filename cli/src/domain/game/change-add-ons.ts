@@ -8,33 +8,21 @@ import { type Origin, RECORD_FILE, writeOrigin } from "./origin.ts";
 import { renderGame } from "./render.ts";
 import type { GameSpec } from "./spec.ts";
 
-/** A game's files by path from its root, as bytes: the world's models are binary. */
 export type Tree = Map<string, Buffer>;
 
 export interface ChoiceChangePlan {
-	/** Files to write, by path; a clash writes the new choice's version beside the game's. */
 	write: Tree;
 	remove: string[];
-	/** Files where the game's edits and the change were merged. */
 	merged: string[];
-	/** Files the old choice had and the new one doesn't, which the game changed, so they stay. */
 	kept: string[];
-	/** Files the change touches that the game deleted, so they stay deleted. */
 	skipped: string[];
-	/** Files where the game's edits and the change touch the same lines, or a binary file both changed. */
 	clashes: string[];
 }
 
-// Rewritten by the install from the files that say what they lock.
 const LOCKFILES = new Set(["pnpm-lock.yaml", "wally.lock", "mise.lock"]);
 
 const isText = (bytes: Buffer) => !bytes.subarray(0, 8000).includes(0);
 
-/**
- * Brings the difference between two renders of a game, `base` with its add-ons as they are and
- * `theirs` with the new choice, into the game's own files, three ways, as `sync` does its agent files:
- * a file the change doesn't touch stays as the game has it, whatever the game did to it.
- */
 export function planChoiceChange(
 	base: Tree,
 	theirs: Tree,
@@ -90,7 +78,6 @@ export function planChoiceChange(
 	return plan;
 }
 
-/** Every file of a rendered game, but its lockfiles; links stand for files kept elsewhere. */
 function readTree(dir: string): Tree {
 	const tree: Tree = new Map();
 	const walk = (folder: string) => {
@@ -105,11 +92,6 @@ function readTree(dir: string): Tree {
 	return tree;
 }
 
-/**
- * The add-ons a starter game records, settled as this version asks them: a question this version
- * dropped is no matter when the game took none, a game made before the managed question had its
- * world in files, and one made before the layout question had Rogen's layout.
- */
 export function recordedChoices(
 	language: Language,
 	addOns: Origin["addOns"],
@@ -122,25 +104,16 @@ export function recordedChoices(
 }
 
 export interface ChoiceChange extends Omit<ChoiceChangePlan, "write"> {
-	/** Files written whole: the new choice's, where the game had none or hadn't changed it. */
 	written: string[];
-	/** Which of the files that say what to install changed: the install brings the lockfiles along. */
 	changed: { packages: boolean; wally: boolean; tools: boolean };
 }
 
-/**
- * Changes the starter game in `dir` from the add-ons `from` was made with to those of `to`, as if it
- * had been made with them, keeping the game's own changes: renders both, then brings the difference
- * into the game (planChoiceChange), records the new choices, and moves the base `sync` merges the agent
- * files against to what the new choices write, so the next sync doesn't take the change for the game's.
- */
 export function changeAddOns(
 	dir: string,
 	from: GameSpec,
 	to: GameSpec,
 	options: {
 		keepToolingTests: boolean;
-		/** Formats a render as the game was formatted when it was created, so formatting isn't taken for the game's edits. */
 		format?: (dir: string) => void;
 	},
 ): ChoiceChange {

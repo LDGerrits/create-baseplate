@@ -159,7 +159,6 @@ test("a server that stops leaves the socket of the one that replaced it", {
 	await inProject(async (root) => {
 		const old = start(root, 300);
 		await old.up;
-		// What an old server's exit does after a new one was started: the old socket is gone.
 		fs.rmSync(socketPath(root));
 		const replacement = start(root, 1000);
 		await replacement.up;

@@ -1,4 +1,3 @@
-/** The file that mounts the packages' scopes: the Rogen config where Rogen writes the project file, else the project file itself. */
 const HINTS = (mountedIn: string): [RegExp, string][] => [
 	[
 		/non-method where method was expected|expectedMethodGotFunction/,

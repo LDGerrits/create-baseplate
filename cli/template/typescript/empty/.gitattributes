@@ -1,4 +1,3 @@
 * text=auto eol=lf
 
-# Baseplate's tooling, which `create-baseplate sync` replaces whole: collapsed in reviews.
 .baseplate/tooling/** linguist-generated=true

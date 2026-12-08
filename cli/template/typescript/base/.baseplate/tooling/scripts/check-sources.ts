@@ -25,7 +25,6 @@ errors.push(...unknownRuleErrors(rules.unknown));
 const isSource = (file: string) => /\.tsx?$/.test(file) && !file.endsWith(".d.ts");
 const sources = model.files.filter((file) => isSource(file) && sourceRoots.some((root) => file.startsWith(`${root}/`)));
 const inSources = new Set(sources);
-// Each source, read once.
 const texts = new Map(sources.map((file) => [file, fs.readFileSync(file, "utf8")]));
 const read = (file: string) => texts.get(file) ?? fs.readFileSync(file, "utf8");
 
