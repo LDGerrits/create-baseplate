@@ -10,6 +10,15 @@ local broadcaster = Reflex.createBroadcaster({
 	dispatch = function(player, actions)
 		StoreRemotes.dispatch:fire(player, actions)
 	end,
+	beforeDispatch = function(player, action)
+		return PlayerDataSlice.ownPlayerDataAction(player.Name, action)
+	end,
+	beforeHydrate = function(player, state)
+		local own = table.clone(state)
+		own.playerData = PlayerDataSlice.ownPlayerData(player.Name, state.playerData)
+
+		return own
+	end,
 })
 
 StoreRemotes.start:connect(function(player)

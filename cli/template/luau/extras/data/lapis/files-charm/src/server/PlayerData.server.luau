@@ -10,7 +10,6 @@ local Lapis = require(ServerScriptService.ServerPackages.Lapis)
 local PlayerData = require(ReplicatedStorage.Shared.PlayerData)
 local PlayerDataRemotes = require(ReplicatedStorage.Shared.PlayerDataRemotes)
 local PlayerDataState = require(script.Parent.PlayerDataState)
-local t = require(ReplicatedStorage.Packages.t)
 
 if RunService:IsStudio() then
 	Lapis.setConfig({
@@ -18,10 +17,7 @@ if RunService:IsStudio() then
 	})
 end
 
-local collection = Lapis.createCollection("PlayerData", {
-	defaultData = PlayerData.DEFAULT,
-	validate = t.strictInterface({ coins = t.number }),
-})
+local collection = Lapis.createCollection("PlayerData", PlayerData.COLLECTION)
 
 local documents = {}
 
@@ -41,7 +37,7 @@ local function load(player: Player)
 		return PlayerDataState.get(player.Name)
 	end)
 
-	local unsubscribe = Charm.subscribe(data, function(value)
+	local unsubscribe = Charm.subscribe(data, function(value: PlayerData.PlayerData?)
 		if value then
 			document:write(value)
 		end

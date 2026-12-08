@@ -6,7 +6,6 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local DataStoreServiceMock = require(ServerScriptService.ServerPackages.DataStoreServiceMock)
 local Lapis = require(ServerScriptService.ServerPackages.Lapis)
 local PlayerData = require(ReplicatedStorage.Shared.PlayerData)
-local t = require(ReplicatedStorage.Packages.t)
 
 type PlayerData = PlayerData.PlayerData
 
@@ -16,10 +15,7 @@ if RunService:IsStudio() then
 	})
 end
 
-local collection = Lapis.createCollection("PlayerData", {
-	defaultData = PlayerData.DEFAULT,
-	validate = t.strictInterface({ coins = t.number }),
-})
+local collection = Lapis.createCollection("PlayerData", PlayerData.COLLECTION)
 
 local sessions = {}
 

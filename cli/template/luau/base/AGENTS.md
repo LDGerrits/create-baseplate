@@ -72,8 +72,8 @@ Code meets in two ways. Require directly by default: a feature requires the serv
 Remotes are [Remo](https://github.com/littensy/remo)'s, as its network module shows; Remo has no README: its API and types are in `Packages/_Index/littensy_remo@*/remo/src/types.luau`.
 
 - **Never trust the client.** Clients ask; services decide. Check every request on the server: rate limits, ownership, cost, distance, cooldowns. The server takes what clients send only through Remo remotes, whose validators drop calls with the wrong arguments and whose throttle drops floods; the throttle fits the action (a purchase is one a second, not twenty).
-- **Services own server state.** A service keeps its state in its module and only it changes it; other code calls its functions. Depend on another service by requiring it.
-- **Controllers run the client side.** A controller handles input and the server's events and keeps what the UI shows; the UI reads it from there.
+- **Services decide.** A service holds its system's rules, as functions a spec can call, and owns the state they change: other code calls its functions. Depend on another service by requiring it. Where the game has a state library (the State section of this file), that holds the state, and a service changes it through the library: a slice's actions, or a signal's setter.
+- **Controllers run the client side.** A controller handles input and the server's events. Where the game has a state library, it puts there what the UI shows and keeps none of it; without one, it keeps what the UI shows, and the UI reads it from there.
 - **Clean up what you start.** What lives as long as something else (a tagged part, a player, a round) goes in a `Janitor` from the package of that name: its connections, the threads `task.delay` returns, the instances it made. Destroy the Janitor when that thing ends. Connections to an instance end when it is destroyed.
 - **Wait with `task`** (`task.delay`, `task.wait`, `task.cancel`), not Promise: Janitor's package brings Promise along, but the game doesn't use it.
 

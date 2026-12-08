@@ -39,7 +39,7 @@ local function load(player: Player)
 		unsubscribe()
 		Store.closePlayerData(player.Name)
 		sessions[player] = nil
-		player:Kick("Your data was opened in another server. Please rejoin.")
+		player:Kick("Your data was closed on this server. Please rejoin.")
 	end)
 
 	if player.Parent ~= Players then
