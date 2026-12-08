@@ -1,7 +1,7 @@
 import type { AddOnChoices } from "../add-ons/questions.ts";
 
 /**
- * The question after the language: the language's starter game, with its libraries, layers and tests,
+ * The question after the language: the language's starter game, with its libraries, an example and tests,
  * or an empty Rojo project that has only the agent kit.
  */
 export const starts = [

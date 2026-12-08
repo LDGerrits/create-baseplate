@@ -153,7 +153,7 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 	program.addOption(
 		new Option(
 			"--start <kind>",
-			`what to start from: a starter game, with its libraries, layers and tests, or an empty project, with only the agent kit (default: ${DEFAULT_START})`,
+			`what to start from: a starter game, with its libraries, an example and tests, or an empty project, with only the agent kit (default: ${DEFAULT_START})`,
 		).choices(starts.map((start) => start.value)),
 	);
 	for (const addOn of allAddOns) {

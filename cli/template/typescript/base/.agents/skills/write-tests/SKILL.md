@@ -27,15 +27,13 @@ AGENTS.md says which kind of test fits what you test. How to write each:
 ## Specs
 
 <!-- when: starter=true -->
-Jest tests written with `@rbxts/jest-globals`, beside the code in any layer: `<name>-service.spec.ts` beside `<name>-service.ts`. A spec constructs the service with `new` and calls its public methods.
+Jest tests written with `@rbxts/jest-globals`, beside the code: `<name>-service.spec.ts` beside `<name>-service.ts`. A spec constructs the service with `new` and calls its public methods.
 <!-- end -->
 <!-- when: starter=false -->
 Jest tests, `<name>.spec.ts` beside the code, written with the project's Jest package (`@rbxts/jest` and its globals): import them the way its existing specs do.
 <!-- end -->
 
 When a decision depends on the time, take `now` as a parameter, so a spec passes its own times instead of waiting. Default it to `os.time()` for anything saved or compared across servers (a daily reward, a cooldown that outlives a session): `os.clock()` counts from each server's own start and means nothing on another. Default to `os.clock()` only for durations within one server.
-
-To test code against data an earlier version saved (a migration, a field added since), seed the data library's mock store: Player data in `AGENTS.md` shows how for this game's library. <!-- when: starter=true -->
 
 <!-- when: starter=true -->
 ## End-to-end tests

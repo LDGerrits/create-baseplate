@@ -61,7 +61,7 @@ To remove it, `mise run add -- --data none`, which takes out player data and the
 
 ## Player data: Lapis
 
-`--data lapis` adds the same, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. The data's check, `isPlayerData`, sits beside its shape in `src/player-data/shared/player-data.ts`; Lapis rejects data it doesn't accept. Studio uses `@rbxts/lapis-mockdatastore`. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
+`--data lapis` adds the same, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. The data's check, `isPlayerData`, and the collection's migrations (`PLAYER_DATA_COLLECTION`) sit beside its shape in `src/player-data/shared/player-data.ts`; Lapis rejects data the check doesn't accept, and a spec runs what the first version saved through the migrations, so a field added without one fails the tests. Studio uses `@rbxts/lapis-mockdatastore`. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
 To remove it, `mise run add -- --data none`.
 

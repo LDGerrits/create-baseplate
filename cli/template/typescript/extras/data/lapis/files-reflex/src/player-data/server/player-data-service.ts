@@ -3,15 +3,12 @@ import { createCollection, type Document, setConfig } from "@rbxts/lapis";
 import DataStoreServiceMock from "@rbxts/lapis-mockdatastore";
 import { Players, RunService } from "@rbxts/services";
 import { store } from "../../server/store";
-import { DEFAULT_PLAYER_DATA, isPlayerData, type PlayerData } from "../shared/player-data";
+import { PLAYER_DATA_COLLECTION, type PlayerData } from "../shared/player-data";
 import { selectPlayerData } from "../shared/player-data-slice";
 
 if (RunService.IsStudio()) setConfig({ dataStoreService: new DataStoreServiceMock() });
 
-const collection = createCollection("PlayerData", {
-	defaultData: DEFAULT_PLAYER_DATA,
-	validate: isPlayerData,
-});
+const collection = createCollection("PlayerData", PLAYER_DATA_COLLECTION);
 
 @Service()
 export class PlayerDataService implements OnStart {

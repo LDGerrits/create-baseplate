@@ -1,0 +1,14 @@
+import { describe, expect, it } from "@rbxts/jest-globals";
+import { isPlayerData, PLAYER_DATA_COLLECTION } from "./player-data";
+
+const FIRST_SAVE = { coins: 5 };
+
+describe("PlayerData", () => {
+	it("loads what the first version saved, through PLAYER_DATA_COLLECTION's migrations", () => {
+		let data: unknown = FIRST_SAVE;
+		for (const migration of PLAYER_DATA_COLLECTION.migrations ?? []) {
+			data = typeIs(migration, "function") ? migration(data) : migration.migrate(data);
+		}
+		expect(isPlayerData(data)).toBe(true);
+	});
+});
