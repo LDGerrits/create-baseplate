@@ -304,7 +304,7 @@ function setAside(dirs: string[]) {
  * or was stopped is put back over the world without deleting anything, since files may have been
  * added since.
  */
-export function putBack(exact: boolean, dirs: string[] = worldDirs()): boolean {
+export function putBack({ exact }: { exact: boolean }, dirs: string[] = worldDirs()): boolean {
 	if (!fs.existsSync(MERGED)) return false;
 	if (!exact) {
 		console.error(
@@ -328,7 +328,7 @@ function lockFile(dirs: string[] = worldDirs()): string | undefined {
 		: path.join(path.resolve(shared, "..", "..", ".."), ".forge", "world-sync.lock");
 }
 
-function lock() {
+function lockSharedWorld() {
 	const file = lockFile();
 	if (file === undefined) return;
 	try {
@@ -343,7 +343,7 @@ function lock() {
 	fs.writeFileSync(file, JSON.stringify({ owner: process.cwd(), at: Date.now() }));
 }
 
-function unlock() {
+function unlockSharedWorld() {
 	const file = lockFile();
 	if (file === undefined || !fs.existsSync(file)) return;
 	try {
@@ -352,20 +352,20 @@ function unlock() {
 }
 
 function release(message: string): never {
-	unlock();
+	unlockSharedWorld();
 	return fail(message);
 }
 
 export function beforeSyncback() {
-	const place = modified();
-	lock();
+	const savedAtStart = modified();
+	lockSharedWorld();
 	// A syncback that failed after a merge left Studio's copy in world/: the merged one comes first.
-	putBack(false);
+	putBack({ exact: false });
 	const building = read();
 	if (building.world === undefined && building.pending !== undefined) {
 		// forge's save watcher can fire on the place a starting session just built, before the build's
 		// own hook recorded it.
-		if (place === undefined || place < building.pending.at) {
+		if (savedAtStart === undefined || savedAtStart < building.pending.at) {
 			release(`${PLACE} is still being built, so there is nothing to sync yet; the next save syncs.`);
 		}
 		built();
@@ -385,22 +385,27 @@ export function beforeSyncback() {
 	if (lines.length > 0) release(unmappedMessage(lines, worldDirs().length > 1));
 	if (problem === undefined) {
 		const { merging: _, ...rest } = stamp;
-		write({ ...rest, syncing: place });
+		write({ ...rest, syncing: savedAtStart });
 		return;
 	}
-	const merged = mergeOrFail(stamp, place);
+	const merged = mergeOrFail(stamp, savedAtStart);
 	if (merged.conflicted) release(`Merged what could be merged; a conflict needs you:\n${merged.report}`);
 	// forge's own syncback runs next and writes Studio's older copy over what the pull changed;
 	// after-syncback puts this merged world back.
 	setAside(worldDirs());
 	// A sync that found nothing new (Studio's save watcher merged first) keeps the report of the one that did.
 	const now = read();
-	write({ ...now, syncing: place, merging: true, report: merged.empty && now.report ? now.report : merged.report });
+	write({
+		...now,
+		syncing: savedAtStart,
+		merging: true,
+		report: merged.empty && now.report ? now.report : merged.report,
+	});
 	console.error(merged.report);
 }
 
 export function afterSyncback() {
-	putBack(true);
+	putBack({ exact: true });
 }
 
 export function synced() {
@@ -408,12 +413,12 @@ export function synced() {
 	if (stamp.merging === true) {
 		const { merging: _, syncing, ...rest } = stamp;
 		write({ ...rest, place: syncing ?? modified() });
-		unlock();
+		unlockSharedWorld();
 		return;
 	}
 	fs.rmSync(SETTLED, { recursive: true, force: true });
 	write({ world: hashWorlds(), base: snapshotWorld(worldDirs()), place: stamp.syncing ?? modified() });
-	unlock();
+	unlockSharedWorld();
 }
 
 export function report() {
@@ -424,7 +429,7 @@ export function report() {
 }
 
 export function beforeOpen() {
-	putBack(false);
+	putBack({ exact: false });
 	const stamp = read();
 	const now = modified();
 	if (now !== undefined && now !== stamp.place) {

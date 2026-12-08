@@ -7,6 +7,10 @@ import { prepare, ROOT, runCheck, type Step, workflowFiles } from "./steps.ts";
 const model = prepare();
 const FORMATTED = ["stylua", "format"];
 const workflows = workflowFiles();
+const nothingToPin =
+	model.toolManager === undefined &&
+	(model.adopted || !fs.existsSync(path.join(ROOT, ".baseplate", "tooling", "kit-tools.json")));
+
 const steps: Step[] = [
 	{
 		name: "stylua",
@@ -26,8 +30,7 @@ const steps: Step[] = [
 	},
 	{ name: "compile", command: "mise run --quiet --skip-deps compile", needs: FORMATTED },
 	{ name: "sources", command: "node .baseplate/tooling/scripts/check-sources.ts", needs: FORMATTED },
-	...(model.toolManager === undefined &&
-	(model.adopted || !fs.existsSync(path.join(ROOT, ".baseplate", "tooling", "kit-tools.json")))
+	...(nothingToPin
 		? []
 		: [{ name: "pins", command: "node .baseplate/tooling/scripts/check-pins.ts", needs: ["generate"] }]),
 	...(model.assets

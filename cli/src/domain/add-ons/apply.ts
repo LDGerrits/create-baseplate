@@ -9,10 +9,10 @@ import { type AddOnChoices, addOnsByLanguage, managedOf } from "./questions.ts";
 export function installAddOns(dir: string, language: Language, chosen: AddOnChoices) {
 	const questions = addOnsByLanguage[language];
 	const full: AddOnChoices = Object.fromEntries(questions.map((q) => [q.name, chosen[q.name] ?? q.defaultValue]));
-	const LAST = ["state", "managed"];
+	const OVERWRITE_OTHERS = ["state", "managed"];
 	const ordered = [
-		...questions.filter((q) => !LAST.includes(q.name)),
-		...LAST.flatMap((name) => questions.filter((q) => q.name === name)),
+		...questions.filter((q) => !OVERWRITE_OTHERS.includes(q.name)),
+		...OVERWRITE_OTHERS.flatMap((name) => questions.filter((q) => q.name === name)),
 	];
 	for (const addOn of ordered) {
 		const name = addOn.name;

@@ -187,6 +187,8 @@ for (const { value: language } of languages) {
 		assert.deepEqual(problems, []);
 	});
 
+	const RUN_ONLY_BY_A_MULTI_PLACE_EDITOR = ".baseplate/tooling/scripts/sourcemap.ts";
+
 	test(`${language}: every file of an empty project's tooling is used by something in the project`, () => {
 		const { dir } = made();
 		const all = walk(dir).filter((file) => !/^(\.baseplate\/docs|node_modules)\//.test(file));
@@ -194,6 +196,7 @@ for (const { value: language } of languages) {
 		const unused = all
 			.filter((file) => file.startsWith(".baseplate/tooling/"))
 			.filter((file) => !/^\.baseplate\/tooling\/pnpm-(lock|workspace)\.yaml$/.test(file))
+			.filter((file) => file !== RUN_ONLY_BY_A_MULTI_PLACE_EDITOR)
 			.filter((file) => {
 				const name = path.posix.basename(file);
 				const stem = file.replace(/^\.baseplate\/tooling\//, "").replace(/\.[^./]+$/, "");

@@ -6,6 +6,10 @@ const model = prepare();
 const FORMATTED = ["stylua", "format"];
 const luauFolders = [...model.roots, ...model.tests];
 const workflows = workflowFiles();
+const nothingToPin =
+	model.toolManager === undefined &&
+	(model.adopted || !fs.existsSync(path.join(ROOT, ".baseplate", "tooling", "kit-tools.json")));
+
 const steps: Step[] = [
 	// StyLua skips hidden folders, so the tooling's own Luau (the Lune scripts) is named.
 	{
@@ -25,8 +29,7 @@ const steps: Step[] = [
 		off: model.tools.biome ? undefined : "no biome.json",
 	},
 	{ name: "sources", command: "node .baseplate/tooling/scripts/check-sources.ts", needs: FORMATTED },
-	...(model.toolManager === undefined &&
-	(model.adopted || !fs.existsSync(path.join(ROOT, ".baseplate", "tooling", "kit-tools.json")))
+	...(nothingToPin
 		? []
 		: [{ name: "pins", command: "node .baseplate/tooling/scripts/check-pins.ts", needs: ["generate"] }]),
 	...(model.assets

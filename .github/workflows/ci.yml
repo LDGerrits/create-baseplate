@@ -147,7 +147,7 @@ jobs:
       # what no game here links to, so a store restored from an older lockfile doesn't keep growing.
       - id: pnpm-save
         if: success() && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
-        run: if [ "$RUNNER_OS" != macOS ]; then pnpm store prune; fi
+        run: pnpm store prune
       - if: steps.pnpm-save.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -197,7 +197,7 @@ jobs:
       # what no game here links to, so a store restored from an older lockfile doesn't keep growing.
       - id: pnpm-save
         if: success() && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
-        run: if [ "$RUNNER_OS" != macOS ]; then pnpm store prune; fi
+        run: pnpm store prune
       - if: steps.pnpm-save.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -309,7 +309,7 @@ jobs:
       # what no game here links to, so a store restored from an older lockfile doesn't keep growing.
       - id: pnpm-save
         if: success() && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
-        run: if [ "$RUNNER_OS" != macOS ]; then pnpm store prune; fi
+        run: pnpm store prune
       - if: steps.pnpm-save.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

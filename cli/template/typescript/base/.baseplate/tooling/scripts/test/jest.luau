@@ -17,7 +17,14 @@ local CONFIG = [[return {
 	testPathIgnorePatterns = { "\\.engine\\.spec$" },
 }]]
 
-return function(filter)
+type Filter = {
+	jest: { string },
+	roots: { { string } },
+	testPathPattern: string?,
+	testNamePattern: string?,
+}
+
+return function(filter: Filter)
 	local roots: { Instance } = {}
 	local shared: { Instance } = {}
 	for _, names in filter.roots do

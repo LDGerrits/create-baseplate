@@ -811,7 +811,7 @@ test("adopt starts a place's project only with mise to install Rojo, and from a 
 		/no place \/elsewhere\/Place\.rbxl/,
 	);
 	fs.writeFileSync(path.join(dir, "rokit.toml"), '[tools]\nrojo = "rojo-rbx/rojo@7.4.4"\n');
-	assert.match(JSON.parse(adopt(dir, "--place", "Place.rbxl").stdout).error, /pins Rojo 7\.4\.4, .* Rojo 7\.5/);
+	assert.match(JSON.parse(adopt(dir, "--place", "Place.rbxl").stdout).error, /pins Rojo 7\.4\.4, .* Rojo 7\.7/);
 	fs.rmSync(path.join(dir, "rokit.toml"));
 	fs.mkdirSync(path.join(dir, "src"));
 	assert.match(JSON.parse(adopt(dir, "--place", "Place.rbxl").stdout).error, /has a src folder already/);

@@ -77,6 +77,28 @@ export function staleCopies(template: string): string[] {
 		.map(({ copy }) => copy);
 }
 
+function removeOrphanedCopies(template: string, ignore: string, edited: (copy: string) => boolean) {
+	const kept: string[] = [];
+	const removed: string[] = [];
+	const shared = sharedFiles(template);
+	const before = fs.existsSync(ignore) ? fs.readFileSync(ignore, "utf8").split("\n") : [];
+	for (const line of before) {
+		const file = line.startsWith("/*/base/") ? line.slice("/*/base/".length) : undefined;
+		if (file === undefined || shared.includes(file)) continue;
+		for (const base of basesIn(template)) {
+			const copy = `${base}/${file}`;
+			if (!fs.existsSync(path.join(template, copy))) continue;
+			if (edited(copy)) {
+				kept.push(copy);
+				continue;
+			}
+			fs.rmSync(path.join(template, copy));
+			removed.push(copy);
+		}
+	}
+	return { kept, removed };
+}
+
 export function share(
 	template: string,
 	{ edited, wrote }: { edited: (copy: string) => boolean; wrote?: (copy: string) => void },
@@ -98,21 +120,9 @@ export function share(
 	}
 	const ignore = path.join(template, ".gitignore");
 	const shared = sharedFiles(template);
-	const before = fs.existsSync(ignore) ? fs.readFileSync(ignore, "utf8").split("\n") : [];
-	for (const line of before) {
-		const file = line.startsWith("/*/base/") ? line.slice("/*/base/".length) : undefined;
-		if (file === undefined || shared.includes(file)) continue;
-		for (const base of basesIn(template)) {
-			const copy = `${base}/${file}`;
-			if (!fs.existsSync(path.join(template, copy))) continue;
-			if (edited(copy)) {
-				kept.push(copy);
-				continue;
-			}
-			fs.rmSync(path.join(template, copy));
-			removed.push(copy);
-		}
-	}
+	const orphans = removeOrphanedCopies(template, ignore, edited);
+	kept.push(...orphans.kept);
+	removed.push(...orphans.removed);
 	const ignored = `# Written by scripts/share.ts: each base's copies of shared/.\n${shared
 		.map((file) => `/*/base/${file}\n`)
 		.join("")}`;
@@ -147,17 +157,21 @@ export function gitEdits(template: string) {
 	};
 }
 
+function forgetPassedChecks(template: string) {
+	for (const base of basesIn(template)) {
+		for (const name of BASE_RECORDS) {
+			const file = recordFile(path.join(template, base), name);
+			if (file !== undefined) fs.rmSync(file, { force: true });
+		}
+	}
+}
+
 export function shareTemplate(template: string): void {
 	const git = gitEdits(template);
 	const { written, kept, removed } = share(template, git);
 	git.save();
 	if (written.length > 0) {
-		for (const base of basesIn(template)) {
-			for (const name of BASE_RECORDS) {
-				const file = recordFile(path.join(template, base), name);
-				if (file !== undefined) fs.rmSync(file, { force: true });
-			}
-		}
+		forgetPassedChecks(template);
 		console.log(
 			`Copied ${written.length} file${written.length === 1 ? "" : "s"} of cli/template/shared/ into the bases.`,
 		);

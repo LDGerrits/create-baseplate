@@ -41,8 +41,7 @@ export function commandsOf(command: string): string[][] {
 			endWord();
 		} else if (/[;&|()`\n]/.test(char)) {
 			endCommand();
-		} else if (char === "$" && command[i + 1] === "(") {
-		} else {
+		} else if (!(char === "$" && command[i + 1] === "(")) {
 			word = (word ?? "") + char;
 		}
 	}

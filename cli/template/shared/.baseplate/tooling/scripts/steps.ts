@@ -282,15 +282,15 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	const started = performance.now();
 	const used = steps.filter((step) => step.off === undefined && (model.starter || step.ownTooling !== true));
 	const notRun = steps.flatMap((step) => (step.off === undefined ? [] : [`${step.name} (${step.off})`]));
-	const needsOf = (names: string[]): string[] =>
+	const needsThatRun = (names: string[]): string[] =>
 		names.flatMap((name) => {
 			if (name === "generate") return [];
 			const step = steps.find((one) => one.name === name);
-			return step === undefined || step.off === undefined ? [name] : needsOf(step.needs);
+			return step === undefined || step.off === undefined ? [name] : needsThatRun(step.needs);
 		});
 	const list = used.map((step) => ({
 		...step,
-		needs: needsOf(step.needs),
+		needs: needsThatRun(step.needs),
 		command: (!ci && !process.argv.includes("--include-off") && step.fixCommand) || step.command,
 	}));
 

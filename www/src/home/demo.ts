@@ -31,11 +31,11 @@ const timed: Timed[] = SESSIONS.map((session) => {
 		previous = Math.max(typed + step.t / SPEED, previous + GAP);
 		steps.push(previous);
 	}
-	const look = Math.max(typed + session.lookAt / SPEED, previous + 0.7);
+	const look = Math.max(typed + session.pictureOpenedAt / SPEED, previous + 0.7);
 	const keys: [number, number][] = [
 		[typed, 0],
 		...session.steps.map((step, i): [number, number] => [steps[i] ?? 0, step.t]),
-		[look, session.lookAt],
+		[look, session.pictureOpenedAt],
 	];
 	return { session, typed, steps, look, total: look + HOLD, keys };
 });
@@ -57,7 +57,7 @@ for (const { session } of timed) {
 	const steps = session.steps
 		.map(
 			(step) =>
-				`<li class="step ${step.kind ?? ""}"><span class="at">${mmss(step.t)}</span><span class="mk" aria-hidden="true"></span><span class="txt">${escapeHtml(step.text)}${step.note ? ` <span class="n">· ${escapeHtml(step.note)}</span>` : ""}${step.error ? `<span class="err"><span><code>${escapeHtml(step.error)}</code></span></span>` : ""}</span></li>`,
+				`<li class="step ${step.kind ?? ""}"><span class="at">${mmss(step.t)}</span><span class="mk" aria-hidden="true"></span><span class="txt">${escapeHtml(step.text)}${step.checkDuration ? ` <span class="n">· ${escapeHtml(step.checkDuration)}</span>` : ""}${step.error ? `<span class="err"><span><code>${escapeHtml(step.error)}</code></span></span>` : ""}</span></li>`,
 		)
 		.join("");
 	left.insertAdjacentHTML(
@@ -121,7 +121,7 @@ const clockAt = (t: Timed, p: number) => {
 		const [p1, t1] = t.keys[i] ?? [0, 0];
 		if (p <= p1) return t0 + ((p - p0) / (p1 - p0)) * (t1 - t0);
 	}
-	return t.session.lookAt + (p - t.look) * SPEED;
+	return t.session.pictureOpenedAt + (p - t.look) * SPEED;
 };
 
 const draw = (i: number, p: number) => {

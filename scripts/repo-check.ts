@@ -83,13 +83,16 @@ export function withoutGitEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.Proc
 
 const INSTALL_FILES = ["package.json", "cli/package.json", "www/package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"];
 
+const makeRepoSoIgnoreRulesApply = (dir: string) =>
+	spawnSync("git", ["init", "--quiet"], { cwd: dir, env: withoutGitEnv() });
+
 export function exportIndex(root: string, dir: string): { installed: boolean } {
 	fs.rmSync(dir, { recursive: true, force: true });
 	fs.mkdirSync(dir, { recursive: true });
 	const run = (args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
 	const exported = run(["checkout-index", "--all", `--prefix=${dir}${path.sep}`]);
 	if (exported.status !== 0) throw new Error(`git checkout-index failed: ${exported.stderr}`);
-	spawnSync("git", ["init", "--quiet"], { cwd: dir, env: withoutGitEnv() });
+	makeRepoSoIgnoreRulesApply(dir);
 	const same = run(["diff", "--quiet", "--", ...INSTALL_FILES]).status === 0;
 	if (!same) return { installed: false };
 	for (const modules of ["node_modules", "cli/node_modules", "www/node_modules"]) {

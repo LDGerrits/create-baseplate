@@ -1,4 +1,4 @@
-// Each runs only if the one before it passed. In a step, {root} is the repo root, {dir} the place's
+// Each step runs only if the one before it passed. In a step, {root} is the repo root, {dir} the place's
 // folder, {place} its name, {game} the project file the place is built from
 // (gameProjectOf), {test} its copy for Jest, and, in a TypeScript game, {tsconfig} the tsconfig that compiles it (the
 // root's tsconfig.json, or tsconfig.<place>.json: Sloptor writes only inside its tsconfig's folder).

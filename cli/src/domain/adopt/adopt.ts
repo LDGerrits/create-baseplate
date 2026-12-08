@@ -64,7 +64,7 @@ export function templatePin(repo: string): string | undefined {
 	return undefined;
 }
 
-const SYNCBACK_SINCE = [7, 5];
+const SYNCBACK_SINCE = [7, 7];
 
 function rojoBeforeSyncback(project: ExistingProject): string | undefined {
 	const pin = project.manager?.pins.find((one) => one.repo.toLowerCase() === "rojo-rbx/rojo");
@@ -93,7 +93,7 @@ export function adoptionProblem(project: ExistingProject, named?: string, dir?: 
 		}
 		const old = rojoBeforeSyncback(project);
 		if (old !== undefined) {
-			return `${project.manager?.file} pins Rojo ${old}, and making a project from a place needs Rojo's syncback, which came in Rojo 7.5. Update the pin, then add Baseplate.`;
+			return `${project.manager?.file} pins Rojo ${old}, and making a project from a place needs Rojo's syncback, which came in Rojo 7.7. Update the pin, then add Baseplate.`;
 		}
 		if (dir !== undefined && fs.existsSync(path.join(dir, "src"))) {
 			return "It has a src folder already, where Baseplate would write the place's scripts. Move it aside, then add Baseplate.";

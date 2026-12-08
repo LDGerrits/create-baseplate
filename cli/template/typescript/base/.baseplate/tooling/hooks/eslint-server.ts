@@ -20,7 +20,7 @@ export type Reply = { results: Linted[]; fixed?: string[] } | { stale: true } | 
 
 export type Linter = (files: string[], check: boolean) => Promise<{ results: Linted[]; fixed: string[] }>;
 
-export const UNFIXED = new Set([
+export const UNFIXED_ON_EDIT = new Set([
 	"@typescript-eslint/no-unused-vars",
 	"prefer-const",
 	"@typescript-eslint/consistent-type-imports",
@@ -30,11 +30,11 @@ export const UNFIXED = new Set([
 ]);
 
 export const UNFIXED_BY_CHECK = new Set(
-	[...UNFIXED].filter((rule) => rule !== "@typescript-eslint/consistent-type-imports"),
+	[...UNFIXED_ON_EDIT].filter((rule) => rule !== "@typescript-eslint/consistent-type-imports"),
 );
 
 export const fixable = (ruleId: string | null, check: boolean) =>
-	ruleId === null || !(check ? UNFIXED_BY_CHECK : UNFIXED).has(ruleId);
+	ruleId === null || !(check ? UNFIXED_BY_CHECK : UNFIXED_ON_EDIT).has(ruleId);
 
 const IDLE_MS = 10 * 60 * 1000;
 const ANSWER_MS = 12_000;

@@ -49,12 +49,12 @@ export function generatorFor(language: Language) {
 		return entries.every((a, i) => entries.slice(i + 1).every((b) => !conflicts.has(pairKey(a, b))));
 	}
 
-	const withDefaults = (answers: Answers = {}): Answers => choicesFor(language, answers);
-	const defaults = () => withDefaults();
+	const choicesWith = (answers: Answers = {}): Answers => choicesFor(language, answers);
+	const defaults = () => choicesWith();
 
 	function flagsOf(answers: Answers): string {
 		const implied = (name: string) =>
-			withDefaults(Object.fromEntries(Object.entries(answers).filter(([other]) => other !== name)))[name];
+			choicesWith(Object.fromEntries(Object.entries(answers).filter(([other]) => other !== name)))[name];
 		return [
 			...(language === DEFAULT_LANGUAGE ? [] : [`--language ${language}`]),
 			...questions
@@ -117,7 +117,7 @@ export function generatorFor(language: Language) {
 	const recommended = defaults();
 
 	const alone = questions.flatMap((question) =>
-		question.values.slice(1).map((value) => withDefaults({ [question.name]: value })),
+		question.values.slice(1).map((value) => choicesWith({ [question.name]: value })),
 	);
 
 	const everything = (questions.find((question) => question.name === "ui")?.values ?? [""]).map((ui, i) => {
@@ -129,7 +129,7 @@ export function generatorFor(language: Language) {
 			const [first] = fits;
 			if (first !== undefined) chosen[question.name] = fits[i % fits.length] ?? first;
 		}
-		return withDefaults(chosen);
+		return choicesWith(chosen);
 	});
 
 	const unique = (games: Answers[]) => [...new Map(games.map((game) => [flagsOf(game), game])).values()];
