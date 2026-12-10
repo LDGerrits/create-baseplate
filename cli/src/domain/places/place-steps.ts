@@ -66,7 +66,8 @@ export function placeProject(base: { tree: Node }, name: string, place: string, 
 		if (node === undefined) throw new Error(`places: the template's project file has no ${side} mount`);
 		const own = typescript ? `../../out/${place}/${place}/src/${side}` : `src/${side}`;
 		const has = PLACE_FILES[language].some((file) => file.startsWith(`src/${side}/`));
-		node.$path = typescript ? `../../out/${place}/common/src/${side}` : `../common/src/${side}`;
+		const common = typescript ? `../../out/${place}/common/src/${side}` : `../common/src/${side}`;
+		node.$path = { optional: common };
 		node.Place = { $path: has ? own : { optional: own } };
 	}
 	return `${JSON.stringify({ name: `${name}-${place}`, tree }, undefined, "\t")}\n`;
