@@ -6,6 +6,7 @@ import { test } from "node:test";
 import type { UpdateDeps } from "../lib/updates.ts";
 import {
 	type Check,
+	checkKnownCheck,
 	checkOffCheck,
 	type DoctorHost,
 	envCheck,
@@ -194,6 +195,21 @@ test("steps the project turned off are named, with the command that shows what t
 	const check = checkOffCheck(some.host);
 	assert.equal(check?.status, "warn");
 	assert.match(check?.message ?? "", /analyze \(failing when adopted\), selene \(failing when adopted\)/);
+	assert.match(check?.fix ?? "", /check -- --include-off/);
+});
+
+test("problems the check lets through are counted by step", () => {
+	const { host, root } = setup();
+	write(root, ".baseplate/project.json", JSON.stringify({ language: "luau" }));
+	assert.equal(checkKnownCheck(host), undefined);
+	write(
+		root,
+		".baseplate/project.json",
+		JSON.stringify({ language: "luau", check: { known: { analyze: { "src/a.luau": 2, "src/b.luau": 1 } } } }),
+	);
+	const check = checkKnownCheck(host);
+	assert.equal(check?.status, "warn");
+	assert.match(check?.message ?? "", /analyze \(3 in 2 files\)/);
 	assert.match(check?.fix ?? "", /check -- --include-off/);
 });
 

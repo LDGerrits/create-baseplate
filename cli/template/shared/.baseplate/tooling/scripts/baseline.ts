@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { gameRoot, RECORD_FILE } from "../lib/game.ts";
-import { readCheckOff } from "../lib/rules.ts";
+import { type Known, readCheckKnown, readCheckOff } from "../lib/rules.ts";
 
 export const REASON = "failing when adopted";
 /** Steps no one can turn off: another step works on what they make, so passing without them would check stale files. */
@@ -22,23 +22,68 @@ export function excerpt(output: string, lines = 12): string {
 	].join("\n");
 }
 
-/** The record's text with `steps` turned off in `check.off`, in the file's own indentation. */
-export function withStepsOff(text: string, steps: string[], reason = REASON): string {
-	const record = JSON.parse(text) as { check?: { off?: Record<string, string> } };
-	const off = { ...record.check?.off };
-	for (const step of steps) off[step] ??= reason;
-	record.check = { ...record.check, off };
+interface CheckRecord {
+	check?: { off?: Record<string, string>; known?: Known };
+}
+
+/** The record's text after `change`, in the file's own indentation. */
+function edited(text: string, change: (record: CheckRecord) => void): string {
+	const record = JSON.parse(text) as CheckRecord;
+	change(record);
 	const eol = text.includes("\r\n") ? "\r\n" : "\n";
 	const body = text.replace(/\s+$/, "");
 	const indent = body.includes("\n") ? (/^([ \t]+)"/m.exec(body)?.[1] ?? "\t") : undefined;
 	return `${JSON.stringify(record, undefined, indent).replaceAll("\n", eol)}${text === body ? "" : eol}`;
 }
 
+/** The record's text with `steps` turned off in `check.off`. */
+export function withStepsOff(text: string, steps: string[], reason = REASON): string {
+	return edited(text, (record) => {
+		const off = { ...record.check?.off };
+		for (const step of steps) off[step] ??= reason;
+		record.check = { ...record.check, off };
+	});
+}
+
+/** The record's text with `files`' problems in `check.known` for `step`, or with none for it. */
+export function withKnown(text: string, step: string, files: Record<string, number> | undefined): string {
+	return edited(text, (record) => {
+		const { [step]: had = {}, ...known } = record.check?.known ?? {};
+		if (files !== undefined) {
+			const names = [...new Set([...Object.keys(had), ...Object.keys(files)])].sort();
+			known[step] = Object.fromEntries(names.map((file) => [file, Math.max(had[file] ?? 0, files[file] ?? 0)]));
+		}
+		record.check = { ...record.check, known };
+	});
+}
+
+export interface Failed {
+	name: string;
+	output: string;
+	/** Its problems counted by file, when all of them could be. */
+	files?: Record<string, number>;
+}
+
+/**
+ * What to do with each failed step: record its problems by file, turn it off whole, or leave it
+ * failing, as for what an earlier run's record doesn't cover, which is new work.
+ */
+export function sortFailed(failed: Failed[], known: Known, recordedNow: ReadonlySet<string>) {
+	const stuck = failed.filter(({ name }) => NEVER_OFF.has(name) || (name in known && !recordedNow.has(name)));
+	const rest = failed.filter((step) => !stuck.includes(step));
+	return {
+		count: rest.filter((step) => step.files !== undefined),
+		turnOff: rest.filter((step) => step.files === undefined),
+		stuck,
+	};
+}
+
 if (import.meta.main) {
 	const root = gameRoot();
 	const recordFile = path.join(root, RECORD_FILE);
 	const turnedOff: string[] = [];
-	let stuck: { step: string; output: string }[] = [];
+	const recordedNow = new Set<string>();
+	let stuck: Failed[] = [];
 	let passed = false;
 	let last = "";
 	for (let round = 0; round < MOST_ROUNDS && !passed; round++) {
@@ -53,36 +98,43 @@ if (import.meta.main) {
 		);
 		last = `${result.stdout}${result.stderr}`.trim();
 		if (!fs.existsSync(report)) {
-			console.error(`The check couldn't run, so nothing was turned off:\n${last}`);
+			console.error(`The check couldn't run, so nothing was recorded:\n${last}`);
 			process.exit(1);
 		}
-		const { failed } = JSON.parse(fs.readFileSync(report, "utf8")) as { failed: { name: string; output: string }[] };
+		const { failed } = JSON.parse(fs.readFileSync(report, "utf8")) as { failed: Failed[] };
 		fs.rmSync(path.dirname(report), { recursive: true, force: true });
 		passed = failed.length === 0 && result.status === 0;
-		const fresh = failed
-			.map(({ name }) => name)
-			.filter((step) => !(step in readCheckOff(root)) && !NEVER_OFF.has(step));
 		if (passed) break;
-		stuck = failed
-			.filter(({ name }) => NEVER_OFF.has(name))
-			.map(({ name, output }) => ({ step: name, output: excerpt(output) }));
-		if (fresh.length === 0 && stuck.length > 0) break;
-		if (fresh.length === 0) {
+		const sorted = sortFailed(failed, readCheckKnown(root), recordedNow);
+		stuck = sorted.stuck;
+		if (sorted.count.length + sorted.turnOff.length === 0) {
+			if (stuck.length > 0) break;
 			console.error(`The check still fails, on something that isn't a step:\n${last}`);
 			process.exit(1);
 		}
-		fs.writeFileSync(recordFile, withStepsOff(fs.readFileSync(recordFile, "utf8"), fresh));
-		turnedOff.push(...fresh);
+		let record = fs.readFileSync(recordFile, "utf8");
+		for (const { name, files } of sorted.count) {
+			record = withKnown(record, name, files);
+			recordedNow.add(name);
+		}
+		const off = sorted.turnOff.map(({ name }) => name);
+		for (const name of off) if (recordedNow.delete(name)) record = withKnown(record, name, undefined);
+		if (off.length > 0) record = withStepsOff(record, off);
+		turnedOff.push(...off);
+		fs.writeFileSync(recordFile, record);
 	}
 	if (!passed && stuck.length === 0) {
-		console.error(`The check still fails after turning off ${turnedOff.join(", ")}:\n${last}`);
+		console.error(`The check still fails after ${MOST_ROUNDS} rounds:\n${last}`);
 		process.exit(1);
 	}
 	console.log(
 		JSON.stringify({
 			off: Object.keys(readCheckOff(root)),
 			turnedOff,
-			...(passed || stuck.length === 0 ? {} : { failing: stuck }),
+			known: readCheckKnown(root),
+			...(passed || stuck.length === 0
+				? {}
+				: { failing: stuck.map(({ name, output }) => ({ step: name, output: excerpt(output) })) }),
 		}),
 	);
 }

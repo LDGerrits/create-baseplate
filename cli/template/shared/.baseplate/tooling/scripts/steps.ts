@@ -3,8 +3,9 @@
 //
 // Flags: --ci (no fixes, full output; `mise run ci`), --quiet (the packages install silently),
 // --verbose (every step's output), --all (no step skipped for unchanged tooling), --include-off (the
-// steps check.off turns off run too), --baseline (what check.off turns off isn't compared with the
-// last commit), --failed <file> (the failed steps and their output, as JSON, for baseline.ts).
+// steps check.off turns off run too, and the problems check.known records fail), --baseline (what the
+// record turns off isn't compared with the last commit), --failed <file> (the failed steps, their
+// output and their problems counted by file, as JSON, for baseline.ts).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -12,8 +13,9 @@ import os from "node:os";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
 import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
-import { ALL_RULES, readCheckOff, readRules, turnedOffSinceCommit } from "../lib/rules.ts";
+import { ALL_RULES, type Known, readCheckKnown, readCheckOff, readRules, turnedOffSinceCommit } from "../lib/rules.ts";
 import { NEVER_OFF } from "./baseline.ts";
+import { countByFile, judge, type Reader } from "./known.ts";
 
 export interface Step {
 	name: string;
@@ -30,10 +32,20 @@ export interface Step {
 	warm?: boolean;
 	/** Why the game has no use for this step, which leaves it out of the check. */
 	off?: string;
+	/** For a step whose problems are each in a file, so that those a project already had can be let through. */
+	perFile?: {
+		read: Reader;
+		/** The command whose output `read` reads, where the step's usual ones print something else. */
+		command?: string;
+		/** The command that formats `files`: those with nothing recorded, so the recorded ones aren't rewritten. */
+		format?: (files: string[]) => string;
+	};
 }
 
 export interface Finished {
 	ok: boolean;
+	/** The command's exit code; a tool that found problems exits with 1. */
+	code?: number;
 	output: string;
 	seconds: number;
 }
@@ -118,6 +130,51 @@ export function runSteps(steps: Step[], schedule: Schedule): Promise<Map<string,
 	});
 }
 
+/** Runs steps as `launch` does, passing one where no file has more problems than `known` records. */
+export function letKnownThrough(launch: (step: Step) => Launched, known: Known, fix: boolean) {
+	const allowed = new Map<string, number>();
+	const files = new Map<string, Record<string, number>>();
+	const again = (step: Step) => {
+		const launched = launch({ ...step, warm: false });
+		launched.go();
+		return launched.done;
+	};
+	const through = (step: Step): Launched => {
+		const launched = launch(step);
+		const { perFile } = step;
+		if (perFile === undefined) return launched;
+		const recorded = known[step.name];
+		const read = (result: Finished) => (result.code === 1 ? perFile.read(result.output) : undefined);
+		const done = launched.done.then(async (first) => {
+			let result = first;
+			let found = read(result);
+			if (fix && recorded !== undefined && perFile.format !== undefined && found !== undefined) {
+				const fresh = Object.keys(countByFile(found.problems)).filter((file) => !(file in recorded));
+				if (fresh.length > 0) {
+					await again({ ...step, command: perFile.format(fresh) });
+					result = await again(step);
+					found = read(result);
+				}
+			}
+			if (found === undefined) return result;
+			files.set(step.name, countByFile(found.problems));
+			if (recorded === undefined) return result;
+			const verdict = judge(found, recorded);
+			if (!verdict.ok) return { ...result, output: verdict.report };
+			allowed.set(step.name, verdict.allowed);
+			return { ...result, ok: true };
+		});
+		return { ...launched, done };
+	};
+	return { launch: through, allowed, files };
+}
+
+/** `steps` without the waits on formatters and linters, which only report: for `--include-off`. */
+export function unblocked(steps: Step[]): Step[] {
+	const reports = new Set(steps.filter((step) => step.format || step.perFile).map((step) => step.name));
+	return steps.map((step) => ({ ...step, needs: step.needs.filter((need) => !reports.has(need)) }));
+}
+
 export const ROOT = gameRoot();
 const ci = process.argv.includes("--ci");
 const verb = ci ? "ci" : "check";
@@ -175,7 +232,7 @@ export function prepare(): GameModel {
 	return model;
 }
 
-function applyCheckOff(steps: Step[]) {
+function applyCheckOff(steps: Step[], known: Known) {
 	const recordedOff = process.argv.includes("--include-off") ? {} : readCheckOff(ROOT);
 	const impossible = Object.keys(recordedOff).filter(
 		(name) => NEVER_OFF.has(name) && steps.some((s) => s.name === name),
@@ -191,19 +248,28 @@ function applyCheckOff(steps: Step[]) {
 			`.baseplate/project.json's check.off names ${unknown.join(", ")}, which the check has no step for here. Its steps: ${steps.map((step) => step.name).join(", ")}. Delete the entry.`,
 		);
 	}
+	const uncounted = Object.keys(known).filter(
+		(name) => !steps.some((step) => step.name === name && step.perFile !== undefined),
+	);
+	if (uncounted.length > 0) {
+		fail(
+			`.baseplate/project.json's check.known records problems for ${uncounted.join(", ")}, which the check can't count by file here. The steps it can: ${steps.flatMap((step) => (step.perFile === undefined ? [] : [step.name])).join(", ")}. Delete the entry.`,
+		);
+	}
 	const sinceCommit: { added: string[]; note?: string } = process.argv.includes("--baseline")
 		? { added: [] }
 		: turnedOffSinceCommit(ROOT);
 	if (sinceCommit.added.length > 0) {
 		fail(
-			`.baseplate/project.json turns off ${sinceCommit.added.join(", ")}, which the last commit doesn't. Only the user turns off steps and rules, and commits that change themselves: if you didn't mean to, restore it (\`git checkout -- .baseplate/project.json\`), fix what the step or rule reports, and tell the user.`,
+			`.baseplate/project.json lets through more than the last commit does: ${sinceCommit.added.join(", ")}. Only the user turns off steps and rules or records problems, and commits that change themselves: if you didn't mean to, restore it (\`git checkout -- .baseplate/project.json\`), fix what the check reports, and tell the user.`,
 		);
 	}
 	for (const step of steps) {
 		const why = recordedOff[step.name];
 		if (why !== undefined && step.off === undefined) step.off = why;
 	}
-	return sinceCommit.note !== undefined && Object.keys(recordedOff).length > 0 ? sinceCommit.note : undefined;
+	const recorded = Object.keys(recordedOff).length + Object.keys(known).length;
+	return sinceCommit.note !== undefined && recorded > 0 ? sinceCommit.note : undefined;
 }
 
 const toolingFile = (file: string) =>
@@ -238,7 +304,10 @@ export interface CheckOptions {
 }
 
 export async function runCheck(model: GameModel, steps: Step[], options: CheckOptions = {}): Promise<never> {
-	const note = applyCheckOff(steps);
+	const includeOff = process.argv.includes("--include-off");
+	const baseline = process.argv.includes("--baseline");
+	const known = includeOff ? {} : readCheckKnown(ROOT);
+	const note = applyCheckOff(steps, known);
 	const { default: spawn } = await import("cross-spawn");
 	const verbose = process.argv.includes("--verbose");
 	const everything = process.argv.includes("--all") || (process.env.CI ?? "") !== "";
@@ -250,7 +319,8 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 		const done = new Promise<Finished>((resolve) => {
 			const [command = "", ...args] = words(step.command);
 			let output = "";
-			const finish = (ok: boolean) => resolve({ ok, output, seconds: (performance.now() - since) / 1000 });
+			const finish = (code: number | null) =>
+				resolve({ ok: code === 0, code: code ?? undefined, output, seconds: (performance.now() - since) / 1000 });
 			const child = spawn(command, args, {
 				cwd: ROOT,
 				stdio: [step.warm === true ? "pipe" : "ignore", "pipe", "pipe"],
@@ -269,9 +339,9 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 			child.stderr?.on("data", take);
 			child.on("error", (error) => {
 				output += `${command}: ${error.message}\n`;
-				finish(false);
+				finish(null);
 			});
-			child.on("close", (code) => finish(code === 0));
+			child.on("close", finish);
 		});
 		return { done, go, cancel };
 	};
@@ -291,13 +361,16 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	const list = used.map((step) => ({
 		...step,
 		needs: needsThatRun(step.needs),
-		command: (!ci && !process.argv.includes("--include-off") && step.fixCommand) || step.command,
+		command:
+			(step.name in known || baseline ? step.perFile?.command : undefined) ??
+			((!ci && !includeOff && step.fixCommand) || step.command),
 	}));
+	const through = letKnownThrough(launch, known, !ci && !baseline && !includeOff);
 
 	let formatted: { files?: string; tooling?: string } | undefined;
 	let toolingUnchanged = false;
-	const statuses = await runSteps(list, {
-		launch,
+	const statuses = await runSteps(includeOff ? unblocked(list) : list, {
+		launch: through.launch,
 		unchanged: (step) =>
 			step.tooling === true && toolingUnchanged ? "tooling unchanged since it last passed" : undefined,
 		onFormatted: () => {
@@ -368,7 +441,8 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	const failedAt = process.argv.indexOf("--failed");
 	const report = failedAt === -1 ? undefined : process.argv[failedAt + 1];
 	if (report !== undefined) {
-		fs.writeFileSync(report, JSON.stringify({ failed: failed.map(({ name, output }) => ({ name, output })) }));
+		const counted = failed.map(({ name, output }) => ({ name, output, files: through.files.get(name) }));
+		fs.writeFileSync(report, JSON.stringify({ failed: counted }));
 	}
 	if (failed.length > 0 || blocked.length > 0) {
 		const hints = options.hints?.(failed.map((step) => step.output).join("\n")) ?? [];
@@ -389,8 +463,13 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	}
 	const { off: rulesOff, starter } = readRules();
 	const skipped = list.filter((step) => statuses.get(step.name)?.state === "unchanged").map((step) => step.name);
+	const allowed = [...through.allowed];
+	const knownNote =
+		allowed.length === 0
+			? ""
+			: `; known problems let through: ${allowed.reduce((sum, [, count]) => sum + count, 0)} (${allowed.map(([name, count]) => `${name} ${count}`).join(", ")})`;
 	console.log(
-		`✓ ${verb} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 && (starter || rulesOff.size < ALL_RULES.length) ? `; rules off: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""}${note === undefined ? "" : `; ${note}`})`,
+		`✓ ${verb} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${knownNote}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 && (starter || rulesOff.size < ALL_RULES.length) ? `; rules off: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""}${note === undefined ? "" : `; ${note}`})`,
 	);
 	process.exit(0);
 }

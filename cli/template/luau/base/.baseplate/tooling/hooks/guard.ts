@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { type GameSettings, gameProjectOf, gameRoot, gameSettings, RECORD_FILE } from "../lib/game.ts";
-import { checkOffAdded, rulesTurnedOff } from "../lib/rules.ts";
+import { checkKnownRaised, checkOffAdded, rulesTurnedOff } from "../lib/rules.ts";
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { runsScript } from "./shell-words.ts";
@@ -103,7 +103,7 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 			: "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready.";
 	}
 	if (runsScript(command, "baseline.ts") || /--baseline(?=\s|$)/.test(bare)) {
-		return ".baseplate/tooling/scripts/baseline.ts turns off the check's failing steps, which is the user's call: fix what the check reports, or ask the user.";
+		return ".baseplate/tooling/scripts/baseline.ts makes the check let through what fails now, which is the user's call: fix what the check reports, or ask the user.";
 	}
 	if (runsScript(command, "with-env.ts")) {
 		return ".baseplate/tooling/scripts/with-env.ts hands .env's keys to the command after it; only mise's tasks run it. Run the task that needs them (`mise run test:engine`, `ui`, `errors`), or ask the user.";
@@ -343,6 +343,10 @@ function rulesReason(
 	const stepsOff = [...new Set(afters.flatMap((after) => checkOffAdded(current, after)))];
 	if (stepsOff.length > 0) {
 		return `Turning off the check's step ${stepsOff.map((step) => `\`${step}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this project should skip it (\`check.off\` in .baseplate/project.json). Taking a step out of that list, to turn it back on, is fine.`;
+	}
+	const raised = [...new Set(afters.flatMap((after) => checkKnownRaised(current, after)))];
+	if (raised.length > 0) {
+		return `Recording more problems for the check to let through (${raised.join(", ")}) is the user's call: fix what it reports, or ask the user (\`check.known\` in .baseplate/project.json). Lowering a count or removing an entry, once problems are fixed, is fine.`;
 	}
 	const off = [...new Set(afters.flatMap((after) => rulesTurnedOff(current, after)))];
 	if (off.length === 0) return undefined;

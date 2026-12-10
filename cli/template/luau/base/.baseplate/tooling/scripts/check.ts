@@ -1,21 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
+import { editorProblems, luauLspProblems, seleneProblems, styluaProblems } from "./known.ts";
 import { prepare, ROOT, runCheck, type Step, workflowFiles } from "./steps.ts";
 
 const model = prepare();
 const FORMATTED = ["stylua", "format"];
 const luauFolders = [...model.roots, ...model.tests];
+// StyLua skips hidden folders, so the tooling's own Luau (the Lune scripts) is named. An adopted
+// project's style isn't the one they are written in.
+const formatted = model.adopted ? "." : ". .baseplate/tooling";
 const workflows = workflowFiles();
 const nothingToPin =
 	model.toolManager === undefined &&
 	(model.adopted || !fs.existsSync(path.join(ROOT, ".baseplate", "tooling", "kit-tools.json")));
 
 const steps: Step[] = [
-	// StyLua skips hidden folders, so the tooling's own Luau (the Lune scripts) is named.
 	{
 		name: "stylua",
-		command: "stylua --check . .baseplate/tooling",
-		fixCommand: "stylua . .baseplate/tooling",
+		command: `stylua --check ${formatted}`,
+		fixCommand: `stylua ${formatted}`,
+		perFile: {
+			read: styluaProblems,
+			command: `stylua --check --output-format=json ${formatted}`,
+			format: (files) => `stylua ${files.map((file) => `"${file}"`).join(" ")}`,
+		},
 		needs: ["generate"],
 		format: true,
 		off: model.tools.stylua ? undefined : "no stylua.toml",
@@ -70,6 +78,7 @@ const steps: Step[] = [
 		command:
 			'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/analyze.ts"',
 		needs: FORMATTED,
+		perFile: { read: luauLspProblems },
 	},
 	{
 		name: "analyze-tooling",
@@ -78,7 +87,12 @@ const steps: Step[] = [
 		tooling: true,
 		ownTooling: true,
 	},
-	{ name: "editor", command: "node .baseplate/tooling/scripts/editor.ts", needs: ["analyze"] },
+	{
+		name: "editor",
+		command: "node .baseplate/tooling/scripts/editor.ts",
+		needs: ["analyze"],
+		perFile: { read: editorProblems },
+	},
 	{
 		name: "editor-tooling",
 		command: "node .baseplate/tooling/scripts/editor.ts --tooling",
@@ -89,6 +103,7 @@ const steps: Step[] = [
 	{
 		name: "selene",
 		command: `selene ${luauFolders.join(" ")}`,
+		perFile: { read: seleneProblems, command: `selene --display-style=quiet ${luauFolders.join(" ")}` },
 		needs: FORMATTED,
 		off: !model.tools.selene ? "no selene.toml" : luauFolders.length === 0 ? "no source folders" : undefined,
 	},

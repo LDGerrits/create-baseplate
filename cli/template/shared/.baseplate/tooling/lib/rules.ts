@@ -115,8 +115,57 @@ export function checkOffAdded(before: string, after: string): string[] {
 	return Object.keys(checkOffIn(after)).filter((step) => !(step in had));
 }
 
+/** For each step, the problems each file may have: `"check": { "known": { "selene": { "src/a.luau": 2 } } }`. */
+export type Known = Record<string, Record<string, number>>;
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
 /**
- * What the record turns off (`check.off` steps, `rules`) that the version the user
+ * The problems a project had when Baseplate was added, which the check lets through while the step
+ * stays on: a file may have as many as recorded, counted rather than matched since lines move.
+ */
+export function checkKnownIn(text: string): Known {
+	const known = (recordIn(text) as { check?: { known?: unknown } } | undefined)?.check?.known;
+	if (!isObject(known)) return {};
+	return Object.fromEntries(
+		Object.entries(known).flatMap(([step, files]) => {
+			const counted = isObject(files)
+				? Object.entries(files).filter(
+						(entry): entry is [string, number] => Number.isInteger(entry[1]) && (entry[1] as number) > 0,
+					)
+				: [];
+			return counted.length === 0 ? [] : [[step, Object.fromEntries(counted)]];
+		}),
+	);
+}
+
+export function readCheckKnown(root: string = gameRoot()): Known {
+	return checkKnownIn(recordText(root));
+}
+
+/** The entries `after` lets more through for than `before` does, as `step["file"]`. */
+export function checkKnownRaised(before: string, after: string): string[] {
+	const had = checkKnownIn(before);
+	return Object.entries(checkKnownIn(after)).flatMap(([step, files]) =>
+		Object.entries(files).flatMap(([file, count]) =>
+			count > (had[step]?.[file] ?? 0) ? [`${step}[${JSON.stringify(file)}]`] : [],
+		),
+	);
+}
+
+export function knownSummary(known: Known): string {
+	return Object.entries(known)
+		.map(([step, files]) => {
+			const counts = Object.values(files);
+			const total = counts.reduce((sum, count) => sum + count, 0);
+			return `${step} (${total} in ${counts.length} file${counts.length === 1 ? "" : "s"})`;
+		})
+		.join(", ");
+}
+
+/**
+ * What the record turns off (`check.off` steps, `check.known` problems, `rules`) that the version the user
  * committed doesn't: HEAD's, or the index's while a commit is in progress (git sets GIT_INDEX_FILE for its
  * hooks), so the user's own commit of the change passes. Turning one off is the user's call, and this is
  * where it is judged, whatever wrote the file: the guard's edit checks are only the early warning. With no
@@ -147,6 +196,7 @@ export function turnedOffSinceCommit(
 	return {
 		added: [
 			...checkOffAdded(shown.stdout, current).map((step) => `check.off.${step}`),
+			...checkKnownRaised(shown.stdout, current).map((entry) => `check.known.${entry}`),
 			...rulesTurnedOff(shown.stdout, current).map((rule) => `rules.${rule}`),
 		],
 	};
