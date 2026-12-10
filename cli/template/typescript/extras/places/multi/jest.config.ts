@@ -3,8 +3,10 @@ import type { ConfigInput } from "@isentinel/jest-roblox";
 import { pathsIn } from "../../.baseplate/tooling/lib/rojo-project.ts";
 
 const project = "test.PLACE.project.json";
-const compiledFolders = pathsIn(JSON.parse(fs.readFileSync(new URL(`../../${project}`, import.meta.url), "utf8"))).filter(
-	(mount) => mount.startsWith("out/"),
+const fromRoot = (file: string) => new URL(`../../${file}`, import.meta.url);
+// A mount the project marks optional has no folder when the place has no code there.
+const compiledFolders = pathsIn(JSON.parse(fs.readFileSync(fromRoot(project), "utf8"))).filter(
+	(mount) => mount.startsWith("out/") && fs.existsSync(fromRoot(mount)),
 );
 
 export default {

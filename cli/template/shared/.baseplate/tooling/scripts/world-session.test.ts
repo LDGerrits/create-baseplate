@@ -555,7 +555,8 @@ test("a merged world a stopped sync left behind is put back before a rebuild, wi
 });
 
 test("in a multi-place game, a place's sync waits for another place's to finish, and takes over a lock left behind", () => {
-	const top = fs.mkdtempSync(path.join(os.tmpdir(), "world-session-"));
+	// macOS's temp folder is behind a symlink, and the lock records the resolved path.
+	const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "world-session-")));
 	try {
 		const dir = path.join(top, "projects", "lobby");
 		const shared = path.join(top, "projects", "common", "world");
