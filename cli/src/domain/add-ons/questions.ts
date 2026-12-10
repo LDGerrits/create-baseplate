@@ -13,6 +13,8 @@ export interface AddOn {
 	readonly topic: string;
 	readonly note?: string;
 	readonly onlyFit?: string;
+	/** Answered by its flag alone: the prompt takes the default. */
+	readonly flagOnly?: boolean;
 }
 
 export const NONE = "none";
@@ -31,6 +33,7 @@ const layout: AddOn = {
 	topic: "the code's folders, Rojo's standard ones or a folder per feature with Rogen",
 	note: "with --places multi, rogen is taken",
 	onlyFit: "Several places need Rogen, so it is used.",
+	flagOnly: true,
 };
 
 const places: AddOn = {
@@ -52,13 +55,13 @@ const managed: AddOn = {
 	valueName: "mode",
 	question: "Should the map live in files, or stay in Studio?",
 	choices: [
-		{ value: "partial", label: "In Studio" },
 		{ value: "full", label: "In files" },
+		{ value: "partial", label: "In Studio" },
 	],
-	// Roblox recommends partial management for most teams: fully managed places can't use Team Create.
-	defaultValue: "partial",
+	defaultValue: "full",
 	allowNone: false,
 	group: "shape",
+	flagOnly: true,
 	topic: "where the map lives, in files (full) or in Studio (partial)",
 };
 
@@ -68,8 +71,8 @@ const assets: AddOn = {
 	valueName: "tool",
 	question: "Would you like to use Asphalt to upload images and sounds?",
 	choices: [{ value: "asphalt", label: "Asphalt" }],
-	defaultValue: NONE,
-	defaultByManaged: { full: "asphalt" },
+	defaultValue: "asphalt",
+	defaultByManaged: { partial: NONE },
 	allowNone: true,
 	group: "stack",
 };
