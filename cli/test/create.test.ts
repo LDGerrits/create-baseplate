@@ -27,7 +27,7 @@ test("creates a named project an agent can read", () => {
 	assert.equal(result.ok, true);
 	assert.equal(result.name, "coin-rush");
 	assert.equal(result.nextSteps[0], "cd games/coin-rush");
-	assert.match(result.nextSteps[1] ?? "", /^npx create-baseplate@\S+ setup$/);
+	assert.match(result.nextSteps[1] ?? "", /^node \S+index\.js setup$/);
 
 	const dir = path.join(cwd, "games/coin-rush");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -123,7 +123,7 @@ test("leaves the first commit to setup when the add-ons' packages aren't in the 
 	assert.equal(result.git, true);
 	assert.equal(result.committed, false);
 	assert.match(result.warnings.join("\n"), /Nothing is committed yet/);
-	assert.match(result.nextSteps.join("\n"), /create-baseplate@\S+ setup\nmise run dev$/);
+	assert.match(result.nextSteps.join("\n"), /index\.js setup\nmise run dev$/);
 	const log = spawnSync("git", ["log"], { cwd: path.join(cwd, "my-game"), encoding: "utf8" });
 	assert.notEqual(log.status, 0, "no commit yet");
 });
@@ -265,7 +265,7 @@ test("exits non-zero when the first commit fails, leaving the game uncommitted",
 	assert.equal(result.committed, false);
 	assert.match(result.error, /first commit failed/);
 	assert.match(result.error, /lint error in src\/a\.ts/);
-	assert.match(result.nextSteps.join("\n"), /create-baseplate@\S+ setup/);
+	assert.match(result.nextSteps.join("\n"), /index\.js setup/);
 	assert.ok(fs.existsSync(path.join(result.dir, "AGENTS.md")), "the game stays");
 	assert.notEqual(spawnSync("git", ["log"], { cwd: result.dir }).status, 0, "no commit");
 
@@ -292,10 +292,7 @@ test("exits non-zero when the first commit fails, leaving the game uncommitted",
 		},
 	);
 	assert.equal(text.status, 1);
-	assert.match(
-		stripVTControlCharacters(text.stderr + text.stdout),
-		/first commit failed[\s\S]*create-baseplate@\S+ setup/,
-	);
+	assert.match(stripVTControlCharacters(text.stderr + text.stdout), /first commit failed[\s\S]*index\.js setup/);
 });
 
 test("names the game apart from its folder with --name", () => {

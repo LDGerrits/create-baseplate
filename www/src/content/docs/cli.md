@@ -66,7 +66,7 @@ cd my-game
 npx create-baseplate setup
 ```
 
-`setup` finishes a game whose tools aren't installed: one created without mise or with `--no-install`, one whose install failed, or a fresh clone. It offers to install mise if it's missing (without a terminal it says the command instead), installs the tools and packages as creating does, and makes the first commit if the game has none, which runs the check. It is safe to rerun, and leaves a game's history and uncommitted work alone. It exits with 1 and says what to do when mise or git's name and email are missing, or the install or the commit fails.
+`setup` finishes a game whose tools aren't installed: one created without mise or with `--no-install`, one whose install failed, or a fresh clone. It offers to install mise if it's missing (without a terminal it says the command instead), installs the tools and packages as creating does, and makes the first commit if the game has none, which runs the check. It is safe to rerun: in a game that is committed already it only installs, leaving your files, your lockfiles and your history as they are, so run `mise run check` yourself. Run it in the game's top folder. It exits with 1 and says what to do when mise or git's name and email are missing, or the install or the commit fails.
 
 ## An empty project
 

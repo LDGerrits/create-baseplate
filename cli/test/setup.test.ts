@@ -57,15 +57,21 @@ test("setup locks the tools mise.lock doesn't record yet", posix, () => {
 	assert.deepEqual(mise.calls().slice(0, 3), ["trust --quiet .", "lock", "install"]);
 });
 
-test("setup leaves a game's history alone", posix, () => {
+test("setup in a committed game installs it and leaves its history, files and lockfile alone", posix, () => {
 	const dir = uninstalledGame();
-	spawnSync("git", ["commit", "--quiet", "--allow-empty", "--message", "mine"], {
-		cwd: dir,
-		env: { ...process.env, ...GIT_IDENTITY },
-	});
+	fs.writeFileSync(path.join(dir, "biome.json"), "{}\n");
+	fs.writeFileSync(path.join(dir, "package.json"), "{}\n");
+	const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, env: { ...process.env, ...GIT_IDENTITY } });
+	git("add", "--all");
+	git("commit", "--quiet", "--message", "mine");
 	fs.writeFileSync(path.join(dir, "wip.txt"), "not ready\n");
-	assert.equal(setup(dir, withMise(fakeMise().bin)).status, 0);
+	const mise = fakeMise();
+	const run = setup(dir, withMise(mise.bin));
+	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.equal(commits(dir).trim().split("\n").length, 1);
+	assert.ok(!mise.calls().some((call) => call.includes("biome")), "no formatting of work in progress");
+	assert.ok(mise.calls().includes("exec -- pnpm install --frozen-lockfile --silent"));
+	assert.match(run.stdout, /mise run check/);
 });
 
 test("setup stops at a failed install, uncommitted", posix, () => {

@@ -5,13 +5,23 @@ import { logger } from "../../base/logger.ts";
 
 export interface NextStepsState {
 	installed: boolean;
-	version: string;
+	setup: string;
 	commit: boolean;
 	identity?: boolean;
 	place: string;
 }
 
 const quoted = (text: string) => (/^[\w./@+-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`);
+
+/** A build that npm didn't install, such as a checkout's, isn't what `npx create-baseplate` would fetch. */
+export function setupCommand(
+	version: string,
+	cli = process.argv[1] ?? "",
+	agent = process.env.npm_config_user_agent ?? "",
+): string {
+	if (!/[/\\]node_modules[/\\]/.test(cli)) return `node ${quoted(cli)} setup`;
+	return `${agent.startsWith("pnpm") ? "pnpm dlx" : "npx"} create-baseplate@${version} setup`;
+}
 
 export function nextSteps(dir: string, state: NextStepsState): string[] {
 	const relative = path.relative(process.cwd(), dir);
@@ -28,7 +38,7 @@ export function nextSteps(dir: string, state: NextStepsState): string[] {
 					...(state.commit ? ['git add --all && git commit --message "Initial commit from create-baseplate"'] : []),
 					"mise run check",
 				]
-			: [`npx create-baseplate@${state.version} setup`]),
+			: [state.setup]),
 		dev,
 	];
 }

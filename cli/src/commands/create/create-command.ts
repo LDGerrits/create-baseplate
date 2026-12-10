@@ -12,7 +12,7 @@ import { findMise, noMiseMessage } from "../../domain/game/mise.ts";
 import { offerMise } from "../../domain/game/offer-mise.ts";
 import { type Rendered, renderGame } from "../../domain/game/render.ts";
 import { PLACES } from "../../domain/places/place-steps.ts";
-import { logNextSteps, nextSteps, showNextSteps } from "./next-steps.ts";
+import { logNextSteps, nextSteps, setupCommand, showNextSteps } from "./next-steps.ts";
 import { runCli } from "./options.ts";
 import { type Commit, firstCommit, type Git, type Install } from "./outcome.ts";
 
@@ -80,7 +80,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 			: []),
 		...(commit.state === "no-identity"
 			? [
-					"Nothing is committed yet: git doesn't know your name and email, which every commit records. Set them (the next steps show how), then commit.",
+					"Nothing is committed yet: git doesn't know your name and email, which every commit records. The next steps set them.",
 				]
 			: []),
 		...(commit.state === "waiting"
@@ -95,7 +95,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	const installed = install.state === "installed";
 	const steps = {
 		installed,
-		version,
+		setup: setupCommand(version),
 		commit: commit.state === "waiting" || commit.state === "failed" || commit.state === "no-identity",
 		identity: commit.state !== "no-identity",
 		place,
