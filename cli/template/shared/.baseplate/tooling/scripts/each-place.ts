@@ -130,8 +130,9 @@ if (parallel && targets.length > 1) {
 		}),
 	);
 	for (const { code, text } of outputs) if (!quiet || code !== 0) process.stdout.write(text);
-	const failed = outputs.find(({ code }) => code !== 0);
-	if (failed !== undefined) process.exit(failed.code);
+	// The highest code, so a place whose tool crashed isn't hidden behind one that only found problems.
+	const worst = Math.max(...outputs.map(({ code }) => code));
+	if (worst !== 0) process.exit(worst);
 } else {
 	for (const target of targets) {
 		let text = "";

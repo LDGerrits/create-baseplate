@@ -128,3 +128,12 @@ test("more problems than recorded in a file fails, and shows all of that file's"
 	assert.match(report, /^a: 2 problems, 1 recorded\na:0\na:1$/m);
 	assert.doesNotMatch(report, /^b:2$/m);
 });
+
+test("a crash after some problems is never read as more of the last one", () => {
+	for (const failure of [
+		"[ERROR] luau-lsp stopped before it finished (SIGSEGV).",
+		"Sourcemap parsing failed, sourcemap is not loaded: x",
+	]) {
+		assert.equal(luauLspProblems(`src/a.luau(1,1): TypeError: no\n${failure}`), undefined);
+	}
+});

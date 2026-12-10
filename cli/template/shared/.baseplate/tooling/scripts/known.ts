@@ -29,7 +29,7 @@ const found = (problems: Problem[], notes: string[] = []) => (problems.length ==
 // A script the project mounts has its instance after its path: `src/a.server.luau [game/…/a](2,1)`.
 const LUAU_PROBLEM = /^(.+?\.luau?)(?: \[.*?\])?\(\d+,\d+\): \w+: /;
 const ANY_PROBLEM = /\(\d+,\d+\): \w+: /;
-const LUAU_FAILURE = /^(\[ERROR\]|Cannot get |Failed to |[^ \t]*\.luaurc: )/;
+const LUAU_FAILURE = /^(\[ERROR\]|Cannot get |Failed to |Sourcemap parsing failed|[^ \t]*\.luaurc: )/;
 
 /** `luau-lsp analyze`. A type error's message can go on for several lines. */
 export const luauLspProblems: Reader = (output) => {

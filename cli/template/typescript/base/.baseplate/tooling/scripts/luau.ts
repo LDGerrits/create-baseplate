@@ -89,7 +89,7 @@ if (import.meta.main) {
 					problems.add(line.replace(`${path.resolve(ROOT)}${path.sep}`, ""));
 			if (run.status !== 0 && run.status !== 1) {
 				for (const problem of problems) console.log(problem);
-				console.error(`luau-lsp stopped before it finished (${run.signal ?? `exit ${run.status}`}).`);
+				console.error(`[ERROR] luau-lsp stopped before it finished (${run.signal ?? `exit ${run.status}`}).`);
 				process.exit(2);
 			}
 			if (run.status !== 0) status = run.status;
