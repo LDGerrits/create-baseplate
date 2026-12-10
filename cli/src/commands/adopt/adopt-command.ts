@@ -3,6 +3,7 @@ import path from "node:path";
 import { Command, CommanderError } from "commander";
 import spawn from "cross-spawn";
 import pc from "picocolors";
+import { type Known, knownSummary } from "../../../template/shared/.baseplate/tooling/lib/rules.ts";
 import { logger, logToStderr, printJsonError } from "../../base/logger.ts";
 import { progress } from "../../base/progress.ts";
 import { run } from "../../base/run.ts";
@@ -92,6 +93,7 @@ const miseTool =
 interface Baseline {
 	off: string[];
 	turnedOff: string[];
+	known: Known;
 	failing?: { step: string; output: string }[];
 }
 
@@ -259,14 +261,20 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		) ?? []),
 		...placeWarnings(place, extracted),
 		...(installError === undefined ? [] : [installError]),
+		...(baseline === undefined || Object.keys(baseline.known).length === 0
+			? []
+			: [
+					`The project's code already has problems, which are recorded by file in .baseplate/project.json's check.known and let through: ${knownSummary(baseline.known)}. These steps stay on, so a new problem fails the check. \`mise run check -- --include-off\` shows the recorded ones; as you fix them, lower or delete their counts.`,
+				]),
 		...(baseline === undefined || baseline.off.length === 0
 			? []
 			: [
-					`These steps of the check fail on the project's code as it is, so ${baselineVerb(baseline)} turned off in .baseplate/project.json's check.off: ${baseline.off.join(", ")}. The check says so each time it passes, and \`mise run doctor\` lists them. To turn one on, run \`mise run check -- --include-off\` to see what it reports, fix that, and delete its line from the list.`,
+					`These steps of the check fail on the project's code as it is, in a way that can't be counted by file, so ${baselineVerb(baseline)} turned off in .baseplate/project.json's check.off: ${baseline.off.join(", ")}. Nothing they cover is checked. The check says so each time it passes, and \`mise run doctor\` lists them. To turn one on, run \`mise run check -- --include-off\` to see what it reports, fix that, and delete its line from the list.`,
 				]),
-		...(baseline?.failing ?? []).map(
-			({ step, output }) =>
-				`The ${step} step fails on the project's code, and it can't be turned off: the steps after it (the place, the tests, the type-check) work on what it makes, so \`mise run check\` fails until it passes. What it reports:\n${output}`,
+		...(baseline?.failing ?? []).map(({ step, output }) =>
+			step in (baseline?.known ?? {})
+				? `The ${step} step fails with more than check.known records for it, so \`mise run check\` fails until that is fixed. What it reports:\n${output}`
+				: `The ${step} step fails on the project's code, and it can't be turned off: the steps after it (the place, the tests, the type-check) work on what it makes, so \`mise run check\` fails until it passes. What it reports:\n${output}`,
 		),
 		...(options.install && !isMiseInstalled() ? [noMiseMessage()] : []),
 		...(dirty
@@ -284,7 +292,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 					"mise run install",
 					"mise exec -- node .baseplate/tooling/scripts/baseline.ts",
 					...(options.adoption === "agents"
-						? ["create-baseplate sync   (writes the steps the baseline turned off into AGENTS.md)"]
+						? ["create-baseplate sync   (writes what the baseline recorded into AGENTS.md)"]
 						: []),
 				]),
 		"mise run check",
@@ -300,6 +308,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 				adoption: options.adoption,
 				projectFile: project.projectFile,
 				baseline: baseline?.off,
+				known: baseline?.known,
 				...(baseline?.failing === undefined ? {} : { failing: baseline.failing }),
 				...(place === undefined ? {} : { place, services: extracted?.services, outside: extracted?.outside }),
 				imported: project.manager?.file,

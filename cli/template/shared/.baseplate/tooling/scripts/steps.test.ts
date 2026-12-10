@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Launched, runSteps, type Status, type Step } from "./steps.ts";
+import { seleneProblems } from "./known.ts";
+import { type Launched, letKnownThrough, runSteps, type Status, type Step, unblocked } from "./steps.ts";
 
 function fakeLaunch(failing: string[] = []) {
 	const log: string[] = [];
@@ -104,4 +105,93 @@ test("without a format step, nothing is told the files are formatted", async () 
 	let told = 0;
 	await runSteps([{ name: "lint", command: "", needs: [] }], { launch, onFormatted: () => told++ });
 	assert.equal(told, 0);
+});
+
+test("to show everything, a step waits only for those that make what it reads, not those that report problems", () => {
+	const steps: Step[] = [
+		{ name: "stylua", command: "", needs: [], format: true },
+		{ name: "compile", command: "", needs: ["stylua"] },
+		{ name: "luau-lsp", command: "", needs: ["compile"], perFile: { read: seleneProblems } },
+		{ name: "editor", command: "", needs: ["luau-lsp", "compile"] },
+	];
+	assert.deepEqual(
+		unblocked(steps).map((step) => step.needs),
+		[[], [], ["compile"], ["compile"]],
+	);
+});
+
+const warnings = (...files: string[]) =>
+	[
+		...files.map((file) => `${file}:1:1: warning[unused_variable]: x`),
+		"Results:",
+		"0 errors",
+		`${files.length} warnings`,
+		"0 parse errors",
+	].join("\n");
+
+function toolPrinting(outputs: Record<string, { code: number; output: string }[]>) {
+	const ran: string[] = [];
+	const launch = (step: Step): Launched => {
+		ran.push(step.command);
+		const { code, output } = outputs[step.command]?.shift() ?? { code: 0, output: "" };
+		return {
+			done: Promise.resolve({ ok: code === 0, code, output, seconds: 1 }),
+			go: () => {},
+			cancel: () => {},
+		};
+	};
+	return { ran, launch };
+}
+
+const selene: Step = {
+	name: "selene",
+	command: "check",
+	needs: [],
+	perFile: { read: seleneProblems, format: (files) => `format ${files.join(" ")}` },
+};
+
+async function judged(tool: ReturnType<typeof toolPrinting>, known: Record<string, number> | undefined, fix = false) {
+	const through = letKnownThrough(tool.launch, known === undefined ? {} : { selene: known }, fix);
+	const result = await through.launch(selene).done;
+	return { ...result, allowed: through.allowed.get("selene"), files: through.files.get("selene") };
+}
+
+test("a step with recorded problems passes while no file has more, and says how many it let through", async () => {
+	const result = await judged(toolPrinting({ check: [{ code: 1, output: warnings("a", "a") }] }), { a: 2 });
+	assert.deepEqual([result.ok, result.allowed], [true, 2]);
+	const more = await judged(toolPrinting({ check: [{ code: 1, output: warnings("a", "new") }] }), { a: 2 });
+	assert.equal(more.ok, false);
+	assert.match(more.output, /^new: 1 problem, and none recorded$/m);
+});
+
+test("without a record the step is as the tool left it, with its problems counted for the baseline", async () => {
+	const result = await judged(toolPrinting({ check: [{ code: 1, output: warnings("a", "a", "b") }] }), undefined);
+	assert.deepEqual([result.ok, result.files], [false, { a: 2, b: 1 }]);
+	assert.equal(result.output, warnings("a", "a", "b"));
+});
+
+test("a tool that crashed fails, whatever is recorded", async () => {
+	for (const crash of [
+		{ code: 2, output: warnings("a") },
+		{ code: 1, output: "thread 'main' panicked" },
+		{ code: 1, output: "" },
+	]) {
+		const result = await judged(toolPrinting({ check: [crash] }), { a: 5 });
+		assert.deepEqual([result.ok, result.output, result.files], [false, crash.output, undefined]);
+	}
+});
+
+test("fixing formats only the files with nothing recorded, then checks again", async () => {
+	const tool = toolPrinting({
+		check: [
+			{ code: 1, output: warnings("old", "new") },
+			{ code: 1, output: warnings("old") },
+		],
+	});
+	const result = await judged(tool, { old: 1 }, true);
+	assert.deepEqual(tool.ran, ["check", "format new", "check"]);
+	assert.equal(result.ok, true);
+	const ci = toolPrinting({ check: [{ code: 1, output: warnings("new") }] });
+	assert.equal((await judged(ci, { old: 1 })).ok, false);
+	assert.deepEqual(ci.ran, ["check"]);
 });

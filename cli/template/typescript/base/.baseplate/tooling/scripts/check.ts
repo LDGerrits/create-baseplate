@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hintsFor } from "../hooks/hints.ts";
 import { mappedIn } from "../lib/game.ts";
+import { editorProblems, lintProblems, luauLspProblems, seleneProblems, styluaProblems } from "./known.ts";
 import { prepare, ROOT, runCheck, type Step, workflowFiles } from "./steps.ts";
 
 const model = prepare();
@@ -16,6 +17,11 @@ const steps: Step[] = [
 		name: "stylua",
 		command: "node .baseplate/tooling/scripts/luau.ts stylua",
 		fixCommand: "node .baseplate/tooling/scripts/luau.ts stylua --fix",
+		perFile: {
+			read: styluaProblems,
+			command: "node .baseplate/tooling/scripts/luau.ts stylua --json",
+			format: (files) => `stylua ${files.map((file) => `"${file}"`).join(" ")}`,
+		},
 		needs: ["generate"],
 		format: true,
 		off: model.tools.stylua ? undefined : "no stylua.toml",
@@ -76,7 +82,12 @@ const steps: Step[] = [
 				},
 			]
 		: []),
-	{ name: "luau-lsp", command: "node .baseplate/tooling/scripts/luau.ts analyze", needs: ["compile"] },
+	{
+		name: "luau-lsp",
+		command: "node .baseplate/tooling/scripts/luau.ts analyze",
+		needs: ["compile"],
+		perFile: { read: luauLspProblems },
+	},
 	{
 		name: "luau-lsp-tooling",
 		command: "node .baseplate/tooling/scripts/luau.ts analyze --tooling",
@@ -84,7 +95,12 @@ const steps: Step[] = [
 		tooling: true,
 		ownTooling: true,
 	},
-	{ name: "editor", command: "node .baseplate/tooling/scripts/editor.ts", needs: ["luau-lsp"] },
+	{
+		name: "editor",
+		command: "node .baseplate/tooling/scripts/editor.ts",
+		needs: ["luau-lsp"],
+		perFile: { read: editorProblems },
+	},
 	{
 		name: "editor-tooling",
 		command: "node .baseplate/tooling/scripts/editor.ts --tooling",
@@ -95,6 +111,7 @@ const steps: Step[] = [
 	{
 		name: "selene",
 		command: "node .baseplate/tooling/scripts/luau.ts selene",
+		perFile: { read: seleneProblems, command: "node .baseplate/tooling/scripts/luau.ts selene --quiet" },
 		needs: FORMATTED,
 		off: model.tools.selene ? undefined : "no selene.toml",
 	},
@@ -103,6 +120,7 @@ const steps: Step[] = [
 		name: "lint",
 		command: "node .baseplate/tooling/scripts/lint.ts --wait",
 		fixCommand: "node .baseplate/tooling/scripts/lint.ts --wait --fix",
+		perFile: { read: lintProblems },
 		needs: FORMATTED,
 		warm: true,
 		off: model.tools.eslint

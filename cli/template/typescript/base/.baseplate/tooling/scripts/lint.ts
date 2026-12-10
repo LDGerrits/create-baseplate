@@ -4,6 +4,7 @@ import path from "node:path";
 import { ESLint } from "eslint";
 import { ask, fixable, socketPath } from "../hooks/eslint-server.ts";
 import { gameModel } from "../lib/game.ts";
+import { readCheckKnown } from "../lib/rules.ts";
 
 const fix = process.argv.includes("--fix");
 const root = process.cwd();
@@ -30,7 +31,9 @@ const serverUp = () =>
 		probe.on("error", () => resolve(false));
 	});
 
-const viaServer = fix && process.env.BASEPLATE_ESLINT_SERVER !== "0" && (await serverUp());
+// Fixing leaves the files with recorded problems as they are, which the server can't.
+const recorded = new Set(Object.keys(readCheckKnown(root).lint ?? {}));
+const viaServer = fix && recorded.size === 0 && process.env.BASEPLATE_ESLINT_SERVER !== "0" && (await serverUp());
 const eslint = viaServer
 	? undefined
 	: new ESLint({
@@ -56,7 +59,8 @@ function report(
 ): never {
 	const problems = results.flatMap(({ filePath, messages }) =>
 		messages.map(
-			({ line, ruleId, message }) => `${path.relative(root, filePath)}:${line}  ${message}  ${ruleId ?? ""}`,
+			({ line, ruleId, message }) =>
+				`${path.relative(root, filePath)}:${line}  ${message.replace(/\s*\n\s*/g, " ")}  ${ruleId ?? ""}`,
 		),
 	);
 	if (problems.length === 0) process.exit(0);
@@ -79,7 +83,13 @@ const linter =
 		errorOnUnmatchedPattern: false,
 		fix: fix ? fixing : false,
 	});
-const results = await linter.lintFiles(targets);
+let results = await linter.lintFiles(targets);
+const isRecorded = (file: string) => recorded.has(path.relative(root, file).split(path.sep).join("/"));
+const untouched = results.filter(({ filePath, output }) => output !== undefined && isRecorded(filePath));
+if (fix && untouched.length > 0) {
+	const asTheyAre = await new ESLint({ warnIgnored: false }).lintFiles(untouched.map(({ filePath }) => filePath));
+	results = [...results.filter((result) => !untouched.includes(result)), ...asTheyAre];
+}
 if (fix && results.some((result) => result.output !== undefined)) {
 	await ESLint.outputFixes(results);
 }

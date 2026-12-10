@@ -105,5 +105,9 @@ const problems = [
 ];
 for (const problem of problems) console.log(problem);
 for (const hint of hints(problems)) console.log(`Hint: ${hint}`);
+if (run.status !== 0 && run.status !== 1) {
+	console.error(`[ERROR] luau-lsp stopped before it finished (${run.signal ?? `exit ${run.status}`}).`);
+	process.exit(2);
+}
 // luau-lsp exits 0 when it can't read its settings; any line left is a problem.
-process.exit(problems.length > 0 ? 1 : (run.status ?? 1));
+process.exit(problems.length > 0 ? 1 : run.status);

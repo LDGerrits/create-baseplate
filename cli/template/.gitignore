@@ -46,6 +46,8 @@
 /*/base/.baseplate/tooling/scripts/errors.test.ts
 /*/base/.baseplate/tooling/scripts/errors.ts
 /*/base/.baseplate/tooling/scripts/game-project.ts
+/*/base/.baseplate/tooling/scripts/known.test.ts
+/*/base/.baseplate/tooling/scripts/known.ts
 /*/base/.baseplate/tooling/scripts/luau-types.test.ts
 /*/base/.baseplate/tooling/scripts/luau-types.ts
 /*/base/.baseplate/tooling/scripts/mesa.sh

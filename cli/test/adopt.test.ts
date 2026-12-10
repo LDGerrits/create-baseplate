@@ -806,9 +806,11 @@ test("AGENTS.md is composed after the baseline and recorded as the kit wrote it,
 	result = adoptKit(dir, spec, result);
 	assert.ok(!fs.existsSync(path.join(dir, "AGENTS.md")), "not written with the kit's other files");
 	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/agent-files.json")), "nor recorded yet");
-	saveRecord(dir, { ...recordOf(dir), check: { off: { analyze: "failing when adopted" } } });
+	const check = { off: { place: "failing when adopted" }, known: { analyze: { "src/init.server.luau": 2 } } };
+	saveRecord(dir, { ...recordOf(dir), check });
 	adoptAgents(dir, spec, result);
-	assert.match(read(dir, "AGENTS.md"), /The check leaves out `analyze` \(failing when adopted\)/);
+	assert.match(read(dir, "AGENTS.md"), /The check leaves out `place` \(failing when adopted\)/);
+	assert.match(read(dir, "AGENTS.md"), /lets through the problems `analyze` found.*`check\.known`.*never add/s);
 	assert.ok(!fs.existsSync(path.join(dir, "AGENTS.md.baseplate-new")));
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 	const rerun = adopt(dir);
