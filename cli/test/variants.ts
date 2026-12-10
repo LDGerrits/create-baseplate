@@ -1,8 +1,8 @@
 export const MAIN_VARIANTS: string[][] = [
 	[],
 	["--language", "typescript"],
-	["--managed", "full"],
-	["--language", "typescript", "--managed", "full"],
+	["--managed", "partial"],
+	["--language", "typescript", "--managed", "partial"],
 	["--places", "multi"],
 	["--language", "typescript", "--places", "multi"],
 	["--ui", "react"],

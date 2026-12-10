@@ -21,13 +21,13 @@ With npm, put the flags after `--`, as in `npm create baseplate@latest my-game -
 | `--language <language>` | `luau` (default): Luau with Wally, StyLua, Selene and luau-lsp; or `typescript`: roblox-ts with Flamework. Asked first; each language has its own questions. |
 | `--start <kind>` | `starter` (default): the language's starter game, with its libraries, layers, tests and UI stories; or `empty`: a Rojo project in Rojo's standard layout (`src/server`, `src/client`, `src/shared`) with only the agent kit, the check, hooks, skills and tools, and no libraries, tests or world. Asked after the language. An empty project takes none of the add-on flags below, and `--start empty --ui react` stops with a message. Recorded in `package.json` as `baseplate.start`. |
 | `--ui <library>`       | UI: `vide` (Luau's default) or `react` (TypeScript's default).                               |
-| `--layout <layout>`    | `rojo` (default): Rojo's standard folders, `src/server`, `src/client` and `src/shared`, with the layers inside each; or `rogen`: each feature's `server`, `client` and `shared` folders together, placed by Rogen. `--places multi` always takes `rogen`; `--layout rojo` with it is refused. |
+| `--layout <layout>`    | `rojo` (default): Rojo's standard folders, `src/server`, `src/client` and `src/shared`, with a folder per feature inside each; or `rogen`: each feature's `server`, `client` and `shared` folders together, placed by Rogen. The prompt doesn't ask it. `--places multi` always takes `rogen`; `--layout rojo` with it is refused. |
 | `--places <layout>`    | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/`.     |
-| `--managed <mode>`     | `partial` (default): Rojo manages only the code, and Studio keeps the place and its world, which works with Team Create; or `full`: Rojo manages the whole place, code and world as files, built and published from git. |
+| `--managed <mode>`     | `full` (default): Rojo manages the whole place, code and world as files, built and published from git, so an agent can build and playtest the real map; or `partial`: Rojo manages only the code, and Studio keeps the place and its world, which works with Team Create. The prompt doesn't ask it. |
 | `--state <library>`    | Client state: `reflex` (TypeScript's default; with React only), `charm` (Luau's default, and with Vide) or `none`. |
 | `--data <library>`     | Player data: `profilestore` (Luau's default), `lapis` (TypeScript's default) or `none`. |
 | `--components <library>` | Components: `flamework` (TypeScript only, its default), `observers` (Luau only, its default), `jecs` or `none`. |
-| `--assets <tool>`      | Assets: `asphalt`, to upload images and sounds and type their IDs (the default when Rojo manages the whole place), or `none` (the default with `--managed partial`). |
+| `--assets <tool>`      | Assets: `asphalt`, to upload images and sounds and type their IDs (the default), or `none` (the default with `--managed partial`). |
 | `-V, --version`        | Print the CLI's version.                                                                     |
 
 Without a terminal (an agent, CI) it asks nothing and takes the defaults. Installing needs [mise](https://mise.jdx.dev/getting-started.html).

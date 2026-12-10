@@ -372,8 +372,13 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 		};
 		const unanswered =
 			start === "empty" ? [] : addOnsByLanguage[language].filter((addOn) => givenAddOns[addOn.name] === undefined);
-		for (const addOn of unanswered.filter((addOn) => addOn.group === "shape")) delete picked[addOn.name];
-		for (const addOn of unanswered.filter((addOn) => addOn.group === "shape")) await choose(addOn);
+		const shape = unanswered.filter((addOn) => addOn.group === "shape");
+		for (const addOn of shape) delete picked[addOn.name];
+		for (const addOn of shape.filter((addOn) => addOn.flagOnly !== true)) await choose(addOn);
+		for (const addOn of shape.filter((addOn) => addOn.flagOnly === true)) {
+			picked[addOn.name] = defaultFor(language, addOn, picked);
+			if (addOn.onlyFit !== undefined && picked[addOn.name] !== addOn.defaultValue) p.log.info(addOn.onlyFit);
+		}
 		const stack = unanswered.filter((addOn) => addOn.group === "stack");
 		if (stack.length > 0) {
 			for (const addOn of stack) picked[addOn.name] = defaultFor(language, addOn, picked);

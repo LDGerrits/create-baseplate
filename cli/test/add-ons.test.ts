@@ -98,7 +98,7 @@ test("applies the chosen add-ons", () => {
 		ui: "react",
 		layout: "rogen",
 		places: "single",
-		managed: "partial",
+		managed: "full",
 		state: "charm",
 		data: "lapis",
 		components: "jecs",
@@ -132,24 +132,24 @@ test("applies the chosen add-ons", () => {
 	assert.match(agents, /## Components/);
 });
 
-test("takes Reflex and Lapis, and no components library, by default, partially managed, and Asphalt only when Rojo manages the whole place", () => {
+test("takes Reflex and Lapis, and no components library, by default, with the map in files and Asphalt, which a map in Studio leaves out", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
 		layout: "rojo",
 		places: "single",
-		managed: "partial",
+		managed: "full",
 		state: "reflex",
 		data: "lapis",
 		components: "none",
-		assets: "none",
+		assets: "asphalt",
 	});
-	assert.doesNotMatch(fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8"), /asphalt/);
+	assert.match(fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8"), /asphalt/);
 	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/server/player-data/player-data-service.ts")));
-	const full = create(cwd, "full", "--no-git", "--language", "typescript", "--managed", "full");
-	assert.equal(JSON.parse(full.stdout).addOns.assets, "asphalt");
-	assert.match(fs.readFileSync(path.join(cwd, "full/mise.toml"), "utf8"), /asphalt/);
+	const partial = create(cwd, "partial", "--no-git", "--language", "typescript", "--managed", "partial");
+	assert.equal(JSON.parse(partial.stdout).addOns.assets, "none");
+	assert.doesNotMatch(fs.readFileSync(path.join(cwd, "partial/mise.toml"), "utf8"), /asphalt/);
 });
 
 test("creates a Luau game from the Luau template", () => {

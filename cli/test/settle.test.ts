@@ -8,16 +8,16 @@ test("settleChoices fills each question's default", () => {
 			ui: "vide",
 			places: "single",
 			layout: "rojo",
-			managed: "partial",
+			managed: "full",
 			state: "charm",
 			data: "profilestore",
 			components: "observers",
-			assets: "none",
+			assets: "asphalt",
 		},
 	});
 	assert.equal(
-		(settleChoices("luau", { managed: "full" }) as { choices: { assets: string } }).choices.assets,
-		"asphalt",
+		(settleChoices("luau", { managed: "partial" }) as { choices: { assets: string } }).choices.assets,
+		"none",
 	);
 });
 
