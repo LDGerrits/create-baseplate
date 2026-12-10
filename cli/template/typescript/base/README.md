@@ -7,7 +7,7 @@ A Roblox game in roblox-ts, set up for coding agents: one command checks everyth
 `create-baseplate` set the game up, so it's ready to play and change:
 
 1. Run `mise run dev` (with the place's name, in a game with several places) and press Play in Studio.
-2. Ask your coding agent for a first change, in your own words: *"Give players 10 coins every minute, and show the count at the top of the screen."* It writes the payout and the counter, with their tests and a UI story; it looks at the story's picture and runs `mise run check` before it stops.
+2. Ask your coding agent for a first change, in your own words: *"Add a button that gives me a coin when I click it, at most once a second."* It writes the button and the server rule behind it, with a test and a UI story; it looks at the story's picture and runs `mise run check` before it stops.
 3. Play the change in Studio, then commit; the commit hook checks exactly what you commit.
 
 `AGENTS.md` is what the agent reads; the rest of this file is for you.

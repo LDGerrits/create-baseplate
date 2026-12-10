@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { examplesMissing } from "../../scripts/corpus.ts";
+import { examplesMissing, pathsMisplaced } from "../../scripts/corpus.ts";
 import { tempDir, test } from "./helpers.ts";
 
 const game = (files: Record<string, string>) => {
@@ -45,4 +45,14 @@ test("in a multi-place game, an example of a place's UI root is found in the cor
 	const multi = game({ "AGENTS.md": skill, "projects/common/src/.keep": "" });
 	assert.equal(examplesMissing(single, "typescript", corpus).length, 1);
 	assert.deepEqual(examplesMissing(multi, "typescript", corpus), []);
+});
+
+test("a path an agent reads to a file the game has elsewhere is named, and an example path is not", () => {
+	const dir = game({
+		"AGENTS.md":
+			"Add a field in `src/shared/PlayerData.luau`, or write `src/shared/Settings.luau`. The UI root is `src/client/App.luau`.",
+		"src/shared/playerdata/PlayerData.luau": "",
+		"projects/lobby/src/client/App.luau": "",
+	});
+	assert.deepEqual(pathsMisplaced(dir), ["AGENTS.md: src/shared/PlayerData.luau"]);
 });
