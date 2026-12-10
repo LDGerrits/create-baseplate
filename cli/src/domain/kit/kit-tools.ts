@@ -80,19 +80,3 @@ export function withKitTools(
 		moved: drift.map(({ name, pinned: from, built }) => `${name} ${from} → ${built}`),
 	};
 }
-
-const KIT_TOOLS_RULE = /\t\t\{\n\t\t\t"description": "The tools Baseplate's tooling runs[\s\S]*?\n\t\t\}/;
-const OLD_RULES = [
-	/,\n\t\t\{\n\t\t\t"description": "Never merged without a person: a Rojo update[\s\S]*?\n\t\t\}(?=,?\n)/,
-	/,\n\t\t\{\n\t\t\t"description": "ree, rur and ror[\s\S]*?\n\t\t\}(?=,?\n)/,
-];
-
-export function withKitToolsRenovate(dir: string, language: Language): string | undefined {
-	const text = readText(path.join(dir, ".github", "renovate.json"));
-	const rule = KIT_TOOLS_RULE.exec(readText(path.join(templateBase(language), ".github", "renovate.json")) ?? "")?.[0];
-	if (text === undefined || rule === undefined || KIT_TOOLS_RULE.test(text)) return undefined;
-	const kept = OLD_RULES.reduce((now, old) => now.replace(old, ""), text);
-	const end = kept.indexOf("\n\t\t}\n\t]");
-	if (!kept.includes('\t"packageRules": [\n') || end < 0) return undefined;
-	return `${kept.slice(0, end)}\n\t\t},\n${rule}${kept.slice(end + "\n\t\t}".length)}`;
-}

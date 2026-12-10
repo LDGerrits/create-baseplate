@@ -33,7 +33,7 @@ function game(files: Record<string, unknown>, body: (root: string) => void) {
 const packages = { ReplicatedStorage: { Packages: { $path: { optional: "Packages" } } } };
 
 const starterLuau = {
-	".baseplate/project.json": { language: "luau", addOns: {} },
+	".baseplate/project.json": { language: "luau", start: "starter", addOns: {} },
 	"default.project.json": {
 		name: "game",
 		tree: {
@@ -197,7 +197,7 @@ const tsconfig = `{
 test("a roblox-ts game: compiled folders map back to their source, and scopes are packages", () => {
 	game(
 		{
-			".baseplate/project.json": { language: "typescript", addOns: {} },
+			".baseplate/project.json": { language: "typescript", start: "starter", addOns: {} },
 			"tsconfig.json": tsconfig,
 			"default.project.json": {
 				tree: {
@@ -237,7 +237,7 @@ test("a roblox-ts game: compiled folders map back to their source, and scopes ar
 test("a multi-place roblox-ts game maps each place's output through its own tsconfig", () => {
 	game(
 		{
-			".baseplate/project.json": { language: "typescript", addOns: { places: "multi" } },
+			".baseplate/project.json": { language: "typescript", start: "starter", addOns: { places: "multi" } },
 			"tsconfig.json": tsconfig,
 			"tsconfig.lobby.json": '{ "compilerOptions": { "rootDir": "projects", "outDir": "out/lobby" } }',
 			"projects/lobby/default.project.json": {
@@ -314,7 +314,7 @@ test("a plain Rojo project: its mounts decide the sides, and what it has decides
 		},
 		(root) => {
 			const model = gameModel(root);
-			assert.equal(model.starter, true, "a package.json with no baseplate block is the template itself");
+			assert.equal(model.starter, true, "a project without a record is the template itself");
 		},
 	);
 	game(
@@ -379,9 +379,8 @@ test("the stack is read from Wally's packages and npm's dependencies", () => {
 	});
 });
 
-test("a game is a starter when package.json records its add-ons, or says so, or is the template itself", () => {
+test("a game is a starter when its record says so, or is the template itself", () => {
 	assert.equal(isStarter(undefined), true);
-	assert.equal(isStarter({ addOns: { ui: "vide" } }), true);
 	assert.equal(isStarter({ start: "starter" }), true);
 	assert.equal(isStarter({ adopted: "tools" }), false);
 	assert.equal(isStarter({ start: "empty" }), false);
@@ -394,8 +393,8 @@ test("an empty project is no starter and has no world in files, whatever else it
 		assert.equal(gameSettings(root).managed, "partial");
 		assert.equal(gameModel(root).starter, false);
 	});
-	game({ ".baseplate/project.json": { language: "luau", addOns: { managed: "full" } } }, (root) => {
-		assert.equal(gameSettings(root).managed, "full", "a record from before `start`, with add-ons, is a starter");
+	game({ ".baseplate/project.json": { language: "luau", start: "starter", addOns: { managed: "full" } } }, (root) => {
+		assert.equal(gameSettings(root).managed, "full");
 		assert.equal(gameModel(root).starter, true);
 	});
 });
@@ -537,23 +536,17 @@ test("a game is the nearest folder with a mise.toml and .baseplate", () => {
 	});
 });
 
-test("the record is .baseplate/project.json; a package.json's baseplate block, from before it moved, reads as one", () => {
+test("the record is .baseplate/project.json", () => {
 	assert.deepEqual(recordIn(JSON.stringify({ language: "luau", rules: { naming: false } })), {
 		language: "luau",
 		rules: { naming: false },
 	});
-	assert.deepEqual(recordIn(JSON.stringify({ name: "x", baseplate: { language: "typescript" } })), {
-		language: "typescript",
-	});
-	assert.equal(recordIn(JSON.stringify({ name: "x", version: "1.0.0" })), undefined, "a package.json without one");
+	assert.equal(recordIn(JSON.stringify({ name: "x", version: "1.0.0" })), undefined, "a text without a language");
 	assert.equal(recordIn("{ not json"), undefined);
 	game({ ".baseplate/project.json": { language: "luau", start: "empty" }, "package.json": {} }, (root) => {
 		assert.equal(readRecord(root)?.start, "empty");
 		assert.equal(gameModel(root).starter, false);
 		assert.equal(gameModel(root).language, "luau");
-	});
-	game({ "package.json": { baseplate: { language: "typescript", adopted: "agents" } } }, (root) => {
-		assert.equal(readRecord(root), undefined, "the record in package.json is for create-baseplate sync to move");
 	});
 	game({}, (root) => {
 		assert.equal(readRecord(root), undefined, "the template itself records nothing");

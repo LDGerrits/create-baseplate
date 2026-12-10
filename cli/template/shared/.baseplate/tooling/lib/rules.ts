@@ -84,8 +84,8 @@ export const unknownRuleErrors = (unknown: string[]) =>
 
 /**
  * The rules that are on in the record text `before` and off in `after`: written `false`, a
- * `true` removed from a rule that is off by default, or the game made no starter (the record of its
- * add-ons removed or renamed). It judges whole files, so the guard applies an edit first.
+ * `true` removed from a rule that is off by default, or the game made no starter (its `start`
+ * removed or renamed). It judges whole files, so the guard applies an edit first.
  */
 export function rulesTurnedOff(before: string, after: string): Rule[] {
 	const had = rulesIn(before).off;
@@ -121,8 +121,7 @@ export function checkOffAdded(before: string, after: string): string[] {
  * hooks), so the user's own commit of the change passes. Turning one off is the user's call, and this is
  * where it is judged, whatever wrote the file: the guard's edit checks are only the early warning. With no
  * git, no commit, or no record in the committed files yet (the first commit of an adopted project is the
- * one that records its baseline) nothing is compared, and `note` says why. A game from before the record
- * moved out of package.json is compared with HEAD's package.json.
+ * one that records its baseline) nothing is compared, and `note` says why.
  */
 export function turnedOffSinceCommit(
 	root: string,
@@ -131,24 +130,17 @@ export function turnedOffSinceCommit(
 	const from = env.GIT_INDEX_FILE === undefined ? "HEAD" : "";
 	const inherited = Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"));
 	const set = Object.entries(env).filter(([name]) => name.startsWith("GIT_"));
-	const show = (file: string) =>
-		spawnSync("git", ["show", `${from}:./${file}`], {
-			cwd: root,
-			encoding: "utf8",
-			maxBuffer: 16 * 1024 * 1024,
-			env: Object.fromEntries([...inherited, ...set]),
-		});
-	let shown = show(RECORD_FILE);
-	let committedFile = RECORD_FILE;
-	if (shown.error !== undefined || shown.status !== 0) {
-		shown = show("package.json");
-		committedFile = "package.json";
-	}
+	const shown = spawnSync("git", ["show", `${from}:./${RECORD_FILE}`], {
+		cwd: root,
+		encoding: "utf8",
+		maxBuffer: 16 * 1024 * 1024,
+		env: Object.fromEntries([...inherited, ...set]),
+	});
 	if (shown.error !== undefined || shown.status !== 0) {
 		return { added: [], note: `${RECORD_FILE} isn't committed yet, so what it turns off isn't compared with a commit` };
 	}
 	if (recordIn(shown.stdout) === undefined) {
-		return { added: [], note: `the committed ${committedFile} has no record yet, so nothing is compared` };
+		return { added: [], note: `the committed ${RECORD_FILE} has no record yet, so nothing is compared` };
 	}
 	const current = recordText(root);
 	if (current === "") return { added: [] };

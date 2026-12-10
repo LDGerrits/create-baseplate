@@ -711,7 +711,7 @@ test("an agent can't turn off one of the check's rules, but can edit the record 
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-rules-"));
 	fs.mkdirSync(path.join(root, ".baseplate"));
 	const text = `${JSON.stringify(
-		{ name: "x", language: "luau", addOns: { ui: "vide" }, rules: { stories: false }, private: true },
+		{ name: "x", language: "luau", start: "starter", addOns: { ui: "vide" }, rules: { stories: false }, private: true },
 		null,
 		"\t",
 	)}\n`;
@@ -736,11 +736,11 @@ test("an agent can't turn off one of the check's rules, but can edit the record 
 		edit({ content: text.replace('"stories": false', '"stories": false, "naming": false') }, "Write") ?? "",
 		/`naming`/,
 	);
-	const record = /\t"addOns": \{[^}]*\},?\n/.exec(text)?.[0] ?? "";
+	const record = /\t"start": "starter",\n/.exec(text)?.[0] ?? "";
 	assert.notEqual(record, "");
 	const dropped = /`naming`.*every convention rule/;
-	assert.match(edit({ old_string: record, new_string: "" }) ?? "", dropped, "delete the record of the add-ons");
-	assert.match(edit({ old_string: '"addOns"', new_string: '"addons"' }) ?? "", dropped, "rename it");
+	assert.match(edit({ old_string: record, new_string: "" }) ?? "", dropped, "delete the record of the start");
+	assert.match(edit({ old_string: '"start"', new_string: '"Start"' }) ?? "", dropped, "rename it");
 	assert.match(edit({ content: text.replace(record, "") }, "Write") ?? "", dropped, "write without it");
 	assert.match(
 		edit({ edits: [{ old_string: record, new_string: "" }] }, "MultiEdit") ?? "",

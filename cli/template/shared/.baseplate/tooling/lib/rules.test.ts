@@ -23,7 +23,7 @@ const recordWith = (record: object | undefined) => {
 	return dir;
 };
 
-const starter = { language: "luau", addOns: { ui: "vide" } };
+const starter = { language: "luau", start: "starter", addOns: { ui: "vide" } };
 
 // Without the variables git sets in a hook, which would point these commands at the repository being committed.
 const withoutGit = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
@@ -79,8 +79,6 @@ test("an edit that turns a rule off is found, including one that drops the start
 		"startByName",
 	]);
 	assert.deepEqual(rulesTurnedOff(before, before), []);
-	const legacy = JSON.stringify({ baseplate: { ...starter, rules: { naming: true } } });
-	assert.deepEqual(rulesTurnedOff(legacy, before.replace('"naming":true', '"naming":false')), ["naming"]);
 });
 
 test("underRule drops a rule's errors when it is off, and names the rule when it is on", () => {
@@ -96,18 +94,13 @@ test("checkOffIn reads the steps a project turns off, and only adding one counts
 	assert.deepEqual(checkOffIn(before), { analyze: "failing when adopted" });
 	assert.deepEqual(checkOffIn("{ not json"), {});
 	assert.deepEqual(checkOffIn(JSON.stringify({ language: "luau", check: { off: { a: true } } })), { a: "turned off" });
-	assert.deepEqual(
-		checkOffIn(JSON.stringify({ baseplate: { check: { off: { a: "old" } } } })),
-		{ a: "old" },
-		"package.json's block",
-	);
 	const more = JSON.stringify({ language: "luau", check: { off: { analyze: "x", selene: "y" } } });
 	assert.deepEqual(checkOffAdded(before, more), ["selene"]);
 	assert.deepEqual(checkOffAdded(more, before), [], "turning a step back on is fine");
 	assert.deepEqual(checkOffAdded(JSON.stringify({}), before), ["analyze"]);
 });
 
-function repoWith(committed: object | undefined, working: object, file = RECORD_FILE): string {
+function repoWith(committed: object | undefined, working: object): string {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "since-commit-"));
 	const git = (...args: string[]) =>
 		spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
@@ -118,8 +111,8 @@ function repoWith(committed: object | undefined, working: object, file = RECORD_
 	git("init", "-q");
 	fs.mkdirSync(path.join(dir, ".baseplate"));
 	if (committed !== undefined) {
-		fs.writeFileSync(path.join(dir, file), JSON.stringify(committed));
-		git("add", file);
+		fs.writeFileSync(path.join(dir, RECORD_FILE), JSON.stringify(committed));
+		git("add", RECORD_FILE);
 		git("commit", "-qm", "init");
 	}
 	fs.writeFileSync(path.join(dir, RECORD_FILE), JSON.stringify(working));
@@ -137,9 +130,6 @@ test("what the record turns off is judged against the last commit, whatever wrot
 	assert.deepEqual(turnedOffSinceCommit(repoWith(more, adopted), env).added, [], "turning one back on is fine");
 	assert.match(turnedOffSinceCommit(repoWith(undefined, more), env).note ?? "", /isn't committed yet/);
 	assert.match(turnedOffSinceCommit(repoWith({ name: "x" }, more), env).note ?? "", /has no record yet/);
-	const before = { baseplate: adopted };
-	assert.deepEqual(turnedOffSinceCommit(repoWith(before, more, "package.json"), env).added, ["check.off.place"]);
-	assert.deepEqual(turnedOffSinceCommit(repoWith(before, adopted, "package.json"), env).added, []);
 	assert.match(
 		turnedOffSinceCommit(fs.mkdtempSync(path.join(os.tmpdir(), "no-git-")), env).note ?? "",
 		/isn't committed yet/,

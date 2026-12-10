@@ -19,7 +19,6 @@ import {
 	templatePin,
 } from "../../domain/adopt/adopt.ts";
 import { detectProject } from "../../domain/adopt/detect.ts";
-import { hasThinKit } from "../../domain/adopt/migrate.ts";
 import { type Extracted, extractPlace, type Run } from "../../domain/adopt/place.ts";
 import {
 	type AgentTool,
@@ -127,16 +126,12 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const problem = adoptionProblem(detected, options.place, options.dir);
 	if (problem !== undefined) return fail(`${options.dir} holds a Roblox project, but: ${problem}`);
 	const already = alreadyAdopted(options.dir, detected, options.adoption);
-	if (already !== undefined) {
-		const nextSteps = already.migrate
-			? ["create-baseplate sync"]
-			: [
-					"mise run install   (finishes the setup, if it isn't)",
-					"create-baseplate sync   (brings its files to this version)",
-				];
-		const message = already.migrate
-			? `${options.dir} has the thin agent setup an earlier create-baseplate added: run create-baseplate sync, which gives it the full kit. Nothing was changed.`
-			: `${options.dir} already has Baseplate (adopted ${detected.adopted}). Nothing was changed.`;
+	if (already) {
+		const nextSteps = [
+			"mise run install   (finishes the setup, if it isn't)",
+			"create-baseplate sync   (brings its files to this version)",
+		];
+		const message = `${options.dir} already has Baseplate (adopted ${detected.adopted}). Nothing was changed.`;
 		if (options.json) {
 			console.log(
 				JSON.stringify({
@@ -347,13 +342,10 @@ function dirtyTree(dir: string): boolean {
 }
 
 function alreadyAdopted(dir: string, project: NonNullable<ReturnType<typeof detectProject>>, wanted: Adoption) {
-	if (project.adopted === undefined || project.projectFile === undefined) return undefined;
-	if (project.adopted === "tools" && wanted === "agents") return undefined;
-	if (hasThinKit(dir)) return { migrate: true };
+	if (project.adopted === undefined || project.projectFile === undefined) return false;
+	if (project.adopted === "tools" && wanted === "agents") return false;
 	const has = fs.existsSync(path.join(dir, ".baseplate", "tooling", "tasks.toml"));
-	return has && (project.adopted === "tools" || fs.existsSync(path.join(dir, ".baseplate", "agent-files.json")))
-		? { migrate: false }
-		: undefined;
+	return has && (project.adopted === "tools" || fs.existsSync(path.join(dir, ".baseplate", "agent-files.json")));
 }
 
 function placeWarnings(place: string | undefined, extracted: Extracted | undefined): string[] {

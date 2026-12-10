@@ -18,8 +18,6 @@ export interface Origin {
 
 export const RECORD_FILE = ".baseplate/project.json";
 
-const LANGUAGE_BEFORE_THE_LANGUAGE_QUESTION = "typescript";
-
 const readJson = (file: string): Record<string, unknown> | undefined => {
 	try {
 		const parsed: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -31,46 +29,32 @@ const readJson = (file: string): Record<string, unknown> | undefined => {
 	}
 };
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-
-export function readRecord(dir: string): { record: Record<string, unknown>; legacy: boolean } | undefined {
-	const record = readJson(path.join(dir, RECORD_FILE));
-	if (record !== undefined) return { record, legacy: false };
-	const pkg = readJson(path.join(dir, "package.json"));
-	if (!isObject(pkg?.baseplate)) return undefined;
-	return { record: { ...(typeof pkg.name === "string" ? { name: pkg.name } : {}), ...pkg.baseplate }, legacy: true };
-}
+export const readRecord = (dir: string) => readJson(path.join(dir, RECORD_FILE));
 
 export function readOrigin(dir: string): Origin | undefined {
-	const read = readRecord(dir);
-	if (read === undefined) return undefined;
-	const origin = read.record as {
+	const record = readRecord(dir);
+	if (record === undefined) return undefined;
+	const origin = record as {
 		name?: unknown;
 		version?: string;
-		language?: string;
+		language?: unknown;
 		start?: unknown;
 		addOns?: Partial<AddOnChoices>;
 		adopted?: unknown;
 		agents?: unknown;
 	};
+	if (typeof origin.language !== "string") return undefined;
 	return {
 		name: typeof origin.name === "string" ? origin.name : undefined,
 		version: origin.version,
-		language: origin.language ?? LANGUAGE_BEFORE_THE_LANGUAGE_QUESTION,
+		language: origin.language,
 		start: origin.start === "empty" ? "empty" : origin.adopted === undefined ? "starter" : undefined,
-		addOns: renamed(origin.addOns ?? {}),
+		addOns: origin.addOns ?? {},
 		adopted: origin.adopted === "agents" || origin.adopted === "tools" ? origin.adopted : undefined,
 		agents: Array.isArray(origin.agents)
 			? origin.agents.filter((agent): agent is AgentTool => typeof agent === "string" && isAgentTool(agent))
 			: ALL_AGENT_TOOLS,
 	};
-}
-
-function renamed(addOns: Partial<AddOnChoices>): Partial<AddOnChoices> {
-	const { entities, ...rest } = addOns;
-	if (entities === undefined || rest.components !== undefined) return addOns;
-	return { ...rest, components: entities === "components" ? "flamework" : entities };
 }
 
 export function writeRecord(dir: string, record: Record<string, unknown>) {
@@ -81,7 +65,7 @@ export function writeRecord(dir: string, record: Record<string, unknown>) {
 }
 
 export function writeOrigin(dir: string, spec: GameSpec) {
-	const kept = readRecord(dir)?.record ?? {};
+	const kept = readRecord(dir) ?? {};
 	writeRecord(dir, {
 		...kept,
 		name: spec.name,
@@ -94,10 +78,8 @@ export function writeOrigin(dir: string, spec: GameSpec) {
 }
 
 export function pinVersion(dir: string, version: string) {
-	const record = path.join(dir, RECORD_FILE);
-	const file = fs.existsSync(record) ? record : path.join(dir, "package.json");
+	const file = path.join(dir, RECORD_FILE);
 	if (!fs.existsSync(file)) return;
 	const text = fs.readFileSync(file, "utf8");
-	const pinned = file === record ? /("version":\s*")[^"]*(")/ : /("baseplate":\s*\{\s*"version":\s*")[^"]*(")/;
-	if (pinned.test(text)) fs.writeFileSync(file, text.replace(pinned, `$1${version}$2`));
+	fs.writeFileSync(file, text.replace(/("version":\s*")[^"]*(")/, `$1${version}$2`));
 }

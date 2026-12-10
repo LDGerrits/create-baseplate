@@ -158,14 +158,22 @@ test("each place needs the project file the generate task writes", () => {
 	assert.equal(check.fix, "mise run generate");
 
 	const full = setup();
-	write(full.root, ".baseplate/project.json", JSON.stringify({ language: "typescript", addOns: { managed: "full" } }));
+	write(
+		full.root,
+		".baseplate/project.json",
+		JSON.stringify({ language: "typescript", start: "starter", addOns: { managed: "full" } }),
+	);
 	write(full.root, "game.project.json", "{}");
 	assert.equal(generatedCheck(full.host).message, "Generated files missing: src/world.d.ts.");
 });
 
 test("a one-place game whose map stays in Studio builds from its own project file", () => {
 	const partial = setup();
-	write(partial.root, ".baseplate/project.json", JSON.stringify({ language: "luau", addOns: { managed: "partial" } }));
+	write(
+		partial.root,
+		".baseplate/project.json",
+		JSON.stringify({ language: "luau", start: "starter", addOns: { managed: "partial" } }),
+	);
 	write(partial.root, "default.project.json", "{}");
 	assert.equal(generatedCheck(partial.host).status, "ok");
 });

@@ -59,17 +59,11 @@ export function gameProjectOf(root: string, dir = "."): string {
 
 const isGeneratedProject = (name: string) => /^baseplate\.(game|test)\.project\.json$/.test(name);
 
-/**
- * What a text records: a record file's own content, or the `baseplate` block of a package.json from
- * before the record moved out of it, as the commit that moved it still has. Undefined for text with
- * neither, which is the template itself, or isn't JSON.
- */
+/** What a record file's text holds. Undefined for text without a language, or that isn't JSON. */
 export function recordIn(text: string): Record<string, unknown> | undefined {
 	try {
 		const parsed: unknown = JSON.parse(text);
 		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
-		const block = (parsed as { baseplate?: unknown }).baseplate;
-		if (typeof block === "object" && block !== null && !Array.isArray(block)) return block as Record<string, unknown>;
 		return typeof (parsed as { language?: unknown }).language === "string"
 			? (parsed as Record<string, unknown>)
 			: undefined;
@@ -162,8 +156,8 @@ export interface GameModel extends GameSettings {
 	root: string;
 	language: "luau" | "typescript";
 	/**
-	 * A game made from the starter: the template itself, or a game that records its add-ons (or
-	 * `start: "starter"`) in the record. The check's convention rules and the stack rules are on for it.
+	 * A game made from the starter: the template itself, or a game whose record says `start: "starter"`.
+	 * The check's convention rules and the stack rules are on for it.
 	 */
 	starter: boolean;
 	/** `create-baseplate adopt` added the kit to a project that already existed (the record's `adopted`). */
@@ -202,16 +196,12 @@ export interface GameModel extends GameSettings {
 }
 
 /**
- * Whether the record says the game is a starter: `start: "starter"`, or, in a
- * record from before `start`, the add-ons it was made with. `start: "empty"` is an empty project, and
- * an adopted project's block says neither. Without a block the game is the template itself.
+ * Whether the record says the game is a starter (`start: "starter"`; `"empty"` is an empty project, and
+ * an adopted project's record has no `start`). Without a record the game is the template itself.
  */
-export function isStarter(baseplate: unknown): boolean {
-	if (baseplate === undefined) return true;
-	if (typeof baseplate !== "object" || baseplate === null) return false;
-	const block = baseplate as { addOns?: unknown; start?: unknown };
-	if (block.start === "starter" || block.start === "empty") return block.start === "starter";
-	return typeof block.addOns === "object" && block.addOns !== null;
+export function isStarter(record: unknown): boolean {
+	if (record === undefined) return true;
+	return typeof record === "object" && record !== null && "start" in record && record.start === "starter";
 }
 
 export const isAdopted = (baseplate: unknown): boolean =>

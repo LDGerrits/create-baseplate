@@ -12,7 +12,7 @@ import {
 	valuesOf,
 } from "../../domain/add-ons/questions.ts";
 import { CLASH_SUFFIX } from "../../domain/agent-files/agent-files.ts";
-import { changeAddOns, recordedChoices } from "../../domain/game/change-add-ons.ts";
+import { changeAddOns } from "../../domain/game/change-add-ons.ts";
 import { installDependencies } from "../../domain/game/install-dependencies.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
@@ -93,7 +93,7 @@ export async function runAdd(
 			json,
 			`This game pins create-baseplate ${origin.version ?? "none"}, and this is ${version}: move the pin in .baseplate/project.json to ${version} and run create-baseplate sync first, or run the version the game pins.`,
 		);
-	const current = recordedChoices(language, origin.addOns);
+	const current = settleChoices(language, origin.addOns);
 	if ("problem" in current)
 		return fail(json, `This create-baseplate can't read the game's add-ons: ${current.problem}`);
 	const stack = addOnsByLanguage[language].filter((addOn) => addOn.group === "stack");

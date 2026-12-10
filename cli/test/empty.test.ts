@@ -261,19 +261,6 @@ test("the CLI says which start is the default, and takes no other", () => {
 	assert.notEqual(wrong.status, 0);
 });
 
-test("a game made before the start question records add-ons and is a starter: it syncs as one", () => {
-	const cwd = tempDir();
-	const run = create(cwd, "game", "--language", "luau");
-	assert.equal(run.status, 0, run.stderr);
-	const dir = path.join(cwd, "game");
-	const { start, ...rest } = recordOf(dir);
-	assert.equal(start, "starter");
-	saveRecord(dir, rest);
-	const sync = spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" });
-	assert.equal(sync.status, 0, sync.stdout);
-	assert.equal(modelOf(dir).starter, true);
-});
-
 test("an empty project's own flags are checked by emptyProblem alone", () => {
 	assert.equal(emptyProblem({}), undefined);
 	assert.match(emptyProblem({ ui: "react", state: "charm" }) ?? "", /\(--ui, --state\)/);
