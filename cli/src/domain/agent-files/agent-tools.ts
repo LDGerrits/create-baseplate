@@ -50,8 +50,11 @@ export function parseAgentTools(value: string): AgentTool[] | string {
 	return ALL_AGENT_TOOLS.filter((tool) => names.includes(tool));
 }
 
+// VS Code's Copilot Chat extension puts a `copilot` launcher on its terminals' PATH, whether Copilot is used or not.
+const BUNDLED_LAUNCHERS = /[\\/]github\.copilot-chat[\\/]copilotCli[\\/]?$/i;
+
 function onPath(command: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform): boolean {
-	const dirs = (env.PATH ?? "").split(path.delimiter).filter((dir) => dir !== "");
+	const dirs = (env.PATH ?? "").split(path.delimiter).filter((dir) => dir !== "" && !BUNDLED_LAUNCHERS.test(dir));
 	const names = platform === "win32" ? [".exe", ".cmd", ".bat", ""].map((ext) => command + ext) : [command];
 	return dirs.some((dir) => names.some((name) => fs.existsSync(path.join(dir, name))));
 }
