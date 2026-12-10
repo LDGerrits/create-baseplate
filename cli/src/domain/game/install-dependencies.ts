@@ -15,6 +15,8 @@ export async function installDependencies(
 	lock: boolean,
 	language: Language,
 	onStep: (step: string) => void = () => {},
+	/** The game is committed, so its files and lockfiles are the user's to change. */
+	committed = false,
 ): Promise<string | undefined> {
 	const steps: [string, string[]][] = [
 		["Trusting the project's mise.toml", ["trust", "--quiet", "."]],
@@ -23,13 +25,15 @@ export async function installDependencies(
 		["Installing the kit's packages", KIT_PACKAGES],
 		// pnpm freezes the lockfile where CI=true.
 		...(fs.existsSync(path.join(dir, "package.json"))
-			? ([["Installing the packages", ["exec", "--", "pnpm", "install", "--no-frozen-lockfile", "--silent"]]] as [
-					string,
-					string[],
-				][])
+			? ([
+					[
+						"Installing the packages",
+						["exec", "--", "pnpm", "install", committed ? "--frozen-lockfile" : "--no-frozen-lockfile", "--silent"],
+					],
+				] as [string, string[]][])
 			: []),
 		["Generating files and setting up the hooks", ["run", "install"]],
-		...(fs.existsSync(path.join(dir, "biome.json"))
+		...(!committed && fs.existsSync(path.join(dir, "biome.json"))
 			? ([["Formatting", ["exec", "--", "biome", "check", "--write", "--no-errors-on-unmatched", "."]]] as [
 					string,
 					string[],

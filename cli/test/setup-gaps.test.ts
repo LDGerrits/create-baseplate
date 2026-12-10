@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { progress } from "../src/base/progress.ts";
-import { nextSteps } from "../src/commands/create/next-steps.ts";
+import { nextSteps, setupCommand } from "../src/commands/create/next-steps.ts";
 import { hasGitIdentity } from "../src/domain/game/git.ts";
 import { miseInstallCommand, noMiseMessage } from "../src/domain/game/mise.ts";
 
@@ -52,8 +52,7 @@ test("hasGitIdentity needs a name and an email, from git's config or the environ
 test("without a git identity the next steps set one before the first commit", () => {
 	const steps = nextSteps(process.cwd(), {
 		installed: true,
-		packagesChanged: false,
-		toolsChanged: false,
+		setup: "npx create-baseplate@1.2.3 setup",
 		commit: true,
 		identity: false,
 		place: "",
@@ -61,6 +60,21 @@ test("without a git identity the next steps set one before the first commit", ()
 	const commit = steps.findIndex((step) => step.startsWith("git add"));
 	assert.ok(steps.indexOf('git config --global user.name "Your Name"') < commit);
 	assert.ok(steps.indexOf("git config --global user.email you@example.com") < commit);
+});
+
+test("a game that isn't installed takes one command to set up, whatever is left to do", () => {
+	const state = { installed: false, setup: "npx create-baseplate@1.2.3 setup", commit: true, place: "" };
+	assert.deepEqual(nextSteps(process.cwd(), state), ["npx create-baseplate@1.2.3 setup", "mise run dev"]);
+});
+
+test("the setup command runs the create-baseplate that made the game, the way it was run", () => {
+	const fromNpm = "/home/a/.npm/_npx/1f/node_modules/create-baseplate/dist/index.js";
+	assert.equal(setupCommand("1.2.3", fromNpm, "npm/11.0.0 node/v24"), "npx create-baseplate@1.2.3 setup");
+	assert.equal(setupCommand("1.2.3", fromNpm, "pnpm/12.0.0 node/v24"), "pnpm dlx create-baseplate@1.2.3 setup");
+	assert.equal(
+		setupCommand("1.2.3", "/home/a/my code/cli/dist/index.js", ""),
+		"node '/home/a/my code/cli/dist/index.js' setup",
+	);
 });
 
 test("without mise the message gives the platform's install command", () => {

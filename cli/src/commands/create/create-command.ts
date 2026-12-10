@@ -8,10 +8,11 @@ import type { AdoptRequest } from "../../domain/adopt/adopt.ts";
 import { recordAgentFiles } from "../../domain/agent-files/agent-files.ts";
 import { commitAll, hasGitIdentity, initGit } from "../../domain/game/git.ts";
 import { installDependencies } from "../../domain/game/install-dependencies.ts";
-import { findMise, installMise, miseInstallCommand, noMiseMessage } from "../../domain/game/mise.ts";
+import { findMise, noMiseMessage } from "../../domain/game/mise.ts";
+import { offerMise } from "../../domain/game/offer-mise.ts";
 import { type Rendered, renderGame } from "../../domain/game/render.ts";
 import { PLACES } from "../../domain/places/place-steps.ts";
-import { logNextSteps, nextSteps, showNextSteps } from "./next-steps.ts";
+import { logNextSteps, nextSteps, setupCommand, showNextSteps } from "./next-steps.ts";
 import { runCli } from "./options.ts";
 import { type Commit, firstCommit, type Git, type Install } from "./outcome.ts";
 
@@ -79,11 +80,11 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 			: []),
 		...(commit.state === "no-identity"
 			? [
-					"Nothing is committed yet: git doesn't know your name and email, which every commit records. Set them (the next steps show how), then commit.",
+					"Nothing is committed yet: git doesn't know your name and email, which every commit records. The next steps set them.",
 				]
 			: []),
 		...(commit.state === "waiting"
-			? [`Nothing is committed yet: ${commit.unlocked.join(", and ")}. Run the next steps, then commit.`]
+			? [`Nothing is committed yet: ${commit.unlocked.join(", and ")}. The next steps bring them in and commit.`]
 			: []),
 	];
 	for (const warning of warnings) (framed ? p.log.warn : logger.warn)(warning);
@@ -94,8 +95,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	const installed = install.state === "installed";
 	const steps = {
 		installed,
-		packagesChanged: stale.packages,
-		toolsChanged: stale.tools,
+		setup: setupCommand(version),
 		commit: commit.state === "waiting" || commit.state === "failed" || commit.state === "no-identity",
 		identity: commit.state !== "no-identity",
 		place,
@@ -154,25 +154,6 @@ async function installGame(
 	return mise.addedToPath === undefined
 		? { state: "installed" }
 		: { state: "installed", addedToPath: mise.addedToPath };
-}
-
-async function offerMise(dir: string): Promise<ReturnType<typeof findMise>> {
-	const answer = await p.confirm({
-		message: `The game's tools install with mise, which isn't installed. Install it now? (${miseInstallCommand()})`,
-	});
-	if (p.isCancel(answer) || !answer) return { found: false };
-	const spinner = p.spinner();
-	spinner.start("Installing mise");
-	const error = await installMise(dir);
-	spinner.stop(error === undefined ? "Installed mise" : "Installing mise failed");
-	if (error !== undefined) {
-		p.log.warn(error);
-		return { found: false };
-	}
-	const mise = findMise();
-	if (!mise.found)
-		p.log.warn("The installer finished, but mise isn't where it puts it: https://mise.jdx.dev/getting-started.html");
-	return mise;
 }
 
 async function commitGame(dir: string, checked: boolean, json: boolean): Promise<Commit> {
