@@ -52,8 +52,7 @@ test("hasGitIdentity needs a name and an email, from git's config or the environ
 test("without a git identity the next steps set one before the first commit", () => {
 	const steps = nextSteps(process.cwd(), {
 		installed: true,
-		packagesChanged: false,
-		toolsChanged: false,
+		version: "1.2.3",
 		commit: true,
 		identity: false,
 		place: "",
@@ -61,6 +60,11 @@ test("without a git identity the next steps set one before the first commit", ()
 	const commit = steps.findIndex((step) => step.startsWith("git add"));
 	assert.ok(steps.indexOf('git config --global user.name "Your Name"') < commit);
 	assert.ok(steps.indexOf("git config --global user.email you@example.com") < commit);
+});
+
+test("a game that isn't installed takes one command to set up, whatever is left to do", () => {
+	const state = { installed: false, version: "1.2.3", commit: true, place: "" };
+	assert.deepEqual(nextSteps(process.cwd(), state), ["npx create-baseplate@1.2.3 setup", "mise run dev"]);
 });
 
 test("without mise the message gives the platform's install command", () => {

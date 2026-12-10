@@ -44,11 +44,20 @@ export function kitMiseLock(language: Language, mise: string): string | undefine
 	const pinned = new Set(miseToolNames(mise));
 	const [head, ...blocks] = fs.readFileSync(file, "utf8").split(/\n(?=\[\[tools\.)/);
 	const kept = blocks.filter((block) => {
-		const header = /^\[\[tools\.(?:"([^"]+)"|([\w:.-]+))\]\]/.exec(block);
-		const name = header?.[1] ?? header?.[2];
+		const name = lockedName(block);
 		return name !== undefined && pinned.has(name);
 	});
 	return [head, ...kept].join("\n");
+}
+
+function lockedName(block: string): string | undefined {
+	const header = /^\[\[tools\.(?:"([^"]+)"|([\w:.-]+))\]\]/.exec(block);
+	return header?.[1] ?? header?.[2];
+}
+
+export function hasUnlockedTools(mise: string, lock: string): boolean {
+	const locked = new Set(lock.split(/\n(?=\[\[tools\.)/).map(lockedName));
+	return miseToolNames(mise).some((name) => !locked.has(name));
 }
 
 function miseToolNames(mise: string): string[] {

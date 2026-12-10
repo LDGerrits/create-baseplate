@@ -17,6 +17,13 @@ export function initGit(dir: string): string | undefined {
 	return init.status === 0 ? undefined : `git init failed, so the game isn't a git repo:\n${init.stderr.trim()}`;
 }
 
+/** False for a folder that isn't the top of its own repo, where a commit would land in someone else's. */
+export function hasNoCommits(dir: string): boolean {
+	const top = git(dir, "rev-parse", "--show-toplevel");
+	if (top.status !== 0 || fs.realpathSync(top.stdout.trim()) !== fs.realpathSync(dir)) return false;
+	return git(dir, "rev-parse", "--verify", "--quiet", "HEAD").status !== 0;
+}
+
 /** Without a name and an email git refuses the commit, or makes up an identity from the machine's user and host names. */
 export function hasGitIdentity(dir: string, env = process.env): boolean {
 	const set = (key: string, variable: string) =>

@@ -53,11 +53,20 @@ In a terminal it asks what no flag answers: the name, the language, whether to s
 }
 ```
 
-`start` is `starter` or `empty`; an empty project has `"addOns": {}`. `git` says whether the game is a git repo of its own, `committed` whether the first commit is made, and `checked` whether its commit hook ran the game's check on it, which needs the install: with `--no-install` the commit is made unchecked, so run `mise run check` once the next steps are done. With `--no-install` and add-ons that change the packages or bring a tool (the default state and player data add-ons add packages; Asphalt, a default, brings a tool), the commit waits for the next steps, which bring them into `pnpm-lock.yaml` and `mise.lock`: `nextSteps` holds the commit. `warnings` says why git or a step was skipped.
+`start` is `starter` or `empty`; an empty project has `"addOns": {}`. `git` says whether the game is a git repo of its own, `committed` whether the first commit is made, and `checked` whether its commit hook ran the game's check on it, which needs the install: with `--no-install` the commit is made unchecked, so run `mise run check` once [`setup`](#setting-up-a-game) has installed it. With `--no-install` and add-ons that change the packages or bring a tool (the default state and player data add-ons add packages; Asphalt, a default, brings a tool), the commit waits for `setup`, which brings them into `pnpm-lock.yaml` and `mise.lock` and then commits. Whenever nothing is installed, `nextSteps` holds that `setup` command. `warnings` says why git or a step was skipped.
 
-If the first commit fails (its hook runs the game's check), the game stays in its folder, uncommitted, and the CLI exits with 1: the JSON has `"ok": false`, `"created": true`, an `error` with what the hook printed, and `nextSteps` ending in the commit command to run once the check passes.
+If the first commit fails (its hook runs the game's check), the game stays in its folder, uncommitted, and the CLI exits with 1: the JSON has `"ok": false`, `"created": true`, an `error` with what the hook printed, and `nextSteps` with what to run once the check passes: the commit command, or `setup` where nothing is installed.
 
 On any other failure it prints `{ "ok": false, "error": "..." }` and exits with 1, or with 2 when npm kept the flags for itself (put them after `--`).
+
+## Setting up a game
+
+```sh
+cd my-game
+npx create-baseplate setup
+```
+
+`setup` finishes a game whose tools aren't installed: one created without mise or with `--no-install`, one whose install failed, or a fresh clone. It offers to install mise if it's missing (without a terminal it says the command instead), installs the tools and packages as creating does, and makes the first commit if the game has none, which runs the check. It is safe to rerun, and leaves a game's history and uncommitted work alone. It exits with 1 and says what to do when mise or git's name and email are missing, or the install or the commit fails.
 
 ## An empty project
 

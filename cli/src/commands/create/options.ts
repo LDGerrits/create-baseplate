@@ -119,6 +119,7 @@ export async function runCli(version: string): Promise<CliResults | AdoptRequest
 			"after",
 			`
 Other commands:
+  setup         in a game whose tools aren't installed, install them and make the first commit
   add           in a game, change its add-ons: player data, state, UI (create-baseplate add --help)
   adopt [dir]   add Baseplate to a Roblox project you already have (create-baseplate adopt --help)
   sync          in a game, bring its agent files up to this version (create-baseplate sync --help)
@@ -127,7 +128,7 @@ Other commands:
   doctor        check this machine, and a game, and say how to fix what's wrong (create-baseplate doctor --help)
   help          print this
 
-To create a game in a folder named like a command, write ./add, ./adopt, ./sync, ./upgrade, ./doc, ./doctor or ./help.`,
+To create a game in a folder named like a command, write ./setup, ./add, ./adopt, ./sync, ./upgrade, ./doc, ./doctor or ./help.`,
 		);
 	program.addOption(
 		new Option("--language <language>", `the game's language (default: ${DEFAULT_LANGUAGE})`).choices(

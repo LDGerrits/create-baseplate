@@ -8,6 +8,7 @@ import { adopt, runAdopt } from "./commands/adopt/adopt-command.ts";
 import { runCreate } from "./commands/create/create-command.ts";
 import { runDoc } from "./commands/doc/doc-command.ts";
 import { runDoctor } from "./commands/doctor/doctor-command.ts";
+import { runSetup, SETUP_HELP } from "./commands/setup/setup-command.ts";
 import { runSync, SYNC_HELP } from "./commands/sync/sync-command.ts";
 import { runUpgrade, UPGRADE_HELP } from "./commands/upgrade/upgrade-command.ts";
 
@@ -17,11 +18,18 @@ const { version, engines } = createRequire(import.meta.url)("../package.json") a
 };
 const keepToolingTests = process.env.BASEPLATE_TOOLING_TESTS === "1";
 
-const COMMANDS = ["add", "adopt", "sync", "upgrade", "doc", "doctor", "help"];
+const COMMANDS = ["setup", "add", "adopt", "sync", "upgrade", "doc", "doctor", "help"];
 
 const [command, ...rest] = process.argv.slice(2);
 
 if (command === "help") process.argv[2] = "--help";
+if (command === "setup") {
+	if (rest.includes("--help") || rest.includes("-h")) {
+		console.log(SETUP_HELP);
+		process.exit(0);
+	}
+	process.exit(await runSetup(process.cwd()));
+}
 if (command === "sync") {
 	if (rest.includes("--help") || rest.includes("-h")) {
 		console.log(SYNC_HELP);
