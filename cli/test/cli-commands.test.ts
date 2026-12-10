@@ -80,6 +80,13 @@ test("detectAgentTools finds the tools on the PATH, and Claude Code running this
 	fs.writeFileSync(path.join(bin, "gemini"), "");
 	assert.deepEqual(detectAgentTools({ PATH: bin }, "linux"), ["cursor", "gemini"]);
 	assert.deepEqual(detectAgentTools({ PATH: "", CLAUDECODE: "1" }, "linux"), ["claude"]);
+	const bundled = path.join(tempDir(), "github.copilot-chat", "copilotCli");
+	fs.mkdirSync(bundled, { recursive: true });
+	fs.writeFileSync(path.join(bundled, "copilot"), "");
+	assert.deepEqual(detectAgentTools({ PATH: bundled }, "linux"), []);
+	fs.writeFileSync(path.join(bin, "copilot"), "");
+	const both = [bundled, bin].join(path.delimiter);
+	assert.deepEqual(detectAgentTools({ PATH: both }, "linux"), ["cursor", "copilot", "gemini"]);
 	assert.deepEqual(parseAgentTools("all"), ["claude", "codex", "cursor", "copilot", "gemini"]);
 	assert.deepEqual(parseAgentTools("Gemini, claude"), ["claude", "gemini"]);
 });
