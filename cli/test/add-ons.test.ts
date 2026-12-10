@@ -304,9 +304,9 @@ test("lays out a multi-place Luau game in plain Rojo", async () => {
 	for (const place of ["lobby", "game"]) {
 		const project = JSON.parse(read(`projects/${place}/default.project.json`));
 		assert.equal(project.name, `my-game-${place}`);
-		assert.equal(project.tree.ServerScriptService.$path, "../common/src/server");
+		assert.equal(project.tree.ServerScriptService.$path.optional, "../common/src/server");
 		assert.equal(project.tree.ServerScriptService.Place.$path.optional, "src/server");
-		assert.equal(project.tree.ReplicatedStorage.Shared.$path, "../common/src/shared");
+		assert.equal(project.tree.ReplicatedStorage.Shared.$path.optional, "../common/src/shared");
 		assert.equal(project.tree.StarterPlayer.StarterPlayerScripts.Place.$path, "src/client");
 		assert.ok(exists(`projects/${place}/src/client/Ui.client.luau`));
 		assert.ok(exists(`projects/${place}/world/default.project.json`));
@@ -524,9 +524,9 @@ test("lays out a multi-place game in projects/", () => {
 	for (const place of ["lobby", "game"]) {
 		const project = JSON.parse(read(`projects/${place}/default.project.json`));
 		assert.equal(project.name, `my-game-${place}`);
-		assert.equal(project.tree.ServerScriptService.$path, `../../out/${place}/common/src/server`);
+		assert.equal(project.tree.ServerScriptService.$path.optional, `../../out/${place}/common/src/server`);
 		assert.equal(project.tree.ServerScriptService.Place.$path, `../../out/${place}/${place}/src/server`);
-		assert.equal(project.tree.ReplicatedStorage.shared.$path, `../../out/${place}/common/src/shared`);
+		assert.equal(project.tree.ReplicatedStorage.shared.$path.optional, `../../out/${place}/common/src/shared`);
 		assert.equal(
 			project.tree.ReplicatedStorage.rbxts_include.node_modules["@rbxts"].$path,
 			"../../node_modules/@rbxts",
