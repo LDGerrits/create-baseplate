@@ -76,16 +76,6 @@ const steps: Step[] = [
 				},
 			]
 		: []),
-	// Rogen checks the compiled Luau too: without out/ it reports every source folder as empty.
-	...(model.generator === "rogen"
-		? [
-				{
-					name: "rogen",
-					command: 'node .baseplate/tooling/scripts/each-place.ts --parallel "rogen check"',
-					needs: ["compile"],
-				},
-			]
-		: []),
 	{ name: "luau-lsp", command: "node .baseplate/tooling/scripts/luau.ts analyze", needs: ["compile"] },
 	{
 		name: "luau-lsp-tooling",
@@ -121,7 +111,7 @@ const steps: Step[] = [
 	},
 	{
 		name: "place",
-		command: `node .baseplate/tooling/scripts/each-place.ts --parallel "mkdir build" "rojo build {game} --output build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-place build/game.rbxl {place} ${model.places.map((place) => `${model.places.length === 1 ? "*" : place.name}=${mappedIn({ ...model, places: [place], codeProject: place.codeProject })}`).join(",")}" "lune run {root}/.baseplate/tooling/scripts/check-world build/game.rbxl"${model.managed === "full" ? ' "lune run {root}/.baseplate/tooling/scripts/release-place build/game.rbxl build/release.rbxl"' : ""}`,
+		command: `node .baseplate/tooling/scripts/each-place.ts --parallel "mkdir build" "rojo build {game} --output build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-place build/game.rbxl {place} ${model.places.map((place) => `${model.places.length === 1 ? "*" : place.name}=${mappedIn(place)}`).join(",")}" "lune run {root}/.baseplate/tooling/scripts/check-world build/game.rbxl"${model.managed === "full" ? ' "lune run {root}/.baseplate/tooling/scripts/release-place build/game.rbxl build/release.rbxl"' : ""}`,
 		needs: ["compile"],
 	},
 	{

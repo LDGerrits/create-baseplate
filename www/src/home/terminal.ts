@@ -16,8 +16,6 @@ const STACK = {
 const SHAPE: readonly (readonly [string, readonly Option[]])[] = [
 	["Start from a starter game, or an empty project?", [{ label: "A starter game" }, { label: "An empty project" }]],
 	["Will your game have one place, or several?", [{ label: "One place" }, { label: "Several places" }]],
-	["Would you like to use Rogen?", [{ label: "No" }, { label: "Yes" }]],
-	["Should the map live in files, or stay in Studio?", [{ label: "In Studio" }, { label: "In files" }]],
 ];
 const AGENTS = ["Claude Code", "Codex", "Cursor", "GitHub Copilot", "Gemini CLI"];
 const PICKED_AGENTS = ["Claude Code", "Codex"];

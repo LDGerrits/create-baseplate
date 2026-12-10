@@ -1,5 +1,5 @@
 import { combineProducers, createBroadcaster } from "@rbxts/reflex";
-import { ownPlayerData, ownPlayerDataAction } from "../player-data/shared/player-data-slice";
+import { ownPlayerData, ownPlayerDataAction } from "../shared/player-data/player-data-slice";
 import { slices } from "../shared/slices";
 import { StoreNetwork } from "../shared/store-network";
 

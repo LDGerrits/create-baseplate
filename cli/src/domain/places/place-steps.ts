@@ -31,6 +31,47 @@ export const PLACE_FILES: Record<Language, string[]> = {
 	luau: ["src/client/App.luau", "src/client/Ui.client.luau", "src/client/Game.storybook.luau"],
 };
 
+type Node = Record<string, unknown>;
+
+const SIDES = ["server", "client", "shared"] as const;
+
+function sideNode(tree: Node, side: (typeof SIDES)[number]): Node | undefined {
+	const child = (parent: unknown, ...names: string[]) =>
+		names.map((name) => (parent as Node | undefined)?.[name]).find((node) => node !== undefined) as Node | undefined;
+	if (side === "server") return child(tree, "ServerScriptService");
+	if (side === "client") return child(child(tree, "StarterPlayer"), "StarterPlayerScripts");
+	return child(child(tree, "ReplicatedStorage"), "shared", "Shared");
+}
+
+function underFolder(node: unknown, move: (path: string) => string): unknown {
+	if (Array.isArray(node) || node === null || typeof node !== "object") return node;
+	return Object.fromEntries(
+		Object.entries(node).map(([key, value]) => [
+			key,
+			key === "$path" && typeof value === "string" ? move(value) : underFolder(value, move),
+		]),
+	);
+}
+
+/**
+ * A place's project file, to be written by hand from then on: the base game's, with the packages'
+ * paths from the place's folder and each side's folder replaced by the shared code's, and the place's
+ * own as a child named `Place`. A roblox-ts place mounts what it compiles to, `out/<place>/`.
+ */
+export function placeProject(base: { tree: Node }, name: string, place: string, language: Language): string {
+	const typescript = language === "typescript";
+	const tree = underFolder(base.tree, (mount) => path.posix.join("../..", mount)) as Node;
+	for (const side of SIDES) {
+		const node = sideNode(tree, side);
+		if (node === undefined) throw new Error(`places: the template's project file has no ${side} mount`);
+		const own = typescript ? `../../out/${place}/${place}/src/${side}` : `src/${side}`;
+		const has = PLACE_FILES[language].some((file) => file.startsWith(`src/${side}/`));
+		node.$path = typescript ? `../../out/${place}/common/src/${side}` : `../common/src/${side}`;
+		node.Place = { $path: has ? own : { optional: own } };
+	}
+	return `${JSON.stringify({ name: `${name}-${place}`, tree }, undefined, "\t")}\n`;
+}
+
 export function moveSharedCode(dir: string, language: Language, keep: string[] = []) {
 	const own = new Set([...PLACE_FILES[language], ...keep]);
 	for (const entry of fs.readdirSync(path.join(dir, "src"), { recursive: true, withFileTypes: true })) {

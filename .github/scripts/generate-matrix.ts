@@ -314,9 +314,7 @@ function describe(event: string, result: Plan): string {
 		const games = batches.reduce((sum, batch) => sum + batch.games.length, 0);
 		lines.push(`  ${job}: ${games} games in ${batches.length} jobs`);
 		for (const batch of batches) {
-			lines.push(
-				`    ${batch.name}${batch.template ? " (+ template, corpus in both layouts)" : ""}: ${batch.games.length}`,
-			);
+			lines.push(`    ${batch.name}${batch.template ? " (+ template, corpus)" : ""}: ${batch.games.length}`);
 			for (const game of batch.games) lines.push(`      ${game || "(no add-ons)"}`);
 		}
 	}

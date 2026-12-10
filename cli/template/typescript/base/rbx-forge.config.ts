@@ -7,7 +7,7 @@ const world = worldPlace();
 export default {
 	projectType: "rbxts",
 	rbxts: { command: "sloptor", args: ["build", "--json"], project: "tsconfig.json" },
-	rojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",
+	rojoAlias: "rojo",
 	rojoProjectPath: "default.project.json",
 	buildOutputPath: "build/code.rbxl",
 	studio: { saveMethod: "capture" },
@@ -15,11 +15,7 @@ export default {
 	syncback: { inputPath: world, projectPath: "world/default.project.json", runOnStart: true },
 	hooks: {
 		compile: {
-			post: [
-				"node .baseplate/tooling/scripts/generate.ts",
-				"node .baseplate/tooling/scripts/game-project.ts",
-				"node .baseplate/tooling/scripts/world-types.ts",
-			],
+			post: ["node .baseplate/tooling/scripts/game-project.ts", "node .baseplate/tooling/scripts/world-types.ts"],
 		},
 		open: { pre: ["node .baseplate/tooling/scripts/world-session.ts open"] },
 		build: { post: ["node .baseplate/tooling/scripts/world-session.ts built"] },

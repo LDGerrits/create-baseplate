@@ -7,7 +7,7 @@ description: AGENTS.md, the check, the hooks, the skills and the language server
 
 Every game has an `AGENTS.md`, which Claude Code (through `.claude/CLAUDE.md`), Codex, Cursor, Copilot and Gemini CLI (through `.gemini/settings.json`) read. It holds what the code can't show: where code goes and why, the rules the code follows, which test fits what, and what roblox-ts does differently from JavaScript.
 
-Models know roblox-ts, Flamework and Rogen poorly, and the Roblox API changes faster than their training. So `AGENTS.md` opens by telling the agent to look things up rather than recall them, and where: the doc comments in `@rbxts/types` (each with a link to Roblox's docs, which serve Markdown), the `.d.ts` files and READMEs of the installed packages, `rogen doc`, and `mise run doc`, these docs as the game's create-baseplate version ships them. All of these match the versions the game has installed. Each add-on adds its own line, such as Charm's README, which is its full API. Agents follow docs that sit in `AGENTS.md` far more reliably than ones they'd have to decide to look for.
+Models know roblox-ts and Flamework poorly, and the Roblox API changes faster than their training. So `AGENTS.md` opens by telling the agent to look things up rather than recall them, and where: the doc comments in `@rbxts/types` (each with a link to Roblox's docs, which serve Markdown), the `.d.ts` files and READMEs of the installed packages, and `mise run doc`, these docs as the game's create-baseplate version ships them. All of these match the versions the game has installed. Each add-on adds its own line, such as Charm's README, which is its full API. Agents follow docs that sit in `AGENTS.md` far more reliably than ones they'd have to decide to look for.
 
 ## The check
 
@@ -46,7 +46,7 @@ Each tool's config runs the same hooks, in `.baseplate/tooling/hooks/`, through 
 
 A hook that can't find mise lets the agent carry on, so a machine without the tools never blocks it; the guard is the exception, and still blocks publishing and Studio's `open_cloud_invoke` and `execute_luau` when it can't run, since nothing else stops them. Codex runs project hooks once you trust them with `/hooks`, and Gemini CLI once you trust the folder. Copilot's CLI also reads `.claude/settings.json`, so there the hooks can run twice.
 
-In Claude Code, the commands the skills use (`forge`, `ror`, `rogen`, `mise run`, and their `mise x --` forms) are allowed in `.claude/settings.json`, so the agent isn't stopped to ask.
+In Claude Code, the commands the skills use (`forge`, `ror`, `mise run`, and their `mise x --` forms) are allowed in `.claude/settings.json`, so the agent isn't stopped to ask.
 
 ## Skills
 
@@ -60,7 +60,7 @@ Skills in `.agents/skills/` cover what only some tasks need. `AGENTS.md` says wh
 | `edit-world` | (Not with `--managed partial`.) The map and lighting in `world/`: looking at it, changing it in Studio or in files, syncing back. |
 | `drive-studio` | Playtesting in real Studio through its MCP server. |
 | `release` | Making a commit ready to publish. Agents don't publish: a hook stops it, and the skill says what to tell you. |
-| `upgrade` | A Renovate update, a `.baseplate-new` file to merge, and the tools that move only with create-baseplate (Rojo, ree, rur and the rest the tooling runs, Rogen, rbx-forge). |
+| `upgrade` | A Renovate update, a `.baseplate-new` file to merge, and the tools that move only with create-baseplate (Rojo, ree, rur and the rest the tooling runs, rbx-forge). |
 
 An [empty project](/cli/#an-empty-project) has the skills that serve any Rojo project, `drive-studio`, `edit-world`, `release` and `upgrade`, and an `AGENTS.md` made of the kit's sections: where to look things up, the check, the skills, where code goes (written from `default.project.json`, with each folder's side), what the check says about tests, the map in Studio, packages and releases. It says nothing of layers, features or the starter's libraries.
 

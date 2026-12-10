@@ -24,7 +24,7 @@
 		"*.tsx": "${capture}.story.tsx, ${capture}.spec.ts, ${capture}.spec.tsx",
 		"package.json": "pnpm-lock.yaml, pnpm-workspace.yaml",
 		"tsconfig.json": "tsconfig.*.json, rotor.toml, eslint.config.ts",
-		"*.rogen.json": "${capture}.project.json, test.${capture}.project.json, game.project.json, test.project.json, sourcemap.json",
+		"default.project.json": "game.project.json, test.project.json, sourcemap.json",
 		"*.rbxlx": "${capture}.rbxlx.lock",
 		"*.rbxl": "${capture}.rbxl.lock",
 		"mise.toml": "mise.lock, biome.json, rbx-forge.config.ts, jest.config.ts, rokit.toml, aftman.toml, foreman.toml",

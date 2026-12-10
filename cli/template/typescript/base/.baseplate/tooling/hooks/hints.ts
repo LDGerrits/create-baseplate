@@ -17,7 +17,7 @@ const HINTS = (mountedIn: string): [RegExp, string][] => [
 	],
 ];
 
-export function hintsFor(output: string, mountedIn = "default.rogen.json"): string[] {
+export function hintsFor(output: string, mountedIn = "default.project.json"): string[] {
 	return HINTS(mountedIn)
 		.filter(([pattern]) => pattern.test(output))
 		.map(([, hint]) => `Hint: ${hint}`);

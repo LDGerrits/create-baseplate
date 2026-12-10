@@ -1,13 +1,13 @@
 ## Where code goes
 
-This game has several places, laid out as Rogen does for Luau: each place is a `<place>.rogen.json` at the root (`lobby.rogen.json`, `game.rogen.json`) with a folder in `projects/`, and the code they share is `projects/common/src`.
+This game has several places: each place is a folder in `projects/`, and the code they share is `projects/common/src`.
 
-- `projects/common/src/`: what several places use, laid out as one place's `src/` is: `server/`, `client/` and `shared/`, and an area's folder holding its sides. The game starts with only `server/Places.luau`.
-- `projects/<place>/src/`: what only that place has, laid out the same: its UI root, `client/App.luau`, and the script that mounts it. Each system's script starts it, in whichever source root it sits.
-- Each `<place>.rogen.json` reads both: `sourcePaths` `["projects/common/src", "projects/<place>/src"]`, so a shared feature and a place's own land in the same folders of the game, and are required the same way. Rogen writes the place's code as `<place>.project.json` at the root.
+- `projects/common/src/`: what several places use, laid out as one place's `src/` is: `server/`, `client/` and `shared/`, and an area's folder in each side that has code for it. The game starts with only `server/Places.luau`. Rojo mounts them in every place, `ReplicatedStorage.Shared` among them.
+- `projects/<place>/src/`: what only that place has, in the same three folders. Its UI root, `client/App.luau`, and the script that mounts it, `client/Ui.client.luau`, are the game's only own files at first. Each system's script starts it, in whichever source root it sits.
+- Each place's `default.project.json` is written by hand, from the place's folder. It mounts `../common/src/server`, `client` and `shared` on `ServerScriptService`, `StarterPlayer.StarterPlayerScripts` and `ReplicatedStorage.Shared`, and the place's own `src/server`, `client` and `shared` as a child named `Place` of each: `StarterPlayerScripts.Place.App`. It also holds the packages, as paths from the place's folder (`../../Packages`). A new mount or package goes in every place's file.
 - Each place's folder holds the rest of it: `tests/e2e/`, its forge and jest-roblox configs, and what the tasks write for the place (`game.project.json`, `sourcemap.json`, `build/`).
+- The shared code's specs run in the `game` place only: every other place's project file leaves them out with `globIgnorePaths`, so each runs once. Put an end-to-end test of shared code in `projects/game/tests/e2e/`, and a test of one place's own code in that place.
 - To send players to another place, teleport them by its name on the server: `Places.teleport({ player }, "lobby")`, from `ServerScriptService.Places` (`projects/common/src/server/Places.luau`), which retries a failed teleport as Roblox advises; `Places.idOf("lobby")` gives a place's ID. Never write an ID down: each place has another ID in dev, stable and prod, and the module looks it up in the experience. A place's name there must be its folder's name in `projects/`, in every experience the game is published to; the user sets it in the place's settings on the Creator Hub when adding the place, and the lookup fails, naming the places the experience has, until they match. ree emulates neither `AssetService` nor `TeleportService`: a spec of code that teleports gives the module fakes with `Places.useRoblox`, as its own spec does.
-- The shared code's specs run in the `game` place only: every other `<place>.rogen.json` leaves them out with `globIgnorePaths`, so each runs once. Put an end-to-end test of shared code in `projects/game/tests/e2e/`, and a test of one place's own code in that place.
 
 A place may require the shared code; the shared code never requires a place, and a place never requires another.
 
@@ -17,12 +17,10 @@ In each source root, the folder a file sits in decides where it runs:
 - `client/`: only on the player's device.
 - `shared/`: both: `ReplicatedStorage.Shared`. It can't require `server/` or `client/` code: the server's folders are empty on clients, and the check fails on client-visible code that reaches for `ServerScriptService` or `ServerStorage`.
 
-Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.shop.ShopNetwork)` is `projects/common/src/shop/shared/ShopNetwork.luau`. Shared code can't require what only one place has: the other places don't have it.
+Require by instance path, which is the file's path under its side folder: `require(ReplicatedStorage.Shared.shop.ShopNetwork)` is `projects/common/src/shared/shop/ShopNetwork.luau`. A place's own client code is one folder below the shared client code, so it reaches that with `script.Parent.Parent`: `require(script.Parent.Parent.ui.Rem)` from the place's `src/client/Ui.client.luau`. Shared code can't require what only one place has: the other places don't have it.
 
 Code meets in two ways: a direct require by default; a typed signal the emitter exports, for a fact others react to. Never a string-keyed event bus.
 
 `mise run check` builds, type-checks and tests every place; `mise run dev` names the place it serves: `mise run dev lobby`. luau-lsp types each place against its own sourcemap in the check; your editor types them all at once from `sourcemap.json` at the root, which merges every place's. Name each file after what it holds: `InventoryService.luau`.
 
-Rogen's own section below applies here too; the configs are at the root. Run `rogen check` and `rogen write` from the root with no path, which covers every place, or name a place's config to work on one: `rogen write lobby`, `rogen check lobby`. `rogen where <path>` works on shared and place files alike.
-
-A new place: copy `projects/lobby` to `projects/<place>` and `lobby.rogen.json` to `<place>.rogen.json`, and in the copy change `name` and the place's source path. `mise run check` then builds and tests it too.
+A new place: copy `projects/lobby` to `projects/<place>`, and in the copy change `name` in `default.project.json` and the place's own folders. `mise run check` then builds and tests it too.

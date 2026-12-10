@@ -8,15 +8,6 @@
 			]
 		},
 		{
-			"name": "tooling-rogen",
-			"when": {
-				"generator": "rogen"
-			},
-			"paths": [
-				".baseplate/tooling/packages/rogen"
-			]
-		},
-		{
 			"name": "tooling-starter",
 			"when": {
 				"starter": true
@@ -357,8 +348,8 @@
 				"managed": "partial"
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (code and world, where they have to be joined), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types\"",
-			"to": "description = \"Write the generated files of each place: its code's project file (Rogen), game.project.json (the code as a game, where it has to be written), sourcemap.json (every instance of it, for luau-lsp); then the packages' and Roblox's types\""
+			"from": "description = \"Write the generated files of each place: game.project.json (code and world, where they have to be joined), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types\"",
+			"to": "description = \"Write the generated files of each place: game.project.json (the code as a game, where it has to be written), sourcemap.json (every instance of it, for luau-lsp); then the packages' and Roblox's types\""
 		},
 		{
 			"when": {
@@ -493,7 +484,7 @@
 				"starter": false
 			},
 			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": "- **Rogen, rbx-forge, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand, and Renovate leaves them alone. After a sync, run `mise run install` and `mise run check`. Rogen keeps its own block in `AGENTS.md` as it writes it, so `git diff` after the check may show it changed: commit that with the update.",
+			"from": "- **rbx-forge, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand, and Renovate leaves them alone. After a sync, run `mise run install` and `mise run check`.",
 			"to": "- **rbx-forge** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand. After a sync, run `mise run install` and `mise run check`."
 		},
 		{
@@ -576,14 +567,6 @@
 			"file": ".baseplate/tooling/tasks.toml",
 			"from": "Make the tooling's node_modules match its pnpm-lock.yaml and the Wally packages match wally.toml; instant when they already do,",
 			"to": "Make the tooling's node_modules match its pnpm-lock.yaml; instant when it already does,"
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".baseplate/tooling/tasks.toml",
-			"from": "its code's project file (Rogen), game.project.json (the code as a game",
-			"to": "game.project.json (the code as a game"
 		},
 		{
 			"when": {

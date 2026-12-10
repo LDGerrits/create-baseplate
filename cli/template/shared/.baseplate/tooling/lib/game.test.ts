@@ -32,24 +32,23 @@ function game(files: Record<string, unknown>, body: (root: string) => void) {
 
 const packages = { ReplicatedStorage: { Packages: { $path: { optional: "Packages" } } } };
 
-const rogenLuau = {
+const starterLuau = {
 	".baseplate/project.json": { language: "luau", addOns: {} },
-	"default.rogen.json": { sourcePaths: ["src"], tree: { $className: "DataModel" } },
 	"default.project.json": {
 		name: "game",
 		tree: {
 			$className: "DataModel",
 			ReplicatedStorage: {
 				...packages.ReplicatedStorage,
-				Shared: { $className: "Folder", platform: { loader: { $path: { optional: "src/platform/loader/shared" } } } },
+				Shared: { $path: { optional: "src/shared" } },
 			},
 			ServerScriptService: {
+				$path: { optional: "src/server" },
 				ServerPackages: { $path: { optional: "ServerPackages" } },
-				app: { $path: { optional: "src/app/server" } },
 			},
 			StarterPlayer: {
 				$className: "StarterPlayer",
-				StarterPlayerScripts: { $className: "StarterPlayerScripts", app: { $path: { optional: "src/app/client" } } },
+				StarterPlayerScripts: { $className: "StarterPlayerScripts", $path: { optional: "src/client" } },
 			},
 		},
 	},
@@ -66,42 +65,31 @@ test("sides come from the service a node sits under", () => {
 	assert.equal(sideOf(["Workspace"]), "shared");
 });
 
-test("a Rogen game: Rogen writes the project file, whose mounts have the code's sides and no packages", () => {
-	game(rogenLuau, (root) => {
+test("a starter's project file: its mounts have the code's sides and no packages", () => {
+	game(starterLuau, (root) => {
 		const model = gameModel(root);
-		assert.equal(model.generator, "rogen");
 		assert.equal(model.language, "luau");
 		assert.equal(model.codeProject, "default.project.json");
 		assert.deepEqual(
-			model.places.map(({ name, dir, rogenConfig }) => [name, dir, rogenConfig]),
-			[[path.basename(root), ".", "default.rogen.json"]],
+			model.places.map(({ name, dir }) => [name, dir]),
+			[[path.basename(root), "."]],
 		);
 		assert.deepEqual(
 			model.mounts.map(({ path: mounted, side, optional }) => [mounted, side, optional]),
 			[
-				["src/platform/loader/shared", "shared", true],
-				["src/app/server", "server", true],
-				["src/app/client", "client", true],
+				["src/shared", "shared", true],
+				["src/server", "server", true],
+				["src/client", "client", true],
 			],
 		);
 		assert.deepEqual(
 			model.packages.map(({ path: mounted }) => mounted),
 			["Packages", "ServerPackages"],
 		);
-		assert.deepEqual(gameSettings(root).generator, "rogen");
 	});
 });
 
-test("a Rogen config whose project file isn't written yet still names it", () => {
-	game({ "default.rogen.json": {} }, (root) => {
-		const model = gameModel(root);
-		assert.equal(model.generator, "rogen");
-		assert.equal(model.codeProject, "default.project.json");
-		assert.deepEqual(model.mounts, []);
-	});
-});
-
-test("a project without a Rogen config is in the Rojo layout, starter or not, and its code sits in the side folders", () => {
+test("a project's code sits in the side folders, starter or not", () => {
 	const files = {
 		"default.project.json": {
 			name: "plain",
@@ -117,14 +105,12 @@ test("a project without a Rogen config is in the Rojo layout, starter or not, an
 		{ start: "starter", addOns: {} },
 	]) {
 		game({ ...files, ".baseplate/project.json": { language: "luau", ...baseplate } }, (root) => {
-			assert.equal(gameSettings(root).layout, "rojo");
 			assert.deepEqual(gameModel(root).sideRoots, ["src/server", "src/client", "src/shared"]);
 		});
 	}
-	game(rogenLuau, (root) => assert.equal(gameSettings(root).layout, "rogen"));
 });
 
-test("a hand-written project file in Rojo's layout has no generator, and its mounts say the same", () => {
+test("a hand-written project file's mounts say where the code is", () => {
 	game(
 		{
 			"wally.toml": "",
@@ -141,7 +127,6 @@ test("a hand-written project file in Rojo's layout has no generator, and its mou
 		},
 		(root) => {
 			const model = gameModel(root);
-			assert.equal(model.generator, "none");
 			assert.equal(model.language, "luau");
 			assert.equal(model.codeProject, "default.project.json");
 			assert.deepEqual(
@@ -163,41 +148,42 @@ test("a hand-written project file in Rojo's layout has no generator, and its mou
 test("a game with no project file has a place and no code project", () => {
 	game({}, (root) => {
 		const model = gameModel(root);
-		assert.equal(model.generator, "none");
 		assert.equal(model.codeProject, undefined);
 		assert.equal(model.places.length, 1);
 	});
 });
 
-test("a multi-place Luau game: each place has its config and project file at the root, and common isn't a place", () => {
+test("a multi-place Luau game: each place has its project file, and common isn't a place", () => {
 	const place = (name: string) => ({
-		[`${name}.rogen.json`]: {},
-		[`${name}.project.json`]: {
+		[`projects/${name}/default.project.json`]: {
 			tree: {
 				$className: "DataModel",
-				ReplicatedStorage: { common: { $path: "projects/common/src/shared" } },
-				ServerScriptService: { app: { $path: `projects/${name}/src/app/server` } },
+				ReplicatedStorage: { Shared: { $path: "../common/src/shared", Place: { $path: "src/shared" } } },
+				ServerScriptService: { $path: "../common/src/server", Place: { $path: "src/server" } },
 			},
 		},
-		[`projects/${name}/src/app/server/Main.server.luau`]: "",
+		[`projects/${name}/src/server/Main.server.luau`]: "",
 	});
 	game({ ...place("lobby"), ...place("match"), "projects/common/src/shared/Util.luau": "" }, (root) => {
 		const model = gameModel(root);
-		assert.equal(model.generator, "rogen");
 		assert.deepEqual(
-			model.places.map(({ name, dir, rogenConfig, codeProject }) => [name, dir, rogenConfig, codeProject]),
+			model.places.map(({ name, dir, codeProject }) => [name, dir, codeProject]),
 			[
-				["lobby", "projects/lobby", "lobby.rogen.json", "lobby.project.json"],
-				["match", "projects/match", "match.rogen.json", "match.project.json"],
+				["lobby", "projects/lobby", "projects/lobby/default.project.json"],
+				["match", "projects/match", "projects/match/default.project.json"],
 			],
 		);
 		assert.deepEqual(
 			model.mounts.map(({ place: name, path: mounted, side }) => [name, mounted, side]),
 			[
 				["lobby", "projects/common/src/shared", "shared"],
-				["lobby", "projects/lobby/src/app/server", "server"],
+				["lobby", "projects/lobby/src/shared", "shared"],
+				["lobby", "projects/common/src/server", "server"],
+				["lobby", "projects/lobby/src/server", "server"],
 				["match", "projects/common/src/shared", "shared"],
-				["match", "projects/match/src/app/server", "server"],
+				["match", "projects/match/src/shared", "shared"],
+				["match", "projects/common/src/server", "server"],
+				["match", "projects/match/src/server", "server"],
 			],
 		);
 	});
@@ -213,7 +199,6 @@ test("a roblox-ts game: compiled folders map back to their source, and scopes ar
 		{
 			".baseplate/project.json": { language: "typescript", addOns: {} },
 			"tsconfig.json": tsconfig,
-			"default.rogen.json": {},
 			"default.project.json": {
 				tree: {
 					$className: "DataModel",
@@ -255,7 +240,6 @@ test("a multi-place roblox-ts game maps each place's output through its own tsco
 			".baseplate/project.json": { language: "typescript", addOns: { places: "multi" } },
 			"tsconfig.json": tsconfig,
 			"tsconfig.lobby.json": '{ "compilerOptions": { "rootDir": "projects", "outDir": "out/lobby" } }',
-			"projects/lobby/default.rogen.json": {},
 			"projects/lobby/default.project.json": {
 				tree: {
 					$className: "DataModel",
@@ -300,7 +284,6 @@ test("a hand-written project in a multi-place layout is found by its project fil
 		},
 		(root) => {
 			const model = gameModel(root);
-			assert.equal(model.generator, "none");
 			assert.deepEqual(
 				model.places.map(({ name, codeProject }) => [name, codeProject]),
 				[["lobby", "projects/lobby/default.project.json"]],
@@ -488,15 +471,9 @@ test("a script's suffix decides its side ahead of the mount, and a module takes 
 	);
 });
 
-test("before the first generate a Rogen game's roots come from its config's source paths", () => {
-	game({ "default.rogen.json": { sourcePaths: ["code"] }, "code/a.ts": "", "src/b.ts": "" }, (root) => {
-		assert.deepEqual(gameModel(root).roots, ["code"]);
-	});
-	game({ "default.rogen.json": {}, "src/a.ts": "", "projects/x/y.ts": "" }, (root) => {
-		assert.deepEqual(gameModel(root).roots, ["src", "projects"]);
-	});
+test("without a project file nothing is known about the code's folders", () => {
 	game({ "src/a.ts": "" }, (root) => {
-		assert.deepEqual(gameModel(root).roots, [], "no Rogen, no project file: nothing is known");
+		assert.deepEqual(gameModel(root).roots, []);
 	});
 });
 

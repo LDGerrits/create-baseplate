@@ -11,7 +11,7 @@ export const DEFAULT_START: Start = "starter";
 
 export const isStart = (value: string): value is Start => starts.some((start) => start.value === value);
 
-const EMPTY_HAS: Record<string, string> = { managed: "partial", places: "single", layout: "rojo" };
+const EMPTY_HAS: Record<string, string> = { managed: "partial", places: "single" };
 
 export function emptyProblem(given: Partial<AddOnChoices>): string | undefined {
 	const names = Object.entries(given)

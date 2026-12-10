@@ -121,12 +121,11 @@ const editFile = (dir: string, file: string, edit: (text: string) => string) => 
 	fs.writeFileSync(at, edit(fs.readFileSync(at, "utf8")));
 };
 
-/** Rogen manages its section at the end of AGENTS.md. */
 function addAgentsSection(dir: string, section: string) {
 	const file = path.join(dir, "AGENTS.md");
 	const agents = fs.readFileSync(file, "utf8");
-	const anchors = [agents.search(/^## Releases and updates$/m), agents.indexOf("<!-- rogen -->")];
-	const at = anchors.find((index) => index !== -1) ?? agents.length;
+	const found = agents.search(/^## Releases and updates$/m);
+	const at = found === -1 ? agents.length : found;
 	fs.writeFileSync(file, `${agents.slice(0, at)}${section.trim()}\n\n${agents.slice(at)}`);
 }
 

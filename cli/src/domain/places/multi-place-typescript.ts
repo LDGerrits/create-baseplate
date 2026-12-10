@@ -12,6 +12,7 @@ import {
 	multiPlaceReadme,
 	PLACE_FILES,
 	PLACES,
+	placeProject,
 	placesExtra,
 	SHARED_TESTS_PLACE,
 	worldForgeConfig,
@@ -40,18 +41,21 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 	moveSharedCode(dir, "typescript", ["src/world.d.ts"]);
 	copyPlacesFiles(dir, "typescript");
 
-	const rogen = JSON.parse(read("default.rogen.json")) as Record<string, unknown>;
+	const base = JSON.parse(read("default.project.json")) as { tree: Record<string, Record<string, unknown>> };
 	if (managed === "full") makeSharedWorld(dir);
 	for (const place of PLACES) {
 		const placeDir = at("projects", place);
 		for (const file of PLACE_FILES.typescript) {
 			if (!fs.existsSync(at(file))) continue;
+			const inPlace = path.posix.join("projects", place, file);
 			const code = read(file)
 				.replace(/(\b(?:from|import)\s*\(?\s*")(\.{1,2}\/[^"]*)"/g, (whole, lead: string, specifier: string) => {
 					const target = path.posix.join(path.posix.dirname(file), specifier);
 					if (PLACE_FILES.typescript.some((own) => own.replace(/\.tsx?$/, "") === target)) return whole;
-					return `${lead}${path.posix.relative(path.posix.dirname(file), `../../projects/common/${target}`)}"`;
+					const shared = path.posix.relative(path.posix.dirname(inPlace), path.posix.join("projects/common", target));
+					return `${lead}${shared}"`;
 				})
+				.replace("[script.Parent].filterUndefined()", "[script.Parent?.Parent].filterUndefined()")
 				.replace(
 					/^(\s*)Flamework\.addPathsGlob\("src\/([^"]*)"\);$/gm,
 					`$1Flamework.addPathsGlob("projects/common/src/$2");\n$1Flamework.addPathsGlob("projects/${place}/src/$2");`,
@@ -77,20 +81,7 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 			`args: ["build", "--json", "--rojo", fileURLToPath(new URL("default.project.json", import.meta.url)), "--includePath", "../../include"], project: "../../tsconfig.${place}.json"`,
 		);
 		fs.writeFileSync(path.join(placeDir, "rbx-forge.config.ts"), managed === "full" ? worldForgeConfig(forge) : forge);
-		const config = {
-			...rogen,
-			name: `${name}-${place}`,
-			sourcePaths: ["../common/src", "src"],
-			compiledPath: `../../out/${place}`,
-			tree: JSON.parse(
-				replaceIn(
-					JSON.stringify(rogen.tree).replaceAll('"node_modules/', '"../../node_modules/'),
-					'"$path":"include"',
-					'"$path":"../../include"',
-				),
-			),
-		};
-		fs.writeFileSync(path.join(placeDir, "default.rogen.json"), `${JSON.stringify(config, undefined, "\t")}\n`);
+		fs.writeFileSync(path.join(placeDir, "default.project.json"), placeProject(base, name, place, "typescript"));
 		const json = (value: unknown) => `${JSON.stringify(value, undefined, "\t")}\n`;
 		fs.writeFileSync(
 			at(`tsconfig.${place}.json`),
@@ -114,7 +105,7 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 		);
 	}
 
-	for (const gone of ["src", "world", "tests", "default.rogen.json", "rbx-forge.config.ts", "jest.config.ts"]) {
+	for (const gone of ["src", "world", "tests", "default.project.json", "rbx-forge.config.ts", "jest.config.ts"]) {
 		fs.rmSync(at(gone), { recursive: true, force: true });
 	}
 
@@ -126,14 +117,18 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 			'"include": ["projects/common/src"]',
 		),
 	);
+	fs.writeFileSync(
+		at(".gitignore"),
+		replaceIn(read(".gitignore"), "\n!/default.project.json\n", "\n!/projects/*/default.project.json\n"),
+	);
 	fs.appendFileSync(at(".gitignore"), gitignore(managed));
 	if (fs.existsSync(at("asphalt.toml"))) {
 		fs.writeFileSync(
 			at("asphalt.toml"),
 			replaceIn(
 				read("asphalt.toml"),
-				'output_path = "src/assets/shared"',
-				'output_path = "projects/common/src/assets/shared"',
+				'output_path = "src/shared/assets"',
+				'output_path = "projects/common/src/shared/assets"',
 			),
 		);
 	}
@@ -149,8 +144,8 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 	}
 	agents = replaceIn(
 		agents,
-		"in `default.rogen.json` and add it to",
-		"in each place's `default.rogen.json` and add it to",
+		"in `default.project.json` and add it to",
+		"in each place's `default.project.json` and add it to",
 	);
 	agents = placePaths(agents);
 	if (managed === "full") agents = agents.replaceAll("under `world/`", "under a place's `world/`");
@@ -167,7 +162,13 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 	addSkillNotes(dir, skillNote(managed));
 }
 
-export const intoPlace = (code: string) => code.replace(/(\bfrom ")\.\.\/(?!\.\.\/)/g, "$1../../../common/src/");
+/** A place file's import of shared client code, from the place's own client folder. */
+export const intoPlace = (code: string) =>
+	code.replace(/(\bfrom ")\.\/([^"]*)"/g, (whole, lead: string, target: string) =>
+		PLACE_FILES.typescript.some((own) => own.replace(/\.tsx?$/, "") === `src/client/${target}`)
+			? whole
+			: `${lead}../../../common/src/client/${target}"`,
+	);
 
 const examplesIntoPlace = (skill: string) =>
 	skill.replace(/```tsx?\n\/\/ projects\/<place>\/src\/[^\n]*\n[\s\S]*?```/g, intoPlace);

@@ -7,7 +7,6 @@ test("settleChoices fills each question's default", () => {
 		choices: {
 			ui: "vide",
 			places: "single",
-			layout: "rojo",
 			managed: "full",
 			state: "charm",
 			data: "profilestore",
@@ -19,18 +18,6 @@ test("settleChoices fills each question's default", () => {
 		(settleChoices("luau", { managed: "partial" }) as { choices: { assets: string } }).choices.assets,
 		"none",
 	);
-});
-
-test("settleChoices lays several places out by area, and refuses Rojo's layout for them", () => {
-	for (const language of ["luau", "typescript"] as const) {
-		const settled = settleChoices(language, { places: "multi" });
-		assert.ok("choices" in settled && settled.choices.layout === "rogen", language);
-		assert.match(
-			JSON.stringify(settleChoices(language, { places: "multi", layout: "rojo" })),
-			/--layout rojo can't have several places/,
-		);
-		assert.ok("choices" in settleChoices(language, { places: "single", layout: "rogen" }));
-	}
 });
 
 test("settleChoices takes a default that fits the given choices", () => {

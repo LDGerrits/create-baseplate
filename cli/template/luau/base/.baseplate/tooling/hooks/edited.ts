@@ -13,7 +13,7 @@ const LUAU = /\.luau?$/;
 const under = (folders: readonly string[], file: string) => folders.some((folder) => file.startsWith(`${folder}/`));
 const lints = (file: string, folders: readonly string[]) => under(folders, file) && /\.luau?$/.test(file);
 const mapped = (file: string, roots: readonly string[]) => under(roots, file) && /\.(luau?|json)$/.test(file);
-const RESHAPES = /^(projects\/[^/]+\/)?(world\/|[^/]+\.(rogen|project)\.json$)/;
+const RESHAPES = /^(projects\/[^/]+\/)?(world\/|[^/]+\.project\.json$)/;
 const BIOME = /\.(ts|js|mjs|cjs|json|jsonc)$/;
 
 const MAX_PROBLEMS = 10;

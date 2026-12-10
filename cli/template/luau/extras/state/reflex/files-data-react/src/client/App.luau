@@ -1,8 +1,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Coins = require(script.Parent.ui.Coins)
-local PlayerDataSlice = require(ReplicatedStorage.Shared.PlayerDataSlice)
+local Coins = require(script.Parent.coins.Coins)
+local PlayerDataSlice = require(ReplicatedStorage.Shared.playerdata.PlayerDataSlice)
 local React = require(ReplicatedStorage.Packages.React)
 local ReactReflex = require(ReplicatedStorage.Packages.ReactReflex)
 

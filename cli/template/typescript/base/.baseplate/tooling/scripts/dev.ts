@@ -7,9 +7,7 @@ const here = path.relative(model.root, process.cwd()).split(path.sep).join("/") 
 const place = model.places.find(({ dir }) => dir === here);
 const commands = [
 	["forge", "start", "--no-open"],
-	model.generator === "rogen"
-		? ["rogen", "serve"]
-		: ["rojo", "serve", path.join(model.root, place?.codeProject ?? "default.project.json")],
+	["rojo", "serve", path.join(model.root, place?.codeProject ?? "default.project.json")],
 ];
 const children = commands.map(([command = "", ...args]) => spawn(command, args, { stdio: "inherit" }));
 

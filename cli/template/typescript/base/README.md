@@ -42,8 +42,7 @@ src/
   server/              code that runs on the server: the entry script, services
   client/              code that runs on the player's device: the entry script, the UI root, controllers
   shared/              code that runs on both: network events, types
-  ui/client/           the UI's building blocks
-                       an area with several files of its own gets a folder like ui/, holding its sides
+                       an area with several files of its own gets a folder in each side, like client/ui/
 tests/e2e/             end-to-end tests
 world/                 the map and lighting, edited in Studio and synced back
 ```
@@ -71,7 +70,7 @@ The docs for this game's create-baseplate version are offline, in `mise run doc 
 |           |                                                                                                                                                                                                                                                                                      |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Language  | TypeScript with [roblox-ts](https://roblox-ts.com), compiled by [Sloptor](https://github.com/howmanyslop/sloptor)                                                                                                                                                                    |
-| Sync      | [Rogen](https://github.com/LDGerrits/rogen) over [Rojo](https://rojo.space); [rbx-forge](https://github.com/christopher-buss/rbx-forge) runs Studio and syncback                                                                                                                     |
+| Sync      | [Rojo](https://rojo.space); [rbx-forge](https://github.com/christopher-buss/rbx-forge) runs Studio and syncback                                                                                                                     |
 | Framework | [Flamework](https://flamework.fireboltofdeath.dev): services, controllers, typed networking                                                                                                                                                                                          |
 | UI        | [React](https://github.com/jsdotlua/react-lua) with [pretty-react-hooks](https://github.com/littensy/pretty-react-hooks), stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                                                                       |
 | Checks    | ESLint with typescript-eslint, eslint-plugin-roblox-ts, React's rules (react-hooks, react-x) and eslint-plugin-jest; Biome for formatting; Lune for place checks; the tooling scripts are TypeScript, type-checked too                                                               |

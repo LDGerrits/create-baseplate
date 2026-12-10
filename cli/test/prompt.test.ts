@@ -208,7 +208,7 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 	assert.match(shown, /\| _ \) {3}\/_\\/, "the title");
 	assert.match(shown, /Creating it as coin-rush/, "a name with spaces becomes the folder's");
 	assert.ok(shown.indexOf("one place, or several") < shown.indexOf("Recommended setup"), "shape first");
-	assert.doesNotMatch(shown, /like to use Rogen|map live in files/, "the layout and the map's home are flags");
+	assert.doesNotMatch(shown, /map live in files/, "the map's home is a flag");
 	assert.match(shown, /Next steps ─/, "the next steps close the prompt's frame");
 	assert.match(shown, /└ {2}Open the folder with your coding agent/);
 	assert.match(shown, /UI {13}Vide {2}or React/);
@@ -226,25 +226,9 @@ test("asks the project's shape, then shows the recommended setup to take in one 
 		["charm", "profilestore", "asphalt"],
 	);
 	assert.equal(record.addOns.places, "single");
-	assert.equal(record.addOns.layout, "rojo");
 	assert.equal(record.addOns.managed, "full", "the map lives in files");
 	assert.ok(!fs.existsSync(path.join(dir, "package.json")), "a Luau game has no package.json");
 	assert.ok(!fs.existsSync(path.join(dir, ".git")), "answered no to git");
-});
-
-test("several places take Rogen's layout without asking, and say so", { skip: !hasScript }, async () => {
-	const cwd = tempDir();
-	const { shown, status } = await atTerminal(cwd, "coin-rush --language luau --no-install --no-git", [
-		{ waitFor: /Start from a starter game, or an empty project/, send: "\r" },
-		{ waitFor: /one place, or several/, send: "\u001b[B\r" },
-		{ waitFor: /use the recommended setup/, send: "\r" },
-		{ waitFor: /Which coding agents will you use/, send: "\r" },
-	]);
-	assert.equal(status, 0, shown);
-	assert.match(shown, /Several places need Rogen/);
-	assert.doesNotMatch(shown, /like to use Rogen/);
-	const record = recordOf(path.join(cwd, "coin-rush"));
-	assert.deepEqual([record.addOns.places, record.addOns.layout], ["multi", "rogen"]);
 });
 
 test("choosing each part offers every UI library, whatever the later questions recommend", {

@@ -34,6 +34,7 @@ import { recordedChoices } from "../../domain/game/change-add-ons.ts";
 import { hasOldLayout, migrateLayout } from "../../domain/game/migrate-layout.ts";
 import { pinVersion, readOrigin, readRecord, writeRecord } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
+import { rogenConfigs, rogenNote } from "../../domain/game/rogen-configs.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
 import { toolingImports } from "../../domain/game/tooling-imports.ts";
 import { withBiomePin } from "../../domain/kit/biome-pin.ts";
@@ -180,6 +181,8 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		}
 	}
 	const code = syncGame(dir, version, check, keepToolingTests);
+	const rogen = rogenConfigs(dir);
+	if (rogen.length > 0) console.log(`! ${rogenNote(rogen)}`);
 	return oldLayout ? 1 : code;
 }
 

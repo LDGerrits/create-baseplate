@@ -1,12 +1,11 @@
 import type { ForgeConfig } from "rbx-forge";
-import { gameModel } from "./.baseplate/tooling/lib/game.ts";
 import { worldPlace } from "./.baseplate/tooling/scripts/world-place.ts";
 
 const world = worldPlace();
 
 export default {
 	projectType: "luau",
-	rojoAlias: gameModel().generator === "rogen" ? "rogen" : "rojo",
+	rojoAlias: "rojo",
 	rojoProjectPath: "default.project.json",
 	buildOutputPath: "build/code.rbxl",
 	studio: { saveMethod: "capture" },

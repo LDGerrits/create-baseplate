@@ -163,10 +163,7 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	for (const gone of [".agents/scripts", ".agents/package.json", ".codex", ".cursor", "world", "src/app"]) {
 		assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} isn't there`);
 	}
-	assert.ok(
-		!out.added.some((file) => /skills\/(add-feature|build-ui|write-tests)|rogen/.test(file)),
-		"no starter skill",
-	);
+	assert.ok(!out.added.some((file) => /skills\/(add-feature|build-ui|write-tests)/.test(file)), "no starter skill");
 	assert.ok((fs.statSync(path.join(dir, ".agents/hooks/run")).mode & 0o111) !== 0, "the hook runner stays executable");
 
 	const agents = read(dir, "AGENTS.md.baseplate-new");
@@ -174,7 +171,7 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	assert.match(agents, /`rokit\.toml` pins the tools too/);
 	assert.match(agents, /## Where code goes[\s\S]*`src\/`, `ServerScriptService`: runs only on the server/);
 	assert.match(agents, /There are no tests yet/);
-	assert.doesNotMatch(agents, /Rogen|Vide|Flamework/);
+	assert.doesNotMatch(agents, /Vide|Flamework/);
 
 	const mise = read(dir, "mise.toml");
 	assert.match(mise, /^"github:rojo-rbx\/rojo" = "7\.4\.4"$/m);
@@ -209,7 +206,7 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 
-test("an adopted project installs the groups of the kit's packages it uses and no others", () => {
+test("an adopted project installs only the groups of the kit's packages it uses", () => {
 	const groups = (dir: string) => {
 		const folder = path.join(dir, ".baseplate/tooling/packages");
 		return fs.existsSync(folder) ? fs.readdirSync(folder).sort() : [];
@@ -221,10 +218,6 @@ test("an adopted project installs the groups of the kit's packages it uses and n
 	assert.match(mise, /^"aqua:biomejs\/biome" = /m);
 	assert.doesNotMatch(mise, /packages\//);
 	assert.equal(sync(biome, "--check").status, 0, sync(biome, "--check").stdout);
-
-	const rogen = rojoProject({ "default.rogen.json": "{}\n" });
-	assert.equal(adopt(rogen, "--agents", "claude").status, 0);
-	assert.deepEqual(groups(rogen), ["rogen"]);
 });
 
 test("adopt names the project as package.json does, or names it in the record, so sync agrees", () => {

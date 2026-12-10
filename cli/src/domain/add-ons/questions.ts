@@ -11,30 +11,11 @@ export interface AddOn {
 	readonly allowNone: boolean;
 	readonly group: "shape" | "stack";
 	readonly topic: string;
-	readonly note?: string;
-	readonly onlyFit?: string;
 	/** Answered by its flag alone: the prompt takes the default. */
 	readonly flagOnly?: boolean;
 }
 
 export const NONE = "none";
-
-const layout: AddOn = {
-	name: "layout",
-	valueName: "layout",
-	question: "Would you like to use Rogen, to keep each feature's server and client code in one folder?",
-	choices: [
-		{ value: "rojo", label: "No, use Rojo's folders: src/server, src/client, src/shared" },
-		{ value: "rogen", label: "Yes, use Rogen: src/<feature>/server, client, shared" },
-	],
-	defaultValue: "rojo",
-	allowNone: false,
-	group: "shape",
-	topic: "the code's folders, Rojo's standard ones or a folder per feature with Rogen",
-	note: "with --places multi, rogen is taken",
-	onlyFit: "Several places need Rogen, so it is used.",
-	flagOnly: true,
-};
 
 const places: AddOn = {
 	name: "places",
@@ -93,7 +74,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			group: "stack",
 		},
 		places,
-		layout,
 		managed,
 		{
 			name: "state",
@@ -151,7 +131,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			group: "stack",
 		},
 		places,
-		layout,
 		managed,
 		{
 			name: "state",
@@ -218,8 +197,6 @@ export const managedOf = (chosen: Partial<AddOnChoices>): Managed =>
 
 export const isMultiPlace = (chosen: AddOnChoices) => chosen.places === "multi";
 
-export const isRojoLayout = (chosen: AddOnChoices) => chosen.layout === "rojo";
-
 export function flagHelp(name: string): string {
 	const asked = languages.flatMap((language) => {
 		const addOn = addOnsByLanguage[language.value].find((candidate) => candidate.name === name);
@@ -241,8 +218,7 @@ export function flagHelp(name: string): string {
 	const body = lists.every((list) => list === lists[0])
 		? (lists[0] ?? "")
 		: asked.map((entry, i) => `${entry.language.label}: ${lists[i]}`).join("; ");
-	const note = asked[0]?.addOn.note;
-	return `${asked[0]?.addOn.topic ?? name}: ${body}${note === undefined ? "" : ` (${note})`}`;
+	return `${asked[0]?.addOn.topic ?? name}: ${body}`;
 }
 
 export const flagValuesOf = (name: string) => [

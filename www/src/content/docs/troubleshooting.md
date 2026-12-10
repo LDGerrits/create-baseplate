@@ -24,7 +24,7 @@ It prints one line per check, with the command that fixes each problem under it,
 
 ## Tools and packages
 
-- **A command isn't found, such as `rogen` or `ror`.** The game's tools are on the PATH only where your shell activates mise. Run them as `mise x -- rogen …`, or add mise's activation to your shell.
+- **A command isn't found, such as `forge` or `ror`.** The game's tools are on the PATH only where your shell activates mise. Run them as `mise x -- ror …`, or add mise's activation to your shell.
 - **"… is not in the lockfile".** A tool's pin in `mise.toml` changed without `mise.lock`. Run `mise lock`, and commit `mise.lock`. An agent's edit hook runs it after each change to `mise.toml`.
 - **"Regenerate the lockfile" from pnpm.** A `package.json` changed without its `pnpm-lock.yaml`: a roblox-ts game's own, or the kit's in `.baseplate/tooling` (which `create-baseplate sync` replaces, so a change there isn't yours to make). Run `mise exec -- pnpm install` (with `--dir .baseplate/tooling` for the kit's), and commit the lockfile.
 - **pnpm refuses a package version.** It installs only versions published at least two weeks ago. Pick an older version.

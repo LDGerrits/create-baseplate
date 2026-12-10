@@ -5,16 +5,16 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 # Build UI
 
-React from `@rbxts/react`. After starting Flamework, `src/client/runtime.client.tsx` mounts the root, `<App />` inside `<Providers>`. `mount` (`src/ui/client/mount.tsx`) renders it into the player's PlayerGui, in React's strict mode. `Providers` (`src/client/providers.tsx`) holds what every screen reads, the rem and the game's store when it has one: a new context goes there, not in the runtime. `App` (`src/client/app.tsx`) puts each screen in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself:
+React from `@rbxts/react`. After starting Flamework, `src/client/runtime.client.tsx` mounts the root, `<App />` inside `<Providers>`. `mount` (`src/client/ui/mount.tsx`) renders it into the player's PlayerGui, in React's strict mode. `Providers` (`src/client/providers.tsx`) holds what every screen reads, the rem and the game's store when it has one: a new context goes there, not in the runtime. `App` (`src/client/app.tsx`) puts each screen in a `Layer` (`src/client/ui/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself:
 
 ```tsx
 // src/client/app.tsx
 import { Dependency } from "@flamework/core";
 import React from "@rbxts/react";
-import { type DailyRewardController } from "../daily-reward/client/daily-reward-controller";
-import { DailyRewardPanel } from "../daily-reward/client/daily-reward-panel";
-import { RoundTimer } from "../round/client/round-timer";
-import { Layer } from "../ui/client/layer";
+import { type DailyRewardController } from "./daily-reward/daily-reward-controller";
+import { DailyRewardPanel } from "./daily-reward/daily-reward-panel";
+import { RoundTimer } from "./round/round-timer";
+import { Layer } from "./ui/layer";
 
 export function App() {
 	return (
@@ -26,12 +26,12 @@ export function App() {
 }
 ```
 
-Size in rem, not pixels: `const rem = useRem()` from `src/ui/client/rem.tsx`, then `UDim2.fromOffset(rem(12), rem(3))`. One rem is 16 pixels on a 1080p screen and follows the screen's size, so a screen fits a phone and a monitor; `Scale` parts and 1-pixel strokes stay as they are. Draw with Roblox's own instances:
+Size in rem, not pixels: `const rem = useRem()` from `src/client/ui/rem.tsx`, then `UDim2.fromOffset(rem(12), rem(3))`. One rem is 16 pixels on a 1080p screen and follows the screen's size, so a screen fits a phone and a monitor; `Scale` parts and 1-pixel strokes stay as they are. Draw with Roblox's own instances:
 
 ```tsx
-// src/daily-reward/client/streak-bar.tsx
+// src/client/daily-reward/streak-bar.tsx
 import React from "@rbxts/react";
-import { useRem } from "../../ui/client/rem";
+import { useRem } from "../ui/rem";
 
 export function StreakBar({ days }: { days: number }) {
 	const rem = useRem();
@@ -50,7 +50,7 @@ export function StreakBar({ days }: { days: number }) {
 A screen takes what it shows as props, so its story can show any state. A component that shows a controller's value takes the controller and subscribes in an effect (React 17 has no `useSyncExternalStore`):
 
 ```tsx
-// src/daily-reward/client/daily-reward-panel.tsx
+// src/client/daily-reward/daily-reward-panel.tsx
 import React, { useEffect, useState } from "@rbxts/react";
 import { DailyRewardButton } from "./daily-reward-button";
 import { type DailyRewardController } from "./daily-reward-controller";

@@ -20,20 +20,6 @@ const linter = (game: SideGame) =>
 		],
 	});
 
-const rogen: SideGame = {
-	mounts: [],
-	roots: ["src", "projects/common/src"],
-	generator: "rogen",
-	starter: true,
-	stack: [],
-};
-const eslint = linter(rogen);
-
-async function lint(file: string, code: string, using: ESLint = eslint) {
-	const [result] = await using.lintText(code, { filePath: path.resolve(import.meta.dirname, "../../..", file) });
-	return result?.messages.map((message) => message.message) ?? [];
-}
-
 const mount = (folder: string, side: Mount["side"]): Mount => ({
 	place: "game",
 	path: folder,
@@ -42,8 +28,21 @@ const mount = (folder: string, side: Mount["side"]): Mount => ({
 	optional: false,
 });
 
+const starter: SideGame = {
+	mounts: (["server", "client", "shared"] as const).map((side) => mount(`src/${side}`, side)),
+	roots: ["src"],
+	starter: true,
+	stack: [],
+};
+const eslint = linter(starter);
+
+async function lint(file: string, code: string, using: ESLint = eslint) {
+	const [result] = await using.lintText(code, { filePath: path.resolve(import.meta.dirname, "../../..", file) });
+	return result?.messages.map((message) => message.message) ?? [];
+}
+
 test("refuses client-only APIs in server code, whichever way it reaches them", async () => {
-	const server = "src/features/shop/server/shop-service.ts";
+	const server = "src/server/shop/shop-service.ts";
 	for (const code of [
 		`import { UserInputService } from "@rbxts/services";`,
 		`import { ContextActionService as C } from "@rbxts/services";`,
@@ -65,7 +64,7 @@ test("refuses client-only APIs in server code, whichever way it reaches them", a
 });
 
 test("refuses server-only APIs in client code", async () => {
-	const client = "src/app/client/main.client.ts";
+	const client = "src/client/main.client.ts";
 	for (const code of [
 		`import { DataStoreService } from "@rbxts/services";`,
 		`import { Workspace, MessagingService } from "@rbxts/services";`,
@@ -90,7 +89,7 @@ test("refuses server-only APIs in client code", async () => {
 test("accepts what works on that side", async () => {
 	assert.deepEqual(
 		await lint(
-			"src/features/shop/server/shop-service.ts",
+			"src/server/shop/shop-service.ts",
 			`import { Players, HttpService, MarketplaceService, ServerStorage, StarterGui } from "@rbxts/services";
 			HttpService.JSONEncode({});
 			MarketplaceService.ProcessReceipt = () => 1;
@@ -103,7 +102,7 @@ test("accepts what works on that side", async () => {
 	);
 	assert.deepEqual(
 		await lint(
-			"src/app/client/main.client.ts",
+			"src/client/main.client.ts",
 			`import { Players, UserInputService, RunService, HttpService, BadgeService, Workspace } from "@rbxts/services";
 			import type { DataStoreService } from "@rbxts/services";
 			const player = Players.LocalPlayer;
@@ -118,7 +117,7 @@ test("accepts what works on that side", async () => {
 });
 
 test("applies both lists to shared code, with the way out in the message", async () => {
-	for (const file of ["src/features/shop/shared/shop-network.ts", "projects/common/src/game/data/shared/a.ts"]) {
+	for (const file of ["src/shared/shop/shop-network.ts", "src/shared/data/a.ts"]) {
 		const [client, server] = await Promise.all([
 			lint(file, `const p = Players.LocalPlayer;`),
 			lint(file, `import { DataStoreService } from "@rbxts/services";`),
@@ -130,14 +129,14 @@ test("applies both lists to shared code, with the way out in the message", async
 
 test("sends player data on the server through a data library, unless the line says why not", async () => {
 	const messages = await lint(
-		"src/features/leaderboard/server/leaderboard-service.ts",
+		"src/server/leaderboard/leaderboard-service.ts",
 		`import { DataStoreService } from "@rbxts/services";
 		const store = DataStoreService.GetOrderedDataStore("wins");`,
 	);
 	assert.match(messages[0] ?? "", /data library/);
 	assert.deepEqual(
 		await lint(
-			"src/features/leaderboard/server/leaderboard-service.ts",
+			"src/server/leaderboard/leaderboard-service.ts",
 			`// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- a leaderboard's ordered store
 			import { DataStoreService } from "@rbxts/services";
 			const store = DataStoreService.GetOrderedDataStore("wins");`,
@@ -149,7 +148,7 @@ test("sends player data on the server through a data library, unless the line sa
 test("an engine spec may test real DataStores", async () => {
 	assert.deepEqual(
 		await lint(
-			"src/features/leaderboard/server/leaderboard.engine.spec.ts",
+			"src/server/leaderboard/leaderboard.engine.spec.ts",
 			`import { DataStoreService } from "@rbxts/services";
 			export const store = DataStoreService.GetDataStore("wins");`,
 		),
@@ -158,7 +157,7 @@ test("an engine spec may test real DataStores", async () => {
 });
 
 test("leaves folders that are not side folders alone", async () => {
-	assert.deepEqual(await lint("src/features/shop/notes.ts", `const p = Players.LocalPlayer;`), []);
+	assert.deepEqual(await lint("src/notes.ts", `const p = Players.LocalPlayer;`), []);
 	assert.deepEqual(
 		await lint(".baseplate/tooling/scripts/a.ts", `import { DataStoreService } from "@rbxts/services";`),
 		[],
@@ -169,7 +168,6 @@ test("a project written by hand has its sides from what it mounts, whatever the 
 	const byHand: SideGame = {
 		mounts: [mount("src/backend", "server"), mount("src/frontend", "client"), mount("src/common", "shared")],
 		roots: ["src"],
-		generator: "none",
 		starter: false,
 		stack: [],
 	};
@@ -191,7 +189,7 @@ test("a project written by hand has its sides from what it mounts, whatever the 
 
 test("a data library is asked for only where the game uses one, or is a starter", async () => {
 	const server = (starter: boolean, stack: SideGame["stack"]) =>
-		linter({ mounts: [mount("src/server", "server")], roots: ["src"], generator: "none", starter, stack });
+		linter({ mounts: [mount("src/server", "server")], roots: ["src"], starter, stack });
 	const store = `import { DataStoreService } from "@rbxts/services";`;
 	assert.deepEqual(await lint("src/server/a.ts", store, server(false, [])), []);
 	assert.match((await lint("src/server/a.ts", store, server(false, ["lapis"])))[0] ?? "", /data library/);
@@ -200,7 +198,7 @@ test("a data library is asked for only where the game uses one, or is a starter"
 
 test("the zones keep each side's code from importing the other's, by mount", () => {
 	const mounts = [mount("src/backend", "server"), mount("src/frontend", "client"), mount("src/common", "shared")];
-	const zones = sideZones({ mounts, generator: "none" });
+	const zones = sideZones({ mounts });
 	assert.deepEqual(
 		zones.map(({ target, from }) => [target, from]),
 		[
@@ -209,12 +207,11 @@ test("the zones keep each side's code from importing the other's, by mount", () 
 			["./src/backend/**", ["./src/frontend/**"]],
 		],
 	);
-	assert.equal(sideZones({ mounts, generator: "rogen" }).length, 6, "with Rogen, its folder names count too");
 });
 
 test("a folder mounted with another side inside a mounted folder is not part of it", async () => {
 	const mounts = [mount("out", "shared"), mount("out/server", "server"), mount("out/server/api", "shared")];
-	const zones = sideZones({ mounts, generator: "none" });
+	const zones = sideZones({ mounts });
 	const { Minimatch } = await import("minimatch");
 	const matches = (globs: string | string[], file: string) =>
 		[globs].flat().some((glob) => new Minimatch(glob).match(`./${file}`));

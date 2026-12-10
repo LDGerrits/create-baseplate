@@ -9,10 +9,9 @@ run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "pnpm
 
 [generate]
 quiet = true
-description = "Write the generated files of each place: default.project.json (code), game.project.json (code and world, where they have to be joined), src/world.d.ts (its map's types)"
+description = "Write the generated files of each place: game.project.json (code and world, where they have to be joined), src/world.d.ts (its map's types)"
 depends = ["deps"]
 run = [
-	"node .baseplate/tooling/scripts/generate.ts",
 	'node .baseplate/tooling/scripts/each-place.ts --quiet "node {root}/.baseplate/tooling/scripts/game-project.ts" "node {root}/.baseplate/tooling/scripts/world-types.ts"',
 ]
 

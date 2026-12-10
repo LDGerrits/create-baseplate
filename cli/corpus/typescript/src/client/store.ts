@@ -1,6 +1,6 @@
 import { combineProducers, createBroadcastReceiver } from "@rbxts/reflex";
 import { RunService } from "@rbxts/services";
-import { roundSlice } from "../round/client/round-slice";
+import { roundSlice } from "./round/round-slice";
 import { slices } from "../shared/slices";
 import { StoreNetwork } from "../shared/store-network";
 

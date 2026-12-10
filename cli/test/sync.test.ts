@@ -159,18 +159,21 @@ test("a game made before the managed question syncs as fully managed", () => {
 	assert.equal(sync(dir, "--check").status, 0);
 });
 
-test("a game made before the layout question keeps Rogen's layout when it syncs", () => {
+test("a game that recorded a layout, or still has a Rogen config, syncs, and says the config is no longer supported", () => {
 	for (const language of ["luau", "typescript"]) {
-		const dir = createGame("--language", language, "--layout", "rogen");
+		const dir = createGame("--language", language);
 		const pkg = recordOf(dir);
-		assert.equal(pkg.addOns.layout, "rogen");
-		delete pkg.addOns.layout;
+		(pkg.addOns as Record<string, string>).layout = "rogen";
 		saveRecord(dir, pkg);
+		const quiet = sync(dir);
+		assert.equal(quiet.status, 0, quiet.stdout + quiet.stderr);
+		assert.doesNotMatch(quiet.stdout, /rogen/i, "no note without a config");
+		assert.equal(sync(dir, "--check").status, 0, language);
+		fs.writeFileSync(path.join(dir, "default.rogen.json"), "{}\n");
 		const run = sync(dir);
 		assert.equal(run.status, 0, run.stdout + run.stderr);
-		assert.equal(sync(dir, "--check").status, 0, language);
-		assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /rogen where/, "Rogen's notes stay");
-		assert.ok(fs.existsSync(path.join(dir, "default.rogen.json")), "its config stays");
+		assert.match(run.stdout, /default\.rogen\.json is no longer supported/);
+		assert.ok(fs.existsSync(path.join(dir, "default.rogen.json")), "the config is left for the game to move");
 	}
 });
 
@@ -448,7 +451,7 @@ function playOldLayout(dir: string, language: "luau" | "typescript") {
 }
 
 test("a Luau game from before the kit's packages moved loses its package.json and root node_modules, and keeps working", () => {
-	const dir = createGame("--language", "luau", "--layout", "rogen");
+	const dir = createGame("--language", "luau");
 	playOldLayout(dir, "luau");
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 1);
@@ -471,7 +474,7 @@ test("a Luau game from before the kit's packages moved loses its package.json an
 	assert.match(forge, /^import type \{ ForgeConfig \} from "rbx-forge";/);
 	assert.match(forge, /\} satisfies ForgeConfig;\n$/);
 	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
-	for (const bin of ["node_modules", "packages/rogen/node_modules", "packages/starter/node_modules"]) {
+	for (const bin of ["node_modules", "packages/starter/node_modules"]) {
 		assert.ok(mise.includes(`\t"{{config_root}}/.baseplate/tooling/${bin}/.bin",\n`), `${bin} is on the path`);
 	}
 	assert.doesNotMatch(mise, /packages\/biome/);
@@ -481,7 +484,7 @@ test("a Luau game from before the kit's packages moved loses its package.json an
 });
 
 test("a TypeScript game from before the kit's packages moved keeps its own packages, and loses the kit's", () => {
-	const dir = createGame("--language", "typescript", "--layout", "rogen");
+	const dir = createGame("--language", "typescript");
 	const own = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
 	playOldLayout(dir, "typescript");
 	const run = sync(dir);
@@ -550,7 +553,7 @@ function playOneFolder(dir: string) {
 }
 
 test("a game whose kit packages were in one folder moves to the groups: the path, the ignore lines and Biome's paths", () => {
-	const dir = createGame("--language", "luau", "--layout", "rogen");
+	const dir = createGame("--language", "luau");
 	playOneFolder(dir);
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 1);
@@ -559,7 +562,7 @@ test("a game whose kit packages were in one folder moves to the groups: the path
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.match(run.stdout, /Its packages changed: run `mise run install`/);
 	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
-	for (const group of ["rogen", "starter"]) {
+	for (const group of ["starter"]) {
 		assert.ok(mise.includes(`\t"{{config_root}}/.baseplate/tooling/packages/${group}/node_modules/.bin",\n`), group);
 		assert.ok(fs.existsSync(path.join(dir, `.baseplate/tooling/packages/${group}/package.json`)), group);
 	}
@@ -581,7 +584,7 @@ test("a game whose kit packages were in one folder moves to the groups: the path
 
 test("a game whose Biome was an npm package gets it from mise: the pin and its lock, the schema and the editor's path", () => {
 	for (const language of ["luau", "typescript"]) {
-		const dir = createGame("--language", language, "--layout", "rogen");
+		const dir = createGame("--language", language);
 		const lock = fs.readFileSync(path.join(dir, "mise.lock"), "utf8");
 		playNpmBiome(dir);
 		const check = sync(dir, "--check");
@@ -608,7 +611,7 @@ test("a game whose Biome was an npm package gets it from mise: the pin and its l
 });
 
 test("sync leaves a schema and an editor path of the game's own where Biome moved to mise", () => {
-	const dir = createGame("--language", "luau", "--layout", "rogen");
+	const dir = createGame("--language", "luau");
 	playNpmBiome(dir);
 	const own = '"$schema": "./my-schema.json"';
 	const biome = path.join(dir, "biome.json");
@@ -621,27 +624,6 @@ test("sync leaves a schema and an editor path of the game's own where Biome move
 	assert.equal(sync(dir).status, 0);
 	assert.ok(fs.readFileSync(biome, "utf8").includes(own));
 	assert.ok(fs.readFileSync(settings, "utf8").includes('"/opt/biome"'));
-});
-
-test("sync adds a group's binaries to the path when the project comes to have the group", () => {
-	const dir = createGame("--language", "luau", "--start", "empty");
-	assert.doesNotMatch(
-		fs.readFileSync(path.join(dir, "mise.toml"), "utf8"),
-		/packages\//,
-		"an empty project has no groups",
-	);
-	fs.writeFileSync(path.join(dir, "default.rogen.json"), "{}\n");
-	const check = sync(dir, "--check");
-	assert.equal(check.status, 1);
-	assert.match(check.stdout, /_\.path lacks the binaries/);
-	const run = sync(dir);
-	assert.equal(run.status, 0, run.stdout + run.stderr);
-	assert.ok(fs.existsSync(path.join(dir, ".baseplate/tooling/packages/rogen/package.json")));
-	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/packages/starter")));
-	const mise = fs.readFileSync(path.join(dir, "mise.toml"), "utf8");
-	assert.ok(mise.includes('\t"{{config_root}}/.baseplate/tooling/packages/rogen/node_modules/.bin",\n'));
-	assert.doesNotMatch(mise, /packages\/starter/);
-	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 
 test("sync pins and locks Biome when the project comes to have a biome.json", () => {

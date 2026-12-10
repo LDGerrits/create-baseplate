@@ -350,7 +350,6 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 			}
 			if (fits.length === 1 && !addOn.allowNone) {
 				picked[addOn.name] = only.value;
-				if (addOn.onlyFit !== undefined && givenAddOns[addOn.name] === undefined) p.log.info(addOn.onlyFit);
 				return;
 			}
 			if (fits.length === 1 && addOn.allowNone) {
@@ -377,7 +376,6 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 		for (const addOn of shape.filter((addOn) => addOn.flagOnly !== true)) await choose(addOn);
 		for (const addOn of shape.filter((addOn) => addOn.flagOnly === true)) {
 			picked[addOn.name] = defaultFor(language, addOn, picked);
-			if (addOn.onlyFit !== undefined && picked[addOn.name] !== addOn.defaultValue) p.log.info(addOn.onlyFit);
 		}
 		const stack = unanswered.filter((addOn) => addOn.group === "stack");
 		if (stack.length > 0) {

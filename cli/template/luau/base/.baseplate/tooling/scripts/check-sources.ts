@@ -3,7 +3,7 @@ import path from "node:path";
 import { luauCode } from "../lib/code.ts";
 import { e2eFolderOf, filesIn, gameModel, sideOfFile } from "../lib/game.ts";
 import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "../lib/rules.ts";
-import { rootOf, sideFolderErrors, sideOfRoot } from "../lib/side-folders.ts";
+import { sideFolderErrors } from "../lib/side-folders.ts";
 import { sideErrors } from "../lib/sides.ts";
 import {
 	dataStoreErrors,
@@ -46,52 +46,10 @@ for (const file of filesIn(model.root, ["."])) {
 	}
 }
 
-const ROUTE = /^(server|shared|client)$/;
-const SUFFIX = /@(server|client|shared)$/;
-
-/**
- * Where a source file runs, and its instance names below the folder the project file mounts it in. In
- * Rogen's layout, the governing route is the outermost routing folder (`server/`) or `@` suffix
- * (`Bank@server.luau`), and that folder leaves no instance, while the suffix comes off the name. In the
- * Rojo layout the side is the folder under `src/`.
- */
-function routeOf(file: string): { side: string; names: string[] } | undefined {
-	if (model.layout === "rojo") {
-		const sideRoot = rootOf(file, model.sideRoots);
-		const side = sideRoot === undefined ? undefined : sideOfRoot(sideRoot);
-		if (sideRoot === undefined || side === undefined) return undefined;
-		return {
-			side,
-			names: file
-				.slice(sideRoot.length + 1)
-				.replace(/\.luau?$/, "")
-				.split("/"),
-		};
-	}
-	const root = sourceRoots.find((dir) => file.startsWith(`${dir}/`)) ?? "";
-	const parts = file
-		.slice(root.length + 1)
-		.replace(/\.luau?$/, "")
-		.split("/");
-	let side: string | undefined;
-	const names: string[] = [];
-	for (const part of parts) {
-		const folder = side === undefined ? ROUTE.exec(part)?.[0] : undefined;
-		if (folder !== undefined) {
-			side = folder;
-			continue;
-		}
-		const suffix = SUFFIX.exec(part)?.[1];
-		if (side === undefined && suffix !== undefined) side = suffix;
-		names.push(part.replace(SUFFIX, ""));
-	}
-	return side === undefined ? undefined : { side, names };
-}
-
-if (model.layout === "rojo") errors.push(...sideFolderErrors(sources, sourceRoots, model.sideRoots));
+errors.push(...sideFolderErrors(sources, sourceRoots, model.sideRoots));
 
 for (const file of sources) {
-	const side = sideOfFile(model.mounts, file) ?? (model.generator === "rogen" ? routeOf(file)?.side : undefined);
+	const side = sideOfFile(model.mounts, file);
 	if (side === "server" || side === "client" || side === "shared") {
 		errors.push(...sideErrors(file, side, read(file)));
 	}

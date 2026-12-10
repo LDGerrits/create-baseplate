@@ -4,7 +4,6 @@ import path from "node:path";
 const TEMPLATE_NAME = "my-game";
 const NAMED_FILES = [
 	"package.json",
-	"default.rogen.json",
 	"default.project.json",
 	"src/client/ui.storybook.ts",
 	"src/client/Game.storybook.luau",

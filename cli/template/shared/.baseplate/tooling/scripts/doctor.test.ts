@@ -151,7 +151,7 @@ test("each place needs the project file the generate task writes", () => {
 
 	const multi = setup();
 	write(multi.root, "projects/lobby/game.project.json", "{}");
-	write(multi.root, "projects/game/default.rogen.json", "{}");
+	write(multi.root, "projects/game/default.project.json", "{}");
 	write(multi.root, "projects/common/src/a.ts");
 	const check = generatedCheck(multi.host);
 	assert.equal(check.message, "Generated files missing: projects/game/game.project.json.");

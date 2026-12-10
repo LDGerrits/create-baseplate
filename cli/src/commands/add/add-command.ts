@@ -15,6 +15,7 @@ import { CLASH_SUFFIX } from "../../domain/agent-files/agent-files.ts";
 import { changeAddOns, recordedChoices } from "../../domain/game/change-add-ons.ts";
 import { installDependencies } from "../../domain/game/install-dependencies.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
+import { rogenConfigs, rogenNote } from "../../domain/game/rogen-configs.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
 
 export const ADD_HELP = `Usage: create-baseplate add --<question> <choice>... [--no-install] [--json]
@@ -26,7 +27,7 @@ edits and the change touch the same lines, the new version is left beside yours 
 <file>.baseplate-new. none takes an add-on out. Then it installs what the new choice needs.
 
 Without a choice, it lists the game's add-ons and what each can be. Where the code's folders go
-(--layout, --places, --managed) is the game's shape, which add can't change.
+(--places, --managed) is the game's shape, which add can't change.
 
 Options:
   --no-install  don't install the packages and tools the change brings (mise run install does)
@@ -88,6 +89,8 @@ export async function runAdd(
 		);
 	const { name, language } = origin;
 	if (!isLanguage(language)) return fail(json, `This create-baseplate has no ${language} template.`);
+	const rogen = rogenConfigs(dir);
+	if (rogen.length > 0) return fail(json, rogenNote(rogen));
 	if (origin.version !== version)
 		return fail(
 			json,

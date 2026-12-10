@@ -5,6 +5,7 @@
 
 sourcemap.json
 *.project.json
+!/default.project.json
 
 /.baseplate/tooling/**/node_modules
 /Packages

@@ -44,10 +44,10 @@ for (const file of filesIn(model.root, ["."])) {
 }
 
 for (const file of sources) {
-	errors.push(...underRule("startByName", rules.off, startErrors(file, read(file), model.layout === "rojo")));
+	errors.push(...underRule("startByName", rules.off, startErrors(file, read(file))));
 }
 
-if (model.layout === "rojo") errors.push(...sideFolderErrors(sources, sourceRoots, model.sideRoots));
+errors.push(...sideFolderErrors(sources, sourceRoots, model.sideRoots));
 
 if (stackRuleOn("remotes", model)) errors.push(...unguardedRemotes(texts));
 const testDirs = model.tests.map((dir) => `${dir}/e2e`);

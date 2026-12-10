@@ -1,4 +1,4 @@
-import type { Generator, Mount, Side, Stack } from "./game.ts";
+import type { Mount, Side, Stack } from "./game.ts";
 import { stackRuleOn } from "./rules.ts";
 import {
 	CLIENT_ONLY_MEMBERS,
@@ -66,7 +66,6 @@ export function sideRules(side: Side, engineSpec = false, saveByHand = true) {
 export interface SideGame {
 	mounts: Mount[];
 	roots: string[];
-	generator: Generator;
 	starter: boolean;
 	stack: Stack[];
 }
@@ -78,18 +77,6 @@ const foldersOf = (mounts: Mount[], side: Side) =>
 
 export function sideRestrictions(game: SideGame) {
 	const saveByHand = stackRuleOn("dataStore", game);
-	const rogen = game.generator === "rogen";
-	const named = (side: Side) =>
-		game.roots.flatMap((root) => [
-			`${root}/app/${side}/**/*.{ts,tsx}`,
-			`${root}/{features,game,platform}/*/${side}/**/*.{ts,tsx}`,
-		]);
-	const sides = rogen
-		? (["server", "client", "shared"] as const).map((side) => ({
-				files: named(side),
-				rules: sideRules(side, false, saveByHand),
-			}))
-		: [];
 	const mounted = [...new Map(game.mounts.map((mount) => [`${mount.path}|${mount.side}`, mount])).values()]
 		.sort((a, b) => a.path.length - b.path.length)
 		.map((mount) => ({
@@ -104,18 +91,10 @@ export function sideRestrictions(game: SideGame) {
 					rules: sideRules(side, false, saveByHand),
 				}));
 	const engineSpecs = {
-		files: [
-			...(rogen
-				? game.roots.flatMap((root) => [
-						`${root}/app/server/**/*.engine.spec.ts`,
-						`${root}/{features,game,platform}/*/server/**/*.engine.spec.ts`,
-					])
-				: []),
-			...foldersOf(game.mounts, "server").map((folder) => `${folder}/**/*.engine.spec.ts`),
-		],
+		files: foldersOf(game.mounts, "server").map((folder) => `${folder}/**/*.engine.spec.ts`),
 		rules: sideRules("server", true, saveByHand),
 	};
-	return [...sides, ...mounted, ...scripts, engineSpecs];
+	return [...mounted, ...scripts, engineSpecs];
 }
 
 const ZONES: { target: Side; from: Side[]; message: string }[] = [
@@ -152,13 +131,9 @@ const ownFiles = (mounts: Mount[], side: Side, folder: string) =>
 			.map((mount) => mount.path.slice(folder.length + 1).split("/")),
 	);
 
-export function sideZones(game: Pick<SideGame, "mounts" | "generator">) {
+export function sideZones(game: Pick<SideGame, "mounts">) {
 	const folders = (side: Side) => foldersOf(game.mounts, side);
 	return ZONES.flatMap(({ target, from, message }) => {
-		const byName =
-			game.generator === "rogen"
-				? [{ target: `./**/${target}/**`, from: from.map((side) => `./**/${side}/**`), message }]
-				: [];
 		const forbidden = from.flatMap((side) => folders(side).flatMap((folder) => ownFiles(game.mounts, side, folder)));
 		const byMount =
 			forbidden.length === 0
@@ -170,6 +145,6 @@ export function sideZones(game: Pick<SideGame, "mounts" | "generator">) {
 							? []
 							: [{ target: own.length === 1 && only !== undefined ? only : own, from: forbidden, message }];
 					});
-		return [...byName, ...byMount];
+		return byMount;
 	});
 }

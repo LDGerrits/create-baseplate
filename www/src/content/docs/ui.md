@@ -12,7 +12,7 @@ In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--
 
 ## Layout and size
 
-Each screen sits in the root's ScreenGui (a `Layer` in TypeScript, kept across respawns) and places itself. Sizes are in rem, from `src/ui/client/rem.tsx` (`Rem.luau` in a Luau game): `const rem = useRem()`, then `rem(3)` for three of them. One rem is 16 pixels on a 1080p screen and follows the screen's size (more slowly below 1080p, so text stays readable on a phone), so the same screen fits a phone and a monitor. A story's rem stays 16; render it with `--viewport 844x390` to see it at a phone's size. In React, the game's development checks are on in Studio only (`react-config.ts`, which the client's entry imports first).
+Each screen sits in the root's ScreenGui (a `Layer` in TypeScript, kept across respawns) and places itself. Sizes are in rem, from `src/client/ui/rem.tsx` (`Rem.luau` in a Luau game): `const rem = useRem()`, then `rem(3)` for three of them. One rem is 16 pixels on a 1080p screen and follows the screen's size (more slowly below 1080p, so text stays readable on a phone), so the same screen fits a phone and a monitor. A story's rem stays 16; render it with `--viewport 844x390` to see it at a phone's size. In React, the game's development checks are on in Studio only (`react-config.ts`, which the client's entry imports first).
 
 ## Vide
 

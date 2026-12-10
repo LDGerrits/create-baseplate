@@ -52,8 +52,8 @@ const project =
 const projectFile = JSON.parse(fs.readFileSync(project, "utf8")) as { tree?: unknown; globIgnorePaths?: string[] };
 const ignored = (file: string) => (projectFile.globIgnorePaths ?? []).some((glob) => path.matchesGlob(file, glob));
 
-// Each Luau script the project mounts, by its instance path, which is how a trace names it. Rogen
-// mounts some folders file by file (one split to leave out the shared specs in a multi-place game).
+// Each Luau script the project mounts, by its instance path, which is how a trace names it. A project
+// may mount a file by itself.
 const scripts = new Map<string, string>();
 for (const { instance, path: mount } of pathsIn(projectFile.tree)) {
 	if (PACKAGES.test(mount) || !fs.existsSync(mount)) continue;

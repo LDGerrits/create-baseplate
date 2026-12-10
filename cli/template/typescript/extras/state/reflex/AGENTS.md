@@ -13,7 +13,7 @@ The game starts without a store. Write the first slice with `createProducer`, th
 <!-- end -->
 
 ```ts
-// src/round/client/round-slice.ts
+// src/client/round/round-slice.ts
 import { createProducer } from "@rbxts/reflex";
 
 export interface RoundState {
@@ -34,7 +34,7 @@ export const selectSecondsLeft = (state: { readonly round: RoundState }) => stat
 // src/client/store.ts
 import { combineProducers, createBroadcastReceiver } from "@rbxts/reflex";
 import { RunService } from "@rbxts/services";
-import { roundSlice } from "../round/client/round-slice";
+import { roundSlice } from "./round/round-slice";
 import { slices } from "../shared/slices";
 import { StoreNetwork } from "../shared/store-network";
 
@@ -52,7 +52,7 @@ if (RunService.IsRunning()) store.applyMiddleware(receiver.middleware);
 ```ts
 // src/client/store.ts
 import { combineProducers } from "@rbxts/reflex";
-import { roundSlice } from "../round/client/round-slice";
+import { roundSlice } from "./round/round-slice";
 
 export const store = combineProducers({ round: roundSlice });
 ```

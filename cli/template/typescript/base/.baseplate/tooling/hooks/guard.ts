@@ -23,27 +23,18 @@ export interface Payload {
 
 export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 	const world = settings.managed === "full";
-	const rogen = settings.generator === "rogen";
 	return [
 		[/^(out|include)\//, "the compiler writes it: edit its TypeScript source and run `mise run check`"],
 		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
 		[/^node_modules\//, "pnpm writes it: `pnpm add <package>`, or a patch with `pnpm patch`"],
 		[
-			/^(projects\/common\/)?src\/(assets\/shared|shared\/assets)\/assets\.(luau|d\.ts)$/,
+			/^(projects\/common\/)?src\/shared\/assets\/assets\.(luau|d\.ts)$/,
 			"`mise run assets` writes it with Asphalt from assets/: add or change files there and run `mise run assets`",
 		],
 		[
 			settings.template ? /^\.baseplate\/(?!tooling\/|project\.json$)/ : /^\.baseplate\/(?!project\.json$)/,
 			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
 		],
-		...(rogen
-			? ([
-					[
-						/^(projects\/[^/]+\/)?default\.project\.json$/,
-						"Rogen writes it from default.rogen.json: change that, or the file layout, and run `mise run check`",
-					],
-				] as [RegExp, string][])
-			: []),
 		[
 			settings.adopted
 				? /^baseplate\.(game|test)\.project\.json$/

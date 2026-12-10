@@ -16,11 +16,11 @@ pnpm create baseplate my-game --language luau
 | Packages | [Wally](https://wally.run), in `wally.toml`; [wally-package-types](https://github.com/JohnnyMorganz/wally-package-types) carries each package's types into its link file |
 | Types | [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp), strict in every file (`.luaurc`), against every instance in the game |
 | Lint and format | [Selene](https://github.com/Kampfkarren/selene) and [StyLua](https://github.com/JohnnyMorganz/StyLua) |
-| Sync | [Rojo](https://rojo.space) (with `--layout rogen`, [Rogen](https://github.com/LDGerrits/rogen) over it), and [rbx-forge](https://github.com/christopher-buss/rbx-forge) for Studio and syncback (not with `--managed partial`, where `mise run dev` only serves the code), as in roblox-ts games |
+| Sync | [Rojo](https://rojo.space) , and [rbx-forge](https://github.com/christopher-buss/rbx-forge) for Studio and syncback (not with `--managed partial`, where `mise run dev` only serves the code), as in roblox-ts games |
 | Tests | [jest-lua](https://github.com/jsdotlua/jest-lua) from Wally, run in ree and through jest-roblox |
 | UI | [Vide](https://github.com/centau/vide), or [react-lua](https://github.com/jsdotlua/react-lua) with `--ui react`; stories in UI Labs' format |
 
-mise pins every tool and locks its checksums. The scripts, hooks and rbx-forge (and Rogen, with `--layout rogen`) and jest-roblox still run on Node, which mise installs: you write Luau, and the game has no `package.json`: those tools are Baseplate's, in `.baseplate/tooling`.
+mise pins every tool and locks its checksums. The scripts, hooks and rbx-forge and jest-roblox still run on Node, which mise installs: you write Luau, and the game has no `package.json`: those tools are Baseplate's, in `.baseplate/tooling`.
 
 ## Types for the whole game
 
@@ -28,7 +28,7 @@ mise pins every tool and locks its checksums. The scripts, hooks and rbx-forge (
 
 ## Where code goes
 
-The same shape as a roblox-ts game (see [the project's shape](/project/)), in Luau's naming: the game's code directly in `src/server/`, `src/client/` and `src/shared/`, and an area with several files of its own in a folder of its own. By default Rojo's folders put the side first (`src/server/shop/`, `src/client/shop/`: see [folder layout](/layout/)); with `--layout rogen`, an area's folder holds its sides (`src/shop/server/`), which Rogen routes. Folder names are lowercase letters and digits, and files PascalCase. Modules are required by instance path, which is the same in both layouts (`require(ReplicatedStorage.Shared.shop.ShopNetwork)`); client code reaches other client code from `script`, since each player gets a copy of it.
+The same shape as a roblox-ts game (see [the project's shape](/project/)), in Luau's naming: the game's code directly in `src/server/`, `src/client/` and `src/shared/`, and an area with several files of its own in a folder of its own. Rojo's folders put the side first (`src/server/shop/`, `src/client/shop/`: see [folder layout](/layout/)). Folder names are lowercase letters and digits, and files PascalCase. Modules are required by instance path (`require(ReplicatedStorage.Shared.shop.ShopNetwork)`); client code reaches other client code from `script`, since each player gets a copy of it.
 
 Each system is a module and a script that starts it, as in littensy's games: a service, `src/server/DailyRewardService.luau`, holds its state and rules and a `start` function, and `DailyReward.server.luau` beside it, a script Roblox runs when the server starts, calls it (`require(script.Parent.DailyRewardService).start()`); a controller and its `.client.luau` script are the same on the client. Nothing lists them, and nothing finds them by name. `src/client/App.luau` is the UI root, which `Ui.client.luau` mounts; a screen goes in it.
 
@@ -62,7 +62,7 @@ Specs are `<Name>.spec.luau` beside the code, with Jest from `ReplicatedStorage.
 
 ## Several places
 
-With `--places multi`, a Luau game takes Rogen's Luau layout: a `<place>.rogen.json` at the root for each place (`lobby`, `game`), the shared code in `projects/common/src`, and each place's entry scripts, world and end-to-end tests in `projects/<place>/`, and the world they share in `projects/common/world`. Wally's packages stay at the root, shared. luau-lsp types each place with its own sourcemap in the check, and your editor from one that merges them, and the shared code's specs run in one place. Studio commands name the place: `mise run dev lobby`. `Places.teleport({ player }, "lobby")`, in `projects/common/src/server/Places.luau`, sends players to a place by its name in the experience, which must be its folder's name.
+With `--places multi`, a Luau game has the shared code in `projects/common/src` (`server/`, `client/` and `shared/`, as in one place) and each place (`lobby`, `game`) in `projects/<place>/`: its entry scripts, world, end-to-end tests and a `default.project.json` that mounts the shared code and, as a child named `Place`, the place's own, such as `StarterPlayerScripts.Place.App`. The world they share is in `projects/common/world`. Wally's packages stay at the root, shared. luau-lsp types each place with its own sourcemap in the check, and your editor from one that merges them, and the shared code's specs run in one place. Studio commands name the place: `mise run dev lobby`. `Places.teleport({ player }, "lobby")`, in `projects/common/src/server/Places.luau`, sends players to a place by its name in the experience, which must be its folder's name.
 
 ## Add-ons
 

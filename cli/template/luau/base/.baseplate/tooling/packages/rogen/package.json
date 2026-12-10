@@ -1,9 +1,0 @@
-{
-	"name": "baseplate-tooling-rogen",
-	"private": true,
-	"type": "module",
-	"description": "Rogen, which writes a place's project file: installed where the game has a *.rogen.json.",
-	"devDependencies": {
-		"@ldgerrits/rogen": "2.0.0-rc.2"
-	}
-}
