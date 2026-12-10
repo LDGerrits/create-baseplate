@@ -2,9 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Language } from "../add-ons/language.ts";
-import { type AddOnChoices, addOnsByLanguage, managedOf, NONE, settleChoices } from "../add-ons/questions.ts";
 import { CLASH_SUFFIX, mergeText, readAgentFiles, readBase, writeBase } from "../agent-files/agent-files.ts";
-import { type Origin, RECORD_FILE, writeOrigin } from "./origin.ts";
+import { RECORD_FILE, writeOrigin } from "./origin.ts";
 import { renderGame } from "./render.ts";
 import type { GameSpec } from "./spec.ts";
 
@@ -90,17 +89,6 @@ function readTree(dir: string): Tree {
 	};
 	walk("");
 	return tree;
-}
-
-export function recordedChoices(
-	language: Language,
-	addOns: Origin["addOns"],
-): { choices: AddOnChoices } | { problem: string } {
-	const asked = new Set(addOnsByLanguage[language].map((addOn) => addOn.name));
-	const recorded = Object.fromEntries(
-		Object.entries(addOns).filter(([name, value]) => asked.has(name) || value !== NONE),
-	);
-	return settleChoices(language, { ...recorded, managed: managedOf(recorded) });
 }
 
 export interface ChoiceChange extends Omit<ChoiceChangePlan, "write"> {

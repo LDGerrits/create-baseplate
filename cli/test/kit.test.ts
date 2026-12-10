@@ -17,7 +17,7 @@ import {
 	TASKS_FILE,
 	tasksLeftOut,
 } from "../src/domain/kit/kit.ts";
-import { migrateMise, removeTasks, TASK_CONFIG } from "../src/domain/kit/tasks.ts";
+import { removeTasks } from "../src/domain/kit/tasks.ts";
 import { tempDir } from "./helpers.ts";
 
 const TEMPLATE = path.resolve(import.meta.dirname, "../template");
@@ -178,15 +178,6 @@ test("removes a task whole, with its quoted name, and keeps the others as they w
 	assert.equal(removeTasks(TASKS, ["test:engine"]), without);
 	assert.equal(removeTasks(TASKS, ["check"]), `${TASKS.slice(0, TASKS.indexOf("[check]")).trimEnd()}\n`);
 	assert.equal(removeTasks(TASKS, []), TASKS);
-});
-
-test("moves an old mise.toml's kit tasks into the include, and leaves what the game changed or owns", () => {
-	const head = '[tools]\nnode = "24"\n\n[env]\nA = "1"\n';
-	const old = `${head}\n[tasks.deps]\nhide = true\nrun = "a"\n\n[tasks."test:engine"]\ndescription = "b"\nrun = "b"\n\n[tasks.check]\nrun = "mine"\n\n[tasks.lint]\nrun = "own"\n`;
-	const migrated = migrateMise(old, TASKS) ?? "";
-	assert.equal(migrated, `${head}\n${TASK_CONFIG}\n[tasks.check]\nrun = "mine"\n\n[tasks.lint]\nrun = "own"\n`);
-	assert.equal(migrateMise(migrated, TASKS), undefined, "nothing left to move");
-	assert.equal(migrateMise(`${head}\n[tasks.deps]\nhide = true\nrun = "a"\n`, TASKS), `${head}\n${TASK_CONFIG}`);
 });
 
 test("a condition holds when every field it names has one of the values", () => {

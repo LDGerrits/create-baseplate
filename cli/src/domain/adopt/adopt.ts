@@ -136,7 +136,7 @@ const repoOf = (key: string) => /^"(?:github|aqua|ubi):([^"]+)"$/.exec(key)?.[1]
 
 const quoted = (items: string[]) => `[\n${items.map((item) => `\t${JSON.stringify(item)},`).join("\n")}\n]`;
 
-export function taskOverrides(model: Model, adoption: Adoption): string {
+function taskOverrides(model: Model, adoption: Adoption): string {
 	const manager = model.language === "typescript" ? model.packageManager : "pnpm";
 	const compiles = model.compiler === "rbxtsc";
 	const own = model.language === "typescript" ? [INSTALL[manager].frozen] : [];
@@ -319,7 +319,7 @@ export function limitTsconfig(dir: string): { changed: boolean; missing: string[
 	return { changed: true, missing: [] };
 }
 
-export function ensureEditorFiles(dir: string, language: string): string[] {
+function ensureEditorFiles(dir: string, language: string): string[] {
 	const written: string[] = [];
 	if (!fs.existsSync(path.join(dir, ".vscode", "settings.json"))) {
 		copyTemplateFile(templateEmpty(language), dir, ".vscode/settings.json");
@@ -576,7 +576,7 @@ export function ignoreGenerated(dir: string, language: string): string[] {
 }
 
 function writeAdoption(dir: string, project: ExistingProject, spec: AdoptSpec) {
-	const kept = readRecord(dir)?.record ?? {};
+	const kept = readRecord(dir) ?? {};
 	writeRecord(dir, {
 		...kept,
 		name: spec.name,

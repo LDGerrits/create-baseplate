@@ -123,7 +123,7 @@ export function detectProject(dir: string): ExistingProject | undefined {
 			packageProblem = `package.json can't be read (${error instanceof Error ? error.message : String(error)}): fix it first.`;
 		}
 	}
-	const record = readRecord(dir)?.record;
+	const record = readRecord(dir);
 	const adopted = record?.adopted;
 	const deps = Object.keys({ ...pkg?.dependencies, ...pkg?.devDependencies });
 	const typescript = deps.some((name) => name === "roblox-ts" || name.startsWith("@rbxts/"));

@@ -346,7 +346,7 @@ function rulesReason(
 	}
 	const off = [...new Set(afters.flatMap((after) => rulesTurnedOff(current, after)))];
 	if (off.length === 0) return undefined;
-	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (\`rules\` in .baseplate/project.json). Removing the record of the add-ons there turns off every convention rule too.`;
+	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (\`rules\` in .baseplate/project.json). Removing \`start\` there turns off every convention rule too.`;
 }
 
 const kitToolReason = (name: string, built: string) =>

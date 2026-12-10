@@ -33,28 +33,3 @@ export function removeTasks(tasks: string, names: readonly string[]): string {
 			.join(""),
 	);
 }
-
-export function migrateMise(mise: string, kitTasks: string): string | undefined {
-	const kit = new Map(
-		tablesOf(kitTasks, "").flatMap((table) => (table.name === undefined ? [] : [[table.name, table]])),
-	);
-	const same = (table: Table) => {
-		const own = kit.get(table.name ?? "");
-		const body = (text: string) => text.split("\n").slice(1).join("\n").replace(/\n+$/, "");
-		return own !== undefined && body(own.text) === body(table.text);
-	};
-	const tables = tablesOf(mise, "tasks\\.");
-	let text = tables
-		.filter((table) => table.name === undefined || !same(table))
-		.map((table) => table.text)
-		.join("");
-	if (!/^\[task_config\]/m.test(text)) {
-		const own = text.search(/^\[tasks[.\]]/m);
-		text =
-			own === -1
-				? `${text.replace(/\n+$/, "")}\n\n${TASK_CONFIG}`
-				: `${text.slice(0, own)}${TASK_CONFIG}\n${text.slice(own)}`;
-	}
-	text = tidy(text);
-	return text === mise ? undefined : text;
-}
