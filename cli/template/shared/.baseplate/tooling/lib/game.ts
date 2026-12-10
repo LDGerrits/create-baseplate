@@ -14,14 +14,6 @@ export function gameRoot(from: string = process.cwd()): string {
 	}
 }
 
-export type Generator = "rogen" | "none";
-
-/**
- * How the starter's code folders are laid out: Rogen's, a folder for each feature with its `server/`,
- * `client/` and `shared/` inside, or Rojo's, the side first (`src/server/features/<feature>`).
- */
-export type Layout = "rogen" | "rojo";
-
 export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
 
 /** What compiles the game's TypeScript: Sloptor in the starter, `rbxtsc` in a roblox-ts project that has its own. */
@@ -33,14 +25,10 @@ export interface GameSettings {
 	multiPlace: boolean;
 	/** Asphalt uploads the game's images and sounds. */
 	assets: boolean;
-	/** What writes the code's project file: Rogen, from a `*.rogen.json` beside it, or nobody (it is written by hand). */
-	generator: Generator;
 	/** This is the template itself, which records no game: its tooling is written here. */
 	template: boolean;
 	packageManager: PackageManager;
 	compiler: Compiler;
-	/** `rogen` for a project with a Rogen config, else `rojo`: the code is in side folders, as a starter in the Rojo layout, an empty project or an adopted one has it. */
-	layout: Layout;
 	/** `create-baseplate adopt` added the kit to a project that already existed (the record's `adopted`). */
 	adopted: boolean;
 }
@@ -100,25 +88,22 @@ export function readRecord(root: string = gameRoot()): Record<string, unknown> |
 }
 
 /**
- * The game's settings, from the record's `addOns` and from whether a place has a Rogen config. The
+ * The game's settings, from the record's `addOns`. The
  * template itself records none, and is what a fully managed, single-place game without add-ons starts from.
  */
 export function gameSettings(root: string = gameRoot()): GameSettings {
 	const record = readRecord(root) as { addOns?: Record<string, unknown> } | undefined;
 	const addOns = record?.addOns ?? {};
 	const starter = isStarter(record);
-	const generator = placesOf(root).some((place) => place.rogenConfig !== undefined) ? "rogen" : "none";
 	const pkg = packageJson(root);
 	const dependencies = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
 	return {
 		managed: addOns.managed === "partial" || !starter ? "partial" : "full",
 		multiPlace: addOns.places === "multi",
 		assets: addOns.assets === "asphalt",
-		generator,
 		template: record === undefined,
 		packageManager: packageManagerOf(root, pkg.packageManager),
 		compiler: languageOf(root) !== "typescript" ? "none" : dependencies.includes("roblox-ts") ? "rbxtsc" : "sloptor",
-		layout: generator === "rogen" ? "rogen" : "rojo",
 		adopted: isAdopted(record),
 	};
 }
@@ -144,8 +129,7 @@ export interface Place {
 	name: string;
 	/** `.`, or `projects/<name>` in a multi-place game. */
 	dir: string;
-	rogenConfig: string | undefined;
-	/** The code's project file: what Rogen writes from the config (it may not be written yet), else a hand-written one that exists. */
+	/** The code's project file, hand-written, that exists. */
 	codeProject: string | undefined;
 }
 
@@ -195,7 +179,7 @@ export interface GameModel extends GameSettings {
 	tools: Tools;
 	/** The folders that hold the code that exist: a place's `src`, or the top folder of what its project file mounts. */
 	roots: string[];
-	/** In the Rojo layout, each of `roots`' `server`, `client` and `shared` folders, the side being the folder; in Rogen's, none. */
+	/** Each of `roots`' `server`, `client` and `shared` folders, the side being the folder. */
 	sideRoots: string[];
 	/** The folders of tests that exist (`tests/`, or a place's). */
 	tests: string[];
@@ -261,10 +245,8 @@ export function e2eFolderOf(places: Pick<Place, "name" | "dir">[], file: string)
 	return path.posix.join(place?.dir ?? ".", "tests", "e2e");
 }
 
-/** The file to change to map something into the place: the Rogen config where Rogen writes the project file, else the project file. */
-export function mappedIn(model: Pick<GameModel, "generator" | "places" | "codeProject">): string {
-	if (model.generator === "rogen")
-		return model.places.find((place) => place.rogenConfig)?.rogenConfig ?? "default.rogen.json";
+/** The file to change to map something into the place: its code's project file. */
+export function mappedIn(model: Pick<GameModel, "codeProject">): string {
 	return model.codeProject ?? "default.project.json";
 }
 
@@ -280,21 +262,16 @@ export function sideOfFile(mounts: Mount[], file: string): Side | undefined {
 	return suffix === "server" || suffix === "client" ? suffix : mount.mount.side;
 }
 
-const ROGEN_CONFIG = /\.rogen\.json$/;
-
 /**
- * The places, from the files: one at the root, or, when projects/ holds folders with a Rogen config
- * or a code project, each of those (`projects/<place>/default.*.json` as in a TypeScript game, or
- * `<place>.*.json` at the root as in a Luau one). A place without either isn't a place: common/, for
- * one, holds the code the places share.
+ * The places, from the files: one at the root, or, when projects/ holds folders
+ * with a code project, each of those (`projects/<place>/default.project.json`). A folder without one
+ * isn't a place: common/, for one, holds the code the places share.
  */
 export function placesOf(root: string): Place[] {
 	const exists = (file: string) => fs.existsSync(path.join(root, file));
-	const place = (name: string, dir: string, configs: string[], projects: string[]): Place | undefined => {
-		const rogenConfig = configs.find(exists);
-		const codeProject =
-			rogenConfig === undefined ? projects.find(exists) : rogenConfig.replace(ROGEN_CONFIG, ".project.json");
-		return rogenConfig === undefined && codeProject === undefined ? undefined : { name, dir, rogenConfig, codeProject };
+	const place = (name: string, dir: string, projects: string[]): Place | undefined => {
+		const codeProject = projects.find(exists);
+		return codeProject === undefined ? undefined : { name, dir, codeProject };
 	};
 	let names: string[] = [];
 	try {
@@ -306,20 +283,10 @@ export function placesOf(root: string): Place[] {
 	} catch {}
 	const found = names.flatMap((name) => {
 		const dir = `projects/${name}`;
-		const there = place(
-			name,
-			dir,
-			[`${dir}/default.rogen.json`, `${name}.rogen.json`],
-			[`${dir}/default.project.json`, `${name}.project.json`],
-		);
+		const there = place(name, dir, [`${dir}/default.project.json`]);
 		return there === undefined ? [] : [there];
 	});
 	if (found.length > 0) return found;
-	let configs: string[] = [];
-	try {
-		configs = fs.readdirSync(root).filter((file) => ROGEN_CONFIG.test(file));
-	} catch {}
-	const config = configs.includes("default.rogen.json") ? "default.rogen.json" : configs.sort()[0];
 	const name = path.basename(root);
 	let others: string[] = [];
 	try {
@@ -328,14 +295,7 @@ export function placesOf(root: string): Place[] {
 			.filter((file) => file.endsWith(".project.json") && !isGeneratedProject(file))
 			.sort();
 	} catch {}
-	return [
-		place(name, ".", config === undefined ? [] : [config], ["default.project.json", ...others]) ?? {
-			name,
-			dir: ".",
-			rogenConfig: undefined,
-			codeProject: undefined,
-		},
-	];
+	return [place(name, ".", ["default.project.json", ...others]) ?? { name, dir: ".", codeProject: undefined }];
 }
 
 const SERVER_SERVICES = new Set(["ServerScriptService", "ServerStorage"]);
@@ -429,7 +389,7 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		}
 	}
 	const mounted = [...new Set(mounts.map((mount) => rootOf(mount.path)))].filter((dir) => isDirectory(root, dir));
-	const roots = mounted.length > 0 ? mounted : rogenSources(root, places);
+	const roots = mounted;
 	const tests = places.map((place) => path.posix.join(place.dir, "tests")).filter((dir) => isDirectory(root, dir));
 	const found = filesIn(root, [...roots, ...tests]);
 	const code = mounts.filter((mount) => !mount.optional || fs.existsSync(path.join(root, mount.path)));
@@ -450,7 +410,7 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		stack: stackOf(root),
 		tools: toolsOf(root),
 		roots,
-		sideRoots: sideRootsOf(roots, settings.layout),
+		sideRoots: sideRootsOf(roots),
 		tests,
 		files: found,
 		hasSpecs,
@@ -527,30 +487,8 @@ function packageJson(root: string): {
 	}
 }
 
-export const sideRootsOf = (roots: string[], layout: Layout): string[] =>
-	layout === "rojo"
-		? roots.flatMap((root) => (["server", "client", "shared"] as const).map((side) => `${root}/${side}`))
-		: [];
-
-function rogenSources(root: string, places: ReturnType<typeof placesOf>): string[] {
-	if (!places.some((place) => place.rogenConfig !== undefined)) return [];
-	const named = places.flatMap((place) => {
-		if (place.rogenConfig === undefined) return [];
-		try {
-			const config = JSON.parse(fs.readFileSync(path.join(root, place.rogenConfig), "utf8")) as {
-				sourcePaths?: unknown;
-			};
-			const paths = Array.isArray(config.sourcePaths) ? config.sourcePaths : [];
-			return paths
-				.filter((one): one is string => typeof one === "string")
-				.map((one) => path.posix.join(place.dir, one));
-		} catch {
-			return [];
-		}
-	});
-	const found = named.length > 0 ? named : ["src", "projects"];
-	return [...new Set(found)].filter((dir) => isDirectory(root, dir));
-}
+export const sideRootsOf = (roots: string[]): string[] =>
+	roots.flatMap((root) => (["server", "client", "shared"] as const).map((side) => `${root}/${side}`));
 
 function rootOf(mountPath: string): string {
 	const parts = mountPath.split("/");

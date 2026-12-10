@@ -25,7 +25,7 @@
 	"explorer.fileNesting.patterns": {
 		"*.luau": "${capture}.spec.luau, ${capture}.engine.spec.luau, ${capture}.story.luau",
 		"wally.toml": "wally.lock",
-		"*.rogen.json": "${capture}.project.json, test.${capture}.project.json, game.project.json, test.project.json, sourcemap.json",
+		"default.project.json": "game.project.json, test.project.json, sourcemap.json",
 		"*.rbxlx": "${capture}.rbxlx.lock",
 		"*.rbxl": "${capture}.rbxl.lock",
 		"mise.toml": "mise.lock, tsconfig.json, biome.json, rbx-forge.config.ts, jest.config.ts, rokit.toml, aftman.toml, foreman.toml",

@@ -1,7 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Coins = require(script.Parent.ui.Coins)
-local PlayerDataState = require(script.Parent.PlayerDataState)
+local Coins = require(script.Parent.coins.Coins)
+local PlayerDataState = require(script.Parent.playerdata.PlayerDataState)
 local React = require(ReplicatedStorage.Packages.React)
 local ReactCharm = require(ReplicatedStorage.Packages.ReactCharm)
 

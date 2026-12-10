@@ -1,6 +1,6 @@
 # my-game
 
-A Roblox game in Luau: Rojo serves it, Rogen places each file in the game, Wally brings the packages, and luau-lsp type-checks it in strict mode against every instance in the game. Each system is a module and a script that starts it; Vide draws the UI.
+A Roblox game in Luau: Rojo serves it, Wally brings the packages, and luau-lsp type-checks it in strict mode against every instance in the game. Each system is a module and a script that starts it; Vide draws the UI.
 
 Read this file on its own: printed with other files in one command, it is cut off in the middle.
 
@@ -13,13 +13,11 @@ What you remember of Luau's type system, this project's libraries and the Roblox
 - Luau itself (types, generics, `--!strict`, string interpolation): https://luau.org, and https://luau.org/typecheck for the type checker.
 - Vide: https://centau.github.io/vide/ (a crash course, then the API), and its source in `Packages/_Index/centau_vide@*/vide/src/`. <!-- when: starter=true -->
 - Any other package: its folder under `Packages/_Index/` (or `ServerPackages/`, `DevPackages/`): the `README.md` when there is one, and the types its source exports. <!-- when: tools.wally=true -->
-- Rogen: `rogen doc <topic>` and `rogen help <command> --json`. <!-- when: generator=rogen -->
 - Other tools: `<tool> --help`, and the skills below for how this game uses them.
 - How this game is set up (the check, tests, UI, the world, publishing, its keys): `mise run doc <topic>`, Baseplate's docs for the version this game came from; `mise run doc` lists the topics.
 
-Before you change something, look at what's there: the code that calls it, where it lands (`rogen where <path>`), and for the map its file in `world/`. <!-- when: generator=rogen -->
-Before you change something, look at what's there: the code that calls it, and where it lands (`mise run where <path>`). <!-- when: generator=none, starter=false -->
-Before you change something, look at what's there: the code that calls it, where it lands (`mise run where <path>`), and for the map its file in `world/`. <!-- when: generator=none, starter=true -->
+Before you change something, look at what's there: the code that calls it, and where it lands (`mise run where <path>`). <!-- when: starter=false -->
+Before you change something, look at what's there: the code that calls it, where it lands (`mise run where <path>`), and for the map its file in `world/`. <!-- when: starter=true -->
 
 Where this file and the code disagree, the code is right: follow it, and say so when you report back.
 
@@ -33,12 +31,11 @@ Where this file and the code disagree, the code is right: follow it, and say so 
 - For one question, a narrower command answers sooner: `mise run analyze` for type errors. It prints only its own result: the packages and generated files it needs first run silently, and show their output only when they fail. <!-- when: starter=false -->
 - Some of the check's rules are this template's conventions, each named in its failure: `naming` is on; `specs`, `stories` and `e2e` are off until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules are always on. <!-- when: starter=true -->
 - The check's safety rules, such as which side code runs on, are always on; its conventions are off here until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Don't turn one on or off yourself (a hook stops it): fix what the check reports, or ask the user. <!-- when: starter=false -->
-- The project's tools come from mise: `rogen`, `forge`, `ror`, `ree`, `rojo`, `wally`, `stylua`, `selene`, `luau-lsp`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rogen where <path>`, and so on for the commands below and in the skills. <!-- when: starter=true -->
+- The project's tools come from mise: `forge`, `ror`, `ree`, `rojo`, `wally`, `stylua`, `selene`, `luau-lsp`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=true -->
 - The project's tools come from mise: `forge`, `rojo`, `stylua`, `selene`, `luau-lsp`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=false -->
 - When a tool is missing, a task won't start or something in the setup looks broken, run `mise run doctor` before anything else: it checks the tools, packages, generated files, commit hook, `.env` keys and Studio, and prints the command that fixes each problem (`--json` for tools).
 - The tasks run Baseplate's tooling, in `.baseplate/tooling/` (its scripts, and the hooks' code). Read it when a check's message isn't enough, but don't change it: a hook stops edits there, and `create-baseplate sync` replaces it whole. To change what the game checks, ask the user: the rules are in `.baseplate/project.json`'s `rules`, and a task can be overridden in `mise.toml`.
-- `mise run dev` serves the code to Studio: it is the "serve script" that Rogen's section below refers to. <!-- when: generator=rogen -->
-- `mise run dev` serves the code to Studio, where the user connects Rojo's plugin. <!-- when: generator=none -->
+- `mise run dev` serves the code to Studio, where the user connects Rojo's plugin.
 
 ## Skills
 <!-- kit -->
@@ -57,13 +54,19 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 ## Where code goes
 
-Code is in `src/`, by where it runs: a `server/` folder only on the server, never sent to clients (`ServerScriptService`; rules, validation and secrets go there); `client/` only on the player's device (`StarterPlayerScripts`, copied into each player); `shared/` on both (`ReplicatedStorage.Shared`), which can't require server or client code: the server's folders are empty on clients, and the check fails on client-visible code that reaches for `ServerScriptService` or `ServerStorage`. The game's own code sits in `src/server/`, `src/client/` and `src/shared/` directly, and `client/App.luau` is the UI root, which `Ui.client.luau` mounts.
+Code in `src/` sits in three folders, one for the side it runs on, and Rojo mounts each on its service, so a file's path under its folder is its path in the game (`mise run where <file>` prints it):
+
+- `src/server/`: only on the server, never sent to clients: `ServerScriptService`. Rules, validation and secrets go here.
+- `src/client/`: only on the player's device: `StarterPlayerScripts`, copied into each player.
+- `src/shared/`: both: `ReplicatedStorage.Shared`. It can't require `src/server/` or `src/client/` code: the server's folders are empty on clients, and the check fails on client-visible code that reaches for `ServerScriptService` or `ServerStorage`.
+
+`default.project.json` is written by hand and maps these folders and the packages; Rojo leaves alone the scripts you keep in Studio's `ServerScriptService` and `StarterPlayerScripts`, but where the map is in `world/`, syncing Studio's edits back stops on one, since syncback would drop it: move it into `src/server/` or `src/client/`. `src/client/App.luau` is the UI root, which `Ui.client.luau` mounts.
 
 Each system is a module and a script that starts it: a shop's `ShopService.luau` holds its state and rules and a `start` function, and `Shop.server.luau` beside it, a script Roblox runs when the server starts, calls it (`require(script.Parent.ShopService).start()`); a controller and its `.client.luau` script are the same on the client. Nothing lists them.
 
-An area of the game with several files of its own gets a folder, holding its sides: the UI's building blocks are in `src/ui/client/`, and a shop would be `src/shop/server/`, `src/shop/client/` and `src/shop/shared/`, a lowercase name since it is part of the require path. Keep a file flat until its area needs that. Name each file after what it holds: `InventoryService.luau`.
+The game's own code sits in the side folders directly. An area of the game with several files of its own gets a folder in each side that has code for it: the UI's building blocks are in `src/client/ui/`, and a shop would be `src/server/shop/`, `src/client/shop/` and `src/shared/shop/`, a lowercase name since it is part of the require path. Keep a file flat until its area needs that; a `server`, `client` or `shared` folder inside a side folder is refused. Name each file after what it holds: `InventoryService.luau`.
 
-Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.PlayerData)` is `src/shared/PlayerData.luau`, and `require(ReplicatedStorage.Shared.shop.ShopNetwork)` is `src/shop/shared/ShopNetwork.luau`. Client code requires other client code by where it lands in `StarterPlayerScripts`: `require(script.Parent.ui.Rem)` from `src/client/App.luau`.
+Require by instance path, which is the file's path under its side folder: `require(ReplicatedStorage.Shared.Settings)` is `src/shared/Settings.luau`, and `require(ReplicatedStorage.Shared.shop.ShopNetwork)` is `src/shared/shop/ShopNetwork.luau`.
 
 Code meets in two ways. Require directly by default: a feature requires the service it needs. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, made with the `Signal` package: `changed = Signal.new() :: Signal.Signal<Player, number>`. Never a string-keyed event bus.
 
@@ -85,13 +88,13 @@ Remotes are [Remo](https://github.com/littensy/remo)'s, as its network module sh
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
 - Physics (a character's walk or fall), `Touched`, a Humanoid that isn't a player's character, or real DataStore limits, which the offline tests don't simulate: an engine spec, `<Name>.engine.spec.luau`, run in real Roblox by `mise run test:engine`. A player's character, and its Humanoid's damage and death, ree does emulate: test them end to end.
 
-A failing test's trace names the instance and the file: `ServerScriptService.shop.ShopService.spec:22 → src/shop/server/ShopService.spec.luau:22`.
+A failing test's trace names the instance and the file: `ServerScriptService.shop.ShopService.spec:22 → src/server/shop/ShopService.spec.luau:22`.
 
 ## UI
 
 Vide from `ReplicatedStorage.Packages.Vide`. Look at each component's picture: `mise run ui` renders its story offline.
 
-`App` (`src/client/App.luau`) is a ScreenGui kept across respawns that holds the screens, and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `rem(1.5)` from `src/ui/client/Rem.luau`, read inside a function property so it follows the screen, so the UI fits a phone as well as a monitor.
+`App` (`src/client/App.luau`) is a ScreenGui kept across respawns that holds the screens, and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `rem(1.5)` from `src/client/ui/Rem.luau`, read inside a function property so it follows the screen, so the UI fits a phone as well as a monitor.
 
 ## World and Studio
 <!-- kit -->
@@ -123,7 +126,7 @@ A library the starter offers as an add-on (player data, state, the UI library, c
 The game's Roblox packages come from Wally: add one to `wally.toml` under `[dependencies]` (shared), `[server-dependencies]` (server only, in `ServerScriptService.ServerPackages`) or `[dev-dependencies]` (tests and stories, in `ReplicatedStorage.DevPackages`), pinned exactly (`Name = "scope/name@=1.2.3"`), then run `mise run install`; its types come with it. Find a package and its versions at https://wally.run. <!-- when: tools.wally=true -->
 This project has no Roblox packages yet. They come from Wally, which adds tools and a mount, so propose it to the user first. Then add the tools (`mise use github:UpliftGames/wally github:JohnnyMorganz/wally-package-types`), a `wally.toml` with the packages under `[dependencies]` pinned exactly (`Name = "scope/name@=1.2.3"`), and `Packages` to `default.project.json` as `ReplicatedStorage.Packages` (`{ "$path": "Packages" }`), then run `mise run install`; its types come with it. Find a package and its versions at https://wally.run. <!-- when: tools.wally=false -->
 
-The tools written for Node (Rogen, rbx-forge, jest-roblox) are Baseplate's own, in `.baseplate/tooling` (`package.json`, and `packages/` for what only some projects use), which `create-baseplate sync` replaces with each release; the game has no `package.json`. <!-- when: starter=true -->
+The tools written for Node (rbx-forge, jest-roblox) are Baseplate's own, in `.baseplate/tooling` (`package.json`, and `packages/` for what only some projects use), which `create-baseplate sync` replaces with each release; the game has no `package.json`. <!-- when: starter=true -->
 The tools written for Node (rbx-forge and the rest) are Baseplate's own, in `.baseplate/tooling` (`package.json`, and `packages/` for what only some projects use), which `create-baseplate sync` replaces with each release; the project has no `package.json` of its own for them. <!-- when: starter=false, adopted=false -->
 The tools written for Node (rbx-forge and the rest) are Baseplate's own, in `.baseplate/tooling` (`package.json`, and `packages/` for what only some projects use), installed by `mise run install` with pnpm and replaced by `create-baseplate sync` with each release; the project's own package files are not touched. <!-- when: starter=false, adopted=true -->
 
@@ -136,16 +139,3 @@ You make a release ready and the user ships it: a hook stops `mise run publish`,
 <!-- kit -->
 
 Comments, commit messages and pull requests are read by someone who never saw this conversation. Say what the code does and why, not how you got there. When you report back, say how you checked the work: the check passed, which pictures you looked at, what you played in Studio.
-
-<!-- rogen -->
-## Rogen
-
-This repo uses Rogen: each `*.rogen.json` generates the `*.project.json` beside it from folder and file names.
-
-- A file's path on disk is not its path in the game. Run `rogen where <path>` to see where it lands and how to require it.
-- The outermost route wins, so `shared/server/Save.luau` ships to clients. Keep server-only code under a server route.
-- After you add, move or delete files, run `rogen check <paths>` and fix what it prints.
-- Edit the `*.rogen.json`, never the `*.project.json`. Packages go in its `tree`, and a change to `routes` goes in every `*.rogen.json` it concerns.
-- To sync to Studio, use the repo's serve script, or run `rogen serve --json` in the background.
-- For anything else, run `rogen doc <topic>` or `rogen help <command> --json`.
-<!-- /rogen -->

@@ -106,8 +106,7 @@ export function lockTools(root: string, written: string[]): string[] {
 	];
 }
 
-const GENERATORS =
-	/\b(mise|rogen|rojo|wally|pnpm|npm|npx|sloptor|rbxtsc|forge|lune|stylua|selene|biome|eslint|node|git)\b/;
+const GENERATORS = /\b(mise|rojo|wally|pnpm|npm|npx|sloptor|rbxtsc|forge|lune|stylua|selene|biome|eslint|node|git)\b/;
 
 export function generatedWrites(command: string, written: string[]): string[] {
 	if (GENERATORS.test(command)) return [];

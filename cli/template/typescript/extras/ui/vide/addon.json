@@ -13,8 +13,8 @@
 	"removeFiles": [
 		"src/client/react-config.ts",
 		"src/client/providers.tsx",
-		"src/ui/client/mount.tsx",
-		"src/ui/client/rem.tsx"
+		"src/client/ui/mount.tsx",
+		"src/client/ui/rem.tsx"
 	],
 	"replaceAgentsSection": "UI",
 	"replaceText": [

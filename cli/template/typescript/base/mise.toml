@@ -22,7 +22,6 @@ lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]
 _.path = [
 	"{{config_root}}/node_modules/.bin",
 	"{{config_root}}/.baseplate/tooling/node_modules/.bin",
-	"{{config_root}}/.baseplate/tooling/packages/rogen/node_modules/.bin",
 	"{{config_root}}/.baseplate/tooling/packages/starter/node_modules/.bin",
 ]
 NODE_COMPILE_CACHE = "{{config_root}}/.baseplate/tooling/node_modules/.cache/node-compile-cache"

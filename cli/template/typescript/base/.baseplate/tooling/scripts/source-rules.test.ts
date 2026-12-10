@@ -128,8 +128,7 @@ test("runtime packages come from a scope the game mounts", () => {
 		packageErrors(json, mounted).map((error) => error.split(" ")[1]),
 		["@flamework/core", "lodash"],
 	);
-	assert.match(packageErrors(json, mounted)[0] ?? "", /mount @flamework .* in default\.rogen\.json/);
-	assert.match(packageErrors(json, mounted, "default.project.json")[0] ?? "", /in default\.project\.json/);
+	assert.match(packageErrors(json, mounted)[0] ?? "", /mount @flamework .* in default\.project\.json/);
 });
 
 test("a package whose state the game shares, in two versions, is an error; a stateless one isn't", () => {
@@ -155,45 +154,22 @@ test("a package whose state the game shares, in two versions, is an error; a sta
 	);
 });
 
-test("a Flamework class is in a file the entry scripts' globs find", () => {
+test("a Flamework class is anywhere in the folder of its side", () => {
 	const service = "@Service()\nexport class ShopService {}\n";
 	const controller = "@Controller()\nexport class ShopController {}\n";
-	assert.deepEqual(startErrors("src/features/shop/server/shop-service.ts", service), []);
-	assert.deepEqual(startErrors("src/features/shop/client/shop-controller.ts", controller), []);
-	assert.deepEqual(startErrors("src/app/client/ui-controller.tsx", controller), []);
+	assert.deepEqual(startErrors("src/server/features/shop/shop-service.ts", service), []);
+	assert.deepEqual(startErrors("src/server/features/shop/internal/shop-service.ts", service), []);
+	assert.deepEqual(startErrors("src/client/app/ui-controller.tsx", controller), []);
 	assert.deepEqual(
-		startErrors("src/features/spinner/server/spinner-component.ts", '@Component({ tag: "Spinner" })\n'),
+		startErrors("src/server/features/spinner/spinner-component.ts", '@Component({ tag: "Spinner" })\n'),
 		[],
 	);
-	assert.match(
-		startErrors("src/features/shop/server/shop.ts", service)[0] ?? "",
-		/server\/ file named <name>-service\.ts/,
-	);
-	assert.match(startErrors("src/features/shop/shared/shop-service.ts", service)[0] ?? "", /never starts/);
-	assert.deepEqual(startErrors("src/features/shop/server/prices.ts", "export const PRICES = {};\n"), []);
-	assert.deepEqual(
-		startErrors("src/features/shop/server/notes.ts", "// @Service() was here\n"),
-		[],
-		"comments don't count",
-	);
+	assert.match(startErrors("src/server/features/shop/shop.ts", service)[0] ?? "", /never starts/);
+	assert.match(startErrors("src/shared/features/shop/shop-service.ts", service)[0] ?? "", /never starts/);
+	assert.match(startErrors("src/client/features/shop/shop-service.ts", service)[0] ?? "", /never starts/);
 });
 
-test("in the Rojo layout, a Flamework class is anywhere in the folder of its side", () => {
-	const service = "@Service()\nexport class ShopService {}\n";
-	const controller = "@Controller()\nexport class ShopController {}\n";
-	assert.deepEqual(startErrors("src/server/features/shop/shop-service.ts", service, true), []);
-	assert.deepEqual(startErrors("src/server/features/shop/internal/shop-service.ts", service, true), []);
-	assert.deepEqual(startErrors("src/client/app/ui-controller.tsx", controller, true), []);
-	assert.deepEqual(
-		startErrors("src/server/features/spinner/spinner-component.ts", '@Component({ tag: "Spinner" })\n', true),
-		[],
-	);
-	assert.match(startErrors("src/server/features/shop/shop.ts", service, true)[0] ?? "", /never starts/);
-	assert.match(startErrors("src/shared/features/shop/shop-service.ts", service, true)[0] ?? "", /never starts/);
-	assert.match(startErrors("src/client/features/shop/shop-service.ts", service, true)[0] ?? "", /never starts/);
-});
-
-test("in the Rojo layout, a feature's remotes are in its shared folder", () => {
+test("a feature's remotes are in its shared folder", () => {
 	const [files, read] = sources({
 		"src/shared/features/bank/bank-network.ts":
 			"interface ClientToServer { deposit(amount: number): void; }\nexport const BankNetwork = Networking.createEvent<ClientToServer, {}>();",

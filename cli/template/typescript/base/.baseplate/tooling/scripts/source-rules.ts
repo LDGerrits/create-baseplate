@@ -128,7 +128,11 @@ export function mountedScopes(packagePaths: string[]): Set<string> {
 	return new Set(packagePaths.flatMap((mounted) => /^node_modules\/(@[\w.-]+)$/.exec(mounted)?.[1] ?? []));
 }
 
-export function packageErrors(packageJson: string, mounted: Set<string>, projectFile = "default.rogen.json"): string[] {
+export function packageErrors(
+	packageJson: string,
+	mounted: Set<string>,
+	projectFile = "default.project.json",
+): string[] {
 	const { dependencies = {} } = JSON.parse(packageJson) as { dependencies?: Record<string, string> };
 	return Object.keys(dependencies)
 		.filter((name) => !mounted.has(name.split("/")[0] ?? ""))
@@ -167,29 +171,26 @@ export function duplicateErrors(lockfile: string): string[] {
 		);
 }
 
-const STARTED: Record<string, { file: RegExp; whole: RegExp; where: string }> = {
+const STARTED: Record<string, { file: RegExp; where: string }> = {
 	Service: {
-		file: /\/server\/[^/]+-service\.ts$/,
-		whole: /(?:^|\/)server\/(?:[^/]+\/)*[^/]+-service\.ts$/,
+		file: /(?:^|\/)server\/(?:[^/]+\/)*[^/]+-service\.ts$/,
 		where: "a server/ file named <name>-service.ts",
 	},
 	Controller: {
-		file: /\/client\/[^/]+-controller\.tsx?$/,
-		whole: /(?:^|\/)client\/(?:[^/]+\/)*[^/]+-controller\.tsx?$/,
+		file: /(?:^|\/)client\/(?:[^/]+\/)*[^/]+-controller\.tsx?$/,
 		where: "a client/ file named <name>-controller.ts (or .tsx)",
 	},
 	Component: {
-		file: /\/(server|client)\/[^/]+-component\.ts$/,
-		whole: /(?:^|\/)(server|client)\/(?:[^/]+\/)*[^/]+-component\.ts$/,
+		file: /(?:^|\/)(server|client)\/(?:[^/]+\/)*[^/]+-component\.ts$/,
 		where: "a server/ or client/ file named <name>-component.ts",
 	},
 };
 
-export function startErrors(file: string, source: string, sidesFirst = false): string[] {
+export function startErrors(file: string, source: string): string[] {
 	const code = typescriptCode(source);
 	const kind = /^\s*@(Service|Controller|Component)\s*\(/m.exec(code)?.[1];
 	const started = kind === undefined ? undefined : STARTED[kind];
-	if (started === undefined || (sidesFirst ? started.whole : started.file).test(file)) return [];
+	if (started === undefined || started.file.test(file)) return [];
 	return [
 		`${file}: the entry scripts start each @${kind} in ${started.where}, so Flamework never starts this one. Move or rename the file.`,
 	];

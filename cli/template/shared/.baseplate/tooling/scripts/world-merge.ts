@@ -17,7 +17,7 @@ export const gitEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
 });
 
 // cross-spawn runs an executable (git, rbx-merge, rojo, lune) without a shell, and on Windows an npm
-// .cmd shim (rogen, forge) through cmd with each argument quoted, so a path with a space reaches it whole.
+// .cmd shim (forge) through cmd with each argument quoted, so a path with a space reaches it whole.
 export const realRun: Run = (command, args, options) => {
 	const result = spawn.sync(command, args, {
 		encoding: "utf8",

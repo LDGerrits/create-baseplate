@@ -11,8 +11,6 @@ test("creates a named project an agent can read", () => {
 		cwd,
 		"games/coin-rush",
 		"--no-git",
-		"--layout",
-		"rogen",
 		"--language",
 		"typescript",
 		"--state",
@@ -35,10 +33,10 @@ test("creates a named project an agent can read", () => {
 	assert.equal(JSON.parse(read("package.json")).name, "coin-rush");
 	assert.deepEqual(
 		fs.readdirSync(path.join(dir, ".baseplate/tooling/packages")).sort(),
-		["rogen", "starter"],
+		["starter"],
 		"a starter has every group of the kit's packages, and gets Biome from mise",
 	);
-	assert.equal(JSON.parse(read("default.rogen.json")).name, "coin-rush");
+	assert.equal(JSON.parse(read("default.project.json")).name, "coin-rush");
 	assert.match(read("AGENTS.md"), /^# coin-rush\n/);
 	assert.doesNotMatch(read("src/client/ui.storybook.ts"), /my-game/);
 	assert.ok(fs.existsSync(path.join(dir, ".gitignore")), ".gitignore restored from _gitignore");
@@ -46,7 +44,7 @@ test("creates a named project an agent can read", () => {
 	assert.ok(fs.lstatSync(path.join(dir, ".claude/skills")).isSymbolicLink());
 	assert.ok(fs.existsSync(path.join(dir, ".claude/skills/write-tests/SKILL.md")));
 	assert.ok((fs.statSync(path.join(dir, ".githooks/pre-commit")).mode & 0o111) !== 0, "hook stays executable");
-	for (const generated of ["node_modules", "out", ".env", "default.project.json"]) {
+	for (const generated of ["node_modules", "out", ".env"]) {
 		assert.ok(!fs.existsSync(path.join(dir, generated)), `${generated} isn't copied`);
 	}
 });

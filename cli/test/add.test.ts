@@ -84,7 +84,7 @@ test("adds player data to a game made without it, keeping the game's own code, a
 	assert.equal(out.ok, true);
 	assert.deepEqual(out.addOns.data, "profilestore");
 	assert.equal(recordOf(dir).addOns.data, "profilestore");
-	assert.ok(exists(dir, "src/server/PlayerData.server.luau"));
+	assert.ok(exists(dir, "src/server/playerdata/PlayerData.server.luau"));
 	assert.match(read(dir, "wally.toml"), /ProfileStore/);
 	assert.match(read(dir, "AGENTS.md"), /PlayerData\.server\.luau/);
 	assert.equal(read(dir, "src/client/Ui.client.luau"), mine);
@@ -108,19 +108,19 @@ test("swaps one library for another, and takes it back out with none", () => {
 	const removed = add(dir, "--data", "none");
 	assert.equal(removed.status, 0, removed.stdout + removed.stderr);
 	assert.deepEqual(result(removed).warnings, []);
-	assert.ok(!exists(dir, "src/server/PlayerData.server.luau"));
+	assert.ok(!exists(dir, "src/server/playerdata/PlayerData.server.luau"));
 	assert.equal(recordOf(dir).addOns.data, "none");
 });
 
 test("keeps an edited file the old choice had, and says so", () => {
 	const dir = path.join(tempDir(), "game");
 	assert.equal(create(path.dirname(dir), "game", "--data", "profilestore").status, 0);
-	const service = path.join(dir, "src/server/PlayerData.server.luau");
+	const service = path.join(dir, "src/server/playerdata/PlayerData.server.luau");
 	fs.appendFileSync(service, "-- mine\n");
 	const run = add(dir, "--data", "none");
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.ok(fs.existsSync(service));
-	assert.ok((result(run).kept as string[]).includes("src/server/PlayerData.server.luau"));
+	assert.ok((result(run).kept as string[]).includes("src/server/playerdata/PlayerData.server.luau"));
 });
 
 test("a TypeScript game takes a library's packages into its package.json", () => {

@@ -100,7 +100,7 @@ export function recordedChoices(
 	const recorded = Object.fromEntries(
 		Object.entries(addOns).filter(([name, value]) => asked.has(name) || value !== NONE),
 	);
-	return settleChoices(language, { ...recorded, managed: managedOf(recorded), layout: recorded.layout ?? "rogen" });
+	return settleChoices(language, { ...recorded, managed: managedOf(recorded) });
 }
 
 export interface ChoiceChange extends Omit<ChoiceChangePlan, "write"> {

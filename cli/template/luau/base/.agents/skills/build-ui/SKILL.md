@@ -9,7 +9,7 @@ Vide from `ReplicatedStorage.Packages.Vide`. A component is a function that runs
 
 The UI root is `src/client/App.luau`: a `ScreenGui` with `ResetOnSpawn = false` (so it survives a respawn), which `Ui.client.luau` mounts. A new screen goes in it, and places itself. App.luau reaches the client components from `script`, since client code is cloned into each player: `require(script.Parent.ShopPanel)`, or `require(script.Parent.shop.ShopPanel)` for one in an area's folder.
 
-Draw with Roblox's instances, and size in rem, not pixels: `local rem = require(script.Parent.ui.Rem)` from `src/client/`, then `TextSize = function() return rem(1.5) end`. One rem is 16 pixels on a 1080p screen and follows the screen's size, so read it inside a function. When a second screen needs the same piece, make it a component in `src/ui/client/` with its story.
+Draw with Roblox's instances, and size in rem, not pixels: `local rem = require(script.Parent.ui.Rem)` from `src/client/`, then `TextSize = function() return rem(1.5) end`. One rem is 16 pixels on a 1080p screen and follows the screen's size, so read it inside a function. When a second screen needs the same piece, make it a component in `src/client/ui/` with its story.
 
 What a component shows from outside itself comes from a controller; what only that component shows, such as an open panel, stays in its own `Vide.source`.
 

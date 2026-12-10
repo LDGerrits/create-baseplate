@@ -1,6 +1,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local PlayerDataSlice = require(ReplicatedStorage.Shared.PlayerDataSlice)
+local PlayerDataSlice = require(ReplicatedStorage.Shared.playerdata.PlayerDataSlice)
 local Reflex = require(ReplicatedStorage.Packages.Reflex)
 local Slices = require(ReplicatedStorage.Shared.Slices)
 local StoreRemotes = require(ReplicatedStorage.Shared.StoreRemotes)

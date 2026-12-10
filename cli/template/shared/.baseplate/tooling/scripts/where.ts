@@ -1,6 +1,5 @@
 // Prints where a source file is in the place: the folder the project file mounts it in, the instance
-// it becomes and the side it runs on. What `rogen where` tells a game Rogen writes the project of, for
-// any project: `node .baseplate/tooling/scripts/where.ts <file>...`.
+// it becomes and the side it runs on: `node .baseplate/tooling/scripts/where.ts <file>...`.
 import path from "node:path";
 import { gameModel, gameRoot, mountOfFile } from "../lib/game.ts";
 

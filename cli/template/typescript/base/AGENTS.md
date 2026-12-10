@@ -1,6 +1,6 @@
 # my-game
 
-A Roblox game in TypeScript: roblox-ts compiled by Sloptor, placed in the game by Rogen, with Flamework for services and controllers and React for the UI. The code runs as Luau, not JavaScript (see roblox-ts is not JavaScript).
+A Roblox game in TypeScript: roblox-ts compiled by Sloptor, placed in the game by Rojo, with Flamework for services and controllers and React for the UI. The code runs as Luau, not JavaScript (see roblox-ts is not JavaScript).
 
 Read this file on its own: printed with other files in one command, it is cut off in the middle.
 
@@ -14,13 +14,11 @@ What you remember of roblox-ts, this project's libraries and the Roblox API is l
 - Flamework: the `.d.ts` files in `node_modules/@flamework/core/out/` and `node_modules/@flamework/networking/out/` (events, functions, middleware). <!-- when: starter=true -->
 - React: `node_modules/@rbxts/react/README.md` (how React Lua differs) and `src/index.d.ts`; its hooks in `node_modules/@rbxts/pretty-react-hooks/README.md`. <!-- when: starter=true -->
 - Any other package: its `README.md` and `.d.ts` files in `node_modules/<name>/`.
-- Rogen: `rogen doc <topic>` and `rogen help <command> --json`. <!-- when: generator=rogen -->
 - Other tools: `<tool> --help`, and the skills below for how this game uses them.
 - How this game is set up (the check, tests, UI, the world, publishing, its keys): `mise run doc <topic>`, Baseplate's docs for the version this game came from; `mise run doc` lists the topics.
 
-Before you change something, look at what's there: the code that calls it, where it lands (`rogen where <path>`), and for the map its file in `world/`. <!-- when: generator=rogen -->
-Before you change something, look at what's there: the code that calls it, and where it lands (`mise run where <path>`). <!-- when: generator=none, starter=false -->
-Before you change something, look at what's there: the code that calls it, where it lands (`mise run where <path>`), and for the map its file in `world/`. <!-- when: generator=none, starter=true -->
+Before you change something, look at what's there: the code that calls it, and where it lands (`mise run where <path>`). <!-- when: starter=false -->
+Before you change something, look at what's there: the code that calls it, where it lands (`mise run where <path>`), and for the map its file in `world/`. <!-- when: starter=true -->
 
 Where this file and the code disagree, the code is right: follow it, and say so when you report back.
 
@@ -34,12 +32,11 @@ Where this file and the code disagree, the code is right: follow it, and say so 
 - For one question, a narrower command answers sooner: `mise run compile` for type errors. It prints only its own result: the packages, generated files and compiling it needs first run silently, and show their output only when they fail. <!-- when: starter=false -->
 - Some of the check's rules are this template's conventions, each named in its failure: `naming` and `startByName` are on; `specs`, `stories` and `e2e` are off until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules are always on. <!-- when: starter=true -->
 - The check's safety rules, such as which side code runs on, are always on; its conventions are off here until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Don't turn one on or off yourself (a hook stops it): fix what the check reports, or ask the user. <!-- when: starter=false -->
-- The project's tools come from mise: `rogen`, `forge`, `ror`, `ree`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rogen where <path>`, and so on for the commands below and in the skills. <!-- when: starter=true -->
+- The project's tools come from mise: `forge`, `ror`, `ree`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=true -->
 - The project's tools come from mise: `forge`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=false -->
 - When a tool is missing, a task won't start or something in the setup looks broken, run `mise run doctor` before anything else: it checks the tools, packages, generated files, commit hook, `.env` keys and Studio, and prints the command that fixes each problem (`--json` for tools).
 - The tasks run Baseplate's tooling, in `.baseplate/tooling/` (its scripts, and the hooks' code). Read it when a check's message isn't enough, but don't change it: a hook stops edits there, and `create-baseplate sync` replaces it whole. To change what the game checks, ask the user: the rules are in `.baseplate/project.json`'s `rules`, and a task can be overridden in `mise.toml`.
-- `mise run dev` serves the code to Studio: it is the "serve script" that Rogen's section below refers to. <!-- when: generator=rogen -->
-- `mise run dev` compiles on save and serves the code to Studio, where the user connects Rojo's plugin. <!-- when: generator=none -->
+- `mise run dev` compiles on save and serves the code to Studio, where the user connects Rojo's plugin.
 
 ## Skills
 <!-- kit -->
@@ -58,12 +55,18 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 ## Where code goes
 
-Code is in `src/`, by where it runs: a `server/` folder only on the server, never sent to clients (rules, validation and secrets go there); `client/` only on the player's device; `shared/` on both, which can't import server or client code (ESLint enforces the sides). The game's own code sits in `src/server/`, `src/client/` and `src/shared/` directly:
+Code in `src/` sits in three folders, one for the side it runs on, compiled to `out/` and mounted by Rojo on its service, so a file's path under its folder is its path in the game (`mise run where <file>` prints it):
 
-- `server/runtime.server.ts` starts every Flamework service in a `server/` folder named `<name>-service.ts`, and `client/runtime.client.tsx` every controller in a `client/` folder named `<name>-controller.ts`, then mounts the UI. Their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported.
-- `client/app.tsx` is the UI root: the screens, in their layers. `client/providers.tsx` wraps it in what every screen reads.
+- `src/server/`: only on the server, never sent to clients: `ServerScriptService`. Rules, validation and secrets go here.
+- `src/client/`: only on the player's device: `StarterPlayerScripts`.
+- `src/shared/`: both: `ReplicatedStorage.shared`. It can't import `src/server/` or `src/client/` code; ESLint enforces the sides.
 
-An area of the game with several files of its own gets a folder, holding its sides: a shop would be `src/shop/server/`, `src/shop/client/` (its screens too) and `src/shop/shared/`. `src/ui/client/` holds the UI's building blocks, which know nothing of the game. Keep a file flat until its area needs that. Name each file after what it holds: `inventory-service.ts`.
+`default.project.json` is written by hand and maps these folders and the packages; Rojo leaves alone the scripts you keep in Studio's `ServerScriptService` and `StarterPlayerScripts`, but where the map is in `world/`, syncing Studio's edits back stops on one, since syncback would drop it: move it into `src/server/` or `src/client/`.
+
+- `src/server/runtime.server.ts` starts every Flamework service in a file named `<name>-service.ts` anywhere in `src/server/`, and `src/client/runtime.client.tsx` every controller in `src/client/` named `<name>-controller.ts`, then mounts the UI. Their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported.
+- `src/client/app.tsx` is the UI root: the screens, in their layers. `src/client/providers.tsx` wraps it in what every screen reads.
+
+The game's own code sits in the side folders directly. An area of the game with several files of its own gets a folder in each side that has code for it: a shop would be `src/server/shop/`, `src/client/shop/` (its screens too) and `src/shared/shop/`. `src/client/ui/` holds the UI's building blocks, which know nothing of the game. Keep a file flat until its area needs that; a `server`, `client` or `shared` folder inside a side folder is refused. Name each file after what it holds: `inventory-service.ts`.
 
 Code meets in two ways. Import directly by default: a feature imports the service it needs. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, a `Signal` from `@rbxutil/signal`: `readonly changed = new Signal<[player: Player, coins: number]>();`. Never a string-keyed event bus.
 
@@ -86,7 +89,7 @@ Code meets in two ways. Import directly by default: a feature imports the servic
 
 React from `@rbxts/react`. Look at each component's picture: `mise run ui` renders its story offline.
 
-`App` (`src/client/app.tsx`) holds the screens, each in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` (`src/ui/client/rem.tsx`), then `UDim2.fromOffset(rem(12), rem(3))`, so the UI fits a phone as well as a monitor. When a second screen needs the same piece, make it a component in `src/ui/client/` with its story.
+`App` (`src/client/app.tsx`) holds the screens, each in a `Layer` (`src/client/ui/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` (`src/client/ui/rem.tsx`), then `UDim2.fromOffset(rem(12), rem(3))`, so the UI fits a phone as well as a monitor. When a second screen needs the same piece, make it a component in `src/client/ui/` with its story.
 
 ## World and Studio
 <!-- kit -->
@@ -116,8 +119,7 @@ This game has no data library yet. To save players' data, suggest ProfileStore t
 
 A library the starter offers as an add-on (player data, state, the UI library, components, Asphalt) comes in with `mise run add -- --<question> <choice>` instead, which brings the game's code for it as a new game would have it, and keeps your changes; `mise run add` lists them. Ask the user before you change one. <!-- when: starter=true -->
 Add one with `pnpm add <name>` (`-D` for build tools). pnpm installs only versions published at least two weeks ago; when it refuses one, pick an older version.
-If the package's scope is new, such as `@rbxts-js`, mount it under `ReplicatedStorage.rbxts_include.node_modules` in `default.rogen.json` and add it to `typeRoots` in `tsconfig.json`, like the existing scopes. <!-- when: generator=rogen -->
-If the package's scope is new, such as `@rbxts-js`, mount it under `ReplicatedStorage.rbxts_include.node_modules` in `default.project.json` and add it to `typeRoots` in `tsconfig.json`, like the existing scopes. <!-- when: generator=none -->
+If the package's scope is new, such as `@rbxts-js`, mount it under `ReplicatedStorage.rbxts_include.node_modules` in `default.project.json` and add it to `typeRoots` in `tsconfig.json`, like the existing scopes.
 
 ## Releases and updates
 <!-- kit -->
@@ -128,16 +130,3 @@ You make a release ready and the user ships it: a hook stops `mise run publish`,
 <!-- kit -->
 
 Comments, commit messages and pull requests are read by someone who never saw this conversation. Say what the code does and why, not how you got there. When you report back, say how you checked the work: the check passed, which pictures you looked at, what you played in Studio.
-
-<!-- rogen -->
-## Rogen
-
-This repo uses Rogen: each `*.rogen.json` generates the `*.project.json` beside it from folder and file names.
-
-- A file's path on disk is not its path in the game. Run `rogen where <path>` to see where it lands and how to require it.
-- The outermost route wins, so `shared/server/Save.luau` ships to clients. Keep server-only code under a server route.
-- After you add, move or delete files, run `rogen check <paths>` and fix what it prints.
-- Edit the `*.rogen.json`, never the `*.project.json`. Packages go in its `tree`, and a change to `routes` goes in every `*.rogen.json` it concerns.
-- To sync to Studio, use the repo's serve script, or run `rogen serve --json` in the background.
-- For anything else, run `rogen doc <topic>` or `rogen help <command> --json`.
-<!-- /rogen -->

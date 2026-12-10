@@ -26,7 +26,7 @@ function filesMatching(dir: string, pattern: string): string[] {
 }
 
 const STARTER_WORDS =
-	/features\/|app\/|game\/|platform\/|Rogen|startByName|Vide|Flamework|Remo\b|ProfileStore|Lapis|Charm|Reflex|Jecs|Janitor|add-feature|write-tests|build-ui/;
+	/features\/|app\/|game\/|platform\/|startByName|Vide|Flamework|Remo\b|ProfileStore|Lapis|Charm|Reflex|Jecs|Janitor|add-feature|write-tests|build-ui/;
 
 for (const { value: language } of languages) {
 	const made = (...flags: string[]) => {
@@ -54,7 +54,6 @@ for (const { value: language } of languages) {
 			"src/features",
 			"src/game",
 			"src/platform",
-			"default.rogen.json",
 			"wally.toml",
 			"jest.config.ts",
 			".github/renovate.json",
@@ -87,9 +86,9 @@ for (const { value: language } of languages) {
 			assert.equal(pkg.baseplate, undefined, "the record isn't in package.json");
 			const workspace = read(dir, "pnpm-workspace.yaml");
 			assert.match(workspace, /^minimumReleaseAge: 20160$/m);
-			assert.doesNotMatch(workspace, /rogen|rbx-forge/, "the kit's packages aren't the project's");
+			assert.doesNotMatch(workspace, /rbx-forge/, "the kit's packages aren't the project's");
 			assert.match(workspace, /^nodeLinker: hoisted$/m);
-			for (const kit of ["cross-spawn", "lint-staged", "rbx-forge", "@ldgerrits/rogen", "typescript-language-server"]) {
+			for (const kit of ["cross-spawn", "lint-staged", "rbx-forge", "typescript-language-server"]) {
 				assert.ok(!pkg.devDependencies[kit], `${kit} is in .baseplate/tooling`);
 			}
 			assert.ok(!fs.existsSync(path.join(dir, "tsconfig.node.json")));
@@ -162,7 +161,6 @@ for (const { value: language } of languages) {
 		const absent: [string, RegExp][] = [
 			["Renovate", /renovate/i],
 			["Mesa", /mesa/i],
-			["Rogen", /rogen/i],
 			["tests, stories and their tools", /\bree\b|\brur\b|\bror\b|jest|\bstor(y|ies)\b/i],
 			...(has("wally.toml") ? [] : ([["Wally", /wally/i]] as [string, RegExp][])),
 			...(has("biome.json") ? [] : ([["Biome", /biome/i]] as [string, RegExp][])),
@@ -327,17 +325,11 @@ for (const { value: language } of languages) {
 	});
 
 	test(`${language}: a starter keeps every section, with the lines its model holds and no marker`, () => {
-		const text = composeAgents(
-			agents,
-			{ starter: true, generator: "rogen", tools: { wally: true } } as unknown as Model,
-			{
-				intro: "",
-				sections: {},
-			},
-		);
+		const text = composeAgents(agents, { starter: true, tools: { wally: true } } as unknown as Model, {
+			intro: "",
+			sections: {},
+		});
 		assert.doesNotMatch(text, /<!-- (kit|when)/);
-		assert.match(text, /^## Rogen$/m);
-		assert.match(text, /<!-- rogen -->/, "Rogen's own markers stay");
 		assert.match(text, /^## Player data$/m);
 		assert.match(text, /^- `add-feature`:/m);
 	});

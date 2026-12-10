@@ -7,9 +7,9 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 Vide from `@rbxts/vide`. Components are functions that run once and return instances. State lives in sources, read by calling them (`clicks()`), and a prop given a function updates when the sources it reads change (`` Text={() => `Clicks: ${clicks()}`} ``). Make state with `source`, derive values with `derive`, run code when sources change with `effect`, and dispose of subscriptions with `cleanup`.
 
-After starting Flamework, the client's runtime (`src/client/runtime.client.tsx`) mounts the root, `App` in `src/client/app.tsx`, with `mount(() => <App />)`. `mount` (`src/ui/client/mount.ts`) puts it in the player's PlayerGui, with Vide's strict mode on in Studio.
+After starting Flamework, the client's runtime (`src/client/runtime.client.tsx`) mounts the root, `App` in `src/client/app.tsx`, with `mount(() => <App />)`. `mount` (`src/client/ui/mount.ts`) puts it in the player's PlayerGui, with Vide's strict mode on in Studio.
 
-`App` puts each screen in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` from `src/ui/client/rem.ts`, read in a function prop so it follows the screen: `Size={() => UDim2.fromOffset(rem(12), rem(3))}`. One rem is 16 pixels on a 1080p screen. When a second screen needs the same piece, make it a component in `src/ui/client/` with its story.
+`App` puts each screen in a `Layer` (`src/client/ui/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` from `src/client/ui/rem.ts`, read in a function prop so it follows the screen: `Size={() => UDim2.fromOffset(rem(12), rem(3))}`. One rem is 16 pixels on a 1080p screen. When a second screen needs the same piece, make it a component in `src/client/ui/` with its story.
 
 Each component that draws has a story beside it, `<component>.story.tsx`, made with `CreateVideStory` from `@rbxts/ui-labs`. A story renders the component alone, inside a `Frame`, and gives it what it shows: its props, and the signals it reads, where it reads Charm's. A `Layer`, which holds only a `ScreenGui`, draws nothing there and has none.
 

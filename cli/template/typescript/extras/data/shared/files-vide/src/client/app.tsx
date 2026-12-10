@@ -1,7 +1,7 @@
 import Vide, { Show } from "@rbxts/vide";
-import { Coins } from "../coins/client/coins";
-import { usePlayerData } from "../player-data/client/use-player-data";
-import { Layer } from "../ui/client/layer";
+import { Coins } from "./coins/coins";
+import { usePlayerData } from "./player-data/use-player-data";
+import { Layer } from "./ui/layer";
 
 export function App() {
 	const data = usePlayerData();

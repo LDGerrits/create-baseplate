@@ -65,7 +65,6 @@ const steps: Step[] = [
 		tooling: true,
 		ownTooling: true,
 	},
-	...(model.generator === "rogen" ? [{ name: "rogen", command: "rogen check", needs: FORMATTED }] : []),
 	{
 		name: "analyze",
 		command:

@@ -26,7 +26,7 @@ edits and the change touch the same lines, the new version is left beside yours 
 <file>.baseplate-new. none takes an add-on out. Then it installs what the new choice needs.
 
 Without a choice, it lists the game's add-ons and what each can be. Where the code's folders go
-(--layout, --places, --managed) is the game's shape, which add can't change.
+(--places, --managed) is the game's shape, which add can't change.
 
 Options:
   --no-install  don't install the packages and tools the change brings (mise run install does)

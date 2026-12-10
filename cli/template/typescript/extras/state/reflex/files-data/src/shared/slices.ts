@@ -1,3 +1,3 @@
-import { playerDataSlice } from "../player-data/shared/player-data-slice";
+import { playerDataSlice } from "./player-data/player-data-slice";
 
 export const slices = { playerData: playerDataSlice };

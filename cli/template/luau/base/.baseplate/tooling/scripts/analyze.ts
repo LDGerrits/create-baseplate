@@ -51,7 +51,7 @@ const HINTS: [RegExp, string][] = [
 	],
 	[
 		/Unknown require/,
-		`\`${model.generator === "rogen" ? "rogen where" : "node .baseplate/tooling/scripts/where.ts"} <file>\` prints the require path of the module the file holds; client code reaches other client code from \`script\`.`,
+		`\`node .baseplate/tooling/scripts/where.ts <file>\` prints the require path of the module the file holds; client code reaches other client code from \`script\`.`,
 	],
 	[
 		/could be nil|got '\w+\?'|Instance\?/,

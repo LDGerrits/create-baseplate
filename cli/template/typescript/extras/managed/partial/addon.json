@@ -56,8 +56,8 @@
 		},
 		{
 			"file": "README.md",
-			"from": "| Sync      | [Rogen](https://github.com/LDGerrits/rogen) over [Rojo](https://rojo.space); [rbx-forge](https://github.com/christopher-buss/rbx-forge) runs Studio and syncback                                                                                                                     |",
-			"to": "| Sync      | [Rogen](https://github.com/LDGerrits/rogen) over [Rojo](https://rojo.space); [rbx-forge](https://github.com/christopher-buss/rbx-forge) compiles on save, and opens a code-only place for agents                                                                                                                     |"
+			"from": "| Sync      | [Rojo](https://rojo.space); [rbx-forge](https://github.com/christopher-buss/rbx-forge) runs Studio and syncback                                                                                                                     |",
+			"to": "| Sync      | [Rojo](https://rojo.space); [rbx-forge](https://github.com/christopher-buss/rbx-forge) compiles on save, and opens a code-only place for agents                                                                                                                     |"
 		},
 		{
 			"file": "README.md",

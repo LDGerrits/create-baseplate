@@ -10,7 +10,7 @@ The game starts without a store. Write the first slice with `Reflex.createProduc
 
 <!-- when: data=none -->
 ```luau
--- src/currency/client/CurrencySlice.luau
+-- src/client/currency/CurrencySlice.luau
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Reflex = require(ReplicatedStorage.Packages.Reflex)

@@ -3,12 +3,12 @@
 		{
 			"file": "biome.json",
 			"from": "\"!**/*.md\"]",
-			"to": "\"!**/*.md\", \"!**/src/assets/shared/assets.d.ts\"]"
+			"to": "\"!**/*.md\", \"!**/src/shared/assets/assets.d.ts\"]"
 		},
 		{
 			"file": "eslint.config.ts",
 			"from": "\t\t\t\"**/world.d.ts\",\n",
-			"to": "\t\t\t\"**/world.d.ts\",\n\t\t\t\"**/src/assets/shared/assets.d.ts\",\n"
+			"to": "\t\t\t\"**/world.d.ts\",\n\t\t\t\"**/src/shared/assets/assets.d.ts\",\n"
 		},
 		{
 			"file": ".env.example",

@@ -1,13 +1,11 @@
 ## Layout
 
-The game has several places, laid out as [Rogen](https://github.com/LDGerrits/rogen) does for Luau:
+The game has several places, each a folder in `projects/` with its own `default.project.json`, which mounts the code they share and its own:
 
 ```
 projects/
   common/src/          code every place shares: server/, client/, shared/
-  lobby/               a place: src/ (its UI root and entry scripts), tests/e2e/
+  lobby/               a place: default.project.json, src/ (its UI root and entry scripts), tests/e2e/
   game/                another place, laid out the same; runs the shared code's tests
-lobby.rogen.json       each place's Rogen config: its source paths, shared and its own
-game.rogen.json
 wally.toml             the Roblox packages, shared by every place
 ```

@@ -12,7 +12,7 @@ const root = gameRoot();
 const projectsIn = (dir: string) =>
 	fs
 		.readdirSync(path.join(root, dir))
-		.filter((name) => /\.(rogen|project)\.json$/.test(name))
+		.filter((name) => /\.project\.json$/.test(name))
 		.map((name) => path.join(dir, name));
 
 const places = fs.existsSync(path.join(root, "projects"))

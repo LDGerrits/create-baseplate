@@ -23,7 +23,6 @@ export interface Payload {
 
 export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 	const world = settings.managed === "full";
-	const rogen = settings.generator === "rogen";
 	return [
 		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
 		[/^node_modules\//, "the project's package manager writes it from its package.json: run `mise run install`"],
@@ -33,7 +32,7 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 		],
 		[/^wally\.lock$/, "Wally writes it: change wally.toml and run `mise run install`"],
 		[
-			/^(projects\/common\/)?src\/(assets\/shared|shared\/assets)\/Assets\.luau$/,
+			/^(projects\/common\/)?src\/shared\/assets\/Assets\.luau$/,
 			"`mise run assets` writes it with Asphalt from assets/: add or change files there and run `mise run assets`",
 		],
 		[
@@ -44,34 +43,18 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 			settings.template ? /^\.baseplate\/(?!tooling\/|project\.json$)/ : /^\.baseplate\/(?!project\.json$)/,
 			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
 		],
-		...(rogen
-			? ([
-					[
-						/^(projects\/[^/]+\/)?default\.project\.json$/,
-						"Rogen writes it from default.rogen.json: change that, or the file layout, and run `mise run check`",
-					],
-				] as [RegExp, string][])
-			: []),
 		[
 			settings.adopted
 				? /^baseplate\.(game|test)\.project\.json$/
 				: world
 					? /^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/
 					: /^((projects\/[^/]+\/)?(game|test)|test\.[^/]+)\.project\.json$/,
-			`.baseplate/tooling/scripts/game-project.ts writes it from the code's project file${world ? " and world/" : ""}${rogen ? " (Rogen writes a place's code as `<place>.project.json`)" : ""}: run \`mise run check\``,
+			`.baseplate/tooling/scripts/game-project.ts writes it from the code's project file${world ? " and world/" : ""}: run \`mise run check\``,
 		],
 		[
 			/^(projects\/[^/]+\/)?sourcemap\.json$/,
 			`Rojo writes it from ${gameProjectOf(gameRoot())} for luau-lsp: change the code${world ? " or world/" : ""} and run \`mise run generate\``,
 		],
-		...(rogen
-			? ([
-					[
-						/^[^/]+\.project\.json$/,
-						"Rogen writes it from the .rogen.json of the same name, a place's: change that, or the file layout, and run `mise run check`",
-					],
-				] as [RegExp, string][])
-			: []),
 	];
 }
 

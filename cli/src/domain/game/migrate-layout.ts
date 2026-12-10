@@ -190,7 +190,7 @@ function trimWorkspace(dir: string, into: Migrated) {
 	const file = path.join(dir, "pnpm-workspace.yaml");
 	const text = readText(file);
 	if (text === undefined) return;
-	const kit = /minimumReleaseAgeExclude:\n {2}- rbx-forge\n {2}- "@rbx-forge\/\*"\n {2}- "@ldgerrits\/rogen"\n/;
+	const kit = /minimumReleaseAgeExclude:\n {2}- rbx-forge\n {2}- "@rbx-forge\/\*"\n(?: {2}- "@ldgerrits\/rogen"\n)?/;
 	if (!kit.test(text)) return;
 	fs.writeFileSync(file, text.replace(kit, ""));
 	into.done.push("pnpm-workspace.yaml: removed the release-age exclusions for the kit's packages");

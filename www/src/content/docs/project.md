@@ -3,7 +3,7 @@ title: The project
 description: Where code goes, adding a feature, and the rules the code follows.
 ---
 
-This page describes a TypeScript game with `--layout rogen`, where an area's folder holds its sides (`src/shop/server/`); by default Rojo's standard folders put the side first (`src/server/shop/`), with the same rules (see [folder layout](/layout/)). A Luau game has the same shape in Luau's names, with plain modules for services and controllers and remotes declared with Remo: see [Luau games](/luau/).
+This page describes a TypeScript game, in Rojo's standard folders, which put the side first (`src/server/shop/`; see [folder layout](/layout/)). A Luau game has the same shape in Luau's names, with plain modules for services and controllers and remotes declared with Remo: see [Luau games](/luau/).
 
 ## Where code goes
 
@@ -13,7 +13,7 @@ Code in `src/` sits by where it runs:
 - `client/`: only on the player's device.
 - `shared/`: both. It can't import server or client code.
 
-The game's own code sits in `src/server/`, `src/client/` and `src/shared/` directly. In TypeScript, `server/runtime.server.ts` and `client/runtime.client.tsx` start Flamework, with every service and controller found by its file's name, and the client's mounts the UI root, `client/app.tsx`, inside `client/providers.tsx`; in Luau, `client/Ui.client.luau` mounts the UI, and each system starts from a script of its own. An area of the game with several files of its own gets a folder holding its sides: a shop would be `src/shop/server/`, `src/shop/client/` (its screens too) and `src/shop/shared/`, and the UI's building blocks, which know nothing of the game, are in `src/ui/client/`. A file stays flat until its area needs that.
+The game's own code sits in `src/server/`, `src/client/` and `src/shared/` directly. In TypeScript, `server/runtime.server.ts` and `client/runtime.client.tsx` start Flamework, with every service and controller found by its file's name, and the client's mounts the UI root, `client/app.tsx`, inside `client/providers.tsx`; in Luau, `client/Ui.client.luau` mounts the UI, and each system starts from a script of its own. An area of the game with several files of its own gets a folder in each side that has code for it: a shop would be `src/server/shop/`, `src/client/shop/` (its screens too) and `src/shared/shop/`, and the UI's building blocks, which know nothing of the game, are in `src/client/ui/`. A file stays flat until its area needs that.
 
 `mise run check` fails on a file that runs on the wrong side, ESLint on an import across the sides, each with the next move in its message.
 
@@ -21,7 +21,7 @@ Code meets in two ways: a direct import by default, and a typed signal the emitt
 
 ## Adding a feature
 
-A feature is a service in `server/` and, if the client takes part, a controller in `client/`: flat in the side folders while it is small, or in a folder of its own holding its sides once it has several files. In TypeScript the entry scripts start them by name (`<name>-service.ts` and `<name>-controller.ts`), so a new one is never listed or imported anywhere; in Luau a script beside each starts it (`<Name>.server.luau`, `<Name>.client.luau`). In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`. The `add-feature` skill walks an agent through it:
+A feature is a service in `server/` and, if the client takes part, a controller in `client/`: flat in the side folders while it is small, or in a folder of its own in each side once it has several files. In TypeScript the entry scripts start them by name (`<name>-service.ts` and `<name>-controller.ts`), so a new one is never listed or imported anywhere; in Luau a script beside each starts it (`<Name>.server.luau`, `<Name>.client.luau`). In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`. The `add-feature` skill walks an agent through it:
 
 1. Network events in `shared/<feature>-network.ts`.
 2. A Flamework service in `server/` and, if the client takes part, a controller in `client/`.

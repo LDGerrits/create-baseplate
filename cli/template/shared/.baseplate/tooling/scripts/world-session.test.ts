@@ -80,7 +80,7 @@ test("ownersOf gives a world folder the code is mounted in the rest of its child
 	);
 });
 
-test("compiledMounts lists the folders the code is mounted from with $ignoreUnknownInstances, not the world's or a Rogen game's", () => {
+test("compiledMounts lists the folders the code is mounted from with $ignoreUnknownInstances, not the world's", () => {
 	assert.deepEqual(
 		compiledMounts({
 			ServerScriptService: { $path: { optional: "out/server" }, $ignoreUnknownInstances: true },

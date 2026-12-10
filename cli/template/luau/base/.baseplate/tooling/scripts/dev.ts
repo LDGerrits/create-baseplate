@@ -1,20 +1,12 @@
 import path from "node:path";
 import spawn from "cross-spawn";
 import { gameModel } from "../lib/game.ts";
+import { forge } from "./studio-session.ts";
 
 const model = gameModel();
 const here = path.relative(model.root, process.cwd()).split(path.sep).join("/") || ".";
 const place = model.places.find(({ dir }) => dir === here);
-const serve =
-	model.generator === "rogen"
-		? [
-				"rogen",
-				"serve",
-				...(place?.rogenConfig !== undefined && path.posix.dirname(place.rogenConfig) !== place.dir
-					? [path.join(model.root, place.rogenConfig)]
-					: []),
-			]
-		: ["rojo", "serve", path.join(model.root, place?.codeProject ?? "default.project.json")];
-const [command = "", ...args] = serve;
-const run = spawn.sync(command, args, { stdio: "inherit" });
+const rojo = forge<{ config: { rojoAlias?: string } }>(["config"]).data?.config.rojoAlias ?? "rojo";
+const project = path.join(model.root, place?.codeProject ?? "default.project.json");
+const run = spawn.sync(rojo, ["serve", project], { stdio: "inherit" });
 process.exit(run.status ?? 1);

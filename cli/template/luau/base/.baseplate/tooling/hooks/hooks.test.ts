@@ -19,23 +19,21 @@ import { guardOutput, guardReason, type Payload } from "./guard.ts";
 import { isShell, movesFiles, runsCheck, writtenSince } from "./written.ts";
 
 const root = "/game";
-const rogenGame = {
+const starterGame = {
 	managed: "full",
 	multiPlace: false,
 	assets: false,
-	generator: "rogen",
 	template: false,
 	packageManager: "pnpm",
 	adopted: false,
 	compiler: "none",
-	layout: "rogen",
 } as const;
-const reason = (payload: Payload) => guardReason(payload, root, root, rogenGame);
+const reason = (payload: Payload) => guardReason(payload, root, root, starterGame);
 
 test("blocks edits to generated files, whatever the tool calls its path", () => {
 	const edits: Payload[] = [
 		{ tool_name: "Edit", tool_input: { file_path: "/game/Packages/React.lua" } }, // Claude Code
-		{ tool_name: "Write", tool_input: { path: "default.project.json" } }, // Cursor
+		{ tool_name: "Write", tool_input: { path: "game.project.json" } }, // Cursor
 		{ tool_name: "Write", tool_input: { path: "projects/lobby/world.project.json" } },
 		{ toolName: "edit", toolArgs: '{"path":"/game/sourcemap.json","old_str":"a","new_str":"b"}' }, // Copilot
 		{ toolName: "create", toolArgs: { path: "build/game.rbxl", file_text: "" } }, // Copilot
@@ -558,15 +556,6 @@ test("knows each tool's shell, and leaves commands that run the check to the che
 	assert.equal(movesFiles("cat > src/a.ts"), false);
 });
 
-test("no agent tool starts Rogen's stop hook beside the check", () => {
-	const folder = path.join(import.meta.dirname, "../../..");
-	assert.equal(fs.existsSync(path.join(folder, ".agents/hooks/rogen-check.mjs")), false);
-	for (const file of [".claude/settings.json", ".codex/hooks.json", ".cursor/hooks.json", ".gemini/settings.json"]) {
-		assert.doesNotMatch(fs.readFileSync(path.join(folder, file), "utf8"), /rogen-check/, file);
-	}
-	assert.match(fs.readFileSync(path.join(folder, ".baseplate/tooling/scripts/check.ts"), "utf8"), /rogen check/);
-});
-
 // Claude Code's own deny rules for reading keys, beside the guard: the guard blocks every `.env`
 // variant but `.env.example`, and permission rules take no exceptions, so each variant is listed.
 test("Claude Code's deny rules cover every .env variant the guard blocks, and not .env.example", () => {
@@ -622,7 +611,6 @@ test("the sourcemap is stale after an edit that adds code, changes the world or 
 	assert.equal(stale("src/features/shop/shared/Config.model.json"), true, "a new Rojo model");
 	assert.equal(stale("world/Workspace/Part.model.json"), true);
 	assert.equal(stale("projects/lobby/world/Workspace/Part.model.json"), true);
-	assert.equal(stale("default.rogen.json"), true, "the routes");
 	assert.equal(stale("default.project.json"), true, "a code project written by hand");
 	assert.equal(
 		stale("tests/e2e/shop.luau", ".baseplate/tooling/scripts/x.ts", "biome.json"),
@@ -845,12 +833,10 @@ test("a partial game writes its own world files, and the template edits its own 
 		managed: "full",
 		multiPlace: false,
 		assets: false,
-		generator: "rogen",
 		template: false,
 		packageManager: "pnpm",
 		adopted: false,
 		compiler: "none",
-		layout: "rogen",
 	} as const;
 	const partial = { ...full, managed: "partial" } as const;
 	assert.match(write("projects/lobby/world.project.json", full) ?? "", /is generated/);
@@ -863,30 +849,6 @@ test("a partial game writes its own world files, and the template edits its own 
 	assert.match(write(".baseplate/tooling/scripts/check.ts", full) ?? "", /it is Baseplate's/);
 	assert.equal(write(".baseplate/tooling/scripts/check.ts", { ...full, template: true }), undefined);
 	assert.match(write(".baseplate/agent-files.json", { ...full, template: true }) ?? "", /is generated/);
-	fs.rmSync(root, { recursive: true, force: true });
-});
-
-test("the code's project file is Rogen's to write, and a game without Rogen writes it by hand", () => {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-generator-"));
-	const write = (file_path: string, settings: Parameters<typeof guardReason>[3]) =>
-		guardReason({ tool_name: "Write", tool_input: { file_path } }, root, root, settings);
-	const rogen = {
-		managed: "full",
-		multiPlace: false,
-		assets: false,
-		generator: "rogen",
-		template: false,
-		packageManager: "pnpm",
-		adopted: false,
-		compiler: "none",
-		layout: "rogen",
-	} as const;
-	const byHand = { ...rogen, generator: "none" } as const;
-	assert.match(write("default.project.json", rogen) ?? "", /Rogen writes it/);
-	assert.match(write("lobby.project.json", rogen) ?? "", /Rogen writes it/);
-	assert.equal(write("default.project.json", byHand), undefined);
-	assert.equal(write("lobby.project.json", byHand), undefined);
-	assert.match(write("game.project.json", byHand) ?? "", /is generated/, "game-project.ts still writes it");
 	fs.rmSync(root, { recursive: true, force: true });
 });
 

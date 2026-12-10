@@ -46,10 +46,10 @@
 /*/base/.baseplate/tooling/scripts/errors.test.ts
 /*/base/.baseplate/tooling/scripts/errors.ts
 /*/base/.baseplate/tooling/scripts/game-project.ts
-/*/base/.baseplate/tooling/scripts/generate.ts
 /*/base/.baseplate/tooling/scripts/luau-types.test.ts
 /*/base/.baseplate/tooling/scripts/luau-types.ts
 /*/base/.baseplate/tooling/scripts/mesa.sh
+/*/base/.baseplate/tooling/scripts/own-task.ts
 /*/base/.baseplate/tooling/scripts/package-folders.ts
 /*/base/.baseplate/tooling/scripts/pinned-cli.test.ts
 /*/base/.baseplate/tooling/scripts/pinned-cli.ts

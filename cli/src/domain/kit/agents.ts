@@ -10,7 +10,6 @@ import { type Condition, holds, type Model, modelOf } from "./kit.ts";
 
 const SECTION_MARKER = /^<!-- kit(?: when: (.+?))? -->\s*$/;
 const LINE_MARKER = /\s*<!-- when: (.+?) -->\s*$/;
-const ROGEN_START = "<!-- rogen -->";
 
 export function parseCondition(text: string): Condition {
 	return Object.fromEntries(
@@ -31,13 +30,8 @@ function blocksOf(text: string): Block[] {
 	for (const line of text.replace(/\n+$/, "").split("\n")) {
 		const current = blocks.at(-1) as Block;
 		const heading = /^## (.+)$/.exec(line)?.[1];
-		const joinsRogen = heading !== undefined && current.heading === undefined && current.lines.at(-1) === ROGEN_START;
-		if (joinsRogen) {
-			current.heading = heading;
-			current.lines.push(line);
-		} else if (heading !== undefined || line === ROGEN_START) {
-			blocks.push({ heading, lines: [line] });
-		} else current.lines.push(line);
+		if (heading !== undefined) blocks.push({ heading, lines: [line] });
+		else current.lines.push(line);
 	}
 	return blocks;
 }
@@ -76,7 +70,7 @@ export function composeAgents(text: string, model: Model, generated: Generated):
 			continue;
 		}
 		if (block.heading === undefined) {
-			if (block.lines.at(-1) !== ROGEN_START) out.push(generated.intro.trim());
+			out.push(generated.intro.trim());
 			continue;
 		}
 		const own = generated.sections[block.heading];

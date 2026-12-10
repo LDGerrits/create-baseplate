@@ -5,14 +5,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { dropBadDownloads, isDownloadFailure, RETRY_DELAYS_MS } from "../../cli/src/domain/game/mise.ts";
-import {
-	applyCorpus,
-	CORPUS_LAYOUTS,
-	corpusFlags,
-	examplesMissing,
-	type Layout,
-	overlaysOf,
-} from "../../scripts/corpus.ts";
+import { applyCorpus, corpusFlags, examplesMissing, overlaysOf } from "../../scripts/corpus.ts";
 import { type Outcome, run as runCommand } from "../../scripts/run.ts";
 import type { Batch } from "./generate-matrix.ts";
 
@@ -117,7 +110,7 @@ export interface Steps {
 	mise(args: string[], dir: string): Promise<number | null>;
 	hooksPath(dir: string): Promise<string>;
 	probeEditHook?(dir: string): Promise<EditHookProbe>;
-	applyCorpus(dir: string, language: Batch["language"], layout: Layout, overlay?: string): void;
+	applyCorpus(dir: string, language: Batch["language"], overlay?: string): void;
 	overlays(language: Batch["language"]): { name: string; flags: string[] }[];
 	examplesMissing(dir: string, language: Batch["language"]): string[];
 }
@@ -203,11 +196,10 @@ export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, tem
 	}
 	if (batch.template) {
 		const corpora = [
-			...CORPUS_LAYOUTS.map((layout) => ({ name: layout, flags: corpusFlags(batch.language, layout), layout })),
+			{ name: "base", flags: corpusFlags(batch.language) },
 			...steps.overlays(batch.language).map(({ name, flags }) => ({
 				name,
 				flags: [...corpusFlags(batch.language), ...flags],
-				layout: "rogen" as const,
 				overlay: name,
 			})),
 		];
@@ -219,7 +211,7 @@ export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, tem
 						const dir = path.join(gamesDir, "corpus", corpus.name, "coin-rush");
 						const created = await steps.create(corpus.flags.join(" "), dir);
 						if (created.code !== 0) return "creating the corpus's game failed; the output is above";
-						steps.applyCorpus(dir, batch.language, corpus.layout, "overlay" in corpus ? corpus.overlay : undefined);
+						steps.applyCorpus(dir, batch.language, "overlay" in corpus ? corpus.overlay : undefined);
 						const code = await steps.mise(["run", "ci"], dir);
 						return code === 0
 							? undefined

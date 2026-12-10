@@ -27,7 +27,7 @@ AGENTS.md says which kind of test fits what you test. How to write each:
 ## Specs
 
 <!-- when: starter=true -->
-Jest tests, `<Name>.spec.luau` beside the code (in a feature, game system or platform module), with `describe`, `it`, `expect` and `jest` from `ReplicatedStorage.DevPackages.JestGlobals`. A service's spec, `server/<Name>Service.spec.luau`, requires the service and calls its functions. So that state doesn't carry from one test to the next, require a fresh copy before each test (`jest.resetModules()`, then `require(script.Parent.<Name>Service)`), unless `AGENTS.md` says otherwise for a module it uses.
+Jest tests, `<Name>.spec.luau` beside the code (in a feature, game system or platform module), with `describe`, `it`, `expect` and `jest` from `ReplicatedStorage.DevPackages.JestGlobals`. A service's spec, `<Name>Service.spec.luau` beside it, requires the service and calls its functions. So that state doesn't carry from one test to the next, require a fresh copy before each test (`jest.resetModules()`, then `require(script.Parent.<Name>Service)`), unless `AGENTS.md` says otherwise for a module it uses.
 <!-- end -->
 <!-- when: starter=false -->
 Jest tests, `<Name>.spec.luau` beside the code, with `describe`, `it`, `expect` and `jest` from the project's JestGlobals package: require them the way its existing specs do. So that state doesn't carry from one test to the next, require a fresh copy of the module before each test (`jest.resetModules()`, then `require` it).
@@ -189,5 +189,5 @@ jest-roblox uses Roblox Studio when it finds it, and Open Cloud otherwise. From 
 
 ## When a test fails
 
-`mise run test` prints each failing run's output, with the spec and line: each frame of a trace in the game's code is followed by its file, `→ src/shop/server/ShopService.spec.luau:22`. Fix the code or the test until it passes, or tell the user why it stays failing.
+`mise run test` prints each failing run's output, with the spec and line: each frame of a trace in the game's code is followed by its file, `→ src/server/shop/ShopService.spec.luau:22`. Fix the code or the test until it passes, or tell the user why it stays failing.
 A test that fails only in ree while it passes in `mise run test:engine` is an emulation gap: make it an engine spec and tell the user. <!-- when: starter=true -->
