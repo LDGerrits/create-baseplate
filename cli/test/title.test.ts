@@ -12,12 +12,26 @@ const width = (frame: string) =>
 	);
 const height = (frame: string) => frame.split("\n").length;
 
-function screen(options: Partial<Screen> = {}) {
+function screen(options: Partial<Screen> = {}, types?: string) {
 	const written: string[] = [];
-	return {
-		written,
-		screen: { ...big, colour: "full" as const, animate: true, write: (t: string) => written.push(t), ...options },
+	const keys = { handedOn: undefined as string | undefined, interrupted: false };
+	const screen: Screen = {
+		...big,
+		colour: "full",
+		animate: true,
+		write: (text) => written.push(text),
+		listen: (onKey) => {
+			if (types !== undefined) onKey(Buffer.from(types));
+			return (unread) => {
+				keys.handedOn = unread.toString();
+			};
+		},
+		interrupt: () => {
+			keys.interrupted = true;
+		},
+		...options,
 	};
+	return { written, keys, screen };
 }
 
 test("the animation's frames are all the same size, so each draws over the last", () => {
@@ -65,4 +79,20 @@ test("where it shouldn't animate, only the last frame is written", async () => {
 	await playTitle(run.screen, 0);
 	assert.equal(run.written.length, 1);
 	assert.ok(!run.written[0]?.includes("\x1b[?25"));
+});
+
+test("a key skips to the end, and what was typed reaches the first question", async () => {
+	const run = screen({}, "my game\r");
+	await playTitle(run.screen, 0);
+	assert.equal(run.written.length, 3, "hide the cursor, the last frame, show the cursor");
+	assert.equal(run.keys.handedOn, "my game\r");
+	assert.equal(run.keys.interrupted, false);
+});
+
+test("Ctrl-C finishes the drawing, gives the terminal back and stops", async () => {
+	const run = screen({}, "\x03");
+	await playTitle(run.screen, 0);
+	assert.equal(run.written.at(-1), "\x1b[?25h");
+	assert.equal(run.keys.handedOn, "");
+	assert.equal(run.keys.interrupted, true);
 });

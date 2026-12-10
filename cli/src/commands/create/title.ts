@@ -28,6 +28,9 @@ export interface Screen extends Size {
 	colour: Colour;
 	animate: boolean;
 	write(text: string): void;
+	/** Takes the keyboard without echoing it. The returned function gives it back, with the input nothing read. */
+	listen(onKey: (data: Buffer) => void): (unread: Buffer) => void;
+	interrupt(): void;
 }
 
 const nameColour = (at: number): Rgb => (at < 0.5 ? mix(GREEN, LIGHT, at * 2) : mix(LIGHT, GREY, (at - 0.5) * 2));
@@ -97,11 +100,26 @@ function terminal(): Screen {
 		colour: !pc.isColorSupported ? "none" : trueColour ? "full" : "basic",
 		animate: stdout.isTTY === true && env.CI === undefined && env.TERM !== "dumb",
 		write: (text) => stdout.write(text),
+		listen(onKey) {
+			const { stdin } = process;
+			if (!stdin.isTTY) return () => {};
+			stdin.setRawMode(true);
+			stdin.on("data", onKey);
+			stdin.resume();
+			return (unread) => {
+				stdin.off("data", onKey);
+				stdin.pause();
+				stdin.setRawMode(false);
+				if (unread.length > 0) stdin.unshift(unread);
+			};
+		},
+		interrupt: () => process.exit(130),
 	};
 }
 
 const HIDE_CURSOR = "\x1b[?25l";
 const SHOW_CURSOR = "\x1b[?25h";
+const CTRL_C = 0x03;
 
 export async function playTitle(screen: Screen = terminal(), delay = FRAME_MS): Promise<void> {
 	const frames = titleFrames(screen, screen.colour);
@@ -111,21 +129,23 @@ export async function playTitle(screen: Screen = terminal(), delay = FRAME_MS): 
 		screen.write(`${last}\n\n`);
 		return;
 	}
-	const interrupted = () => {
-		screen.write(`\x1b[0m${SHOW_CURSOR}\n`);
-		process.exit(130);
-	};
-	process.once("SIGINT", interrupted);
+	// Echoed keys would land in the middle of the drawing, so they're held until it's done.
+	const typed: Buffer[] = [];
+	const release = screen.listen((data) => typed.push(data));
 	screen.write(HIDE_CURSOR);
 	try {
 		const up = `\x1b[${last.split("\n").length - 1}A\r`;
 		for (const next of frames.slice(0, -1)) {
+			if (typed.length > 0) break;
 			screen.write(next + up);
 			await new Promise((resolve) => setTimeout(resolve, delay));
 		}
 		screen.write(`${last}\n\n`);
 	} finally {
 		screen.write(SHOW_CURSOR);
-		process.off("SIGINT", interrupted);
+		const input = Buffer.concat(typed);
+		const interrupted = input.includes(CTRL_C);
+		release(interrupted ? Buffer.alloc(0) : input);
+		if (interrupted) screen.interrupt();
 	}
 }
