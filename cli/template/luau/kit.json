@@ -348,8 +348,8 @@
 				"managed": "partial"
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "description = \"Write the generated files of each place: game.project.json (code and world, where they have to be joined), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types\"",
-			"to": "description = \"Write the generated files of each place: game.project.json (the code as a game, where it has to be written), sourcemap.json (every instance of it, for luau-lsp); then the packages' and Roblox's types\""
+			"from": "description = \"Run the game's own generate:before task, if mise.toml has one; then write the generated files of each place: game.project.json (code and world, where they have to be joined), sourcemap.json (every instance, for luau-lsp); then the packages' and Roblox's types\"",
+			"to": "description = \"Run the game's own generate:before task, if mise.toml has one; then write the generated files of each place: game.project.json (the code as a game, where it has to be written), sourcemap.json (every instance of it, for luau-lsp); then the packages' and Roblox's types\""
 		},
 		{
 			"when": {

@@ -159,24 +159,6 @@ test("a game made before the managed question syncs as fully managed", () => {
 	assert.equal(sync(dir, "--check").status, 0);
 });
 
-test("a game that recorded a layout, or still has a Rogen config, syncs, and says the config is no longer supported", () => {
-	for (const language of ["luau", "typescript"]) {
-		const dir = createGame("--language", language);
-		const pkg = recordOf(dir);
-		(pkg.addOns as Record<string, string>).layout = "rogen";
-		saveRecord(dir, pkg);
-		const quiet = sync(dir);
-		assert.equal(quiet.status, 0, quiet.stdout + quiet.stderr);
-		assert.doesNotMatch(quiet.stdout, /rogen/i, "no note without a config");
-		assert.equal(sync(dir, "--check").status, 0, language);
-		fs.writeFileSync(path.join(dir, "default.rogen.json"), "{}\n");
-		const run = sync(dir);
-		assert.equal(run.status, 0, run.stdout + run.stderr);
-		assert.match(run.stdout, /default\.rogen\.json is no longer supported/);
-		assert.ok(fs.existsSync(path.join(dir, "default.rogen.json")), "the config is left for the game to move");
-	}
-});
-
 test("a game made before the language question syncs as TypeScript", () => {
 	const dir = createGame("--language", "typescript");
 	const pkg = recordOf(dir);

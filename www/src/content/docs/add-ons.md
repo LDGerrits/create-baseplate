@@ -30,7 +30,7 @@ To change an answer after the game is made, run `mise run add` in it: `mise run 
 
 ## Layout: Rojo's folders
 
-A game's code is in Rojo's standard folders, the side first: `src/server`, `src/client` and `src/shared`, each mounted on its service by a `default.project.json` that you edit by hand, with an area's folder inside each side (`src/server/shop/`, `src/client/shop/`). A file's path on disk is its path in the game, so instance paths, requires and tests read the same as in any Rojo project (the TypeScript skills' relative imports follow the layout), and the scripts you keep in Studio's `ServerScriptService` and `StarterPlayerScripts` are left alone, though where the map is in `world/` (`--managed full`) syncing Studio's edits back stops on one, since syncback would drop it. An older game that kept each feature's `server/`, `client/` and `shared/` code together with Rogen still syncs, with a note that its `*.rogen.json` is no longer supported; nothing moves its code, so move it to the folders above and delete the config.
+A game's code is in Rojo's standard folders, the side first: `src/server`, `src/client` and `src/shared`, each mounted on its service by a `default.project.json` that you edit by hand, with an area's folder inside each side (`src/server/shop/`, `src/client/shop/`). A file's path on disk is its path in the game, so instance paths, requires and tests read the same as in any Rojo project (the TypeScript skills' relative imports follow the layout), and the scripts you keep in Studio's `ServerScriptService` and `StarterPlayerScripts` are left alone, though where the map is in `world/` (`--managed full`) syncing Studio's edits back stops on one, since syncback would drop it.
 
 ## Places: several
 

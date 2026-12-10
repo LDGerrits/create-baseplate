@@ -175,12 +175,3 @@ test("refuses outside a starter game, and in a game another version made", () =>
 	assert.equal(run.status, 1);
 	assert.match(result(run).error, /sync/);
 });
-
-test("refuses a game that still has a Rogen config, naming it", () => {
-	const dir = path.join(tempDir(), "game");
-	assert.equal(create(path.dirname(dir), "game").status, 0);
-	fs.writeFileSync(path.join(dir, "default.rogen.json"), "{}\n");
-	const run = add(dir, "--data", "lapis");
-	assert.equal(run.status, 1);
-	assert.match(result(run).error, /default\.rogen\.json is no longer supported/);
-});

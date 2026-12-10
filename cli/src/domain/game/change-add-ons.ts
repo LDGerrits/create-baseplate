@@ -97,9 +97,8 @@ export function recordedChoices(
 	addOns: Origin["addOns"],
 ): { choices: AddOnChoices } | { problem: string } {
 	const asked = new Set(addOnsByLanguage[language].map((addOn) => addOn.name));
-	// A game made before Rogen was dropped records its `layout`, which is no longer a question.
 	const recorded = Object.fromEntries(
-		Object.entries(addOns).filter(([name, value]) => name !== "layout" && (asked.has(name) || value !== NONE)),
+		Object.entries(addOns).filter(([name, value]) => asked.has(name) || value !== NONE),
 	);
 	return settleChoices(language, { ...recorded, managed: managedOf(recorded) });
 }
