@@ -31,7 +31,7 @@ import { nameProblem } from "../../domain/game/app-name.ts";
 import { folderBlocker, folderProblem, otherFiles } from "../../domain/game/scaffold.ts";
 import { DEFAULT_START, emptyProblem, type Start, starts } from "../../domain/game/start.ts";
 import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "./parse-name-and-path.ts";
-import { renderTitle } from "./title.ts";
+import { playTitle } from "./title.ts";
 
 const DEFAULT_APP_NAME = "my-game";
 
@@ -243,8 +243,7 @@ To create a game in a folder named like a command, write ./add, ./adopt, ./sync,
 	let chosen: AddOnChoices;
 	let git = flags.git;
 	if (ask) {
-		const title = renderTitle();
-		if (title !== undefined) console.log(title);
+		await playTitle();
 		p.intro(pc.inverse(" create-baseplate "));
 		const cancelled = (value: unknown) => {
 			if (!p.isCancel(value)) return;
