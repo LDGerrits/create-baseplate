@@ -35,7 +35,8 @@ Where this file and the code disagree, the code is right: follow it, and say so 
 - The project's tools come from mise: `forge`, `rojo`, `stylua`, `selene`, `luau-lsp`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=false -->
 - When a tool is missing, a task won't start or something in the setup looks broken, run `mise run doctor` before anything else: it checks the tools, packages, generated files, commit hook, `.env` keys and Studio, and prints the command that fixes each problem (`--json` for tools).
 - The tasks run Baseplate's tooling, in `.baseplate/tooling/` (its scripts, and the hooks' code). Read it when a check's message isn't enough, but don't change it: a hook stops edits there, and `create-baseplate sync` replaces it whole. To change what the game checks, ask the user: the rules are in `.baseplate/project.json`'s `rules`, and a task can be overridden in `mise.toml`.
-- `mise run dev` serves the code to Studio, where the user connects Rojo's plugin.
+- `mise run dev` opens the user's Studio on the world and syncs the code into it. <!-- when: managed=full -->
+- `mise run dev` serves the code to Studio, where the user connects Rojo's plugin. <!-- when: managed=partial -->
 
 ## Skills
 <!-- kit -->

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { MAIN_VARIANTS } from "../cli/test/variants.ts";
-import { applyCorpus, corpusFlags, examplesMissing, type Language, overlaysOf } from "./corpus.ts";
+import { applyCorpus, corpusFlags, examplesMissing, type Language, overlaysOf, pathsMisplaced } from "./corpus.ts";
 import { run } from "./run.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -67,6 +67,11 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 	} catch {}
 	const language: Language = variant.includes("typescript") ? "typescript" : "luau";
 	if (created.code === 0 && result.ok === true && !corpus) {
+		const misplaced = pathsMisplaced(dir);
+		if (misplaced.length > 0) {
+			console.log(`✗ ${name}: its agent is sent to paths where the file isn't:\n  ${misplaced.join("\n  ")}`);
+			return false;
+		}
 		const missing = examplesMissing(dir, language);
 		if (missing.length > 0) {
 			console.log(

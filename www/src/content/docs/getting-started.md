@@ -37,7 +37,7 @@ To create a game for a user, run `pnpm create baseplate <name> --json`. It asks 
 ```sh
 cd my-game
 mise run check   # everything should pass
-mise run dev     # serve the code to your place in Studio, through the Rojo plugin (and compile on save, in TypeScript)
+mise run dev     # open Studio on your game with the code synced in (and compile on save, in TypeScript)
 ```
 
 Open the folder with your coding agent. Its `AGENTS.md` tells the agent how the project works, and the agent's hooks run the check for it.

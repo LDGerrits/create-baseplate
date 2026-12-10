@@ -52,6 +52,7 @@ function fakeSteps(options: {
 			),
 		overlays: () => options.overlays ?? [],
 		examplesMissing: (dir) => options.missing?.(dir) ?? [],
+		pathsMisplaced: () => [],
 	};
 }
 

@@ -25,6 +25,10 @@
 			"files": "../shared/files-none"
 		},
 		{
+			"when": "state=charm|none",
+			"files": "../shared/files-payout"
+		},
+		{
 			"when": "state=reflex|charm, ui=react",
 			"files": "../shared/files-react"
 		},
