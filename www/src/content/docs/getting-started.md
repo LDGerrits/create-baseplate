@@ -5,7 +5,7 @@ description: Create a game, install its tools, and run its check.
 
 ## What you need
 
-- [mise](https://mise.jdx.dev/getting-started.html), which installs every tool the game pins: Node, pnpm, Rojo, Lune, the offline engine and renderers, and the compiler (Sloptor) or the Luau tools (Wally, StyLua, Selene, luau-lsp). Without it, `create-baseplate` offers to install it when it asks its questions (`curl https://mise.run | sh`, or `winget install jdx.mise` on Windows), and otherwise says that command.
+- [mise](https://mise.jdx.dev/getting-started.html), which installs every tool the game pins: Node, pnpm, Rojo, Lune, the offline engine and renderers, and the compiler (Sloptor) or the Luau tools (Wally, StyLua, Selene, luau-lsp). Without it, `create-baseplate` offers to install it when it asks its questions (`curl https://mise.run | sh`, or `winget install jdx.mise` on Windows). Say no, or create the game without a terminal, and the game is created uninstalled: `create-baseplate setup` finishes it later.
 - Node and pnpm, to run `pnpm create`. Without them, let mise bring them for that one command: `mise x node@24 pnpm@12 -- pnpm create baseplate my-game`.
 - git, with your name and email set (`git config --global user.name` and `user.email`): without them the game is created but not committed, and the next steps say how.
 - Roblox Studio, to play the game and edit the world. Checks and tests don't need it.
@@ -27,6 +27,13 @@ pnpm create baseplate my-game --yes --start empty
 ```
 
 See [the CLI](/cli/) for every flag.
+
+If the tools weren't installed (mise was missing, the install failed, or you passed `--no-install`), or you cloned a game someone else made, one command finishes the setup:
+
+```sh
+cd my-game
+npx create-baseplate setup
+```
 
 ## For agents
 

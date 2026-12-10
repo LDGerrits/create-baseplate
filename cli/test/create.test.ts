@@ -26,7 +26,8 @@ test("creates a named project an agent can read", () => {
 	const result = JSON.parse(run.stdout) as { ok: boolean; name: string; dir: string; nextSteps: string[] };
 	assert.equal(result.ok, true);
 	assert.equal(result.name, "coin-rush");
-	assert.deepEqual(result.nextSteps.slice(0, 3), ["cd games/coin-rush", "mise install", "mise run install"]);
+	assert.equal(result.nextSteps[0], "cd games/coin-rush");
+	assert.match(result.nextSteps[1] ?? "", /^node \S+index\.js setup$/);
 
 	const dir = path.join(cwd, "games/coin-rush");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -109,7 +110,7 @@ test("makes a git repo", () => {
 	assert.match(log.stdout, /Initial commit from create-baseplate/);
 });
 
-test("leaves the first commit until an install brings the add-ons' packages into the lockfile", () => {
+test("leaves the first commit to setup when the add-ons' packages aren't in the lockfile yet", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--language", "typescript", "--state", "charm");
 	assert.equal(run.status, 0, run.stderr);
@@ -122,45 +123,19 @@ test("leaves the first commit until an install brings the add-ons' packages into
 	assert.equal(result.git, true);
 	assert.equal(result.committed, false);
 	assert.match(result.warnings.join("\n"), /Nothing is committed yet/);
-	const steps = result.nextSteps;
-	const install = steps.indexOf("mise exec -- pnpm install --no-frozen-lockfile");
-	const commit = steps.findIndex((step) => step.startsWith("git add --all && git commit"));
-	assert.ok(install !== -1 && commit > install, steps.join("\n"));
+	assert.match(result.nextSteps.join("\n"), /index\.js setup\nmise run dev$/);
 	const log = spawnSync("git", ["log"], { cwd: path.join(cwd, "my-game"), encoding: "utf8" });
 	assert.notEqual(log.status, 0, "no commit yet");
-});
-
-test("locks the tools an add-on brings before installing them", () => {
-	const cwd = tempDir();
-	const steps = (...args: string[]) => {
-		const run = create(cwd, ...args, "--no-git");
-		assert.equal(run.status, 0, run.stderr);
-		return JSON.parse(run.stdout).nextSteps as string[];
-	};
-	assert.deepEqual(steps("asphalt-by-default", "--managed", "full").slice(1, 3), ["mise lock", "mise install"]);
-	assert.ok(
-		!steps("plain", "--data", "none", "--components", "none", "--assets", "none").includes("mise lock"),
-		"the template's mise.lock already covers its own tools",
-	);
 });
 
 test("leaves the first commit until mise.lock records the tools an add-on brings", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--assets", "asphalt");
 	assert.equal(run.status, 0, run.stderr);
-	const result = JSON.parse(run.stdout) as {
-		git: boolean;
-		committed: boolean;
-		warnings: string[];
-		nextSteps: string[];
-	};
+	const result = JSON.parse(run.stdout) as { git: boolean; committed: boolean; warnings: string[] };
 	assert.equal(result.git, true, result.warnings.join("\n"));
 	assert.equal(result.committed, false);
 	assert.match(result.warnings.join("\n"), /mise\.lock doesn't record/);
-	const steps = result.nextSteps;
-	const lock = steps.indexOf("mise lock");
-	const commit = steps.findIndex((step) => step.startsWith("git add --all && git commit"));
-	assert.ok(lock !== -1 && commit > lock, steps.join("\n"));
 	const log = spawnSync("git", ["log"], { cwd: path.join(cwd, "my-game"), encoding: "utf8" });
 	assert.notEqual(log.status, 0, "no commit yet");
 });
@@ -290,7 +265,7 @@ test("exits non-zero when the first commit fails, leaving the game uncommitted",
 	assert.equal(result.committed, false);
 	assert.match(result.error, /first commit failed/);
 	assert.match(result.error, /lint error in src\/a\.ts/);
-	assert.ok(result.nextSteps.includes('git add --all && git commit --message "Initial commit from create-baseplate"'));
+	assert.match(result.nextSteps.join("\n"), /index\.js setup/);
 	assert.ok(fs.existsSync(path.join(result.dir, "AGENTS.md")), "the game stays");
 	assert.notEqual(spawnSync("git", ["log"], { cwd: result.dir }).status, 0, "no commit");
 
@@ -317,10 +292,7 @@ test("exits non-zero when the first commit fails, leaving the game uncommitted",
 		},
 	);
 	assert.equal(text.status, 1);
-	assert.match(
-		stripVTControlCharacters(text.stderr + text.stdout),
-		/first commit failed[\s\S]*git add --all && git commit/,
-	);
+	assert.match(stripVTControlCharacters(text.stderr + text.stdout), /first commit failed[\s\S]*index\.js setup/);
 });
 
 test("names the game apart from its folder with --name", () => {

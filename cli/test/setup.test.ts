@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { CLI, GIT_IDENTITY, saveRecord, tempDir } from "./helpers.ts";
+
+const posix = { skip: process.platform === "win32" };
+
+// A game as create-baseplate leaves it when mise is missing: files and a repo, nothing committed.
+function uninstalledGame(tools = ['node = "24.0.0"'], locked = tools) {
+	const dir = tempDir();
+	fs.mkdirSync(path.join(dir, ".baseplate"));
+	saveRecord(dir, { name: "coin-rush", language: "luau", start: "starter", addOns: { places: "single" } });
+	fs.writeFileSync(path.join(dir, "mise.toml"), `[tools]\n${tools.join("\n")}\n`);
+	fs.writeFileSync(
+		path.join(dir, "mise.lock"),
+		locked.map((line) => `[[tools.${line.split(" ")[0]}]]\nversion = "1"\n`).join("\n"),
+	);
+	spawnSync("git", ["init", "--quiet"], { cwd: dir });
+	return dir;
+}
+
+function fakeMise(exit = 0) {
+	const bin = tempDir();
+	const calls = path.join(bin, "calls");
+	fs.writeFileSync(
+		path.join(bin, "mise"),
+		`#!/bin/sh\n[ "$1" = --version ] && exit 0\necho "$*" >> '${calls}'\nexit ${exit}\n`,
+		{ mode: 0o755 },
+	);
+	return { bin, calls: () => (fs.existsSync(calls) ? fs.readFileSync(calls, "utf8").trim().split("\n") : []) };
+}
+
+const setup = (cwd: string, env: Record<string, string>) =>
+	spawnSync(process.execPath, [CLI, "setup"], { cwd, encoding: "utf8", env: { ...process.env, ...env } });
+
+const withMise = (bin: string) => ({ ...GIT_IDENTITY, PATH: `${bin}${path.delimiter}${process.env.PATH}` });
+
+const commits = (dir: string) => spawnSync("git", ["log", "--oneline"], { cwd: dir, encoding: "utf8" }).stdout;
+
+test("setup installs the game, makes the first commit and says how to play it", posix, () => {
+	const dir = uninstalledGame();
+	const mise = fakeMise();
+	const run = setup(dir, withMise(mise.bin));
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.deepEqual(mise.calls().slice(0, 2), ["trust --quiet .", "install"]);
+	assert.ok(mise.calls().includes("run install"));
+	assert.match(commits(dir), /Initial commit from create-baseplate/);
+	assert.match(run.stdout, /mise run dev/);
+});
+
+test("setup locks the tools mise.lock doesn't record yet", posix, () => {
+	const dir = uninstalledGame(['node = "24.0.0"', 'asphalt = "1.0.0"'], ['node = "24.0.0"']);
+	const mise = fakeMise();
+	assert.equal(setup(dir, withMise(mise.bin)).status, 0);
+	assert.deepEqual(mise.calls().slice(0, 3), ["trust --quiet .", "lock", "install"]);
+});
+
+test("setup in a committed game installs it and leaves its history, files and lockfile alone", posix, () => {
+	const dir = uninstalledGame();
+	fs.writeFileSync(path.join(dir, "biome.json"), "{}\n");
+	fs.writeFileSync(path.join(dir, "package.json"), "{}\n");
+	const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, env: { ...process.env, ...GIT_IDENTITY } });
+	git("add", "--all");
+	git("commit", "--quiet", "--message", "mine");
+	fs.writeFileSync(path.join(dir, "wip.txt"), "not ready\n");
+	const mise = fakeMise();
+	const run = setup(dir, withMise(mise.bin));
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.equal(commits(dir).trim().split("\n").length, 1);
+	assert.ok(!mise.calls().some((call) => call.includes("biome")), "no formatting of work in progress");
+	assert.ok(mise.calls().includes("exec -- pnpm install --frozen-lockfile --silent"));
+	assert.match(run.stdout, /mise run check/);
+});
+
+test("setup stops at a failed install, uncommitted", posix, () => {
+	const dir = uninstalledGame();
+	const run = setup(dir, withMise(fakeMise(1).bin));
+	assert.equal(run.status, 1);
+	assert.match(run.stdout + run.stderr, /mise trust --quiet \. failed/);
+	assert.equal(commits(dir), "");
+});
+
+test("setup says how to tell git who you are, then to run it again", posix, () => {
+	const dir = uninstalledGame();
+	const run = setup(dir, {
+		...withMise(fakeMise().bin),
+		GIT_AUTHOR_NAME: "",
+		GIT_AUTHOR_EMAIL: "",
+		GIT_CONFIG_GLOBAL: path.join(dir, "none"),
+		GIT_CONFIG_NOSYSTEM: "1",
+	});
+	assert.equal(run.status, 1);
+	assert.match(run.stdout + run.stderr, /git config --global user\.name/);
+	assert.match(run.stdout + run.stderr, /setup again/);
+});
+
+test("setup without mise and without a terminal gives the install command", posix, () => {
+	const dir = uninstalledGame();
+	const run = setup(dir, { PATH: "/usr/bin:/bin", HOME: tempDir() });
+	assert.equal(run.status, 1);
+	assert.match(run.stdout + run.stderr, /curl https:\/\/mise\.run \| sh/);
+});
+
+test("setup refuses a folder that isn't a game", () => {
+	const run = setup(tempDir(), {});
+	assert.equal(run.status, 1);
+	assert.match(run.stdout + run.stderr, /No game here/);
+});
