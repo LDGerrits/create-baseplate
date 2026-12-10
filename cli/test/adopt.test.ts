@@ -349,6 +349,7 @@ test("a roblox-ts project keeps its package manager and rbxtsc, and its tsconfig
 		/erasableSyntaxOnly/,
 		"the TypeScript roblox-ts pins doesn't know it, and the editor opens the tooling with that one",
 	);
+	assert.doesNotMatch(read(dir, ".baseplate/tooling/tsconfig.json"), /Preserve/, "nor does roblox-ts 2's know this");
 	assert.ok(
 		(JSON.parse(result.stdout).edited as string[]).some((change) => change.startsWith("tsconfig.json")),
 		"the tsconfig change is reported",
@@ -382,6 +383,27 @@ test("a tsconfig with references of its own keeps them, beside the tooling's", (
 		{ path: ".baseplate/tooling" },
 		{ path: "./shared" },
 	]);
+});
+
+test("the tooling reference goes into the config itself, past comments that look like it", () => {
+	const dir = robloxTsProject({
+		"tsconfig.json": [
+			"// {braces} in a comment",
+			'/* "references": [] */',
+			"{",
+			'\t// "references": [],',
+			'\t"include": ["src"],',
+			'\t"exclude": [".baseplate/tooling"],',
+			'\t"compilerOptions": { "plugins": [{ "name": "x", "references": [] }] }',
+			"}",
+			"",
+		].join("\n"),
+	});
+	assert.equal(adopt(dir, "--agents", "claude").status, 0);
+	assert.match(
+		read(dir, "tsconfig.json"),
+		/^\/\/ \{braces\} in a comment\n\/\* "references": \[\] \*\/\n\{\n\t"references": \[\{ "path": "\.baseplate\/tooling" \}\],\n\t\/\/ "references": \[\],\n/,
+	);
 });
 
 test("the full kit's guard keeps edits out of rbxtsc's output and tools to the project's package manager", () => {

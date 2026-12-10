@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { generatedProjects } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { mergeJson, stringifyLike } from "../../base/json-text.ts";
+import { readJsonc } from "../../base/jsonc.ts";
 import { templateBase, templateEmpty } from "../../base/template.ts";
 import { CLASH_SUFFIX, type Files, readAgentFiles, writeBase } from "../agent-files/agent-files.ts";
 import { type AgentTool, removeAgentTools } from "../agent-files/agent-tools.ts";
@@ -314,13 +315,13 @@ export function limitTsconfig(dir: string): { changed: boolean; missing: string[
 
 /** Edits the text, since a tsconfig may hold comments, which parsing it as JSON would lose. */
 function addFirstProperty(file: string, text: string, property: string): boolean {
-	const open = text.indexOf("{");
-	if (open === -1) return false;
+	const config = readJsonc(text);
+	if (config === undefined) return false;
 	const indent = /^([ \t]+)"/m.exec(text)?.[1] ?? "\t";
 	const eol = text.includes("\r\n") ? "\r\n" : "\n";
-	const rest = text.slice(open + 1);
-	const comma = rest.trim() === "}" ? "" : ",";
-	fs.writeFileSync(file, `${text.slice(0, open + 1)}${eol}${indent}${property}${comma}${rest}`);
+	const rest = text.slice(config.open + 1);
+	const end = config.keys.size === 0 ? (rest.startsWith("}") ? eol : "") : ",";
+	fs.writeFileSync(file, `${text.slice(0, config.open + 1)}${eol}${indent}${property}${end}${rest}`);
 	return true;
 }
 
@@ -334,12 +335,13 @@ export function referenceTooling(dir: string): boolean {
 	const file = path.join(dir, "tsconfig.json");
 	if (!fs.existsSync(file)) return false;
 	const text = fs.readFileSync(file, "utf8");
-	if (text.includes(".baseplate/tooling")) return false;
-	const list = /"references"\s*:\s*\[(\s*)/.exec(text);
-	if (list === null) return addFirstProperty(file, text, `"references": [${TOOLING_REFERENCE}]`);
-	const at = list.index + list[0].length;
-	const comma = text.slice(at).startsWith("]") ? "" : `,${list[1] || " "}`;
-	fs.writeFileSync(file, `${text.slice(0, at)}${TOOLING_REFERENCE}${comma}${text.slice(at)}`);
+	const at = readJsonc(text)?.keys.get("references");
+	if (at === undefined) return addFirstProperty(file, text, `"references": [${TOOLING_REFERENCE}]`);
+	const list = /^\[(\s*)([^\]]*)\]/.exec(text.slice(at));
+	if (list === null || list[2]?.includes(".baseplate/tooling")) return false;
+	const comma = list[2] === "" ? "" : `,${list[1] || " "}`;
+	const inside = at + 1 + (list[1]?.length ?? 0);
+	fs.writeFileSync(file, `${text.slice(0, inside)}${TOOLING_REFERENCE}${comma}${text.slice(inside)}`);
 	return true;
 }
 
