@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { recordIn } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
-import { checkOffIn } from "../../../template/shared/.baseplate/tooling/lib/rules.ts";
+import { checkKnownIn, checkOffIn, type Known } from "../../../template/shared/.baseplate/tooling/lib/rules.ts";
 import { templateBase, templateExtras } from "../../base/template.ts";
 import { keepMarked, replaceExact, replaceSection } from "../../base/text-edit.ts";
 import type { Language } from "../add-ons/language.ts";
@@ -166,23 +166,24 @@ function adoptedEdits(text: string, model: Model): string {
 	return adoptedEditsFor(model).reduce((out, [from, to]) => replaceExact(out, from, to, "AGENTS.md"), text);
 }
 
-function adoption(dir: string): { place: string | undefined; off: Record<string, string> } {
+function adoption(dir: string): { place: string | undefined; off: Record<string, string>; known: Known } {
 	for (const file of [".baseplate/project.json", "package.json"]) {
 		try {
 			const text = fs.readFileSync(path.join(dir, file), "utf8");
 			const record = recordIn(text);
 			if (record === undefined) continue;
-			return { place: typeof record.place === "string" ? record.place : undefined, off: checkOffIn(text) };
+			const place = typeof record.place === "string" ? record.place : undefined;
+			return { place, off: checkOffIn(text), known: checkKnownIn(text) };
 		} catch {}
 	}
-	return { place: undefined, off: {} };
+	return { place: undefined, off: {}, known: {} };
 }
 
 export const ADD_PACKAGE = { pnpm: "pnpm add", npm: "npm install", yarn: "corepack yarn add", bun: "bun add" } as const;
 
 function adoptedIntro(dir: string, model: Model, name: string): string {
 	const typescript = model.language === "typescript";
-	const { place, off } = adoption(dir);
+	const { place, off, known } = adoption(dir);
 	const project = model.codeProject ?? "default.project.json";
 	const parts = [
 		`# ${name}
@@ -208,6 +209,12 @@ A Roblox game in ${LANGUAGE_NAME[model.language]} that existed before Baseplate'
 	if (left.length > 0) {
 		parts.push(
 			`The check leaves out ${left.map(([step, why]) => `\`${step}\` (${why})`).join(", ")}: the project's code failed ${left.length === 1 ? "it" : "them"} when Baseplate was added, so ${left.length === 1 ? "it is" : "they are"} turned off in \`.baseplate/project.json\`'s \`check.off\`, and what ${left.length === 1 ? "it covers isn't" : "they cover aren't"} checked yet. \`mise run check -- --include-off\` runs ${left.length === 1 ? "it" : "them"} to show what ${left.length === 1 ? "it reports" : "they report"}. When asked to fix one, fix what it reports and delete its line from that list; never add a step to it yourself (a hook stops it).`,
+		);
+	}
+	const counted = Object.keys(known);
+	if (counted.length > 0) {
+		parts.push(
+			`The check lets through the problems ${counted.map((step) => `\`${step}\``).join(", ")} found in the project's code when Baseplate was added, which \`.baseplate/project.json\`'s \`check.known\` counts by file. A file with more than its count fails the check, as does any problem in a file not listed (a renamed or moved file counts as a new one), so what you write is checked. \`mise run check -- --include-off\` shows them all. When you fix some, lower the file's count or delete its entry; never add one or raise one yourself (a hook stops it).`,
 		);
 	}
 	return [...parts, READ_ALONE].join("\n\n");

@@ -22,7 +22,7 @@ function exec(command: string, args: string[]) {
 		console.error(`${command}: ${run.error.message}`);
 		process.exit(1);
 	}
-	process.exit(run.status ?? 1);
+	process.exit(run.status ?? 2);
 }
 
 if (import.meta.main) {
@@ -34,9 +34,10 @@ if (import.meta.main) {
 		if (folders.length === 0) process.exit(0);
 		if (tool === "selene") {
 			seleneLibrary();
-			exec("selene", folders);
+			exec("selene", flag === "--quiet" ? ["--display-style=quiet", ...folders] : folders);
 		}
-		exec("stylua", flag === "--fix" ? folders : ["--check", ...folders]);
+		const check = flag === "--json" ? ["--check", "--output-format=json"] : ["--check"];
+		exec("stylua", flag === "--fix" ? folders : [...check, ...folders]);
 	} else if (tool === "analyze") {
 		const scripts = path.join(".baseplate", "tooling", "scripts");
 		const toolingFiles = fs
@@ -86,12 +87,19 @@ if (import.meta.main) {
 			for (const line of `${run.stdout}${run.stderr}`.split(/\r?\n/))
 				if (line.trim() !== "" && !/^\[(INFO|WARN)\]/.test(line))
 					problems.add(line.replace(`${path.resolve(ROOT)}${path.sep}`, ""));
-			if (run.status !== 0) status = run.status ?? 1;
+			if (run.status !== 0 && run.status !== 1) {
+				for (const problem of problems) console.log(problem);
+				console.error(`luau-lsp stopped before it finished (${run.signal ?? `exit ${run.status}`}).`);
+				process.exit(2);
+			}
+			if (run.status !== 0) status = run.status;
 		}
 		for (const problem of problems) console.log(problem);
 		process.exit(problems.size > 0 ? 1 : status);
 	} else {
-		console.error("usage: node .baseplate/tooling/scripts/luau.ts stylua [--fix] | selene | analyze [--tooling]");
+		console.error(
+			"usage: node .baseplate/tooling/scripts/luau.ts stylua [--fix | --json] | selene [--quiet] | analyze [--tooling]",
+		);
 		process.exit(2);
 	}
 }

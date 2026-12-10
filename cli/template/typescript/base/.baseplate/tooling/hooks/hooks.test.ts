@@ -901,3 +901,24 @@ test("an agent can't move a tool the tooling runs off the version the tooling wa
 	);
 	fs.rmSync(root, { recursive: true, force: true });
 });
+
+test("an agent can lower the problems the check lets through, but not add to them", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-known-"));
+	fs.mkdirSync(path.join(root, ".baseplate"), { recursive: true });
+	const record = (known: object) => JSON.stringify({ language: "luau", adopted: "agents", check: { known } });
+	fs.writeFileSync(path.join(root, ".baseplate", "project.json"), record({ selene: { "src/a.luau": 2 } }));
+	const write = (known: object) =>
+		guardReason(
+			{ tool_name: "Write", tool_input: { file_path: ".baseplate/project.json", content: record(known) } },
+			root,
+			root,
+		);
+	assert.match(write({ selene: { "src/a.luau": 3 } }) ?? "", /selene\["src\/a\.luau"\].*user's call/);
+	assert.match(write({ selene: { "src/a.luau": 2, "src/b.luau": 1 } }) ?? "", /src\/b\.luau/);
+	assert.match(write({ selene: { "src/a.luau": 2 }, analyze: { "src/a.luau": 1 } }) ?? "", /analyze/);
+	assert.equal(write({ selene: { "src/a.luau": 1 } }), undefined);
+	assert.equal(write({}), undefined);
+	const edit = { file_path: ".baseplate/project.json", old_string: ":2}", new_string: ":20}" };
+	assert.match(guardReason({ tool_name: "Edit", tool_input: edit }, root, root) ?? "", /user's call/);
+	fs.rmSync(root, { recursive: true, force: true });
+});

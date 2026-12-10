@@ -1,6 +1,39 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { excerpt, NEVER_OFF, withStepsOff } from "./baseline.ts";
+import { excerpt, NEVER_OFF, sortFailed, withKnown, withStepsOff } from "./baseline.ts";
+
+test("withKnown records a step's counts by file, keeping the higher of two and the file's own layout", () => {
+	const text = '{\n  "name": "x",\n  "check": { "known": { "selene": { "src/b.luau": 3 } } }\n}\n';
+	const out = withKnown(text, "selene", { "src/b.luau": 1, "src/a.luau": 2 });
+	assert.match(out, /^\{\n {2}"name": "x",/);
+	assert.equal(JSON.stringify(JSON.parse(out).check.known), '{"selene":{"src/a.luau":2,"src/b.luau":3}}');
+	assert.deepEqual(JSON.parse(withKnown(out, "selene", undefined)).check.known, {});
+});
+
+test("a failing step is counted by file when it can be, and turned off whole when it can't", () => {
+	const files = { "src/a.luau": 1 };
+	const failed = [
+		{ name: "analyze", output: "", files },
+		{ name: "place", output: "" },
+		{ name: "compile", output: "", files },
+	];
+	const sorted = sortFailed(failed, {}, new Set());
+	assert.deepEqual(
+		[sorted.count, sorted.turnOff, sorted.stuck].map((steps) => steps.map((step) => step.name)),
+		[["analyze"], ["place"], ["compile"]],
+	);
+});
+
+test("problems beyond an earlier baseline's stay failing, rather than being recorded or turning the step off", () => {
+	const known = { analyze: { "src/a.luau": 1 }, selene: { "src/a.luau": 1 } };
+	const failed = [
+		{ name: "analyze", output: "", files: { "src/new.luau": 1 } },
+		{ name: "selene", output: "crashed" },
+	];
+	assert.deepEqual(sortFailed(failed, known, new Set()).stuck, failed);
+	const thisRun = sortFailed(failed, known, new Set(["analyze", "selene"]));
+	assert.deepEqual([thisRun.count, thisRun.turnOff], [[failed[0]], [failed[1]]]);
+});
 
 test("withStepsOff records the steps with their reason, in the file's own indentation, and keeps what was there", () => {
 	const text = '{\n  "name": "x",\n  "version": "1",\n  "check": { "off": { "analyze": "mine" } }\n}\n';

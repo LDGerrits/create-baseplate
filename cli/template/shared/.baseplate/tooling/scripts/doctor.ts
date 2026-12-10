@@ -4,7 +4,7 @@
 import path from "node:path";
 import util from "node:util";
 import { gameProjectOf, gameRoot, gameSettings, readRecord, wallyFolders } from "../lib/game.ts";
-import { readCheckOff } from "../lib/rules.ts";
+import { knownSummary, readCheckKnown, readCheckOff } from "../lib/rules.ts";
 import { KIT_TOOLS_FIX, kitToolPinned, kitToolsDriftIn } from "../lib/tool-pins.ts";
 import { findUpdate, UPGRADE_COMMAND, type UpdateDeps, updateMessage } from "../lib/updates.ts";
 import { wslLocalAppData } from "./studio.ts";
@@ -165,6 +165,16 @@ export function checkOffCheck(host: DoctorHost): Check | undefined {
 		"check-off",
 		`The check leaves out ${off.map(([step, why]) => `${step} (${why})`).join(", ")}, turned off in .baseplate/project.json's check.off. Until they are back on, what they cover isn't checked.`,
 		"mise run check -- --include-off shows what they report; fix it, then delete the step's line from check.off in .baseplate/project.json",
+	);
+}
+
+export function checkKnownCheck(host: DoctorHost): Check | undefined {
+	const known = readCheckKnown(host.root);
+	if (Object.keys(known).length === 0) return undefined;
+	return warn(
+		"check-known",
+		`The check lets through problems recorded in .baseplate/project.json's check.known: ${knownSummary(known)}. More than that in a file fails.`,
+		"mise run check -- --include-off shows them; as you fix them, lower or delete their counts in .baseplate/project.json",
 	);
 }
 
@@ -407,6 +417,7 @@ export function runChecks(host: DoctorHost): Check[] {
 		packagesCheck(host),
 		generatedCheck(host),
 		checkOffCheck(host),
+		checkKnownCheck(host),
 		kitToolsCheck(host),
 		hooksCheck(host),
 		...(mise.status === "ok" ? [rbxMergeCheck(host)] : []),

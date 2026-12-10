@@ -6,8 +6,11 @@ import path from "node:path";
 import { test } from "node:test";
 import { RECORD_FILE } from "./game.ts";
 import {
+	checkKnownIn,
+	checkKnownRaised,
 	checkOffAdded,
 	checkOffIn,
+	knownSummary,
 	readRules,
 	rulesTurnedOff,
 	stackRuleOn,
@@ -100,6 +103,21 @@ test("checkOffIn reads the steps a project turns off, and only adding one counts
 	assert.deepEqual(checkOffAdded(JSON.stringify({}), before), ["analyze"]);
 });
 
+test("checkKnownIn reads the problems a project records, and only a new file or a higher count lets more through", () => {
+	const record = (known: unknown) => JSON.stringify({ language: "luau", check: { known } });
+	const before = record({ analyze: { "src/a.luau": 2, "src/b.luau": 1 } });
+	assert.deepEqual(checkKnownIn(before), { analyze: { "src/a.luau": 2, "src/b.luau": 1 } });
+	assert.deepEqual(checkKnownIn("{ not json"), {});
+	assert.deepEqual(checkKnownIn(record({ analyze: { a: "9", b: 0, c: -1, d: 1.5 }, selene: [], stylua: {} })), {});
+	assert.deepEqual(checkKnownRaised(before, record({ analyze: { "src/a.luau": 1 } })), [], "lowering and removing");
+	assert.deepEqual(checkKnownRaised(before, record({})), []);
+	assert.deepEqual(
+		checkKnownRaised(before, record({ analyze: { "src/a.luau": 3, "src/new.luau": 1 }, selene: { "src/a.luau": 1 } })),
+		['analyze["src/a.luau"]', 'analyze["src/new.luau"]', 'selene["src/a.luau"]'],
+	);
+	assert.equal(knownSummary(checkKnownIn(before)), "analyze (3 in 2 files)");
+});
+
 function repoWith(committed: object | undefined, working: object): string {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "since-commit-"));
 	const git = (...args: string[]) =>
@@ -139,4 +157,10 @@ test("what the record turns off is judged against the last commit, whatever wrot
 	spawnSync("git", ["add", RECORD_FILE], { cwd: dir, env: withoutGit() });
 	assert.deepEqual(turnedOffSinceCommit(dir, { GIT_INDEX_FILE: path.join(dir, ".git", "index") }).added, []);
 	assert.deepEqual(turnedOffSinceCommit(dir, env).added, ["check.off.place"], "against HEAD, outside a commit");
+});
+
+test("a recorded count that is higher than the committed one fails the same way", () => {
+	const known = (count: number) => ({ language: "luau", check: { known: { selene: { "src/a.luau": count } } } });
+	assert.deepEqual(turnedOffSinceCommit(repoWith(known(2), known(1)), {}).added, []);
+	assert.deepEqual(turnedOffSinceCommit(repoWith(known(1), known(2)), {}).added, ['check.known.selene["src/a.luau"]']);
 });
