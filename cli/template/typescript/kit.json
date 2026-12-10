@@ -291,6 +291,14 @@
 			"when": {
 				"adopted": true
 			},
+			"file": ".baseplate/tooling/tsconfig.json",
+			"from": "\t\t\"erasableSyntaxOnly\": true,\n",
+			"to": ""
+		},
+		{
+			"when": {
+				"adopted": true
+			},
 			"file": "rbx-forge.config.ts",
 			"from": "rojoProjectPath: \"default.project.json\"",
 			"to": "rojoProjectPath: gameModel().codeProject ?? \"default.project.json\""

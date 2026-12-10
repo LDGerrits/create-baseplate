@@ -308,15 +308,39 @@ export function limitTsconfig(dir: string): { changed: boolean; missing: string[
 	if (limited || missing.length > 0) return { changed: false, missing };
 	const text = fs.readFileSync(file, "utf8");
 	const root = /"rootDir"\s*:\s*"([^"]+)"/.exec(text)?.[1] ?? "src";
+	const changed = addFirstProperty(file, text, `"include": [${JSON.stringify(root)}]`);
+	return { changed, missing: [] };
+}
+
+/** Edits the text, since a tsconfig may hold comments, which parsing it as JSON would lose. */
+function addFirstProperty(file: string, text: string, property: string): boolean {
 	const open = text.indexOf("{");
-	if (open === -1) return { changed: false, missing: [] };
+	if (open === -1) return false;
 	const indent = /^([ \t]+)"/m.exec(text)?.[1] ?? "\t";
 	const eol = text.includes("\r\n") ? "\r\n" : "\n";
-	fs.writeFileSync(
-		file,
-		`${text.slice(0, open + 1)}${eol}${indent}"include": [${JSON.stringify(root)}],${text.slice(open + 1)}`,
-	);
-	return { changed: true, missing: [] };
+	const rest = text.slice(open + 1);
+	const comma = rest.trim() === "}" ? "" : ",";
+	fs.writeFileSync(file, `${text.slice(0, open + 1)}${eol}${indent}${property}${comma}${rest}`);
+	return true;
+}
+
+const TOOLING_REFERENCE = '{ "path": ".baseplate/tooling" }';
+
+/**
+ * The editor checks a .ts file with the tsconfig that includes it, which for rbx-forge.config.ts is
+ * the tooling's: without a reference to it, the file shows errors.
+ */
+export function referenceTooling(dir: string): boolean {
+	const file = path.join(dir, "tsconfig.json");
+	if (!fs.existsSync(file)) return false;
+	const text = fs.readFileSync(file, "utf8");
+	if (text.includes(".baseplate/tooling")) return false;
+	const list = /"references"\s*:\s*\[(\s*)/.exec(text);
+	if (list === null) return addFirstProperty(file, text, `"references": [${TOOLING_REFERENCE}]`);
+	const at = list.index + list[0].length;
+	const comma = text.slice(at).startsWith("]") ? "" : `,${list[1] || " "}`;
+	fs.writeFileSync(file, `${text.slice(0, at)}${TOOLING_REFERENCE}${comma}${text.slice(at)}`);
+	return true;
 }
 
 function ensureEditorFiles(dir: string, language: string): string[] {
@@ -416,6 +440,11 @@ export function adoptTools(dir: string, project: ExistingProject, spec: AdoptSpe
 		if (tsconfig.changed) {
 			result.edited.push(
 				'tsconfig.json: added "include": ["src"], since without it rbxtsc compiles the kit\'s TypeScript (rbx-forge.config.ts, .baseplate/tooling) too',
+			);
+		}
+		if (referenceTooling(dir)) {
+			result.edited.push(
+				"tsconfig.json: added a reference to .baseplate/tooling, so the editor knows how to check rbx-forge.config.ts",
 			);
 		}
 		if (tsconfig.missing.length > 0) {
