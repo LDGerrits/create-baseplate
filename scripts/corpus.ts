@@ -72,6 +72,34 @@ const filesIn = (dir: string): string[] =>
 const DOCS_PAGE: Record<Language, string> = { luau: "luau.md", typescript: "roblox-ts.md" };
 const CODE = /\.(luau|lua|ts|tsx)$/;
 
+const instructions = (dir: string) =>
+	[
+		"AGENTS.md",
+		...(fs.existsSync(path.join(dir, ".agents/skills"))
+			? fs.readdirSync(path.join(dir, ".agents/skills")).map((name) => `.agents/skills/${name}/SKILL.md`)
+			: []),
+	].filter((file) => fs.existsSync(path.join(dir, file)));
+
+// A path to a file the game has elsewhere. A path to a file it doesn't have at all is an example.
+export function pathsMisplaced(dir: string): string[] {
+	const places = fs.existsSync(path.join(dir, "projects")) ? fs.readdirSync(path.join(dir, "projects")) : [];
+	const roots = [dir, ...places.map((place) => path.join(dir, "projects", place))];
+	const names = new Set(
+		roots.flatMap((root) =>
+			fs.existsSync(path.join(root, "src")) ? filesIn(path.join(root, "src")).map((file) => path.basename(file)) : [],
+		),
+	);
+	return instructions(dir)
+		.sort()
+		.flatMap((file) =>
+			[...fs.readFileSync(path.join(dir, file), "utf8").matchAll(/`((?:src|projects)\/[\w./-]+\.(?:luau|tsx?))`/g)]
+				.map(([, named = ""]) => named)
+				.filter((named) => names.has(path.basename(named)))
+				.filter((named) => !roots.some((root) => fs.existsSync(path.join(root, named))))
+				.map((named) => `${file}: ${named}`),
+		);
+}
+
 export function examplesMissing(dir: string, language: Language, corpus: string[] = corpusTexts(language)): string[] {
 	const listed = (from: string) =>
 		fs.existsSync(path.join(dir, from))

@@ -20,6 +20,11 @@
 	"replaceText": [
 		{
 			"file": "AGENTS.md",
+			"from": " `src/client/providers.tsx` wraps it in what every screen reads.",
+			"to": ""
+		},
+		{
+			"file": "AGENTS.md",
 			"from": "and React for the UI",
 			"to": "and Vide for the UI"
 		},

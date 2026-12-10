@@ -12,8 +12,9 @@ The template's agent files (`AGENTS.md`, the skills, the hooks and the agent too
 ```json
 {
 	"name": "my-game",
-	"version": "0.1.0",
+	"version": "0.3.0",
 	"language": "luau",
+	"start": "starter",
 	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "observers", "assets": "asphalt" }
 }
 ```
@@ -26,7 +27,7 @@ To create a game, yes: `npm create baseplate@latest my-game -- --yes`. Inside th
 
 ## Can I use Rokit, Aftman or Foreman?
 
-Baseplate's tools come from mise, in both languages: it also brings Node and pnpm, which the hooks and the check run on, runs the tasks (`mise run check`), and locks each tool's download with checksums for six platforms in `mise.lock`. Rokit installs only the tools, without a lock. A project that already uses one keeps its file: [`create-baseplate adopt`](/cli/#adding-baseplate-to-an-existing-project) copies its pins into `mise.toml`, and the check fails when the two drift apart. Rokit's shims answer for any tool they know of and fail outside a project that lists it; mise's tools come first in mise's tasks and in a shell where mise is active, and `mise x -- <tool>` runs mise's anywhere.
+Baseplate's tools come from mise, in both languages: it also brings Node and pnpm, which the hooks and the check run on, runs the tasks (`mise run check`), and locks each tool's download with checksums for Linux, macOS and Windows in `mise.lock`. Rokit installs only the tools, without a lock. A project that already uses one keeps its file: [`create-baseplate adopt`](/cli/#adding-baseplate-to-an-existing-project) copies its pins into `mise.toml`, and the check fails when the two drift apart. Rokit's shims answer for any tool they know of and fail outside a project that lists it; mise's tools come first in mise's tasks and in a shell where mise is active, and `mise x -- <tool>` runs mise's anywhere.
 
 ## Can I add Baseplate to a game I already have?
 

@@ -47,7 +47,7 @@ In a terminal it asks what no flag answers: the name, the language, whether to s
 	"committed": true,
 	"checked": true,
 	"installed": true,
-	"addOns": { "ui": "vide", "layout": "rojo", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "observers", "assets": "asphalt" },
+	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "observers", "assets": "asphalt" },
 	"warnings": [],
 	"nextSteps": ["cd my-game", "mise run check", "mise run dev"]
 }

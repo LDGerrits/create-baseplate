@@ -22,7 +22,7 @@ pnpm create baseplate my-game
 
 Baseplate creates a Roblox game in [Luau](/luau/) or TypeScript ([roblox-ts](https://roblox-ts.com)) that coding agents such as Claude Code, Codex, Cursor, Copilot and Gemini CLI can work on well:
 
-- **One check.** `mise run check` formats, compiles or type-checks, lints, builds the place, runs the tests and renders the UI stories, in about three seconds.
+- **One check.** `mise run check` formats, compiles or type-checks, lints, builds the place, runs the tests and renders the UI stories, in a few seconds.
 - **Tests and UI without Studio.** Tests run in ree, an emulated Roblox engine, in a few seconds; UI stories render to pictures offline.
 - **Hooks that catch mistakes.** Hooks run the check before an agent ends its turn and block edits to generated files. They're guard rails, not a sandbox: keep the agent's permissions narrow too.
 - **The world in files, if you want it.** With full management, Studio edits the map and syncback writes it into `world/`, as models git diffs and merges as text, apart from the code.

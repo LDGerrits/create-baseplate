@@ -5,7 +5,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { dropBadDownloads, isDownloadFailure, RETRY_DELAYS_MS } from "../../cli/src/domain/game/mise.ts";
-import { applyCorpus, corpusFlags, examplesMissing, overlaysOf } from "../../scripts/corpus.ts";
+import { applyCorpus, corpusFlags, examplesMissing, overlaysOf, pathsMisplaced } from "../../scripts/corpus.ts";
 import { type Outcome, run as runCommand } from "../../scripts/run.ts";
 import type { Batch } from "./generate-matrix.ts";
 
@@ -113,6 +113,7 @@ export interface Steps {
 	applyCorpus(dir: string, language: Batch["language"], overlay?: string): void;
 	overlays(language: Batch["language"]): { name: string; flags: string[] }[];
 	examplesMissing(dir: string, language: Batch["language"]): string[];
+	pathsMisplaced(dir: string): string[];
 }
 
 export interface EditHookProbe {
@@ -232,6 +233,10 @@ export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, tem
 				timed(name, async () => {
 					const checked = await checkGame(flags, dir, steps);
 					if (checked.failure !== undefined) return checked;
+					const misplaced = steps.pathsMisplaced(dir);
+					if (misplaced.length > 0) {
+						return { failure: `its agent is sent to paths where the file isn't: ${misplaced.join("; ")}` };
+					}
 					const missing = steps.examplesMissing(dir, batch.language);
 					if (missing.length > 0) {
 						return {
@@ -402,6 +407,7 @@ if (import.meta.main) {
 		applyCorpus,
 		overlays: overlaysOf,
 		examplesMissing: (dir, language) => examplesMissing(dir, language),
+		pathsMisplaced,
 	};
 	if (mode === "check") {
 		process.exitCode = await runBatch(JSON.parse(need("GAMES")) as Batch, gamesDir, steps, templateDir);
