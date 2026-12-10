@@ -31,8 +31,8 @@
 			"replaceText": [
 				{
 					"file": ".agents/skills/build-ui/SKILL.md",
-					"from": "```tsx\n// src/client/app.tsx\nimport { Dependency } from \"@flamework/core\";\nimport React from \"@rbxts/react\";\nimport { type DailyRewardController } from \"../daily-reward/client/daily-reward-controller\";\nimport { DailyRewardPanel } from \"../daily-reward/client/daily-reward-panel\";\nimport { RoundTimer } from \"../round/client/round-timer\";\nimport { Layer } from \"../ui/client/layer\";\n\nexport function App() {\n\treturn (\n\t\t<Layer>\n\t\t\t<RoundTimer />\n\t\t\t<DailyRewardPanel controller={Dependency<DailyRewardController>()} />\n\t\t</Layer>\n\t);\n}\n```",
-					"to": "```tsx\n// src/client/app.tsx\nimport React from \"@rbxts/react\";\nimport { RoundTimer } from \"../round/client/round-timer\";\nimport { Layer } from \"../ui/client/layer\";\n\nexport function App() {\n\treturn (\n\t\t<Layer>\n\t\t\t<RoundTimer />\n\t\t</Layer>\n\t);\n}\n```"
+					"from": "```tsx\n// src/app/client/app.tsx\nimport { Dependency } from \"@flamework/core\";\nimport React from \"@rbxts/react\";\nimport { type DailyRewardController } from \"../../daily-reward/client/daily-reward-controller\";\nimport { DailyRewardPanel } from \"../../daily-reward/client/daily-reward-panel\";\nimport { RoundTimer } from \"../../round/client/round-timer\";\nimport { Layer } from \"../../ui/client/layer\";\n\nexport function App() {\n\treturn (\n\t\t<Layer>\n\t\t\t<RoundTimer />\n\t\t\t<DailyRewardPanel controller={Dependency<DailyRewardController>()} />\n\t\t</Layer>\n\t);\n}\n```",
+					"to": "```tsx\n// src/app/client/app.tsx\nimport React from \"@rbxts/react\";\nimport { RoundTimer } from \"../../round/client/round-timer\";\nimport { Layer } from \"../../ui/client/layer\";\n\nexport function App() {\n\treturn (\n\t\t<Layer>\n\t\t\t<RoundTimer />\n\t\t</Layer>\n\t);\n}\n```"
 				},
 				{
 					"file": ".agents/skills/build-ui/SKILL.md",

@@ -2,7 +2,7 @@ import { type OnStart, Service } from "@flamework/core";
 import { createCollection, type Document, setConfig } from "@rbxts/lapis";
 import DataStoreServiceMock from "@rbxts/lapis-mockdatastore";
 import { Players, RunService } from "@rbxts/services";
-import { store } from "../../server/store";
+import { store } from "../../app/server/store";
 import { PLAYER_DATA_COLLECTION, type PlayerData } from "../shared/player-data";
 import { selectPlayerData } from "../shared/player-data-slice";
 

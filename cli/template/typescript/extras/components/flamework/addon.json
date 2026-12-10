@@ -4,12 +4,12 @@
 	},
 	"replaceText": [
 		{
-			"file": "src/server/runtime.server.ts",
+			"file": "src/app/server/runtime.server.ts",
 			"from": "Flamework.addPathsGlob(\"src/**/server/*-service.ts\");\n",
 			"to": "Flamework.addPathsGlob(\"src/**/server/*-service.ts\");\nFlamework.addPathsGlob(\"src/**/server/*-component.ts\");\n"
 		},
 		{
-			"file": "src/client/runtime.client.tsx",
+			"file": "src/app/client/runtime.client.tsx",
 			"from": "Flamework.addPathsGlob(\"src/**/client/*-controller.ts\");\n",
 			"to": "Flamework.addPathsGlob(\"src/**/client/*-controller.ts\");\nFlamework.addPathsGlob(\"src/**/client/*-component.ts\");\n"
 		}

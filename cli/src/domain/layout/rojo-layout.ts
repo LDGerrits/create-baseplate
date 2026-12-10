@@ -4,7 +4,7 @@ import { templateBase } from "../../base/template.ts";
 import { replaceExact } from "../../base/text-edit.ts";
 import type { Language } from "../add-ons/language.ts";
 import type { AddOnChoices } from "../add-ons/questions.ts";
-import { moveSources, rewriteImports } from "./sides-first.ts";
+import { moveSources, rewriteImports, rewriteRootScripts } from "./sides-first.ts";
 import { PATH_RULES, textEditsOf } from "./text.ts";
 
 const rogenConfig = (dir: string) => path.join(dir, "default.rogen.json");
@@ -76,6 +76,7 @@ export function makeRojoLayout(dir: string, language: Language, name: string, ch
 	const write = (file: string, text: string) => fs.writeFileSync(path.join(dir, file), text);
 
 	const moves = moveSources(dir);
+	rewriteRootScripts(dir, moves);
 	if (language === "typescript") rewriteImports(dir, moves);
 
 	const config = JSON.parse(fs.readFileSync(path.join(templateBase(language), "default.rogen.json"), "utf8")) as {

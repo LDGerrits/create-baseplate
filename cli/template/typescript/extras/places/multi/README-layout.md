@@ -4,7 +4,7 @@ The game has several places, laid out as [Rogen](https://github.com/LDGerrits/ro
 
 ```
 projects/
-  common/src/            code every place shares: server/, client/, shared/
+  common/src/            code every place shares, a folder per feature
   common/world/          the world every place shares: ReplicatedStorage/Assets, ServerStorage, MaterialService
   lobby/                 a place: default.rogen.json, src/ (its entry scripts and UI root), world/, tests/e2e/
   game/                  another place, laid out the same

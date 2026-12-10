@@ -1,6 +1,6 @@
 import { type OnStart, Service } from "@flamework/core";
 import { Players } from "@rbxts/services";
-import { store } from "../../server/store";
+import { store } from "../../app/server/store";
 
 @Service()
 export class CoinsService implements OnStart {

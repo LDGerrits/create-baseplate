@@ -4,6 +4,9 @@ const REST = "((?:\\/[\\w<>.@*-]*)*)";
 const AREA = "(?<![\\w/.<>-])src\\/(?!(?:server|client|shared)\\/)([\\w<>.-]+)\\/(server|client|shared)(?![\\w-])";
 
 export const PATH_RULES: [RegExp, string][] = [
+	[/(?<![\w/.<>-])src\/app\/(server|client|shared)(?![\w-])/g, "src/$1"],
+	[/\b(Parent|Shared|ServerScriptService|StarterPlayerScripts)\.app\./g, "$1."],
+	[/(GetService\("ServerScriptService"\))\.app\./g, "$1."],
 	[new RegExp(`${AREA}${REST}`, "g"), "src/$2/$1$3"],
 	[/src\/\*\*\/(server|client)\/\*/g, "src/$1/**/*"],
 ];
@@ -37,7 +40,28 @@ const SYNC = "[Rogen](https://github.com/LDGerrits/rogen) over [Rojo](https://ro
 const MULTI =
 	" In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`.";
 
+const LUAU_LAYOUT: TextEdit[] = [
+	edit(
+		".agents/skills/build-ui/SKILL.md",
+		"`require(script.Parent.Parent.shop.ShopPanel)`",
+		"`require(script.Parent.shop.ShopPanel)`",
+	),
+	edit(".agents/skills/build-ui/SKILL.md", "require(script.Parent.Parent.ui.Rem)", "require(script.Parent.ui.Rem)", {
+		ui: "vide",
+	}),
+	edit(
+		"AGENTS.md",
+		"require(script.Parent.Parent.currency.CurrencySlice)",
+		"require(script.Parent.currency.CurrencySlice)",
+		{
+			state: "reflex",
+			data: "none",
+		},
+	),
+];
+
 const LUAU: TextEdit[] = [
+	...LUAU_LAYOUT,
 	edit("rbx-forge.config.ts", 'import { gameModel } from "./.baseplate/tooling/lib/game.ts";\n', ""),
 	edit(
 		"rbx-forge.config.ts",
@@ -77,8 +101,8 @@ const LUAU: TextEdit[] = [
 	),
 	edit(
 		README,
-		"  ui/client/           the UI's building blocks\n                       an area with several files of its own gets a folder like ui/, holding its sides\n",
-		"                       an area with several files of its own gets a folder in each side, like client/ui/\n",
+		"  app/                 startup and wiring: the entry scripts and the UI root\n  ui/                  the UI's building blocks\n                       each feature gets a folder beside these, with server/, client/ and shared/ inside\n",
+		"  server/              code that runs on the server: its scripts and services\n  client/              code that runs on the player's device: the UI root, its scripts and controllers\n  shared/              code that runs on both: remotes, types\n  client/ui/           the UI's building blocks\n                       each feature gets a folder in each side, like client/ui/\n",
 	),
 	edit(README, SYNC, "[Rojo](https://rojo.space)"),
 	edit(README, "(Rogen, rbx-forge, jest-roblox)", "(rbx-forge, jest-roblox)"),
@@ -113,22 +137,24 @@ const TYPESCRIPT: TextEdit[] = [
 	),
 	edit(
 		README,
-		"  ui/client/           the UI's building blocks\n                       an area with several files of its own gets a folder like ui/, holding its sides\n",
-		"                       an area with several files of its own gets a folder in each side, like client/ui/\n",
+		"  app/                 startup and wiring: the entry scripts and the UI root\n  ui/                  the UI's building blocks\n                       each feature gets a folder beside these, with server/, client/ and shared/ inside\n",
+		"  server/              code that runs on the server: the entry script, services\n  client/              code that runs on the player's device: the entry script, the UI root, controllers\n  shared/              code that runs on both: network events, types\n  client/ui/           the UI's building blocks\n                       each feature gets a folder in each side, like client/ui/\n",
 	),
-	edit(".agents/skills/build-ui/SKILL.md", '"../daily-reward/client/', '"./daily-reward/', {
+	edit(".agents/skills/build-ui/SKILL.md", '"../../daily-reward/client/', '"./daily-reward/', {
 		ui: "react",
 		state: "none",
 	}),
-	edit(".agents/skills/build-ui/SKILL.md", '"../daily-reward/client/', '"./daily-reward/', {
+	edit(".agents/skills/build-ui/SKILL.md", '"../../daily-reward/client/', '"./daily-reward/', {
 		ui: "react",
 		state: "none",
 	}),
-	edit(".agents/skills/build-ui/SKILL.md", '"../round/client/round-timer"', '"./round/round-timer"', { ui: "react" }),
-	edit(".agents/skills/build-ui/SKILL.md", '"../ui/client/layer"', '"./ui/layer"', { ui: "react" }),
+	edit(".agents/skills/build-ui/SKILL.md", '"../../round/client/round-timer"', '"./round/round-timer"', {
+		ui: "react",
+	}),
+	edit(".agents/skills/build-ui/SKILL.md", '"../../ui/client/layer"', '"./ui/layer"', { ui: "react" }),
 	edit(".agents/skills/build-ui/SKILL.md", '"../../ui/client/rem"', '"../ui/rem"', { ui: "react" }),
 	edit(".agents/skills/build-ui/SKILL.md", '"../../ui/client/rem"', '"../ui/rem"', { ui: "react", state: "reflex" }),
-	edit("AGENTS.md", '"../round/client/round-slice"', '"./round/round-slice"', { state: "reflex" }),
+	edit("AGENTS.md", '"../../round/client/round-slice"', '"./round/round-slice"', { state: "reflex" }),
 	edit(README, SYNC, "[Rojo](https://rojo.space)"),
 	edit("eslint.config.ts", "**/src/assets/shared/assets.d.ts", "**/src/shared/assets/assets.d.ts", {
 		assets: "asphalt",

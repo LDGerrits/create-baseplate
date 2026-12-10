@@ -4,7 +4,7 @@ The game has several places, laid out as [Rogen](https://github.com/LDGerrits/ro
 
 ```
 projects/
-  common/src/          code every place shares: server/, client/, shared/
+  common/src/          code every place shares, a folder per feature
   lobby/               a place: src/ (its UI root and entry scripts), tests/e2e/
   game/                another place, laid out the same; runs the shared code's tests
 lobby.rogen.json       each place's Rogen config: its source paths, shared and its own

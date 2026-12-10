@@ -5,7 +5,7 @@ local ReactReflex = require(ReplicatedStorage.Packages.ReactReflex)
 local ReactRoblox = require(ReplicatedStorage.Packages.ReactRoblox)
 local UILabs = require(ReplicatedStorage.DevPackages.UILabs)
 
-local ClientStore = require(script.Parent.Parent.ClientStore)
+local ClientStore = require(script.Parent.Parent.app.ClientStore)
 local CoinsCounter = require(script.Parent.CoinsCounter)
 
 return UILabs.CreateReactStory({

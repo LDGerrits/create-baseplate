@@ -21,14 +21,14 @@ export const placesExtra = (language: Language, managed: Managed, file: string) 
 
 export const PLACE_FILES: Record<Language, string[]> = {
 	typescript: [
-		"src/server/runtime.server.ts",
-		"src/client/runtime.client.tsx",
-		"src/client/react-config.ts",
-		"src/client/app.tsx",
-		"src/client/providers.tsx",
-		"src/client/ui.storybook.ts",
+		"src/app/server/runtime.server.ts",
+		"src/app/client/runtime.client.tsx",
+		"src/app/client/react-config.ts",
+		"src/app/client/app.tsx",
+		"src/app/client/providers.tsx",
+		"src/app/client/ui.storybook.ts",
 	],
-	luau: ["src/client/App.luau", "src/client/Ui.client.luau", "src/client/Game.storybook.luau"],
+	luau: ["src/app/client/App.luau", "src/app/client/Ui.client.luau", "src/app/client/Game.storybook.luau"],
 };
 
 export function moveSharedCode(dir: string, language: Language, keep: string[] = []) {

@@ -1,7 +1,7 @@
 import { type OnStart, Service } from "@flamework/core";
 import ProfileStore from "@rbxts/profile-store";
 import { Players, RunService } from "@rbxts/services";
-import { store } from "../../server/store";
+import { store } from "../../app/server/store";
 import { DEFAULT_PLAYER_DATA, type PlayerData } from "../shared/player-data";
 import { selectPlayerData } from "../shared/player-data-slice";
 

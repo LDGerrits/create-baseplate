@@ -7,13 +7,13 @@ This page describes a TypeScript game with `--layout rogen`, where an area's fol
 
 ## Where code goes
 
-Code in `src/` sits by where it runs:
+Code in `src/` sits by feature, and inside each by where it runs:
 
 - `server/`: only on the server, never sent to clients.
 - `client/`: only on the player's device.
 - `shared/`: both. It can't import server or client code.
 
-The game's own code sits in `src/server/`, `src/client/` and `src/shared/` directly. In TypeScript, `server/runtime.server.ts` and `client/runtime.client.tsx` start Flamework, with every service and controller found by its file's name, and the client's mounts the UI root, `client/app.tsx`, inside `client/providers.tsx`; in Luau, `client/Ui.client.luau` mounts the UI, and each system starts from a script of its own. An area of the game with several files of its own gets a folder holding its sides: a shop would be `src/shop/server/`, `src/shop/client/` (its screens too) and `src/shop/shared/`, and the UI's building blocks, which know nothing of the game, are in `src/ui/client/`. A file stays flat until its area needs that.
+Each feature has a folder in `src/` holding its sides: a shop would be `src/shop/server/`, `src/shop/client/` (its screens too) and `src/shop/shared/`. Two folders aren't features. `src/app/` starts the game and wires the features together: in TypeScript, `app/server/runtime.server.ts` and `app/client/runtime.client.tsx` start Flamework, with every service and controller found by its file's name, and the client's mounts the UI root, `app/client/app.tsx`, inside `app/client/providers.tsx`; in Luau, `app/client/Ui.client.luau` mounts the UI, and each system starts from a script of its own. `src/ui/` holds the UI's building blocks, which know nothing of the game.
 
 `mise run check` fails on a file that runs on the wrong side, ESLint on an import across the sides, each with the next move in its message.
 
@@ -21,7 +21,7 @@ Code meets in two ways: a direct import by default, and a typed signal the emitt
 
 ## Adding a feature
 
-A feature is a service in `server/` and, if the client takes part, a controller in `client/`: flat in the side folders while it is small, or in a folder of its own holding its sides once it has several files. In TypeScript the entry scripts start them by name (`<name>-service.ts` and `<name>-controller.ts`), so a new one is never listed or imported anywhere; in Luau a script beside each starts it (`<Name>.server.luau`, `<Name>.client.luau`). In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`. The `add-feature` skill walks an agent through it:
+A feature is a folder with a service in `server/` and, if the client takes part, a controller in `client/`. In TypeScript the entry scripts start them by name (`<name>-service.ts` and `<name>-controller.ts`), so a new one is never listed or imported anywhere; in Luau a script beside each starts it (`<Name>.server.luau`, `<Name>.client.luau`). In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`. The `add-feature` skill walks an agent through it:
 
 1. Network events in `shared/<feature>-network.ts`.
 2. A Flamework service in `server/` and, if the client takes part, a controller in `client/`.

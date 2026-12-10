@@ -5,16 +5,16 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 # Build UI
 
-React from `@rbxts/react`. After starting Flamework, `src/client/runtime.client.tsx` mounts the root, `<App />` inside `<Providers>`. `mount` (`src/ui/client/mount.tsx`) renders it into the player's PlayerGui, in React's strict mode. `Providers` (`src/client/providers.tsx`) holds what every screen reads, the rem and the game's store when it has one: a new context goes there, not in the runtime. `App` (`src/client/app.tsx`) puts each screen in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself:
+React from `@rbxts/react`. After starting Flamework, `src/app/client/runtime.client.tsx` mounts the root, `<App />` inside `<Providers>`. `mount` (`src/ui/client/mount.tsx`) renders it into the player's PlayerGui, in React's strict mode. `Providers` (`src/app/client/providers.tsx`) holds what every screen reads, the rem and the game's store when it has one: a new context goes there, not in the runtime. `App` (`src/app/client/app.tsx`) puts each screen in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself:
 
 ```tsx
-// src/client/app.tsx
+// src/app/client/app.tsx
 import { Dependency } from "@flamework/core";
 import React from "@rbxts/react";
-import { type DailyRewardController } from "../daily-reward/client/daily-reward-controller";
-import { DailyRewardPanel } from "../daily-reward/client/daily-reward-panel";
-import { RoundTimer } from "../round/client/round-timer";
-import { Layer } from "../ui/client/layer";
+import { type DailyRewardController } from "../../daily-reward/client/daily-reward-controller";
+import { DailyRewardPanel } from "../../daily-reward/client/daily-reward-panel";
+import { RoundTimer } from "../../round/client/round-timer";
+import { Layer } from "../../ui/client/layer";
 
 export function App() {
 	return (

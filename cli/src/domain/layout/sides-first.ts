@@ -3,11 +3,15 @@ import path from "node:path";
 
 export const SIDES = ["server", "client", "shared"];
 
+// The startup and wiring feature sits at the root of each side, not in a folder of its own there.
+const ROOT_AREA = "app";
+
 export function sideFirstPath(file: string): string {
 	const parts = file.split("/");
 	const side = parts.findIndex((part, index) => SIDES.includes(part) && index < parts.length - 1);
 	if (side <= 0) return file;
-	return [parts[side] as string, ...parts.slice(0, side), ...parts.slice(side + 1)].join("/");
+	const areas = parts.slice(0, side).filter((part, index) => index > 0 || part !== ROOT_AREA);
+	return [parts[side] as string, ...areas, ...parts.slice(side + 1)].join("/");
 }
 
 const files = (dir: string): string[] =>
@@ -36,6 +40,17 @@ function outside(base: string): string | undefined {
 	if (!base.startsWith("src/")) return undefined;
 	const moved = `src/${sideFirstPath(base.slice("src/".length))}`;
 	return moved === base ? undefined : moved;
+}
+
+// A file that leaves the app folder is one level closer to its side's root.
+export function rewriteRootScripts(dir: string, moves: Map<string, string>) {
+	for (const [from, to] of moves) {
+		if (!from.startsWith(`src/${ROOT_AREA}/`) || !/\.(luau|tsx?)$/.test(to)) continue;
+		const file = path.join(dir, to);
+		const text = fs.readFileSync(file, "utf8");
+		const next = text.replace(/\bscript\.Parent\??\.Parent\b/g, "script.Parent");
+		if (next !== text) fs.writeFileSync(file, next);
+	}
 }
 
 const SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])(\.{1,2}(?:\/[^"']*)?)\2/g;

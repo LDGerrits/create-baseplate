@@ -1,0 +1,15 @@
+import { Dependency } from "@flamework/core";
+import React from "@rbxts/react";
+import { type DailyRewardController } from "../../daily-reward/client/daily-reward-controller";
+import { DailyRewardPanel } from "../../daily-reward/client/daily-reward-panel";
+import { RoundTimer } from "../../round/client/round-timer";
+import { Layer } from "../../ui/client/layer";
+
+export function App() {
+	return (
+		<Layer>
+			<RoundTimer />
+			<DailyRewardPanel controller={Dependency<DailyRewardController>()} />
+		</Layer>
+	);
+}

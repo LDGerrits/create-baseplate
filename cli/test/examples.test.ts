@@ -39,8 +39,8 @@ test("an example found nowhere is named by file and first line, and other langua
 });
 
 test("in a multi-place game, an example of a place's UI root is found in the corpus moved into a place", () => {
-	const skill = '```tsx\nimport { Layer } from "../../../common/src/ui/client/layer";\n```\n';
-	const corpus = ['import { Layer } from "../ui/client/layer";'];
+	const skill = '```tsx\nimport { Layer } from "../../../../common/src/ui/client/layer";\n```\n';
+	const corpus = ['import { Layer } from "../../ui/client/layer";'];
 	const single = game({ "AGENTS.md": skill });
 	const multi = game({ "AGENTS.md": skill, "projects/common/src/.keep": "" });
 	assert.equal(examplesMissing(single, "typescript", corpus).length, 1);

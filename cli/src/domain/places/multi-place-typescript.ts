@@ -167,7 +167,8 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 	addSkillNotes(dir, skillNote(managed));
 }
 
-export const intoPlace = (code: string) => code.replace(/(\bfrom ")\.\.\/(?!\.\.\/)/g, "$1../../../common/src/");
+export const intoPlace = (code: string) =>
+	code.replace(/(\bfrom ")\.\.\/\.\.\/(?!\.\.\/)/g, "$1../../../../common/src/");
 
 const examplesIntoPlace = (skill: string) =>
 	skill.replace(/```tsx?\n\/\/ projects\/<place>\/src\/[^\n]*\n[\s\S]*?```/g, intoPlace);
@@ -191,5 +192,5 @@ function placePaths(text: string) {
 
 const skillNote = (managed: Managed) =>
 	managed === "full"
-		? "> This game has several places (see `AGENTS.md`). Below, `world/`, `src/world.d.ts`, `tests/e2e/`, `build/`, `game.project.json`, the entry scripts and the UI root (`src/server/runtime.server.ts`, `src/client/runtime.client.tsx`, `src/client/app.tsx`, `src/client/providers.tsx`) are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`, `mise run sync <place>`. The world is the place's `world/` and the shared `projects/common/world/` (`ReplicatedStorage.Assets`, `ServerStorage`, `MaterialService`), merged: `mise run sync <place>` writes an edit to the folder of the node it is in, so a place's own assets and props go in its `Assets.<Place>` and `ServerStorage.<Place>` folders (`projects/<place>/world/ReplicatedStorage/Assets/<Place>/`, `.../ServerStorage/<Place>/`)."
-		: "> This game has several places (see `AGENTS.md`). Below, `tests/e2e/`, `build/`, `game.project.json`, the entry scripts and the UI root (`src/server/runtime.server.ts`, `src/client/runtime.client.tsx`, `src/client/app.tsx`, `src/client/providers.tsx`) are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`.";
+		? "> This game has several places (see `AGENTS.md`). Below, `world/`, `src/world.d.ts`, `tests/e2e/`, `build/`, `game.project.json`, the entry scripts and the UI root (`src/app/server/runtime.server.ts`, `src/app/client/runtime.client.tsx`, `src/app/client/app.tsx`, `src/app/client/providers.tsx`) are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`, `mise run sync <place>`. The world is the place's `world/` and the shared `projects/common/world/` (`ReplicatedStorage.Assets`, `ServerStorage`, `MaterialService`), merged: `mise run sync <place>` writes an edit to the folder of the node it is in, so a place's own assets and props go in its `Assets.<Place>` and `ServerStorage.<Place>` folders (`projects/<place>/world/ReplicatedStorage/Assets/<Place>/`, `.../ServerStorage/<Place>/`)."
+		: "> This game has several places (see `AGENTS.md`). Below, `tests/e2e/`, `build/`, `game.project.json`, the entry scripts and the UI root (`src/app/server/runtime.server.ts`, `src/app/client/runtime.client.tsx`, `src/app/client/app.tsx`, `src/app/client/providers.tsx`) are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`.";

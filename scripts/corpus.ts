@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { rewritePaths } from "../cli/src/domain/layout/rojo-layout.ts";
-import { moveSources, rewriteImports } from "../cli/src/domain/layout/sides-first.ts";
+import { moveSources, rewriteImports, rewriteRootScripts } from "../cli/src/domain/layout/sides-first.ts";
 import { intoPlace } from "../cli/src/domain/places/multi-place-typescript.ts";
 
 export const CORPUS_DIR = path.resolve(import.meta.dirname, "..", "cli", "corpus");
@@ -37,9 +37,11 @@ export const overlaysOf = (language: Language): { name: string; flags: string[] 
 function inRojoLayout(from: string): string {
 	const moved = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-corpus-"));
 	fs.cpSync(from, moved, { recursive: true, filter: (file) => path.basename(file) !== OVERLAY_FILE });
-	rewriteImports(moved, moveSources(moved));
-	for (const entry of fs.readdirSync(path.join(moved, "src"), { recursive: true, withFileTypes: true })) {
-		if (!entry.isFile()) continue;
+	const moves = moveSources(moved);
+	rewriteRootScripts(moved, moves);
+	rewriteImports(moved, moves);
+	for (const entry of fs.readdirSync(moved, { recursive: true, withFileTypes: true })) {
+		if (!entry.isFile() || !/\.(luau|tsx?)$/.test(entry.name)) continue;
 		const file = path.join(entry.parentPath, entry.name);
 		fs.writeFileSync(file, rewritePaths(fs.readFileSync(file, "utf8")));
 	}

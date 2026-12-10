@@ -5,10 +5,10 @@ description: Add a feature to the game: a service, its network events, a control
 
 # Add a feature
 
-A small feature goes flat in the side folders: `src/server/<name>-service.ts` holding a `@Service()` class and, if the client takes part, `src/client/<name>-controller.ts` holding a `@Controller()` class. One with several files of its own gets a folder in kebab-case holding its sides: `src/daily-reward/server/`, `src/daily-reward/client/` and `src/daily-reward/shared/`. The entry scripts start every class in files named like that, so there is nothing to import. In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`. Then make it do something:
+Each feature gets a folder in kebab-case holding its sides: `src/daily-reward/server/`, `src/daily-reward/client/` and `src/daily-reward/shared/`. `server/daily-reward-service.ts` holds a `@Service()` class and, if the client takes part, `client/daily-reward-controller.ts` a `@Controller()` class. The entry scripts start every class in files named like that, so there is nothing to import. In a multi-place game the feature goes in `projects/common/src/` for every place, or in a place's own `src/`. Then make it do something:
 
 1. **Rules first.** Put the rules in the service, as methods a spec can call: ownership, cost, cooldowns, limits. The clients ask; nothing the client sends is true until the service checks it. Write the spec for each rule before the code that uses it (`write-tests` skill).
-2. **Network**, when client and server talk: events in a `shared/<name>-network.ts` that both import. Give each client-to-server event `rateLimit(<seconds>)` in `createServer`'s `middleware`, with `seconds` the fastest a real player does the action. The game's first request adds `rateLimit` (below) to `src/server/rate-limit.ts`. A daily reward's network is below.
+2. **Network**, when client and server talk: events in a `shared/<name>-network.ts` that both import. Give each client-to-server event `rateLimit(<seconds>)` in `createServer`'s `middleware`, with `seconds` the fastest a real player does the action. The game's first request adds `rateLimit` (below) to `src/app/server/rate-limit.ts`. A daily reward's network is below.
 3. **Controller.** Input and the server's events. What the UI shows goes in the game's state library, where it has one (the State section of `AGENTS.md`); without one, the controller keeps it and the UI subscribes to it (`.agents/skills/build-ui/SKILL.md`).
 4. **UI.** A component in `client/` with a story, and look at its picture (`mise run ui -- --filter <name>`): text cut off, overlap, the empty state.
 5. **End to end.** A request from the client through the real server and remotes in `tests/e2e/<name>.luau`, from the harness in the `write-tests` skill.
@@ -36,7 +36,7 @@ export const DailyRewardNetwork = Networking.createEvent<ClientToServer, ServerT
 The service makes its side with `DailyRewardNetwork.createServer({ middleware: { request: [rateLimit(0.2)], claim: [rateLimit(1)] } })`, and the controller with `DailyRewardNetwork.createClient({})`. The middleware drops a player's event that comes sooner than `seconds` after their last:
 
 ```ts
-// src/server/rate-limit.ts
+// src/app/server/rate-limit.ts
 import type { Networking } from "@flamework/networking";
 import { Players } from "@rbxts/services";
 

@@ -39,11 +39,9 @@ Keys and local paths go in `.env`: copy `.env.example`, which lists each one.
 
 ```
 src/
-  server/              code that runs on the server: its scripts and services
-  client/              code that runs on the player's device: the UI root, its scripts and controllers
-  shared/              code that runs on both: remotes, types
-  ui/client/           the UI's building blocks
-                       an area with several files of its own gets a folder like ui/, holding its sides
+  app/                 startup and wiring: the entry scripts and the UI root
+  ui/                  the UI's building blocks
+                       each feature gets a folder beside these, with server/, client/ and shared/ inside
 tests/e2e/             end-to-end tests
 world/                 the map and lighting, edited in Studio and synced back
 wally.toml             the Roblox packages

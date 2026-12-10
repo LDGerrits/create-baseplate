@@ -61,7 +61,7 @@ To remove it, `mise run add -- --data none`, which takes out player data and the
 
 ## Player data: Lapis
 
-`--data lapis` adds the same, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. The data's check, `isPlayerData`, and the collection's migrations (`PLAYER_DATA_COLLECTION`) sit beside its shape in `src/player-data/shared/player-data.ts`; Lapis rejects data the check doesn't accept, and a spec runs what the first version saved through the migrations, so a field added without one fails the tests (in a Luau game: `COLLECTION` and `PlayerData.spec.luau` in `src/shared/`). Studio uses `@rbxts/lapis-mockdatastore`. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
+`--data lapis` adds the same, on [Lapis](https://github.com/nezuo/lapis): validated documents, with migrations for data saved before a field existed. The data's check, `isPlayerData`, and the collection's migrations (`PLAYER_DATA_COLLECTION`) sit beside its shape in `src/player-data/shared/player-data.ts`; Lapis rejects data the check doesn't accept, and a spec runs what the first version saved through the migrations, so a field added without one fails the tests (in a Luau game: `COLLECTION` and `PlayerData.spec.luau` in `src/shared/playerdata/`). Studio uses `@rbxts/lapis-mockdatastore`. Packages: `@rbxts/lapis`, `@rbxts/lapis-mockdatastore`.
 
 To remove it, `mise run add -- --data none`.
 
@@ -91,11 +91,11 @@ A [Luau game](/luau/) asks the same questions, with what Luau games use, and eac
 | Add-on | Packages (Wally) | Files |
 | --- | --- | --- |
 | `--managed partial` | | As in a TypeScript game: no `world/`, `sync` task, `edit-world` skill or publishing; the code alone is tested and typed |
-| `--places multi` | | Rogen's Luau layout: `<place>.rogen.json` at the root, shared code in `projects/common/src`, each place in `projects/<place>/` (see [Luau games](/luau/#several-places)); `projects/common/src/server/Places.luau`, which teleports players by place name, and its spec |
+| `--places multi` | | Rogen's Luau layout: `<place>.rogen.json` at the root, shared code in `projects/common/src`, each place in `projects/<place>/` (see [Luau games](/luau/#several-places)); `projects/common/src/places/server/Places.luau`, which teleports players by place name, and its spec |
 | `--ui react` | `jsdotlua/react`, `jsdotlua/react-roblox`, in place of Vide | `src/client/`'s root and mount script, and `Rem.luau`, in react-lua; React's `build-ui` skill and UI section in `AGENTS.md` |
 | `--state charm` | `littensy/charm`, `littensy/charm-sync`, with `littensy/vide-charm` or `littensy/react-charm` | Charm's section in `AGENTS.md`; with player data, the server's and client's `PlayerDataState.luau` signals and the scripts that sync them with CharmSync |
 | `--state reflex` | `littensy/reflex`, `littensy/react-reflex` (with `--ui react`) | Reflex's section in `AGENTS.md`; with player data, `Slices.luau`, the server's store and its broadcaster, the client's, and `PlayerDataSlice.luau` |
-| `--data profilestore` | `lm-loleris/profilestore`, a server package | `src/shared/PlayerData.luau`, the data's shape, and `src/server/PlayerData.server.luau`, the script that loads and saves it; `src/server/Coins.server.luau`, and, with a state library, `src/ui/client/Coins.luau` and its story |
+| `--data profilestore` | `lm-loleris/profilestore`, a server package | `src/shared/playerdata/PlayerData.luau`, the data's shape, and `src/server/playerdata/PlayerData.server.luau`, the script that loads and saves it; `src/server/coins/Coins.server.luau`, and, with a state library, `src/client/coins/Coins.luau` and its story |
 | `--data lapis` | `nezuo/lapis`, `nezuo/data-store-service-mock`, server packages | the same files, on Lapis |
 | `--components observers` | `sleitnick/observers` | Its section in `AGENTS.md` |
 | `--components jecs` | `ukendio/jecs` | Its section in `AGENTS.md` |

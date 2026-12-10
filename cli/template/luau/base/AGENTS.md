@@ -57,13 +57,16 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 ## Where code goes
 
-Code is in `src/`, by where it runs: a `server/` folder only on the server, never sent to clients (`ServerScriptService`; rules, validation and secrets go there); `client/` only on the player's device (`StarterPlayerScripts`, copied into each player); `shared/` on both (`ReplicatedStorage.Shared`), which can't require server or client code: the server's folders are empty on clients, and the check fails on client-visible code that reaches for `ServerScriptService` or `ServerStorage`. The game's own code sits in `src/server/`, `src/client/` and `src/shared/` directly, and `client/App.luau` is the UI root, which `Ui.client.luau` mounts.
+Code is in `src/`, one folder per feature, and inside it a folder for each side the feature has code on: `server/` runs only on the server, never sent to clients (`ServerScriptService`; rules, validation and secrets go there); `client/` only on the player's device (`StarterPlayerScripts`, copied into each player); `shared/` on both (`ReplicatedStorage.Shared`), which can't require server or client code: the server's folders are empty on clients, and the check fails on client-visible code that reaches for `ServerScriptService` or `ServerStorage`. A shop would be `src/shop/server/`, `src/shop/client/` (its screens too) and `src/shop/shared/`, a lowercase name since it is part of the require path. A new feature gets its own folder, even for one file. Name each file after what it holds: `InventoryService.luau`.
+
+Two folders aren't features:
+
+- `src/app/` starts the game and wires the features together. `app/client/App.luau` is the UI root, which `Ui.client.luau` mounts.
+- `src/ui/` holds the UI's building blocks, which know nothing of the game.
 
 Each system is a module and a script that starts it: a shop's `ShopService.luau` holds its state and rules and a `start` function, and `Shop.server.luau` beside it, a script Roblox runs when the server starts, calls it (`require(script.Parent.ShopService).start()`); a controller and its `.client.luau` script are the same on the client. Nothing lists them.
 
-An area of the game with several files of its own gets a folder, holding its sides: the UI's building blocks are in `src/ui/client/`, and a shop would be `src/shop/server/`, `src/shop/client/` and `src/shop/shared/`, a lowercase name since it is part of the require path. Keep a file flat until its area needs that. Name each file after what it holds: `InventoryService.luau`.
-
-Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.PlayerData)` is `src/shared/PlayerData.luau`, and `require(ReplicatedStorage.Shared.shop.ShopNetwork)` is `src/shop/shared/ShopNetwork.luau`. Client code requires other client code by where it lands in `StarterPlayerScripts`: `require(script.Parent.ui.Rem)` from `src/client/App.luau`.
+Require by instance path, the way `rogen where <file>` prints it: `require(ReplicatedStorage.Shared.shop.ShopNetwork)` is `src/shop/shared/ShopNetwork.luau`. Client code requires other client code by where it lands in `StarterPlayerScripts`: `require(script.Parent.Parent.ui.Rem)` from `src/app/client/App.luau`.
 
 Code meets in two ways. Require directly by default: a feature requires the service it needs. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, made with the `Signal` package: `changed = Signal.new() :: Signal.Signal<Player, number>`. Never a string-keyed event bus.
 
@@ -91,7 +94,7 @@ A failing test's trace names the instance and the file: `ServerScriptService.sho
 
 Vide from `ReplicatedStorage.Packages.Vide`. Look at each component's picture: `mise run ui` renders its story offline.
 
-`App` (`src/client/App.luau`) is a ScreenGui kept across respawns that holds the screens, and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `rem(1.5)` from `src/ui/client/Rem.luau`, read inside a function property so it follows the screen, so the UI fits a phone as well as a monitor.
+`App` (`src/app/client/App.luau`) is a ScreenGui kept across respawns that holds the screens, and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `rem(1.5)` from `src/ui/client/Rem.luau`, read inside a function property so it follows the screen, so the UI fits a phone as well as a monitor.
 
 ## World and Studio
 <!-- kit -->

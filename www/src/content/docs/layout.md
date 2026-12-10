@@ -26,8 +26,8 @@ A starter game puts its code in Rojo's standard folders (`--layout rojo`, the de
 
 ```
 src/
-  server/              each system's module and the script that starts it
-    shop/              an area with several files: ShopService.luau, Shop.server.luau, ShopService.spec.luau
+  server/              the startup and wiring that runs on the server
+    shop/              a feature: ShopService.luau, Shop.server.luau, ShopService.spec.luau
   client/              App.luau (the UI root) and Ui.client.luau, which mounts it
     ui/                the UI's building blocks and their stories
     shop/              ShopController.luau, ShopPanel.luau
@@ -36,21 +36,19 @@ src/
 default.project.json   mounts src/server, src/client and src/shared on their services; written by hand, tracked
 ```
 
-Beside `src/` are the same `tests/e2e/`, `world/` (not with `--managed partial`), `.agents/`, `.baseplate/` and `mise.toml` as in the Rogen layout below. A TypeScript game is the same with `.ts` files, compiled to `out/`, which `default.project.json` mounts. There is no `default.rogen.json` and no Rogen section in `AGENTS.md`; `--layout rogen` has both. Code sits directly in the side folders; an area with several files of its own is a folder of the same name in each side that has code for it, and the check refuses a `server`, `client` or `shared` folder inside a side.
+Beside `src/` are the same `tests/e2e/`, `world/` (not with `--managed partial`), `.agents/`, `.baseplate/` and `mise.toml` as in the Rogen layout below. A TypeScript game is the same with `.ts` files, compiled to `out/`, which `default.project.json` mounts. There is no `default.rogen.json` and no Rogen section in `AGENTS.md`; `--layout rogen` has both. What starts the game and wires it together sits directly in the side folders; each feature is a folder of the same name in each side that has code for it, and the check refuses a `server`, `client` or `shared` folder inside a side.
 
 `.baseplate/tooling/` holds Baseplate's tooling: the mise tasks (`tasks.toml`, which `mise.toml` includes), the scripts they run and the hooks' code. It isn't the game's to edit: the guard keeps agents out of it, `create-baseplate sync` replaces it whole with each version (Renovate's update of the `version` in `.baseplate/project.json` runs that sync), and `.gitattributes` marks it generated, so reviews collapse it. To change what a task does, define a task of the same name in `mise.toml`, which takes precedence over Baseplate's; the check's rules are switched in `.baseplate/project.json`'s `rules`. Its `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml` are the kit's npm packages, installed into `node_modules` here, which git ignores.
 
 ### A folder per feature, with Rogen
 
-`--layout rogen` keeps an area's `server/`, `client/` and `shared/` code together in one folder, which Rogen places in the game from the folder names; a game made with `--places multi` is laid out this way too. A TypeScript game:
+`--layout rogen` keeps a feature's `server/`, `client/` and `shared/` code together in one folder, which Rogen places in the game from the folder names; a game made with `--places multi` is laid out this way too. A TypeScript game:
 
 ```
 src/
-  server/              the entry script, which starts Flamework, and the services
-  client/              the entry script, the UI root (app.tsx) and the controllers
-  shared/              network events and types
+  app/                 startup and wiring: the entry scripts and the UI root (client/app.tsx)
   ui/client/           the UI's building blocks
-  shop/                an area with several files of its own: server/, client/, shared/
+  shop/                a feature: its services, controllers and screens in server/, client/, shared/
 tests/e2e/             end-to-end tests
 world/                 the map and lighting, edited in Studio and synced back (not with --managed partial)
 .agents/               agents' skills, and the shim every agent tool's hooks call
@@ -62,11 +60,9 @@ A [Luau game](/luau/), with Rogen:
 
 ```
 src/
-  server/              each system's module and the script that starts it
-  client/              the UI root and the script that mounts it, controllers
-  shared/              remotes and types
+  app/                 startup and wiring: the UI root (client/App.luau) and the script that mounts it
   ui/client/           the UI's building blocks
-  shop/                an area with several files of its own: server/, client/, shared/
+  shop/                a feature: each system's module and script, in server/, client/, shared/
 tests/e2e/             end-to-end tests
 world/                 the map and lighting, edited in Studio and synced back (not with --managed partial)
 wally.toml, wally.lock the Roblox packages
@@ -84,7 +80,7 @@ With `--places multi`, laid out as [Rogen](https://github.com/LDGerrits/rogen) d
 
 ```
 projects/
-  common/src/            code every place shares: server/, client/, shared/ and areas' folders
+  common/src/            code every place shares, a folder per feature
   common/world/          the world every place shares: ReplicatedStorage/Assets, ServerStorage, MaterialService
   lobby/                 a place: default.rogen.json, src/ (its entry scripts and UI root), world/, tests/e2e/
   game/                  another place, laid out the same
@@ -95,13 +91,13 @@ Below, `src/` is in `projects/common/src/` in a multi-place game, except the ent
 
 ## What each add-on adds
 
-In a TypeScript game; a Luau game's are listed in [add-ons](/add-ons/#in-a-luau-game).
+Paths are the Rogen layout's; in Rojo's, the side comes first and `app/` is the side folder itself (`src/client/store.ts`). In a TypeScript game; a Luau game's are listed in [add-ons](/add-ons/#in-a-luau-game).
 
 | Add-on | Files |
 | --- | --- |
 | `--ui vide` | Vide's packages and JSX settings in place of React's, the entry script, `mount`, `Layer` and rem in Vide, without React's providers, and its section of `AGENTS.md`. In a Luau game, Vide is the default, and `--ui react` swaps in react-lua's. |
 | `--state charm` | Charm's packages and its section of `AGENTS.md`; with player data, in `src/player-data/`: `server/player-data-state.ts` (the server's signal), `shared/player-data-network.ts`, `client/player-data-state.ts` and `client/player-data-controller.ts`, which CharmSync keeps in step, and `client/use-player-data.ts`, what the UI reads. |
-| `--state reflex` | Reflex's packages and its section of `AGENTS.md`; with player data, `src/shared/slices.ts`, `src/shared/store-network.ts`, the server's store with its broadcaster (`src/server/store.ts`) and the client's with its receiver (`src/client/store.ts`), `src/player-data/shared/player-data-slice.ts` with its spec, `src/player-data/client/use-player-data.ts`, what the UI reads, and the `ReflexProvider` in `src/client/providers.tsx`. |
+| `--state reflex` | Reflex's packages and its section of `AGENTS.md`; with player data, `src/app/shared/slices.ts`, `src/app/shared/store-network.ts`, the server's store with its broadcaster (`src/app/server/store.ts`) and the client's with its receiver (`src/app/client/store.ts`), `src/player-data/shared/player-data-slice.ts` with its spec, `src/player-data/client/use-player-data.ts`, what the UI reads, and the `ReflexProvider` in `src/app/client/providers.tsx`. |
 | `--data profilestore`, `--data lapis` | `src/player-data/shared/player-data.ts` (the data's shape) and `src/player-data/server/player-data-service.ts`, which loads and saves it; the coins example, `src/coins/server/coins-service.ts` and, with a state library, `src/coins/client/coins.tsx` with its story, shown by `App`. |
 | `--components flamework`, `--components jecs` | No files: the package and its section of `AGENTS.md`; with Flamework's, the entry scripts also start each `<name>-component.ts`. |
 | `--assets asphalt` | `assets/`, `asphalt.toml`, `.baseplate/tooling/scripts/assets.ts`, and the generated `src/assets/shared/assets.luau` and `.d.ts` once you upload. |

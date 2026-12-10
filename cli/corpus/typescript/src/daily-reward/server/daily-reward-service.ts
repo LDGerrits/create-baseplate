@@ -1,6 +1,6 @@
 import { type OnStart, Service } from "@flamework/core";
+import { rateLimit } from "../../app/server/rate-limit";
 import { type CurrencyService } from "../../currency/server/currency-service";
-import { rateLimit } from "../../server/rate-limit";
 import { DailyRewardNetwork } from "../shared/daily-reward-network";
 
 export const REWARD = 100;

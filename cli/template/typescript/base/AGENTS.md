@@ -58,12 +58,12 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
 ## Where code goes
 
-Code is in `src/`, by where it runs: a `server/` folder only on the server, never sent to clients (rules, validation and secrets go there); `client/` only on the player's device; `shared/` on both, which can't import server or client code (ESLint enforces the sides). The game's own code sits in `src/server/`, `src/client/` and `src/shared/` directly:
+Code is in `src/`, one folder per feature, and inside it a folder for each side the feature has code on: `server/` runs only on the server, never sent to clients (rules, validation and secrets go there); `client/` only on the player's device; `shared/` on both, which can't import server or client code (ESLint enforces the sides). A shop would be `src/shop/server/`, `src/shop/client/` (its screens too) and `src/shop/shared/`. A new feature gets its own folder, even for one file. Name each file after what it holds: `inventory-service.ts`.
 
-- `server/runtime.server.ts` starts every Flamework service in a `server/` folder named `<name>-service.ts`, and `client/runtime.client.tsx` every controller in a `client/` folder named `<name>-controller.ts`, then mounts the UI. Their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported.
-- `client/app.tsx` is the UI root: the screens, in their layers. `client/providers.tsx` wraps it in what every screen reads.
+Two folders aren't features:
 
-An area of the game with several files of its own gets a folder, holding its sides: a shop would be `src/shop/server/`, `src/shop/client/` (its screens too) and `src/shop/shared/`. `src/ui/client/` holds the UI's building blocks, which know nothing of the game. Keep a file flat until its area needs that. Name each file after what it holds: `inventory-service.ts`.
+- `src/app/` starts the game and wires the features together. `app/server/runtime.server.ts` starts every Flamework service in a `server/` folder named `<name>-service.ts`, and `app/client/runtime.client.tsx` every controller in a `client/` folder named `<name>-controller.ts`, then mounts the UI. Their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported. `app/client/app.tsx` is the UI root, the screens in their layers, and `app/client/providers.tsx` wraps it in what every screen reads.
+- `src/ui/` holds the UI's building blocks, which know nothing of the game.
 
 Code meets in two ways. Import directly by default: a feature imports the service it needs. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, a `Signal` from `@rbxutil/signal`: `readonly changed = new Signal<[player: Player, coins: number]>();`. Never a string-keyed event bus.
 
@@ -86,7 +86,7 @@ Code meets in two ways. Import directly by default: a feature imports the servic
 
 React from `@rbxts/react`. Look at each component's picture: `mise run ui` renders its story offline.
 
-`App` (`src/client/app.tsx`) holds the screens, each in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` (`src/ui/client/rem.tsx`), then `UDim2.fromOffset(rem(12), rem(3))`, so the UI fits a phone as well as a monitor. When a second screen needs the same piece, make it a component in `src/ui/client/` with its story.
+`App` (`src/app/client/app.tsx`) holds the screens, each in a `Layer` (`src/ui/client/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` (`src/ui/client/rem.tsx`), then `UDim2.fromOffset(rem(12), rem(3))`, so the UI fits a phone as well as a monitor. When a second screen needs the same piece, make it a component in `src/ui/client/` with its story.
 
 ## World and Studio
 <!-- kit -->
