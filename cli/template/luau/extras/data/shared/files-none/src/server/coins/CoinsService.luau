@@ -1,0 +1,22 @@
+local Players = game:GetService("Players")
+
+local PlayerDataState = require(script.Parent.Parent.playerdata.PlayerDataState)
+local payout = require(script.Parent.Payout)
+
+local INTERVAL = 60
+
+local CoinsService = {}
+
+function CoinsService.start()
+	task.spawn(function()
+		while true do
+			task.wait(INTERVAL)
+
+			for _, player in Players:GetPlayers() do
+				PlayerDataState.update(player, payout)
+			end
+		end
+	end)
+end
+
+return CoinsService

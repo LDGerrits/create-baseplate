@@ -1,8 +1,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CharmSync = require(ReplicatedStorage.Packages.CharmSync)
-local PlayerDataRemotes = require(ReplicatedStorage.Shared.playerdata.PlayerDataRemotes)
+local PlayerDataNetwork = require(ReplicatedStorage.Shared.playerdata.PlayerDataNetwork)
 local PlayerDataState = require(script.Parent.PlayerDataState)
 
 CharmSync.client.addSignals({ playerData = PlayerDataState.set })
-PlayerDataRemotes.sync:connect(CharmSync.client.patch)
+PlayerDataNetwork.sync:connect(CharmSync.client.patch)

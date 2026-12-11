@@ -3,12 +3,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PlayerDataSlice = require(ReplicatedStorage.Shared.playerdata.PlayerDataSlice)
 local Reflex = require(ReplicatedStorage.Packages.Reflex)
 local Slices = require(ReplicatedStorage.Shared.Slices)
-local StoreRemotes = require(ReplicatedStorage.Shared.StoreRemotes)
+local StoreNetwork = require(ReplicatedStorage.Shared.StoreNetwork)
 
 local broadcaster = Reflex.createBroadcaster({
 	producers = Slices,
 	dispatch = function(player, actions)
-		StoreRemotes.dispatch:fire(player, actions)
+		StoreNetwork.dispatch:fire(player, actions)
 	end,
 	beforeDispatch = function(player, action)
 		return PlayerDataSlice.ownPlayerDataAction(player.Name, action)
@@ -21,7 +21,7 @@ local broadcaster = Reflex.createBroadcaster({
 	end,
 })
 
-StoreRemotes.start:connect(function(player)
+StoreNetwork.start:connect(function(player)
 	broadcaster:start(player)
 end)
 

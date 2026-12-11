@@ -28,13 +28,13 @@ A starter game puts its code in Rojo's standard folders, the side first. A Luau 
 src/
   server/              each system's module and the script that starts it
     playerdata/        an area with several files: PlayerData.server.luau, PlayerDataState.luau
-    coins/             Coins.server.luau, and Payout.luau, the rule it pays by, with its spec
+    coins/             CoinsService.luau (pays on a timer), Coins.server.luau, which starts it, and Payout.luau, the rule it pays by, with its spec
   client/              App.luau (the UI root) and Ui.client.luau, which mounts it
     ui/                the UI's building blocks and their stories
     coins/             Coins.luau and its story
     playerdata/        PlayerData.client.luau, PlayerDataState.luau
   shared/
-    playerdata/        PlayerData.luau, PlayerDataRemotes.luau
+    playerdata/        PlayerData.luau, PlayerDataNetwork.luau
 default.project.json   mounts src/server, src/client and src/shared on their services; written by hand, tracked
 ```
 
@@ -82,6 +82,6 @@ In a TypeScript game; a Luau game's are listed in [add-ons](/add-ons/#in-a-luau-
 | `--ui vide` | Vide's packages and JSX settings in place of React's, the entry script, `mount`, `Layer` and rem in Vide, without React's providers, and its section of `AGENTS.md`. In a Luau game, Vide is the default, and `--ui react` swaps in react-lua's. |
 | `--state charm` | Charm's packages and its section of `AGENTS.md`; with player data, in `src/server/player-data/player-data-state.ts` (the server's signal), `src/shared/player-data/player-data-network.ts`, `src/client/player-data/player-data-state.ts` and `src/client/player-data/player-data-controller.ts`, which CharmSync keeps in step, and `src/client/player-data/use-player-data.ts`, what the UI reads. |
 | `--state reflex` | Reflex's packages and its section of `AGENTS.md`; with player data, `src/shared/slices.ts`, `src/shared/store-network.ts`, the server's store with its broadcaster (`src/server/store.ts`) and the client's with its receiver (`src/client/store.ts`), `src/shared/player-data/player-data-slice.ts` with its spec, `src/client/player-data/use-player-data.ts`, what the UI reads, and the `ReflexProvider` in `src/client/providers.tsx`. |
-| `--data profilestore`, `--data lapis` | `src/shared/player-data/player-data.ts` (the data's shape) and `src/server/player-data/player-data-service.ts`, which loads and saves it; the coins example, `src/server/coins/coins-service.ts` and, with a state library, `src/client/coins/coins.tsx` with its story, shown by `App`. |
+| `--data profilestore`, `--data lapis` | `src/shared/player-data/player-data.ts` (the data's shape) and `src/server/player-data/player-data-service.ts`, which loads and saves it; the coins example, `src/server/coins/coins-service.ts`, its end-to-end test `tests/e2e/coins.luau` and, with a state library, `src/client/coins/coins.tsx` with its story, shown by `App`. |
 | `--components flamework`, `--components jecs` | No files: the package and its section of `AGENTS.md`; with Flamework's, the entry scripts also start each `<name>-component.ts`. |
 | `--assets asphalt` | `assets/`, `asphalt.toml`, `.baseplate/tooling/scripts/assets.ts`, and the generated `src/shared/assets/assets.luau` and `.d.ts` once you upload. |
