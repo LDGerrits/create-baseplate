@@ -150,7 +150,6 @@ const ONE_COPY = new Set([
 	"@rbxts/vide",
 	"@rbxts/charm",
 	"@rbxts/reflex",
-	"@rbxts/jecs",
 	"@flamework/core",
 	"@flamework/networking",
 	"@flamework/components",

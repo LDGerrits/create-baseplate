@@ -3,7 +3,6 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import { DOCS_DIR } from "./base/template.ts";
 import { oneTypoFrom } from "./base/typo.ts";
-import { ADD_HELP, runAdd } from "./commands/add/add-command.ts";
 import { adopt, runAdopt } from "./commands/adopt/adopt-command.ts";
 import { runCreate } from "./commands/create/create-command.ts";
 import { runDoc } from "./commands/doc/doc-command.ts";
@@ -18,7 +17,7 @@ const { version, engines } = createRequire(import.meta.url)("../package.json") a
 };
 const keepToolingTests = process.env.BASEPLATE_TOOLING_TESTS === "1";
 
-const COMMANDS = ["setup", "add", "adopt", "sync", "upgrade", "doc", "doctor", "help"];
+const COMMANDS = ["setup", "adopt", "sync", "upgrade", "doc", "doctor", "help"];
 
 const [command, ...rest] = process.argv.slice(2);
 
@@ -56,13 +55,6 @@ if (meant !== undefined) {
 }
 if (process.argv[2] === "doc") process.exit(runDoc(DOCS_DIR, process.argv.slice(3)));
 if (process.argv[2] === "doctor") process.exit(runDoctor(engines.node, process.argv.slice(3)));
-if (command === "add") {
-	if (rest.includes("--help") || rest.includes("-h")) {
-		console.log(ADD_HELP);
-		process.exit(0);
-	}
-	process.exit(await runAdd(version, rest, keepToolingTests));
-}
 if (process.argv[2] === "adopt") process.exit(await runAdopt(version, process.argv.slice(3)));
 const handoff = await runCreate(version, keepToolingTests);
 if (handoff !== undefined) process.exit(await adopt(version, handoff));

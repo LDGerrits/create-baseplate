@@ -35,10 +35,6 @@ flag "--json" help="Print it as JSON, for tools"
 '''
 run = 'node .baseplate/tooling/scripts/doc.ts {{usage.topic}} {% if usage.json %}--json{% endif %}'
 
-[add]
-description = "Change the game's add-ons (player data, state, UI, components, assets) as if it had been made with them, keeping its own changes, then install what they need: mise run add -- --data profilestore. Without a choice, lists the add-ons and what each can be"
-run = "node .baseplate/tooling/scripts/add.ts"
-
 [doctor]
 description = "Say what on this machine and in this game is ready and, for each problem, the command that fixes it: tools, packages, generated files, the commit hook, .env keys, Studio. Exits 1 only when something fails; --json for tools"
 usage = '''
@@ -57,12 +53,12 @@ run = "node .baseplate/tooling/scripts/check.ts"
 
 [ci]
 hide = true
-description = "check, without writing fixes: fails on unformatted code. On CI, and with `-- --all`, it also reruns the tooling's own checks when they haven't changed"
+description = "check, without writing fixes: fails on unformatted code. On CI, and with `--all`, it also reruns the tooling's own checks when they haven't changed"
 run = "node .baseplate/tooling/scripts/check.ts --ci"
 
 [test]
 quiet = true
-description = "Compile and run the tests offline in ree: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test -- shop), or -t <name regex>"
+description = "Compile and run the tests offline in ree: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>"
 depends = ["compile"]
 run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/test.ts" --'
 
@@ -96,7 +92,7 @@ usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts open"'
 
 ["studio:restart"]
-description = "Reopen Studio on a place built from world/ (after a sync that merged a pull), unless a mise run dev terminal holds it. Unsaved edits in Studio are lost: sync first"
+description = "Reopen Studio on a place built from world/ (after a save that merged a pull), unless a mise run dev terminal holds it. Unsaved edits in Studio are lost: save first"
 usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts restart"'
 
@@ -105,8 +101,8 @@ description = "End the session mise run studio started, closing its Studio witho
 usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts stop"'
 
-[sync]
-description = "Save the Studio place, write its world edits into world/ (while a forge session runs), list what changed since the last commit and check the map. A multi-place game names the place: mise run sync lobby"
+[save]
+description = "Save the Studio place, write its world edits into world/ (while a forge session runs), list what changed since the last commit and check the map. A multi-place game names the place: mise run save lobby"
 usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts sync" "node {root}/.baseplate/tooling/scripts/world-session.ts report" "node {root}/.baseplate/tooling/scripts/world-changes.ts"'
 
@@ -142,9 +138,6 @@ depends = ["publish:build"]
 run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_PUBLISH_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/publish.ts build/release.rbxl"'
 
 [errors]
-description = "Read-only: the errors first seen in a place version, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors -- 42, or -- --hours 6"
+description = "Read-only: the errors first seen in a place version, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors 42, or -- --hours 6"
 run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_ERRORS_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/errors.ts" --'
 
-[assets]
-description = "Upload the new and changed files in assets/ to Roblox and write their IDs as typed code; needs asphalt.toml's creator and ASPHALT_API_KEY in .env"
-run = "node .baseplate/tooling/scripts/with-env.ts ASPHALT_API_KEY -- node .baseplate/tooling/scripts/assets.ts"

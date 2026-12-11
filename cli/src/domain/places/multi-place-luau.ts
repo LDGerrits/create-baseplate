@@ -85,16 +85,6 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 	);
 	fs.appendFileSync(at(".gitignore"), gitignore(managed));
 	fs.appendFileSync(at(".styluaignore"), "/projects/*/build\n");
-	if (fs.existsSync(at("asphalt.toml"))) {
-		fs.writeFileSync(
-			at("asphalt.toml"),
-			replaceIn(
-				read("asphalt.toml"),
-				'output_path = "src/shared/assets"',
-				'output_path = "projects/common/src/shared/assets"',
-			).replaceAll("src/shared/assets/Assets.luau", "projects/common/src/shared/assets/Assets.luau"),
-		);
-	}
 
 	const settings: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(JSON.parse(read(".vscode/settings.json")) as Record<string, unknown>)) {
@@ -140,5 +130,5 @@ const intoPlace = (code: string) =>
 
 const skillNote = (managed: Managed) =>
 	managed === "full"
-		? "> This game has several places (see `AGENTS.md`). Below, `world/`, the UI root and the script that mounts it (`src/client/App.luau`, `src/client/Ui.client.luau`), `tests/e2e/`, `build/`, `default.project.json`, `game.project.json` and `sourcemap.json` are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`, `mise run sync <place>`. The world is the place's `world/` and the shared `projects/common/world/` (`ReplicatedStorage.Assets`, `ServerStorage`, `MaterialService`), merged: `mise run sync <place>` writes an edit to the folder of the node it is in, so a place's own assets and props go in its `Assets.<Place>` and `ServerStorage.<Place>` folders (`projects/<place>/world/ReplicatedStorage/Assets/<Place>/`, `.../ServerStorage/<Place>/`)."
+		? "> This game has several places (see `AGENTS.md`). Below, `world/`, the UI root and the script that mounts it (`src/client/App.luau`, `src/client/Ui.client.luau`), `tests/e2e/`, `build/`, `default.project.json`, `game.project.json` and `sourcemap.json` are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`, `mise run save <place>`. The world is the place's `world/` and the shared `projects/common/world/` (`ReplicatedStorage.Assets`, `ServerStorage`, `MaterialService`), merged: `mise run save <place>` writes an edit to the folder of the node it is in, so a place's own assets and props go in its `Assets.<Place>` and `ServerStorage.<Place>` folders (`projects/<place>/world/ReplicatedStorage/Assets/<Place>/`, `.../ServerStorage/<Place>/`)."
 		: "> This game has several places (see `AGENTS.md`). Below, the UI root and the script that mounts it (`src/client/App.luau`, `src/client/Ui.client.luau`), `tests/e2e/`, `build/`, `default.project.json`, `game.project.json` and `sourcemap.json` are each place's, under `projects/<place>/`, and the rest of `src/` is shared, in `projects/common/src/`. Run forge, ror and rojo from the place's folder, and name the place: `mise run dev <place>`.";

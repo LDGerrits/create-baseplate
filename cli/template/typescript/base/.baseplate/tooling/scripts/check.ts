@@ -2,7 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { hintsFor } from "../hooks/hints.ts";
 import { mappedIn } from "../lib/game.ts";
-import { editorProblems, lintProblems, luauLspProblems, seleneProblems, styluaProblems } from "./known.ts";
+import {
+	editorProblems,
+	lintProblems,
+	luauLspProblems,
+	seleneProblems,
+	sourceProblems,
+	styluaProblems,
+} from "./known.ts";
 import { prepare, ROOT, runCheck, type Step, workflowFiles } from "./steps.ts";
 
 const model = prepare();
@@ -35,13 +42,15 @@ const steps: Step[] = [
 		off: model.tools.biome ? undefined : "no biome.json",
 	},
 	{ name: "compile", command: "mise run --quiet --skip-deps compile", needs: FORMATTED },
-	{ name: "sources", command: "node .baseplate/tooling/scripts/check-sources.ts", needs: FORMATTED },
+	{
+		name: "sources",
+		command: "node .baseplate/tooling/scripts/check-sources.ts",
+		needs: FORMATTED,
+		perFile: { read: sourceProblems },
+	},
 	...(nothingToPin
 		? []
 		: [{ name: "pins", command: "node .baseplate/tooling/scripts/check-pins.ts", needs: ["generate"] }]),
-	...(model.assets
-		? [{ name: "assets", command: "node .baseplate/tooling/scripts/assets.ts --check", needs: FORMATTED }]
-		: []),
 	{
 		name: "agent-files",
 		command: "node .baseplate/tooling/scripts/agent-files.ts --check",

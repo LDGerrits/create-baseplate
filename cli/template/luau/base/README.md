@@ -21,7 +21,7 @@ mise tasks         # the tasks, with what each does (--hidden adds those other t
 mise run play      # play the game here, without Studio (--window to play it yourself; F8 flags a bug for your agent)
 mise run check     # formats, compiles, lints, tests and renders the UI; should pass
 mise run dev       # open Studio on the world, serve the code
-mise run sync      # write Studio's world edits into world/
+mise run save      # write Studio's world edits into world/
 mise run doctor    # something not working? says what is missing and how to fix it
 ```
 

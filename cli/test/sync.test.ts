@@ -160,7 +160,7 @@ test("refuses to sync a game whose add-on this version doesn't have, rather than
 });
 
 test("updates a game's agent files from an older template, keeping its own edits", () => {
-	const dir = createGame("--state", "charm");
+	const dir = createGame();
 	const base = readBase(dir);
 	const skill = ".agents/skills/write-tests/SKILL.md";
 	const current = base.files[skill] ?? "";

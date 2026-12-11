@@ -2,12 +2,10 @@ export const languages = [
 	{
 		value: "luau",
 		label: "Luau",
-		included: "Remo, t, Janitor, Signal, Jest, UI Labs",
 	},
 	{
 		value: "typescript",
 		label: "TypeScript",
-		included: "Flamework, t, Janitor, Signal, Jest, UI Labs",
 	},
 ] as const;
 

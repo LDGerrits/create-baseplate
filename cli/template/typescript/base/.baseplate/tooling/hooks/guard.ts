@@ -5,6 +5,7 @@ import { checkKnownRaised, checkOffAdded, rulesTurnedOff } from "../lib/rules.ts
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { runsScript } from "./shell-words.ts";
+import { writesTooling } from "./tooling-writes.ts";
 import { isShell, stampShell } from "./written.ts";
 
 export interface Payload {
@@ -27,10 +28,6 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 		[/^(out|include)\//, "the compiler writes it: edit its TypeScript source and run `mise run check`"],
 		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
 		[/^node_modules\//, "pnpm writes it: `pnpm add <package>`, or a patch with `pnpm patch`"],
-		[
-			/^(projects\/common\/)?src\/shared\/assets\/assets\.(luau|d\.ts)$/,
-			"`mise run assets` writes it with Asphalt from assets/: add or change files there and run `mise run assets`",
-		],
 		[
 			settings.template ? /^\.baseplate\/(?!tooling\/|project\.json$)/ : /^\.baseplate\/(?!project\.json$)/,
 			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
@@ -114,6 +111,9 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 	}
 	if (/\b(npm|pnpm|yarn|bun)\s+pkg\s+(set|delete)\b[^|;&\n]*\bbaseplate\b/.test(bare)) {
 		return "`.baseplate/project.json` records what the user chose, including the check's steps and rules they turn off: only the user changes it.";
+	}
+	if (!settings.template && writesTooling(command)) {
+		return ".baseplate/ is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. Leave it as it is; to change what the check does, ask the user.";
 	}
 	const manager = settings.packageManager;
 	const others = ["pnpm", "npm", "yarn", "bun"].filter((name) => name !== manager).join("|");

@@ -144,6 +144,11 @@ function unthrottledRemotes(files: Map<string, string>): string[] {
 			}
 			const text = found.text.trim();
 			const validators = topLevel(balanced(text, text.indexOf("(")).slice(1, -1));
+			if (/\bthrottleMiddleware\s*\(\s*(?:0+(?:\.0*)?|\.0+)\s*[,)]/.test(text)) {
+				problems.push(
+					`${file}:${line}: the remote "${key}" is throttled to once in 0 seconds, which is no throttle. Give throttleMiddleware an interval that fits the action.`,
+				);
+			}
 			if (!/\bthrottleMiddleware\b/.test(text)) {
 				problems.push(
 					`${file}:${line}: the remote "${key}" takes what clients send with no throttle, so a client can send it as often as it likes. Add \`.middleware(Remo.throttleMiddleware(<seconds>))\` at a rate that fits the action, or, if any client may send it freely, put \`-- trusts-client: <why>\` on the line above.`,

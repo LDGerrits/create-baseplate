@@ -164,7 +164,7 @@ export function checkOffCheck(host: DoctorHost): Check | undefined {
 	return warn(
 		"check-off",
 		`The check leaves out ${off.map(([step, why]) => `${step} (${why})`).join(", ")}, turned off in .baseplate/project.json's check.off. Until they are back on, what they cover isn't checked.`,
-		"mise run check -- --include-off shows what they report; fix it, then delete the step's line from check.off in .baseplate/project.json",
+		"mise run check --include-off shows what they report; fix it, then delete the step's line from check.off in .baseplate/project.json",
 	);
 }
 
@@ -174,7 +174,7 @@ export function checkKnownCheck(host: DoctorHost): Check | undefined {
 	return warn(
 		"check-known",
 		`The check lets through problems recorded in .baseplate/project.json's check.known: ${knownSummary(known)}. More than that in a file fails.`,
-		"mise run check -- --include-off shows them; as you fix them, lower or delete their counts in .baseplate/project.json",
+		"mise run check --include-off shows them; as you fix them, lower or delete their counts in .baseplate/project.json",
 	);
 }
 
@@ -230,7 +230,6 @@ function taskOf(key: string): string | undefined {
 	if (/^ROBLOX_(OPEN_CLOUD_API_KEY|UNIVERSE_ID|PLACE_ID)$/.test(key)) return "test:engine";
 	if (key.startsWith("ROBLOX_PUBLISH_")) return "publish";
 	if (key.startsWith("ROBLOX_ERRORS_")) return "errors";
-	if (key.startsWith("ASPHALT_")) return "assets";
 	return undefined;
 }
 

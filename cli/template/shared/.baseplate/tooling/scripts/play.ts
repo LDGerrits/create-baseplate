@@ -5,7 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { FLAGS, flagFor, flagsIn, noteOf, takeFlag } from "../lib/flags.ts";
+import { FLAGS, flagFor, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
 import {
 	ACTIONS,
@@ -20,18 +20,19 @@ import {
 } from "../lib/play-actions.ts";
 import { scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { studioDefaults } from "./studio.ts";
+import { isWsl, type WindowsRur, windowsRur } from "./windows-rur.ts";
 
 const HELP = `mise run play                      start the game, wait 3 s, save a picture, report errors
-mise run play -- <action>...       do these in order, then save a last picture (build/play/end.png)
-mise run play -- --window          open a window and play it yourself; F8 flags a moment, with a note
-mise run play -- --flag            go back to the last flagged moment: what was on screen, the note,
+mise run play <action>...       do these in order, then save a last picture (build/play/end.png)
+mise run play --window          open a window and play it yourself; F8 flags a moment, with a note
+mise run play --flag            go back to the last flagged moment: what was on screen, the note,
                                    and the game as it was, to look into with actions (--flag <name>
                                    for an older one)
 
 Actions, each one argument:
 ${ACTIONS}
 
-  mise run play -- "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
+  mise run play "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
 
 Walking into a part fires its Touched only on the client here; "touch <part>" fires the server's too.
 
@@ -39,7 +40,12 @@ Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio in
 text in the pictures and the character can't walk, as Studio supplies both.`;
 
 // Engine messages about the offline engine itself, which say nothing about the game.
-const NOISE = [/^Roblox's default player scripts/, /^Failed to load animation/, /^Workspace\.StreamingEnabled\b/];
+const NOISE = [
+	/^Roblox's default player scripts/,
+	/Roblox API services available/,
+	/^Failed to load animation/,
+	/^Workspace\.StreamingEnabled\b/,
+];
 
 let args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -70,7 +76,7 @@ if (flagged.asked) {
 	if (name === undefined || !all.includes(name)) {
 		console.error(
 			name === undefined
-				? "✗ nothing is flagged yet: play with `mise run play -- --window` and press F8 at the moment you mean"
+				? "✗ nothing is flagged yet: play with `mise run play --window` and press F8 at the moment you mean"
 				: `✗ no flag ${name}. The flags: ${all.join(", ") || "none"}`,
 		);
 		process.exit(1);
@@ -88,12 +94,22 @@ else if (!process.env.RUR_ROBLOX_CONTENT && process.platform === "linux") {
 
 const project = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 
+/** rur's Windows build, where WSL can use it; otherwise says what will be worse for it. */
+async function onWindows(otherwise: string): Promise<WindowsRur | undefined> {
+	const found = await windowsRur(gameRoot());
+	if (typeof found !== "string") return found;
+	console.log(`! ${found}, so ${otherwise}`);
+	return undefined;
+}
+
 if (window) {
+	const windows = isWsl() ? await onWindows("the window runs on Linux, where it is slow") : undefined;
 	const before = new Set(flagsIn(FLAGS));
 	const size = flag === -1 ? [] : ["--viewport", viewport];
 	console.log("Playing in a window. F8 flags a moment for your agent: type what's wrong, then Enter.");
-	const run = spawnSync("rur-native", ["play", project, "--out", OUT, "--flags", FLAGS, ...size], {
+	const run = spawnSync(windows?.exe ?? "rur-native", ["play", project, "--out", OUT, "--flags", FLAGS, ...size], {
 		stdio: "inherit",
+		env: windows?.env ?? process.env,
 	});
 	if (run.error) console.error(`✗ couldn't start rur (${run.error.message}); run it through mise: mise run play`);
 	const made = flagsIn(FLAGS).filter((name) => !before.has(name));
@@ -120,11 +136,19 @@ interface Reply {
 	output?: { lines: { kind: string; message: string; side?: string }[]; skipped?: number };
 }
 
+// Everything runs on Linux but the replay of a flag from a Windows window.
+const windows =
+	moment !== undefined && isWsl() && savedOnWindows(moment)
+		? await onWindows("the replay runs on Linux, whose picture differs a little")
+		: undefined;
+const forRur = windows?.path ?? ((file: string) => path.resolve(file));
 const session =
 	moment === undefined
 		? [project, "--viewport", viewport]
-		: ["--replay", flagFor(moment, process.cwd(), path.join(OUT, "flag")), "--session"];
-const rur = spawn("rur-native", ["play", ...session, "--headless", "--out", OUT]);
+		: ["--replay", flagFor(moment, forRur(process.cwd()), path.join(OUT, "flag")), "--session"];
+const rur = spawn(windows?.exe ?? "rur-native", ["play", ...session, "--headless", "--out", OUT], {
+	env: windows?.env ?? process.env,
+});
 let log = "";
 rur.stderr.on("data", (data) => {
 	log = (log + data).slice(-4000);
@@ -209,8 +233,8 @@ async function step(seconds: number, events: object[] = []) {
 
 async function shoot(name: string) {
 	const file = path.join(OUT, `${name}.png`);
-	await send({ cmd: "screenshot", file: path.resolve(file) });
-	console.log(`▣ ${shown(file)}`);
+	await send({ cmd: "screenshot", file: forRur(file) });
+	console.log(`▣ ${shown(file)}  at ${time.toFixed(1)} s`);
 }
 
 async function evaluate(side: "server" | "client", source: string): Promise<unknown[] | undefined> {

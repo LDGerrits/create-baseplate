@@ -208,13 +208,13 @@ A Roblox game in ${LANGUAGE_NAME[model.language]} that existed before Baseplate'
 	const left = Object.entries(off);
 	if (left.length > 0) {
 		parts.push(
-			`The check leaves out ${left.map(([step, why]) => `\`${step}\` (${why})`).join(", ")}: the project's code failed ${left.length === 1 ? "it" : "them"} when Baseplate was added, so ${left.length === 1 ? "it is" : "they are"} turned off in \`.baseplate/project.json\`'s \`check.off\`, and what ${left.length === 1 ? "it covers isn't" : "they cover aren't"} checked yet. \`mise run check -- --include-off\` runs ${left.length === 1 ? "it" : "them"} to show what ${left.length === 1 ? "it reports" : "they report"}. When asked to fix one, fix what it reports and delete its line from that list; never add a step to it yourself (a hook stops it).`,
+			`The check leaves out ${left.map(([step, why]) => `\`${step}\` (${why})`).join(", ")}: the project's code failed ${left.length === 1 ? "it" : "them"} when Baseplate was added, so ${left.length === 1 ? "it is" : "they are"} turned off in \`.baseplate/project.json\`'s \`check.off\`, and what ${left.length === 1 ? "it covers isn't" : "they cover aren't"} checked yet. \`mise run check --include-off\` runs ${left.length === 1 ? "it" : "them"} to show what ${left.length === 1 ? "it reports" : "they report"}. When asked to fix one, fix what it reports and delete its line from that list; never add a step to it yourself (a hook stops it).`,
 		);
 	}
 	const counted = Object.keys(known);
 	if (counted.length > 0) {
 		parts.push(
-			`The check lets through the problems ${counted.map((step) => `\`${step}\``).join(", ")} found in the project's code when Baseplate was added, which \`.baseplate/project.json\`'s \`check.known\` counts by file. A file with more than its count fails the check, as does any problem in a file not listed (a renamed or moved file counts as a new one), so what you write is checked. \`mise run check -- --include-off\` shows them all. When you fix some, lower the file's count or delete its entry; never add one or raise one yourself (a hook stops it).`,
+			`The check lets through the problems ${counted.map((step) => `\`${step}\``).join(", ")} found in the project's code when Baseplate was added, which \`.baseplate/project.json\`'s \`check.known\` counts by file. A file with more than its count fails the check, as does any problem in a file not listed (a renamed or moved file counts as a new one), so what you write is checked. \`mise run check --include-off\` shows them all. When you fix some, lower the file's count or delete its entry; never add one or raise one yourself (a hook stops it).`,
 		);
 	}
 	return [...parts, READ_ALONE].join("\n\n");
@@ -232,7 +232,7 @@ function testsOf(model: Model): string {
 	if (model.jestSpecs) {
 		return `## Tests
 
-\`mise run test\` runs the project's specs offline in ree, an emulated Roblox engine, in a few seconds; \`mise run test -- <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. ree emulates most of the engine, not characters, physics or the real DataStore: say so when a test needs them. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec.`;
+\`mise run test\` runs the project's specs offline in ree, an emulated Roblox engine, in a few seconds; \`mise run test <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. ree emulates most of the engine, not characters, physics or the real DataStore: say so when a test needs them. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec.`;
 	}
 	if (model.hasSpecs) {
 		return `## Tests

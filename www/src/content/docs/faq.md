@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: Keeping a game up to date, npm and yarn, Rogen, Studio, removing an add-on, and which agents it works with.
+description: Keeping a game up to date, npm and yarn, Rogen, Studio, another library, and which agents it works with.
 ---
 
 ## How do I keep my game up to date?
@@ -15,11 +15,11 @@ The template's agent files (`AGENTS.md`, the skills, the hooks and the agent too
 	"version": "0.3.0",
 	"language": "luau",
 	"start": "starter",
-	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "observers", "assets": "asphalt" }
+	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "none", "assets": "none" }
 }
 ```
 
-To take a later improvement, create a game with the same add-ons from the old and the new version (`pnpm create baseplate@<version> …`), compare the two, and apply what you want. `cli/CHANGELOG.md` in Baseplate's repository says what each release changed.
+To take a later improvement, create a game from the old and the new version (`pnpm create baseplate@<version> …`), compare the two, and apply what you want. `cli/CHANGELOG.md` in Baseplate's repository says what each release changed.
 
 ## Can I use npm or yarn?
 
@@ -54,9 +54,9 @@ Then set `rojoAlias: "rogen"` in `rbx-forge.config.ts`, so `mise run dev` runs `
 
 Not for the loop: `mise run check`, the tests (in ree) and the UI pictures (with rur) run without it, on Linux, macOS, Windows and in cloud agents. Studio is needed to edit the map and play the game (`mise run dev`), to run the specs in a real engine locally (`mise run test:engine`; CI uses Open Cloud instead), and for text in the UI pictures, which rur draws with Studio's fonts. See [the world and Studio](/world-and-studio/).
 
-## How do I remove an add-on?
+## Can I use a different library?
 
-By hand; [Add-ons](/add-ons/) lists what each one adds and how to take it out. The quickest way to see what one changed is to create two games, one without it, and compare them.
+Yes, in your code: the starter comes with one set (see [the starter](/add-ons/)), and nothing in the check stops you from swapping Charm for another state library, say. There is no flag for it, and the skills and `AGENTS.md` describe the libraries the game came with, so edit them when you change one.
 
 ## Which agents does it work with?
 

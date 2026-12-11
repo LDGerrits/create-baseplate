@@ -1,3 +1,0 @@
-## Components
-
-Behaviour attaches to tagged instances with [Observers](https://sleitnick.github.io/RbxObservers/) (`ReplicatedStorage.Packages.Observers`): `Observers.observeTag(tag, function(instance) ... end)` runs for each instance with the tag in the workspace, now and later, and the function it returns when the instance loses the tag or leaves. Put what the instance needs in the first and undo it in the second, and keep the work itself in a function a spec can call on an instance of its own. Observers also follows players, characters, attributes and properties (`observePlayer`, `observeCharacter`, `observeAttribute`, `observeProperty`); each is documented in its file in `Packages/_Index/sleitnick_observers@*/observers/lib/`.

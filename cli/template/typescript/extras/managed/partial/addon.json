@@ -21,8 +21,8 @@
 		},
 		{
 			"file": ".env.example",
-			"from": "(test:engine, ui, publish, errors and, with Asphalt, assets)",
-			"to": "(test:engine, ui, errors and, with Asphalt, assets)"
+			"from": "(test:engine, ui, publish and errors)",
+			"to": "(test:engine, ui and errors)"
 		},
 		{
 			"file": ".gitignore",
@@ -71,7 +71,7 @@
 		},
 		{
 			"file": "README.md",
-			"from": "mise run dev       # compile on save, open Studio on the world, serve the code\nmise run sync      # write Studio's world edits into world/\n",
+			"from": "mise run dev       # compile on save, open Studio on the world, serve the code\nmise run save      # write Studio's world edits into world/\n",
 			"to": "mise run dev       # compile on save, serve the code to Studio\n"
 		},
 		{

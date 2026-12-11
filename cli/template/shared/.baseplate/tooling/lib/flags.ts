@@ -25,6 +25,16 @@ export function noteOf(flag: string): string {
 	}
 }
 
+/** Whether rur's Windows build saved the flag. Only that build replays it to the same picture. */
+export function savedOnWindows(flag: string): boolean {
+	try {
+		const bundle = JSON.parse(fs.readFileSync(path.join(flag, "bundle.json"), "utf8"));
+		return String(bundle.build?.exe).endsWith(".exe");
+	} catch {
+		return false;
+	}
+}
+
 /**
  * A copy of the flag, in `into`, that replays the game in `cwd`: rur replays in the folder the flag
  * was saved from, which isn't this one after a move, or in another worktree.
@@ -33,7 +43,7 @@ export function flagFor(flag: string, cwd: string, into: string): string {
 	fs.cpSync(flag, into, { recursive: true });
 	const file = path.join(into, "bundle.json");
 	const bundle = JSON.parse(fs.readFileSync(file, "utf8")) as { options?: { cwd?: string } };
-	if (bundle.options) bundle.options.cwd = path.resolve(cwd);
+	if (bundle.options) bundle.options.cwd = cwd;
 	fs.writeFileSync(file, JSON.stringify(bundle));
 	return into;
 }

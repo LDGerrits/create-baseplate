@@ -264,12 +264,12 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		...(baseline === undefined || Object.keys(baseline.known).length === 0
 			? []
 			: [
-					`The project's code already has problems, which are recorded by file in .baseplate/project.json's check.known and let through: ${knownSummary(baseline.known)}. These steps stay on, so a new problem fails the check. \`mise run check -- --include-off\` shows the recorded ones; as you fix them, lower or delete their counts.`,
+					`The project's code already has problems, which are recorded by file in .baseplate/project.json's check.known and let through: ${knownSummary(baseline.known)}. These steps stay on, so a new problem fails the check. \`mise run check --include-off\` shows the recorded ones; as you fix them, lower or delete their counts.`,
 				]),
 		...(baseline === undefined || baseline.off.length === 0
 			? []
 			: [
-					`These steps of the check fail on the project's code as it is, in a way that can't be counted by file, so ${baselineVerb(baseline)} turned off in .baseplate/project.json's check.off: ${baseline.off.join(", ")}. Nothing they cover is checked. The check says so each time it passes, and \`mise run doctor\` lists them. To turn one on, run \`mise run check -- --include-off\` to see what it reports, fix that, and delete its line from the list.`,
+					`These steps of the check fail on the project's code as it is, in a way that can't be counted by file, so ${baselineVerb(baseline)} turned off in .baseplate/project.json's check.off: ${baseline.off.join(", ")}. Nothing they cover is checked. The check says so each time it passes, and \`mise run doctor\` lists them. To turn one on, run \`mise run check --include-off\` to see what it reports, fix that, and delete its line from the list.`,
 				]),
 		...(baseline?.failing ?? []).map(({ step, output }) =>
 			step in (baseline?.known ?? {})

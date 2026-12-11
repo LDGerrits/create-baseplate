@@ -180,7 +180,7 @@ local function findDuplicates(parent: Instance)
 			if first then
 				table.insert(
 					problems,
-					`{child:GetFullName()} is a copy of {first:GetFullName()} in the same place, as when a build script runs twice: delete one in Studio and sync.`
+					`{child:GetFullName()} is a copy of {first:GetFullName()} in the same place, as when a build script runs twice: delete one in Studio and run mise run save.`
 				)
 			else
 				seen[key] = child
@@ -256,7 +256,7 @@ for _, part in mapParts do
 	if (part :: any).CFrame.Position.Y < fallen then
 		table.insert(
 			problems,
-			`{part:GetFullName()} is below Workspace.FallenPartsDestroyHeight ({fallen}), so Roblox deletes it when the game starts: move it up in Studio and sync.`
+			`{part:GetFullName()} is below Workspace.FallenPartsDestroyHeight ({fallen}), so Roblox deletes it when the game starts: move it up in Studio and run mise run save.`
 		)
 	end
 end
@@ -265,7 +265,7 @@ for group, parts in loose do
 		local more = if #parts > 1 then ` and {#parts - 1} part(s) joined to it` else ""
 		table.insert(
 			problems,
-			`{parts[1]:GetFullName()}{more} isn't anchored or joined to an anchored part, so it falls when the game starts: anchor it in Studio and sync (or, if it should move by physics, set the attribute Physics = true on it or its model).`
+			`{parts[1]:GetFullName()}{more} isn't anchored or joined to an anchored part, so it falls when the game starts: anchor it in Studio and run mise run save (or, if it should move by physics, set the attribute Physics = true on it or its model).`
 		)
 	end
 end

@@ -3,6 +3,7 @@ import path from "node:path";
 import { e2eFolderOf, filesIn, gameModel, mappedIn } from "../lib/game.ts";
 import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "../lib/rules.ts";
 import { sideFolderErrors } from "../lib/side-folders.ts";
+import { strayTestErrors } from "../lib/test-rules.ts";
 import {
 	disableErrors,
 	duplicateErrors,
@@ -67,6 +68,9 @@ errors.push(
 	...packageErrors(read("package.json"), mountedScopes(model.packages.map((mount) => mount.path)), mappedIn(model)),
 	...(fs.existsSync("pnpm-lock.yaml") ? duplicateErrors(read("pnpm-lock.yaml")) : []),
 );
+
+// An adopted project may keep other tests in these places.
+if (!model.adopted) errors.push(...strayTestErrors(model.files, model.tests));
 
 for (const error of errors) console.error(error);
 if (errors.length > 0) process.exit(1);

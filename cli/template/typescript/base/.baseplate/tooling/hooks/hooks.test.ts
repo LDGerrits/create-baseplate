@@ -14,7 +14,6 @@ const root = "/game";
 const starterGame = {
 	managed: "full",
 	multiPlace: false,
-	assets: false,
 	template: false,
 	packageManager: "pnpm",
 	adopted: false,
@@ -772,7 +771,6 @@ test("a partial game writes its own world files, and the template edits its own 
 	const full = {
 		managed: "full",
 		multiPlace: false,
-		assets: false,
 		template: false,
 		packageManager: "pnpm",
 		adopted: false,

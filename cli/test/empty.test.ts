@@ -124,7 +124,7 @@ for (const { value: language } of languages) {
 		const tasks = read(dir, ".baseplate/tooling/tasks.toml");
 		for (const kept of ["check", "dev", "studio", "where", "doctor", "install"])
 			assert.match(tasks, new RegExp(`^\\[${kept}\\]$`, "m"), kept);
-		for (const left of ["ui", "test:engine", "sync", "render", "publish", "assets"]) {
+		for (const left of ["ui", "test:engine", "save", "render", "publish"]) {
 			assert.doesNotMatch(tasks, new RegExp(`^\\["?${left}"?\\]$`, "m"), left);
 		}
 	});
@@ -247,7 +247,6 @@ for (const { value: language } of languages) {
 	test(`${language}: an empty project refuses the starter's questions, saying why`, () => {
 		const cwd = tempDir();
 		for (const [flags, message] of [
-			[["--ui", "vide"], /takes no add-on flags \(--ui\)/],
 			[["--managed", "full"], /can't keep the map in files \(--managed full\)/],
 			[["--places", "multi"], /can't have several places \(--places multi\)/],
 		] as const) {

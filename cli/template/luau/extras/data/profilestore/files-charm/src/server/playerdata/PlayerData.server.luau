@@ -6,7 +6,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Charm = require(ReplicatedStorage.Packages.Charm)
 local CharmSync = require(ReplicatedStorage.Packages.CharmSync)
 local PlayerData = require(ReplicatedStorage.Shared.playerdata.PlayerData)
-local PlayerDataRemotes = require(ReplicatedStorage.Shared.playerdata.PlayerDataRemotes)
+local PlayerDataNetwork = require(ReplicatedStorage.Shared.playerdata.PlayerDataNetwork)
 local PlayerDataState = require(script.Parent.PlayerDataState)
 local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore)
 
@@ -60,7 +60,7 @@ local function load(player: Player)
 end
 
 CharmSync.server.connect(function(player, payloads)
-	PlayerDataRemotes.sync:fire(player, payloads)
+	PlayerDataNetwork.sync:fire(player, payloads)
 end)
 
 Players.PlayerAdded:Connect(load)

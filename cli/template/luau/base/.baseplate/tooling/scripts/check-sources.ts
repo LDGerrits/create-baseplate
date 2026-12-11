@@ -5,6 +5,7 @@ import { e2eFolderOf, filesIn, gameModel, sideOfFile } from "../lib/game.ts";
 import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "../lib/rules.ts";
 import { sideFolderErrors } from "../lib/side-folders.ts";
 import { sideErrors } from "../lib/sides.ts";
+import { emptyTestErrors, strayTestErrors } from "../lib/test-rules.ts";
 import {
 	dataStoreErrors,
 	duplicateErrors,
@@ -14,6 +15,9 @@ import {
 	silencedErrors,
 	specErrors,
 	storyErrors,
+	strictModeErrors,
+	uncheckedErrors,
+	unstartedErrors,
 } from "./source-rules.ts";
 import { unguardedRemotes } from "./unguarded-remotes.ts";
 
@@ -63,6 +67,7 @@ const e2eTests = testDirs.flatMap((dir) =>
 const dataStore = stackRuleOn("dataStore", model);
 errors.push(
 	...underRule("naming", rules.off, namingErrors(sources)),
+	...underRule("startByName", rules.off, unstartedErrors(sources, read)),
 	...sources.flatMap((file) => [
 		...silencedErrors(file, read(file)),
 		...(dataStore ? dataStoreErrors(file, read(file)) : []),
@@ -77,6 +82,23 @@ errors.push(
 	...underRule("stories", rules.off, storyErrors(sources, read)),
 	...(fs.existsSync("wally.lock") ? duplicateErrors(read("wally.lock")) : []),
 );
+
+// An adopted project's type checking is as strict as it chose.
+if (!model.adopted) {
+	const configs = [".luaurc", ...model.files.filter((file) => file.endsWith("/.luaurc"))];
+	errors.push(
+		...configs.flatMap((file) => strictModeErrors(file, fs.existsSync(file) ? read(file) : undefined)),
+		...sources.flatMap((file) => uncheckedErrors(file, read(file))),
+	);
+}
+
+// An adopted project may keep other tests in these places.
+if (!model.adopted) {
+	errors.push(
+		...strayTestErrors(model.files, model.tests),
+		...sources.flatMap((file) => emptyTestErrors(file, read(file))),
+	);
+}
 
 for (const error of errors) console.error(error);
 if (errors.length > 0) process.exit(1);

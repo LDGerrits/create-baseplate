@@ -151,6 +151,17 @@ export const editorProblems: Reader = (output) =>
 /** lint.ts, ESLint's results. */
 export const lintProblems: Reader = (output) => totalled(output, /^(.+?):\d+ {2}/, /^✖ (\d+) problems?$/);
 
+/** check-sources.ts: one problem a line, each starting with the file it is in. */
+export const sourceProblems: Reader = (output) => {
+	const problems: Problem[] = [];
+	for (const line of linesOf(output)) {
+		const file = /^([^:]*\.(?:luaurc|luau|lua|tsx|ts|json|toml|lock|yaml))(?::\d+)?: /.exec(line)?.[1];
+		if (file === undefined) return undefined;
+		problems.push({ file: slashed(file), text: line });
+	}
+	return found(problems);
+};
+
 export function countByFile(problems: Problem[]): Record<string, number> {
 	const counts: Record<string, number> = {};
 	for (const { file } of problems) counts[file] = (counts[file] ?? 0) + 1;
@@ -175,7 +186,7 @@ export function judge(
 		report: [
 			...report,
 			...notes,
-			"Fix what is new: only the problems recorded in .baseplate/project.json's check.known pass. `mise run check -- --include-off` shows those too.",
+			"Fix what is new: only the problems recorded in .baseplate/project.json's check.known pass. `mise run check --include-off` shows those too.",
 		].join("\n"),
 	};
 }

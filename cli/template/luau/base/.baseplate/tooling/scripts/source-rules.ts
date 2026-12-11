@@ -36,6 +36,45 @@ export function silencedErrors(file: string, source: string): string[] {
 
 const optedOut = (source: string, marker: string) => new RegExp(`--\\s*${marker}:\\s*\\S`).test(source);
 
+export function uncheckedErrors(file: string, source: string): string[] {
+	const lines = source.split("\n");
+	return lines.flatMap((line, index) => {
+		const mode = /^\s*--!(nocheck|nonstrict)\b/.exec(line)?.[1];
+		if (mode === undefined || optedOut(lines[index - 1] ?? "", "nocheck")) return [];
+		return [
+			`${file}:${index + 1}: \`--!${mode}\` turns the type checker down for this file: remove it and fix the types, or say why it can't be checked on the line above: \`-- nocheck: <why>\`.`,
+		];
+	});
+}
+
+/** `text` is the .luaurc's, or undefined when there is none. Only the root one has to be there. */
+export function strictModeErrors(file: string, text: string | undefined): string[] {
+	const mode = /"languageMode"\s*:\s*"(\w+)"/.exec(text ?? "")?.[1];
+	if (mode === "strict" || (mode === undefined && file !== ".luaurc")) return [];
+	return [
+		`${file}: the game's code is type-checked in strict mode: set \`"languageMode": "strict"\` and fix the types.`,
+	];
+}
+
+const STARTS = /^\s*function\s+\w+[.:]start\s*\(|^\s*\w+\.start\s*=\s*function\b/m;
+
+/** Services and controllers with a `start` that no script or module requires, so it never runs. */
+export function unstartedErrors(files: string[], read: (file: string) => string): string[] {
+	const code = (file: string) => read(file).replaceAll(/--.*$/gm, "");
+	const others = files.filter((file) => !/\.(spec|story)\.luau$/.test(file));
+	return others.flatMap((file) => {
+		const stem = path.posix.basename(file, ".luau");
+		const name = stem === "init" ? path.posix.basename(path.posix.dirname(file)) : stem;
+		if (!/(Service|Controller)$/.test(name) || !STARTS.test(code(file)) || optedOut(read(file), "no-start")) return [];
+		const required = new RegExp(`\\brequire\\s*\\([^\\n]*\\b${name}\\b`);
+		if (others.some((other) => other !== file && required.test(code(other)))) return [];
+		const side = /Controller$/.test(name) ? "client" : "server";
+		return [
+			`${file}: nothing requires ${name}, so its start never runs. Require it and call \`${name}.start()\` from a ${side} script beside it, as the add-feature skill shows. If something else starts it, say so at its top: \`-- no-start: <why>\`.`,
+		];
+	});
+}
+
 export function specErrors(files: string[], read: (file: string) => string): string[] {
 	const present = new Set(files);
 	return files
@@ -112,7 +151,6 @@ const ONE_COPY = new Set([
 	"littensy/reflex",
 	"littensy/remo",
 	"centau/vide",
-	"ukendio/jecs",
 ]);
 
 export function duplicateErrors(lockfile: string): string[] {
@@ -135,7 +173,7 @@ export function focusedErrors(file: string, source: string): string[] {
 		.flatMap((line, index) =>
 			/\b(?:it|test|describe)\.only\b|\bf(?:it|describe)\s*\(/.test(line) && !line.trimStart().startsWith("--")
 				? [
-						`${file}:${index + 1}: a focused test keeps the others from running: remove it. To run one test, \`mise run test -- -t <name>\`.`,
+						`${file}:${index + 1}: a focused test keeps the others from running: remove it. To run one test, \`mise run test -t <name>\`.`,
 					]
 				: [],
 		);
