@@ -257,7 +257,7 @@ async function touch(target: string) {
 	const [ok, text = ""] = (await finish("server", touchPart(target))) ?? [];
 	if (ok === undefined) return;
 	// What the code returned, written out: the part's path in quotes, or nil and why not.
-	if (ok && text.startsWith('"')) console.log(`● touched ${text.slice(1, -1)}`);
+	if (ok && text.startsWith('"')) console.log(`● touched ${text.slice(1, -1).replace(/\\(.)/g, "$1")}`);
 	else {
 		failed = true;
 		console.log(`✗ ${ok ? text.replace(/^nil, "([\s\S]*)"$/, "$1") : text}`);

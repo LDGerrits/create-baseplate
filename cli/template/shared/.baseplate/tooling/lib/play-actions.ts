@@ -79,20 +79,27 @@ export const EVAL_DONE = "return shared.baseplatePlay.done";
 /** Luau returning whether the code succeeded, and what it returned or raised, written out. */
 export const EVAL_RESULT = `
 local function show(value, depth)
-	if typeof(value) == "string" then return string.format("%q", value) end
+	if typeof(value) == "string" then return (string.gsub(string.format("%q", value), "\\\\\\n", "\\\\n")) end
 	if typeof(value) == "Instance" then return value:GetFullName() end
 	if type(value) ~= "table" then return tostring(value) end
 	if depth > 3 then return "{ ... }" end
-	local parts = {}
+	local parts, position = {}, 1
 	for key, item in value do
 		if #parts == 50 then table.insert(parts, "...") break end
-		local label = if key == #parts + 1 then "" elseif type(key) == "number" then "[" .. key .. "] = " else tostring(key) .. " = "
+		local label = ""
+		if key == position then
+			position += 1
+		else
+			label = (if type(key) == "number" then "[" .. key .. "]" else tostring(key)) .. " = "
+		end
 		table.insert(parts, label .. show(item, depth + 1))
 	end
 	return if #parts == 0 then "{}" else "{ " .. table.concat(parts, ", ") .. " }"
 end
 local results = shared.baseplatePlay.results
-if not results[1] then return false, tostring(results[2]) end
+if not results[1] then
+	return false, if type(results[2]) == "string" then results[2] else show(results[2], 1)
+end
 local written = {}
 for i = 2, results.n do table.insert(written, show(results[i], 1)) end
 return true, table.concat(written, ", ")`;
