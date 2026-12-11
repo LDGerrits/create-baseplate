@@ -3,9 +3,9 @@
 // end-to-end test, when it never prints "@done".
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import { SourceMap } from "node:module";
 import path from "node:path";
-import { gameModel, gameProjectOf, gameRoot, pathsIn } from "../lib/game.ts";
+import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
+import { scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
 
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
@@ -37,8 +37,6 @@ interface ReeSummary {
 	unemulated?: { member: string; first: string | null }[];
 }
 
-const PACKAGES = /(^|\/)(Packages|ServerPackages|DevPackages|node_modules)(\/|$)/;
-
 let filter: TestArgs;
 try {
 	filter = parseTestArgs(process.argv.slice(2));
@@ -49,26 +47,7 @@ try {
 const model = gameModel();
 const project =
 	filter.project ?? gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
-const projectFile = JSON.parse(fs.readFileSync(project, "utf8")) as { tree?: unknown; globIgnorePaths?: string[] };
-const ignored = (file: string) => (projectFile.globIgnorePaths ?? []).some((glob) => path.matchesGlob(file, glob));
-
-// Each Luau script the project mounts, by its instance path, which is how a trace names it. A project
-// may mount a file by itself.
-const scripts = new Map<string, string>();
-for (const { instance, path: mount } of pathsIn(projectFile.tree)) {
-	if (PACKAGES.test(mount) || !fs.existsSync(mount)) continue;
-	if (!fs.statSync(mount).isDirectory()) {
-		if (mount.endsWith(".luau") && !ignored(mount)) scripts.set(instance.join("."), mount);
-		continue;
-	}
-	for (const file of fs.readdirSync(mount, { recursive: true, encoding: "utf8" })) {
-		const parts = file.split(path.sep);
-		const at = path.posix.join(mount, ...parts);
-		if (!file.endsWith(".luau") || ignored(at)) continue;
-		const name = (parts.pop() ?? "").replace(/(\.server|\.client)?\.luau$/, "");
-		scripts.set([...instance, ...parts, ...(name === "init" ? [] : [name])].join("."), at);
-	}
-}
+const scripts = scriptsOf(project);
 const hasSpecs = [...scripts.values()].some(
 	(file) => file.endsWith(".spec.luau") && !file.endsWith(".engine.spec.luau"),
 );
@@ -118,37 +97,7 @@ for (const run of runs) {
 	if (run.name.startsWith("e2e/")) scripts.set(`ReplicatedStorage.RURFixtures.${run.name.slice(4)}`, run.harness);
 }
 
-const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
-const maps = new Map<string, SourceMap | undefined>();
-function origin(file: string, line: number): string | undefined {
-	if (!maps.has(file)) {
-		try {
-			maps.set(file, new SourceMap(JSON.parse(fs.readFileSync(`${file}.map`, "utf8"))));
-		} catch {
-			maps.set(file, undefined);
-		}
-	}
-	const map = maps.get(file);
-	if (map === undefined) return `${shown(file)}:${line}`;
-	// The line's first mapped segment, or its last when none starts the line.
-	for (const column of [0, Number.MAX_SAFE_INTEGER]) {
-		const entry = map.findEntry(line - 1, column) as {
-			generatedLine?: number;
-			originalSource?: string;
-			originalLine?: number;
-		};
-		if (entry.generatedLine === line - 1 && entry.originalSource !== undefined)
-			return `${shown(path.resolve(path.dirname(file), entry.originalSource))}:${(entry.originalLine ?? 0) + 1}`;
-	}
-	return undefined;
-}
-
-const withSources = (text: string) =>
-	text.replace(/[\w@-]+(?:\.[\w@-]+)+:(\d+)/g, (frame, line: string) => {
-		const file = scripts.get(frame.slice(0, frame.lastIndexOf(":")));
-		const source = file === undefined ? undefined : origin(file, Number(line));
-		return source === undefined ? frame : `${frame} → ${source}`;
-	});
+const withSources = sourceNamer(scripts);
 
 const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
 

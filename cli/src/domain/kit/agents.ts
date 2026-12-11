@@ -135,7 +135,7 @@ function adoptedEditsFor(model: Model): [from: string, to: string][] {
 	if (model.language === "luau") {
 		return [
 			[
-				"it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, and runs the tests the project has, in a few seconds, and prints only what failed.",
+				"it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, starts the game and fails on an error in its first seconds, and runs the tests the project has, in a few seconds, and prints only what failed.",
 				"it formats and lints with the tools the project configures, type-checks (luau-lsp), builds the place and runs the tests the project has, in a few seconds, and prints only what failed. Its last line names the steps it left out, and why.",
 			],
 			[
@@ -150,7 +150,7 @@ function adoptedEditsFor(model: Model): [from: string, to: string][] {
 	}
 	return [
 		[
-			"it formats, compiles, lints (applying the fixes ESLint can make), builds the place, and runs the tests the project has, in a few seconds, and prints only what failed.",
+			"it formats, compiles, lints (applying the fixes ESLint can make), builds the place, starts the game and fails on an error in its first seconds, and runs the tests the project has, in a few seconds, and prints only what failed.",
 			`it formats with the tools the project configures, compiles with rbxtsc, ${eslint ? "lints (applying the fixes ESLint can make), " : ""}builds the place and runs the tests the project has, in a few seconds, and prints only what failed. Its last line names the steps it left out, and why.`,
 		],
 		[

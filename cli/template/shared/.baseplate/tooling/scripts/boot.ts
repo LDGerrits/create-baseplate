@@ -1,0 +1,48 @@
+// The check's boot step: starts the game offline in ree, its server and a player's client with the
+// game's own scripts, runs it for a few seconds of game time, and fails on any script error. Types
+// and tests pass on a game that stops as soon as it starts; this doesn't.
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { gameProjectOf, gameRoot } from "../lib/game.ts";
+import { scriptsOf, sourceNamer } from "../lib/trace.ts";
+
+const SECONDS = 5;
+
+const project = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
+const ree = spawnSync(
+	"ree",
+	[
+		"run",
+		"--rojo",
+		project,
+		"--run-context",
+		"loopback",
+		"--mode",
+		"play",
+		"--player",
+		"Tester",
+		"--seconds",
+		`${SECONDS}`,
+	],
+	{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+);
+
+let output: { kind: string; message: string; side?: string }[];
+try {
+	output = (JSON.parse(ree.stdout) as { output?: typeof output }).output ?? [];
+} catch {
+	console.log(`✗ the game didn't start: ${ree.error?.message ?? ree.stderr.trim()}`);
+	process.exit(1);
+}
+const errors = output.filter((line) => line.kind === "error");
+if (errors.length === 0) {
+	console.log(`✓ the game starts and runs ${SECONDS} s without an error`);
+	process.exit(0);
+}
+const withSources = sourceNamer(scriptsOf(project));
+console.log(
+	`✗ the game has ${errors.length === 1 ? "an error" : `${errors.length} errors`} in its first ${SECONDS} s:`,
+);
+for (const { side, message } of errors) console.log(`  [${side}] ${withSources(message).replaceAll("\n", "\n  ")}`);
+console.log("Watch it happen: mise run play");
+process.exit(1);

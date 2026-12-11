@@ -132,6 +132,17 @@ const steps: Step[] = [
 		command: `node .baseplate/tooling/scripts/each-place.ts --parallel "mkdir build" "rojo build {game} --output build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-place build/game.rbxl {place} ${model.places.map((place) => `${model.places.length === 1 ? "*" : place.name}=${mappedIn(place)}`).join(",")}" "lune run {root}/.baseplate/tooling/scripts/check-world build/game.rbxl"${model.managed === "full" ? ' "lune run {root}/.baseplate/tooling/scripts/release-place build/game.rbxl build/release.rbxl"' : ""}`,
 		needs: ["compile"],
 	},
+	// An adopted game may not start offline, and has no say in what ree emulates.
+	...(model.adopted
+		? []
+		: [
+				{
+					name: "boot",
+					command:
+						'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/boot.ts"',
+					needs: ["compile"],
+				},
+			]),
 	{
 		name: "test",
 		command:
