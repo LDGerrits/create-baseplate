@@ -7,7 +7,17 @@ import path from "node:path";
 import readline from "node:readline";
 import { FLAGS, flagFor, flagsIn, noteOf, takeFlag } from "../lib/flags.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
-import { ACTIONS, type Action, findGui, isKey, parseAction } from "../lib/play-actions.ts";
+import {
+	ACTIONS,
+	type Action,
+	EVAL_DONE,
+	EVAL_RESULT,
+	findGui,
+	isKey,
+	parseAction,
+	startEval,
+	touchPart,
+} from "../lib/play-actions.ts";
 import { scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { studioDefaults } from "./studio.ts";
 
@@ -22,6 +32,8 @@ Actions, each one argument:
 ${ACTIONS}
 
   mise run play -- "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
+
+Walking into a part fires its Touched only on the client here; "touch <part>" fires the server's too.
 
 Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio installed there is no
 text in the pictures and the character can't walk, as Studio supplies both.`;
@@ -70,6 +82,9 @@ if (flagged.asked) {
 // of which it can find from WSL by itself.
 const studioContent = process.env.RUR_ROBLOX_CONTENT ? undefined : studioDefaults().RUR_ROBLOX_CONTENT;
 if (studioContent !== undefined) process.env.RUR_ROBLOX_CONTENT = studioContent;
+else if (!process.env.RUR_ROBLOX_CONTENT && process.platform === "linux") {
+	console.log("! no Roblox Studio found: the pictures have no text, and the character can't walk");
+}
 
 const project = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 
@@ -201,14 +216,60 @@ async function shoot(name: string) {
 async function evaluate(side: "server" | "client", source: string): Promise<unknown[] | undefined> {
 	const reply = await send({ cmd: "eval", side, source });
 	if (reply.status === "ok") return reply.values ?? [];
-	if (reply.status === "yielded") {
-		failed = true;
-		console.log(`✗ ${side}: this code yields, which play can't wait for. Read what is there now, after a "wait 1".`);
-		return undefined;
-	}
 	errors++;
 	console.log(`✗ ${side}: ${reply.message ?? reply.error ?? JSON.stringify(reply)}`);
 	return undefined;
+}
+
+const EVAL_SECONDS = 30;
+
+/**
+ * Runs `source` in a thread, as an eval of its own that yields gets no values back, and lets the game
+ * go on until it's done. Returns whether it succeeded and what it returned or raised, written out.
+ */
+async function finish(side: "server" | "client", source: string): Promise<[boolean, string] | undefined> {
+	const started = await evaluate(side, startEval(source));
+	if (started === undefined) return;
+	let done = started[0] === true;
+	for (const until = time + EVAL_SECONDS; !done && time < until; ) {
+		await step(0.1);
+		done = (await evaluate(side, EVAL_DONE))?.[0] === true;
+	}
+	if (!done) {
+		failed = true;
+		console.log(`✗ ${side}: ${brief(source)}\n  still waiting after ${EVAL_SECONDS} s of the game`);
+		return;
+	}
+	// What the code printed comes with the next frame, and reads best above what it returned.
+	await step(1 / 60);
+	const result = await evaluate(side, EVAL_RESULT);
+	return result && [result[0] === true, String(result[1] ?? "")];
+}
+
+// A whole script echoed back would bury what it printed.
+const brief = (source: string) => {
+	const [first = "", ...rest] = source.trim().split("\n");
+	return first.length > 100 || rest.length > 0 ? `${first.slice(0, 100)} …` : first;
+};
+
+async function run(side: "server" | "client", source: string) {
+	const [ok, text = ""] = (await finish(side, source)) ?? [];
+	if (ok === true) console.log(`● ${side}: ${brief(source)}\n  → ${text || "nothing"}`);
+	else if (ok === false) {
+		errors++;
+		console.log(`✗ ${side}: ${brief(source)}\n  ${withSources(text)}`);
+	}
+}
+
+async function touch(target: string) {
+	const [ok, text = ""] = (await finish("server", touchPart(target))) ?? [];
+	if (ok === undefined) return;
+	// What the code returned, written out: the part's path in quotes, or nil and why not.
+	if (ok && text.startsWith('"')) console.log(`● touched ${text.slice(1, -1).replace(/\\(.)/g, "$1")}`);
+	else {
+		failed = true;
+		console.log(`✗ ${ok ? text.replace(/^nil, "([\s\S]*)"$/, "$1") : text}`);
+	}
 }
 
 async function perform(action: Action) {
@@ -250,17 +311,15 @@ async function perform(action: Action) {
 			console.log(`● clicked ${action.target}`);
 			break;
 		}
+		case "touch":
+			await touch(action.target);
+			break;
 		case "shot":
 			await shoot(action.name);
 			break;
-		case "eval": {
-			const values = await evaluate(action.side, action.source);
-			if (values !== undefined)
-				console.log(
-					`● ${action.side}: ${action.source}\n  → ${values.map((value) => JSON.stringify(value)).join(", ") || "nothing"}`,
-				);
+		case "eval":
+			await run(action.side, action.source);
 			break;
-		}
 	}
 }
 
@@ -287,8 +346,8 @@ if (moment === undefined) {
 	}
 	console.log(
 		replayed.same
-			? "● replayed to that moment: the screen is the same"
-			: `▣ ${shown(path.join(OUT, "replay.png"))}  the same moment with the code as it is now, which looks different`,
+			? "● replayed to that moment: the screen is the same. After a fix, run this again to see it there."
+			: `▣ ${shown(path.join(OUT, "replay.png"))}  the same moment with the code as it is now: open it, the screen differs`,
 	);
 }
 for (const action of actions) {

@@ -21,3 +21,8 @@ test("what play can't do is said, not guessed", () => {
 test("a click's target can't break out of its Luau string", () => {
 	assert.match(findGui('a"\\b'), /local want = "a\\"\\\\b"\n/);
 });
+
+test("touch names a part", () => {
+	assert.deepEqual(parseAction("touch Workspace.Coins.Coin"), { do: "touch", target: "Workspace.Coins.Coin" });
+	assert.equal(typeof parseAction("touch"), "string");
+});

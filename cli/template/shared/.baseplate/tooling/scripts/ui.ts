@@ -22,9 +22,10 @@ const check = process.argv.includes("--check");
 const args = process.argv.slice(2).filter((arg) => arg !== "--check");
 if (args.includes("--help") || args.includes("-h")) {
 	console.log(`mise run ui                                  render every story and list each picture
-mise run ui -- --filter <name>               only the stories whose path matches
+mise run ui -- --filter <text>               only the stories whose file path contains it
 ${`mise run ui -- --story ${STORY}`.padEnd(45)}one story; add --controls '{"count":3}' to set its controls,
-                                             --actions '[{"type":"click","node":"buy","t":0.2}]' to use it
+                                             --actions '[{"type":"click","node":"buy","t":0.2}]' to use it,
+                                             --time 0.2 to picture it that soon (1 s by default)
 mise run ui -- diff <git ref> --story <path> that story before and after, and diff.png
 Any of them takes --viewport <width>x<height> (800x600 by default).`);
 	process.exit(0);
@@ -94,6 +95,8 @@ if (story !== -1) {
 	for (const line of lines) {
 		// rur's hint names a tool of its own repo; the node list below says the same here.
 		const message = line.message.replace(/; `node cli\/inspect\.mjs tree <render dir>` lists the node paths$/, "");
+		// rur says this of every game's StarterPlayerScripts mapping, which Rojo builds fine.
+		if (message.includes('"$className": "StarterPlayerScripts" and a $path')) continue;
 		console.log(`[${line.time.toFixed(2)}s] ${line.kind === "print" ? "" : `${line.kind}: `}${message}`);
 	}
 	console.log(`Picture: ${shown(path.join(dir, "render.png"))}`);
