@@ -11,6 +11,8 @@ The world lives in `world/` as files, apart from the code:
 - Rojo serves only the code; Studio opens a place built from `world/` alone; syncback writes Studio's edits into `world/` and never touches code.
 - `game.project.json` (generated) joins code and world for builds and tests. `sourcemap.json` (generated from it) types every world instance for luau-lsp, so code can write `workspace.SpawnLocation` and the check fails on a part that isn't there.
 
+Without Studio (a cloud session, or none installed), don't try to write `.rbxm` files: make what the feature needs from code when the server starts, and tell the user, who may want it in the world instead.
+
 ## Build in Studio
 
 Build and change the world in Studio, through its MCP; the files follow by syncing back.

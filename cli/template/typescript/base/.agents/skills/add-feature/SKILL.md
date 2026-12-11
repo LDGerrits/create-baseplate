@@ -33,6 +33,8 @@ interface ServerToClient {
 export const DailyRewardNetwork = Networking.createEvent<ClientToServer, ServerToClient>();
 ```
 
+Where events go one way only, type the other side `object` (`Networking.createEvent<ClientToServer, object>()`): the lint refuses an empty interface.
+
 The service makes its side with `DailyRewardNetwork.createServer({ middleware: { request: [rateLimit(0.2)], claim: [rateLimit(1)] } })`, and the controller with `DailyRewardNetwork.createClient({})`. The middleware drops a player's event that comes sooner than `seconds` after their last:
 
 ```ts

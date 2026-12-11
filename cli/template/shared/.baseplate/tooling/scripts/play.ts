@@ -7,7 +7,16 @@ import path from "node:path";
 import readline from "node:readline";
 import { FLAGS, flagFor, flagsIn, noteOf, takeFlag } from "../lib/flags.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
-import { ACTIONS, type Action, findGui, isKey, parseAction } from "../lib/play-actions.ts";
+import {
+	ACTIONS,
+	type Action,
+	EVAL_DONE,
+	EVAL_RESULT,
+	findGui,
+	isKey,
+	parseAction,
+	startEval,
+} from "../lib/play-actions.ts";
 import { scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { studioDefaults } from "./studio.ts";
 
@@ -22,6 +31,8 @@ Actions, each one argument:
 ${ACTIONS}
 
   mise run play -- "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
+
+Touched never fires offline: to try what a touch does, call its handler with "server <code>".
 
 Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio installed there is no
 text in the pictures and the character can't walk, as Studio supplies both.`;
@@ -70,6 +81,9 @@ if (flagged.asked) {
 // of which it can find from WSL by itself.
 const studioContent = process.env.RUR_ROBLOX_CONTENT ? undefined : studioDefaults().RUR_ROBLOX_CONTENT;
 if (studioContent !== undefined) process.env.RUR_ROBLOX_CONTENT = studioContent;
+else if (!process.env.RUR_ROBLOX_CONTENT && process.platform === "linux") {
+	console.log("! no Roblox Studio found: the pictures have no text, and the character can't walk");
+}
 
 const project = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 
@@ -201,14 +215,34 @@ async function shoot(name: string) {
 async function evaluate(side: "server" | "client", source: string): Promise<unknown[] | undefined> {
 	const reply = await send({ cmd: "eval", side, source });
 	if (reply.status === "ok") return reply.values ?? [];
-	if (reply.status === "yielded") {
-		failed = true;
-		console.log(`✗ ${side}: this code yields, which play can't wait for. Read what is there now, after a "wait 1".`);
-		return undefined;
-	}
 	errors++;
 	console.log(`✗ ${side}: ${reply.message ?? reply.error ?? JSON.stringify(reply)}`);
 	return undefined;
+}
+
+const EVAL_SECONDS = 30;
+
+// An eval of its own that yields gets no values back, so the code runs in a thread, and the game goes
+// on until it's done.
+async function run(side: "server" | "client", source: string) {
+	const started = await evaluate(side, startEval(source));
+	if (started === undefined) return;
+	let done = started[0] === true;
+	for (const until = time + EVAL_SECONDS; !done && time < until; ) {
+		await step(0.1);
+		done = (await evaluate(side, EVAL_DONE))?.[0] === true;
+	}
+	if (!done) {
+		failed = true;
+		console.log(`✗ ${side}: ${source}\n  still waiting after ${EVAL_SECONDS} s of the game`);
+		return;
+	}
+	const [ok, text] = (await evaluate(side, EVAL_RESULT)) ?? [];
+	if (ok === true) console.log(`● ${side}: ${source}\n  → ${text || "nothing"}`);
+	else if (ok === false) {
+		errors++;
+		console.log(`✗ ${side}: ${source}\n  ${withSources(String(text))}`);
+	}
 }
 
 async function perform(action: Action) {
@@ -253,14 +287,9 @@ async function perform(action: Action) {
 		case "shot":
 			await shoot(action.name);
 			break;
-		case "eval": {
-			const values = await evaluate(action.side, action.source);
-			if (values !== undefined)
-				console.log(
-					`● ${action.side}: ${action.source}\n  → ${values.map((value) => JSON.stringify(value)).join(", ") || "nothing"}`,
-				);
+		case "eval":
+			await run(action.side, action.source);
 			break;
-		}
 	}
 }
 

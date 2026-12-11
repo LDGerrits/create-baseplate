@@ -13,7 +13,7 @@ export const ACTIONS = `  "wait 2"              let 2 seconds of the game pass
   "click 480,270"       click a point on the screen
   "type hello"          type into the focused text box
   "shot shop"           save a picture, as build/play/shop.png
-  "server <code>"       run Luau on the server and print what it returns
+  "server <code>"       run Luau on the server and print what it returns; it can wait
   "client <code>"       the same on the client`;
 
 const seconds = (text: string) => {
@@ -55,6 +55,43 @@ export function parseAction(argument: string): Action | string {
 }
 
 const luauString = (text: string) => `"${text.replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n")}"`;
+
+/**
+ * Luau that starts `source` in a thread of its own, so it can wait as a script can, and returns
+ * whether it already finished. `source` begins the first line, so its errors name its own lines.
+ */
+export const startEval = (source: string) => `local run = function() ${source}
+end
+local box = { done = false }
+shared.baseplatePlay = box
+task.spawn(function()
+	box.results = table.pack(pcall(run))
+	box.done = true
+end)
+return box.done`;
+
+export const EVAL_DONE = "return shared.baseplatePlay.done";
+
+/** Luau returning whether the code succeeded, and what it returned or raised, written out. */
+export const EVAL_RESULT = `
+local function show(value, depth)
+	if typeof(value) == "string" then return string.format("%q", value) end
+	if typeof(value) == "Instance" then return value:GetFullName() end
+	if type(value) ~= "table" then return tostring(value) end
+	if depth > 3 then return "{ ... }" end
+	local parts = {}
+	for key, item in value do
+		if #parts == 50 then table.insert(parts, "...") break end
+		local label = if key == #parts + 1 then "" elseif type(key) == "number" then "[" .. key .. "] = " else tostring(key) .. " = "
+		table.insert(parts, label .. show(item, depth + 1))
+	end
+	return if #parts == 0 then "{}" else "{ " .. table.concat(parts, ", ") .. " }"
+end
+local results = shared.baseplatePlay.results
+if not results[1] then return false, tostring(results[2]) end
+local written = {}
+for i = 2, results.n do table.insert(written, show(results[i], 1)) end
+return true, table.concat(written, ", ")`;
 
 /** Luau returning whether `key` names an Enum.KeyCode. */
 export const isKey = (key: string) => `return (pcall(function() return Enum.KeyCode[${luauString(key)}] end))`;
