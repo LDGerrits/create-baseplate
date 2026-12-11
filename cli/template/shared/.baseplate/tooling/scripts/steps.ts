@@ -469,7 +469,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 			? ""
 			: `; known problems let through: ${allowed.reduce((sum, [, count]) => sum + count, 0)} (${allowed.map(([name, count]) => `${name} ${count}`).join(", ")})`;
 	console.log(
-		`✓ ${verb} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${knownNote}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 && (starter || rulesOff.size < ALL_RULES.length) ? `; rules off: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""}${note === undefined ? "" : `; ${note}`})`,
+		`✓ ${verb} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${knownNote}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 && (starter || rulesOff.size < ALL_RULES.length) ? `; not required here: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""}${note === undefined ? "" : `; ${note}`})`,
 	);
 	process.exit(0);
 }

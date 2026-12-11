@@ -40,7 +40,12 @@ Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio in
 text in the pictures and the character can't walk, as Studio supplies both.`;
 
 // Engine messages about the offline engine itself, which say nothing about the game.
-const NOISE = [/^Roblox's default player scripts/, /^Failed to load animation/, /^Workspace\.StreamingEnabled\b/];
+const NOISE = [
+	/^Roblox's default player scripts/,
+	/Roblox API services available/,
+	/^Failed to load animation/,
+	/^Workspace\.StreamingEnabled\b/,
+];
 
 let args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -229,7 +234,7 @@ async function step(seconds: number, events: object[] = []) {
 async function shoot(name: string) {
 	const file = path.join(OUT, `${name}.png`);
 	await send({ cmd: "screenshot", file: forRur(file) });
-	console.log(`▣ ${shown(file)}`);
+	console.log(`▣ ${shown(file)}  at ${time.toFixed(1)} s`);
 }
 
 async function evaluate(side: "server" | "client", source: string): Promise<unknown[] | undefined> {

@@ -15,6 +15,9 @@ const E2E_SECONDS = 300;
 // ree reports this in every session whose place streams, whatever the game's code does, so it fails no run.
 const SESSION_MEMBERS = [/^Workspace\.StreamingEnabled\b/];
 
+// What every run prints, which says nothing about why one failed.
+const NOISE = [...SESSION_MEMBERS, /Roblox API services available/];
+
 interface Run {
 	name: string;
 	harness: string;
@@ -158,23 +161,29 @@ for (const run of runs) {
 	const counts = jestLine ? /(\d+) passed, (\d+) failed/.exec(jestLine.message) : null;
 	ran += counts ? Number(counts[1]) + Number(counts[2]) : 1;
 	if (problems.length === 0) {
-		console.log(`✓ ${run.name}: ${detail} (${seconds}s)`);
+		// A filter that picked an end-to-end test leaves Jest nothing to run.
+		const nothing = filtered && counts !== null && Number(counts[1]) + Number(counts[2]) === 0;
+		if (!nothing) console.log(`✓ ${run.name}: ${detail} (${seconds}s)`);
 		continue;
 	}
 
 	failed++;
-	console.log(`✗ ${run.name}: ${problems.join("; ")}`);
+	// When one side fails an assert, the other usually times out waiting for it: say the cause.
+	const cause = output.find((line) => line.kind === "error" && !/timed out|Jest: tests failed/i.test(line.message));
+	console.log(`✗ ${run.name}: ${cause ? withSources(plain(cause.message).split("\n")[0] ?? "") : problems.join("; ")}`);
 	for (const line of output) {
 		if (line.message === "@done" || line.message.startsWith("@jest ") || line.message === "Jest: tests failed")
 			continue;
+		if (NOISE.some((pattern) => pattern.test(line.message))) continue;
 		const side = line.side ? `[${line.side}] ` : "";
 		const kind = line.kind === "print" ? "" : `${line.kind}: `;
 		console.log(`  ${side}${kind}${withSources(ownLines(plain(line.message))).replaceAll("\n", "\n  ")}`);
 		if (line.trace) console.log(`    ${withSources(ownLines(plain(line.trace)).trim()).replaceAll("\n", "\n    ")}`);
 	}
 	const timedOut =
-		output.some((line) => line.kind !== "print" && /timed out/i.test(line.message)) ||
-		(summary.errors === 0 && neverDone);
+		cause === undefined &&
+		(output.some((line) => line.kind !== "print" && /timed out/i.test(line.message)) ||
+			(summary.errors === 0 && neverDone));
 	if (run.name.startsWith("e2e/") && timedOut) {
 		console.log(
 			`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.\n  If it waits on a touch or physics instead: the tests run ree without physics. Test that in an *.engine.spec, run in Roblox by \`mise run test:engine\`.`,

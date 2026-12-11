@@ -20,7 +20,7 @@ Tests run in **ree**, an emulated Roblox engine: `mise run test`, a few seconds,
 
 ree runs on simulated time: a wait costs no real time, so an end-to-end test's `task.wait(10)` returns at once, and a test that passes quickly still waited. Each end-to-end test gets 300 simulated seconds; one still waiting then fails with `never printed "@done"`. A timer of a minute or two can be waited for. For a longer one (an hour, a day), split what one tick does into a function that takes the time (`now`), test that in a spec with times you choose, and leave the end-to-end test to prove only that the loop starts.
 In a spec, pass the time in (`now`) rather than waiting: Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`.
-In an end-to-end test the player has a character, as in Roblox: damaging or killing its Humanoid (`TakeDamage`, setting `Health`) fires `HealthChanged` and `Died`. Test `Touched`, and the death of a Humanoid that isn't a player's character, in an engine spec, which has an example: the tests run ree without physics, so `Touched` never fires. <!-- when: starter=true -->
+In an end-to-end test the player has a character, as in Roblox: damaging or killing its Humanoid (`TakeDamage`, setting `Health`) fires `HealthChanged` and `Died`. Test `Touched`, and the death of a Humanoid that isn't a player's character, in an engine spec ([engine-specs.md](engine-specs.md)): the tests run ree without physics, so `Touched` never fires. <!-- when: starter=true -->
 
 AGENTS.md says which kind of test fits what you test. How to write each:
 
@@ -103,76 +103,9 @@ return {
 - `Client` talks to the server through the game's remotes, the way the real client would, and `assert`s on what comes back. Wait for what you expect with `waitFor`, not a fixed `task.wait`.
 - The test passes when the client prints `@done`. A failed `assert`, or any script error on either side, fails it.
 - ree loads the player's character but runs no physics: it never walks or falls, and `Touched` never fires, so a test that waits for them times out. Call the handler a touch would call from a spec, and test the touch itself in an engine spec.
-- To test that something survives a rejoin, give the test a player of its own, in `Server`: `local bob = { identity = { userId = 2, name = "Bob" } }`, then `local player = Context.Join(bob)`, change what is saved once the server has loaded it, `Context.Leave(player)`, wait until the server has let go of Bob, `Context.Join(bob)` again and check what loads.
+- To check the server's state, or that something saved survives a rejoin, start from [rejoin.md](rejoin.md) instead.
 - The client can't run a script's source in ree, so a test of what the player sees can't boot `runtime.client.tsx`: test the controller's logic in a spec, and look at the UI through its stories.
 
-## Engine specs
-
-Name the file `<name>.engine.spec.ts`; ree skips it. After writing or changing one, run `mise run test:engine` yourself.
-
-This is where `Touched` and the death of a Humanoid that isn't a player's character are tested, in the real engine, which runs physics and every Humanoid. A spec drops an unanchored part onto a brick to fire `Touched` and sets a rig's `Health` to 0 to fire `Died`, then waits for the event on the engine's own clock. To test a service's own `Touched` handler, hand the brick to the service instead of connecting it in the spec, and check what the service did. Open Cloud's execution session doesn't simulate physics, so these specs need Studio; without it they time out.
-
-```ts
-import { afterEach, describe, expect, it } from "@rbxts/jest-globals";
-import { Players, Workspace } from "@rbxts/services";
-
-describe("Touched and Died, which only the real engine fires", () => {
-	const made = new Array<Instance>();
-	const make = <T extends Instance>(instance: T): T => {
-		made.push(instance);
-		instance.Parent = Workspace;
-		return instance;
-	};
-
-	// Waits for `done` to hold, for at most `seconds` of the engine's own time.
-	const waitUntil = (done: () => boolean, seconds: number) => {
-		const deadline = os.clock() + seconds;
-		while (!done() && os.clock() < deadline) task.wait();
-		return done();
-	};
-
-	afterEach(() => {
-		for (const instance of made) instance.Destroy();
-		made.clear();
-	});
-
-	it("sees a part land on it", () => {
-		const brick = make(new Instance("Part"));
-		brick.Anchored = true;
-		brick.Size = new Vector3(10, 1, 10);
-		brick.Position = Vector3.zero;
-
-		let touchedBy: BasePart | undefined;
-		brick.Touched.Connect((other) => {
-			touchedBy = other;
-		});
-
-		// Physics runs in the engine: an unanchored part dropped onto it fires Touched.
-		const falling = make(new Instance("Part"));
-		falling.Position = new Vector3(0, 5, 0);
-
-		expect(waitUntil(() => touchedBy !== undefined, 5)).toBe(true);
-		expect(touchedBy).toBe(falling);
-	});
-
-	it("kills a humanoid whose health reaches zero", () => {
-		const rig = make(
-			Players.CreateHumanoidModelFromDescriptionAsync(new Instance("HumanoidDescription"), Enum.HumanoidRigType.R15),
-		);
-		const humanoid = rig.FindFirstChildOfClass("Humanoid") as Humanoid;
-		let died = false;
-		humanoid.Died.Connect(() => {
-			died = true;
-		});
-
-		humanoid.Health = 0;
-
-		expect(waitUntil(() => died, 5)).toBe(true);
-	});
-});
-```
-
-jest-roblox uses Roblox Studio when it finds it, and Open Cloud otherwise. From WSL, `mise run test:engine` points it at the newest Windows Studio; `JEST_ROBLOX_STUDIO_PATH` and `JEST_ROBLOX_PLUGINS_DIR` in `.env` pick another. Open Cloud needs the `ROBLOX_*` values there. `node_modules/@isentinel/jest-roblox/README.md` covers both.
 <!-- end -->
 
 ## When a test fails
