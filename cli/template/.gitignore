@@ -40,6 +40,7 @@
 /*/base/.baseplate/tooling/scripts/assets.ts
 /*/base/.baseplate/tooling/scripts/baseline.test.ts
 /*/base/.baseplate/tooling/scripts/baseline.ts
+/*/base/.baseplate/tooling/scripts/boot.test.ts
 /*/base/.baseplate/tooling/scripts/boot.ts
 /*/base/.baseplate/tooling/scripts/check-pins.ts
 /*/base/.baseplate/tooling/scripts/check-world.luau

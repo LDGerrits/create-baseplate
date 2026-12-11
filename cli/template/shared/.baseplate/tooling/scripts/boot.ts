@@ -44,5 +44,6 @@ console.log(
 	`✗ the game has ${errors.length === 1 ? "an error" : `${errors.length} errors`} in its first ${SECONDS} s:`,
 );
 for (const { side, message } of errors) console.log(`  [${side}] ${withSources(message).replaceAll("\n", "\n  ")}`);
-console.log("Watch it happen: mise run play");
+const place = path.relative(gameRoot(), process.cwd()) === "" ? "" : ` ${path.basename(process.cwd())}`;
+console.log(`Watch it happen: mise run play${place}`);
 process.exit(1);

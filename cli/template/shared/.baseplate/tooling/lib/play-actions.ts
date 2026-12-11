@@ -56,6 +56,9 @@ export function parseAction(argument: string): Action | string {
 
 const luauString = (text: string) => `"${text.replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n")}"`;
 
+/** Luau returning whether `key` names an Enum.KeyCode. */
+export const isKey = (key: string) => `return (pcall(function() return Enum.KeyCode[${luauString(key)}] end))`;
+
 /** Client Luau returning where to click `target`, or nil and what there is to click. */
 export const findGui = (target: string) => `
 local want = ${luauString(target)}

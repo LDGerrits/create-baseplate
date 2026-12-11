@@ -28,4 +28,4 @@ mise run play -- --window                      # play it yourself
 
 Each argument is one action, done in order: `wait <seconds>`, `key <KeyCode> <seconds>`, `click <name or text>` or `click <x>,<y>`, `type <text>`, `shot <name>`, and `server <code>` or `client <code>` to run Luau and print what it returns. A game with several places takes the place's name first: `mise run play lobby`. With Roblox Studio installed, its fonts and player scripts are used; without it, the pictures have no text and the character can't walk.
 
-The check does the first part by itself: its `boot` step starts the game, runs it for five seconds of game time and fails on any script error, so code that type-checks but breaks on startup doesn't pass. An adopted project has neither: its game may not start offline.
+The check does the first part by itself: its `boot` step starts the game, runs it for five seconds of game time and fails on any script error, so code that type-checks but breaks on startup doesn't pass. A game whose world stays in Studio has no `boot`, since its code may need that world to start, and `play` shows only what the code makes. An adopted project has neither.

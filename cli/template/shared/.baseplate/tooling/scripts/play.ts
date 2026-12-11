@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
-import { ACTIONS, type Action, findGui, parseAction } from "../lib/play-actions.ts";
+import { ACTIONS, type Action, findGui, isKey, parseAction } from "../lib/play-actions.ts";
 import { scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { studioDefaults } from "./studio.ts";
 
@@ -68,7 +68,7 @@ interface Reply {
 	message?: string;
 	error?: string;
 	time?: number;
-	output?: { lines: { kind: string; message: string; side?: string }[] };
+	output?: { lines: { kind: string; message: string; side?: string }[]; skipped?: number };
 }
 
 const rur = spawn("rur-native", ["play", project, "--headless", "--viewport", viewport, "--out", OUT]);
@@ -77,6 +77,8 @@ rur.stderr.on("data", (data) => {
 	log = (log + data).slice(-4000);
 });
 let errors = 0;
+let failed = false;
+let doing = "starting";
 let time = 0;
 const waiting: ((reply: Reply) => void)[] = [];
 const replies: Reply[] = [];
@@ -102,6 +104,11 @@ readline.createInterface({ input: rur.stdout }).on("line", (line) => {
 
 function report(reply: Reply) {
 	time = reply.time ?? time;
+	const lost = reply.output?.skipped ?? 0;
+	if (lost > 0) {
+		failed = true;
+		console.log(`✗ the game printed too much to show: ${lost} lines are lost, and an error may be among them`);
+	}
 	for (const { kind, side, message } of reply.output?.lines ?? []) {
 		if (NOISE.some((pattern) => pattern.test(message))) continue;
 		if (kind === "error") errors++;
@@ -110,8 +117,25 @@ function report(reply: Reply) {
 	}
 }
 
+// A loop that never yields stops rur from ever answering.
+const REPLY_MS = 60_000;
+
 async function read(): Promise<Reply> {
-	const reply = replies.shift() ?? (await new Promise<Reply>((resolve) => waiting.push(resolve)));
+	let timer: NodeJS.Timeout | undefined;
+	const reply =
+		replies.shift() ??
+		(await new Promise<Reply>((resolve) => {
+			timer = setTimeout(() => {
+				quitting = true;
+				rur.kill("SIGKILL");
+				console.log(
+					`✗ the game hasn't answered for ${REPLY_MS / 1000} s while ${doing}: a script is probably looping without yielding`,
+				);
+				process.exit(1);
+			}, REPLY_MS);
+			waiting.push(resolve);
+		}));
+	clearTimeout(timer);
 	report(reply);
 	return reply;
 }
@@ -121,8 +145,13 @@ function send(command: object): Promise<Reply> {
 	return read();
 }
 
-const step = (seconds: number, events: object[] = []) =>
-	send({ cmd: "step", frames: Math.max(1, Math.round(seconds * 60)), events });
+// In half seconds, as rur keeps only the last few thousand lines a step printed.
+async function step(seconds: number, events: object[] = []) {
+	let frames = Math.max(1, Math.round(seconds * 60));
+	for (let first = true; frames > 0; first = false, frames -= 30) {
+		await send({ cmd: "step", frames: Math.min(frames, 30), events: first ? events : [] });
+	}
+}
 
 async function shoot(name: string) {
 	const file = path.join(OUT, `${name}.png`);
@@ -133,21 +162,32 @@ async function shoot(name: string) {
 async function evaluate(side: "server" | "client", source: string): Promise<unknown[] | undefined> {
 	const reply = await send({ cmd: "eval", side, source });
 	if (reply.status === "ok") return reply.values ?? [];
+	if (reply.status === "yielded") {
+		failed = true;
+		console.log(`✗ ${side}: this code yields, which play can't wait for. Read what is there now, after a "wait 1".`);
+		return undefined;
+	}
 	errors++;
 	console.log(`✗ ${side}: ${reply.message ?? reply.error ?? JSON.stringify(reply)}`);
 	return undefined;
 }
 
-let failed = false;
 async function perform(action: Action) {
 	switch (action.do) {
 		case "wait":
 			await step(action.seconds);
 			break;
-		case "key":
+		case "key": {
+			const known = await evaluate("client", isKey(action.key));
+			if (known?.[0] !== true) {
+				failed = true;
+				console.log(`✗ "${action.key}" is no Enum.KeyCode, as W, Space or LeftShift are`);
+				return;
+			}
 			await step(action.seconds, [{ type: "key", key: action.key, down: true }]);
 			await step(0.1, [{ type: "key", key: action.key, down: false }]);
 			break;
+		}
 		case "type":
 			await step(0.1, [{ type: "text", text: action.text }]);
 			break;
@@ -192,7 +232,13 @@ const READY_SECONDS = 5;
 const READY =
 	'local c = game:GetService("Players").LocalPlayer.Character return c ~= nil and c:FindFirstChild("HumanoidRootPart") ~= nil';
 while (time < READY_SECONDS && (await evaluate("client", READY))?.[0] !== true) await step(0.25);
-for (const action of actions) await perform(action);
+for (const action of actions) {
+	doing = `doing "${action.do}"`;
+	await perform(action);
+}
+// An eval's own errors, and those of what it set off, come with the next frames.
+doing = "finishing";
+await step(0.2);
 if (actions.at(-1)?.do !== "shot") await shoot("end");
 quitting = true;
 rur.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
@@ -200,4 +246,5 @@ rur.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
 const seconds = time.toFixed(1);
 if (errors === 0 && !failed) console.log(`✓ played ${seconds} s without an error`);
 else if (errors > 0) console.log(`✗ played ${seconds} s with ${errors === 1 ? "an error" : `${errors} errors`}`);
+else console.log(`✗ played ${seconds} s, but not everything could be done`);
 process.exitCode = errors > 0 || failed ? 1 : 0;

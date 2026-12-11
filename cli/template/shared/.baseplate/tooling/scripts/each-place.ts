@@ -32,7 +32,10 @@ if (args[0] === "--pick") {
 	pick = true;
 	args = args.slice(1);
 	const dash = args.indexOf("--");
-	if (multi && dash !== -1) only = args.splice(dash + 1, 1)[0];
+	const first = dash === -1 ? undefined : args[dash + 1];
+	// Help is the same in every place, so asking for it needs no name.
+	if (multi && (first === "--help" || first === "-h")) only = places[0];
+	else if (multi && dash !== -1) only = args.splice(dash + 1, 1)[0];
 }
 if (pick || args[0] === "--one") {
 	if (!pick) {
