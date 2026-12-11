@@ -29,10 +29,6 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
 		[/^node_modules\//, "pnpm writes it: `pnpm add <package>`, or a patch with `pnpm patch`"],
 		[
-			/^(projects\/common\/)?src\/shared\/assets\/assets\.(luau|d\.ts)$/,
-			"`mise run assets` writes it with Asphalt from assets/: add or change files there and run `mise run assets`",
-		],
-		[
 			settings.template ? /^\.baseplate\/(?!tooling\/|project\.json$)/ : /^\.baseplate\/(?!project\.json$)/,
 			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
 		],

@@ -30,10 +30,6 @@ flag "--json" help="Print it as JSON, for tools"
 '''
 run = 'node .baseplate/tooling/scripts/doc.ts {{usage.topic}} {% if usage.json %}--json{% endif %}'
 
-[add]
-description = "Change the game's add-ons (player data, state, UI, components, assets) as if it had been made with them, keeping its own changes, then install what they need: mise run add --data profilestore. Without a choice, lists the add-ons and what each can be"
-run = "node .baseplate/tooling/scripts/add.ts"
-
 [analyze]
 quiet = true
 description = "Type-check the game's Luau with luau-lsp, strict, against every instance in the game"
@@ -146,6 +142,3 @@ run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_PUBLISH_* -- node .bas
 description = "Read-only: the errors first seen in a place version, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors 42, or -- --hours 6"
 run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_ERRORS_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/errors.ts" --'
 
-[assets]
-description = "Upload the new and changed files in assets/ to Roblox and write their IDs to the Assets.luau module that asphalt.toml's output_path names; needs asphalt.toml's creator and ASPHALT_API_KEY in .env"
-run = "node .baseplate/tooling/scripts/with-env.ts ASPHALT_API_KEY -- node .baseplate/tooling/scripts/assets.ts"

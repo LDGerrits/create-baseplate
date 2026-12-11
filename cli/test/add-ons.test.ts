@@ -2,18 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
 import { forChoices } from "../src/domain/add-ons/apply.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
 import { create, recordOf, tasksOf, tempDir, test } from "./helpers.ts";
-
-async function guardsEdit(dir: string, file: string): Promise<string | undefined> {
-	const guard = (await import(pathToFileURL(path.join(dir, ".baseplate/tooling/hooks/guard.ts")).href)) as {
-		guardReason: (payload: object, root: string, start: string) => string | undefined;
-	};
-	return guard.guardReason({ tool_name: "Edit", tool_input: { file_path: file } }, dir, dir);
-}
 
 test("refuses a folder that has files", () => {
 	const cwd = tempDir();
@@ -74,77 +66,41 @@ test("makes a name with spaces the folder's name, unless --name names the game",
 	assert.equal(path.basename(JSON.parse(named.stdout).dir), "Coin Rush", "--name keeps the folder as typed");
 });
 
-test("applies the chosen add-ons", () => {
-	const cwd = tempDir();
-	const run = create(
-		cwd,
-		"my-game",
-		"--no-git",
-		"--language",
-		"typescript",
-		"--state",
-		"charm",
-		"--data",
-		"lapis",
-		"--components",
-		"jecs",
-		"--assets",
-		"none",
-	);
-	assert.equal(run.status, 0, run.stderr);
-	assert.deepEqual(JSON.parse(run.stdout).addOns, {
-		ui: "react",
-		places: "single",
-		managed: "full",
-		state: "charm",
-		data: "lapis",
-		components: "jecs",
-		assets: "none",
-	});
-
-	const dir = path.join(cwd, "my-game");
-	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-	const dependencies = JSON.parse(read("package.json")).dependencies as Record<string, string>;
-	for (const name of ["@rbxts/charm", "@rbxts/react-charm", "@rbxts/lapis", "@rbxts/jecs"]) {
-		assert.ok(dependencies[name] !== undefined, `${name} is a dependency`);
-	}
-	assert.ok(fs.existsSync(path.join(dir, "src/server/player-data/player-data-service.ts")));
-	assert.ok(!fs.existsSync(path.join(dir, "src/clicker")), "no example feature");
-	for (const file of [
-		"src/shared/player-data/player-data.ts",
-		"src/server/player-data/player-data-state.ts",
-		"src/client/player-data/player-data-controller.ts",
-		"src/server/coins/coins-service.ts",
-	]) {
-		assert.ok(fs.existsSync(path.join(dir, file)), `the data add-on writes ${file}`);
-	}
-
-	assert.match(read("src/server/runtime.server.ts"), /Flamework\.addPathsGlob\("src\/server\/\*\*\/\*-service\.ts"\)/);
-	assert.doesNotMatch(read("src/server/runtime.server.ts"), /-component/, "no Flamework components to start");
-	assert.doesNotMatch(read("src/client/runtime.client.tsx"), /-component/, "no Flamework components to start");
-
-	const agents = read("AGENTS.md");
-	assert.match(agents, /## Player data/);
-	assert.match(agents, /## State/);
-	assert.match(agents, /## Components/);
-});
-
-test("takes Reflex and Lapis by default, with the map in files, and no components library or asset tool", () => {
+test("creates a TypeScript game with its libraries: React, Reflex and Lapis", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
+	assert.equal(run.status, 0, run.stderr);
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
 		ui: "react",
 		places: "single",
 		managed: "full",
 		state: "reflex",
 		data: "lapis",
-		components: "none",
-		assets: "none",
 	});
-	assert.doesNotMatch(fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8"), /asphalt/);
-	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/server/player-data/player-data-service.ts")));
-	create(cwd, "uploads", "--no-git", "--language", "typescript", "--assets", "asphalt");
-	assert.match(fs.readFileSync(path.join(cwd, "uploads/mise.toml"), "utf8"), /asphalt/);
+
+	const dir = path.join(cwd, "my-game");
+	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+	const dependencies = JSON.parse(read("package.json")).dependencies as Record<string, string>;
+	for (const name of ["@rbxts/reflex", "@rbxts/react-reflex", "@rbxts/lapis"]) {
+		assert.ok(dependencies[name] !== undefined, `${name} is a dependency`);
+	}
+	assert.doesNotMatch(read("mise.toml"), /asphalt/);
+	for (const file of [
+		"src/shared/player-data/player-data.ts",
+		"src/server/player-data/player-data-service.ts",
+		"src/client/store.ts",
+		"src/server/coins/coins-service.ts",
+		"src/client/coins/coins.story.tsx",
+		"tests/e2e/coins.luau",
+	]) {
+		assert.ok(fs.existsSync(path.join(dir, file)), `the starter has ${file}`);
+	}
+	assert.match(read("src/client/app.tsx"), /<Coins amount=/);
+	assert.match(read("src/server/runtime.server.ts"), /Flamework\.addPathsGlob\("src\/server\/\*\*\/\*-service\.ts"\)/);
+
+	const agents = read("AGENTS.md");
+	assert.match(agents, /## Player data/);
+	assert.match(agents, /## State/);
 });
 
 test("creates a Luau game from the Luau template", () => {
@@ -159,8 +115,6 @@ test("creates a Luau game from the Luau template", () => {
 		managed: "full",
 		state: "charm",
 		data: "profilestore",
-		components: "none",
-		assets: "none",
 	});
 
 	const dir = path.join(cwd, "coin-rush");
@@ -197,28 +151,15 @@ test("creates a Luau game from the Luau template", () => {
 	}
 });
 
-test("applies Luau add-ons: Wally packages, files and the services they start", () => {
+test("a Luau game has Charm, ProfileStore and the coins example", () => {
 	const cwd = tempDir();
-	const run = create(
-		cwd,
-		"my-game",
-		"--no-git",
-		"--language",
-		"luau",
-		"--state",
-		"charm",
-		"--data",
-		"profilestore",
-		"--components",
-		"jecs",
-	);
+	const run = create(cwd, "my-game", "--no-git", "--language", "luau");
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 
 	const wally = read("wally.toml");
 	assert.match(wally, /\[dependencies\][^[]*Charm = "littensy\/charm@=/);
-	assert.match(wally, /\[dependencies\][^[]*Jecs = "ukendio\/jecs@=/);
 	assert.match(wally, /\[server-dependencies\]\nProfileStore = "lm-loleris\/profilestore@=/);
 	assert.ok(!fs.existsSync(path.join(dir, "package.json")), "no npm packages for the game");
 
@@ -226,8 +167,13 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 		"src/server/playerdata/PlayerData.server.luau",
 		"src/server/playerdata/PlayerDataState.luau",
 		"src/shared/playerdata/PlayerData.luau",
+		"src/shared/playerdata/PlayerDataNetwork.luau",
 		"src/client/playerdata/PlayerData.client.luau",
 		"src/server/coins/Coins.server.luau",
+		"src/server/coins/CoinsService.luau",
+		"src/server/coins/Payout.spec.luau",
+		"src/client/coins/Coins.luau",
+		"tests/e2e/coins.luau",
 	]) {
 		assert.ok(fs.existsSync(path.join(dir, file)), file);
 	}
@@ -235,67 +181,11 @@ test("applies Luau add-ons: Wally packages, files and the services they start", 
 	const agents = read("AGENTS.md");
 	assert.match(agents, /## Player data/);
 	assert.match(agents, /## State/);
-	assert.match(agents, /## Components/);
-});
-
-test("swaps Vide for react-lua in a Luau game, with Charm's React binding", () => {
-	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--ui", "react", "--state", "charm");
-	assert.equal(run.status, 0, run.stderr);
-	const dir = path.join(cwd, "my-game");
-	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-	const wally = read("wally.toml");
-	assert.match(wally, /React = "jsdotlua\/react@=/);
-	assert.match(wally, /ReactRoblox = "jsdotlua\/react-roblox@=/);
-	assert.match(wally, /ReactCharm = "littensy\/react-charm@=/);
-	for (const vide of ["Vide =", "VideCharm ="]) {
-		assert.doesNotMatch(wally, new RegExp(`^${vide}`, "m"), `${vide} is gone`);
-	}
-	assert.match(read("src/client/App.luau"), /React\.createElement\("ScreenGui"/);
-	assert.match(read("src/client/Ui.client.luau"), /ReactRoblox\.createRoot/);
-	assert.match(read("src/client/coins/Coins.story.luau"), /CreateReactStory/);
-	for (const file of ["src/client/App.luau", "src/client/Ui.client.luau", "src/client/ui/Rem.luau"]) {
-		assert.doesNotMatch(read(file), /Vide/, file);
-	}
-	const agents = read("AGENTS.md");
-	assert.match(agents, /## UI\n\nReact/);
-	assert.doesNotMatch(agents, /\bVide\b/, "AGENTS.md names no Vide package");
-	assert.doesNotMatch(read(".agents/skills/build-ui/SKILL.md"), /\bVide\b/, "nor the build-ui skill");
-	assert.doesNotMatch(read("selene.toml"), /mixed_table/, "Selene keeps its mixed-table lint");
-});
-
-test("adds Asphalt's Luau module", async () => {
-	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--assets", "asphalt");
-	assert.equal(run.status, 0, run.stderr);
-	const dir = path.join(cwd, "my-game");
-	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-	const mise = read("mise.toml");
-	assert.match(mise, /asphalt/);
-	assert.match(tasksOf(dir), /^\[assets\]$/m);
-	assert.match(read("asphalt.toml"), /src\/shared\/assets/);
-	assert.match((await guardsEdit(dir, "src/shared/assets/Assets.luau")) ?? "", /mise run assets/);
 });
 
 test("lays out a multi-place Luau game in plain Rojo", async () => {
 	const cwd = tempDir();
-	const run = create(
-		cwd,
-		"my-game",
-		"--no-git",
-		"--language",
-		"luau",
-		"--places",
-		"multi",
-		"--managed",
-		"full",
-		"--assets",
-		"asphalt",
-		"--data",
-		"none",
-		"--components",
-		"none",
-	);
+	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--places", "multi", "--managed", "full");
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const exists = (file: string) => fs.existsSync(path.join(dir, file));
@@ -316,19 +206,7 @@ test("lays out a multi-place Luau game in plain Rojo", async () => {
 	assert.ok(exists("projects/lobby/tests/e2e/.gitkeep"));
 	for (const gone of ["src", "world", "tests", "default.project.json"]) assert.ok(!exists(gone), `${gone} moved`);
 	assert.ok(exists("wally.toml"), "the packages stay shared at the root");
-	assert.match(read("asphalt.toml"), /output_path = "projects\/common\/src\/shared\/assets"/);
-	assert.match((await guardsEdit(dir, "projects/common/src/shared/assets/Assets.luau")) ?? "", /mise run assets/);
 	assert.match(read("AGENTS.md"), /projects\/common\/src/);
-});
-
-test("refuses a choice the language doesn't have", () => {
-	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "luau", "--components", "flamework");
-	assert.equal(run.status, 1);
-	const error = JSON.parse(run.stdout).error as string;
-	assert.match(error, /--components flamework isn't a Luau choice/);
-	assert.match(error, /jecs, none/);
-	assert.ok(!fs.existsSync(path.join(cwd, "my-game")), "creates nothing");
 });
 
 test("refuses a language that doesn't exist", () => {
@@ -338,144 +216,11 @@ test("refuses a language that doesn't exist", () => {
 	assert.match(JSON.parse(run.stdout).error, /luau, typescript/);
 });
 
-test("refuses an add-on choice that doesn't exist", () => {
+test("refuses a library flag: a game has one of each", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--state", "redux");
-	assert.equal(run.status, 1);
-	assert.match(JSON.parse(run.stdout).error, /reflex, charm, none/);
-});
-
-test("swaps React for Vide", () => {
-	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--ui", "vide");
-	assert.equal(run.status, 0, run.stderr);
-
-	const dir = path.join(cwd, "my-game");
-	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-	const pkg = JSON.parse(read("package.json")) as Record<string, Record<string, string>>;
-	const all = { ...pkg.dependencies, ...pkg.devDependencies };
-	assert.ok(all["@rbxts/vide"] !== undefined);
-	for (const react of ["@rbxts/react", "@rbxts/react-roblox", "@rbxts/pretty-react-hooks", "eslint-plugin-react-x"]) {
-		assert.equal(all[react], undefined, `${react} is gone`);
-	}
-	assert.match(read("tsconfig.json"), /"jsxFactory": "Vide\.jsx"/);
-	assert.doesNotMatch(read("eslint.config.ts"), /react/);
-	assert.match(read("src/client/runtime.client.tsx"), /mount\(\(\) => <App \/>/);
-	for (const gone of ["src/client/react-config.ts", "src/client/providers.tsx", "src/client/ui/mount.tsx"]) {
-		assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} is React's`);
-	}
-	for (const file of [
-		"src/client/app.tsx",
-		"src/client/runtime.client.tsx",
-		"src/client/ui/mount.ts",
-		"src/client/ui/layer.tsx",
-	]) {
-		assert.doesNotMatch(read(file), /React/, file);
-	}
-	const buildUi = read(".agents/skills/build-ui/SKILL.md");
-	assert.match(buildUi, /CreateVideStory/, "the build-ui skill is Vide's");
-	assert.doesNotMatch(buildUi, /\bReact\b|@rbxts\/react/, "the build-ui skill names no React package");
-
-	const agents = read("AGENTS.md");
-	assert.match(agents, /and Vide for the UI/);
-	assert.match(agents, /## UI\n\nVide/);
-	assert.doesNotMatch(agents, /\bReact\b|@rbxts\/react|[Rr]ipple/, "AGENTS.md names no React package");
-	assert.doesNotMatch(read("README.md"), /React DevTools/);
-});
-
-test("the entry scripts start Flamework components only with --components flamework", () => {
-	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--components", "flamework");
-	assert.equal(run.status, 0, run.stderr);
-	const read = (file: string) => fs.readFileSync(path.join(cwd, "my-game", file), "utf8");
-	assert.match(
-		read("src/server/runtime.server.ts"),
-		/Flamework\.addPathsGlob\("src\/server\/\*\*\/\*-component\.ts"\)/,
-	);
-	assert.match(
-		read("src/client/runtime.client.tsx"),
-		/Flamework\.addPathsGlob\("src\/client\/\*\*\/\*-component\.ts"\)/,
-	);
-});
-
-test("takes Charm, with its Vide binding, by default with Vide", () => {
-	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--ui", "vide");
-	assert.equal(run.status, 0, run.stderr);
-	assert.equal(JSON.parse(run.stdout).addOns.state, "charm");
-	const dir = path.join(cwd, "my-game");
-	const dependencies = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).dependencies;
-	assert.ok(dependencies["@rbxts/vide-charm"] !== undefined);
-	assert.equal(dependencies["@rbxts/react-charm"], undefined);
-	assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /@rbxts\/vide-charm/);
-	assert.match(
-		fs.readFileSync(path.join(dir, "src/client/player-data/use-player-data.ts"), "utf8"),
-		/@rbxts\/vide-charm/,
-	);
-	assert.match(fs.readFileSync(path.join(dir, "src/client/app.tsx"), "utf8"), /usePlayerData\(\)/);
-});
-
-test("with player data, the state library holds it, and without player data, starts empty", () => {
-	const cwd = tempDir();
-	const layout = ["--no-git", "--language", "typescript"];
-	assert.equal(create(cwd, "reflex", ...layout, "--state", "reflex", "--data", "lapis").status, 0);
-	assert.equal(create(cwd, "reflex-alone", ...layout, "--state", "reflex", "--data", "none").status, 0);
-	const read = (game: string, file: string) => fs.readFileSync(path.join(cwd, game, file), "utf8");
-	const has = (game: string, file: string) => fs.existsSync(path.join(cwd, game, file));
-
-	for (const file of [
-		"src/server/store.ts",
-		"src/client/store.ts",
-		"src/shared/slices.ts",
-		"src/shared/player-data/player-data-slice.ts",
-		"src/client/player-data/use-player-data.ts",
-	]) {
-		assert.ok(has("reflex", file), file);
-	}
-	assert.match(read("reflex", "src/client/providers.tsx"), /<ReflexProvider producer=\{store\}>/);
-	assert.match(read("reflex", "src/server/player-data/player-data-service.ts"), /store\.subscribe\(selectPlayerData/);
-	assert.match(read("reflex", "AGENTS.md"), /`playerData` slice/);
-	assert.doesNotMatch(read("reflex", "AGENTS.md"), /The game starts without a store/);
-	assert.doesNotMatch(read("reflex", "AGENTS.md"), /<!-- when:/, "the markers are gone");
-
-	assert.ok(!has("reflex-alone", "src/client/store.ts"));
-	assert.doesNotMatch(read("reflex-alone", "src/client/providers.tsx"), /ReflexProvider/);
-	assert.match(read("reflex-alone", "AGENTS.md"), /The game starts without a store/);
-
-	assert.equal(create(cwd, "charm", ...layout, "--state", "charm", "--data", "profilestore").status, 0);
-	assert.equal(create(cwd, "plain", ...layout, "--state", "none", "--data", "lapis").status, 0);
-	assert.match(read("charm", "src/server/player-data/player-data-service.ts"), /server\.addSignalsToClient/);
-	assert.match(read("charm", "AGENTS.md"), /CharmSync/);
-	assert.match(read("plain", "src/server/player-data/player-data-service.ts"), /leaderstats/);
-	assert.match(read("plain", "AGENTS.md"), /`update\(player, \(data\) => newData\)`/);
-	assert.doesNotMatch(read("plain", "AGENTS.md"), /CharmSync|`playerData` slice/);
-});
-
-test("a game with player data starts with coins, shown in the UI where a state library holds them", () => {
-	const cwd = tempDir();
-	const layout = ["--no-git", "--language", "typescript"];
-	const has = (game: string, file: string) => fs.existsSync(path.join(cwd, game, file));
-	const read = (game: string, file: string) => fs.readFileSync(path.join(cwd, game, file), "utf8");
-	const games = {
-		reflex: ["--state", "reflex", "--data", "lapis"],
-		charm: ["--state", "charm", "--data", "profilestore"],
-		vide: ["--ui", "vide", "--state", "charm", "--data", "lapis"],
-		plain: ["--state", "none", "--data", "lapis"],
-		nodata: ["--data", "none"],
-	};
-	for (const [game, flags] of Object.entries(games))
-		assert.equal(create(cwd, game, ...layout, ...flags).status, 0, game);
-
-	for (const game of ["reflex", "charm", "vide", "plain"]) {
-		assert.ok(has(game, "src/server/coins/coins-service.ts"), `${game} earns coins`);
-	}
-	for (const game of ["reflex", "charm", "vide"]) {
-		assert.ok(has(game, "src/client/coins/coins.story.tsx"), `${game} shows them`);
-		assert.match(read(game, "src/client/app.tsx"), /<Coins amount=/, `${game} mounts them`);
-	}
-	assert.match(read("vide", "src/client/coins/coins.tsx"), /@rbxts\/vide/);
-	assert.ok(!has("plain", "src/client/coins/coins.tsx"), "without a state library, the leaderboard shows them");
-	assert.ok(!has("nodata", "src/server/coins/coins-service.ts"), "no coins without player data");
+	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--state", "charm");
+	assert.notEqual(run.status, 0);
+	assert.ok(!fs.existsSync(path.join(cwd, "my-game")), "creates nothing");
 });
 
 test("an add-on's condition fails on a question the language doesn't ask, rather than dropping its text", () => {
@@ -484,29 +229,9 @@ test("an add-on's condition fails on a question the language doesn't ask, rather
 	assert.throws(() => forChoices("b <!-- when: dat=lapis -->", chosen), /"dat", which isn't a question/);
 });
 
-test("refuses Reflex with Vide", () => {
-	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--ui", "vide", "--state", "reflex");
-	assert.equal(run.status, 1);
-	assert.match(JSON.parse(run.stdout).error, /Reflex.*Vide.*charm/);
-	assert.ok(!fs.existsSync(path.join(cwd, "my-game")), "nothing is created");
-});
-
 test("lays out a multi-place game in projects/", () => {
 	const cwd = tempDir();
-	const run = create(
-		cwd,
-		"my-game",
-		"--no-git",
-		"--language",
-		"typescript",
-		"--places",
-		"multi",
-		"--managed",
-		"full",
-		"--data",
-		"lapis",
-	);
+	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--places", "multi", "--managed", "full");
 	assert.equal(run.status, 0, run.stderr);
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -572,56 +297,8 @@ test("lays out a multi-place game in projects/", () => {
 
 test("puts the UI's building blocks in the shared code of a multi-place game", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--places", "multi", "--state", "none");
+	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--places", "multi");
 	assert.equal(run.status, 0, run.stderr);
 	assert.ok(fs.existsSync(path.join(cwd, "my-game/projects/common/src/client/ui/layer.tsx")));
 	assert.ok(!fs.existsSync(path.join(cwd, "my-game/src")));
-});
-
-test("uploads assets with Asphalt", async () => {
-	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--assets", "asphalt");
-	assert.equal(run.status, 0, run.stderr);
-	const dir = path.join(cwd, "my-game");
-	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-
-	assert.match(read("asphalt.toml"), /\[creator\]\ntype = "user"\nid = 0\n/);
-	assert.match(read("asphalt.toml"), /output_path = "src\/shared\/assets"/);
-	for (const file of ["src/shared/assets/assets.luau", "src/shared/assets/assets.d.ts"]) {
-		assert.match((await guardsEdit(dir, file)) ?? "", /mise run assets/, file);
-	}
-	assert.equal(await guardsEdit(dir, "src/shared/assets/icons.ts"), undefined);
-	assert.ok(fs.existsSync(path.join(dir, "assets")));
-	const mise = read("mise.toml");
-	assert.match(mise, /\[tools\][^[]*"github:jackTabsCode\/asphalt" = "\d[^"]*"\n/, "the tool joins [tools]");
-	assert.match(tasksOf(dir), /\n\[assets\]\n/);
-	assert.equal(
-		read(".baseplate/tooling/scripts/check.ts").match(/node \.baseplate\/tooling\/scripts\/assets\.ts --check/g)
-			?.length,
-		1,
-	);
-	assert.match(read("biome.json"), /src\/shared\/assets\/assets\.d\.ts/, "Biome leaves Asphalt's code alone");
-	assert.match(read("eslint.config.ts"), /src\/shared\/assets\/assets\.d\.ts/);
-	assert.match(read(".env.example"), /^ASPHALT_API_KEY=$/m);
-	assert.match(read(".gitignore"), /^\/\.asphalt-debug$/m);
-	assert.match(read("AGENTS.md"), /## Assets/);
-});
-
-test("Asphalt writes its code into the shared code of a multi-place game", () => {
-	const cwd = tempDir();
-	const run = create(
-		cwd,
-		"my-game",
-		"--no-git",
-		"--language",
-		"typescript",
-		"--places",
-		"multi",
-		"--assets",
-		"asphalt",
-	);
-	assert.equal(run.status, 0, run.stderr);
-	const read = (file: string) => fs.readFileSync(path.join(cwd, "my-game", file), "utf8");
-	assert.match(read("asphalt.toml"), /output_path = "projects\/common\/src\/shared\/assets"/);
-	assert.match(read("AGENTS.md"), /`projects\/common\/src\/shared\/assets\/assets\.luau`/);
 });

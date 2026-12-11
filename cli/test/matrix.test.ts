@@ -34,32 +34,6 @@ for (const [language, generator] of Object.entries(generators) as [Language, (ty
 		}
 	});
 
-	test(`${language}: the pull request's set is smaller than the full one, which adds each choice alone`, () => {
-		const created = flags(matrices.pull);
-		assert.equal(created[0], prefix);
-		assert.ok(created.length < matrices.full.length, `${created.length} against ${matrices.full.length}`);
-	});
-
-	test(`${language}: creates a game with every question answered, once per UI`, () => {
-		const onlyChoice = (q: (typeof questions)[number]) => q.values.filter((value) => value !== "none").length === 1;
-		const fitsAnother = (game: Answers, q: (typeof questions)[number]) =>
-			q.values.some((value) => value !== "none" && value !== q.defaultValue && allowed({ ...game, [q.name]: value }));
-		const uis = questions.find((question) => question.name === "ui")?.values ?? [];
-		for (const ui of uis) {
-			const all = matrices.pull.find(
-				(game) =>
-					game.ui === ui &&
-					questions.every(
-						(q) =>
-							q.name === "ui" ||
-							(game[q.name] !== "none" && (onlyChoice(q) || game[q.name] !== q.defaultValue)) ||
-							!fitsAnother(game, q),
-					),
-			);
-			assert.ok(all, `every question with ${ui}`);
-		}
-	});
-
 	test(`${language}: every two choices of different questions meet in some created game, in each set`, () => {
 		for (const set of [matrices.pull, matrices.full]) {
 			const covered = new Set(set.flatMap(pairsOf));
@@ -83,10 +57,6 @@ for (const [language, generator] of Object.entries(generators) as [Language, (ty
 		}
 	});
 }
-
-test("reads the manifests' conflicts, such as Reflex with Vide", () => {
-	assert.equal(generators.typescript.allowed({ ui: "vide", state: "reflex" }), false);
-});
 
 test("CI creates games of every language", () => {
 	for (const job of ["pull", "full"] as const) {
@@ -304,19 +274,4 @@ test("the plan's outputs say which jobs run, so a pull request of only docs stil
 	).include[0];
 	assert.deepEqual(Object.keys(batch ?? {}).sort(), ["games", "language", "name", "template"], "no node on a push");
 	assert.deepEqual(events.length, 4);
-});
-
-test("every question answered: partially managed gets a game, with and without Asphalt", () => {
-	for (const language of ["typescript", "luau"] as const) {
-		const { matrices, flagsOf } = generators[language];
-		const partial = matrices.pull.map(flagsOf).filter((flags) => !flags.includes("--managed full"));
-		assert.ok(
-			partial.some((flags) => flags.includes("--assets asphalt")),
-			language,
-		);
-		assert.ok(
-			partial.some((flags) => !flags.includes("--assets asphalt")),
-			language,
-		);
-	}
 });

@@ -18,7 +18,7 @@ pnpm create baseplate my-game --language luau
 | Lint and format | [Selene](https://github.com/Kampfkarren/selene) and [StyLua](https://github.com/JohnnyMorganz/StyLua) |
 | Sync | [Rojo](https://rojo.space) , and [rbx-forge](https://github.com/christopher-buss/rbx-forge) for Studio and syncback (not with `--managed partial`, where `mise run dev` only serves the code), as in roblox-ts games |
 | Tests | [jest-lua](https://github.com/jsdotlua/jest-lua) from Wally, run in ree and through jest-roblox |
-| UI | [Vide](https://github.com/centau/vide), or [react-lua](https://github.com/jsdotlua/react-lua) with `--ui react`; stories in UI Labs' format |
+| UI | [Vide](https://github.com/centau/vide);  stories in UI Labs' format |
 
 mise pins every tool and locks its checksums. The scripts, hooks and rbx-forge and jest-roblox still run on Node, which mise installs: you write Luau, and the game has no `package.json`: those tools are Baseplate's, in `.baseplate/tooling`.
 
@@ -66,4 +66,4 @@ With `--places multi`, a Luau game has the shared code in `projects/common/src` 
 
 ## Add-ons
 
-A Luau game starts with Vide, Charm and ProfileStore. Flags choose what Luau games use besides: React, Reflex for state, Lapis for saved data, Observers or Jecs for components, and Asphalt. Flamework Components is a roblox-ts choice; the CLI refuses it in a Luau game. See [add-ons](/add-ons/).
+A Luau game starts with Vide, Charm and ProfileStore, with Remo for networking. See [the starter](/add-ons/).

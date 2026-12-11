@@ -151,7 +151,6 @@ const ONE_COPY = new Set([
 	"littensy/reflex",
 	"littensy/remo",
 	"centau/vide",
-	"ukendio/jecs",
 ]);
 
 export function duplicateErrors(lockfile: string): string[] {

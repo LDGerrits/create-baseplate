@@ -7,17 +7,7 @@ import { create, recordOf, tasksOf, tempDir, test } from "./helpers.ts";
 for (const language of ["typescript", "luau"]) {
 	test(`${language}: a partially managed game has no world or publishing, and its edit-world skill builds in the user's Studio`, () => {
 		const cwd = tempDir();
-		const run = create(
-			cwd,
-			"my-game",
-			"--no-git",
-			"--language",
-			language,
-			"--managed",
-			"partial",
-			"--components",
-			"jecs",
-		);
+		const run = create(cwd, "my-game", "--no-git", "--language", language, "--managed", "partial");
 		assert.equal(run.status, 0, run.stderr);
 		const dir = path.join(cwd, "my-game");
 		const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -63,7 +53,7 @@ for (const language of ["typescript", "luau"]) {
 
 	test(`${language}: a fully managed game keeps its world, publishing and edit-world skill`, () => {
 		const cwd = tempDir();
-		const run = create(cwd, "my-game", "--no-git", "--language", language, "--managed", "full", "--components", "jecs");
+		const run = create(cwd, "my-game", "--no-git", "--language", language, "--managed", "full");
 		assert.equal(run.status, 0, run.stderr);
 		const dir = path.join(cwd, "my-game");
 		for (const kept of [
@@ -86,21 +76,7 @@ for (const language of ["typescript", "luau"]) {
 
 	test(`${language}: a partially managed multi-place game has no world in any place`, () => {
 		const cwd = tempDir();
-		const run = create(
-			cwd,
-			"my-game",
-			"--no-git",
-			"--language",
-			language,
-			"--managed",
-			"partial",
-			"--places",
-			"multi",
-			"--components",
-			"jecs",
-			"--assets",
-			"asphalt",
-		);
+		const run = create(cwd, "my-game", "--no-git", "--language", language, "--managed", "partial", "--places", "multi");
 		assert.equal(run.status, 0, run.stderr);
 		const dir = path.join(cwd, "my-game");
 		for (const place of ["lobby", "game"]) {

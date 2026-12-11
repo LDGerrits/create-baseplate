@@ -33,10 +33,6 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 		],
 		[/^wally\.lock$/, "Wally writes it: change wally.toml and run `mise run install`"],
 		[
-			/^(projects\/common\/)?src\/shared\/assets\/Assets\.luau$/,
-			"`mise run assets` writes it with Asphalt from assets/: add or change files there and run `mise run assets`",
-		],
-		[
 			/^\.luau-lsp\//,
 			".baseplate/tooling/scripts/packages.ts fetches it for the pinned luau-lsp: run `mise run generate`",
 		],

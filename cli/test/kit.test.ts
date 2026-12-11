@@ -126,14 +126,13 @@ for (const { value: language } of languages) {
 		assert.ok(!kitHas(kit, full, `${SCRIPTS}/dev.ts`));
 		assert.ok(!kitHas(kit, partial, PUBLISH));
 		assert.deepEqual(tasksLeftOut(kit, partial).sort(), [
-			"assets",
 			"publish",
 			"publish:build",
 			"render",
 			"save",
 			"studio:restart",
 		]);
-		assert.deepEqual(tasksLeftOut(kit, { ...full, assets: true } as Model), []);
+		assert.deepEqual(tasksLeftOut(kit, full), []);
 	});
 
 	test(`${language}: composing writes what the model's kit lists and nothing of the starter`, () => {

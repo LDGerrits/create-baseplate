@@ -252,7 +252,6 @@ ROBLOX_UNIVERSE_ID=
 ROBLOX_PLACE_ID=
 ROBLOX_PUBLISH_API_KEY=
 ROBLOX_PUBLISH_PLACE_ID=
-ASPHALT_API_KEY=
 `;
 
 test("a task whose keys are only partly set in .env is named, with the keys, and values are never shown", () => {
@@ -263,7 +262,7 @@ test("a task whose keys are only partly set in .env is named, with the keys, and
 	write(
 		game.root,
 		".env",
-		"ROBLOX_OPEN_CLOUD_API_KEY=hunter2-secret\nROBLOX_PUBLISH_API_KEY=\nROBLOX_PUBLISH_PLACE_ID=5\nASPHALT_API_KEY=abc\n",
+		"ROBLOX_OPEN_CLOUD_API_KEY=hunter2-secret\nROBLOX_PUBLISH_API_KEY=\nROBLOX_PUBLISH_PLACE_ID=5\n",
 	);
 	const checks = envCheck(game.host);
 	assert.deepEqual(
@@ -273,14 +272,10 @@ test("a task whose keys are only partly set in .env is named, with the keys, and
 	assert.match(checks[0]?.message ?? "", /mise run test:engine needs ROBLOX_PLACE_ID, ROBLOX_UNIVERSE_ID/);
 	assert.ok(!JSON.stringify(checks).includes("hunter2"));
 
-	write(
-		game.root,
-		".env",
-		"ROBLOX_OPEN_CLOUD_API_KEY=a\nROBLOX_UNIVERSE_ID=1\nROBLOX_PLACE_ID=2\nASPHALT_API_KEY=abc\n",
-	);
+	write(game.root, ".env", "ROBLOX_OPEN_CLOUD_API_KEY=a\nROBLOX_UNIVERSE_ID=1\nROBLOX_PLACE_ID=2\n");
 	const set = envCheck(game.host);
 	assert.equal(set.length, 1);
-	assert.equal(set[0]?.message, ".env sets the keys for mise run assets, mise run test:engine");
+	assert.equal(set[0]?.message, ".env sets the keys for mise run test:engine");
 	game.done();
 });
 

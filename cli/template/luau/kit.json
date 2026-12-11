@@ -213,18 +213,6 @@
 			]
 		},
 		{
-			"name": "assets",
-			"when": {
-				"assets": true
-			},
-			"paths": [
-				".baseplate/tooling/scripts/assets.ts"
-			],
-			"tasks": [
-				"assets"
-			]
-		},
-		{
 			"name": "forge",
 			"when": {
 				"managed": "full"
@@ -243,18 +231,6 @@
 				".agents/skills/edit-world",
 				".agents/skills/release",
 				"rbx-forge.config.ts"
-			]
-		},
-		{
-			"name": "add",
-			"when": {
-				"starter": true
-			},
-			"paths": [
-				".baseplate/tooling/scripts/add.ts"
-			],
-			"tasks": [
-				"add"
 			]
 		},
 		{

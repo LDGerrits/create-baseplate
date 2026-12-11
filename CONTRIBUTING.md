@@ -11,7 +11,7 @@ Thanks for helping. [AGENTS.md](AGENTS.md) explains the repo's parts and how to 
 
 ## A new add-on
 
-Open an issue before you build one: say which library or tool, which question it answers, and why it's among the most used. Each choice is tested in many combinations and kept up to date, so the list stays short.
+The starter has one library for each part of a game (the UI, client state, player data), chosen for it, and no flag to pick another; a new one is a proposal to replace one, so open an issue first and say which, and why it's the better default. What a user picks is the game's shape, `--places` and `--managed`, which are add-ons too. The rest of this section is how such a choice is built.
 
 Add-ons belong to a language: a TypeScript choice and a Luau one are separate folders, each with the libraries and tools that language's developers use. A choice is a folder, `cli/template/<language>/extras/<question>/<choice>/`, holding:
 

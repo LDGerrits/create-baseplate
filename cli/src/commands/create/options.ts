@@ -100,7 +100,6 @@ export async function runCli(version: string): Promise<CliResults | AdoptRequest
 			`
 Other commands:
   setup         in a game whose tools aren't installed, install them and make the first commit
-  add           in a game, change its add-ons: player data, state, UI (create-baseplate add --help)
   adopt [dir]   add Baseplate to a Roblox project you already have (create-baseplate adopt --help)
   sync          in a game, bring its agent files up to this version (create-baseplate sync --help)
   upgrade       in a game, move it to this version, then install and check (create-baseplate upgrade --help)
@@ -108,7 +107,7 @@ Other commands:
   doctor        check this machine, and a game, and say how to fix what's wrong (create-baseplate doctor --help)
   help          print this
 
-To create a game in a folder named like a command, write ./setup, ./add, ./adopt, ./sync, ./upgrade, ./doc, ./doctor or ./help.`,
+To create a game in a folder named like a command, write ./setup, ./adopt, ./sync, ./upgrade, ./doc, ./doctor or ./help.`,
 		);
 	program.addOption(
 		new Option("--language <language>", `the game's language (default: ${DEFAULT_LANGUAGE})`).choices(
@@ -121,7 +120,7 @@ To create a game in a folder named like a command, write ./setup, ./add, ./adopt
 			`what to start from: a starter game, with its libraries, an example and tests, or an empty project, with only the agent kit (default: ${DEFAULT_START})`,
 		).choices(starts.map((start) => start.value)),
 	);
-	for (const addOn of allAddOns) {
+	for (const addOn of allAddOns.filter((one) => one.group === "shape")) {
 		program.addOption(new Option(`--${addOn.name} <${addOn.valueName}>`, flagHelp(addOn.name)));
 	}
 	program.version(version).exitOverride();

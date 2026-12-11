@@ -122,16 +122,6 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 		replaceIn(read(".gitignore"), "\n!/default.project.json\n", "\n!/projects/*/default.project.json\n"),
 	);
 	fs.appendFileSync(at(".gitignore"), gitignore(managed));
-	if (fs.existsSync(at("asphalt.toml"))) {
-		fs.writeFileSync(
-			at("asphalt.toml"),
-			replaceIn(
-				read("asphalt.toml"),
-				'output_path = "src/shared/assets"',
-				'output_path = "projects/common/src/shared/assets"',
-			),
-		);
-	}
 
 	let agents = replaceSection(read("AGENTS.md"), "Where code goes", extra("AGENTS.md"), "places: AGENTS.md");
 	agents = replaceIn(agents, "`tests/e2e/<feature>.luau`", "`projects/<place>/tests/e2e/<feature>.luau`");

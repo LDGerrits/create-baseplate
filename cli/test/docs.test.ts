@@ -20,12 +20,14 @@ for (const doc of DOCS) {
 			...languages
 				.filter((language) => !text.includes(`\`${language.value}\``))
 				.map((language) => `--language ${language.value}`),
-			...allAddOns.flatMap((addOn) => [
-				...(text.includes(`--${addOn.name}`) ? [] : [`--${addOn.name}`]),
-				...flagValuesOf(addOn.name)
-					.filter((value) => !text.includes(`\`${value}\``))
-					.map((value) => `--${addOn.name} ${value}`),
-			]),
+			...allAddOns
+				.filter((one) => one.group === "shape")
+				.flatMap((addOn) => [
+					...(text.includes(`--${addOn.name}`) ? [] : [`--${addOn.name}`]),
+					...flagValuesOf(addOn.name)
+						.filter((value) => !text.includes(`\`${value}\``))
+						.map((value) => `--${addOn.name} ${value}`),
+				]),
 		];
 		assert.deepEqual(missing, []);
 	});

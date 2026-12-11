@@ -85,16 +85,6 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 	);
 	fs.appendFileSync(at(".gitignore"), gitignore(managed));
 	fs.appendFileSync(at(".styluaignore"), "/projects/*/build\n");
-	if (fs.existsSync(at("asphalt.toml"))) {
-		fs.writeFileSync(
-			at("asphalt.toml"),
-			replaceIn(
-				read("asphalt.toml"),
-				'output_path = "src/shared/assets"',
-				'output_path = "projects/common/src/shared/assets"',
-			).replaceAll("src/shared/assets/Assets.luau", "projects/common/src/shared/assets/Assets.luau"),
-		);
-	}
 
 	const settings: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(JSON.parse(read(".vscode/settings.json")) as Record<string, unknown>)) {

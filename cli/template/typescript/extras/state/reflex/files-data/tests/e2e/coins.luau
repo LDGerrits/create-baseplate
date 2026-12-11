@@ -6,7 +6,10 @@ type Context = {
 
 -- ree doesn't run the game's scripts by itself: the test starts the server's.
 local function bootServer(Context: Context)
-	local runtime = game:GetService("ServerScriptService").runtime
+	local scripts = game:GetService("ServerScriptService")
+	-- A multi-place game's entry script is its place's.
+	local place: Instance = scripts:FindFirstChild("Place") or scripts
+	local runtime = place:FindFirstChild("runtime") :: LuaSourceContainer
 	local run = assert(loadstring(Context.ReadSource(runtime), "=" .. runtime:GetFullName()))
 	setfenv(run, setmetatable({ script = runtime }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)

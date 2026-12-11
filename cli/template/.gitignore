@@ -43,9 +43,7 @@
 /*/base/.baseplate/tooling/lib/updates.test.ts
 /*/base/.baseplate/tooling/lib/updates.ts
 /*/base/.baseplate/tooling/scripts/.luaurc
-/*/base/.baseplate/tooling/scripts/add.ts
 /*/base/.baseplate/tooling/scripts/agent-files.ts
-/*/base/.baseplate/tooling/scripts/assets.ts
 /*/base/.baseplate/tooling/scripts/baseline.test.ts
 /*/base/.baseplate/tooling/scripts/baseline.ts
 /*/base/.baseplate/tooling/scripts/boot.test.ts

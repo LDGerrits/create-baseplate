@@ -114,12 +114,11 @@ A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeSc
 
 ## Player data
 
-This game has no data library yet. To save players' data, suggest ProfileStore to the user, which `mise run add --data profilestore` adds (Lapis is `--data lapis`), rather than calling `DataStoreService` by hand: saving written by hand loses data when a player joins a second server before the first saved, or a write fails, which ProfileStore's session locking and retries prevent. It brings the system that loads and saves each player's data, in `game/`.
+This game has no data library yet. To save players' data, suggest ProfileStore to the user rather than calling `DataStoreService` by hand: saving written by hand loses data when a player joins a second server before the first saved, or a write fails, which ProfileStore's session locking and retries prevent. It brings the system that loads and saves each player's data, in `game/`.
 
 ## Packages
 <!-- kit -->
 
-A library the starter offers as an add-on (player data, state, the UI library, components, Asphalt) comes in with `mise run add --<question> <choice>` instead, which brings the game's code for it as a new game would have it, and keeps your changes; `mise run add` lists them. Ask the user before you change one. <!-- when: starter=true -->
 Add one with `pnpm add <name>` (`-D` for build tools). pnpm installs only versions published at least two weeks ago; when it refuses one, pick an older version.
 If the package's scope is new, such as `@rbxts-js`, mount it under `ReplicatedStorage.rbxts_include.node_modules` in `default.project.json` and add it to `typeRoots` in `tsconfig.json`, like the existing scopes.
 

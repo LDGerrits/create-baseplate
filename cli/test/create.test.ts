@@ -7,21 +7,7 @@ import { CLI, create, GIT_IDENTITY, recordOf, tempDir, test } from "./helpers.ts
 
 test("creates a named project an agent can read", () => {
 	const cwd = tempDir();
-	const run = create(
-		cwd,
-		"games/coin-rush",
-		"--no-git",
-		"--language",
-		"typescript",
-		"--state",
-		"none",
-		"--data",
-		"none",
-		"--components",
-		"none",
-		"--assets",
-		"none",
-	);
+	const run = create(cwd, "games/coin-rush", "--no-git", "--language", "typescript");
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as { ok: boolean; name: string; dir: string; nextSteps: string[] };
 	assert.equal(result.ok, true);
@@ -88,7 +74,7 @@ for (const language of ["typescript", "luau"]) {
 
 test("records which CLI and add-ons made the game", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "coin-rush", "--no-git", "--language", "typescript", "--state", "charm");
+	const run = create(cwd, "coin-rush", "--no-git", "--language", "typescript");
 	assert.equal(run.status, 0, run.stderr);
 	const record = recordOf(path.join(cwd, "coin-rush"));
 	const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "coin-rush/package.json"), "utf8"));
@@ -96,7 +82,7 @@ test("records which CLI and add-ons made the game", () => {
 	assert.equal(record.name, "coin-rush");
 	assert.equal(record.version, cli.version);
 	assert.equal(record.language, "typescript");
-	assert.equal(record.addOns.state, "charm");
+	assert.equal(record.addOns.state, "reflex");
 	assert.equal(record.addOns.ui, "react");
 	assert.equal(pkg.baseplate, undefined, "the record isn't in package.json");
 	assert.doesNotMatch(pkg.description ?? "", /template/i, "a game, not the template");
@@ -104,7 +90,7 @@ test("records which CLI and add-ons made the game", () => {
 
 test("makes a git repo", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--state", "none", "--data", "none", "--components", "none", "--assets", "none");
+	const run = create(cwd, "my-game", "--start", "empty");
 	assert.equal(run.status, 0, run.stderr);
 	const log = spawnSync("git", ["log", "--oneline"], { cwd: path.join(cwd, "my-game"), encoding: "utf8" });
 	assert.match(log.stdout, /Initial commit from create-baseplate/);
@@ -112,7 +98,7 @@ test("makes a git repo", () => {
 
 test("leaves the first commit to setup when the add-ons' packages aren't in the lockfile yet", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--language", "typescript", "--state", "charm");
+	const run = create(cwd, "my-game", "--language", "typescript");
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as {
 		git: boolean;
@@ -130,12 +116,12 @@ test("leaves the first commit to setup when the add-ons' packages aren't in the 
 
 test("leaves the first commit until mise.lock records the tools an add-on brings", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--assets", "asphalt");
+	const run = create(cwd, "my-game");
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as { git: boolean; committed: boolean; warnings: string[] };
 	assert.equal(result.git, true, result.warnings.join("\n"));
 	assert.equal(result.committed, false);
-	assert.match(result.warnings.join("\n"), /mise\.lock doesn't record/);
+	assert.match(result.warnings.join("\n"), /Nothing is committed yet/);
 	const log = spawnSync("git", ["log"], { cwd: path.join(cwd, "my-game"), encoding: "utf8" });
 	assert.notEqual(log.status, 0, "no commit yet");
 });
@@ -152,9 +138,9 @@ test("says why the game isn't its own git repo", () => {
 
 test("refuses flags that npm create kept for itself", () => {
 	const cwd = tempDir();
-	// What `npm create baseplate my-game --json --no-git --ui vide` passes on: no flags, `vide` as a
+	// What `npm create baseplate my-game --json --no-git --places multi` passes on: no flags, `multi` as a
 	// second argument, and the flags as npm_config_* variables.
-	const run = spawnSync("node", [CLI, "my-game", "vide"], {
+	const run = spawnSync("node", [CLI, "my-game", "multi"], {
 		cwd,
 		encoding: "utf8",
 		env: {
@@ -162,13 +148,13 @@ test("refuses flags that npm create kept for itself", () => {
 			npm_command: "init",
 			npm_config_json: "true",
 			npm_config_git: "false",
-			npm_config_ui: "true",
+			npm_config_places: "true",
 		},
 	});
 	assert.equal(run.status, 2);
 	const result = JSON.parse(run.stdout) as { ok: boolean; error: string };
 	assert.equal(result.ok, false);
-	assert.match(result.error, /npm read --json, --no-git, --ui as its own options/);
+	assert.match(result.error, /npm read --json, --no-git, --places as its own options/);
 	assert.match(result.error, /npm create baseplate@latest my-game -- --yes/);
 	assert.ok(!fs.existsSync(path.join(cwd, "my-game")), "creates nothing");
 });
@@ -191,7 +177,7 @@ test("creates into a freshly cloned repo, and commits there", () => {
 	git("add", "--all");
 	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "--message", "Initial commit");
 
-	const run = create(cwd, "coin-rush", "--state", "none", "--data", "none", "--components", "none", "--assets", "none");
+	const run = create(cwd, "coin-rush", "--start", "empty");
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as {
 		ok: boolean;
@@ -229,28 +215,11 @@ test("exits non-zero when the first commit fails, leaving the game uncommitted",
 		GIT_CONFIG_VALUE_0: hooks,
 	};
 
-	const json = spawnSync(
-		"node",
-		[
-			CLI,
-			"coin-rush",
-			"--json",
-			"--no-install",
-			"--state",
-			"none",
-			"--data",
-			"none",
-			"--components",
-			"none",
-			"--assets",
-			"none",
-		],
-		{
-			cwd,
-			encoding: "utf8",
-			env,
-		},
-	);
+	const json = spawnSync("node", [CLI, "coin-rush", "--start", "empty", "--json", "--no-install"], {
+		cwd,
+		encoding: "utf8",
+		env,
+	});
 	assert.equal(json.status, 1);
 	const result = JSON.parse(json.stdout) as {
 		ok: boolean;
@@ -269,28 +238,11 @@ test("exits non-zero when the first commit fails, leaving the game uncommitted",
 	assert.ok(fs.existsSync(path.join(result.dir, "AGENTS.md")), "the game stays");
 	assert.notEqual(spawnSync("git", ["log"], { cwd: result.dir }).status, 0, "no commit");
 
-	const text = spawnSync(
-		"node",
-		[
-			CLI,
-			"second",
-			"--yes",
-			"--no-install",
-			"--state",
-			"none",
-			"--data",
-			"none",
-			"--components",
-			"none",
-			"--assets",
-			"none",
-		],
-		{
-			cwd,
-			encoding: "utf8",
-			env,
-		},
-	);
+	const text = spawnSync("node", [CLI, "second", "--yes", "--start", "empty", "--no-install"], {
+		cwd,
+		encoding: "utf8",
+		env,
+	});
 	assert.equal(text.status, 1);
 	assert.match(stripVTControlCharacters(text.stderr + text.stdout), /first commit failed[\s\S]*index\.js setup/);
 });

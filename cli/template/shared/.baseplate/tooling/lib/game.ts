@@ -23,8 +23,6 @@ export interface GameSettings {
 	/** Rojo manages the whole place (`full`), or Studio keeps the place and its world (`partial`). */
 	managed: "full" | "partial";
 	multiPlace: boolean;
-	/** Asphalt uploads the game's images and sounds. */
-	assets: boolean;
 	/** This is the template itself, which records no game: its tooling is written here. */
 	template: boolean;
 	packageManager: PackageManager;
@@ -94,7 +92,6 @@ export function gameSettings(root: string = gameRoot()): GameSettings {
 	return {
 		managed: addOns.managed === "partial" || !starter ? "partial" : "full",
 		multiPlace: addOns.places === "multi",
-		assets: addOns.assets === "asphalt",
 		template: record === undefined,
 		packageManager: packageManagerOf(root, pkg.packageManager),
 		compiler: languageOf(root) !== "typescript" ? "none" : dependencies.includes("roblox-ts") ? "rbxtsc" : "sloptor",

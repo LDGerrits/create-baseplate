@@ -45,9 +45,6 @@ const steps: Step[] = [
 	...(nothingToPin
 		? []
 		: [{ name: "pins", command: "node .baseplate/tooling/scripts/check-pins.ts", needs: ["generate"] }]),
-	...(model.assets
-		? [{ name: "assets", command: "node .baseplate/tooling/scripts/assets.ts --check", needs: FORMATTED }]
-		: []),
 	{
 		name: "agent-files",
 		command: "node .baseplate/tooling/scripts/agent-files.ts --check",

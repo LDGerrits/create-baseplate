@@ -17,7 +17,6 @@
 		"*.rbxl": "${capture}.rbxl.lock",
 		"mise.toml": "mise.lock, tsconfig.json, biome.json, rbx-forge.config.ts, jest.config.ts, rokit.toml, aftman.toml, foreman.toml",
 		".luaurc": "selene.toml, roblox.yml, stylua.toml, .styluaignore",
-		"asphalt.toml": "asphalt.lock.toml",
 		".gitignore": ".gitattributes",
 		".env.example": ".env, .env.*"
 	},

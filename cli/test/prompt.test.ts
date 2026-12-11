@@ -211,10 +211,7 @@ test("asks only the game's shape, and takes the default libraries", { skip: !has
 	const dir = path.join(cwd, "coin-rush");
 	const record = recordOf(dir);
 	assert.equal(record.language, "luau");
-	assert.deepEqual(
-		[record.addOns.ui, record.addOns.state, record.addOns.data, record.addOns.components, record.addOns.assets],
-		["vide", "charm", "profilestore", "none", "none"],
-	);
+	assert.deepEqual([record.addOns.ui, record.addOns.state, record.addOns.data], ["vide", "charm", "profilestore"]);
 	assert.equal(record.addOns.places, "single");
 	assert.equal(record.addOns.managed, "full", "the map lives in files");
 	assert.ok(!fs.existsSync(path.join(dir, "package.json")), "a Luau game has no package.json");
@@ -245,12 +242,11 @@ test("an empty project asks no stack questions, and records where it started", {
 	assert.ok(fs.existsSync(path.join(cwd, "coin-rush/default.project.json")));
 });
 
-test("flags for a starter's libraries imply the starter: the start question is skipped", {
+test("a flag only a starter takes implies the starter: the start question is skipped", {
 	skip: !hasScript,
 }, async () => {
 	const cwd = tempDir();
-	const { shown, status } = await atTerminal(cwd, "coin-rush --language luau --ui vide --no-install --no-git", [
-		{ waitFor: /one place, or several/, send: "\r" },
+	const { shown, status } = await atTerminal(cwd, "coin-rush --language luau --places multi --no-install --no-git", [
 		{ waitFor: /Which coding agents will you use/, send: "\r" },
 	]);
 	assert.equal(status, 0, shown);
@@ -258,29 +254,10 @@ test("flags for a starter's libraries imply the starter: the start question is s
 	assert.equal(recordOf(path.join(cwd, "coin-rush")).start, "starter");
 });
 
-test("refuses flags that can't go together at the prompt, before asking a question with no choice", {
-	skip: !hasScript,
-}, async () => {
-	const cwd = tempDir();
-	const withFolder = await atTerminal(cwd, "z/g --ui vide --state reflex --no-install --no-git", []);
-	assert.equal(withFolder.status, 1);
-	assert.match(withFolder.shown, /Reflex has no Vide binding/);
-	assert.doesNotMatch(withFolder.shown, /TypeError|Luau or TypeScript/);
-	const { shown } = await atTerminal(cwd, "--ui vide --state reflex --no-install --no-git", [
-		{ waitFor: here, send: NO },
-		{ waitFor: called, send: "g2\r" },
-		{ waitFor: /Luau or TypeScript/, send: "\r" },
-	]);
-	assert.match(shown, /Reflex has no Vide binding/);
-	assert.doesNotMatch(shown, /TypeError|one place, or several/);
-});
-
-test("--help gives each add-on flag its values and each language's default", () => {
+test("--help lists the game's shape as flags, and no library", () => {
 	const help = spawnSync("node", [CLI, "--help"], { encoding: "utf8" }).stdout.replace(/\s+/g, " ");
-	assert.match(
-		help,
-		/--components <library> components: Luau: observers, jecs, none \(default\); TypeScript: flamework, jecs, none \(default\)/,
-	);
-	assert.match(help, /--assets <tool> asset uploads: asphalt, none \(default\)/);
+	assert.match(help, /--places <layout> one place or several: single \(default\), multi/);
+	assert.match(help, /--managed <mode> where the map lives/);
 	assert.match(help, /--language <language> the game's language/);
+	assert.doesNotMatch(help, /--(ui|state|data|components|assets) </);
 });

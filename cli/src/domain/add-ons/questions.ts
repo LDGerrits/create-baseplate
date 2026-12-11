@@ -42,122 +42,30 @@ const managed: AddOn = {
 	topic: "where the map lives, in files (full) or in Studio (partial)",
 };
 
-const assets: AddOn = {
-	name: "assets",
-	topic: "asset uploads",
-	valueName: "tool",
-	choices: [{ value: "asphalt", label: "Asphalt" }],
-	defaultValue: NONE,
-	allowNone: true,
+const stack = (name: string, topic: string, value: string, label: string): AddOn => ({
+	name,
+	topic,
+	valueName: "library",
+	choices: [{ value, label }],
+	defaultValue: value,
+	allowNone: false,
 	group: "stack",
-};
+});
 
 export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 	typescript: [
-		{
-			name: "ui",
-			topic: "UI",
-			valueName: "library",
-			choices: [
-				{ value: "react", label: "React" },
-				{ value: "vide", label: "Vide" },
-			],
-			defaultValue: "react",
-			allowNone: false,
-			group: "stack",
-		},
+		stack("ui", "UI", "react", "React"),
 		places,
 		managed,
-		{
-			name: "state",
-			topic: "client state",
-			valueName: "library",
-			choices: [
-				{ value: "reflex", label: "Reflex" },
-				{ value: "charm", label: "Charm" },
-			],
-			defaultValue: "reflex",
-			allowNone: true,
-			group: "stack",
-		},
-		{
-			name: "data",
-			topic: "player data",
-			valueName: "library",
-			choices: [
-				{ value: "lapis", label: "Lapis" },
-				{ value: "profilestore", label: "ProfileStore" },
-			],
-			defaultValue: "lapis",
-			allowNone: true,
-			group: "stack",
-		},
-		{
-			name: "components",
-			topic: "components",
-			valueName: "library",
-			choices: [
-				{ value: "flamework", label: "Flamework Components" },
-				{ value: "jecs", label: "Jecs" },
-			],
-			defaultValue: NONE,
-			allowNone: true,
-			group: "stack",
-		},
-		assets,
+		stack("state", "client state", "reflex", "Reflex"),
+		stack("data", "player data", "lapis", "Lapis"),
 	],
 	luau: [
-		{
-			name: "ui",
-			topic: "UI",
-			valueName: "library",
-			choices: [
-				{ value: "vide", label: "Vide" },
-				{ value: "react", label: "React" },
-			],
-			defaultValue: "vide",
-			allowNone: false,
-			group: "stack",
-		},
+		stack("ui", "UI", "vide", "Vide"),
 		places,
 		managed,
-		{
-			name: "state",
-			topic: "client state",
-			valueName: "library",
-			choices: [
-				{ value: "charm", label: "Charm" },
-				{ value: "reflex", label: "Reflex" },
-			],
-			defaultValue: "charm",
-			allowNone: true,
-			group: "stack",
-		},
-		{
-			name: "data",
-			topic: "player data",
-			valueName: "library",
-			choices: [
-				{ value: "profilestore", label: "ProfileStore" },
-				{ value: "lapis", label: "Lapis" },
-			],
-			defaultValue: "profilestore",
-			allowNone: true,
-			group: "stack",
-		},
-		{
-			name: "components",
-			topic: "components",
-			valueName: "library",
-			choices: [
-				{ value: "observers", label: "Observers" },
-				{ value: "jecs", label: "Jecs" },
-			],
-			defaultValue: NONE,
-			allowNone: true,
-			group: "stack",
-		},
-		assets,
+		stack("state", "client state", "charm", "Charm"),
+		stack("data", "player data", "profilestore", "ProfileStore"),
 	],
 };
 
