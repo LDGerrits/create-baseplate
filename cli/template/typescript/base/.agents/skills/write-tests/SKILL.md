@@ -103,6 +103,7 @@ return {
 - `Client` talks to the server through the game's remotes, the way the real client would, and `assert`s on what comes back. Wait for what you expect with `waitFor`, not a fixed `task.wait`.
 - The test passes when the client prints `@done`. A failed `assert`, or any script error on either side, fails it.
 - ree loads the player's character but runs no physics: it never walks or falls, and `Touched` never fires, so a test that waits for them times out. Call the handler a touch would call from a spec, and test the touch itself in an engine spec.
+- To test that something survives a rejoin, give the test a player of its own, in `Server`: `local bob = { identity = { userId = 2, name = "Bob" } }`, then `local player = Context.Join(bob)`, change what is saved once the server has loaded it, `Context.Leave(player)`, wait until the server has let go of Bob, `Context.Join(bob)` again and check what loads. The client's own player can't come back once it left.
 - The client can't run a script's source in ree, so a test of what the player sees can't boot `runtime.client.tsx`: test the controller's logic in a spec, and look at the UI through its stories.
 
 ## Engine specs
