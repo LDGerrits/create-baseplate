@@ -2,7 +2,7 @@
 node = "24.22.1"
 pnpm = "12.18.0"
 "github:rojo-rbx/rojo" = "7.7.1"
-"github:howmanyslop/sloptor" = "2.8.3"
+"github:howmanyslop/sloptor" = "3.0.0"
 "github:lune-org/lune" = "0.11.1"
 "aqua:biomejs/biome" = "2.6.6"
 "aqua:rhysd/actionlint" = "1.7.12"
