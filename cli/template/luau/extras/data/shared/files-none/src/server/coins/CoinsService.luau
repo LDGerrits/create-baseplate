@@ -1,3 +1,4 @@
+-- no-spec: Payout is the rule and has the spec; tests/e2e/coins.luau plays the timer
 local Players = game:GetService("Players")
 
 local PlayerDataState = require(script.Parent.Parent.playerdata.PlayerDataState)

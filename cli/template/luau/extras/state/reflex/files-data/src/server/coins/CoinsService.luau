@@ -1,3 +1,4 @@
+-- no-spec: tests/e2e/coins.luau plays the timer
 local Players = game:GetService("Players")
 
 local Store = require(script.Parent.Parent.Store)
