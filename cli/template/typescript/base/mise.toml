@@ -2,16 +2,16 @@
 node = "24.22.1"
 pnpm = "12.18.0"
 "github:rojo-rbx/rojo" = "7.7.1"
-"github:howmanyslop/sloptor" = "2.8.3"
+"github:howmanyslop/sloptor" = "3.0.0"
 "github:lune-org/lune" = "0.11.1"
 "aqua:biomejs/biome" = "2.6.6"
 "aqua:rhysd/actionlint" = "1.7.12"
 "github:JohnnyMorganz/luau-lsp" = "1.70.1"
 "github:JohnnyMorganz/StyLua" = "2.6.0"
 "aqua:Kampfkarren/selene" = "0.32.0"
-"github:Anime-Vanguards/roblox-engine-emulator" = { version = "0.23.0", bin = "ree" }
-"github:Anime-Vanguards/roblox-ui-renderer" = { version = "0.23.0", bin = "rur-native" }
-"github:Anime-Vanguards/roblox-object-renderer" = { version = "0.23.0", bin = "ror" }
+"github:Anime-Vanguards/roblox-engine-emulator" = { version = "0.26.0", bin = "ree" }
+"github:Anime-Vanguards/roblox-ui-renderer" = { version = "0.24.0", bin = "rur-native" }
+"github:Anime-Vanguards/roblox-object-renderer" = { version = "0.24.0", bin = "ror" }
 "github:kennethloeffler/rbx-merge" = "0.2.0"
 
 [settings]
