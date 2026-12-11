@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { flagsIn, noteOf, takeFlag } from "./flags.ts";
+import { flagFor, flagsIn, noteOf, takeFlag } from "./flags.ts";
 
 test("--flag takes a flag's name, and leaves actions alone", () => {
 	assert.deepEqual(takeFlag(["wait 1"]), { asked: false, rest: ["wait 1"] });
@@ -28,6 +28,21 @@ test("flags are listed oldest first, with their notes", () => {
 		fs.writeFileSync(path.join(dir, "20261212-000000-f1", "note.txt"), "the door is stuck\n");
 		assert.equal(noteOf(path.join(dir, "20261212-000000-f1")), "the door is stuck");
 		assert.equal(noteOf(path.join(dir, "20261211-000000-f9")), "");
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a flag saved in another folder replays this one", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flags-"));
+	try {
+		const flag = path.join(dir, "flag");
+		fs.mkdirSync(flag);
+		fs.writeFileSync(path.join(flag, "bundle.json"), JSON.stringify({ note: "n", options: { cwd: "/gone", fps: 60 } }));
+		const copy = flagFor(flag, dir, path.join(dir, "copy"));
+		const bundle = JSON.parse(fs.readFileSync(path.join(copy, "bundle.json"), "utf8"));
+		assert.deepEqual(bundle, { note: "n", options: { cwd: dir, fps: 60 } });
+		assert.match(fs.readFileSync(path.join(flag, "bundle.json"), "utf8"), /gone/);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}

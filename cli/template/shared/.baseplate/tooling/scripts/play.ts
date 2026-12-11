@@ -5,7 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { FLAGS, flagsIn, noteOf, takeFlag } from "../lib/flags.ts";
+import { FLAGS, flagFor, flagsIn, noteOf, takeFlag } from "../lib/flags.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
 import { ACTIONS, type Action, findGui, isKey, parseAction } from "../lib/play-actions.ts";
 import { scriptsOf, sourceNamer } from "../lib/trace.ts";
@@ -105,7 +105,10 @@ interface Reply {
 	output?: { lines: { kind: string; message: string; side?: string }[]; skipped?: number };
 }
 
-const session = moment === undefined ? [project, "--viewport", viewport] : ["--replay", moment, "--session"];
+const session =
+	moment === undefined
+		? [project, "--viewport", viewport]
+		: ["--replay", flagFor(moment, process.cwd(), path.join(OUT, "flag")), "--session"];
 const rur = spawn("rur-native", ["play", ...session, "--headless", "--out", OUT]);
 let log = "";
 rur.stderr.on("data", (data) => {
@@ -152,6 +155,7 @@ function report(reply: Reply) {
 	}
 }
 
+const REPLY_LINES = 5000;
 // A loop that never yields stops rur from ever answering.
 let replyMs = 60_000;
 
@@ -275,6 +279,12 @@ if (moment === undefined) {
 	replyMs = 600_000;
 	const replayed = await read();
 	replyMs = 60_000;
+	// The replay answers with all its output at once, of which rur keeps only the last lines, and
+	// says nothing about the rest.
+	if ((replayed.output?.lines.length ?? 0) >= REPLY_LINES) {
+		failed = true;
+		console.log("✗ the game printed too much to show it all, and an earlier error may be among what's lost");
+	}
 	console.log(
 		replayed.same
 			? "● replayed to that moment: the screen is the same"
