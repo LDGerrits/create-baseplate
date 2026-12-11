@@ -5,6 +5,7 @@ import { checkKnownRaised, checkOffAdded, rulesTurnedOff } from "../lib/rules.ts
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { runsScript } from "./shell-words.ts";
+import { writesTooling } from "./tooling-writes.ts";
 import { isShell, stampShell } from "./written.ts";
 
 export interface Payload {
@@ -114,6 +115,9 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 	}
 	if (/\b(npm|pnpm|yarn|bun)\s+pkg\s+(set|delete)\b[^|;&\n]*\bbaseplate\b/.test(bare)) {
 		return "`.baseplate/project.json` records what the user chose, including the check's steps and rules they turn off: only the user changes it.";
+	}
+	if (!settings.template && writesTooling(command)) {
+		return ".baseplate/ is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. Leave it as it is; to change what the check does, ask the user.";
 	}
 	const manager = settings.packageManager;
 	const others = ["pnpm", "npm", "yarn", "bun"].filter((name) => name !== manager).join("|");

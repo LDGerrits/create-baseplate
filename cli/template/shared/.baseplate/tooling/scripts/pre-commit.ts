@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { commitSkip, stagedFiles } from "../lib/fingerprint.ts";
 import { toolsOf } from "../lib/game.ts";
+import { checkCommands } from "../lib/the-check.ts";
 
 const quoted = (files: string[]) => files.map((file) => JSON.stringify(file)).join(" ");
 
@@ -76,7 +77,7 @@ const lintStaged = await import("lint-staged").then(
 const passed =
 	lintStaged !== undefined &&
 	(await lintStaged({
-		config: { "*": [format, () => "mise run ci"] },
+		config: { "*": [format, () => checkCommands("ci").map((command) => command.join(" "))] },
 		hideAll: true,
 		diffFilter: "ACMRD",
 		quiet: true,

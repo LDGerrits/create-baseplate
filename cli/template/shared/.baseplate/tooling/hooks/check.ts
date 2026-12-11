@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { alreadyPassed, isMarkdown } from "../lib/fingerprint.ts";
+import { checkCommands } from "../lib/the-check.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 
 export interface StopPayload {
@@ -113,14 +114,21 @@ if (import.meta.main) {
 		process.exit(0);
 	}
 
-	const check = spawnSync("mise", ["run", "--quiet", "check"], {
-		encoding: "utf8",
-		shell: process.platform === "win32",
-		maxBuffer: 64 * 1024 * 1024,
-	});
-	if (check.error !== undefined) process.exit(0);
+	let failure: string | undefined;
+	for (const [command = "", ...args] of checkCommands("check")) {
+		const check = spawnSync(command, args, {
+			encoding: "utf8",
+			shell: process.platform === "win32",
+			maxBuffer: 64 * 1024 * 1024,
+		});
+		if (check.error !== undefined) process.exit(0);
+		if (check.status !== 0) {
+			failure = `${check.stdout}${check.stderr}`.trim();
+			break;
+		}
+	}
 	fs.writeFileSync(lastRun(root), "");
-	if (check.status === 0) process.exit(0);
-	const output = failureOutput(format, payload, `${check.stdout}${check.stderr}`.trim());
+	if (failure === undefined) process.exit(0);
+	const output = failureOutput(format, payload, failure);
 	if (output !== undefined) console.log(JSON.stringify(output));
 }

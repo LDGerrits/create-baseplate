@@ -15,7 +15,7 @@ import { gameRoot, isStarter, RECORD_FILE, recordIn, type Stack } from "./game.t
 
 export const RULES = {
 	naming: "file and folder names follow the template's case",
-	startByName: "services and controllers are named and placed so the entry scripts start them",
+	startByName: "every service and controller gets started",
 	specs: "every service has a spec beside it",
 	stories: "every UI component has a story beside it",
 	e2e: "every feature whose clients send remotes has an end-to-end test",

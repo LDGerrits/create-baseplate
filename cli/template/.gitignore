@@ -7,6 +7,8 @@
 /*/base/.baseplate/tooling/hooks/shell-words.ts
 /*/base/.baseplate/tooling/hooks/skill-rules.test.ts
 /*/base/.baseplate/tooling/hooks/skill-rules.ts
+/*/base/.baseplate/tooling/hooks/tooling-writes.test.ts
+/*/base/.baseplate/tooling/hooks/tooling-writes.ts
 /*/base/.baseplate/tooling/hooks/update-notice.ts
 /*/base/.baseplate/tooling/hooks/written.test.ts
 /*/base/.baseplate/tooling/hooks/written.ts
@@ -30,6 +32,10 @@
 /*/base/.baseplate/tooling/lib/side-folders.ts
 /*/base/.baseplate/tooling/lib/sourcemap.test.ts
 /*/base/.baseplate/tooling/lib/sourcemap.ts
+/*/base/.baseplate/tooling/lib/test-rules.test.ts
+/*/base/.baseplate/tooling/lib/test-rules.ts
+/*/base/.baseplate/tooling/lib/the-check.test.ts
+/*/base/.baseplate/tooling/lib/the-check.ts
 /*/base/.baseplate/tooling/lib/tool-pins.test.ts
 /*/base/.baseplate/tooling/lib/tool-pins.ts
 /*/base/.baseplate/tooling/lib/trace.test.ts
