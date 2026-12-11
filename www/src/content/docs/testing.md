@@ -14,3 +14,18 @@ description: Specs, end-to-end tests and engine specs, offline in ree or in real
 An end-to-end test runs on simulated time, so a wait costs no real time, and gets 300 simulated seconds: test a longer timer in a spec that takes the time as a parameter.
 
 `mise run test:engine` runs every spec, engine specs included, in real Roblox: in Studio, or through Open Cloud. When a test reaches something ree doesn't emulate, it fails and names it, so that behaviour moves to an engine spec. In the game's CI, once the Open Cloud key and test place are set, the engine job runs on main before it publishes to dev, and when you run CI by hand; pull requests get the faster check in ree.
+
+## Playing the game
+
+`mise run play` plays the whole game offline, in [rur](https://github.com/Anime-Vanguards/roblox-ui-renderer): its server and one player's client, with physics, the world and the UI, without Studio. It saves a picture to `build/play/end.png` and reports every script error with the file and line. An agent uses it to see its own change working:
+
+```sh
+mise run play                                  # start the game, wait 3 s, save a picture
+mise run play -- "key W 2" "shot walked"       # walk forward for 2 s, then look
+mise run play -- "click Buy" "server return game.Players:GetPlayers()[1].Name"
+mise run play -- --window                      # play it yourself
+```
+
+Each argument is one action, done in order: `wait <seconds>`, `key <KeyCode> <seconds>`, `click <name or text>` or `click <x>,<y>`, `type <text>`, `shot <name>`, and `server <code>` or `client <code>` to run Luau and print what it returns. A game with several places takes the place's name first: `mise run play lobby`. With Roblox Studio installed, its fonts and player scripts are used; without it, the pictures have no text and the character can't walk.
+
+The check does the first part by itself: its `boot` step starts the game, runs it for five seconds of game time and fails on any script error, so code that type-checks but breaks on startup doesn't pass. A game whose world stays in Studio has no `boot`, since its code may need that world to start, and `play` shows only what the code makes. An adopted project has neither.

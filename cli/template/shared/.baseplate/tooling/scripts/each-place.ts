@@ -26,9 +26,22 @@ if (args[0] === "--parallel") {
 	parallel = true;
 	args = args.slice(1);
 }
-if (args[0] === "--one") {
-	only = args[1] === "" ? undefined : args[1];
-	args = args.slice(2);
+// --pick is --one whose place is the task's first argument, in a multi-place game.
+let pick = false;
+if (args[0] === "--pick") {
+	pick = true;
+	args = args.slice(1);
+	const dash = args.indexOf("--");
+	const first = dash === -1 ? undefined : args[dash + 1];
+	// Help is the same in every place, so asking for it needs no name.
+	if (multi && (first === "--help" || first === "-h")) only = places[0];
+	else if (multi && dash !== -1) only = args.splice(dash + 1, 1)[0];
+}
+if (pick || args[0] === "--one") {
+	if (!pick) {
+		only = args[1] === "" ? undefined : args[1];
+		args = args.slice(2);
+	}
 	if (multi && only === undefined) {
 		console.error(
 			`Name the place: ${places.join(", ")}. For example: mise run ${process.env.MISE_TASK_NAME ?? "dev"} ${places[0] ?? "<place>"}`,
@@ -49,7 +62,7 @@ const steps = dash === -1 ? args : args.slice(0, dash);
 const extra = dash === -1 ? [] : args.slice(dash + 1);
 if (steps.length === 0) {
 	console.error(
-		'Usage: node .baseplate/tooling/scripts/each-place.ts [--quiet] [--one <place> | --parallel] "<step>"... [-- <args>]',
+		'Usage: node .baseplate/tooling/scripts/each-place.ts [--quiet] [--one <place> | --pick | --parallel] "<step>"... [-- <args>]',
 	);
 	process.exit(1);
 }

@@ -5,6 +5,16 @@
 	"replaceAgentsSection": "World and Studio",
 	"replaceText": [
 		{
+			"file": "AGENTS.md",
+			"from": "starts the game and fails on an error in its first seconds, ",
+			"to": ""
+		},
+		{
+			"file": "AGENTS.md",
+			"from": "and saves a picture of the screen: look at it.",
+			"to": "and saves a picture of the screen: look at it. The world is in Studio, so offline there is only what the code makes."
+		},
+		{
 			"file": ".vscode/settings.json",
 			"from": "\"luau-lsp.sourcemap.rojoProjectFile\": \"game.project.json\"",
 			"to": "\"luau-lsp.sourcemap.rojoProjectFile\": \"default.project.json\""

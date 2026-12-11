@@ -78,6 +78,12 @@ description = "Render every UI story offline with rur; prints each picture's pat
 depends = ["generate"]
 run = 'node .baseplate/tooling/scripts/with-env.ts RUR_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/ui.ts" --'
 
+[play]
+quiet = true
+description = "Play the game offline, without Studio: start it, walk, click, run code, save pictures and report every error. mise run play -- --help lists what it can do"
+depends = ["generate"]
+run = 'node .baseplate/tooling/scripts/with-env.ts RUR_* -- node .baseplate/tooling/scripts/each-place.ts --pick "node {root}/.baseplate/tooling/scripts/play.ts" --'
+
 [dev]
 description = "Start the dev session: serve code to Studio, open Studio on the world, and sync each Studio save back to world/. A multi-place game names the place: mise run dev lobby"
 depends = ["generate"]

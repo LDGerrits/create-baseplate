@@ -95,7 +95,9 @@ for (const { value: language } of languages) {
 		}
 		const mise = read(dir, "mise.toml");
 		assert.match(mise, /rojo-rbx\/rojo/);
-		assert.doesNotMatch(mise, /wally|rbx-merge|roblox-engine-emulator|roblox-ui-renderer|roblox-object-renderer/);
+		assert.doesNotMatch(mise, /wally|rbx-merge|roblox-object-renderer/);
+		assert.match(mise, /roblox-engine-emulator/);
+		assert.match(mise, /roblox-ui-renderer/);
 		const base = read(path.join(TEMPLATE, language, "base"), "mise.toml");
 		for (const [, tool, version] of mise.matchAll(/^"?([\w:/.-]+)"? = "([^"]+)"$/gm)) {
 			assert.ok(
@@ -177,6 +179,9 @@ for (const { value: language } of languages) {
 			let text = read(dir, file);
 			if (/^\.(cursor|github)\//.test(file)) text = text.replace(/^---\n[\s\S]*?\n---\n/, "");
 			if (file === "AGENTS.md") text = text.replace(/^## (Tests|Packages)\n[\s\S]*?(?=^## |(?![\s\S]))/gm, "");
+			// Every game that isn't adopted has the engine and the renderer, to start and play it.
+			if (file === "mise.toml")
+				text = text.replace(/^"github:Anime-Vanguards\/roblox-(engine-emulator|ui-renderer)".*\n/gm, "");
 			check(file, text);
 		}
 		const tasks = read(dir, ".baseplate/tooling/tasks.toml");

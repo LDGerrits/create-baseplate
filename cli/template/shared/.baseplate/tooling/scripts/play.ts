@@ -1,0 +1,250 @@
+// `mise run play`: plays the game offline in rur, the server and one player's client, with the world
+// and the UI drawn, does what it is told, saves pictures and reports every script error. With
+// --window it opens a window to play it by hand.
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+import { gameProjectOf, gameRoot } from "../lib/game.ts";
+import { ACTIONS, type Action, findGui, isKey, parseAction } from "../lib/play-actions.ts";
+import { scriptsOf, sourceNamer } from "../lib/trace.ts";
+import { studioDefaults } from "./studio.ts";
+
+const HELP = `mise run play                      start the game, wait 3 s, save a picture, report errors
+mise run play -- <action>...       do these in order, then save a last picture (build/play/end.png)
+mise run play -- --window          open a window and play it yourself
+
+Actions, each one argument:
+${ACTIONS}
+
+  mise run play -- "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
+
+Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio installed there is no
+text in the pictures and the character can't walk, as Studio supplies both.`;
+
+// Engine messages about the offline engine itself, which say nothing about the game.
+const NOISE = [/^Roblox's default player scripts/, /^Failed to load animation/, /^Workspace\.StreamingEnabled\b/];
+
+let args = process.argv.slice(2);
+if (args.includes("--help") || args.includes("-h")) {
+	console.log(HELP);
+	process.exit(0);
+}
+const flag = args.indexOf("--viewport");
+const viewport = flag === -1 ? "960x540" : (args[flag + 1] ?? "");
+if (flag !== -1) args = args.filter((_, i) => i !== flag && i !== flag + 1);
+const window = args.includes("--window");
+const parsed = args.filter((arg) => arg !== "--window").map(parseAction);
+const problem = parsed.find((action) => typeof action === "string");
+if (problem !== undefined) {
+	console.error(`✗ ${problem}`);
+	process.exit(2);
+}
+const actions: Action[] = parsed.length > 0 ? (parsed as Action[]) : [{ do: "wait", seconds: 3 }];
+
+// rur draws text with Studio's fonts and walks the character with Studio's player scripts, neither
+// of which it can find from WSL by itself.
+const studioContent = process.env.RUR_ROBLOX_CONTENT ? undefined : studioDefaults().RUR_ROBLOX_CONTENT;
+if (studioContent !== undefined) process.env.RUR_ROBLOX_CONTENT = studioContent;
+
+const project = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
+
+if (window) {
+	const run = spawnSync("rur-native", ["play", project], { stdio: "inherit" });
+	if (run.error) console.error(`✗ couldn't start rur (${run.error.message}); run it through mise: mise run play`);
+	process.exit(run.status ?? 1);
+}
+
+const OUT = "build/play";
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(OUT, { recursive: true });
+const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
+const withSources = sourceNamer(scriptsOf(project));
+
+interface Reply {
+	type?: string;
+	status?: string;
+	values?: unknown[];
+	message?: string;
+	error?: string;
+	time?: number;
+	output?: { lines: { kind: string; message: string; side?: string }[]; skipped?: number };
+}
+
+const rur = spawn("rur-native", ["play", project, "--headless", "--viewport", viewport, "--out", OUT]);
+let log = "";
+rur.stderr.on("data", (data) => {
+	log = (log + data).slice(-4000);
+});
+let errors = 0;
+let failed = false;
+let doing = "starting";
+let time = 0;
+const waiting: ((reply: Reply) => void)[] = [];
+const replies: Reply[] = [];
+const stopped = (why: string) => {
+	console.log(`✗ the game stopped running: ${why}\n${log.trim()}`);
+	process.exit(1);
+};
+rur.on("error", (error) => stopped(`couldn't start rur (${error.message}); run it through mise: mise run play`));
+let quitting = false;
+rur.on("exit", (code) => {
+	if (!quitting) stopped(`rur exited with ${code}`);
+});
+readline.createInterface({ input: rur.stdout }).on("line", (line) => {
+	if (!line.startsWith("@@RUR ")) {
+		log = `${log}${line}\n`.slice(-4000);
+		return;
+	}
+	const reply = JSON.parse(line.slice("@@RUR ".length)) as Reply;
+	const next = waiting.shift();
+	if (next) next(reply);
+	else replies.push(reply);
+});
+
+function report(reply: Reply) {
+	time = reply.time ?? time;
+	const lost = reply.output?.skipped ?? 0;
+	if (lost > 0) {
+		failed = true;
+		console.log(`✗ the game printed too much to show: ${lost} lines are lost, and an error may be among them`);
+	}
+	for (const { kind, side, message } of reply.output?.lines ?? []) {
+		if (NOISE.some((pattern) => pattern.test(message))) continue;
+		if (kind === "error") errors++;
+		const label = kind === "print" || kind === "info" ? "" : `${kind === "missing" ? "not emulated offline" : kind}: `;
+		console.log(`  [${side}] ${label}${withSources(message).replaceAll("\n", "\n    ")}`);
+	}
+}
+
+// A loop that never yields stops rur from ever answering.
+const REPLY_MS = 60_000;
+
+async function read(): Promise<Reply> {
+	let timer: NodeJS.Timeout | undefined;
+	const reply =
+		replies.shift() ??
+		(await new Promise<Reply>((resolve) => {
+			timer = setTimeout(() => {
+				quitting = true;
+				rur.kill("SIGKILL");
+				console.log(
+					`✗ the game hasn't answered for ${REPLY_MS / 1000} s while ${doing}: a script is probably looping without yielding`,
+				);
+				process.exit(1);
+			}, REPLY_MS);
+			waiting.push(resolve);
+		}));
+	clearTimeout(timer);
+	report(reply);
+	return reply;
+}
+
+function send(command: object): Promise<Reply> {
+	rur.stdin.write(`${JSON.stringify(command)}\n`);
+	return read();
+}
+
+// In half seconds, as rur keeps only the last few thousand lines a step printed.
+async function step(seconds: number, events: object[] = []) {
+	let frames = Math.max(1, Math.round(seconds * 60));
+	for (let first = true; frames > 0; first = false, frames -= 30) {
+		await send({ cmd: "step", frames: Math.min(frames, 30), events: first ? events : [] });
+	}
+}
+
+async function shoot(name: string) {
+	const file = path.join(OUT, `${name}.png`);
+	await send({ cmd: "screenshot", file: path.resolve(file) });
+	console.log(`▣ ${shown(file)}`);
+}
+
+async function evaluate(side: "server" | "client", source: string): Promise<unknown[] | undefined> {
+	const reply = await send({ cmd: "eval", side, source });
+	if (reply.status === "ok") return reply.values ?? [];
+	if (reply.status === "yielded") {
+		failed = true;
+		console.log(`✗ ${side}: this code yields, which play can't wait for. Read what is there now, after a "wait 1".`);
+		return undefined;
+	}
+	errors++;
+	console.log(`✗ ${side}: ${reply.message ?? reply.error ?? JSON.stringify(reply)}`);
+	return undefined;
+}
+
+async function perform(action: Action) {
+	switch (action.do) {
+		case "wait":
+			await step(action.seconds);
+			break;
+		case "key": {
+			const known = await evaluate("client", isKey(action.key));
+			if (known?.[0] !== true) {
+				failed = true;
+				console.log(`✗ "${action.key}" is no Enum.KeyCode, as W, Space or LeftShift are`);
+				return;
+			}
+			await step(action.seconds, [{ type: "key", key: action.key, down: true }]);
+			await step(0.1, [{ type: "key", key: action.key, down: false }]);
+			break;
+		}
+		case "type":
+			await step(0.1, [{ type: "text", text: action.text }]);
+			break;
+		case "click": {
+			const point = /^(\d+)\s*,\s*(\d+)$/.exec(action.target);
+			let x = Number(point?.[1]);
+			let y = Number(point?.[2]);
+			if (!point) {
+				const found = await evaluate("client", findGui(action.target));
+				if (found === undefined) return;
+				if (found[0] !== true) {
+					failed = true;
+					console.log(`✗ nothing on screen is named or says "${action.target}". Buttons: ${found[1] || "none"}`);
+					return;
+				}
+				[x, y] = [Number(found[1]), Number(found[2])];
+			}
+			await step(0.1, [{ type: "move", x, y }]);
+			await step(0.1, [{ type: "down", button: 1, x, y }]);
+			await step(0.3, [{ type: "up", button: 1, x, y }]);
+			console.log(`● clicked ${action.target}`);
+			break;
+		}
+		case "shot":
+			await shoot(action.name);
+			break;
+		case "eval": {
+			const values = await evaluate(action.side, action.source);
+			if (values !== undefined)
+				console.log(
+					`● ${action.side}: ${action.source}\n  → ${values.map((value) => JSON.stringify(value)).join(", ") || "nothing"}`,
+				);
+			break;
+		}
+	}
+}
+
+await read();
+// A character spawns a moment after the player joins, and the first action may want it. A game that
+// spawns none starts after READY_SECONDS.
+const READY_SECONDS = 5;
+const READY =
+	'local c = game:GetService("Players").LocalPlayer.Character return c ~= nil and c:FindFirstChild("HumanoidRootPart") ~= nil';
+while (time < READY_SECONDS && (await evaluate("client", READY))?.[0] !== true) await step(0.25);
+for (const action of actions) {
+	doing = `doing "${action.do}"`;
+	await perform(action);
+}
+// An eval's own errors, and those of what it set off, come with the next frames.
+doing = "finishing";
+await step(0.2);
+if (actions.at(-1)?.do !== "shot") await shoot("end");
+quitting = true;
+rur.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
+
+const seconds = time.toFixed(1);
+if (errors === 0 && !failed) console.log(`✓ played ${seconds} s without an error`);
+else if (errors > 0) console.log(`✗ played ${seconds} s with ${errors === 1 ? "an error" : `${errors} errors`}`);
+else console.log(`✗ played ${seconds} s, but not everything could be done`);
+process.exitCode = errors > 0 || failed ? 1 : 0;

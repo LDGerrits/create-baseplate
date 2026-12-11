@@ -1,0 +1,87 @@
+// What `mise run play` can be told to do, one argument each.
+export type Action =
+	| { do: "wait"; seconds: number }
+	| { do: "key"; key: string; seconds: number }
+	| { do: "click"; target: string }
+	| { do: "type"; text: string }
+	| { do: "shot"; name: string }
+	| { do: "eval"; side: "server" | "client"; source: string };
+
+export const ACTIONS = `  "wait 2"              let 2 seconds of the game pass
+  "key W 1.5"           hold a key (an Enum.KeyCode name) for 1.5 seconds; "key Space" taps it
+  "click Buy"           click the button or label named Buy, or showing the text Buy
+  "click 480,270"       click a point on the screen
+  "type hello"          type into the focused text box
+  "shot shop"           save a picture, as build/play/shop.png
+  "server <code>"       run Luau on the server and print what it returns
+  "client <code>"       the same on the client`;
+
+const seconds = (text: string) => {
+	const value = Number(text);
+	return Number.isFinite(value) && value >= 0 && value <= 600 ? value : undefined;
+};
+
+export function parseAction(argument: string): Action | string {
+	const [verb = "", rest = ""] = /^\s*(\S+)\s*([\s\S]*?)\s*$/.exec(argument)?.slice(1) ?? [];
+	const wrong = (why: string) => `"${argument}": ${why}`;
+	switch (verb) {
+		case "wait": {
+			const time = seconds(rest);
+			return rest === "" || time === undefined
+				? wrong('say how many seconds, as in "wait 2"')
+				: { do: "wait", seconds: time };
+		}
+		case "key": {
+			const [key, held = "0.1", ...more] = rest.split(/\s+/);
+			const time = seconds(held);
+			return !key || time === undefined || more.length > 0
+				? wrong('a key and how long to hold it, as in "key W 1.5"')
+				: { do: "key", key, seconds: time };
+		}
+		case "click":
+			return rest === "" ? wrong("name what to click") : { do: "click", target: rest };
+		case "type":
+			return rest === "" ? wrong("say what to type") : { do: "type", text: rest };
+		case "shot":
+			return /^[\w-]*$/.test(rest)
+				? { do: "shot", name: rest || "shot" }
+				: wrong("a picture's name is letters, digits, - and _");
+		case "server":
+		case "client":
+			return rest === "" ? wrong("give the Luau to run") : { do: "eval", side: verb, source: rest };
+		default:
+			return wrong(`not something play can do. It can:\n${ACTIONS}`);
+	}
+}
+
+const luauString = (text: string) => `"${text.replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n")}"`;
+
+/** Luau returning whether `key` names an Enum.KeyCode. */
+export const isKey = (key: string) => `return (pcall(function() return Enum.KeyCode[${luauString(key)}] end))`;
+
+/** Client Luau returning where to click `target`, or nil and what there is to click. */
+export const findGui = (target: string) => `
+local want = ${luauString(target)}
+local player = game:GetService("Players").LocalPlayer
+local function visible(gui)
+	while gui and not gui:IsA("PlayerGui") do
+		if gui:IsA("GuiObject") and not gui.Visible then return false end
+		if gui:IsA("LayerCollector") and not gui.Enabled then return false end
+		gui = gui.Parent
+	end
+	return true
+end
+local named, labelled, there = nil, nil, {}
+for _, gui in player.PlayerGui:GetDescendants() do
+	if gui:IsA("GuiObject") and visible(gui) then
+		local text = (gui:IsA("TextButton") or gui:IsA("TextLabel")) and gui.Text or nil
+		if gui.Name == want and not named then named = gui end
+		if text == want and not labelled then labelled = gui end
+		if gui:IsA("GuiButton") then table.insert(there, text and text ~= "" and text or gui.Name) end
+	end
+end
+local found = named or labelled
+if not found then return false, table.concat(there, ", ") end
+local centre = found.AbsolutePosition + found.AbsoluteSize / 2 + game:GetService("GuiService"):GetGuiInset()
+return true, centre.X, centre.Y
+`;

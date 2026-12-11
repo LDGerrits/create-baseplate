@@ -17,6 +17,8 @@
 /*/base/.baseplate/tooling/lib/game.test.ts
 /*/base/.baseplate/tooling/lib/game.ts
 /*/base/.baseplate/tooling/lib/lsp.ts
+/*/base/.baseplate/tooling/lib/play-actions.test.ts
+/*/base/.baseplate/tooling/lib/play-actions.ts
 /*/base/.baseplate/tooling/lib/rojo-project.test.ts
 /*/base/.baseplate/tooling/lib/rojo-project.ts
 /*/base/.baseplate/tooling/lib/rules.test.ts
@@ -28,6 +30,8 @@
 /*/base/.baseplate/tooling/lib/sourcemap.ts
 /*/base/.baseplate/tooling/lib/tool-pins.test.ts
 /*/base/.baseplate/tooling/lib/tool-pins.ts
+/*/base/.baseplate/tooling/lib/trace.test.ts
+/*/base/.baseplate/tooling/lib/trace.ts
 /*/base/.baseplate/tooling/lib/updates.test.ts
 /*/base/.baseplate/tooling/lib/updates.ts
 /*/base/.baseplate/tooling/scripts/.luaurc
@@ -36,6 +40,8 @@
 /*/base/.baseplate/tooling/scripts/assets.ts
 /*/base/.baseplate/tooling/scripts/baseline.test.ts
 /*/base/.baseplate/tooling/scripts/baseline.ts
+/*/base/.baseplate/tooling/scripts/boot.test.ts
+/*/base/.baseplate/tooling/scripts/boot.ts
 /*/base/.baseplate/tooling/scripts/check-pins.ts
 /*/base/.baseplate/tooling/scripts/check-world.luau
 /*/base/.baseplate/tooling/scripts/doc.ts
@@ -56,6 +62,7 @@
 /*/base/.baseplate/tooling/scripts/pinned-cli.test.ts
 /*/base/.baseplate/tooling/scripts/pinned-cli.ts
 /*/base/.baseplate/tooling/scripts/place-checks.test.ts
+/*/base/.baseplate/tooling/scripts/play.ts
 /*/base/.baseplate/tooling/scripts/pre-commit.ts
 /*/base/.baseplate/tooling/scripts/publish.test.ts
 /*/base/.baseplate/tooling/scripts/publish.ts

@@ -1,0 +1,73 @@
+// The engine names a script by its place in the game. These say which file that is.
+import fs from "node:fs";
+import { SourceMap } from "node:module";
+import path from "node:path";
+import { pathsIn } from "./game.ts";
+
+const PACKAGES = /(^|\/)(Packages|ServerPackages|DevPackages|node_modules)(\/|$)/;
+
+/** Each Luau script the project mounts, by its instance path. A project may mount a file by itself. */
+export function scriptsOf(project: string): Map<string, string> {
+	const { tree, globIgnorePaths = [] } = JSON.parse(fs.readFileSync(project, "utf8")) as {
+		tree?: unknown;
+		globIgnorePaths?: string[];
+	};
+	const ignored = (file: string) => globIgnorePaths.some((glob) => path.matchesGlob(file, glob));
+	const scripts = new Map<string, string>();
+	for (const { instance, path: mount } of pathsIn(tree)) {
+		if (PACKAGES.test(mount) || !fs.existsSync(mount)) continue;
+		if (!fs.statSync(mount).isDirectory()) {
+			if (mount.endsWith(".luau") && !ignored(mount)) scripts.set(instance.join("."), mount);
+			continue;
+		}
+		for (const file of fs.readdirSync(mount, { recursive: true, encoding: "utf8" })) {
+			const parts = file.split(path.sep);
+			const at = path.posix.join(mount, ...parts);
+			if (!file.endsWith(".luau") || ignored(at)) continue;
+			const name = (parts.pop() ?? "").replace(/(\.server|\.client)?\.luau$/, "");
+			scripts.set([...instance, ...parts, ...(name === "init" ? [] : [name])].join("."), at);
+		}
+	}
+	return scripts;
+}
+
+/** A player's copy of a script is the one in the container it was copied from. */
+const mounted = (instance: string) =>
+	instance
+		.replace(/^Players\.[^.]+\.PlayerScripts\./, "StarterPlayer.StarterPlayerScripts.")
+		.replace(/^Players\.[^.]+\.PlayerGui\./, "StarterGui.");
+
+const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
+
+/** Puts the source file and line after every `Instance.Path:line` in the text, through a source map where one exists. */
+export function sourceNamer(scripts: Map<string, string>): (text: string) => string {
+	const maps = new Map<string, SourceMap | undefined>();
+	const origin = (file: string, line: number): string | undefined => {
+		if (!maps.has(file)) {
+			try {
+				maps.set(file, new SourceMap(JSON.parse(fs.readFileSync(`${file}.map`, "utf8"))));
+			} catch {
+				maps.set(file, undefined);
+			}
+		}
+		const map = maps.get(file);
+		if (map === undefined) return `${shown(file)}:${line}`;
+		// The line's first mapped segment, or its last when none starts the line.
+		for (const column of [0, Number.MAX_SAFE_INTEGER]) {
+			const entry = map.findEntry(line - 1, column) as {
+				generatedLine?: number;
+				originalSource?: string;
+				originalLine?: number;
+			};
+			if (entry.generatedLine === line - 1 && entry.originalSource !== undefined)
+				return `${shown(path.resolve(path.dirname(file), entry.originalSource))}:${(entry.originalLine ?? 0) + 1}`;
+		}
+		return undefined;
+	};
+	return (text) =>
+		text.replace(/[\w@-]+(?:\.[\w@-]+)+:(\d+)/g, (frame, line: string) => {
+			const file = scripts.get(mounted(frame.slice(0, frame.lastIndexOf(":"))));
+			const source = file === undefined ? undefined : origin(file, Number(line));
+			return source === undefined ? frame : `${frame} → ${source}`;
+		});
+}

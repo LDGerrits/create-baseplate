@@ -5,7 +5,7 @@ description: Run and drive the game in real Roblox Studio. Use to playtest, to c
 
 # Drive Studio
 
-Reach for Studio last: `mise run test` and `mise run ui` answer most questions in seconds without it. Studio is for what they don't cover: characters and Humanoids, collisions and physics, the whole game running with its UI, and how it feels to play.
+Reach for Studio last: `mise run play` runs the whole game offline in seconds (it walks, clicks, runs code and saves pictures), and `mise run test` and `mise run ui` check the logic and each component. Studio is for what the offline engine doesn't do (it says `not emulated offline`), for how the game feels to play, and for the user's own place.
 
 ## Open Studio
 

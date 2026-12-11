@@ -5,6 +5,16 @@
 	"replaceAgentsSection": "World and Studio",
 	"replaceText": [
 		{
+			"file": "AGENTS.md",
+			"from": "starts the game and fails on an error in its first seconds, ",
+			"to": ""
+		},
+		{
+			"file": "AGENTS.md",
+			"from": "and saves a picture of the screen: look at it.",
+			"to": "and saves a picture of the screen: look at it. The world is in Studio, so offline there is only what the code makes."
+		},
+		{
 			"file": ".env.example",
 			"from": "# Open Cloud, for `mise run publish` from your machine, to a test place of your own; never the dev\n# or live place, which CI's publish workflow publishes with keys of its own per environment. A key\n# with universe-places:write on the experience you publish to, its ID, and the place's ID (in a\n# multi-place game, each place's: lobby=123,game=456). Keep it apart from the test key above.\nROBLOX_PUBLISH_API_KEY=\nROBLOX_PUBLISH_UNIVERSE_ID=\nROBLOX_PUBLISH_PLACE_ID=\n\n",
 			"to": ""
