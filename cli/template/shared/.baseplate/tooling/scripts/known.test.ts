@@ -7,6 +7,7 @@ import {
 	lintProblems,
 	luauLspProblems,
 	seleneProblems,
+	sourceProblems,
 	styluaProblems,
 } from "./known.ts";
 
@@ -136,4 +137,16 @@ test("a crash after some problems is never read as more of the last one", () => 
 	]) {
 		assert.equal(luauLspProblems(`src/a.luau(1,1): TypeError: no\n${failure}`), undefined);
 	}
+});
+
+test("source rules are counted by file, so an old problem doesn't turn the others off", () => {
+	const read = sourceProblems(
+		[
+			"src/a.luau:3: `:: any` turns the type checker off.",
+			"src/a.luau: nothing requires AService.",
+			".luaurc: the game's code is type-checked in strict mode.",
+		].join("\n"),
+	);
+	assert.deepEqual(countByFile(read?.problems ?? []), { "src/a.luau": 2, ".luaurc": 1 });
+	assert.equal(sourceProblems("TypeError: cannot read properties of undefined\n    at check-sources.ts"), undefined);
 });

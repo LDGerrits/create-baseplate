@@ -24,8 +24,8 @@ The first question is the language, a fork in the road: `--language luau` (the d
 | `--managed`  | `full`, `partial`                           |
 | `--state`    | `charm`, `reflex`, `none`                   |
 | `--data`     | `profilestore`, `lapis`, `none`             |
-| `--components` | `observers` (Luau), `flamework` (TS), `jecs`, `none` |
-| `--assets`   | `asphalt`, `none` (the default with `--managed partial`) |
+| `--components` | `observers` (Luau), `flamework` (TS), `jecs`, `none` (default) |
+| `--assets`   | `asphalt`, `none` (default) |
 
 The add-ons (UI, state, data, components, assets) can change after the game is made: `mise run add -- --data lapis` in the game swaps one as if it had been created that way, keeping your changes.
 

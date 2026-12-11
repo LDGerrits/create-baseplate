@@ -13,7 +13,7 @@ Everything an agent needs to know whether its change works is one command, `mise
 
 ### None is a choice
 
-Like create-t3-app, each library question offers the most used libraries and "none", but the recommended setup takes a side: Vide, Charm, ProfileStore and Observers in a Luau game, React, Reflex and Lapis in a TypeScript one, and Asphalt when Rojo manages the whole place. Saving player data is in it because a game without a library ends up with hand-written DataStore code that neither caches nor locks sessions. An add-on is a folder of files and a manifest, so adding one never touches the base.
+Where create-t3-app asks about each library, Baseplate takes a side: Vide, Charm and ProfileStore in a Luau game, React, Reflex and Lapis in a TypeScript one. Someone new to Roblox has no way to judge those, and someone who does has a flag for each. Saving player data is in because a game without a library ends up with hand-written DataStore code that neither caches nor locks sessions; a components library and an asset tool are left out until a game needs them. An add-on is a folder of files and a manifest, so adding one never touches the base.
 
 ### Pin everything, and wait
 

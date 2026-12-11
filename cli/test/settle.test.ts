@@ -10,14 +10,10 @@ test("settleChoices fills each question's default", () => {
 			managed: "full",
 			state: "charm",
 			data: "profilestore",
-			components: "observers",
-			assets: "asphalt",
+			components: "none",
+			assets: "none",
 		},
 	});
-	assert.equal(
-		(settleChoices("luau", { managed: "partial" }) as { choices: { assets: string } }).choices.assets,
-		"none",
-	);
 });
 
 test("settleChoices takes a default that fits the given choices", () => {

@@ -6,16 +6,13 @@ import { printJsonError } from "../../base/logger.ts";
 import { platformProblem } from "../../base/platform.ts";
 import { DEFAULT_LANGUAGE, type Language, languages } from "../../domain/add-ons/language.ts";
 import {
-	type AddOn,
 	type AddOnChoices,
 	addOnsByLanguage,
 	allAddOns,
 	choicesFor,
-	defaultFor,
 	findConflict,
 	flagHelp,
 	flagProblem,
-	NONE,
 	settleChoices,
 } from "../../domain/add-ons/questions.ts";
 import { ADOPTION_CHOICES, type AdoptRequest, adoptionProblem } from "../../domain/adopt/adopt.ts";
@@ -68,23 +65,6 @@ function flagsConflict(given: Language | undefined, addOns: Partial<AddOnChoices
 		.filter((language) => flagProblem(language, addOns) === undefined)
 		.map((language) => findConflict(language, choicesFor(language, addOns)));
 	return problems.length > 0 && problems.every((problem) => problem !== undefined) ? problems[0] : undefined;
-}
-
-export function stackNote(language: Language, stack: readonly AddOn[], chosen: AddOnChoices): string {
-	const always = languages.find((option) => option.value === language)?.included ?? "";
-	const rows = stack.map((addOn) => {
-		const value = chosen[addOn.name];
-		const picked = addOn.choices.find((choice) => choice.value === value)?.label ?? "None";
-		const others = addOn.choices.filter((choice) => choice.value !== value).map((choice) => choice.label);
-		const topic = (addOn.topic[0]?.toUpperCase() ?? "") + addOn.topic.slice(1);
-		return [topic, picked, others.length > 0 ? `or ${others.join(", ")}` : ""] as const;
-	});
-	const width = Math.max(...rows.map(([topic]) => topic.length), "Always".length);
-	const line = (topic: string, text: string) => `${pc.dim(topic.padEnd(width))}  ${text}`;
-	return [
-		...rows.map(([topic, picked, also]) => line(topic, also === "" ? picked : `${picked}  ${pc.dim(also)}`)),
-		line("Always", always),
-	].join("\n");
 }
 
 function answerProblem(input: string, name: string | undefined): string | undefined {
@@ -338,55 +318,18 @@ To create a game in a folder named like a command, write ./setup, ./add, ./adopt
 			}
 		}
 		const picked: AddOnChoices = start === "empty" ? {} : settled;
-		const choose = async (addOn: AddOn) => {
-			const recommended = defaultFor(language, addOn, picked);
-			const fits = addOn.choices.filter(
-				(choice) => findConflict(language, { ...picked, [addOn.name]: choice.value }) === undefined,
-			);
-			const [only] = fits;
-			if (only === undefined) {
-				picked[addOn.name] = recommended;
-				return;
-			}
-			if (fits.length === 1 && !addOn.allowNone) {
-				picked[addOn.name] = only.value;
-				return;
-			}
-			if (fits.length === 1 && addOn.allowNone) {
-				const yes = await p.confirm({ message: addOn.question, initialValue: recommended !== NONE });
-				cancelled(yes);
-				picked[addOn.name] = yes === true ? only.value : NONE;
-				return;
-			}
+		// Only the game's shape is asked. The libraries are the flags', or the defaults.
+		const asked =
+			start === "empty" ? [] : addOnsByLanguage[language].filter((addOn) => givenAddOns[addOn.name] === undefined);
+		for (const { name, question, choices, defaultValue } of asked) {
+			if (question === undefined) continue;
 			const answer = await p.select({
-				message: addOn.question,
-				initialValue: recommended,
-				options: [
-					...fits.map(({ value, label }) => ({ value, label })),
-					...(addOn.allowNone ? [{ value: NONE, label: "None" }] : []),
-				],
+				message: question,
+				initialValue: defaultValue,
+				options: choices.map(({ value, label }) => ({ value, label })),
 			});
 			cancelled(answer);
-			picked[addOn.name] = answer as string;
-		};
-		const unanswered =
-			start === "empty" ? [] : addOnsByLanguage[language].filter((addOn) => givenAddOns[addOn.name] === undefined);
-		const shape = unanswered.filter((addOn) => addOn.group === "shape");
-		for (const addOn of shape) delete picked[addOn.name];
-		for (const addOn of shape.filter((addOn) => addOn.flagOnly !== true)) await choose(addOn);
-		for (const addOn of shape.filter((addOn) => addOn.flagOnly === true)) {
-			picked[addOn.name] = defaultFor(language, addOn, picked);
-		}
-		const stack = unanswered.filter((addOn) => addOn.group === "stack");
-		if (stack.length > 0) {
-			for (const addOn of stack) picked[addOn.name] = defaultFor(language, addOn, picked);
-			p.note(stackNote(language, stack, picked), "Recommended setup");
-			const take = await p.confirm({ message: "Would you like to use the recommended setup?" });
-			cancelled(take);
-			if (take === false) {
-				for (const addOn of stack) delete picked[addOn.name];
-				for (const addOn of stack) await choose(addOn);
-			}
+			picked[name] = answer as string;
 		}
 		if (givenAgents === undefined) {
 			const answer = await p.multiselect({

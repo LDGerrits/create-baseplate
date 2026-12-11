@@ -25,8 +25,8 @@ With npm, put the flags after `--`, as in `npm create baseplate@latest my-game -
 | `--managed <mode>`     | `full` (default): Rojo manages the whole place, code and world as files, built and published from git, so an agent can build and playtest the real map; or `partial`: Rojo manages only the code, and Studio keeps the place and its world, which works with Team Create. The prompt doesn't ask it. |
 | `--state <library>`    | Client state: `reflex` (TypeScript's default; with React only), `charm` (Luau's default, and with Vide) or `none`. |
 | `--data <library>`     | Player data: `profilestore` (Luau's default), `lapis` (TypeScript's default) or `none`. |
-| `--components <library>` | Components: `flamework` (TypeScript only, its default), `observers` (Luau only, its default), `jecs` or `none`. |
-| `--assets <tool>`      | Assets: `asphalt`, to upload images and sounds and type their IDs (the default), or `none` (the default with `--managed partial`). |
+| `--components <library>` | Components: `flamework` (TypeScript only), `observers` (Luau only), `jecs` or `none` (the default). |
+| `--assets <tool>`      | Assets: `asphalt`, to upload images and sounds and type their IDs, or `none` (the default). |
 | `-V, --version`        | Print the CLI's version.                                                                     |
 
 Without a terminal (an agent, CI) it asks nothing and takes the defaults. Installing needs [mise](https://mise.jdx.dev/getting-started.html).

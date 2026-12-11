@@ -129,7 +129,7 @@ test("applies the chosen add-ons", () => {
 	assert.match(agents, /## Components/);
 });
 
-test("takes Reflex and Lapis, and no components library, by default, with the map in files and Asphalt, which a map in Studio leaves out", () => {
+test("takes Reflex and Lapis by default, with the map in files, and no components library or asset tool", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.deepEqual(JSON.parse(run.stdout).addOns, {
@@ -139,13 +139,12 @@ test("takes Reflex and Lapis, and no components library, by default, with the ma
 		state: "reflex",
 		data: "lapis",
 		components: "none",
-		assets: "asphalt",
+		assets: "none",
 	});
-	assert.match(fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8"), /asphalt/);
+	assert.doesNotMatch(fs.readFileSync(path.join(cwd, "my-game/mise.toml"), "utf8"), /asphalt/);
 	assert.ok(fs.existsSync(path.join(cwd, "my-game/src/server/player-data/player-data-service.ts")));
-	const partial = create(cwd, "partial", "--no-git", "--language", "typescript", "--managed", "partial");
-	assert.equal(JSON.parse(partial.stdout).addOns.assets, "none");
-	assert.doesNotMatch(fs.readFileSync(path.join(cwd, "partial/mise.toml"), "utf8"), /asphalt/);
+	create(cwd, "uploads", "--no-git", "--language", "typescript", "--assets", "asphalt");
+	assert.match(fs.readFileSync(path.join(cwd, "uploads/mise.toml"), "utf8"), /asphalt/);
 });
 
 test("creates a Luau game from the Luau template", () => {
@@ -160,8 +159,8 @@ test("creates a Luau game from the Luau template", () => {
 		managed: "full",
 		state: "charm",
 		data: "profilestore",
-		components: "observers",
-		assets: "asphalt",
+		components: "none",
+		assets: "none",
 	});
 
 	const dir = path.join(cwd, "coin-rush");

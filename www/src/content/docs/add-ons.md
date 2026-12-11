@@ -3,7 +3,7 @@ title: Add-ons
 description: The UI library, the places, and the libraries and tools the CLI can add for state, player data, components and assets; what each wires in, and how to take it out.
 ---
 
-The base game brings a UI library, networking, `t`, Janitor and Signal, and asks about libraries for state, data and components. The CLI first asks how many places the game has; the map lives in files and the code in Rojo's standard folders; `--managed partial` says otherwise for the map, which the prompt doesn't ask. Then it shows the recommended setup, which you take in one answer or choose part by part. The recommended setup is each question's default: the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React), player data (ProfileStore in Luau, Lapis in TypeScript), components (Observers in Luau; none in TypeScript, whose starter needs no library for its tagged parts), and Asphalt (with `--managed partial` you upload in Studio, so none). State, player data, components and assets also take `none`, offered when you choose each part:
+The base game brings a UI library, networking, `t`, Janitor and Signal, plus libraries for client state and player data. The prompt doesn't ask which: a new game takes each default, the UI (Vide in Luau, React in TypeScript), client state (Charm in Luau and with Vide, which Reflex doesn't support; Reflex in TypeScript with React) and player data (ProfileStore in Luau, Lapis in TypeScript), with no components library and no asset tool, since the starter needs neither. A flag picks another, and `mise run add` changes one later. The one thing the prompt asks about the game itself is how many places it has; the map lives in files, and `--managed partial` keeps it in Studio instead. State, player data, components and assets also take `none`:
 
 | Question | Flag | Choices |
 | --- | --- | --- |
@@ -13,8 +13,8 @@ The base game brings a UI library, networking, `t`, Janitor and Signal, and asks
 | Managed | `--managed` | `full` (default), `partial` |
 | Client state | `--state` | `charm` ([Charm](https://github.com/littensy/charm); Luau's default), `reflex` ([Reflex](https://github.com/littensy/reflex); TypeScript's default; React only), `none` |
 | Player data | `--data` | `profilestore` ([ProfileStore](https://github.com/MadStudioRoblox/ProfileStore); Luau's default), `lapis` ([Lapis](https://github.com/nezuo/lapis); TypeScript's default), `none` |
-| Components | `--components` | `flamework` ([Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components); TypeScript only), `observers` ([Observers](https://sleitnick.github.io/RbxObservers/); Luau only, its default), `jecs` ([Jecs](https://github.com/Ukendio/jecs)), `none` (TypeScript's default: its starter's one tagged behaviour, the coin pickup, is a plain service) |
-| Assets | `--assets` | `asphalt` ([Asphalt](https://github.com/jackTabsCode/asphalt); the default), `none` (the default with `--managed partial`) |
+| Components | `--components` | `flamework` ([Flamework Components](https://flamework.fireboltofdeath.dev/docs/additional-modules/components); TypeScript only), `observers` ([Observers](https://sleitnick.github.io/RbxObservers/); Luau only), `jecs` ([Jecs](https://github.com/Ukendio/jecs)), `none` (the default) |
+| Assets | `--assets` | `asphalt` ([Asphalt](https://github.com/jackTabsCode/asphalt)), `none` (the default) |
 
 ```sh
 pnpm create baseplate my-game --language typescript --state charm --data profilestore --components jecs

@@ -4,15 +4,13 @@ import { manifestOf } from "./manifest.ts";
 export interface AddOn {
 	readonly name: string;
 	readonly valueName: string;
-	readonly question: string;
+	/** Asked at the prompt. An add-on without one takes its default there, or its flag. */
+	readonly question?: string;
 	readonly choices: readonly { readonly value: string; readonly label: string }[];
 	readonly defaultValue: string;
-	readonly defaultByManaged?: Partial<Record<Managed, string>>;
 	readonly allowNone: boolean;
 	readonly group: "shape" | "stack";
 	readonly topic: string;
-	/** Answered by its flag alone: the prompt takes the default. */
-	readonly flagOnly?: boolean;
 }
 
 export const NONE = "none";
@@ -34,7 +32,6 @@ const places: AddOn = {
 const managed: AddOn = {
 	name: "managed",
 	valueName: "mode",
-	question: "Should the map live in files, or stay in Studio?",
 	choices: [
 		{ value: "full", label: "In files" },
 		{ value: "partial", label: "In Studio" },
@@ -42,7 +39,6 @@ const managed: AddOn = {
 	defaultValue: "full",
 	allowNone: false,
 	group: "shape",
-	flagOnly: true,
 	topic: "where the map lives, in files (full) or in Studio (partial)",
 };
 
@@ -50,10 +46,8 @@ const assets: AddOn = {
 	name: "assets",
 	topic: "asset uploads",
 	valueName: "tool",
-	question: "Would you like to use Asphalt to upload images and sounds?",
 	choices: [{ value: "asphalt", label: "Asphalt" }],
-	defaultValue: "asphalt",
-	defaultByManaged: { partial: NONE },
+	defaultValue: NONE,
 	allowNone: true,
 	group: "stack",
 };
@@ -64,7 +58,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "ui",
 			topic: "UI",
 			valueName: "library",
-			question: "Which UI library would you like to use?",
 			choices: [
 				{ value: "react", label: "React" },
 				{ value: "vide", label: "Vide" },
@@ -79,7 +72,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "state",
 			topic: "client state",
 			valueName: "library",
-			question: "Which library would you like for client state?",
 			choices: [
 				{ value: "reflex", label: "Reflex" },
 				{ value: "charm", label: "Charm" },
@@ -92,7 +84,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "data",
 			topic: "player data",
 			valueName: "library",
-			question: "Which library would you like to save player data with?",
 			choices: [
 				{ value: "lapis", label: "Lapis" },
 				{ value: "profilestore", label: "ProfileStore" },
@@ -105,7 +96,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "components",
 			topic: "components",
 			valueName: "library",
-			question: "Which library would you like for components?",
 			choices: [
 				{ value: "flamework", label: "Flamework Components" },
 				{ value: "jecs", label: "Jecs" },
@@ -121,7 +111,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "ui",
 			topic: "UI",
 			valueName: "library",
-			question: "Which UI library would you like to use?",
 			choices: [
 				{ value: "vide", label: "Vide" },
 				{ value: "react", label: "React" },
@@ -136,7 +125,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "state",
 			topic: "client state",
 			valueName: "library",
-			question: "Which library would you like for client state?",
 			choices: [
 				{ value: "charm", label: "Charm" },
 				{ value: "reflex", label: "Reflex" },
@@ -149,7 +137,6 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "data",
 			topic: "player data",
 			valueName: "library",
-			question: "Which library would you like to save player data with?",
 			choices: [
 				{ value: "profilestore", label: "ProfileStore" },
 				{ value: "lapis", label: "Lapis" },
@@ -162,12 +149,11 @@ export const addOnsByLanguage: Record<Language, readonly AddOn[]> = {
 			name: "components",
 			topic: "components",
 			valueName: "library",
-			question: "Which library would you like for components?",
 			choices: [
 				{ value: "observers", label: "Observers" },
 				{ value: "jecs", label: "Jecs" },
 			],
-			defaultValue: "observers",
+			defaultValue: NONE,
 			allowNone: true,
 			group: "stack",
 		},
@@ -204,15 +190,7 @@ export function flagHelp(name: string): string {
 	});
 	const listed = ({ addOn }: (typeof asked)[number]) =>
 		valuesOf(addOn)
-			.map((value) => {
-				const by = Object.entries(addOn.defaultByManaged ?? {}).filter(([, choice]) => choice === value);
-				if (value !== addOn.defaultValue) {
-					return by.length === 0
-						? value
-						: `${value} (default with ${by.map(([mode]) => `--managed ${mode}`).join(", ")})`;
-				}
-				return `${value} (default)`;
-			})
+			.map((value) => (value === addOn.defaultValue ? `${value} (default)` : value))
 			.join(", ");
 	const lists = asked.map(listed);
 	const body = lists.every((list) => list === lists[0])
@@ -233,8 +211,7 @@ export const flagValuesOf = (name: string) => [
 export function defaultFor(language: Language, addOn: AddOn, chosen: Partial<AddOnChoices>): string {
 	const fits = (value: string) =>
 		findConflict(language, { ...chosen, [addOn.name]: value } as AddOnChoices) === undefined;
-	const preferred = addOn.defaultByManaged?.[managedOf(chosen)] ?? addOn.defaultValue;
-	if (fits(preferred)) return preferred;
+	if (fits(addOn.defaultValue)) return addOn.defaultValue;
 	return addOn.choices.map((choice) => choice.value).find(fits) ?? (addOn.allowNone ? NONE : addOn.defaultValue);
 }
 

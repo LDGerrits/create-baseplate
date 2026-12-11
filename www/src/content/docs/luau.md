@@ -66,4 +66,4 @@ With `--places multi`, a Luau game has the shared code in `projects/common/src` 
 
 ## Add-ons
 
-The Luau questions offer what Luau games use: Vide or React, one place or several, Charm or Reflex for state, ProfileStore or Lapis for saved data, Observers or Jecs for components, and Asphalt. Flamework Components is a roblox-ts choice; the CLI refuses it in a Luau game. See [add-ons](/add-ons/).
+A Luau game starts with Vide, Charm and ProfileStore. Flags choose what Luau games use besides: React, Reflex for state, Lapis for saved data, Observers or Jecs for components, and Asphalt. Flamework Components is a roblox-ts choice; the CLI refuses it in a Luau game. See [add-ons](/add-ons/).

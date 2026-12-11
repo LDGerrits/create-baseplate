@@ -26,11 +26,11 @@ With npm, the flags go after `--`: npm reads flags before it as its own, and the
 | `--managed <mode>` | `full` (default): Rojo manages the whole place, code and world as files, built and published from git, so an agent can build and playtest the real map; or `partial`: Rojo manages only the code, and Studio keeps the place and its world, which works with Team Create. The prompt doesn't ask it. |
 | `--state <library>` | Client state: `reflex` (TypeScript's default; with React only), `charm` (Luau's default, and the default with Vide) or `none`. |
 | `--data <library>` | Player data: `profilestore` (Luau's default), `lapis` (TypeScript's default) or `none`. |
-| `--components <library>` | Components on tagged instances: `flamework` (TypeScript only), `observers` (Luau only, its default), `jecs` or `none` (TypeScript's default). |
-| `--assets <tool>` | Assets: `asphalt`, to upload images and sounds and type their IDs (the default), or `none` (the default with `--managed partial`). |
+| `--components <library>` | Components on tagged instances: `flamework` (TypeScript only), `observers` (Luau only), `jecs` or `none` (the default). |
+| `--assets <tool>` | Assets: `asphalt`, to upload images and sounds and type their IDs, or `none` (the default). |
 | `-V, --version` | Print the CLI's version. |
 
-In a terminal it asks what no flag answers: the name, the language, whether to start from a starter game or an empty project and, for a starter, one place or several, then shows the recommended setup to take in one answer or choose part by part, then which coding agents to set up for (the ones installed here picked), and last whether to make a git repo. It doesn't ask about the install, which `--no-install` turns off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
+In a terminal it asks what no flag answers: the name, the language, whether to start from a starter game or an empty project and, for a starter, one place or several, then which coding agents to set up for (the ones installed here picked), and last whether to make a git repo. It doesn't ask about libraries, which take their defaults unless a flag says otherwise, or about the install, which `--no-install` turns off. Without a terminal, as when an agent or CI runs it, it asks nothing and takes the defaults. The folder may be a fresh clone: `.git`, a license and the OS's own files stay, and a README, `.gitignore` or `.gitattributes` from GitHub is replaced by the template's, with a warning; the first commit goes on top of the clone's. See [add-ons](/add-ons/) for what each library choice adds.
 
 ## For agents
 
@@ -47,13 +47,13 @@ In a terminal it asks what no flag answers: the name, the language, whether to s
 	"committed": true,
 	"checked": true,
 	"installed": true,
-	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "observers", "assets": "asphalt" },
+	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "none", "assets": "none" },
 	"warnings": [],
 	"nextSteps": ["cd my-game", "mise run check", "mise run dev"]
 }
 ```
 
-`start` is `starter` or `empty`; an empty project has `"addOns": {}`. `git` says whether the game is a git repo of its own, `committed` whether the first commit is made, and `checked` whether its commit hook ran the game's check on it, which needs the install: with `--no-install` the commit is made unchecked, so run `mise run check` once [`setup`](#setting-up-a-game) has installed it. With `--no-install` and add-ons that change the packages or bring a tool (the default state and player data add-ons add packages; Asphalt, a default, brings a tool), the commit waits for `setup`, which brings them into `pnpm-lock.yaml` and `mise.lock` and then commits. Whenever nothing is installed, `nextSteps` holds that `setup` command. `warnings` says why git or a step was skipped.
+`start` is `starter` or `empty`; an empty project has `"addOns": {}`. `git` says whether the game is a git repo of its own, `committed` whether the first commit is made, and `checked` whether its commit hook ran the game's check on it, which needs the install: with `--no-install` the commit is made unchecked, so run `mise run check` once [`setup`](#setting-up-a-game) has installed it. With `--no-install` and add-ons that change the packages or bring a tool (the default state and player data add-ons add packages; Asphalt brings a tool), the commit waits for `setup`, which brings them into `pnpm-lock.yaml` and `mise.lock` and then commits. Whenever nothing is installed, `nextSteps` holds that `setup` command. `warnings` says why git or a step was skipped.
 
 If the first commit fails (its hook runs the game's check), the game stays in its folder, uncommitted, and the CLI exits with 1: the JSON has `"ok": false`, `"created": true`, an `error` with what the hook printed, and `nextSteps` with what to run once the check passes: the commit command, or `setup` where nothing is installed.
 
