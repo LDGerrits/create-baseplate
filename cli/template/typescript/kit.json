@@ -276,9 +276,6 @@
 		},
 		{
 			"name": "play",
-			"when": {
-				"adopted": false
-			},
 			"tasks": [
 				"play"
 			]
@@ -483,20 +480,11 @@
 		},
 		{
 			"when": {
-				"starter": false,
-				"adopted": false
+				"starter": false
 			},
 			"file": ".agents/skills/drive-studio/SKILL.md",
 			"from": "Reach for Studio last: `mise run play` runs the whole game offline in seconds (it walks, clicks, runs code and saves pictures), and `mise run test` and `mise run ui` check the logic and each component. Studio is for what the offline engine doesn't do (it says `not emulated offline`), for how the game feels to play, and for the user's own place.",
 			"to": "Reach for Studio last: `mise run play` runs the whole game offline in seconds (it walks, clicks, runs code and saves pictures), and `mise run check` checks it. Studio is for what the offline engine doesn't do (it says `not emulated offline`), for how the game feels to play, and for the user's own place."
-		},
-		{
-			"when": {
-				"adopted": true
-			},
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "Reach for Studio last: `mise run play` runs the whole game offline in seconds (it walks, clicks, runs code and saves pictures), and `mise run test` and `mise run ui` check the logic and each component. Studio is for what the offline engine doesn't do (it says `not emulated offline`), for how the game feels to play, and for the user's own place.",
-			"to": "Reach for Studio last: `mise run check` answers most questions in seconds without it. Studio is for what it can't tell: characters and Humanoids, collisions and physics, the whole game running, and how it feels to play."
 		},
 		{
 			"when": {
@@ -660,22 +648,10 @@
 			"name": "aqua:rhysd/actionlint"
 		},
 		{
-			"name": "github:Anime-Vanguards/roblox-engine-emulator",
-			"when": {
-				"jestSpecs": true
-			}
+			"name": "github:Anime-Vanguards/roblox-engine-emulator"
 		},
 		{
-			"name": "github:Anime-Vanguards/roblox-engine-emulator",
-			"when": {
-				"adopted": false
-			}
-		},
-		{
-			"name": "github:Anime-Vanguards/roblox-ui-renderer",
-			"when": {
-				"adopted": false
-			}
+			"name": "github:Anime-Vanguards/roblox-ui-renderer"
 		}
 	],
 	"packages": [
