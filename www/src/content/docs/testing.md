@@ -30,6 +30,8 @@ mise run play -- --window                      # play it yourself
 
 While you play in the window, press F8 when something is wrong, type a few words and press Enter. Then tell your agent "look at my flag". It runs `mise run play -- --flag`, which shows it your screen and your note and replays your inputs up to that moment, frame for frame, so it can look at the game's state right there. After a fix, the same replay shows whether the bug is gone.
 
+On WSL the window is a Windows one, so it runs on your GPU: the first time, it downloads the renderer's Windows build into `AppData\Local\baseplate`. Your agent keeps working in WSL.
+
 Each argument is one action, done in order: `wait <seconds>`, `key <KeyCode> <seconds>`, `click <name or text>` or `click <x>,<y>`, `touch <part>`, `type <text>`, `shot <name>`, and `server <code>` or `client <code>` to run Luau and print what it returns. A game with several places takes the place's name first: `mise run play lobby`. With Roblox Studio installed, its fonts and player scripts are used; without it, the pictures have no text and the character can't walk.
 
 The check does the first part by itself: its `boot` step starts the game, runs it for five seconds of game time and fails on any script error, so code that type-checks but breaks on startup doesn't pass. A game whose world stays in Studio has no `boot`, since its code may need that world to start, and `play` shows only what the code makes. An adopted project has `play`, and no `boot` for the same reason.

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { flagFor, flagsIn, noteOf, takeFlag } from "./flags.ts";
+import { flagFor, flagsIn, noteOf, savedOnWindows, takeFlag } from "./flags.ts";
 
 test("--flag takes a flag's name, and leaves actions alone", () => {
 	assert.deepEqual(takeFlag(["wait 1"]), { asked: false, rest: ["wait 1"] });
@@ -43,6 +43,20 @@ test("a flag saved in another folder replays this one", () => {
 		const bundle = JSON.parse(fs.readFileSync(path.join(copy, "bundle.json"), "utf8"));
 		assert.deepEqual(bundle, { note: "n", options: { cwd: dir, fps: 60 } });
 		assert.match(fs.readFileSync(path.join(flag, "bundle.json"), "utf8"), /gone/);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("knows a flag the Windows build saved", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flags-"));
+	const savedBy = (exe: string) => {
+		fs.writeFileSync(path.join(dir, "bundle.json"), JSON.stringify({ build: { exe } }));
+		return savedOnWindows(dir);
+	};
+	try {
+		assert.equal(savedBy("C:\\Users\\me\\rur-native.exe"), true);
+		assert.equal(savedBy("/home/me/rur-native"), false);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}

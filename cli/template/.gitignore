@@ -91,6 +91,8 @@
 /*/base/.baseplate/tooling/scripts/ui.test.ts
 /*/base/.baseplate/tooling/scripts/ui.ts
 /*/base/.baseplate/tooling/scripts/where.ts
+/*/base/.baseplate/tooling/scripts/windows-rur.test.ts
+/*/base/.baseplate/tooling/scripts/windows-rur.ts
 /*/base/.baseplate/tooling/scripts/with-env.test.ts
 /*/base/.baseplate/tooling/scripts/with-env.ts
 /*/base/.baseplate/tooling/scripts/worktree.ts
