@@ -16,6 +16,7 @@ import {
 	isKey,
 	parseAction,
 	startEval,
+	touchPart,
 } from "../lib/play-actions.ts";
 import { scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { studioDefaults } from "./studio.ts";
@@ -32,7 +33,7 @@ ${ACTIONS}
 
   mise run play -- "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
 
-Touched never fires offline: to try what a touch does, call its handler with "server <code>".
+Walking into a part fires its Touched only on the client here; "touch <part>" fires the server's too.
 
 Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio installed there is no
 text in the pictures and the character can't walk, as Studio supplies both.`;
@@ -222,9 +223,11 @@ async function evaluate(side: "server" | "client", source: string): Promise<unkn
 
 const EVAL_SECONDS = 30;
 
-// An eval of its own that yields gets no values back, so the code runs in a thread, and the game goes
-// on until it's done.
-async function run(side: "server" | "client", source: string) {
+/**
+ * Runs `source` in a thread, as an eval of its own that yields gets no values back, and lets the game
+ * go on until it's done. Returns whether it succeeded and what it returned or raised, written out.
+ */
+async function finish(side: "server" | "client", source: string): Promise<[boolean, string] | undefined> {
 	const started = await evaluate(side, startEval(source));
 	if (started === undefined) return;
 	let done = started[0] === true;
@@ -237,11 +240,27 @@ async function run(side: "server" | "client", source: string) {
 		console.log(`✗ ${side}: ${source}\n  still waiting after ${EVAL_SECONDS} s of the game`);
 		return;
 	}
-	const [ok, text] = (await evaluate(side, EVAL_RESULT)) ?? [];
+	const result = await evaluate(side, EVAL_RESULT);
+	return result && [result[0] === true, String(result[1] ?? "")];
+}
+
+async function run(side: "server" | "client", source: string) {
+	const [ok, text = ""] = (await finish(side, source)) ?? [];
 	if (ok === true) console.log(`● ${side}: ${source}\n  → ${text || "nothing"}`);
 	else if (ok === false) {
 		errors++;
-		console.log(`✗ ${side}: ${source}\n  ${withSources(String(text))}`);
+		console.log(`✗ ${side}: ${source}\n  ${withSources(text)}`);
+	}
+}
+
+async function touch(target: string) {
+	const [ok, text = ""] = (await finish("server", touchPart(target))) ?? [];
+	if (ok === undefined) return;
+	// What the code returned, written out: the part's path in quotes, or nil and why not.
+	if (ok && text.startsWith('"')) console.log(`● touched ${text.slice(1, -1)}`);
+	else {
+		failed = true;
+		console.log(`✗ ${ok ? text.replace(/^nil, "([\s\S]*)"$/, "$1") : text}`);
 	}
 }
 
@@ -284,6 +303,9 @@ async function perform(action: Action) {
 			console.log(`● clicked ${action.target}`);
 			break;
 		}
+		case "touch":
+			await touch(action.target);
+			break;
 		case "shot":
 			await shoot(action.name);
 			break;

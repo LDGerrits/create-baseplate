@@ -3,6 +3,7 @@ export type Action =
 	| { do: "wait"; seconds: number }
 	| { do: "key"; key: string; seconds: number }
 	| { do: "click"; target: string }
+	| { do: "touch"; target: string }
 	| { do: "type"; text: string }
 	| { do: "shot"; name: string }
 	| { do: "eval"; side: "server" | "client"; source: string };
@@ -11,6 +12,7 @@ export const ACTIONS = `  "wait 2"              let 2 seconds of the game pass
   "key W 1.5"           hold a key (an Enum.KeyCode name) for 1.5 seconds; "key Space" taps it
   "click Buy"           click the button or label named Buy, or showing the text Buy
   "click 480,270"       click a point on the screen
+  "touch Coin"          put your character on a part or model in the Workspace, firing its Touched
   "type hello"          type into the focused text box
   "shot shop"           save a picture, as build/play/shop.png
   "server <code>"       run Luau on the server and print what it returns; it can wait
@@ -40,6 +42,8 @@ export function parseAction(argument: string): Action | string {
 		}
 		case "click":
 			return rest === "" ? wrong("name what to click") : { do: "click", target: rest };
+		case "touch":
+			return rest === "" ? wrong("name the part to touch") : { do: "touch", target: rest };
 		case "type":
 			return rest === "" ? wrong("say what to type") : { do: "type", text: rest };
 		case "shot":
@@ -95,6 +99,33 @@ return true, table.concat(written, ", ")`;
 
 /** Luau returning whether `key` names an Enum.KeyCode. */
 export const isKey = (key: string) => `return (pcall(function() return Enum.KeyCode[${luauString(key)}] end))`;
+
+/**
+ * Server Luau that puts the player's character on `target`, returning the part's path, or nil and
+ * why not. The server has to own the character for its Touched to fire offline: the engine doesn't
+ * report the touches of a body the client moves.
+ */
+export const touchPart = (target: string) => `
+local want = ${luauString(target)}
+local found: Instance? = workspace
+for _, name in string.split((string.gsub(want, "^[Ww]orkspace%.", "")), ".") do
+	found = found and found:FindFirstChild(name)
+end
+found = found or workspace:FindFirstChild(want, true)
+if found and found:IsA("Model") then found = found.PrimaryPart or found:FindFirstChildWhichIsA("BasePart", true) end
+if not found or not found:IsA("BasePart") then return nil, "no part or model in the Workspace is " .. want end
+local player = game:GetService("Players"):GetPlayers()[1]
+local character = player and player.Character
+local root = character and character:FindFirstChild("HumanoidRootPart")
+if not root then return nil, "the player has no character yet" end
+local path = found:GetFullName()
+local at = found.Position
+if found.CanCollide then at += Vector3.new(0, found.Size.Y / 2 + 2.5, 0) end
+root:SetNetworkOwner(nil)
+character:PivotTo(CFrame.new(at))
+task.wait(0.5)
+pcall(function() root:SetNetworkOwner(player) end)
+return path`;
 
 /** Client Luau returning where to click `target`, or nil and what there is to click. */
 export const findGui = (target: string) => `
