@@ -130,8 +130,8 @@ for (const { value: language } of languages) {
 			"publish",
 			"publish:build",
 			"render",
+			"save",
 			"studio:restart",
-			"sync",
 		]);
 		assert.deepEqual(tasksLeftOut(kit, { ...full, assets: true } as Model), []);
 	});

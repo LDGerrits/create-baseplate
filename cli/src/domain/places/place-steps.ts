@@ -102,7 +102,7 @@ export function multiPlaceReadme(readme: string, layout: string, managed: Manage
 	const replaceIn = (text: string, from: string, to: string) => replaceExact(text, from, to, "places: README.md");
 	let text = replaceSection(readme, "Layout", layout, "places: README.md");
 	text = replaceIn(text, "mise run dev       #", "mise run dev lobby #");
-	if (managed === "full") text = replaceIn(text, "mise run sync      #", "mise run sync lobby #");
+	if (managed === "full") text = replaceIn(text, "mise run save      #", "mise run save lobby #");
 	return text;
 }
 

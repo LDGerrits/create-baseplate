@@ -174,7 +174,7 @@ export function focusedErrors(file: string, source: string): string[] {
 		.flatMap((line, index) =>
 			/\b(?:it|test|describe)\.only\b|\bf(?:it|describe)\s*\(/.test(line) && !line.trimStart().startsWith("--")
 				? [
-						`${file}:${index + 1}: a focused test keeps the others from running: remove it. To run one test, \`mise run test -- -t <name>\`.`,
+						`${file}:${index + 1}: a focused test keeps the others from running: remove it. To run one test, \`mise run test -t <name>\`.`,
 					]
 				: [],
 		);

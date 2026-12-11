@@ -15,9 +15,9 @@ Each component that draws has a story beside it, `<component>.story.tsx`, made w
 
 `mise run ui` renders every story offline and prints each picture's path. Open each picture you changed and look at it: text cut off, overlap, alignment, the empty state.
 
-- Click or type into a story: `mise run ui -- --story <path>.story.tsx --actions '[{"type":"click","node":"TextButton","t":0.2}]'`. A node is named after its `Name`, or its class without one; a failed action lists the names there are.
-- Render a story in another state with its controls: `mise run ui -- --story <path>.story.tsx --controls '{"amount":0}'`. `mise run ui -- --help` lists every option.
-- See what a change did: `mise run ui -- diff HEAD --story <path>.story.tsx` renders before and after and writes `diff.png`. Do this for every change to how a component looks, and show the user both pictures. `--viewport 844x390` renders on a phone's screen.
+- Click or type into a story: `mise run ui --story <path>.story.tsx --actions '[{"type":"click","node":"TextButton","t":0.2}]'`. A node is named after its `Name`, or its class without one; a failed action lists the names there are.
+- Render a story in another state with its controls: `mise run ui --story <path>.story.tsx --controls '{"amount":0}'`. `mise run ui -- --help` lists every option.
+- See what a change did: `mise run ui diff HEAD --story <path>.story.tsx` renders before and after and writes `diff.png`. Do this for every change to how a component looks, and show the user both pictures. `--viewport 844x390` renders on a phone's screen.
 - Animate with Vide's `spring`: `const [shown] = spring(() => (open() ? 1 : 0), 0.3, 0.8)` returns the moving value first.
 - Vide sets its own defaults on the instances it creates (such as a white background), unlike Roblox's: set the properties you rely on.
 - rur needs Roblox Studio's fonts to draw text; outside Windows and WSL, set `RUR_ROBLOX_CONTENT` (see `.env.example`).

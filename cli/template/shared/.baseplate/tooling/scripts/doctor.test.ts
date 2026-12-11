@@ -195,7 +195,7 @@ test("steps the project turned off are named, with the command that shows what t
 	const check = checkOffCheck(some.host);
 	assert.equal(check?.status, "warn");
 	assert.match(check?.message ?? "", /analyze \(failing when adopted\), selene \(failing when adopted\)/);
-	assert.match(check?.fix ?? "", /check -- --include-off/);
+	assert.match(check?.fix ?? "", /check --include-off/);
 });
 
 test("problems the check lets through are counted by step", () => {
@@ -210,7 +210,7 @@ test("problems the check lets through are counted by step", () => {
 	const check = checkKnownCheck(host);
 	assert.equal(check?.status, "warn");
 	assert.match(check?.message ?? "", /analyze \(3 in 2 files\)/);
-	assert.match(check?.fix ?? "", /check -- --include-off/);
+	assert.match(check?.fix ?? "", /check --include-off/);
 });
 
 test("the commit hook is on when core.hooksPath is .githooks", () => {

@@ -37,7 +37,7 @@ for (const language of ["typescript", "luau"]) {
 			assert.ok(!exists(gone), `${gone} is gone`);
 		}
 		const mise = tasksOf(dir);
-		assert.doesNotMatch(mise, /\[(tasks\.)?(sync|publish|"publish:build")\]|ROJO_SYNCBACK_DEBUG|syncback/);
+		assert.doesNotMatch(mise, /\[(tasks\.)?(save|publish|"publish:build")\]|ROJO_SYNCBACK_DEBUG|syncback/);
 		assert.match(mise, /scripts\/dev\.ts/);
 		assert.doesNotMatch(read(".env.example"), /ROBLOX_PUBLISH/);
 		assert.match(read(".env.example"), /ROBLOX_OPEN_CLOUD_API_KEY/, "the engine tests keep their key");
@@ -56,7 +56,7 @@ for (const language of ["typescript", "luau"]) {
 		assert.doesNotMatch(agents, /`mise run publish`|world\.d\.ts|Spinner\.model\.json/);
 		const editWorld = read(".agents/skills/edit-world/SKILL.md");
 		assert.match(editWorld, /in the user's place in Studio/);
-		assert.doesNotMatch(editWorld, /world\/|syncback|mise run sync/);
+		assert.doesNotMatch(editWorld, /world\/|syncback|mise run save/);
 		assert.match(read(".agents/skills/release/SKILL.md"), /published from Studio/);
 		assert.doesNotMatch(read(".agents/skills/drive-studio/SKILL.md"), /--syncback/);
 	});
@@ -77,7 +77,7 @@ for (const language of ["typescript", "luau"]) {
 			assert.ok(fs.existsSync(path.join(dir, kept)), `${kept} is kept`);
 		}
 		const mise = tasksOf(dir);
-		assert.match(mise, /^\[sync\]$/m);
+		assert.match(mise, /^\[save\]$/m);
 		assert.match(mise, /"github:kennethloeffler\/rbx-merge" = "/);
 		assert.doesNotMatch(mise, /ROJO_SYNCBACK_DEBUG/, "syncback writes Rojo's own file types");
 		assert.ok(!fs.readdirSync(path.join(dir, "world/Workspace")).some((file) => file.endsWith(".model.json")));
@@ -108,8 +108,8 @@ for (const language of ["typescript", "luau"]) {
 			assert.ok(fs.existsSync(path.join(dir, "projects", place, "rbx-forge.config.ts")));
 		}
 		const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-		assert.doesNotMatch(read("AGENTS.md"), /world\/(Workspace|Lighting|default)|mise run sync|world\.d\.ts/);
-		assert.doesNotMatch(read("README.md"), /mise run sync/);
+		assert.doesNotMatch(read("AGENTS.md"), /world\/(Workspace|Lighting|default)|mise run save|world\.d\.ts/);
+		assert.doesNotMatch(read("README.md"), /mise run save/);
 		assert.doesNotMatch(read(".gitignore"), /world/);
 		assert.match(read(".agents/skills/release/SKILL.md"), /^# .+\n\n> This game has several places/m);
 	});

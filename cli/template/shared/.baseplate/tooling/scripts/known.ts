@@ -186,7 +186,7 @@ export function judge(
 		report: [
 			...report,
 			...notes,
-			"Fix what is new: only the problems recorded in .baseplate/project.json's check.known pass. `mise run check -- --include-off` shows those too.",
+			"Fix what is new: only the problems recorded in .baseplate/project.json's check.known pass. `mise run check --include-off` shows those too.",
 		].join("\n"),
 	};
 }

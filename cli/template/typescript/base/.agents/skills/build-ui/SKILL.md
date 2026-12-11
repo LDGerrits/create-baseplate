@@ -82,9 +82,9 @@ Each component that draws has a story beside it, `<component>.story.tsx`, made w
 
 `mise run ui` renders every story offline and prints each picture's path. Open each picture you changed and look at it: text cut off, overlap, alignment, the empty state.
 
-- Click or type into a story: `mise run ui -- --story <path>.story.tsx --actions '[{"type":"click","node":"claim","t":0.2}]'` prints what the story printed and the picture's path. A node is named after its React key; a failed action lists the names there are.
-- Render a story in another state with its controls: `mise run ui -- --story <path>.story.tsx --controls '{"days":0}'`. `mise run ui -- --help` lists every option. The picture is taken after 1 s; `--time 0.2` catches what has faded by then.
-- See what a change did: `mise run ui -- diff HEAD --story <path>.story.tsx` renders before and after and writes `diff.png`. Do this when you change how an existing component looks, and show the user both pictures. `--viewport 844x390` renders on a phone's screen.
+- Click or type into a story: `mise run ui --story <path>.story.tsx --actions '[{"type":"click","node":"claim","t":0.2}]'` prints what the story printed and the picture's path. A node is named after its React key; a failed action lists the names there are.
+- Render a story in another state with its controls: `mise run ui --story <path>.story.tsx --controls '{"days":0}'`. `mise run ui -- --help` lists every option. The picture is taken after 1 s; `--time 0.2` catches what has faded by then.
+- See what a change did: `mise run ui diff HEAD --story <path>.story.tsx` renders before and after and writes `diff.png`. Do this when you change how an existing component looks, and show the user both pictures. `--viewport 844x390` renders on a phone's screen.
 - Animate with `useMotion` from `@rbxts/pretty-react-hooks`, which drives a binding, so nothing re-renders.
 - A ref (`useRef`) is named `<name>Ref`: React's lint rules know it's a ref only by that name.
 - rur needs Roblox Studio's fonts to draw text; outside Windows and WSL, set `RUR_ROBLOX_CONTENT` (see `.env.example`). Without them the pictures have no text: judge layout, size and overlap.

@@ -115,7 +115,7 @@ Nothing in the code changes.
 
 **A step whose failure can't be counted by file is turned off whole**, in `check.off`: a place that doesn't build, failing tests, Biome's `format`, or a tool that crashes or rejects its configuration. Nothing such a step covers is checked. To turn it on, fix what it reports and delete its line.
 
-The check's last line says how many known problems it let through and which steps are off, `mise run doctor` lists both, `AGENTS.md` says so, and `mise run check -- --include-off` shows everything, without applying fixes. An agent can't add to either list or raise a number: a hook stops it, and stops it running `baseline.ts`, and the check itself fails when `check.known`, `check.off` or `rules` in `.baseplate/project.json` lets through more than the last commit of that file does, whatever wrote the file (the commit that records the baseline is the first reference, and your own commit of a change passes). Lowering and removing are fine.
+The check's last line says how many known problems it let through and which steps are off, `mise run doctor` lists both, `AGENTS.md` says so, and `mise run check --include-off` shows everything, without applying fixes. An agent can't add to either list or raise a number: a hook stops it, and stops it running `baseline.ts`, and the check itself fails when `check.known`, `check.off` or `rules` in `.baseplate/project.json` lets through more than the last commit of that file does, whatever wrote the file (the commit that records the baseline is the first reference, and your own commit of a change passes). Lowering and removing are fine.
 
 In roblox-ts, `compile` is never recorded or turned off, since the place, the type-check and the tests work on what it makes: when the TypeScript doesn't compile, `adopt` prints the errors, and the check fails on `compile` until it does (then run `baseline.ts` again for the steps behind it). Without an install (`--no-install`), `adopt` leaves the baseline to `mise exec -- node .baseplate/tooling/scripts/baseline.ts`, which its next steps name.
 
@@ -144,9 +144,9 @@ pnpm dlx create-baseplate@latest upgrade   # in the game's folder
 
 ```sh
 mise run add                                      # in the game: its add-ons, and what each can be
-mise run add -- --data profilestore               # add player data to a game made without it
-mise run add -- --data lapis --state charm        # swap one library for another, or several at once
-mise run add -- --data none                       # take an add-on back out
+mise run add --data profilestore               # add player data to a game made without it
+mise run add --data lapis --state charm        # swap one library for another, or several at once
+mise run add --data none                       # take an add-on back out
 ```
 
 `mise run add` runs `add` of the create-baseplate the game pins (`pnpm dlx create-baseplate@<version> add`, which works too); with `BASEPLATE_CLI` set to a build's `dist/index.js`, it runs that build instead, as for a version not on npm. It changes a starter game's answers to the add-on questions (`--ui`, `--state`, `--data`, `--components`, `--assets`) as if the game had been created with the new ones, and keeps your own changes: it makes the game twice, with its add-ons as they are and with the new choice, and brings the difference into the game three ways, as `sync` does the agent files. A file the change doesn't touch stays as you have it. A file the new choice brings that you haven't changed is written; one you changed is merged, and where your edits and the change touch the same lines, the new version is left beside yours as `<file>.baseplate-new`, and `add` exits with 1. A file the old choice had goes, unless you changed it: then it stays, and `add` says so. Code of your own that used the old library still does; the check shows where. Swapping one player data library for another doesn't move players' saved data: both keep it in the DataStore named `PlayerData`, in formats the other can't read, so `add` warns, and a game with live players shouldn't swap. Then it records the choices in `.baseplate/project.json`, installs the packages and tools they need (not with `--no-install`), and leaves the change for you to look over with `git diff` and commit.

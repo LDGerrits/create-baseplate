@@ -23,16 +23,16 @@ import { studioDefaults } from "./studio.ts";
 import { isWsl, type WindowsRur, windowsRur } from "./windows-rur.ts";
 
 const HELP = `mise run play                      start the game, wait 3 s, save a picture, report errors
-mise run play -- <action>...       do these in order, then save a last picture (build/play/end.png)
-mise run play -- --window          open a window and play it yourself; F8 flags a moment, with a note
-mise run play -- --flag            go back to the last flagged moment: what was on screen, the note,
+mise run play <action>...       do these in order, then save a last picture (build/play/end.png)
+mise run play --window          open a window and play it yourself; F8 flags a moment, with a note
+mise run play --flag            go back to the last flagged moment: what was on screen, the note,
                                    and the game as it was, to look into with actions (--flag <name>
                                    for an older one)
 
 Actions, each one argument:
 ${ACTIONS}
 
-  mise run play -- "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
+  mise run play "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
 
 Walking into a part fires its Touched only on the client here; "touch <part>" fires the server's too.
 
@@ -76,7 +76,7 @@ if (flagged.asked) {
 	if (name === undefined || !all.includes(name)) {
 		console.error(
 			name === undefined
-				? "✗ nothing is flagged yet: play with `mise run play -- --window` and press F8 at the moment you mean"
+				? "✗ nothing is flagged yet: play with `mise run play --window` and press F8 at the moment you mean"
 				: `✗ no flag ${name}. The flags: ${all.join(", ") || "none"}`,
 		);
 		process.exit(1);

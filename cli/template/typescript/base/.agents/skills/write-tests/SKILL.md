@@ -9,13 +9,13 @@ description: Write or run this game's tests. Use when adding a spec, an end-to-e
 Every test runs in one of two engines:
 
 - **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline. `mise run check` runs it.
-  `mise run test -- <regex>` runs only the specs and end-to-end tests whose path matches; `mise run test -- -t <regex>` runs the tests whose name matches.
+  `mise run test <regex>` runs only the specs and end-to-end tests whose path matches; `mise run test -t <regex>` runs the tests whose name matches.
 - **A real Roblox engine** through jest-roblox: `mise run test:engine`, about twenty seconds, in Studio or Open Cloud.
 
 When the two disagree, the real engine is right. ree answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the game first used it: prove that behaviour in an engine spec instead.
 <!-- end -->
 <!-- when: starter=false -->
-Tests run in **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline; `mise run check` runs it. `mise run test -- <regex>` runs only the specs whose path matches; `mise run test -- -t <regex>` runs the tests whose name matches. ree answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the project first used it.
+Tests run in **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline; `mise run check` runs it. `mise run test <regex>` runs only the specs whose path matches; `mise run test -t <regex>` runs the tests whose name matches. ree answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the project first used it.
 <!-- end -->
 
 ree runs on simulated time: a wait costs no real time, so an end-to-end test's `task.wait(10)` returns at once, and a test that passes quickly still waited. Each end-to-end test gets 300 simulated seconds; one still waiting then fails with `never printed "@done"`. A timer of a minute or two can be waited for. For a longer one (an hour, a day), split what one tick does into a function that takes the time (`now`), test that in a spec with times you choose, and leave the end-to-end test to prove only that the loop starts.

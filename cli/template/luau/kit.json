@@ -196,7 +196,7 @@
 				".github/instructions/edit-world.instructions.md"
 			],
 			"tasks": [
-				"sync",
+				"save",
 				"render",
 				"studio:restart",
 				"publish:build",
@@ -540,7 +540,7 @@
 				"starter": false
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "On CI, and with `-- --all`, it also reruns the tooling's own checks when they haven't changed",
+			"from": "On CI, and with `--all`, it also reruns the tooling's own checks when they haven't changed",
 			"to": "Run by CI"
 		},
 		{
@@ -572,7 +572,7 @@
 				"starter": false
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "Run the tests offline in ree: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test -- shop), or -t <name regex>",
+			"from": "Run the tests offline in ree: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>",
 			"to": "Run the project's tests, when it has any: none yet, and no test framework (AGENTS.md says how to add one)"
 		},
 		{

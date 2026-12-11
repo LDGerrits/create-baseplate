@@ -124,7 +124,7 @@ for (const { value: language } of languages) {
 		const tasks = read(dir, ".baseplate/tooling/tasks.toml");
 		for (const kept of ["check", "dev", "studio", "where", "doctor", "install"])
 			assert.match(tasks, new RegExp(`^\\[${kept}\\]$`, "m"), kept);
-		for (const left of ["ui", "test:engine", "sync", "render", "publish", "assets"]) {
+		for (const left of ["ui", "test:engine", "save", "render", "publish", "assets"]) {
 			assert.doesNotMatch(tasks, new RegExp(`^\\["?${left}"?\\]$`, "m"), left);
 		}
 	});

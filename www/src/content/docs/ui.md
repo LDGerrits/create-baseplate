@@ -6,8 +6,8 @@ description: React or Vide components, stories, and checking them as pictures wi
 In a TypeScript game, UI is React from `@rbxts/react`, or [Vide](#vide) with `--ui vide`. A [Luau game](/luau/) starts with Vide, and takes react-lua from Wally with `--ui react`, written with `React.createElement`. The client's entry mounts the root, `src/client/app.tsx` (`App.luau` in a Luau game), where the screens go; with player data, it holds a coin counter, the one component the game starts with. The `build-ui` skill (`.agents/skills/build-ui/SKILL.md`) covers the rest. Each component worth looking at has a story beside it, `<component>.story.tsx`, in UI Labs' format, so it shows in the UI Labs plugin in Studio too. In a Luau game, stories are `<Component>.story.luau`; the commands below are the same.
 
 - `mise run ui` renders every story to a picture, offline, and prints each picture's path.
-- `mise run ui -- --story <path>.story.tsx --actions '<json>'` (`.story.luau` in a Luau game) clicks or types into a story and prints what it printed, to check a component responds.
-- `mise run ui -- diff HEAD --story <path>.story.tsx` (`.story.luau` in a Luau game) renders a story before and after your change, with a picture of the difference.
+- `mise run ui --story <path>.story.tsx --actions '<json>'` (`.story.luau` in a Luau game) clicks or types into a story and prints what it printed, to check a component responds.
+- `mise run ui diff HEAD --story <path>.story.tsx` (`.story.luau` in a Luau game) renders a story before and after your change, with a picture of the difference.
 - Add `--viewport 320x240`, or any size, to any of these to render on a smaller or larger screen.
 
 ## Layout and size

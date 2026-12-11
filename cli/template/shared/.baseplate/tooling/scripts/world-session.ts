@@ -2,7 +2,7 @@
 // rbx-forge.config.ts), in the place's folder:
 //
 //   open          before forge builds the place (.baseplate/tooling/scripts/world-place.ts): syncs back what Studio saved and `mise run
-//                 sync` didn't, so the rebuild doesn't throw it away
+//                 save` didn't, so the rebuild doesn't throw it away
 //   built         after a build: records which world/ the place was built from
 //   before-syncback  before every syncback: when world/ changed since that build (a pull or a
 //                 branch switch), merges Studio's edits into it (.baseplate/tooling/scripts/world-merge.ts) and sets
@@ -11,7 +11,7 @@
 //   after-syncback   first after a syncback: puts a merged world back, since forge's own syncback
 //                 wrote Studio's older copy over it
 //   synced        after a syncback: records the new state
-//   report        prints what the last sync merged, once (`mise run sync` runs it)
+//   report        prints what the last sync merged, once (`mise run save` runs it)
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -131,7 +131,7 @@ const write = (stamp: Stamp) => {
 const modified = () => (fs.existsSync(PLACE) ? fs.statSync(PLACE).mtimeMs : undefined);
 
 const STALE = `world/ changed since Studio's place was built (a pull, a branch switch or an edit by hand), and syncing the place back would undo those changes. Without git here, Studio's edits can't be merged into them.
-Studio's unsynced edits are in ${PLACE}. To keep them, put world/ back as it was, run \`mise run sync\`, then bring the changes in again.
+Studio's unsynced edits are in ${PLACE}. To keep them, put world/ back as it was, run \`mise run save\`, then bring the changes in again.
 To drop them instead, delete ${PLACE}; the next \`mise run dev\` or \`mise run studio:restart\` builds a place from world/.`;
 
 /**

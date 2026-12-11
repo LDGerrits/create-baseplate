@@ -22,11 +22,11 @@ const check = process.argv.includes("--check");
 const args = process.argv.slice(2).filter((arg) => arg !== "--check");
 if (args.includes("--help") || args.includes("-h")) {
 	console.log(`mise run ui                                  render every story and list each picture
-mise run ui -- --filter <text>               only the stories whose file path contains it
-${`mise run ui -- --story ${STORY}`.padEnd(45)}one story; add --controls '{"count":3}' to set its controls,
+mise run ui --filter <text>               only the stories whose file path contains it
+${`mise run ui --story ${STORY}`.padEnd(45)}one story; add --controls '{"count":3}' to set its controls,
                                              --actions '[{"type":"click","node":"buy","t":0.2}]' to use it,
                                              --time 0.2 to picture it that soon (1 s by default)
-mise run ui -- diff <git ref> --story <path> that story before and after, and diff.png
+mise run ui diff <git ref> --story <path> that story before and after, and diff.png
 Any of them takes --viewport <width>x<height> (800x600 by default).`);
 	process.exit(0);
 }
@@ -180,6 +180,6 @@ for (const record of report.records) {
 	for (const error of record.errors ?? []) console.log(`  ${String(error).replaceAll("\n", "\n  ")}`);
 	if (fs.existsSync(picture)) console.log(`  picture: ${shown(picture)}`);
 }
-if (check && failed > 0) console.log(`Render one story to see it: mise run ui -- --story ${STORY}`);
+if (check && failed > 0) console.log(`Render one story to see it: mise run ui --story ${STORY}`);
 if (!check || failed > 0) console.log(`Full report: ${shown(path.join(OUT, "summary.md"))}`);
 process.exit(failed > 0 ? 1 : 0);

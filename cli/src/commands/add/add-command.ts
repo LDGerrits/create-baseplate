@@ -111,7 +111,7 @@ export async function runAdd(
 				console.log(
 					`  --${addOn.name} ${current.choices[addOn.name]}  (${valuesOf(addOn).join(", ")}: ${addOn.topic})`,
 				);
-			console.log("Change one with mise run add -- --<question> <choice>.");
+			console.log("Change one with mise run add --<question> <choice>.");
 		}
 		return 0;
 	}

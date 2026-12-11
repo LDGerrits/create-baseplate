@@ -137,7 +137,7 @@ if (import.meta.main) {
 		if (check.status === 0) console.log("Map check: no problems.");
 		else {
 			console.log(
-				`Map check: world/ has the edits, but \`mise run check\` fails on these. Fix them in Studio and run \`mise run sync\` again:\n${problems || check.stderr}`,
+				`Map check: world/ has the edits, but \`mise run check\` fails on these. Fix them in Studio and run \`mise run save\` again:\n${problems || check.stderr}`,
 			);
 			process.exitCode = 1;
 		}

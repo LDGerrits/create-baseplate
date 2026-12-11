@@ -230,7 +230,7 @@ export async function open(host: Host): Promise<number> {
 		);
 	}
 	if ((await announce(host, file)) !== 0) return 1;
-	if (host.hasWorld) host.log("Write Studio's edits into world/ with `mise run sync`.");
+	if (host.hasWorld) host.log("Write Studio's edits into world/ with `mise run save`.");
 	return 0;
 }
 
@@ -288,7 +288,7 @@ export async function restart(host: Host): Promise<number> {
 }
 
 /**
- * `mise run sync`: saves Studio's place and syncs it into world/, printing only what went wrong, in
+ * `mise run save`: saves Studio's place and syncs it into world/, printing only what went wrong, in
  * the words of the step that stopped it, rather than forge's JSON (whose hint to remove a failing
  * hook is wrong here: the hooks are what keep the sync from losing work).
  */

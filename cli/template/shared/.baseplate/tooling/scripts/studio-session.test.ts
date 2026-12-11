@@ -69,7 +69,7 @@ test("open records a session it started and names the Studio to drive", async ()
 	const text = fake.lines.join("\n");
 	assert.match(text, /session you started/);
 	assert.match(text, /studio_id "id-1"/);
-	assert.match(text, /mise run sync/);
+	assert.match(text, /mise run save/);
 });
 
 test("open joins someone else's session without claiming it, and flags the user's own Studio", async () => {
@@ -95,7 +95,7 @@ test("open without a world doesn't sync back", async () => {
 	const fake = fakeHost({ "up --studio": [session("s4", null, { started: true })] });
 	fake.host.hasWorld = false;
 	assert.equal(await open(fake.host), 0);
-	assert.doesNotMatch(fake.lines.join("\n"), /mise run sync/);
+	assert.doesNotMatch(fake.lines.join("\n"), /mise run save/);
 });
 
 test("stop ends only the session it started, and never one a terminal holds", () => {
