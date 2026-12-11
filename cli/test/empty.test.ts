@@ -179,7 +179,7 @@ for (const { value: language } of languages) {
 			let text = read(dir, file);
 			if (/^\.(cursor|github)\//.test(file)) text = text.replace(/^---\n[\s\S]*?\n---\n/, "");
 			if (file === "AGENTS.md") text = text.replace(/^## (Tests|Packages)\n[\s\S]*?(?=^## |(?![\s\S]))/gm, "");
-			// Every game that isn't adopted has the engine and the renderer, to start and play it.
+			// Every project has the engine and the renderer, to start and play the game.
 			if (file === "mise.toml")
 				text = text.replace(/^"github:Anime-Vanguards\/roblox-(engine-emulator|ui-renderer)".*\n/gm, "");
 			check(file, text);

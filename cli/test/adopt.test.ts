@@ -176,7 +176,8 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	assert.match(mise, /^"github:rojo-rbx\/rojo" = "7\.4\.4"$/m);
 	assert.match(mise, /^"aqua:Kampfkarren\/selene" = "0\.27\.1"$/m, "selene from aqua, as the template has it");
 	assert.match(mise, /^"github:JohnnyMorganz\/StyLua" = /m, "the project configures StyLua");
-	assert.doesNotMatch(mise, /wally|roblox-engine-emulator|sloptor/i, "no tool the project has no use for");
+	assert.doesNotMatch(mise, /wally|sloptor/i, "no tool the project has no use for");
+	assert.match(mise, /roblox-ui-renderer/, "what `mise run play` runs the game in");
 	assert.match(mise, /includes = \["\.baseplate\/tooling\/tasks\.toml"\]/);
 
 	assert.deepEqual(recordOf(dir), {
