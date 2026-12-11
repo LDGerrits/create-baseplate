@@ -14,6 +14,8 @@
 /*/base/.baseplate/tooling/lib/code.ts
 /*/base/.baseplate/tooling/lib/fingerprint.test.ts
 /*/base/.baseplate/tooling/lib/fingerprint.ts
+/*/base/.baseplate/tooling/lib/flags.test.ts
+/*/base/.baseplate/tooling/lib/flags.ts
 /*/base/.baseplate/tooling/lib/game.test.ts
 /*/base/.baseplate/tooling/lib/game.ts
 /*/base/.baseplate/tooling/lib/lsp.ts

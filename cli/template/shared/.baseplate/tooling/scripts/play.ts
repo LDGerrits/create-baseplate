@@ -1,10 +1,11 @@
 // `mise run play`: plays the game offline in rur, the server and one player's client, with the world
 // and the UI drawn, does what it is told, saves pictures and reports every script error. With
-// --window it opens a window to play it by hand.
+// --window it opens a window to play it by hand, and --flag goes back to a moment flagged there.
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
+import { FLAGS, flagsIn, noteOf, takeFlag } from "../lib/flags.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
 import { ACTIONS, type Action, findGui, isKey, parseAction } from "../lib/play-actions.ts";
 import { scriptsOf, sourceNamer } from "../lib/trace.ts";
@@ -12,7 +13,10 @@ import { studioDefaults } from "./studio.ts";
 
 const HELP = `mise run play                      start the game, wait 3 s, save a picture, report errors
 mise run play -- <action>...       do these in order, then save a last picture (build/play/end.png)
-mise run play -- --window          open a window and play it yourself
+mise run play -- --window          open a window and play it yourself; F8 flags a moment, with a note
+mise run play -- --flag            go back to the last flagged moment: what was on screen, the note,
+                                   and the game as it was, to look into with actions (--flag <name>
+                                   for an older one)
 
 Actions, each one argument:
 ${ACTIONS}
@@ -34,13 +38,33 @@ const flag = args.indexOf("--viewport");
 const viewport = flag === -1 ? "960x540" : (args[flag + 1] ?? "");
 if (flag !== -1) args = args.filter((_, i) => i !== flag && i !== flag + 1);
 const window = args.includes("--window");
-const parsed = args.filter((arg) => arg !== "--window").map(parseAction);
+const flagged = takeFlag(args.filter((arg) => arg !== "--window"));
+const parsed = flagged.rest.map(parseAction);
 const problem = parsed.find((action) => typeof action === "string");
 if (problem !== undefined) {
 	console.error(`✗ ${problem}`);
 	process.exit(2);
 }
-const actions: Action[] = parsed.length > 0 ? (parsed as Action[]) : [{ do: "wait", seconds: 3 }];
+const actions = parsed as Action[];
+if (actions.length === 0 && !flagged.asked) actions.push({ do: "wait", seconds: 3 });
+
+const OUT = "build/play";
+const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
+
+let moment: string | undefined;
+if (flagged.asked) {
+	const all = flagsIn(FLAGS);
+	const name = flagged.name ?? all.at(-1);
+	if (name === undefined || !all.includes(name)) {
+		console.error(
+			name === undefined
+				? "✗ nothing is flagged yet: play with `mise run play -- --window` and press F8 at the moment you mean"
+				: `✗ no flag ${name}. The flags: ${all.join(", ") || "none"}`,
+		);
+		process.exit(1);
+	}
+	moment = path.join(FLAGS, name);
+}
 
 // rur draws text with Studio's fonts and walks the character with Studio's player scripts, neither
 // of which it can find from WSL by itself.
@@ -50,15 +74,24 @@ if (studioContent !== undefined) process.env.RUR_ROBLOX_CONTENT = studioContent;
 const project = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 
 if (window) {
-	const run = spawnSync("rur-native", ["play", project], { stdio: "inherit" });
+	const before = new Set(flagsIn(FLAGS));
+	const size = flag === -1 ? [] : ["--viewport", viewport];
+	console.log("Playing in a window. F8 flags a moment for your agent: type what's wrong, then Enter.");
+	const run = spawnSync("rur-native", ["play", project, "--out", OUT, "--flags", FLAGS, ...size], {
+		stdio: "inherit",
+	});
 	if (run.error) console.error(`✗ couldn't start rur (${run.error.message}); run it through mise: mise run play`);
+	const made = flagsIn(FLAGS).filter((name) => !before.has(name));
+	if (made.length > 0) {
+		console.log(`\nYou flagged ${made.length === 1 ? "a moment" : `${made.length} moments`}:`);
+		for (const name of made) console.log(`  ${name}  ${noteOf(path.join(FLAGS, name))}`);
+		console.log('Tell your agent "look at my flag".');
+	}
 	process.exit(run.status ?? 1);
 }
 
-const OUT = "build/play";
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 const withSources = sourceNamer(scriptsOf(project));
 
 interface Reply {
@@ -68,10 +101,12 @@ interface Reply {
 	message?: string;
 	error?: string;
 	time?: number;
+	same?: boolean;
 	output?: { lines: { kind: string; message: string; side?: string }[]; skipped?: number };
 }
 
-const rur = spawn("rur-native", ["play", project, "--headless", "--viewport", viewport, "--out", OUT]);
+const session = moment === undefined ? [project, "--viewport", viewport] : ["--replay", moment, "--session"];
+const rur = spawn("rur-native", ["play", ...session, "--headless", "--out", OUT]);
 let log = "";
 rur.stderr.on("data", (data) => {
 	log = (log + data).slice(-4000);
@@ -118,7 +153,7 @@ function report(reply: Reply) {
 }
 
 // A loop that never yields stops rur from ever answering.
-const REPLY_MS = 60_000;
+let replyMs = 60_000;
 
 async function read(): Promise<Reply> {
 	let timer: NodeJS.Timeout | undefined;
@@ -129,10 +164,10 @@ async function read(): Promise<Reply> {
 				quitting = true;
 				rur.kill("SIGKILL");
 				console.log(
-					`✗ the game hasn't answered for ${REPLY_MS / 1000} s while ${doing}: a script is probably looping without yielding`,
+					`✗ the game hasn't answered for ${replyMs / 1000} s while ${doing}: a script is probably looping without yielding`,
 				);
 				process.exit(1);
-			}, REPLY_MS);
+			}, replyMs);
 			waiting.push(resolve);
 		}));
 	clearTimeout(timer);
@@ -225,13 +260,27 @@ async function perform(action: Action) {
 	}
 }
 
-await read();
-// A character spawns a moment after the player joins, and the first action may want it. A game that
-// spawns none starts after READY_SECONDS.
-const READY_SECONDS = 5;
-const READY =
-	'local c = game:GetService("Players").LocalPlayer.Character return c ~= nil and c:FindFirstChild("HumanoidRootPart") ~= nil';
-while (time < READY_SECONDS && (await evaluate("client", READY))?.[0] !== true) await step(0.25);
+if (moment === undefined) {
+	await read();
+	// A character spawns a moment after the player joins, and the first action may want it. A game
+	// that spawns none starts after READY_SECONDS.
+	const READY_SECONDS = 5;
+	const READY =
+		'local c = game:GetService("Players").LocalPlayer.Character return c ~= nil and c:FindFirstChild("HumanoidRootPart") ~= nil';
+	while (time < READY_SECONDS && (await evaluate("client", READY))?.[0] !== true) await step(0.25);
+} else {
+	console.log(`⚑ flagged: ${noteOf(moment) || "(no note)"}`);
+	console.log(`▣ ${shown(path.join(moment, "screenshot.png"))}  what was on screen`);
+	// The replay plays every frame up to the flag, so a long game takes a while.
+	replyMs = 600_000;
+	const replayed = await read();
+	replyMs = 60_000;
+	console.log(
+		replayed.same
+			? "● replayed to that moment: the screen is the same"
+			: `▣ ${shown(path.join(OUT, "replay.png"))}  the same moment with the code as it is now, which looks different`,
+	);
+}
 for (const action of actions) {
 	doing = `doing "${action.do}"`;
 	await perform(action);
@@ -239,7 +288,7 @@ for (const action of actions) {
 // An eval's own errors, and those of what it set off, come with the next frames.
 doing = "finishing";
 await step(0.2);
-if (actions.at(-1)?.do !== "shot") await shoot("end");
+if (actions.length > 0 && actions.at(-1)?.do !== "shot") await shoot("end");
 quitting = true;
 rur.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
 
