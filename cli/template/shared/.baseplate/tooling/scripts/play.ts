@@ -237,19 +237,27 @@ async function finish(side: "server" | "client", source: string): Promise<[boole
 	}
 	if (!done) {
 		failed = true;
-		console.log(`✗ ${side}: ${source}\n  still waiting after ${EVAL_SECONDS} s of the game`);
+		console.log(`✗ ${side}: ${brief(source)}\n  still waiting after ${EVAL_SECONDS} s of the game`);
 		return;
 	}
+	// What the code printed comes with the next frame, and reads best above what it returned.
+	await step(1 / 60);
 	const result = await evaluate(side, EVAL_RESULT);
 	return result && [result[0] === true, String(result[1] ?? "")];
 }
 
+// A whole script echoed back would bury what it printed.
+const brief = (source: string) => {
+	const [first = "", ...rest] = source.trim().split("\n");
+	return first.length > 100 || rest.length > 0 ? `${first.slice(0, 100)} …` : first;
+};
+
 async function run(side: "server" | "client", source: string) {
 	const [ok, text = ""] = (await finish(side, source)) ?? [];
-	if (ok === true) console.log(`● ${side}: ${source}\n  → ${text || "nothing"}`);
+	if (ok === true) console.log(`● ${side}: ${brief(source)}\n  → ${text || "nothing"}`);
 	else if (ok === false) {
 		errors++;
-		console.log(`✗ ${side}: ${source}\n  ${withSources(text)}`);
+		console.log(`✗ ${side}: ${brief(source)}\n  ${withSources(text)}`);
 	}
 }
 
@@ -338,8 +346,8 @@ if (moment === undefined) {
 	}
 	console.log(
 		replayed.same
-			? "● replayed to that moment: the screen is the same"
-			: `▣ ${shown(path.join(OUT, "replay.png"))}  the same moment with the code as it is now, which looks different`,
+			? "● replayed to that moment: the screen is the same. After a fix, run this again to see it there."
+			: `▣ ${shown(path.join(OUT, "replay.png"))}  the same moment with the code as it is now: open it, the screen differs`,
 	);
 }
 for (const action of actions) {
