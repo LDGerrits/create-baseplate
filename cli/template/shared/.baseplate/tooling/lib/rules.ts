@@ -6,8 +6,8 @@
 // starter game and, for another project, only when .baseplate/project.json turns one on,
 // `"rules": { "naming": true }`. A starter game turns one off the same way
 // (`"naming": false`), or on (`"specs": true`) one that is off until it does, and the check says
-// which are off each time it passes. Agents follow the rules left on and never turn one off
-// themselves (the guard hook stops them); that is the user's call.
+// which of the ones on by default are off each time it passes. Agents follow the rules left on and
+// never turn one off themselves (the guard hook stops them); that is the user's call.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

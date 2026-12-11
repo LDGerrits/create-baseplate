@@ -13,7 +13,14 @@ import os from "node:os";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
 import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
-import { ALL_RULES, type Known, readCheckKnown, readCheckOff, readRules, turnedOffSinceCommit } from "../lib/rules.ts";
+import {
+	type Known,
+	OFF_BY_DEFAULT,
+	readCheckKnown,
+	readCheckOff,
+	readRules,
+	turnedOffSinceCommit,
+} from "../lib/rules.ts";
 import { NEVER_OFF } from "./baseline.ts";
 import { countByFile, judge, type Reader } from "./known.ts";
 
@@ -461,7 +468,8 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 		writeRecord(ROOT, CHECK_RECORD, files.id);
 		if (formatted?.tooling !== undefined) writeRecord(ROOT, TOOLING_RECORD, formatted.tooling);
 	}
-	const { off: rulesOff, starter } = readRules();
+	const { off, starter } = readRules();
+	const turnedOff = starter ? [...off].filter((rule) => !OFF_BY_DEFAULT.includes(rule)) : [];
 	const skipped = list.filter((step) => statuses.get(step.name)?.state === "unchanged").map((step) => step.name);
 	const allowed = [...through.allowed];
 	const knownNote =
@@ -469,7 +477,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 			? ""
 			: `; known problems let through: ${allowed.reduce((sum, [, count]) => sum + count, 0)} (${allowed.map(([name, count]) => `${name} ${count}`).join(", ")})`;
 	console.log(
-		`✓ ${verb} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${knownNote}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${rulesOff.size > 0 && (starter || rulesOff.size < ALL_RULES.length) ? `; not required here: ${[...rulesOff].join(", ")}${starter ? "" : " (not a starter game)"}` : ""}${note === undefined ? "" : `; ${note}`})`,
+		`✓ ${verb} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${knownNote}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${turnedOff.length > 0 ? `; rules turned off: ${turnedOff.join(", ")}` : ""}${note === undefined ? "" : `; ${note}`})`,
 	);
 	process.exit(0);
 }

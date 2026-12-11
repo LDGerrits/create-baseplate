@@ -152,7 +152,7 @@
 			},
 			"paths": [
 				".agents/skills/write-tests/engine-specs.md",
-				".agents/skills/write-tests/rejoin.md"
+				".agents/skills/write-tests/server-state.md"
 			]
 		},
 		{

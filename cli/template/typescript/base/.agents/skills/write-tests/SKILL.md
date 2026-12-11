@@ -103,7 +103,7 @@ return {
 - `Client` talks to the server through the game's remotes, the way the real client would, and `assert`s on what comes back. Wait for what you expect with `waitFor`, not a fixed `task.wait`.
 - The test passes when the client prints `@done`. A failed `assert`, or any script error on either side, fails it.
 - ree loads the player's character but runs no physics: it never walks or falls, and `Touched` never fires, so a test that waits for them times out. Call the handler a touch would call from a spec, and test the touch itself in an engine spec.
-- To check the server's state, or that something saved survives a rejoin, start from [rejoin.md](rejoin.md) instead.
+- To check the server's state, or that something saved survives a rejoin, start from [server-state.md](server-state.md) instead.
 - The client can't run a script's source in ree, so a test of what the player sees can't boot `runtime.client.tsx`: test the controller's logic in a spec, and look at the UI through its stories.
 
 <!-- end -->

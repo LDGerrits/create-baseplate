@@ -8,6 +8,7 @@ import { installDependencies } from "../../domain/game/install-dependencies.ts";
 import { findMise, miseInstallCommand } from "../../domain/game/mise.ts";
 import { offerMise } from "../../domain/game/offer-mise.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
+import { playCommand } from "../../domain/game/play-command.ts";
 import { hasUnlockedTools } from "../../domain/kit/project-files.ts";
 import { PLACES } from "../../domain/places/place-steps.ts";
 
@@ -66,8 +67,9 @@ export async function runSetup(dir: string): Promise<number> {
 		logger.warn(
 			`mise is in ${mise.addedToPath}, which isn't on your PATH yet: add it (https://mise.jdx.dev/getting-started.html), then open a new terminal.`,
 		);
-	const place = origin.addOns.places === "multi" ? ` ${PLACES[0]}` : "";
+	const place = origin.addOns.places === "multi" ? (PLACES[0] ?? "") : "";
 	const unchecked = commits ? "" : "Check it with: mise run check. ";
-	logger.success(`Ready. ${unchecked}Play it with: mise run dev${place}`);
+	const dev = place === "" ? "mise run dev" : `mise run dev ${place}`;
+	logger.success(`Ready. ${unchecked}Play it with: ${playCommand(place)}, or in Studio with: ${dev}`);
 	return 0;
 }

@@ -146,16 +146,20 @@ local function visible(gui)
 	end
 	return true
 end
-local named, labelled, there = nil, nil, {}
+-- A screen's frame often shares its button's name, so a button wins.
+local button, labelled, named, there = nil, nil, nil, {}
 for _, gui in player.PlayerGui:GetDescendants() do
 	if gui:IsA("GuiObject") and visible(gui) then
 		local text = (gui:IsA("TextButton") or gui:IsA("TextLabel")) and gui.Text or nil
 		if gui.Name == want and not named then named = gui end
 		if text == want and not labelled then labelled = gui end
-		if gui:IsA("GuiButton") then table.insert(there, text and text ~= "" and text or gui.Name) end
+		if gui:IsA("GuiButton") then
+			if (gui.Name == want or text == want) and not button then button = gui end
+			table.insert(there, text and text ~= "" and text or gui.Name)
+		end
 	end
 end
-local found = named or labelled
+local found = button or labelled or named
 if not found then return false, table.concat(there, ", ") end
 local centre = found.AbsolutePosition + found.AbsoluteSize / 2 + game:GetService("GuiService"):GetGuiInset()
 return true, centre.X, centre.Y

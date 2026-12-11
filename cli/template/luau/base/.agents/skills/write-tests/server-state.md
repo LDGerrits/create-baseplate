@@ -10,10 +10,9 @@ type Context = {
 	Leave: (player: Player) -> (),
 }
 
-local function bootServer(Context: Context)
-	local runtime = game:GetService("ServerScriptService").runtime
-	local run = assert(loadstring(Context.ReadSource(runtime), "=" .. runtime:GetFullName()))
-	setfenv(run, setmetatable({ script = runtime }, { __index = getfenv(0) }) :: any)
+local function boot(Context: Context, source: LuaSourceContainer)
+	local run = assert(loadstring(Context.ReadSource(source), "=" .. source:GetFullName()))
+	setfenv(run, setmetatable({ script = source }, { __index = getfenv(0) }) :: any)
 	task.spawn(run)
 end
 
@@ -31,11 +30,12 @@ end
 
 return {
 	Server = function(Context: Context)
-		bootServer(Context)
-		-- The same module the game uses, so this is the server's live state.
-		local store = (require :: any)(game:GetService("ServerScriptService").store).store
+		local ServerScriptService = game:GetService("ServerScriptService")
+		boot(Context, ServerScriptService.playerdata.PlayerData)
+		-- The same module the booted scripts use, so this is the server's live state.
+		local PlayerDataState = (require :: any)(ServerScriptService.playerdata.PlayerDataState)
 		local function coins(): number?
-			local data = store:getState().playerData.Bob
+			local data = PlayerDataState.get("Bob")
 			return data and data.coins
 		end
 
@@ -43,7 +43,11 @@ return {
 		local bob = { identity = { userId = 2, name = "Bob" } }
 		local first = Context.Join(bob)
 		waitFor("Bob's data", coins)
-		store.addCoins("Bob", 50)
+		PlayerDataState.update("Bob", function(data)
+			local changed = table.clone(data)
+			changed.coins = 50
+			return changed
+		end)
 
 		Context.Leave(first)
 		waitFor("the server to let go of Bob", function()
@@ -65,5 +69,6 @@ return {
 }
 ```
 
-- `Server` reads and changes state by requiring the game's own compiled modules: here the Reflex store, whose slices and actions are in `src/shared/`. Replace it with how this game holds what you're testing.
+- `Server` reads and changes state by requiring the game's own modules. Boot the scripts whose systems the test needs, and replace `PlayerDataState` with how this game holds what you're testing.
+- A player added with `Context.Join` gets a character, as the first one has.
 - `Server` tells `Client` it is done through an attribute, since the test passes only when the client prints `@done`.
