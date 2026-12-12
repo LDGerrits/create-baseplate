@@ -210,14 +210,35 @@ test("only the nightly run and a run by hand add the macOS games and the minimum
 	}
 });
 
-test("a pull request from Renovate also runs the engine", () => {
-	const { create, engine } = plan({
-		event: "pull_request",
-		headRef: "renovate/biome-2.x",
-		changedFiles: ["package.json"],
-	});
-	assert.deepEqual(engine, allMatrices.engine);
-	assert.deepEqual(games(create).sort(), [...allMatrices.pull].sort());
+test("a pull request from Renovate runs the engine when what it changes can reach a game", () => {
+	for (const changed of [
+		["cli/template/typescript/base/pnpm-lock.yaml"],
+		["cli/template/luau/base/wally.lock", "cli/template/luau/base/wally.toml"],
+		["cli/template/luau/extras/data/lapis/addon.json"],
+		["cli/src/domain/kit/kit-tools.ts"],
+		["cli/package.json", "pnpm-lock.yaml"],
+		[".github/workflows/ci.yml", "cli/template/typescript/base/mise.toml"],
+		[],
+	]) {
+		const { create, engine } = plan({ event: "pull_request", headRef: "renovate/biome-2.x", changedFiles: changed });
+		assert.deepEqual(engine, allMatrices.engine, changed.join(", "));
+		assert.deepEqual(games(create).sort(), [...allMatrices.pull].sort(), changed.join(", "));
+	}
+});
+
+test("a pull request from Renovate skips the engine when it changes nothing a game is made from", () => {
+	for (const changed of [
+		[".github/workflows/ci.yml"],
+		["pnpm-lock.yaml", "package.json"],
+		["mise.toml", "mise.lock"],
+		["www/package.json", "pnpm-lock.yaml"],
+		[".github/scripts/generate-matrix.ts", "scripts/corpus.ts"],
+	]) {
+		const result = plan({ event: "pull_request", headRef: "renovate/actions", changedFiles: changed });
+		assert.deepEqual(result.engine, [], changed.join(", "));
+		assert.equal(outputsOf(result)["run-engine"], "false");
+		assert.ok(result.create.length > 0, "the games are still created");
+	}
 });
 
 test("a pull request that changes only the docs creates no game", () => {
