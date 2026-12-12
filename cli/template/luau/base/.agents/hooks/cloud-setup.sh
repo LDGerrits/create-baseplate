@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MISE_VERSION="2026.11.8"
+MISE_VERSION="2026.12.6"
 if [ "${1:-}" = "--pin" ]; then
 	echo "version=$MISE_VERSION"
 	exit 0
