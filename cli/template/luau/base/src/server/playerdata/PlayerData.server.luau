@@ -56,7 +56,7 @@ local function load(player: Player)
 
 	sessions[player] = profile
 	PlayerDataState.set(player.Name, profile.Data)
-	CharmSync.server.addSignalsToClient(player, { playerData = data })
+	CharmSync.server.addSignalsToClient(player, { [PlayerData.syncKey(player)] = data })
 end
 
 CharmSync.server.connect(function(player, payloads)

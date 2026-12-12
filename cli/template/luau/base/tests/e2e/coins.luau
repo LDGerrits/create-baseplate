@@ -29,27 +29,44 @@ return {
 		boot(Context, ServerScriptService.playerdata.PlayerData)
 		boot(Context, ServerScriptService.coins.Coins)
 		local PlayerDataState = (require :: any)(ServerScriptService.playerdata.PlayerDataState)
-		local function coins(): number?
-			local data = PlayerDataState.get("Bob")
+		local function coins(name: string): number?
+			local data = PlayerDataState.get(name)
 			return data and data.coins
 		end
 
 		Context.Join({ identity = { userId = 2, name = "Bob" } })
-		waitFor("Bob's data", coins)
-		assert(coins() == 0, `expected a new player to start with 0 coins, got {coins()}`)
+		waitFor("Bob's data", function()
+			return coins("Bob")
+		end)
+		assert(coins("Bob") == 0, `expected a new player to start with 0 coins, got {coins("Bob")}`)
+
+		-- The player whose client runs this test is the one that isn't Bob. Bob's coins differ from theirs, so
+		-- a client shown Bob's copy shows too many.
+		PlayerDataState.set("Bob", { coins = 100 })
 
 		-- The test runs on simulated time: a minute passes at once.
 		waitFor("the minute's coin", function()
-			return coins() == 1
+			return coins("Bob") == 101
 		end, 90)
 		game:GetService("ReplicatedStorage"):SetAttribute("Checked", true)
 	end,
 
 	Client = function()
 		local ReplicatedStorage = game:GetService("ReplicatedStorage")
+		local StarterPlayerScripts = game:GetService("StarterPlayer").StarterPlayerScripts
+		local PlayerDataController = (require :: any)(StarterPlayerScripts.playerdata.PlayerDataController)
+		PlayerDataController.start()
+		local PlayerDataState = (require :: any)(StarterPlayerScripts.playerdata.PlayerDataState)
+
+		waitFor("its own coin", function()
+			local data = PlayerDataState.get()
+			return data and data.coins == 1
+		end, 120)
 		waitFor("the server's checks", function()
 			return ReplicatedStorage:GetAttribute("Checked")
 		end, 120)
+		local data = PlayerDataState.get()
+		assert(data and data.coins == 1, `expected the player's own 1 coin, got {data and data.coins} (Bob's has 101)`)
 		print("@done")
 	end,
 }
