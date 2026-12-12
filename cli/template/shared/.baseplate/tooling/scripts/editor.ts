@@ -6,8 +6,9 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gameRoot } from "../lib/game.ts";
+import { gameProjectOf, gameRoot, gameSettings, languageOf } from "../lib/game.ts";
 import { type Diagnostic, errorsIn, nestSettings, tsserverErrors } from "../lib/lsp.ts";
+import { writeIfChanged } from "../lib/rojo-project.ts";
 import { ROBLOX_TYPES, robloxTypes } from "./luau-types.ts";
 
 const ROOT = gameRoot();
@@ -52,24 +53,39 @@ function sources(extensions: string[]): string[] {
 	return found.filter((file) => !ignored.some((pattern) => pattern.test(file.split(path.sep).join("/"))));
 }
 
+// `generate` writes the sourcemap the settings name when the game has no TypeScript compiler: writing it
+// again would reload luau-lsp for nothing, and race the steps reading it.
+function generated(): boolean {
+	const project = settings["luau-lsp.sourcemap.rojoProjectFile"] ?? "default.project.json";
+	return (
+		typeof settings["luau-lsp.sourcemap.generatorCommand"] !== "string" &&
+		gameSettings(ROOT).compiler === "none" &&
+		settings["luau-lsp.sourcemap.includeNonScripts"] === true &&
+		project === gameProjectOf(ROOT) &&
+		fs.existsSync("sourcemap.json")
+	);
+}
+
 function writeSourcemap(): string | undefined {
+	if (generated()) return undefined;
 	const generator = settings["luau-lsp.sourcemap.generatorCommand"];
 	// Once: the editor runs a generator with --watch for as long as it is open.
-	const run =
-		typeof generator === "string"
-			? spawnSync(generator.replace(/\s--watch\b/, ""), { shell: true, encoding: "utf8", timeout: 120_000 })
-			: spawnSync(
-					"rojo",
-					[
-						"sourcemap",
-						(settings["luau-lsp.sourcemap.rojoProjectFile"] as string | undefined) ?? "default.project.json",
-						...(settings["luau-lsp.sourcemap.includeNonScripts"] === true ? ["--include-non-scripts"] : []),
-						"--output",
-						"sourcemap.json",
-					],
-					{ encoding: "utf8", shell: process.platform === "win32", timeout: 120_000 },
-				);
-	return run.status === 0 ? undefined : `the sourcemap: ${run.stderr || run.error?.message || ""}`.trim();
+	if (typeof generator === "string") {
+		const run = spawnSync(generator.replace(/\s--watch\b/, ""), { shell: true, encoding: "utf8", timeout: 120_000 });
+		return run.status === 0 ? undefined : `the sourcemap: ${run.stderr || run.error?.message || ""}`.trim();
+	}
+	const run = spawnSync(
+		"rojo",
+		[
+			"sourcemap",
+			(settings["luau-lsp.sourcemap.rojoProjectFile"] as string | undefined) ?? "default.project.json",
+			...(settings["luau-lsp.sourcemap.includeNonScripts"] === true ? ["--include-non-scripts"] : []),
+		],
+		{ encoding: "utf8", shell: process.platform === "win32", timeout: 120_000, maxBuffer: 256 * 1024 * 1024 },
+	);
+	if (run.status !== 0) return `the sourcemap: ${run.stderr || run.error?.message || ""}`.trim();
+	writeIfChanged("sourcemap.json", run.stdout);
+	return undefined;
 }
 
 const errors: Diagnostic[] = [];
@@ -105,12 +121,13 @@ if (luau.length > 0) {
 }
 
 // The TypeScript the editor opens: the game's own TypeScript where it has one (VS Code's
-// typescript.tsdk), else the tooling's, as close as the project has to the one VS Code brings.
+// typescript.tsdk), else the tooling's, as close as the project has to the one VS Code brings. A Luau game's
+// root configs (rbx-forge's, Jest's) are the tooling's to check (`--tooling`, and `tooling-types`).
 const tsserver = [
 	path.join("node_modules", "typescript", "lib", "tsserver.js"),
 	path.join(".baseplate", "tooling", "packages", "starter", "node_modules", "typescript", "lib", "tsserver.js"),
 ].find((file) => fs.existsSync(file));
-const typescript = sources([".ts", ".tsx"]);
+const typescript = tooling || languageOf(ROOT) === "typescript" ? sources([".ts", ".tsx"]) : [];
 if (typescript.length > 0 && tsserver !== undefined) {
 	errors.push(
 		...(await tsserverErrors(

@@ -138,6 +138,6 @@ depends = ["publish:build"]
 run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_PUBLISH_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/publish.ts build/release.rbxl"'
 
 [errors]
-description = "Read-only: the errors first seen in a place version, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors 42, or -- --hours 6"
+description = "Read-only: the errors first seen in a place version, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors 42, or mise run errors --hours 6"
 run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_ERRORS_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/errors.ts" --'
 

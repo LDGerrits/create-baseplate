@@ -81,6 +81,7 @@ const steps: Step[] = [
 		needs: FORMATTED,
 		tooling: true,
 		ownTooling: true,
+		ownTests: true,
 	},
 	...(model.places.some((place) => place.dir !== ".")
 		? [
@@ -103,6 +104,7 @@ const steps: Step[] = [
 		needs: ["compile"],
 		tooling: true,
 		ownTooling: true,
+		ownTests: true,
 	},
 	{
 		name: "editor",
@@ -116,6 +118,7 @@ const steps: Step[] = [
 		needs: ["luau-lsp-tooling"],
 		tooling: true,
 		ownTooling: true,
+		ownTests: true,
 	},
 	{
 		name: "selene",
