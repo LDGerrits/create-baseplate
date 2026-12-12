@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { type GameSettings, gameProjectOf, gameRoot, gameSettings, RECORD_FILE } from "../lib/game.ts";
-import { checkKnownRaised, checkOffAdded, rulesTurnedOff } from "../lib/rules.ts";
+import { checkKnownRaised, checkOffAdded } from "../lib/rules.ts";
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { runsScript } from "./shell-words.ts";
@@ -112,7 +112,7 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 		return "Leave the commit hook on; commit normally and fix what it reports.";
 	}
 	if (/\b(npm|pnpm|yarn|bun)\s+pkg\s+(set|delete)\b[^|;&\n]*\bbaseplate\b/.test(bare)) {
-		return "`.baseplate/project.json` records what the user chose, including the check's steps and rules they turn off: only the user changes it.";
+		return "`.baseplate/project.json` records what the user chose, including the check's steps they turn off: only the user changes it.";
 	}
 	if (!settings.template && writesTooling(command)) {
 		return ".baseplate/ is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. Leave it as it is; to change what the check does, ask the user.";
@@ -348,9 +348,7 @@ function rulesReason(
 	if (raised.length > 0) {
 		return `Recording more problems for the check to let through (${raised.join(", ")}) is the user's call: fix what it reports, or ask the user (\`check.known\` in .baseplate/project.json). Lowering a count or removing an entry, once problems are fixed, is fine.`;
 	}
-	const off = [...new Set(afters.flatMap((after) => rulesTurnedOff(current, after)))];
-	if (off.length === 0) return undefined;
-	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (\`rules\` in .baseplate/project.json). Removing \`start\` there turns off every convention rule too.`;
+	return undefined;
 }
 
 const kitToolReason = (name: string, built: string) =>

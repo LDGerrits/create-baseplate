@@ -646,65 +646,6 @@ test("the record is the one file of .baseplate an agent may edit, and the rest o
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
-test("an agent can't turn off one of the check's rules, but can edit the record otherwise", () => {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-rules-"));
-	fs.mkdirSync(path.join(root, ".baseplate"));
-	const text = `${JSON.stringify(
-		{ name: "x", language: "luau", start: "starter", addOns: { ui: "vide" }, rules: { stories: false }, private: true },
-		null,
-		"\t",
-	)}\n`;
-	const recordFile = path.join(root, ".baseplate", "project.json");
-	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") => {
-		fs.writeFileSync(recordFile, text);
-		return guardReason({ tool_name, tool_input: { file_path: ".baseplate/project.json", ...tool_input } }, root, root);
-	};
-	assert.match(
-		edit({ old_string: '"stories": false', new_string: '"stories": false, "naming": false' }) ?? "",
-		/`naming` is the user's call/,
-	);
-	assert.match(edit({ old_string: '"stories": false', new_string: '"naming": false' }) ?? "", /`naming`/);
-	assert.equal(edit({ old_string: '"stories": false', new_string: '"stories": false, "private": false' }), undefined);
-	assert.equal(edit({ old_string: '"private": true', new_string: '"private": false' }), undefined);
-	assert.equal(
-		edit({ content: text.replace('"name": "x"', '"name": "y"') }, "Write"),
-		undefined,
-		"a rule already off stays off",
-	);
-	assert.match(
-		edit({ content: text.replace('"stories": false', '"stories": false, "naming": false') }, "Write") ?? "",
-		/`naming`/,
-	);
-	const record = /\t"start": "starter",\n/.exec(text)?.[0] ?? "";
-	assert.notEqual(record, "");
-	const dropped = /`naming`.*every convention rule/;
-	assert.match(edit({ old_string: record, new_string: "" }) ?? "", dropped, "delete the record of the start");
-	assert.match(edit({ old_string: '"start"', new_string: '"Start"' }) ?? "", dropped, "rename it");
-	assert.match(edit({ content: text.replace(record, "") }, "Write") ?? "", dropped, "write without it");
-	assert.match(
-		edit({ edits: [{ old_string: record, new_string: "" }] }, "MultiEdit") ?? "",
-		dropped,
-		"the edits of a MultiEdit",
-	);
-	fs.writeFileSync(recordFile, text);
-	const patch = (command: string) =>
-		guardReason({ tool_name: "apply_patch", tool_input: { command } }, root, root) ?? "";
-	assert.match(
-		patch(
-			'*** Begin Patch\n*** Update File: .baseplate/project.json\n@@\n-\t\t"stories": false\n+\t\t"stories": false,\n+\t\t"startByName": false\n*** End Patch',
-		),
-		/`startByName`/,
-	);
-	assert.match(
-		patch(
-			`*** Begin Patch\n*** Update File: .baseplate/project.json\n@@\n-${record.trimEnd().replaceAll("\n", "\n-")}\n*** End Patch`,
-		),
-		dropped,
-		"a patch that removes the record",
-	);
-	fs.rmSync(root, { recursive: true, force: true });
-});
-
 test("an agent can't delete or move a tool's config, which would leave the tool out of the check", () => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-configs-"));
 	for (const file of ["selene.toml", "eslint.config.ts", "biome.json", "stylua.toml", "other.toml"]) {

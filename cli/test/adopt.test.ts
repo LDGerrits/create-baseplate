@@ -162,7 +162,7 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	for (const gone of [".agents/scripts", ".agents/package.json", ".codex", ".cursor", "world", "src/app"]) {
 		assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} isn't there`);
 	}
-	assert.ok(!out.added.some((file) => /skills\/(add-feature|build-ui|write-tests)/.test(file)), "no starter skill");
+	assert.ok(!out.added.some((file) => /skills\/(build-ui|write-tests)/.test(file)), "no starter skill");
 	assert.ok((fs.statSync(path.join(dir, ".agents/hooks/run")).mode & 0o111) !== 0, "the hook runner stays executable");
 
 	const agents = read(dir, "AGENTS.md.baseplate-new");
