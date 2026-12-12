@@ -22,10 +22,16 @@ test("every path rule names a skill the game has, with the same globs for Cursor
 	for (const { skill, globs } of rules) {
 		assert.ok(globs.length > 0, skill);
 		assert.ok(fs.existsSync(path.join(ROOT, ".agents", "skills", skill, "SKILL.md")), skill);
-		const cursor = fs.readFileSync(path.join(ROOT, ".cursor", "rules", `${skill}.mdc`), "utf8");
-		assert.match(cursor, new RegExp(`^globs: ${globs.join(",").replace(/[*.]/g, "\\$&")}$`, "m"), skill);
-		const copilot = fs.readFileSync(path.join(ROOT, ".github", "instructions", `${skill}.instructions.md`), "utf8");
-		assert.ok(copilot.includes(`applyTo: "${globs.join(",")}"`), skill);
+		// A game made with only some agent tools has only those tools' files.
+		const cursorFile = path.join(ROOT, ".cursor", "rules", `${skill}.mdc`);
+		if (fs.existsSync(cursorFile)) {
+			const cursor = fs.readFileSync(cursorFile, "utf8");
+			assert.match(cursor, new RegExp(`^globs: ${globs.join(",").replace(/[*.]/g, "\\$&")}$`, "m"), skill);
+		}
+		const copilotFile = path.join(ROOT, ".github", "instructions", `${skill}.instructions.md`);
+		if (fs.existsSync(copilotFile)) {
+			assert.ok(fs.readFileSync(copilotFile, "utf8").includes(`applyTo: "${globs.join(",")}"`), skill);
+		}
 	}
 });
 
