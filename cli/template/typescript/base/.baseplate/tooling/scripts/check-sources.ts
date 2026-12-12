@@ -1,27 +1,14 @@
 import fs from "node:fs";
-import path from "node:path";
-import { e2eFolderOf, filesIn, gameModel, mappedIn } from "../lib/game.ts";
-import { readRules, stackRuleOn, underRule, unknownRuleErrors } from "../lib/rules.ts";
+import { filesIn, gameModel, mappedIn } from "../lib/game.ts";
+import { stackRuleOn } from "../lib/rules.ts";
 import { sideFolderErrors } from "../lib/side-folders.ts";
 import { strayTestErrors } from "../lib/test-rules.ts";
-import {
-	disableErrors,
-	duplicateErrors,
-	e2eErrors,
-	mountedScopes,
-	namingErrors,
-	packageErrors,
-	specErrors,
-	startErrors,
-	storyErrors,
-} from "./source-rules.ts";
+import { disableErrors, duplicateErrors, mountedScopes, packageErrors, startErrors } from "./source-rules.ts";
 import { unguardedRemotes } from "./unguarded-remotes.ts";
 
 const model = gameModel();
 const sourceRoots = model.roots;
 const errors: string[] = [];
-const rules = readRules();
-errors.push(...unknownRuleErrors(rules.unknown));
 
 const isSource = (file: string) => /\.tsx?$/.test(file) && !file.endsWith(".d.ts");
 const sources = model.files.filter((file) => isSource(file) && sourceRoots.some((root) => file.startsWith(`${root}/`)));
@@ -44,27 +31,14 @@ for (const file of filesIn(model.root, ["."])) {
 	}
 }
 
-for (const file of sources) {
-	errors.push(...underRule("startByName", rules.off, startErrors(file, read(file))));
-}
+// The starter's entry scripts start services and controllers by file name, so one named otherwise never starts.
+if (model.starter) for (const file of sources) errors.push(...startErrors(file, read(file)));
 
 errors.push(...sideFolderErrors(sources, sourceRoots, model.sideRoots));
 
 if (stackRuleOn("remotes", model)) errors.push(...unguardedRemotes(texts));
-const testDirs = model.tests.map((dir) => `${dir}/e2e`);
-const e2eTests = testDirs.flatMap((dir) =>
-	fs.existsSync(dir) ? fs.readdirSync(dir).map((file) => path.posix.join(dir, file)) : [],
-);
 errors.push(
-	...underRule("naming", rules.off, namingErrors(sources)),
 	...sources.flatMap((file) => disableErrors(file, read(file))),
-	...underRule("specs", rules.off, specErrors(sources, read)),
-	...underRule(
-		"e2e",
-		rules.off,
-		e2eErrors(sources, e2eTests, read, (file) => e2eFolderOf(model.places, file)),
-	),
-	...underRule("stories", rules.off, storyErrors(sources, read)),
 	...packageErrors(read("package.json"), mountedScopes(model.packages.map((mount) => mount.path)), mappedIn(model)),
 	...(fs.existsSync("pnpm-lock.yaml") ? duplicateErrors(read("pnpm-lock.yaml")) : []),
 );

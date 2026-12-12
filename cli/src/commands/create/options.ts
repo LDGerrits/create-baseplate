@@ -5,16 +5,7 @@ import pc from "picocolors";
 import { printJsonError } from "../../base/logger.ts";
 import { platformProblem } from "../../base/platform.ts";
 import { DEFAULT_LANGUAGE, type Language, languages } from "../../domain/add-ons/language.ts";
-import {
-	type AddOnChoices,
-	addOnsByLanguage,
-	allAddOns,
-	choicesFor,
-	findConflict,
-	flagHelp,
-	flagProblem,
-	settleChoices,
-} from "../../domain/add-ons/questions.ts";
+import { type AddOnChoices, addOns, flagHelp, flagProblem, settleChoices } from "../../domain/add-ons/questions.ts";
 import { ADOPTION_CHOICES, type AdoptRequest, adoptionProblem } from "../../domain/adopt/adopt.ts";
 import { detectProject } from "../../domain/adopt/detect.ts";
 import {
@@ -53,18 +44,10 @@ export interface CliResults {
  */
 function flagsNpmTook(): string[] {
 	if (process.env.npm_command !== "init") return [];
-	const names = ["json", "git", "install", "language", "start", "agents", ...allAddOns.map((addOn) => addOn.name)];
+	const names = ["json", "git", "install", "language", "start", "agents", ...addOns.map((addOn) => addOn.name)];
 	return names
 		.filter((name) => process.env[`npm_config_${name}`] !== undefined)
 		.map((name) => (name === "git" || name === "install" ? `--no-${name}` : `--${name}`));
-}
-
-function flagsConflict(given: Language | undefined, addOns: Partial<AddOnChoices>): string | undefined {
-	const candidates = given === undefined ? languages.map((language) => language.value) : [given];
-	const problems = candidates
-		.filter((language) => flagProblem(language, addOns) === undefined)
-		.map((language) => findConflict(language, choicesFor(language, addOns)));
-	return problems.length > 0 && problems.every((problem) => problem !== undefined) ? problems[0] : undefined;
 }
 
 function answerProblem(input: string, name: string | undefined): string | undefined {
@@ -120,8 +103,8 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 			`what to start from: a starter game, with its libraries, an example and tests, or an empty project, with only the agent kit (default: ${DEFAULT_START})`,
 		).choices(starts.map((start) => start.value)),
 	);
-	for (const addOn of allAddOns.filter((one) => one.group === "shape")) {
-		program.addOption(new Option(`--${addOn.name} <${addOn.valueName}>`, flagHelp(addOn.name)));
+	for (const addOn of addOns) {
+		program.addOption(new Option(`--${addOn.name} <${addOn.valueName}>`, flagHelp(addOn)));
 	}
 	program.version(version).exitOverride();
 	const taken = flagsNpmTook();
@@ -154,7 +137,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 	}>();
 	const opts = program.opts<Record<string, unknown>>();
 	const givenAddOns: Partial<AddOnChoices> = Object.fromEntries(
-		allAddOns
+		addOns
 			.map((addOn) => [addOn.name, opts[addOn.name]] as const)
 			.filter((entry): entry is readonly [string, string] => typeof entry[1] === "string"),
 	);
@@ -177,17 +160,13 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 	let input = given ?? DEFAULT_APP_NAME;
 	let hereName: string | undefined;
 	const { install } = flags;
-	const settle = (language: Language) => {
-		const settled = settleChoices(language, givenAddOns);
+	const settle = () => {
+		const settled = settleChoices(givenAddOns);
 		return "problem" in settled ? refuse(settled.problem) : settled.choices;
 	};
 	const languageGiven = flags.language !== undefined;
 	if (ask) {
-		const fits = languages.filter((option) => flagProblem(option.value, givenAddOns) === undefined);
-		const problem = flagProblem(
-			languageGiven || fits.length === 0 ? language : (fits[0]?.value ?? language),
-			givenAddOns,
-		);
+		const problem = flagProblem(givenAddOns);
 		if (problem !== undefined) refuse(problem);
 	}
 	const existing = given === undefined ? undefined : detectProject(parseNameAndPath(given).dir);
@@ -212,7 +191,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 	const unsupported = platformProblem();
 	if (unsupported !== undefined) refuse(unsupported);
 	if (ask && given !== undefined) {
-		const problem = answerProblem(given, flags.name) ?? flagsConflict(flags.language, givenAddOns);
+		const problem = answerProblem(given, flags.name);
 		if (problem !== undefined) refuse(problem);
 	}
 	const givenAgents = flags.agents === undefined ? undefined : parseAgentTools(flags.agents);
@@ -295,14 +274,12 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 			const answer = await p.select({
 				message: "Will you be using Luau or TypeScript?",
 				initialValue: DEFAULT_LANGUAGE as Language,
-				options: languages
-					.filter((option) => flagProblem(option.value, givenAddOns) === undefined)
-					.map(({ value, label }) => ({ value, label })),
+				options: languages.map(({ value, label }) => ({ value, label })),
 			});
 			cancelled(answer);
 			language = answer as Language;
 		}
-		const settled = settle(language);
+		const settled = settle();
 		if (flags.start === undefined && emptyProblem(givenAddOns) === undefined) {
 			const answer = await p.select({
 				message: "Start from a starter game, or an empty project?",
@@ -317,9 +294,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 			}
 		}
 		const picked: AddOnChoices = start === "empty" ? {} : settled;
-		// Only the game's shape is asked. The libraries are the flags', or the defaults.
-		const asked =
-			start === "empty" ? [] : addOnsByLanguage[language].filter((addOn) => givenAddOns[addOn.name] === undefined);
+		const asked = start === "empty" ? [] : addOns.filter((addOn) => givenAddOns[addOn.name] === undefined);
 		for (const { name, question, choices, defaultValue } of asked) {
 			if (question === undefined) continue;
 			const answer = await p.select({
@@ -361,7 +336,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 					: full,
 			);
 		}
-		chosen = start === "empty" ? {} : settle(language);
+		chosen = start === "empty" ? {} : settle();
 	}
 
 	const { name, dir } = parseNameAndPath(input);

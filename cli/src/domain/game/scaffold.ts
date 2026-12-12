@@ -8,7 +8,7 @@ import { copyBaseFile, copyTemplateFile, makeLink } from "../kit/compose.ts";
 import { baseFiles, baseLinks, isKitFile, type Kit, kitOf } from "../kit/kit.ts";
 
 const KEPT = new Set([".git", "LICENSE", "LICENSE.md", "LICENSE.txt", ".DS_Store", "Thumbs.db"]);
-const REPLACED = new Set(["README.md", ".gitignore", ".gitattributes"]);
+export const REPLACED = new Set(["README.md", ".gitignore", ".gitattributes"]);
 
 export function folderBlocker(dir: string): string | undefined {
 	if (!fs.existsSync(dir)) return undefined;
@@ -69,12 +69,4 @@ export function scaffoldEmpty(dir: string, language: Language): string[] {
 	const present = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
 	for (const file of emptyFiles(language)) copyTemplateFile(templateEmpty(language), dir, file);
 	return present.filter((file) => REPLACED.has(file));
-}
-
-export function dropToolingTests(dir: string) {
-	for (const folder of [".baseplate/tooling/hooks", ".baseplate/tooling/lib", ".baseplate/tooling/scripts"]) {
-		for (const file of fs.readdirSync(path.join(dir, folder))) {
-			if (file.endsWith(".test.ts")) fs.rmSync(path.join(dir, folder, file));
-		}
-	}
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { commandsOf, runsScript } from "./shell-words.ts";
+import { commandsIn, commandsOf, runsScript } from "./shell-words.ts";
 
 test("commandsOf reads the commands of a shell line, and a quoted string is one word", () => {
 	assert.deepEqual(commandsOf("cd a; node b.ts && echo 'x; y' | cat"), [
@@ -42,4 +42,15 @@ test("runsScript finds a script a runtime runs, however it is reached, and not o
 	]) {
 		assert.ok(!runs(command), command);
 	}
+});
+
+test("commandsIn lists the commands a line runs, shell bodies too, and no text that is only quoted", () => {
+	assert.deepEqual(commandsIn('echo "mise run publish" >> notes.txt'), [
+		["echo", "mise run publish", ">>", "notes.txt"],
+	]);
+	assert.deepEqual(commandsIn("a && bash -lc 'b; c'"), [["a"], ["bash", "-lc", "b; c"], ["b"], ["c"]]);
+	assert.deepEqual(commandsIn("eval 'x y'"), [
+		["eval", "x y"],
+		["x", "y"],
+	]);
 });

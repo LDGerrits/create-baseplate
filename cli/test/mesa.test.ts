@@ -24,9 +24,16 @@ function machine() {
 		`#!/bin/sh
 echo "$*" >> "${root}/calls"
 case "$*" in
-*.deb*) [ -z "$FAIL_LOCAL" ] ;;
 *mesa-vulkan-drivers*) echo deb > "${archives}/mesa.deb" ;;
 esac
+`,
+		{ mode: 0o755 },
+	);
+	fs.writeFileSync(
+		path.join(bin, "dpkg"),
+		`#!/bin/sh
+echo "dpkg $*" >> "${root}/calls"
+[ -z "$FAIL_LOCAL" ]
 `,
 		{ mode: 0o755 },
 	);

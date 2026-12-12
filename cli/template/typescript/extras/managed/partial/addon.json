@@ -46,13 +46,8 @@
 		},
 		{
 			"file": "AGENTS.md",
-			"from": "a hook stops `mise run publish`, Studio's Open Cloud tools and Luau run in Studio that reaches the live game's data. Read `.agents/skills/release/SKILL.md`",
-			"to": "the place is published from Studio, and a hook stops `rojo upload`, Studio's Open Cloud tools and Luau run in Studio that reaches the live game's data. Read `.agents/skills/release/SKILL.md`"
-		},
-		{
-			"file": ".agents/skills/write-tests/SKILL.md",
-			"from": "A test of the world can also do its checks",
-			"to": "A test can also do its checks"
+			"from": "a hook stops `mise run publish`, Studio's Open Cloud tools and Luau run in Studio that reaches the live game's data. `mise run doc publishing` says how the game is published.",
+			"to": "the place is published from Studio, and a hook stops `rojo upload`, Studio's Open Cloud tools and Luau run in Studio that reaches the live game's data."
 		},
 		{
 			"file": "README.md",
@@ -78,11 +73,6 @@
 			"file": "README.md",
 			"from": "world/                 the map and lighting, edited in Studio and synced back\n",
 			"to": ""
-		},
-		{
-			"file": "AGENTS.md",
-			"from": "and for the map its file in `world/`.",
-			"to": "and for the map, the place in Studio (`.agents/skills/drive-studio/SKILL.md`)."
 		},
 		{
 			"file": "README.md",

@@ -3,7 +3,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
-import { forChoices } from "../src/domain/add-ons/apply.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
 import { create, recordOf, tasksOf, tempDir, test } from "./helpers.ts";
 
@@ -70,13 +69,7 @@ test("creates a TypeScript game with its libraries: React, Reflex and Lapis", ()
 	const cwd = tempDir();
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript");
 	assert.equal(run.status, 0, run.stderr);
-	assert.deepEqual(JSON.parse(run.stdout).addOns, {
-		ui: "react",
-		places: "single",
-		managed: "full",
-		state: "reflex",
-		data: "lapis",
-	});
+	assert.deepEqual(JSON.parse(run.stdout).addOns, { places: "single", managed: "full" });
 
 	const dir = path.join(cwd, "my-game");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -109,13 +102,7 @@ test("creates a Luau game from the Luau template", () => {
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as { language: string; addOns: Record<string, string> };
 	assert.equal(result.language, "luau");
-	assert.deepEqual(result.addOns, {
-		ui: "vide",
-		places: "single",
-		managed: "full",
-		state: "charm",
-		data: "profilestore",
-	});
+	assert.deepEqual(result.addOns, { places: "single", managed: "full" });
 
 	const dir = path.join(cwd, "coin-rush");
 	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -221,12 +208,6 @@ test("refuses a library flag: a game has one of each", () => {
 	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--state", "charm");
 	assert.notEqual(run.status, 0);
 	assert.ok(!fs.existsSync(path.join(cwd, "my-game")), "creates nothing");
-});
-
-test("an add-on's condition fails on a question the language doesn't ask, rather than dropping its text", () => {
-	const chosen = { ui: "react", data: "lapis" };
-	assert.equal(forChoices("a\nb <!-- when: data=lapis|profilestore -->\nc <!-- when: ui=vide -->", chosen), "a\nb");
-	assert.throws(() => forChoices("b <!-- when: dat=lapis -->", chosen), /"dat", which isn't a question/);
 });
 
 test("lays out a multi-place game in projects/", () => {

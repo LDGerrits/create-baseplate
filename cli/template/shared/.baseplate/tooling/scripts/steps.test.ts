@@ -1,7 +1,20 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import { seleneProblems } from "./known.ts";
-import { type Launched, letKnownThrough, runSteps, type Status, type Step, unblocked } from "./steps.ts";
+import {
+	hasToolingTests,
+	type Launched,
+	letKnownThrough,
+	runSteps,
+	runsHere,
+	type Status,
+	type Step,
+	toolingFile,
+	unblocked,
+} from "./steps.ts";
 
 function fakeLaunch(failing: string[] = []) {
 	const log: string[] = [];
@@ -194,4 +207,65 @@ test("fixing formats only the files with nothing recorded, then checks again", a
 	const ci = toolPrinting({ check: [{ code: 1, output: warnings("new") }] });
 	assert.equal((await judged(ci, { old: 1 })).ok, false);
 	assert.deepEqual(ci.ran, ["check"]);
+});
+
+test("only the files the tooling's steps read count as the tooling", () => {
+	for (const file of [
+		"mise.toml",
+		"mise.lock",
+		"rbx-forge.config.ts",
+		"jest.config.ts",
+		"tsconfig.json",
+		".luaurc",
+		".vscode/settings.json",
+		"projects/lobby/rbx-forge.config.ts",
+		".baseplate/tooling/lib/game.ts",
+		".claude/settings.json",
+		".github/workflows/ci.yml",
+	]) {
+		assert.equal(toolingFile(file), true, file);
+	}
+	for (const file of [
+		"README.md",
+		"AGENTS.md",
+		"biome.json",
+		"wally.toml",
+		"src/server/start.server.luau",
+		".gitignore",
+	]) {
+		assert.equal(toolingFile(file), false, file);
+	}
+});
+
+test("the steps for Baseplate's own tooling run where it has the sources they check", () => {
+	const types: Pick<Step, "ownTooling" | "ownTests"> = { ownTooling: true };
+	const tests: Pick<Step, "ownTooling" | "ownTests"> = { ownTooling: true, ownTests: true };
+	const other: Pick<Step, "ownTooling" | "ownTests"> = {};
+	assert.deepEqual(
+		[types, tests, other].map((step) => runsHere(step, { starter: true }, false)),
+		[true, false, true],
+	);
+	assert.deepEqual(
+		[types, tests, other].map((step) => runsHere(step, { starter: true }, true)),
+		[true, true, true],
+	);
+	assert.deepEqual(
+		[types, tests, other].map((step) => runsHere(step, { starter: false }, true)),
+		[false, false, true],
+	);
+});
+
+test("the tooling has tests where a *.test.ts file sits beside its scripts", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "tooling-tests-"));
+	try {
+		const scripts = path.join(root, ".baseplate", "tooling", "scripts");
+		assert.equal(hasToolingTests(root), false);
+		fs.mkdirSync(scripts, { recursive: true });
+		fs.writeFileSync(path.join(scripts, "check.ts"), "");
+		assert.equal(hasToolingTests(root), false);
+		fs.writeFileSync(path.join(scripts, "steps.test.ts"), "");
+		assert.equal(hasToolingTests(root), true);
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
 });

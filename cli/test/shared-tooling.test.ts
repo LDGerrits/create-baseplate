@@ -23,7 +23,6 @@ const BY_LANGUAGE = new Set([
 	".baseplate/tooling/package.json",
 	".baseplate/tooling/pnpm-lock.yaml",
 	".baseplate/tooling/hooks/edited.ts",
-	".baseplate/tooling/hooks/guard.ts",
 	".baseplate/tooling/hooks/hooks.test.ts",
 	".claude/rules/build-ui.md",
 	".claude/rules/upgrade.md",
