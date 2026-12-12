@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: Keeping a game up to date, npm and yarn, Rogen, Studio, another library, and which agents it works with.
+description: Keeping a game up to date, npm and yarn, Studio, another library, and which agents it works with.
 ---
 
 ## How do I keep my game up to date?
@@ -32,23 +32,6 @@ Baseplate's tools come from mise, in both languages: it also brings Node and pnp
 ## Can I add Baseplate to a game I already have?
 
 Yes, to a game that Rojo builds, in Luau or roblox-ts: `pnpm create baseplate adopt` in its folder adds the tools, the check and the agent kit and leaves the code as it is; steps of the check that fail on the code it had are turned off and named, for you to turn on. See [the CLI](/cli/#adding-baseplate-to-an-existing-project).
-
-## Can I use Rogen, or another tool that writes the project file?
-
-Yes. A game's project files are plain Rojo, in Rojo's standard layout, and two settings let a tool write them instead. The `generate` task, which the check, `install` and `dev` run first, starts with the game's own `generate:before` task when `mise.toml` has one; and `mise run dev` serves with the program `rbx-forge.config.ts` names in `rojoAlias`. For Rogen, pin it in `mise.toml`'s `[tools]`, then run `mise lock && mise install`:
-
-```toml
-"npm:@ldgerrits/rogen" = { version = "2.0.0-rc.3", allow_low_downloads = true }
-```
-
-(mise holds back npm packages with few downloads until you approve them, which is what `allow_low_downloads` does.) Write `default.rogen.json` beside `default.project.json`, with the routes and the package folders that file has, and add the task:
-
-```toml
-[tasks."generate:before"]
-run = "rogen write --quiet"
-```
-
-Then set `rojoAlias: "rogen"` in `rbx-forge.config.ts`, so `mise run dev` runs `rogen serve`, which rewrites the project file as files come and go. Commit what `mise lock` writes along with the rest. In a multi-place game, each place's folder in `projects/` has its own project file and `rbx-forge.config.ts`.
 
 ## Does it need Roblox Studio?
 

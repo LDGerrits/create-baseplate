@@ -3,7 +3,7 @@ title: The project
 description: Where code goes, and the rules the check holds code to.
 ---
 
-This page describes a TypeScript game, in Rojo's standard folders, which put the side first (`src/server/shop/`; see [folder layout](/layout/)). A Luau game has the same shape in Luau's names, with plain modules for services and controllers and remotes declared with Remo: see [Luau games](/luau/).
+This page describes a TypeScript game, in Rojo's standard folders, which put the side first (`src/server/shop/`; see [folder layout](/layout/)). A Luau game has the same shape in Luau's names, with plain modules and remotes declared with Remo: see [Luau games](/luau/).
 
 ## Where code goes
 

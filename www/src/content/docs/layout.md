@@ -26,7 +26,7 @@ A starter game puts its code in Rojo's standard folders, the side first. A Luau 
 
 ```
 src/
-  server/              each system's module and the script that starts it
+  server/              code that runs only on the server
     playerdata/        an area with several files: PlayerData.server.luau, PlayerDataState.luau
     coins/             CoinsService.luau (pays on a timer), Coins.server.luau, which starts it, and Payout.luau, the rule it pays by, with its spec
   client/              App.luau (the UI root) and Ui.client.luau, which mounts it

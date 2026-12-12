@@ -152,8 +152,46 @@ export function writeBase(dir: string, base: Base) {
 	const docs = path.join(dir, path.dirname(BASE_FILE), "docs");
 	if (fs.existsSync(DOCS_DIR)) {
 		fs.rmSync(docs, { recursive: true, force: true });
-		fs.cpSync(DOCS_DIR, docs, { recursive: true });
+		copyDocs(DOCS_DIR, docs, languageOf(dir));
 	}
+}
+
+function languageOf(dir: string): string | undefined {
+	try {
+		const record = JSON.parse(fs.readFileSync(path.join(dir, path.dirname(BASE_FILE), "project.json"), "utf8")) as {
+			language?: unknown;
+		};
+		return typeof record.language === "string" ? record.language : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+interface DocTopic {
+	topic: string;
+	languages?: string[];
+}
+
+/** A game's docs: the pages that apply in a game of its language, and links to the others point to the website. */
+export function copyDocs(from: string, to: string, language: string | undefined) {
+	fs.mkdirSync(to, { recursive: true });
+	const index = JSON.parse(fs.readFileSync(path.join(from, "topics.json"), "utf8")) as {
+		url: string | null;
+		topics: DocTopic[];
+	};
+	const kept = index.topics.filter(
+		(topic) => language === undefined || (topic.languages ?? [language]).includes(language),
+	);
+	const names = new Set(kept.map((topic) => topic.topic));
+	for (const { topic } of kept) {
+		const text = fs.readFileSync(path.join(from, `${topic}.md`), "utf8");
+		const linked = text.replace(/ \(create-baseplate doc ([\w-]+)\)/g, (whole, name: string) =>
+			names.has(name) ? whole : index.url === null ? "" : ` (${index.url.replace(/\/$/, "")}/${name}/)`,
+		);
+		fs.writeFileSync(path.join(to, `${topic}.md`), linked);
+	}
+	const topics = kept.map(({ languages: _languages, ...rest }) => rest);
+	fs.writeFileSync(path.join(to, "topics.json"), `${JSON.stringify({ ...index, topics }, undefined, "\t")}\n`);
 }
 
 export function mergeText(ours: string, base: string, theirs: string): string | undefined {
