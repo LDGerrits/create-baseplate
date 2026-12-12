@@ -175,6 +175,9 @@ export const allMatrices = Object.fromEntries(
 ) as Record<Job, string[]>;
 
 export const BATCH_SIZE = 6;
+// Runner minutes cost nothing here, so a pull request's batches are small: its wait is the longest batch.
+export const PULL_LINUX_BATCH_SIZE = 3;
+export const PULL_WINDOWS_BATCH_SIZE = 2;
 
 export const MIN_NODE = (() => {
 	const range = (
@@ -258,8 +261,9 @@ export function plan({
 	if (pullRequest && docsOnly(changedFiles)) return { create: [], windows: [], macos: [], engine: [] };
 	const extra = event === "schedule" || event === "workflow_dispatch";
 	const create = pullRequest ? "pull" : "full";
-	const batches = (job: "pull" | "full" | "windows" | "macos", template: boolean) =>
-		Object.entries(generators).flatMap(([language, generator]) =>
+	const batches = (job: "pull" | "full" | "windows" | "macos", template: boolean) => {
+		const size = !pullRequest ? BATCH_SIZE : job === "windows" ? PULL_WINDOWS_BATCH_SIZE : PULL_LINUX_BATCH_SIZE;
+		return Object.entries(generators).flatMap(([language, generator]) =>
 			batchesOf(
 				language as Language,
 				[
@@ -269,9 +273,10 @@ export function plan({
 					})),
 					{ flags: generator.emptyFlags, weight: EMPTY_WEIGHT },
 				],
-				{ template },
+				{ size, template },
 			),
 		);
+	};
 	const oldNode: Batch[] = extra
 		? [
 				{

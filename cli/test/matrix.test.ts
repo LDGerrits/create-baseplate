@@ -10,6 +10,8 @@ import {
 	generators,
 	MIN_NODE,
 	outputsOf,
+	PULL_LINUX_BATCH_SIZE,
+	PULL_WINDOWS_BATCH_SIZE,
 	plan,
 } from "../../.github/scripts/generate-matrix.ts";
 import { DEFAULT_LANGUAGE, type Language } from "../src/domain/add-ons/language.ts";
@@ -153,6 +155,8 @@ test("a pull request creates the pull sets, in batches of one language each, wit
 	}
 	assert.deepEqual(games(windows).sort(), [...allMatrices.windows].sort());
 	assert.ok(windows.every((batch) => !batch.template));
+	assert.ok(create.every((batch) => batch.games.length + (batch.template ? 1 : 0) <= PULL_LINUX_BATCH_SIZE));
+	assert.ok(windows.every((batch) => batch.games.length <= PULL_WINDOWS_BATCH_SIZE));
 	assert.deepEqual(engine, []);
 });
 
