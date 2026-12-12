@@ -712,7 +712,7 @@ test("sync refuses a project whose adoption from a place never finished", () => 
 	fs.mkdirSync(path.join(dir, ".baseplate"));
 	fs.writeFileSync(
 		path.join(dir, ".baseplate", "project.json"),
-		JSON.stringify({ name: "half", version: "0.0.0", language: "luau", adopted: "agents" }),
+		JSON.stringify({ name: "half", version: "0.0.0", language: "luau", adopted: "agents", agents: [] }),
 	);
 	const sync = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
 	assert.equal(sync.status, 1);

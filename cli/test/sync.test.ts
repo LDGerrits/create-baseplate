@@ -356,3 +356,27 @@ test("sync keeps Biome's new lock entry when it also moves a tool the tooling ru
 	assert.match(fs.readFileSync(mise, "utf8"), /^"github:rojo-rbx\/rojo" = "7\.7\.1"$/m);
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
+
+test("sync brings the commit hook and the kit's root configs up to date, and leaves the workflows alone", () => {
+	for (const language of ["luau", "typescript"]) {
+		const dir = createGame("--language", language);
+		const files = [".githooks/pre-commit", ...(language === "luau" ? ["tsconfig.json"] : ["pnpm-workspace.yaml"])];
+		const current = Object.fromEntries(files.map((file) => [file, fs.readFileSync(path.join(dir, file), "utf8")]));
+		const base = readBase(dir);
+		for (const file of files) {
+			assert.ok(file in base.files, `${language}: ${file} is recorded`);
+			base.files[file] = `${current[file]}# older\n`;
+			fs.writeFileSync(path.join(dir, file), `${current[file]}# older\n`);
+		}
+		fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
+		const ci = path.join(dir, ".github/workflows/ci.yml");
+		fs.appendFileSync(ci, "# Renovate's pin\n");
+		assert.equal(sync(dir, "--check").status, 1, language);
+		const run = sync(dir);
+		assert.equal(run.status, 0, run.stdout + run.stderr);
+		for (const file of files) assert.equal(fs.readFileSync(path.join(dir, file), "utf8"), current[file], file);
+		assert.match(fs.readFileSync(ci, "utf8"), /# Renovate's pin\n$/);
+		assert.ok(!(".github/workflows/ci.yml" in readBase(dir).files), "not recorded");
+		assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
+	}
+});

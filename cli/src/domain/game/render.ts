@@ -4,11 +4,11 @@ import { installAddOns } from "../add-ons/apply.ts";
 import { isMultiPlace } from "../add-ons/questions.ts";
 import { removeAgentTools } from "../agent-files/agent-tools.ts";
 import { composeAgentsFile } from "../kit/agents.ts";
-import { composeKit } from "../kit/compose.ts";
+import { composeKit, dropToolingTests } from "../kit/compose.ts";
 import { makeMultiPlace } from "../places/multi-place.ts";
 import { writeOrigin } from "./origin.ts";
 import { setProjectName } from "./project-name.ts";
-import { dropToolingTests, scaffoldEmpty, scaffoldProject } from "./scaffold.ts";
+import { scaffoldEmpty, scaffoldProject } from "./scaffold.ts";
 import type { GameSpec } from "./spec.ts";
 
 export interface Rendered {

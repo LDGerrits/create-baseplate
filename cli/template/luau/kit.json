@@ -54,9 +54,15 @@
 		{
 			"name": "copilot",
 			"paths": [
-				".github/hooks",
-				".github/workflows/copilot-setup-steps.yml"
+				".github/hooks"
 			]
+		},
+		{
+			"name": "copilot-setup",
+			"paths": [
+				".github/workflows/copilot-setup-steps.yml"
+			],
+			"unsynced": "Renovate keeps the workflows' pins, and pushing a changed workflow needs the Workflows permission, which the update's token lacks"
 		},
 		{
 			"name": "devcontainer",
@@ -68,7 +74,8 @@
 			"name": "ci",
 			"paths": [
 				".github/workflows/ci.yml"
-			]
+			],
+			"unsynced": "Renovate keeps the workflows' pins, and pushing a changed workflow needs the Workflows permission, which the update's token lacks"
 		},
 		{
 			"name": "renovate",
@@ -77,7 +84,8 @@
 			},
 			"paths": [
 				".github/workflows/renovate-fixups.yml"
-			]
+			],
+			"unsynced": "Renovate keeps the workflows' pins, and pushing a changed workflow needs the Workflows permission, which the update's token lacks"
 		},
 		{
 			"name": "drive-studio",
@@ -172,7 +180,6 @@
 				".baseplate/tooling/scripts/publish.ts",
 				".baseplate/tooling/scripts/publish.test.ts",
 				".baseplate/tooling/scripts/snapshot.ts",
-				".github/workflows/publish.yml",
 				".claude/rules/edit-world.md",
 				".cursor/rules/edit-world.mdc",
 				".github/instructions/edit-world.instructions.md"
@@ -184,6 +191,16 @@
 				"publish:build",
 				"publish"
 			]
+		},
+		{
+			"name": "publish",
+			"when": {
+				"managed": "full"
+			},
+			"paths": [
+				".github/workflows/publish.yml"
+			],
+			"unsynced": "Renovate keeps the workflows' pins, and pushing a changed workflow needs the Workflows permission, which the update's token lacks"
 		},
 		{
 			"name": "dev",
@@ -417,8 +434,8 @@
 				"starter": false
 			},
 			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "to check what the tests and story pictures can't (characters, physics, the whole UI in play)",
-			"to": "to check what the check can't (characters, physics, the game in play)"
+			"from": "to check what the tests and story pictures can't (the game in play)",
+			"to": "to check what the check can't (the game in play)"
 		},
 		{
 			"when": {
