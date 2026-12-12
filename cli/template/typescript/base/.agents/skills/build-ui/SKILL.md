@@ -21,7 +21,7 @@ A story, `<component>.story.tsx` beside its component, renders it alone with `Cr
 - **Clicks and keys:** `mise run ui --story <path>.story.tsx --actions '[{"type":"click","node":"<key>","t":0.2}]'` prints what the story printed and the picture's path. Actions also take `key`, `text`, `drag` and `wheel`, aimed at a node's name or `x`, `y`. A node is named after its React key; a failed action lists the names there are.
 - **Before and after:** `mise run ui diff HEAD --story <path>.story.tsx` renders it at both and writes `diff.png`. Show the user both pictures when you change how an existing component looks.
 - **Screen size:** `--viewport 844x390`, any size (that one is a phone's). The picture is taken after 1 s; `--time 0.2` catches what has faded by then. `mise run ui --help` lists every option.
-- **Fonts:** rur needs Roblox Studio's fonts to draw text; outside Windows and WSL, set `RUR_ROBLOX_CONTENT` (see `.env.example`). Without them the pictures have no text: judge layout, size and overlap.
+- **Fonts:** rur needs Roblox Studio's fonts to draw text; outside Windows and WSL, see `.env.example` for the variable to set. Without them the pictures have no text: judge layout, size and overlap.
 
 ## React in roblox-ts
 

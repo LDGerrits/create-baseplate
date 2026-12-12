@@ -232,7 +232,7 @@ function testsOf(model: Model): string {
 	if (model.jestSpecs) {
 		return `## Tests
 
-\`mise run test\` runs the project's specs offline in ree, an emulated Roblox engine, in a few seconds; \`mise run test <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. ree emulates most of the engine, not characters, physics or the real DataStore: say so when a test needs them. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec.`;
+\`mise run test\` runs the project's specs offline in ree, an emulated Roblox engine, in a few seconds; \`mise run test <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. ree doesn't emulate all of the engine: a test that needs more fails naming the member, or waits until it runs out of simulated time. Say so when that happens. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec.`;
 	}
 	if (model.hasSpecs) {
 		return `## Tests
