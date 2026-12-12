@@ -112,7 +112,7 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 		return "Leave the commit hook on; commit normally and fix what it reports.";
 	}
 	if (/\b(npm|pnpm|yarn|bun)\s+pkg\s+(set|delete)\b[^|;&\n]*\bbaseplate\b/.test(bare)) {
-		return "`.baseplate/project.json` records what the user chose, including the check's steps and rules they turn off: only the user changes it.";
+		return "`.baseplate/project.json` records what the user chose, including the check's steps they turn off: only the user changes it.";
 	}
 	if (!settings.template && writesTooling(command)) {
 		return ".baseplate/ is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. Leave it as it is; to change what the check does, ask the user.";
