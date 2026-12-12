@@ -8,7 +8,7 @@ import { copyBaseFile, copyTemplateFile, makeLink } from "../kit/compose.ts";
 import { baseFiles, baseLinks, isKitFile, type Kit, kitOf } from "../kit/kit.ts";
 
 const KEPT = new Set([".git", "LICENSE", "LICENSE.md", "LICENSE.txt", ".DS_Store", "Thumbs.db"]);
-const REPLACED = new Set(["README.md", ".gitignore", ".gitattributes"]);
+export const REPLACED = new Set(["README.md", ".gitignore", ".gitattributes"]);
 
 export function folderBlocker(dir: string): string | undefined {
 	if (!fs.existsSync(dir)) return undefined;

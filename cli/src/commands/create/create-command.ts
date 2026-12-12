@@ -11,6 +11,7 @@ import { installDependencies } from "../../domain/game/install-dependencies.ts";
 import { findMise, noMiseMessage } from "../../domain/game/mise.ts";
 import { offerMise } from "../../domain/game/offer-mise.ts";
 import { type Rendered, renderGame } from "../../domain/game/render.ts";
+import { intoFolder } from "../../domain/game/stage.ts";
 import { PLACES } from "../../domain/places/place-steps.ts";
 import { logNextSteps, nextSteps, setupCommand, showNextSteps } from "./next-steps.ts";
 import { runCli } from "./options.ts";
@@ -50,7 +51,8 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 			agents: options.agents,
 			version,
 		};
-		rendered = renderGame(options.dir, spec, { keepToolingTests });
+		const staged = intoFolder(options.dir, (staging) => renderGame(staging, spec, { keepToolingTests }));
+		rendered = { ...staged.built, replaced: staged.replaced };
 	} catch (error) {
 		return fail(error instanceof Error ? error.message : String(error));
 	}
