@@ -15,6 +15,8 @@ export interface KitEntry {
 	tasks?: string[];
 	from?: string;
 	when?: Condition;
+	/** Why sync leaves these paths alone, though the kit writes them; they are the game's once written. */
+	unsynced?: string;
 }
 
 export interface KitEdit {
@@ -57,7 +59,7 @@ export function holds(model: GameModel, when: Condition | undefined): boolean {
 	});
 }
 
-const covers = (listed: string, file: string) => file === listed || file.startsWith(`${listed}/`);
+export const covers = (listed: string, file: string) => file === listed || file.startsWith(`${listed}/`);
 
 export const isKitFile = (kit: Kit, file: string) =>
 	kit.entries.some((entry) => (entry.paths ?? []).some((listed) => covers(listed, file)));

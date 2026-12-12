@@ -217,7 +217,7 @@ A Roblox game in ${LANGUAGE_NAME[model.language]} that existed before Baseplate'
 			`The check lets through the problems ${counted.map((step) => `\`${step}\``).join(", ")} found in the project's code when Baseplate was added, which \`.baseplate/project.json\`'s \`check.known\` counts by file. A file with more than its count fails the check, as does any problem in a file not listed (a renamed or moved file counts as a new one), so what you write is checked. \`mise run check --include-off\` shows them all. When you fix some, lower the file's count or delete its entry; never add one or raise one yourself (a hook stops it).`,
 		);
 	}
-	return [...parts, READ_ALONE].join("\n\n");
+	return parts.join("\n\n");
 }
 
 function typescriptPackages(model: Model): string {
@@ -232,7 +232,7 @@ function testsOf(model: Model): string {
 	if (model.jestSpecs) {
 		return `## Tests
 
-\`mise run test\` runs the project's specs offline in ree, an emulated Roblox engine, in a few seconds; \`mise run test <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. ree emulates most of the engine, not characters, physics or the real DataStore: say so when a test needs them. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec.`;
+\`mise run test\` runs the project's specs offline in ree, an emulated Roblox engine, in a few seconds; \`mise run test <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. ree doesn't emulate all of the engine: a test that needs more fails naming the member, or waits until it runs out of simulated time. Say so when that happens. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec.`;
 	}
 	if (model.hasSpecs) {
 		return `## Tests
@@ -253,8 +253,6 @@ There are no tests yet, and no test framework: the check says \`test (no specs)\
 
 const LANGUAGE_NAME = { luau: "Luau", typescript: "roblox-ts" } as const;
 
-const READ_ALONE = "Read this file on its own: printed with other files in one command, it is cut off in the middle.";
-
 function introOf(model: Model, name: string): string {
 	const typescript = model.language === "typescript";
 	const checks = typescript
@@ -262,9 +260,7 @@ function introOf(model: Model, name: string): string {
 		: "The check type-checks it with luau-lsp, in strict mode, against every instance the project mounts.";
 	return `# ${name}
 
-A Roblox game in ${LANGUAGE_NAME[model.language]}, started empty: Rojo syncs the code into Studio from \`default.project.json\`. ${checks} The layout of \`src/\`, the libraries and the tests are not decided yet: follow what the project already does, and ask the user before you add a framework.
-
-${READ_ALONE}`;
+A Roblox game in ${LANGUAGE_NAME[model.language]}, started empty: Rojo syncs the code into Studio from \`default.project.json\`. ${checks} The layout of \`src/\`, the libraries and the tests are not decided yet: follow what the project already does, and ask the user before you add a framework.`;
 }
 
 const WHAT_SIDE = {

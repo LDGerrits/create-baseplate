@@ -26,7 +26,7 @@ function filesMatching(dir: string, pattern: string): string[] {
 }
 
 const STARTER_WORDS =
-	/features\/|app\/|game\/|platform\/|startByName|Vide|Flamework|Remo\b|ProfileStore|Lapis|Charm|Reflex|Jecs|Janitor|add-feature|write-tests|build-ui/;
+	/features\/|app\/|game\/|platform\/|startByName|Vide|Flamework|Remo\b|ProfileStore|Lapis|Charm|Reflex|Jecs|Janitor|write-tests|build-ui/;
 
 for (const { value: language } of languages) {
 	const made = (...flags: string[]) => {
@@ -59,7 +59,6 @@ for (const { value: language } of languages) {
 			".github/renovate.json",
 			".agents/skills/write-tests",
 			".agents/skills/build-ui",
-			".agents/skills/add-feature",
 		]) {
 			assert.ok(!fs.existsSync(path.join(dir, absent)), `${absent} is the starter's`);
 		}
@@ -132,7 +131,7 @@ for (const { value: language } of languages) {
 	test(`${language}: an empty project's skills and AGENTS.md say nothing of the starter`, () => {
 		const { dir } = made();
 		const skills = fs.readdirSync(path.join(dir, ".agents", "skills")).sort();
-		assert.deepEqual(skills, ["drive-studio", "edit-world", "release", "upgrade"]);
+		assert.deepEqual(skills, ["drive-studio", "edit-world", "upgrade"]);
 		const docs = ["AGENTS.md", "README.md", ...skills.map((skill) => `.agents/skills/${skill}/SKILL.md`)];
 		for (const file of docs) {
 			const text = read(dir, file);
@@ -322,7 +321,7 @@ for (const { value: language } of languages) {
 		});
 		assert.doesNotMatch(text, /<!-- (kit|when)/);
 		assert.match(text, /^## Player data$/m);
-		assert.match(text, /^- `add-feature`:/m);
+		assert.match(text, /^- `build-ui`:/m);
 	});
 }
 

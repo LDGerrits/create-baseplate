@@ -15,9 +15,8 @@ Models know roblox-ts and Flamework poorly, and the Roblox API changes faster th
 
 Rules an agent would otherwise have to remember are part of the check, each failing with the fix in its message:
 
-- **Sides**: each side's APIs stay on its side, and shared code never imports server or client code; files sit in side folders, named kebab-case (PascalCase in Luau).
-- **What never runs**: a spec named or placed where Jest doesn't find it, a service or controller no entry script starts, a focused test.
-- **What's untested or unseen**: a service without a spec, a feature whose clients send remotes and that has no end-to-end test, a component without a story (the UI root and the script that mounts it need none). A file that rightly has none says why, such as `// no-spec: a timer that gives every player a coin each minute.`.
+- **Sides**: each side's APIs stay on its side, and shared code never imports server or client code; files sit in side folders.
+- **What never runs**: a spec named or placed where Jest doesn't find it, a TypeScript service or controller the entry scripts don't start, a focused test.
 - **Trust and data**: a client-to-server remote with no rate limit, player data saved with `DataStoreService` by hand instead of through a data library.
 - **Packages**: a runtime package from a scope the game doesn't mount (in a TypeScript game), and one of the game's packages installed in two versions.
 - **Silenced tools**: a lint disable (`eslint-disable`, `selene: allow`) or a Luau `:: any` with no reason after ` -- `.
@@ -50,19 +49,17 @@ In Claude Code, the commands the skills use (`forge`, `ror`, `mise run`, and the
 
 ## Skills
 
-Skills in `.agents/skills/` cover what only some tasks need. `AGENTS.md` says when to read each, and the tools load the right one when the agent works on a story, a spec, the world or the packages: Claude Code through `.claude/rules/`, Cursor through `.cursor/rules/`, Copilot through `.github/instructions/`. Those rules load only when the tool's own file tools touch a file, and Codex and Gemini CLI have none, so the edit hook names the skill the first time in a session the agent writes such a file from the shell (`cat > file <<EOF`, as agents often do) or in Codex or Gemini CLI. After Claude Code or Gemini CLI compacts the conversation, the skills are named again, as Claude Code reloads its own rules then.
+Skills in `.agents/skills/` cover what only some tasks need: how to use the game's tools (ree, rur, Studio, the world's files, the upgrade path), not how to structure a game, so they sit beside skills of your own. `AGENTS.md` says when to read each, and the tools load the right one when the agent works on a story, a spec, the world or the packages: Claude Code through `.claude/rules/`, Cursor through `.cursor/rules/`, Copilot through `.github/instructions/`. Those rules load only when the tool's own file tools touch a file, and Codex and Gemini CLI have none, so the edit hook names the skill the first time in a session the agent writes such a file from the shell (`cat > file <<EOF`, as agents often do) or in Codex or Gemini CLI. After Claude Code or Gemini CLI compacts the conversation, the skills are named again, as Claude Code reloads its own rules then.
 
 | Skill | For |
 | --- | --- |
-| `add-feature` | (Starter only.) A new mechanic or screen: the skill walks through the rules, the network, the UI and the tests. |
 | `write-tests` | (Starter only.) A spec, an end-to-end test or an engine spec, and choosing between ree and real Studio. |
 | `build-ui` | (Starter only.) A component, a screen or the UI root: writing stories, looking at their pictures on any screen size, clicking into them, before and after a change. |
 | `edit-world` | (Not with `--managed partial`.) The map and lighting in `world/`: looking at it, changing it in Studio or in files, syncing back. |
 | `drive-studio` | Playtesting in real Studio through its MCP server. |
-| `release` | Making a commit ready to publish. Agents don't publish: a hook stops it, and the skill says what to tell you. |
 | `upgrade` | A Renovate update, a `.baseplate-new` file to merge, and the tools that move only with create-baseplate (Rojo, ree, rur and the rest the tooling runs, rbx-forge). |
 
-An [empty project](/cli/#an-empty-project) has the skills that serve any Rojo project, `drive-studio`, `edit-world`, `release` and `upgrade`, and an `AGENTS.md` made of the kit's sections: where to look things up, the check, the skills, where code goes (written from `default.project.json`, with each folder's side), what the check says about tests, the map in Studio, packages and releases. It says nothing of layers, features or the starter's libraries.
+An [empty project](/cli/#an-empty-project) has the skills that serve any Rojo project, `drive-studio`, `edit-world` and `upgrade`, and an `AGENTS.md` made of the kit's sections: where to look things up, the check, the skills, where code goes (written from `default.project.json`, with each folder's side), what the check says about tests, the map in Studio, packages and releases. It says nothing of layers, features or the starter's libraries.
 
 ## Type errors as it edits
 

@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { templateBase } from "../src/base/template.ts";
 import { languages } from "../src/domain/add-ons/language.ts";
+import { isSynced, syncRoots } from "../src/domain/agent-files/agent-files.ts";
 import { composeKit } from "../src/domain/kit/compose.ts";
 import {
 	fieldOf,
@@ -213,6 +214,28 @@ test("a game's Renovate leaves the tools the kit owns alone: they move with crea
 		for (const tool of kit.ownedTools ?? []) {
 			const repo = tool.replace(/^github:/, "");
 			assert.ok(off.includes(repo) && off.includes(tool), `${language}: Renovate updates ${tool}`);
+		}
+	}
+});
+
+test("sync takes its files from kit.json: the kit's paths and AGENTS.md, without the tooling or a marked entry", () => {
+	for (const { value: language } of languages) {
+		const kit = kitOf(language);
+		const roots = syncRoots(kit);
+		assert.ok(roots.includes("AGENTS.md"), language);
+		assert.ok(roots.includes(".githooks"), `${language}: the commit hook`);
+		assert.ok(roots.includes(".claude/settings.json"), language);
+		assert.ok(!roots.some((root) => root.startsWith(".baseplate/tooling")), `${language}: replaced whole`);
+		assert.ok(isSynced(kit, ".githooks/pre-commit"), language);
+		assert.ok(isSynced(kit, "rbx-forge.config.ts") || language === "typescript", language);
+		assert.ok(!isSynced(kit, ".baseplate/tooling/scripts/check.ts"), language);
+		assert.ok(!isSynced(kit, ".github/workflows/ci.yml"), `${language}: Renovate's`);
+		assert.ok(!isSynced(kit, "src/server/main.server.ts"), `${language}: the starter's`);
+		for (const entry of kit.entries.filter((one) => one.unsynced !== undefined)) {
+			assert.ok(
+				(entry.paths ?? []).every((listed) => listed.startsWith(".github/workflows/")),
+				`${language}: ${entry.name} is left out of sync for a reason that only workflows have`,
+			);
 		}
 	}
 });

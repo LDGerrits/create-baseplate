@@ -2,7 +2,7 @@ const WRAPPERS = new Set(["sudo", "env", "time", "nohup", "exec", "command", "ni
 const RUNTIMES = new Set(["node", "nodejs", "bun", "deno", "tsx", "ts-node"]);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "fish", "pwsh", "powershell"]);
 
-const base = (word: string) =>
+export const base = (word: string) =>
 	word
 		.split(/[\\/]/)
 		.at(-1)
@@ -50,7 +50,7 @@ export function commandsOf(command: string): string[][] {
 }
 
 /** The command's own words, past what only runs it: variables set before it, `sudo`, `mise x --`, `pnpm exec`. */
-export function commandWords(words: string[]): string[] {
+export function commandWords(words: string[], runners = true): string[] {
 	let i = 0;
 	while (i < words.length) {
 		const word = words[i] ?? "";
@@ -62,8 +62,9 @@ export function commandWords(words: string[]): string[] {
 		} else if (name === "mise" && ["x", "exec"].includes(words[i + 1] ?? "")) {
 			const dash = words.indexOf("--", i);
 			i = dash === -1 ? words.length : dash + 1;
-		} else if (["pnpm", "npm", "yarn", "bun"].includes(name) && ["exec", "x"].includes(words[i + 1] ?? "")) i += 2;
-		else break;
+		} else if (runners && ["pnpm", "npm", "yarn", "bun"].includes(name) && ["exec", "x"].includes(words[i + 1] ?? "")) {
+			i += 2;
+		} else break;
 	}
 	return words.slice(i);
 }
@@ -96,5 +97,23 @@ export function runsScript(command: string, file: string): boolean {
 			const last = word.split(/[\\/]/).at(-1) ?? "";
 			return last === file || (/[*?]/.test(last) && globRegExp(last).test(file));
 		});
+	});
+}
+
+/**
+ * Every command `command` runs, as its words with the quotes off, and those that `sh -c "..."`, `bash -lc '...'`
+ * and `eval ...` run in their bodies. Text that only sits in a quote (an `echo`, a commit message, a pull request's
+ * body) is no command.
+ */
+export function commandsIn(command: string, depth = 0): string[][] {
+	return commandsOf(command).flatMap((words) => {
+		const [first = "", ...rest] = commandWords(words);
+		const name = base(first);
+		if (depth > 5) return [words];
+		if (SHELLS.has(name)) {
+			const at = rest.findIndex((word) => /^-[A-Za-z]*c$/.test(word));
+			return at === -1 ? [words] : [words, ...commandsIn(rest[at + 1] ?? "", depth + 1)];
+		}
+		return name === "eval" ? [words, ...commandsIn(rest.join(" "), depth + 1)] : [words];
 	});
 }

@@ -7,6 +7,7 @@ import { gameModel } from "../lib/game.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
 import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { writtenSourceProblems } from "./source-problems.ts";
 import { generatedWrites, isShell, lockTools, movesFiles, runsCheck, shellStarted, writtenSince } from "./written.ts";
 
 const LUAU = /\.luau?$/;
@@ -287,6 +288,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 			...seleneProblems(await output("selene", ["--display-style=json2", "--no-summary", ...linted], "stdout")),
 		);
 	}
+	problems.push(...writtenSourceProblems(root, linted));
 	const known = new Set<string>();
 	for (const from of [
 		".",

@@ -47,7 +47,8 @@ for (const language of ["typescript", "luau"]) {
 		const editWorld = read(".agents/skills/edit-world/SKILL.md");
 		assert.match(editWorld, /in the user's place in Studio/);
 		assert.doesNotMatch(editWorld, /world\/|syncback|mise run save/);
-		assert.match(read(".agents/skills/release/SKILL.md"), /published from Studio/);
+		assert.match(agents, /published from Studio/);
+		assert.ok(!fs.existsSync(path.join(dir, ".agents/skills/release")), "no release skill");
 		assert.doesNotMatch(read(".agents/skills/drive-studio/SKILL.md"), /--syncback/);
 	});
 
@@ -87,6 +88,6 @@ for (const language of ["typescript", "luau"]) {
 		assert.doesNotMatch(read("AGENTS.md"), /world\/(Workspace|Lighting|default)|mise run save|world\.d\.ts/);
 		assert.doesNotMatch(read("README.md"), /mise run save/);
 		assert.doesNotMatch(read(".gitignore"), /world/);
-		assert.match(read(".agents/skills/release/SKILL.md"), /^# .+\n\n> This game has several places/m);
+		assert.match(read(".agents/skills/edit-world/SKILL.md"), /^# .+\n\n> This game has several places/m);
 	});
 }

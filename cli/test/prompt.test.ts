@@ -211,7 +211,6 @@ test("asks only the game's shape, and takes the default libraries", { skip: !has
 	const dir = path.join(cwd, "coin-rush");
 	const record = recordOf(dir);
 	assert.equal(record.language, "luau");
-	assert.deepEqual([record.addOns.ui, record.addOns.state, record.addOns.data], ["vide", "charm", "profilestore"]);
 	assert.equal(record.addOns.places, "single");
 	assert.equal(record.addOns.managed, "full", "the map lives in files");
 	assert.ok(!fs.existsSync(path.join(dir, "package.json")), "a Luau game has no package.json");

@@ -1,6 +1,6 @@
 ---
 name: drive-studio
-description: Run and drive the game in real Roblox Studio. Use to playtest, to check what the tests and story pictures can't (characters, physics, the whole UI in play), to read Studio's output, or to take a screenshot of the running game.
+description: Run and drive the game in real Roblox Studio. Use to playtest, to check what the tests and story pictures can't (the game in play), to read Studio's output, or to take a screenshot of the running game.
 ---
 
 # Drive Studio

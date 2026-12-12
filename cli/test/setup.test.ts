@@ -11,7 +11,7 @@ const posix = { skip: process.platform === "win32" };
 function uninstalledGame(tools = ['node = "24.0.0"'], locked = tools) {
 	const dir = tempDir();
 	fs.mkdirSync(path.join(dir, ".baseplate"));
-	saveRecord(dir, { name: "coin-rush", language: "luau", start: "starter", addOns: { places: "single" } });
+	saveRecord(dir, { name: "coin-rush", language: "luau", start: "starter", addOns: { places: "single" }, agents: [] });
 	fs.writeFileSync(path.join(dir, "mise.toml"), `[tools]\n${tools.join("\n")}\n`);
 	fs.writeFileSync(
 		path.join(dir, "mise.lock"),

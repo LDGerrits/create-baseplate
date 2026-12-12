@@ -8,16 +8,16 @@ description: Specs, end-to-end tests and engine specs, offline in ree or in real
 | What you test | Kind | File |
 | --- | --- | --- |
 | A service's rules and decisions | Spec | `<name>.spec.ts` beside the code (Luau: `<Name>.spec.luau`) |
-| A client's request through the real server and remotes; a player's character, its damage and death | End-to-end test | `tests/e2e/<feature>.luau`, in either language |
-| Physics (a character's walk or fall), `Touched`, a Humanoid that isn't a player's character, real DataStore limits | Engine spec | `<name>.engine.spec.ts` (Luau: `<Name>.engine.spec.luau`) |
+| A client's request through the real server and remotes | End-to-end test | `tests/e2e/<feature>.luau`, in either language |
+| What ree doesn't emulate, real DataStore limits | Engine spec | `<name>.engine.spec.ts` (Luau: `<Name>.engine.spec.luau`) |
 
 An end-to-end test runs on simulated time, so a wait costs no real time, and gets 300 simulated seconds: test a longer timer in a spec that takes the time as a parameter.
 
-`mise run test:engine` runs every spec, engine specs included, in real Roblox: in Studio, or through Open Cloud. When a test reaches something ree doesn't emulate, it fails and names it, so that behaviour moves to an engine spec. In the game's CI, once the Open Cloud key and test place are set, the engine job runs on main before it publishes to dev, and when you run CI by hand; pull requests get the faster check in ree.
+`mise run test:engine` runs every spec, engine specs included, in real Roblox: in Studio, or through Open Cloud. When a test reaches a member ree doesn't emulate, it fails and names it; a behaviour it doesn't simulate shows up as a wait that never ends. When a test fails or times out only in ree and passes here, it is an emulation gap, and the test becomes an engine spec. What ree covers changes with each release: see its [parity by area](https://oss.vanguards.gg/r-engine/). In the game's CI, once the Open Cloud key and test place are set, the engine job runs on main before it publishes to dev, and when you run CI by hand; pull requests get the faster check in ree.
 
 ## Playing the game
 
-`mise run play` plays the whole game offline, in [rur](https://github.com/Anime-Vanguards/roblox-ui-renderer): its server and one player's client, with physics, the world and the UI, without Studio. It saves a picture to `build/play/end.png` and reports every script error with the file and line. An agent uses it to see its own change working:
+`mise run play` plays the whole game offline, in [rur](https://github.com/Anime-Vanguards/roblox-ui-renderer): its server and one player's client, with the world and the UI, without Studio. It saves a picture to `build/play/end.png` and reports every script error with the file and line. An agent uses it to see its own change working:
 
 ```sh
 mise run play                                  # start the game, wait 3 s, save a picture
