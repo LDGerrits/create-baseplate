@@ -22,7 +22,7 @@ Both also have `t`, Janitor and Signal. Each library arrives wired in and tested
 pnpm create baseplate my-game --language typescript --places multi
 ```
 
-CI creates games with each choice alone and every two choices together.
+CI creates a game of every combination of the choices.
 
 ## The coins example
 

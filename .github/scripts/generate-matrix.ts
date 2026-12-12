@@ -2,152 +2,41 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_LANGUAGE, type Language, languages } from "../../cli/src/domain/add-ons/language.ts";
-import { addOnsByLanguage, choicesFor, valuesOf } from "../../cli/src/domain/add-ons/questions.ts";
+import { addOns, valuesOf } from "../../cli/src/domain/add-ons/questions.ts";
 
 const WEIGHT_PER_ADD_ON = 0.05;
 const EMPTY_WEIGHT = 0.6;
 
 export type Answers = Record<string, string>;
 
-interface Question {
-	name: string;
-	defaultValue: string;
-	values: string[];
-}
-
-function pairKey(a: [string, string], b: [string, string]): string {
-	return [a.join("="), b.join("=")].sort().join(" ");
-}
-
 export function generatorFor(language: Language) {
-	const EXTRAS = path.resolve(import.meta.dirname, "../../cli/template", language, "extras");
-
-	const questions: Question[] = addOnsByLanguage[language].map((addOn) => ({
+	const questions = addOns.map((addOn) => ({
 		name: addOn.name,
 		defaultValue: addOn.defaultValue,
 		values: [addOn.defaultValue, ...valuesOf(addOn).filter((value) => value !== addOn.defaultValue)],
 	}));
 
-	const conflicts = new Set<string>();
-	for (const question of questions) {
-		for (const value of question.values) {
-			const file = path.join(EXTRAS, question.name, value, "addon.json");
-			if (!fs.existsSync(file)) continue;
-			const manifest = JSON.parse(fs.readFileSync(file, "utf8")) as {
-				conflicts?: Record<string, Record<string, string>>;
-			};
-			for (const [other, reasons] of Object.entries(manifest.conflicts ?? {})) {
-				for (const otherValue of Object.keys(reasons)) {
-					conflicts.add(pairKey([question.name, value], [other, otherValue]));
-				}
-			}
-		}
-	}
-
-	function allowed(answers: Answers): boolean {
-		const entries = Object.entries(answers);
-		return entries.every((a, i) => entries.slice(i + 1).every((b) => !conflicts.has(pairKey(a, b))));
-	}
-
-	const choicesWith = (answers: Answers = {}): Answers => choicesFor(language, answers);
-	const defaults = () => choicesWith();
-
-	function flagsOf(answers: Answers): string {
-		const implied = (name: string) =>
-			choicesWith(Object.fromEntries(Object.entries(answers).filter(([other]) => other !== name)))[name];
-		return [
+	const flagsOf = (answers: Answers): string =>
+		[
 			...(language === DEFAULT_LANGUAGE ? [] : [`--language ${language}`]),
 			...questions
-				.filter((question) => answers[question.name] !== implied(question.name))
+				.filter((question) => answers[question.name] !== question.defaultValue)
 				.map((question) => `--${question.name} ${answers[question.name]}`),
 		].join(" ");
-	}
 
-	function allPairs(): string[] {
-		const pairs: string[] = [];
-		questions.forEach((a, i) => {
-			for (const b of questions.slice(i + 1)) {
-				for (const x of a.values) {
-					for (const y of b.values) {
-						const key = pairKey([a.name, x], [b.name, y]);
-						if (!conflicts.has(key)) pairs.push(key);
-					}
-				}
-			}
-		});
-		return pairs;
-	}
-
-	function pairsOf(answers: Answers): string[] {
-		const entries = Object.entries(answers);
-		return entries.flatMap((a, i) => entries.slice(i + 1).map((b) => pairKey(a, b)));
-	}
-
-	const singlesOf = (answers: Answers) => Object.entries(answers).map((entry) => entry.join("="));
-
-	function cover(games: Answers[], wanted: string[], keysOf: (answers: Answers) => string[]): Answers[] {
-		const missing = new Set(wanted);
-		const take = (answers: Answers) => {
-			for (const key of keysOf(answers)) missing.delete(key);
-		};
-		games.forEach(take);
-		while (missing.size > 0) {
-			const [first] = missing;
-			const answers: Answers = {};
-			for (const part of (first ?? "").split(" ")) {
-				const [name = "", value = ""] = part.split("=");
-				answers[name] = value;
-			}
-			for (const question of questions) {
-				if (question.name in answers) continue;
-				const gain = (value: string) => {
-					const next = { ...answers, [question.name]: value };
-					if (!allowed(next)) return -1;
-					return keysOf(next).filter((key) => missing.has(key)).length;
-				};
-				const best = question.values.reduce((a, b) => (gain(b) > gain(a) ? b : a));
-				answers[question.name] = best;
-			}
-			games.push(answers);
-			take(answers);
-		}
-		return games;
-	}
-
-	const recommended = defaults();
-
-	const alone = questions.flatMap((question) =>
-		question.values.slice(1).map((value) => choicesWith({ [question.name]: value })),
+	const combinations = questions.reduce<Answers[]>(
+		(games, question) => games.flatMap((game) => question.values.map((value) => ({ ...game, [question.name]: value }))),
+		[{}],
 	);
-
-	const everything = (questions.find((question) => question.name === "ui")?.values ?? [""]).map((ui, i) => {
-		const chosen: Answers = { ui };
-		for (const question of i % 2 === 0 ? questions : questions.toReversed()) {
-			if (question.name === "ui") continue;
-			const choices = question.values.filter((value) => value !== question.defaultValue && value !== "none");
-			const fits = choices.filter((value) => allowed({ ...chosen, [question.name]: value }));
-			const [first] = fits;
-			if (first !== undefined) chosen[question.name] = fits[i % fits.length] ?? first;
-		}
-		return choicesWith(chosen);
-	});
-
-	const unique = (games: Answers[]) => [...new Map(games.map((game) => [flagsOf(game), game])).values()];
-
-	const pull = unique(cover(unique([recommended, ...everything]), allPairs(), pairsOf));
+	const recommended = combinations[0] ?? {};
+	const everything = combinations.at(-1) ?? recommended;
 
 	const matrices = {
-		pull,
-		full: unique(cover(unique([recommended, ...alone, ...everything]), allPairs(), pairsOf)),
-		windows: unique([recommended, everything.at(-1) ?? recommended]),
+		pull: combinations,
+		full: combinations,
+		windows: [recommended, everything],
 		macos: [recommended],
-		engine: unique(
-			cover(
-				[recommended],
-				questions.flatMap((question) => question.values.map((value) => `${question.name}=${value}`)),
-				singlesOf,
-			),
-		),
+		engine: [recommended, everything],
 	};
 
 	const weightOf = (answers: Answers) =>
@@ -155,7 +44,7 @@ export function generatorFor(language: Language) {
 
 	const emptyFlags = [...(language === DEFAULT_LANGUAGE ? [] : [`--language ${language}`]), "--start empty"].join(" ");
 
-	return { questions, allowed, allPairs, pairsOf, flagsOf, weightOf, emptyFlags, matrices };
+	return { questions, flagsOf, weightOf, emptyFlags, matrices };
 }
 
 export const generators = Object.fromEntries(

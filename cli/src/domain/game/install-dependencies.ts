@@ -18,17 +18,18 @@ export async function installDependencies(
 	/** The game is committed, so its files and lockfiles are the user's to change. */
 	committed = false,
 ): Promise<string | undefined> {
+	const frozen = committed || fs.existsSync(path.join(dir, "pnpm-lock.yaml"));
 	const steps: [string, string[]][] = [
 		["Trusting the project's mise.toml", ["trust", "--quiet", "."]],
 		...(lock ? ([["Locking the tools", ["lock"]]] as [string, string[]][]) : []),
 		[`Installing the tools (${TOOLS[language]})`, ["install"]],
 		["Installing the kit's packages", KIT_PACKAGES],
-		// pnpm freezes the lockfile where CI=true.
+		// pnpm freezes the lockfile where CI=true. An empty project's package.json comes without one.
 		...(fs.existsSync(path.join(dir, "package.json"))
 			? ([
 					[
 						"Installing the packages",
-						["exec", "--", "pnpm", "install", committed ? "--frozen-lockfile" : "--no-frozen-lockfile", "--silent"],
+						["exec", "--", "pnpm", "install", frozen ? "--frozen-lockfile" : "--no-frozen-lockfile", "--silent"],
 					],
 				] as [string, string[]][])
 			: []),

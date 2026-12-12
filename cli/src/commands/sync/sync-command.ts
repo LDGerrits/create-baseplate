@@ -101,7 +101,7 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		const empty = ownKit(dir, language, { name, adoption: "agents", agents: origin.agents, version }, keepToolingTests);
 		return applySync(dir, version, language, origin.version, empty, check);
 	}
-	const settled = settleChoices(language, origin.addOns);
+	const settled = settleChoices(origin.addOns);
 	if ("problem" in settled) {
 		console.log(
 			`✗ This create-baseplate can't sync the game's add-ons: ${settled.problem} Use the version the game pins.`,

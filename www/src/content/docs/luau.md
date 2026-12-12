@@ -3,7 +3,7 @@ title: Luau games
 description: "The Luau route: its tools, where code goes, remotes, tests and UI."
 ---
 
-The first question the CLI asks is the language, and Luau is the default. `--language luau` takes a different road from roblox-ts: its own template, with the tools Luau developers use, and its own add-on questions. It holds to the same standard for agents: one check, the hooks, the skills, tests in ree and stories in rur.
+The first question the CLI asks is the language, and Luau is the default. `--language luau` takes a different road from roblox-ts: its own template, with the tools Luau developers use. It holds to the same standard for agents: one check, the hooks, the skills, tests in ree and stories in rur.
 
 ```sh
 pnpm create baseplate my-game --language luau
