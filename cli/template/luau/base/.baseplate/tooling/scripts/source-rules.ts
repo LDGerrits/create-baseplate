@@ -1,20 +1,3 @@
-import path from "node:path";
-
-const PASCAL = /^(?:[A-Z][A-Za-z0-9]*|init)(?:\.[a-z]+)*\.luau?$/;
-
-export function namingErrors(files: string[]): string[] {
-	return files
-		.filter((file) => !PASCAL.test(path.posix.basename(file)))
-		.map((file) => {
-			const [stem = "", ...rest] = path.posix.basename(file).split(".");
-			const pascal = stem
-				.split(/[-_]/)
-				.map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-				.join("");
-			return `${file}: file names are PascalCase, since they're module names: ${[pascal, ...rest].join(".")}.`;
-		});
-}
-
 const REASON = /--\s*\S/;
 
 export function silencedErrors(file: string, source: string): string[] {
@@ -54,80 +37,6 @@ export function strictModeErrors(file: string, text: string | undefined): string
 	return [
 		`${file}: the game's code is type-checked in strict mode: set \`"languageMode": "strict"\` and fix the types.`,
 	];
-}
-
-const STARTS = /^\s*function\s+\w+[.:]start\s*\(|^\s*\w+\.start\s*=\s*function\b/m;
-
-/** Services and controllers with a `start` that no script or module requires, so it never runs. */
-export function unstartedErrors(files: string[], read: (file: string) => string): string[] {
-	const code = (file: string) => read(file).replaceAll(/--.*$/gm, "");
-	const others = files.filter((file) => !/\.(spec|story)\.luau$/.test(file));
-	return others.flatMap((file) => {
-		const stem = path.posix.basename(file, ".luau");
-		const name = stem === "init" ? path.posix.basename(path.posix.dirname(file)) : stem;
-		if (!/(Service|Controller)$/.test(name) || !STARTS.test(code(file)) || optedOut(read(file), "no-start")) return [];
-		const required = new RegExp(`\\brequire\\s*\\([^\\n]*\\b${name}\\b`);
-		if (others.some((other) => other !== file && required.test(code(other)))) return [];
-		const side = /Controller$/.test(name) ? "client" : "server";
-		return [
-			`${file}: nothing requires ${name}, so its start never runs. Require it and call \`${name}.start()\` from a ${side} script beside it, as the add-feature skill shows. If something else starts it, say so at its top: \`-- no-start: <why>\`.`,
-		];
-	});
-}
-
-export function specErrors(files: string[], read: (file: string) => string): string[] {
-	const present = new Set(files);
-	return files
-		.filter(
-			(file) =>
-				/Service\.luau$/.test(file) &&
-				!present.has(file.replace(/\.luau$/, ".spec.luau")) &&
-				!present.has(file.replace(/\.luau$/, ".engine.spec.luau")),
-		)
-		.filter((file) => !optedOut(read(file), "no-spec"))
-		.map(
-			(file) =>
-				`${file}: a service has a spec beside it, ${path.posix.basename(file, ".luau")}.spec.luau (or .engine.spec.luau, for rules only the real engine runs), that tests its rules (see .agents/skills/write-tests/SKILL.md). If it only wires other code, say so at its top: \`-- no-spec: <why>\`.`,
-		);
-}
-
-export function e2eErrors(
-	files: string[],
-	tests: string[],
-	read: (file: string) => string,
-	testFolder: (file: string) => string = () => "tests/e2e",
-): string[] {
-	const present = new Set(tests);
-	return files.flatMap((file) => {
-		const found = /(?:^|\/)(?:features\/([^/]+)\/shared|shared\/features\/([^/]+))\/[^/]+Network\.luau$/.exec(file);
-		const feature = found?.[1] ?? found?.[2];
-		if (
-			feature === undefined ||
-			optedOut(read(file), "no-e2e") ||
-			!/\bRemo\.(ClientToServer|ServerAsync)\b/.test(read(file))
-		) {
-			return [];
-		}
-		const test = `${testFolder(file)}/${feature}.luau`;
-		if (present.has(test)) return [];
-		return [
-			`${file}: the ${feature} feature's remotes have no end-to-end test: add ${test}, which sends each request a client sends through the real server (start from the harness in .agents/skills/write-tests/SKILL.md).`,
-		];
-	});
-}
-
-const NOT_COMPONENT = /(Controller|\.story|\.storybook|\.spec|\.server|\.client)\.luau$|(^|\/)App\.luau$/;
-
-export function storyErrors(files: string[], read: (file: string) => string): string[] {
-	const present = new Set(files);
-	return files
-		.filter((file) => /(^|\/)client\//.test(file) && file.endsWith(".luau") && !NOT_COMPONENT.test(file))
-		.filter((file) => /\bcreateElement\(|\bVide\.create\b|\bcreate\s*\(?\s*"[A-Z]/.test(read(file)))
-		.filter((file) => !present.has(file.replace(/\.luau$/, ".story.luau")) && !optedOut(read(file), "no-story"))
-		.map(
-			(file) =>
-				`${file}: a component has a story beside it, ${path.posix.basename(file, ".luau")}.story.luau, which \`mise run ui\` renders (see .agents/skills/build-ui/SKILL.md). If the module draws nothing on its own, say so at its top: \`-- no-story: <why>\`.`,
-		);
 }
 
 export function dataStoreErrors(file: string, source: string): string[] {

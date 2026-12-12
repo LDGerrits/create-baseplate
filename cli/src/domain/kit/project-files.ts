@@ -4,73 +4,32 @@ import { stringifyLike } from "../../base/json-text.ts";
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import { holds, type Kit, type KitName, type Model } from "./kit.ts";
+import { lockedNames, lockOnly, onlyTools, readTools, withoutPathEntries } from "./mise-file.ts";
 
 const names = (list: KitName[] | undefined, model: Model) =>
 	new Set((list ?? []).filter((one) => holds(model, one.when)).map((one) => one.name));
 
-const toolKey = (line: string) => /^\s*(?:"([^"]+)"|([\w:.-]+))\s*=/.exec(line)?.slice(1).find(Boolean);
-
 export function kitMise(language: Language, kit: Kit, model: Model): string {
 	const mise = fs.readFileSync(path.join(templateBase(language), "mise.toml"), "utf8");
-	const wanted = names(kit.tools, model);
-	const out: string[] = [];
-	let inTools = false;
-	for (const line of mise.split("\n")) {
-		if (/^\[.*\]\s*$/.test(line)) {
-			if (inTools) out.push("");
-			inTools = line.trim() === "[tools]";
-			out.push(line);
-			continue;
-		}
-		if (!inTools) {
-			out.push(line);
-			continue;
-		}
-		const key = toolKey(line);
-		if (key !== undefined && wanted.has(key)) out.push(line);
-	}
-	let text = out.join("\n");
-	for (const entry of kit.entries) {
-		const group = /^tooling-(.+)$/.exec(entry.name)?.[1];
-		if (group === undefined || holds(model, entry.when)) continue;
-		text = text.replace(new RegExp(`^\\t"[^"]*/packages/${group}/node_modules/\\.bin",\\n`, "m"), "");
-	}
-	return text;
+	const gone = new Set(
+		kit.entries
+			.filter((entry) => !holds(model, entry.when))
+			.flatMap((entry) => /^tooling-(.+)$/.exec(entry.name)?.[1] ?? []),
+	);
+	return withoutPathEntries(onlyTools(mise, names(kit.tools, model)), (entry) =>
+		[...gone].some((group) => entry.endsWith(`/packages/${group}/node_modules/.bin`)),
+	);
 }
 
 export function kitMiseLock(language: Language, mise: string): string | undefined {
 	const file = path.join(templateBase(language), "mise.lock");
 	if (!fs.existsSync(file)) return undefined;
-	const pinned = new Set(miseToolNames(mise));
-	const [head, ...blocks] = fs.readFileSync(file, "utf8").split(/\n(?=\[\[tools\.)/);
-	const kept = blocks.filter((block) => {
-		const name = lockedName(block);
-		return name !== undefined && pinned.has(name);
-	});
-	return [head, ...kept].join("\n");
-}
-
-function lockedName(block: string): string | undefined {
-	const header = /^\[\[tools\.(?:"([^"]+)"|([\w:.-]+))\]\]/.exec(block);
-	return header?.[1] ?? header?.[2];
+	return lockOnly(fs.readFileSync(file, "utf8"), new Set(readTools(mise).map((tool) => tool.name)));
 }
 
 export function hasUnlockedTools(mise: string, lock: string): boolean {
-	const locked = new Set(lock.split(/\n(?=\[\[tools\.)/).map(lockedName));
-	return miseToolNames(mise).some((name) => !locked.has(name));
-}
-
-function miseToolNames(mise: string): string[] {
-	const names: string[] = [];
-	let inTools = false;
-	for (const line of mise.split("\n")) {
-		if (/^\[.*\]\s*$/.test(line)) inTools = line.trim() === "[tools]";
-		else if (inTools) {
-			const key = toolKey(line);
-			if (key !== undefined) names.push(key);
-		}
-	}
-	return names;
+	const locked = lockedNames(lock);
+	return readTools(mise).some((tool) => !locked.has(tool.name));
 }
 
 export function addKitPackages(

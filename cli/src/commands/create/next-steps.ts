@@ -32,7 +32,9 @@ const explained = (step: string) => {
 };
 
 export function nextSteps(dir: string, state: NextStepsState): string[] {
-	const relative = path.relative(process.cwd(), dir);
+	const nearby = path.relative(process.cwd(), dir);
+	// A path that climbs out of the current folder reads better in full.
+	const relative = nearby.startsWith("..") ? path.resolve(dir) : nearby;
 	const identity =
 		state.identity === false
 			? ['git config --global user.name "Your Name"', "git config --global user.email you@example.com"]

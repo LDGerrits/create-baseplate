@@ -82,3 +82,11 @@ test("without mise the message gives the platform's install command", () => {
 	assert.equal(miseInstallCommand("win32"), "winget install jdx.mise");
 	assert.match(noMiseMessage("darwin"), /`curl https:\/\/mise\.run \| sh`/);
 });
+
+test("a game below the current folder is a relative cd; one outside it is the absolute path", () => {
+	const state = { installed: false, setup: "setup", commit: true, place: "" };
+	const inside = path.join(process.cwd(), "my game");
+	assert.equal(nextSteps(inside, state)[0], "cd 'my game'");
+	const outside = path.resolve(process.cwd(), "..", "..", "elsewhere", "my-game");
+	assert.equal(nextSteps(outside, state)[0], `cd ${outside}`);
+});

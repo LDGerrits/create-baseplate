@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { stringifyLike } from "../../base/json-text.ts";
 import type { AddOnChoices } from "../add-ons/questions.ts";
-import { type AgentTool, ALL_AGENT_TOOLS, isAgentTool } from "../agent-files/agent-tools.ts";
+import { type AgentTool, isAgentTool } from "../agent-files/agent-tools.ts";
 import type { GameSpec } from "./spec.ts";
 import type { Start } from "./start.ts";
 
@@ -43,17 +43,15 @@ export function readOrigin(dir: string): Origin | undefined {
 		adopted?: unknown;
 		agents?: unknown;
 	};
-	if (typeof origin.language !== "string") return undefined;
+	if (typeof origin.language !== "string" || !Array.isArray(origin.agents)) return undefined;
 	return {
 		name: typeof origin.name === "string" ? origin.name : undefined,
 		version: origin.version,
 		language: origin.language,
-		start: origin.start === "empty" ? "empty" : origin.adopted === undefined ? "starter" : undefined,
+		start: origin.start === "empty" || origin.start === "starter" ? origin.start : undefined,
 		addOns: origin.addOns ?? {},
 		adopted: origin.adopted === "agents" || origin.adopted === "tools" ? origin.adopted : undefined,
-		agents: Array.isArray(origin.agents)
-			? origin.agents.filter((agent): agent is AgentTool => typeof agent === "string" && isAgentTool(agent))
-			: ALL_AGENT_TOOLS,
+		agents: origin.agents.filter((agent): agent is AgentTool => typeof agent === "string" && isAgentTool(agent)),
 	};
 }
 

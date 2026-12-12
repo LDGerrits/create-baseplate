@@ -2,63 +2,48 @@ import fs from "node:fs";
 import path from "node:path";
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
+import {
+	addTools,
+	lockedNames,
+	type MiseFiles,
+	readTools,
+	removeTool,
+	splitLock,
+	toolBlock,
+	withLockBlocks,
+} from "./mise-file.ts";
 
 export const BIOME_TOOL = "aqua:biomejs/biome";
-
-const readText = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined);
 
 const hasBiomeConfig = (dir: string) =>
 	["biome.json", "biome.jsonc"].some((file) => fs.existsSync(path.join(dir, file)));
 
 export function ownsBiome(dir: string): boolean {
 	try {
-		const pkg = JSON.parse(readText(path.join(dir, "package.json")) ?? "{}") as Record<string, Record<string, string>>;
+		const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")) as Record<
+			string,
+			Record<string, string>
+		>;
 		return "@biomejs/biome" in { ...pkg.dependencies, ...pkg.devDependencies };
 	} catch {
 		return false;
 	}
 }
 
-export const withoutBiomePin = (text: string) =>
-	text.replace(new RegExp(`(?:^#[^\\n]*\\n)*^"${BIOME_TOOL}" = "[^"]+"\\n`, "m"), "");
+export const withoutBiomePin = (mise: string) => removeTool(mise, BIOME_TOOL);
 
-const pinsBiome = (mise: string) => /^\s*"?[\w:@/.-]*biome"?\s*=/m.test(mise);
-
-export function lockBlocks(lock: string): { head: string; blocks: { name: string; text: string }[] } {
-	const [head = "", ...blocks] = lock.split(/\n(?=\[\[tools\.)/);
-	return {
-		head,
-		blocks: blocks.map((text) => {
-			const header = /^\[\[tools\.(?:"([^"]+)"|([\w:.-]+))\]\]/.exec(text);
-			return { name: header?.[1] ?? header?.[2] ?? "", text };
-		}),
-	};
-}
-
-export function withBiomePin(dir: string, language: Language, edited?: string): { mise?: string; lock?: string } {
-	const miseText = edited ?? readText(path.join(dir, "mise.toml"));
-	if (miseText === undefined || !hasBiomeConfig(dir) || ownsBiome(dir)) return {};
+/** The project's files with Biome pinned and locked, when it has a biome.json and no Biome of its own. */
+export function withBiomePin(dir: string, language: Language, files: MiseFiles): MiseFiles {
+	if (!hasBiomeConfig(dir) || ownsBiome(dir)) return files;
 	const base = templateBase(language);
-	const baseMise = readText(path.join(base, "mise.toml")) ?? "";
-	const pin = new RegExp(`(?:^#[^\\n]*\\n)*^"${BIOME_TOOL}" = "[^"]+"\\n`, "m").exec(baseMise)?.[0];
-	const tools = /(\[tools\]\n(?:.*\n)*?)(\n\[|\n*$)/.exec(miseText);
-	if (pin === undefined || tools?.[1] === undefined) return {};
-	const out: { mise?: string; lock?: string } = {};
-	if (!pinsBiome(tools[1])) {
-		out.mise = miseText.replace(tools[0], `${tools[1].replace(/\n*$/, "\n")}${pin}${tools[2]}`);
+	const pin = toolBlock(fs.readFileSync(path.join(base, "mise.toml"), "utf8"), BIOME_TOOL);
+	if (pin === undefined) return files;
+	const pinned = readTools(files.mise).some((tool) => tool.name.endsWith("biome"));
+	let lock = files.lock;
+	const lockFile = path.join(base, "mise.lock");
+	if (lock !== undefined && fs.existsSync(lockFile) && !lockedNames(lock).has(BIOME_TOOL)) {
+		const block = splitLock(fs.readFileSync(lockFile, "utf8")).blocks.find((one) => one.name === BIOME_TOOL);
+		if (block !== undefined) lock = withLockBlocks(lock, [block]);
 	}
-	const lockFile = path.join(dir, "mise.lock");
-	const lock = readText(lockFile);
-	const baseLock = readText(path.join(base, "mise.lock"));
-	if (lock !== undefined && baseLock !== undefined && (out.mise !== undefined || pinsBiome(tools[1]))) {
-		const mine = lockBlocks(lock);
-		const block = lockBlocks(baseLock).blocks.find((one) => one.name === BIOME_TOOL);
-		if (block !== undefined && !mine.blocks.some((one) => one.name === BIOME_TOOL)) {
-			const at = mine.blocks.findIndex((one) => one.name > BIOME_TOOL);
-			const blocks = mine.blocks.map((one) => one.text.replace(/\n*$/, "\n"));
-			blocks.splice(at < 0 ? blocks.length : at, 0, block.text.replace(/\n*$/, "\n"));
-			out.lock = [mine.head.replace(/\n*$/, "\n"), ...blocks].join("\n");
-		}
-	}
-	return out;
+	return { mise: pinned ? files.mise : addTools(files.mise, pin), lock };
 }

@@ -8,6 +8,7 @@ import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard
 import { hintsFor } from "./hints.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
 import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { writtenSourceProblems } from "./source-problems.ts";
 import { generatedWrites, isShell, lockTools, movesFiles, runsCheck, shellStarted, writtenSince } from "./written.ts";
 
 const FORMATS = /\.(ts|tsx|js|mjs|cjs|json|jsonc)$/;
@@ -227,6 +228,7 @@ if (import.meta.main) {
 	} catch {
 		problems.push(...(await formatted));
 	}
+	problems.push(...writtenSourceProblems(root, linted));
 	if (typeChecks) problems.unshift(...(await typeCheck()));
 	problems.unshift(...locked);
 	if (problems.length > 0) problems.push(...hintsFor(problems.join("\n"), mappedIn(gameModel(root))));

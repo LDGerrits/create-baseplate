@@ -30,10 +30,6 @@ export function firstCommit(
 	const installed = install.state === "installed";
 	const unlocked = installed
 		? []
-		: [
-				...(stale.tools ? ["mise.lock doesn't record the tools until `mise lock`"] : []),
-				...(stale.packages ? ["pnpm-lock.yaml doesn't list the packages until `pnpm install`"] : []),
-				...(stale.wally ? ["wally.lock doesn't list the packages until `mise run install`"] : []),
-			];
+		: [...(stale.packages ? ["pnpm-lock.yaml doesn't list the packages until `pnpm install`"] : [])];
 	return unlocked.length > 0 ? { state: "waiting", unlocked } : { state: "now", checked: installed };
 }
