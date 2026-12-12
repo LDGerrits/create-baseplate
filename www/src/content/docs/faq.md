@@ -15,7 +15,7 @@ The template's agent files (`AGENTS.md`, the skills, the hooks and the agent too
 	"version": "0.3.0",
 	"language": "luau",
 	"start": "starter",
-	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "none", "assets": "none" }
+	"addOns": { "places": "single", "managed": "full" }
 }
 ```
 

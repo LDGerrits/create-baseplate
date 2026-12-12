@@ -150,12 +150,12 @@ test("a partially managed game's sync doesn't bring back the world's files", () 
 test("refuses to sync a game whose add-on this version doesn't have, rather than drop its agent files", () => {
 	const dir = createGame("--language", "typescript");
 	const pkg = recordOf(dir);
-	pkg.addOns = { ...pkg.addOns, state: "zustand" };
+	pkg.addOns = { ...pkg.addOns, places: "many" };
 	saveRecord(dir, pkg);
 	const before = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
 	const run = sync(dir);
 	assert.equal(run.status, 1);
-	assert.match(run.stdout, /--state zustand isn't a TypeScript choice/);
+	assert.match(run.stdout, /--places many isn't a choice/);
 	assert.equal(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), before, "nothing changed");
 });
 

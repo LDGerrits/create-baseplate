@@ -13,39 +13,33 @@ import {
 	plan,
 } from "../../.github/scripts/generate-matrix.ts";
 import { DEFAULT_LANGUAGE, type Language } from "../src/domain/add-ons/language.ts";
-import { addOnsByLanguage } from "../src/domain/add-ons/questions.ts";
+import { addOns } from "../src/domain/add-ons/questions.ts";
 import { test } from "./helpers.ts";
 
 for (const [language, generator] of Object.entries(generators) as [Language, (typeof generators)[Language]][]) {
-	const { allowed, allPairs, flagsOf, matrices, pairsOf, questions } = generator;
+	const { flagsOf, matrices, questions } = generator;
 	const flags = (games: Answers[]) => games.map(flagsOf);
 	const prefix = language === DEFAULT_LANGUAGE ? "" : `--language ${language}`;
 	const withPrefix = (rest: string) => [prefix, rest].filter((part) => part !== "").join(" ");
 
-	test(`${language}: the full set creates a game with no add-ons, and with each choice alone`, () => {
+	test(`${language}: the full set creates the game's every shape`, () => {
 		const created = flags(matrices.full);
 		assert.equal(created[0], prefix);
-		for (const addOn of addOnsByLanguage[language]) {
+		const shapes = addOns.reduce((count, addOn) => count * addOn.choices.length, 1);
+		assert.equal(new Set(created).size, shapes);
+		for (const addOn of addOns) {
 			for (const choice of addOn.choices) {
 				if (choice.value !== addOn.defaultValue) {
-					assert.ok(created.includes(withPrefix(`--${addOn.name} ${choice.value}`)), `--${addOn.name} ${choice.value}`);
+					assert.ok(
+						created.some((game) => game.includes(withPrefix(`--${addOn.name} ${choice.value}`))),
+						`--${addOn.name} ${choice.value}`,
+					);
 				}
 			}
 		}
 	});
 
-	test(`${language}: every two choices of different questions meet in some created game, in each set`, () => {
-		for (const set of [matrices.pull, matrices.full]) {
-			const covered = new Set(set.flatMap(pairsOf));
-			const missing = allPairs().filter((pair) => !covered.has(pair));
-			assert.deepEqual(missing, []);
-		}
-	});
-
-	test(`${language}: creates no game the CLI would refuse, and stays small`, () => {
-		for (const games of Object.values(matrices)) {
-			for (const game of games) assert.ok(allowed(game), flagsOf(game));
-		}
+	test(`${language}: every set stays small`, () => {
 		assert.ok(matrices.pull.length <= 15, `${matrices.pull.length} games`);
 		assert.ok(matrices.full.length <= 20, `${matrices.full.length} games`);
 	});
@@ -247,7 +241,7 @@ test("only the docs site and Markdown files outside the templates are docs", () 
 		false,
 		"a template's Markdown ships in every game",
 	);
-	assert.equal(docsOnly(["cli/template/luau/extras/data/lapis/AGENTS.md", "README.md"]), false);
+	assert.equal(docsOnly(["cli/template/luau/extras/managed/partial/AGENTS.md", "README.md"]), false);
 	assert.equal(docsOnly(["README.md", ".github/workflows/ci.yml"]), false);
 	assert.equal(docsOnly(["cli/src/docs.ts"]), false);
 	assert.equal(docsOnly(["README.mdx"]), false);

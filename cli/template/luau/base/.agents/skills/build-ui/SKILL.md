@@ -11,7 +11,12 @@ The UI root is `src/client/App.luau`: a `ScreenGui` with `ResetOnSpawn = false` 
 
 Draw with Roblox's instances, and size in rem, not pixels: `local rem = require(script.Parent.ui.Rem)` from `src/client/`, then `TextSize = function() return rem(1.5) end`. One rem is 16 pixels on a 1080p screen and follows the screen's size, so read it inside a function. When a second screen needs the same piece, make it a component in `src/client/ui/` with its story.
 
+<!-- when: starter=false -->
 What a component shows from outside itself comes from a controller; what only that component shows, such as an open panel, stays in its own `Vide.source`.
+<!-- end -->
+<!-- when: starter=true -->
+A component reads what it shows from outside itself from Charm signals, with `useAtom(getter)` from `ReplicatedStorage.Packages.VideCharm` (the State section of `AGENTS.md`); a controller sets them from what the server sends, and keeps no state for the UI. What only that component shows, such as an open panel, stays in its own `Vide.source`. Its story sets the signals it reads before rendering. A component that asks the server for something takes the request as a prop (`onClaim`), and the screen that places it passes the feature's controller's function, so the story needs no controller.
+<!-- end -->
 
 A story is a module that returns `CreateVideStory` with its controls and a function that builds the component:
 

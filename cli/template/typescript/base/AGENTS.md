@@ -114,7 +114,58 @@ A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeSc
 
 ## Player data
 
-This game has no data library yet. To save players' data, suggest ProfileStore to the user rather than calling `DataStoreService` by hand: saving written by hand loses data when a player joins a second server before the first saved, or a write fails, which ProfileStore's session locking and retries prevent. It brings the system that loads and saves each player's data, in `game/`.
+`PlayerDataService` (`src/server/player-data/player-data-service.ts`) loads each player's saved data with Lapis (`@rbxts/lapis`) when they join and saves it as it changes; a player whose data doesn't load is kicked to rejoin. To save a new field, add it to `PlayerData`, `DEFAULT_PLAYER_DATA` and `isPlayerData`, and give it to data saved before with a migration in `PLAYER_DATA_COLLECTION`'s `migrations`, all in `src/shared/player-data/player-data.ts`: Lapis rejects data `isPlayerData` doesn't accept, and the player is kicked. Studio's mock store never holds old data, so only `player-data.spec.ts` catches a missing migration: it runs what the first version saved through the migrations. Leave its `FIRST_SAVE` as it is.
+Studio saves to a mock store, forgotten when the server stops.
+
+The data lives in the store's `playerData` slice, keyed by player name. The server changes it with the slice's actions, `store.addCoins(player.Name, 1)`; a store subscription writes each change to the save, and the broadcaster sends each player their own (`ownPlayerDataAction` and `ownPlayerData` beside the slice), so a field added later never reaches other clients. A slice action takes the player's name first, as `addCoins` does, or clients get that change only with the full copy the broadcaster sends once a minute. The client reads the player's own with `usePlayerData()` (`src/client/player-data/use-player-data.ts`), as `App` does.
+
+`CoinsService` (`src/server/coins/coins-service.ts`) gives every player a coin a minute: the game's one change to saved data, an example to follow or delete, with `tests/e2e/coins.luau`, the end-to-end test to copy. `Coins` (`src/client/coins/coins.tsx`) shows them, taking the amount as a prop so its story can show any.
+
+## State
+
+State the UI shows lives in Reflex, one slice per game system: a producer holding the system's state and the actions that change it, beside the selectors that read it. Where a value goes:
+
+- A slice of the system that owns it: anything a component shows that comes from outside it, such as coins, a reward's cooldown or a round's time left. Controllers put there what the server sends, and keep no state for the UI themselves.
+- A component's `useState`: what only that component shows, such as an open panel. Move it to a slice when another component needs it.
+
+The server and every client hold the same slices, listed in `src/shared/slices.ts`. The server's store (`src/server/store.ts`) is the one to change: its broadcaster sends each action to the clients (of `playerData`, only their own player's), whose stores (`src/client/store.ts`) receive them. The player's saved data is the `playerData` slice, keyed by player name. State the server decides and players see (a round's phase, a score) is a new slice there too, and needs no remotes or controller: add it to `src/shared/slices.ts` and change it on the server's store. A slice only the client holds, such as a round's time the client counts down, joins the client's store alone:
+
+```ts
+// src/client/round/round-slice.ts
+import { createProducer } from "@rbxts/reflex";
+
+export interface RoundState {
+	readonly secondsLeft: number | undefined;
+}
+
+const initialState: RoundState = { secondsLeft: undefined };
+
+export const roundSlice = createProducer(initialState, {
+	setSecondsLeft: (state, secondsLeft: number | undefined): RoundState => ({ ...state, secondsLeft }),
+});
+
+export const selectSecondsLeft = (state: { readonly round: RoundState }) => state.round.secondsLeft;
+```
+
+```ts
+// src/client/store.ts
+import { combineProducers, createBroadcastReceiver } from "@rbxts/reflex";
+import { RunService } from "@rbxts/services";
+import { roundSlice } from "./round/round-slice";
+import { slices } from "../shared/slices";
+import { StoreNetwork } from "../shared/store-network";
+
+const events = StoreNetwork.createClient({});
+
+const receiver = createBroadcastReceiver({ start: () => events.start.fire() });
+
+events.dispatch.connect((actions) => receiver.dispatch(actions));
+
+export const store = combineProducers({ ...slices, round: roundSlice });
+if (RunService.IsRunning()) store.applyMiddleware(receiver.middleware);
+```
+
+A controller puts what the server sends into a client slice with its action (`store.setSecondsLeft(seconds)`). A component reads the store with `useSelector(selectSecondsLeft)` from `@rbxts/react-reflex`. A selector returns a value the state holds, not a table it makes, or the component renders again on every action; derive one with `createSelector`. Reflex's API is its README, `node_modules/@rbxts/reflex/README.md`.
 
 ## Packages
 <!-- kit -->

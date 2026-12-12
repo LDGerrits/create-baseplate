@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { languages } from "../src/domain/add-ons/language.ts";
-import { allAddOns, flagValuesOf } from "../src/domain/add-ons/questions.ts";
+import { addOns, valuesOf } from "../src/domain/add-ons/questions.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const DOCS = ["www/src/content/docs/cli.md", "www/src/content/docs/add-ons.md", "cli/README.md", "README.md"];
@@ -20,14 +20,12 @@ for (const doc of DOCS) {
 			...languages
 				.filter((language) => !text.includes(`\`${language.value}\``))
 				.map((language) => `--language ${language.value}`),
-			...allAddOns
-				.filter((one) => one.group === "shape")
-				.flatMap((addOn) => [
-					...(text.includes(`--${addOn.name}`) ? [] : [`--${addOn.name}`]),
-					...flagValuesOf(addOn.name)
-						.filter((value) => !text.includes(`\`${value}\``))
-						.map((value) => `--${addOn.name} ${value}`),
-				]),
+			...addOns.flatMap((addOn) => [
+				...(text.includes(`--${addOn.name}`) ? [] : [`--${addOn.name}`]),
+				...valuesOf(addOn)
+					.filter((value) => !text.includes(`\`${value}\``))
+					.map((value) => `--${addOn.name} ${value}`),
+			]),
 		];
 		assert.deepEqual(missing, []);
 	});

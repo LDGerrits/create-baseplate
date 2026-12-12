@@ -7,6 +7,7 @@ description: Build, restyle or check the game's UI: components, their stories an
 
 React from `@rbxts/react`. After starting Flamework, `src/client/runtime.client.tsx` mounts the root, `<App />` inside `<Providers>`. `mount` (`src/client/ui/mount.tsx`) renders it into the player's PlayerGui, in React's strict mode. `Providers` (`src/client/providers.tsx`) holds what every screen reads, the rem and the game's store when it has one: a new context goes there, not in the runtime. `App` (`src/client/app.tsx`) puts each screen in a `Layer` (`src/client/ui/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself:
 
+<!-- when: starter=false -->
 ```tsx
 // src/client/app.tsx
 import { Dependency } from "@flamework/core";
@@ -25,6 +26,23 @@ export function App() {
 	);
 }
 ```
+<!-- end -->
+<!-- when: starter=true -->
+```tsx
+// src/client/app.tsx
+import React from "@rbxts/react";
+import { RoundTimer } from "./round/round-timer";
+import { Layer } from "./ui/layer";
+
+export function App() {
+	return (
+		<Layer>
+			<RoundTimer />
+		</Layer>
+	);
+}
+```
+<!-- end -->
 
 Size in rem, not pixels: `const rem = useRem()` from `src/client/ui/rem.tsx`, then `UDim2.fromOffset(rem(12), rem(3))`. One rem is 16 pixels on a 1080p screen and follows the screen's size, so a screen fits a phone and a monitor; `Scale` parts and 1-pixel strokes stay as they are. Draw with Roblox's own instances:
 
@@ -47,6 +65,7 @@ export function StreakBar({ days }: { days: number }) {
 }
 ```
 
+<!-- when: starter=false -->
 A screen takes what it shows as props, so its story can show any state. A component that shows a controller's value takes the controller and subscribes in an effect (React 17 has no `useSyncExternalStore`):
 
 ```tsx
@@ -73,6 +92,37 @@ export function DailyRewardPanel({ controller }: { controller: DailyRewardContro
 ```
 
 What a component shows from outside itself comes from a controller, as above; what only that component shows, such as an open panel, stays in its own `useState`.
+<!-- end -->
+<!-- when: starter=true -->
+A component reads what it shows from outside itself from the Reflex store, with `useSelector` and the selector of the slice that owns it (the State section of `AGENTS.md`); a controller puts there what the server sends, and keeps no state for the UI. What only that component shows, such as an open panel, stays in its own `useState`. The root sits inside `<ReflexProvider producer={store}>`, `store` from `src/client/store.ts`. A component that shows the round's time:
+
+```tsx
+// src/client/round/round-timer.tsx
+import React from "@rbxts/react";
+import { useSelector } from "@rbxts/react-reflex";
+import { useRem } from "../ui/rem";
+import { selectSecondsLeft } from "./round-slice";
+
+export function RoundTimer() {
+	const rem = useRem();
+	const secondsLeft = useSelector(selectSecondsLeft);
+	return (
+		<textlabel
+			Text={secondsLeft === undefined ? "Waiting for players" : `${secondsLeft}s left`}
+			FontFace={Font.fromEnum(Enum.Font.BuilderSansBold)}
+			TextSize={rem(2)}
+			TextColor3={new Color3(1, 1, 1)}
+			BackgroundTransparency={1}
+			AnchorPoint={new Vector2(0.5, 0)}
+			Position={new UDim2(0.5, 0, 0, rem(1))}
+			AutomaticSize="XY"
+		/>
+	);
+}
+```
+
+Its story sets the state it shows on the store before rendering, inside the same provider. The store listens to the server only while the game runs, so in a story it holds what the story sets. A component that asks the server for something takes the request as a prop (`onClaim`), and the screen that places it passes the feature's controller's method, so the story needs no controller.
+<!-- end -->
 
 `exactOptionalPropertyTypes` is on, so a prop that may be passed `undefined` is typed `reward?: Reward | undefined`.
 

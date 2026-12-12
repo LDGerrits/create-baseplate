@@ -62,7 +62,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	else logger.success(`Created ${options.name} in ${options.dir}`);
 
 	const git = makeRepo(options.dir, options.git);
-	const install = await installGame(options.dir, options, stale.tools);
+	const install = await installGame(options.dir, options);
 	const plan = firstCommit(git, install, stale, git.state !== "repo" || hasGitIdentity(options.dir));
 	const commit: Commit = plan.state === "now" ? await commitGame(options.dir, plan.checked, options.json) : plan;
 
@@ -140,7 +140,6 @@ function makeRepo(dir: string, wanted: boolean): Git {
 async function installGame(
 	dir: string,
 	options: { install: boolean; json: boolean; ask: boolean; language: Language },
-	lock: boolean,
 ): Promise<Install> {
 	if (!options.install) return { state: "off" };
 	let mise = findMise();
@@ -148,7 +147,7 @@ async function installGame(
 	if (!mise.found) return { state: "no-mise" };
 	const spinner = progress(options.json);
 	spinner.start("Installing the tools and packages with mise");
-	const error = await installDependencies(dir, lock, options.language, (step) => spinner.message(step));
+	const error = await installDependencies(dir, false, options.language, (step) => spinner.message(step));
 	spinner.stop(error === undefined ? "Installed the tools and packages" : "Install failed");
 	if (error !== undefined) return { state: "failed", error };
 	return mise.addedToPath === undefined

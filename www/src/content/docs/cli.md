@@ -42,7 +42,7 @@ In a terminal it asks what no flag answers: the name, the language, whether to s
 	"committed": true,
 	"checked": true,
 	"installed": true,
-	"addOns": { "ui": "vide", "places": "single", "managed": "full", "state": "charm", "data": "profilestore", "components": "none", "assets": "none" },
+	"addOns": { "places": "single", "managed": "full" },
 	"warnings": [],
 	"nextSteps": ["cd my-game", "mise run check", "mise run dev"]
 }
@@ -123,7 +123,7 @@ pnpm dlx create-baseplate@<version> sync          # in the game's folder
 pnpm dlx create-baseplate@<version> sync --check  # change nothing; exit 1 if anything would change
 ```
 
-`sync` brings a game's agent files (`AGENTS.md`, skills, hooks and the agent tools' settings) up to that version's template, for the add-ons in `.baseplate/project.json`'s `addOns` (an empty project has none), and keeps the game's own edits. It exits with 1 when an edit clashes with the template's change, leaving the template's version beside the file as `<file>.baseplate-new`. A starter game normally doesn't need it run by hand: Renovate moves the `version` in `.baseplate/project.json` and the game's workflow runs the sync. An empty project has no Renovate setup, so it stays on its version until you move it: change that version in `.baseplate/project.json` and run `mise run install`, which runs `sync` (an agent does this too: its guard blocks `pnpm dlx`). With `BASEPLATE_CLI` set to a build's `dist/index.js`, `mise run install` runs that build's `sync` instead, as for a version not on npm; so do `mise run add` and `mise run doc`. See [keeping the agent files current](/agents/#keeping-the-agent-files-current).
+`sync` brings a game's agent files (`AGENTS.md`, skills, hooks and the agent tools' settings) up to that version's template, for the game's shape in `.baseplate/project.json`'s `addOns` (an empty project has none), and keeps the game's own edits. It exits with 1 when an edit clashes with the template's change, leaving the template's version beside the file as `<file>.baseplate-new`. A starter game normally doesn't need it run by hand: Renovate moves the `version` in `.baseplate/project.json` and the game's workflow runs the sync. An empty project has no Renovate setup, so it stays on its version until you move it: change that version in `.baseplate/project.json` and run `mise run install`, which runs `sync` (an agent does this too: its guard blocks `pnpm dlx`). With `BASEPLATE_CLI` set to a build's `dist/index.js`, `mise run install` runs that build's `sync` instead, as for a version not on npm; so do `mise run add` and `mise run doc`. See [keeping the agent files current](/agents/#keeping-the-agent-files-current).
 
 `sync` also sets the tools Baseplate's tooling runs (Rojo, Lune, luau-lsp, ree, rur, ror and rbx-merge) to the versions that version's tooling was built for, in `mise.toml`, with their entries in `mise.lock` taken from the template's lock. The tooling lists those versions in `.baseplate/tooling/kit-tools.json`; the check (its `pins` step) and `mise run doctor` fail where `mise.toml` pins one at another version, the guard keeps agents from moving one, and the game's Renovate leaves them alone, so they move only with create-baseplate. A project that existed before Baseplate (`adopt`) keeps its own pins.
 

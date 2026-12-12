@@ -3,23 +3,19 @@ import { test } from "node:test";
 import { settleChoices } from "../src/domain/add-ons/questions.ts";
 
 test("settleChoices fills each question's default", () => {
-	assert.deepEqual(settleChoices("luau", {}), {
-		choices: { ui: "vide", places: "single", managed: "full", state: "charm", data: "profilestore" },
-	});
-	assert.deepEqual(settleChoices("typescript", {}), {
-		choices: { ui: "react", places: "single", managed: "full", state: "reflex", data: "lapis" },
-	});
+	assert.deepEqual(settleChoices({}), { choices: { places: "single", managed: "full" } });
 });
 
 test("settleChoices takes the game's shape", () => {
-	const settled = settleChoices("luau", { places: "multi", managed: "partial" });
-	assert.ok("choices" in settled);
-	assert.equal(settled.choices.places, "multi");
-	assert.equal(settled.choices.managed, "partial");
+	const settled = settleChoices({ places: "multi", managed: "partial" });
+	assert.deepEqual(settled, { choices: { places: "multi", managed: "partial" } });
 });
 
-test("settleChoices refuses a library the game's template doesn't have", () => {
-	assert.deepEqual(settleChoices("luau", { state: "reflex" }), {
-		problem: "--state reflex isn't a Luau choice: a Luau game takes charm.",
+test("settleChoices refuses a choice or a question the game doesn't have", () => {
+	assert.deepEqual(settleChoices({ places: "many" }), {
+		problem: "--places many isn't a choice: --places takes single, multi.",
+	});
+	assert.deepEqual(settleChoices({ state: "charm" }), {
+		problem: "--state charm isn't a choice: --state isn't a question.",
 	});
 });

@@ -28,7 +28,7 @@ The first question is the language, a fork in the road: `--language luau` (the d
 | ---------------------- | ------------------------------------------------------------------------------------- |
 | `cli/`                 | `create-baseplate`: prompts or flags, copies the template                             |
 | `cli/template/<language>/base/`   | A language's game template (`typescript`, `luau`): a complete project that passes its own checks |
-| `cli/template/<language>/extras/` | That language's add-ons, one folder per choice: the starter's libraries, places and managed |
+| `cli/template/<language>/extras/` | That language's shape add-ons, one folder per choice: managed, and the notes places carries |
 | `www/`                 | The docs site: Astro with Starlight, with `llms.txt` for agents                       |
 
 ## License
