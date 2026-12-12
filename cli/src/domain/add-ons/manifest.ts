@@ -9,25 +9,10 @@ export interface TextReplacement {
 	to: string;
 }
 
-export interface Variant {
-	when: string;
-	files?: string;
-	replaceText?: TextReplacement[];
-}
-
 export interface Manifest {
-	dependencies?: Record<string, string>;
-	serverDependencies?: Record<string, string>;
-	removeDependencies?: string[];
-	include?: string[];
 	removeFiles?: string[];
-	agents?: string;
 	replaceAgentsSection?: string;
 	replaceText?: TextReplacement[];
-	byUi?: Record<string, { dependencies?: Record<string, string>; agents?: string }>;
-	byManaged?: Record<string, { files?: string; agents?: string }>;
-	variants?: Variant[];
-	conflicts?: Record<string, Record<string, string>>;
 }
 
 export const manifestOf = (language: Language, name: string, value: string): Manifest | undefined => {

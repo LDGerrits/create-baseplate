@@ -9,41 +9,31 @@ Thanks for helping. [AGENTS.md](AGENTS.md) explains the repo's parts and how to 
 - **Changesets:** a change to `cli/src` or `cli/template` needs one: `pnpm changeset`, pick the bump, and say what changed for someone creating a game. CI fails without it.
 - **Bugs:** open an issue with your game's `.baseplate/project.json`; the template asks for the rest.
 
+## A library
+
+The starter has one library for each part of a game (the UI, client state, player data), chosen for it, and no flag to pick another. They are the starter's own code: `cli/template/<language>/base/` holds their files, their section of its `AGENTS.md` and their packages (Wally's in `wally.toml`, or npm's in `package.json`) with the lockfile, so base's own `mise run check` tests the game people get. A new library is a proposal to replace one, so open an issue first and say which, and why it's the better default. Pin its packages in base's manifest, where Renovate finds them (Renovate reads Wally pins (`@=`) from Wally's registry); an npm package waits two weeks, as a created game's pnpm requires, and one that must skip the wait goes in both `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` and Renovate's rule.
+
+Where the kit's text depends on the library, as the `build-ui` skill's does on how a component reads state, mark it: `<!-- when: starter=true -->` keeps a block in a starter and drops it from an empty or adopted project (see "The kit").
+
 ## A new add-on
 
-The starter has one library for each part of a game (the UI, client state, player data), chosen for it, and no flag to pick another; a new one is a proposal to replace one, so open an issue first and say which, and why it's the better default. What a user picks is the game's shape, `--places` and `--managed`, which are add-ons too. The rest of this section is how such a choice is built.
-
-Add-ons belong to a language: a TypeScript choice and a Luau one are separate folders, each with the libraries and tools that language's developers use. A choice is a folder, `cli/template/<language>/extras/<question>/<choice>/`, holding:
+What a user picks is the game's shape, `--places` and `--managed`, which are add-ons: a choice of a question that changes the files a game has. Add-ons belong to a language: a TypeScript choice and a Luau one are separate folders. A choice is a folder, `cli/template/<language>/extras/<question>/<choice>/`, holding:
 
 - `addon.json`: the manifest, below.
-- `AGENTS.md`: its section for the game's `AGENTS.md`, starting with a `## ` heading; it goes with the sections on the game's code, before "Releases and updates".
-- `files/`: copied over the game, in place. An add-on that is only packages and an `AGENTS.md` section has none.
-- `mise.toml` (a tool only): its pinned tools, added to the game's `[tools]`. A task, and the script it runs, belong to the kit (below), not to an add-on.
+- `AGENTS.md`: the section that replaces the game's section of the same heading (`replaceAgentsSection`), starting with a `## ` heading.
+- `files/`: copied over the game, in place. A choice that only edits text has none.
 
-A new question, or a choice of an existing one, also goes in its language's list in `addOnsByLanguage` in `cli/src/domain/add-ons/questions.ts` (its flag, question, choices with label and hint, default and whether it allows `none`), in `www/src/content/docs/cli.md`, `add-ons.md` and `layout.md`, and in both READMEs; a test fails until the docs name it. CI creates games with every choice, alone and with the others, from that list.
+A new question, or a choice of an existing one, also goes in `addOns` in `cli/src/domain/add-ons/questions.ts` (its flag, question, choices with label and default), in `www/src/content/docs/cli.md`, `add-ons.md` and `layout.md`, and in both READMEs; a test fails until the docs name it. CI creates a game of every combination of the choices.
 
 ### The manifest
 
 | Field | Required | What |
 | --- | --- | --- |
-| `dependencies` | no | Packages to add, pinned to exact versions. TypeScript: npm packages for `package.json`'s `dependencies`, `{ "@rbxts/charm": "0.11.1" }`. Luau: Wally packages for `wally.toml`'s `[dependencies]`, by alias, `{ "Charm": "littensy/charm@=0.11.1" }`. |
-| `serverDependencies` | no | Luau: Wally packages only the server loads, for `wally.toml`'s `[server-dependencies]`, such as ProfileStore. |
-| `removeDependencies` | no | Packages the choice replaces, removed from `dependencies` or `devDependencies` (in Luau, by alias from any table of `wally.toml`). |
-| `agents` | no | Its section of the game's `AGENTS.md`, relative to its folder, when not its own `AGENTS.md`: `"../shared/AGENTS.md"`, for a section several choices share and mark (`<!-- when: data=lapis -->`) where they differ. |
-| `include` | no | Folders of files several choices of a question share, relative to the add-on's folder, copied before its `files/`: `["../shared/files"]`. A folder without an `addon.json`, such as `extras/data/shared/`, is no choice. A variant's `files` can name one the same way. |
 | `removeFiles` | no | Base files or folders the choice replaces or drops, deleted before `files/` is copied. |
-| `replaceAgentsSection` | no | The heading of the game's `AGENTS.md` section that this choice's `AGENTS.md` replaces (`"UI"`), instead of adding a section. |
+| `replaceAgentsSection` | no | The heading of the game's `AGENTS.md` section that this choice's `AGENTS.md` replaces (`"World and Studio"`). |
 | `replaceText` | no | Exact edits to the game's files: `[{ "file": "mise.toml", "from": "…", "to": "…" }]`. The CLI fails if `from` isn't there, so a template change can't silently skip an edit. |
-| `byUi` | no | What changes with the UI choice: `{ "vide": { "dependencies": {…}, "agents": "AGENTS.vide.md" } }` uses those dependencies in place of `dependencies`, and that file in place of `AGENTS.md`, when the game uses Vide. |
-| `byManaged` | no | What changes with the managed question: `{ "partial": { "files": "files-partial", "agents": "AGENTS.partial.md" } }` copies that folder over `files/` and uses that file in place of `AGENTS.md` when Rojo manages only the code. |
-| `variants` | no | Files and edits for a combination of other questions' choices: `[{ "when": "data=lapis\|profilestore, ui=vide", "files": "files-vide", "replaceText": [...] }]`. Each variant whose `when` holds is applied after `files/`, in order; `when` is written as an `AGENTS.md` marker's condition. The data add-ons use it for their UI files, and the state add-ons to start with the player's copy of their data. |
-| `conflicts` | no | Choices of other questions this one can't go with, and why: `{ "ui": { "vide": "Reflex has no Vide binding: with --ui vide, choose --state charm or none." } }`. The CLI refuses the pair with that message, the prompts hide it, and CI leaves it out. |
 
-An add-on's `AGENTS.md` can vary by the other questions' choices without a file per case: a line ending in `<!-- when: data=lapis|profilestore -->` is kept only where each question named has one of the values listed (`state=none` for none; a question that doesn't exist fails), and a block from a `<!-- when: … -->` line to an `<!-- end -->` line the same way; the markers go.
-
-Add-ons apply in the order of the language's questions, except that state goes after player data, so a state library's variant can replace what the data add-on wrote (`use-player-data.ts`), and the managed question's `partial` choice goes last. That choice is the one add-on that changes the others: as it is applied last, so its `replaceText` sees the game as the other add-ons left it, and an add-on whose files or notes name the world gives `byManaged` a variant. `--places multi` takes a variant of its notes (`AGENTS.partial.md`, `README-layout.partial.md`) and skips the world in `multi-place-typescript.ts` and `multi-place-luau.ts` too.
-
-Pin packages in `addon.json` and tools in the add-on's `mise.toml`, where Renovate finds them; Renovate reads Wally pins (`@=`) from Wally's registry. An npm package in a template waits two weeks, as a created game's pnpm requires; one that must skip the wait goes in both `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` and Renovate's rule.
+Add-ons apply in the order of the questions, `managed` last: as it is applied last, its `replaceText` sees the game as the other add-ons left it. `--places multi` takes a variant of its notes (`AGENTS.partial.md`, `README-layout.partial.md`) when the game is also `partial`, and skips the world in `multi-place-typescript.ts` and `multi-place-luau.ts` too.
 
 An add-on doesn't change `.baseplate/tooling/`: the tooling is one artifact per language that `create-baseplate sync` replaces whole, so it reads what the game has (`.baseplate/project.json` and its files, through `lib/game.ts`) and switches itself. A task or script for a choice goes in the template's tooling with a condition in `kit.json`.
 
@@ -65,4 +55,4 @@ A skill or rule file of the kit may carry markers of its own, with the same cond
 
 `base/AGENTS.md` is written for the starter and marked for the empty project (`cli/src/domain/kit/agents.ts`): `<!-- kit -->` on the line after a `## ` heading makes the section the kit's (`<!-- kit when: managed=partial -->` where a condition holds); `<!-- when: starter=true -->` at the end of a line keeps that line where the condition holds, in a starter's file too, so a line can have a variant for each case; a section without a marker is the starter's. The empty project's intro, "Where code goes" and "Tests" are written from its Rojo project. A condition names a field of the model, which a test checks; the starter's words (`features/`, its libraries) stay out of the kit's sections, which a test checks too. The tasks are `tasks.toml`'s tables (`[check]`, `["test:engine"]`), which `mise.toml` includes; a game's own task of the same name in `mise.toml` takes precedence.
 
-Develop the add-on in a game created by the CLI (`pnpm --filter create-baseplate build`, then `BASEPLATE_TOOLING_TESTS=1 node cli/dist/index.js <folder> --language <language> --<question> <choice>`, which keeps the hooks' and scripts' own tests in the game), where its check runs, and copy the files back. Add a test to `cli/test/create.test.ts` that creates a game with it.
+Develop an add-on in a game created by the CLI (`pnpm --filter create-baseplate build`, then `BASEPLATE_TOOLING_TESTS=1 node cli/dist/index.js <folder> --language <language> --<question> <choice>`, which keeps the hooks' and scripts' own tests in the game), where its check runs, and copy the files back. Add a test to `cli/test/create.test.ts` that creates a game with it.

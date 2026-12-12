@@ -9,11 +9,17 @@ private = true
 shared-packages = "game.ReplicatedStorage.Packages"
 
 [dependencies]
+Charm = "littensy/charm@=0.11.1"
+CharmSync = "littensy/charm-sync@=0.4.1"
 Janitor = "howmanysmall/janitor@=1.18.3"
 Remo = "littensy/remo@=1.5.3"
 Signal = "sleitnick/signal@=2.0.3"
 t = "osyrisrblx/t@=3.1.1"
 Vide = "centau/vide@=0.4.1"
+VideCharm = "littensy/vide-charm@=0.4.1"
+
+[server-dependencies]
+ProfileStore = "lm-loleris/profilestore@=1.0.3"
 
 [dev-dependencies]
 Jest = "jsdotlua/jest@=3.10.0"

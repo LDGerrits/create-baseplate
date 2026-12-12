@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { firstCommit } from "../src/commands/create/outcome.ts";
 
-const fresh = { packages: false, wally: false, tools: false };
+const fresh = { packages: false };
 
 test("firstCommit makes no commit without a repo", () => {
 	assert.deepEqual(firstCommit({ state: "off" }, { state: "installed" }, fresh), { state: "no-repo" });
@@ -10,7 +10,7 @@ test("firstCommit makes no commit without a repo", () => {
 });
 
 test("firstCommit commits now when installed, so the commit hook runs the check", () => {
-	assert.deepEqual(firstCommit({ state: "repo" }, { state: "installed" }, { ...fresh, tools: true }), {
+	assert.deepEqual(firstCommit({ state: "repo" }, { state: "installed" }, fresh), {
 		state: "now",
 		checked: true,
 	});
@@ -20,17 +20,11 @@ test("firstCommit commits unchecked when nothing is installed and the lockfiles 
 	assert.deepEqual(firstCommit({ state: "repo" }, { state: "off" }, fresh), { state: "now", checked: false });
 });
 
-test("firstCommit waits for an install when the add-ons left lockfiles behind", () => {
-	assert.deepEqual(
-		firstCommit({ state: "repo" }, { state: "failed", error: "x" }, { ...fresh, tools: true, wally: true }),
-		{
-			state: "waiting",
-			unlocked: [
-				"mise.lock doesn't record the tools until `mise lock`",
-				"wally.lock doesn't list the packages until `mise run install`",
-			],
-		},
-	);
+test("firstCommit waits for an install when the project's lockfile is missing", () => {
+	assert.deepEqual(firstCommit({ state: "repo" }, { state: "failed", error: "x" }, { packages: true }), {
+		state: "waiting",
+		unlocked: ["pnpm-lock.yaml doesn't list the packages until `pnpm install`"],
+	});
 });
 
 test("firstCommit waits for git to know who commits", () => {

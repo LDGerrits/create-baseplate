@@ -263,14 +263,34 @@ version = "1.2.7"
 dependencies = [["collections", "jsdotlua/collections@1.2.7"]]
 
 [[package]]
+name = "littensy/charm"
+version = "0.11.1"
+dependencies = []
+
+[[package]]
+name = "littensy/charm-sync"
+version = "0.4.1"
+dependencies = [["Charm", "littensy/charm@0.11.1"]]
+
+[[package]]
 name = "littensy/remo"
 version = "1.5.3"
 dependencies = [["Promise", "evaera/promise@4.0.0"]]
 
 [[package]]
+name = "littensy/vide-charm"
+version = "0.4.1"
+dependencies = [["Charm", "littensy/charm@0.11.1"], ["Vide", "centau/vide@0.4.1"]]
+
+[[package]]
+name = "lm-loleris/profilestore"
+version = "1.0.3"
+dependencies = []
+
+[[package]]
 name = "local/game"
 version = "0.1.0"
-dependencies = [["Janitor", "howmanysmall/janitor@1.18.3"], ["Remo", "littensy/remo@1.5.3"], ["Signal", "sleitnick/signal@2.0.3"], ["Vide", "centau/vide@0.4.1"], ["t", "osyrisrblx/t@3.1.1"], ["Jest", "jsdotlua/jest@3.10.0"], ["JestGlobals", "jsdotlua/jest-globals@3.10.0"], ["UILabs", "pepeeltoro41/ui-labs@2.4.2"]]
+dependencies = [["Charm", "littensy/charm@0.11.1"], ["CharmSync", "littensy/charm-sync@0.4.1"], ["Janitor", "howmanysmall/janitor@1.18.3"], ["Remo", "littensy/remo@1.5.3"], ["Signal", "sleitnick/signal@2.0.3"], ["Vide", "centau/vide@0.4.1"], ["VideCharm", "littensy/vide-charm@0.4.1"], ["t", "osyrisrblx/t@3.1.1"], ["ProfileStore", "lm-loleris/profilestore@1.0.3"], ["Jest", "jsdotlua/jest@3.10.0"], ["JestGlobals", "jsdotlua/jest-globals@3.10.0"], ["UILabs", "pepeeltoro41/ui-labs@2.4.2"]]
 
 [[package]]
 name = "osyrisrblx/t"

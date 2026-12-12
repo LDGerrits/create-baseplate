@@ -82,8 +82,7 @@ test("records which CLI and add-ons made the game", () => {
 	assert.equal(record.name, "coin-rush");
 	assert.equal(record.version, cli.version);
 	assert.equal(record.language, "typescript");
-	assert.equal(record.addOns.state, "reflex");
-	assert.equal(record.addOns.ui, "react");
+	assert.deepEqual(record.addOns, { places: "single", managed: "full" });
 	assert.equal(pkg.baseplate, undefined, "the record isn't in package.json");
 	assert.doesNotMatch(pkg.description ?? "", /template/i, "a game, not the template");
 });
@@ -96,32 +95,30 @@ test("makes a git repo", () => {
 	assert.match(log.stdout, /Initial commit from create-baseplate/);
 });
 
-test("leaves the first commit to setup when the add-ons' packages aren't in the lockfile yet", () => {
-	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--language", "typescript");
-	assert.equal(run.status, 0, run.stderr);
-	const result = JSON.parse(run.stdout) as {
-		git: boolean;
-		committed: boolean;
-		warnings: string[];
-		nextSteps: string[];
-	};
-	assert.equal(result.git, true);
-	assert.equal(result.committed, false);
-	assert.match(result.warnings.join("\n"), /Nothing is committed yet/);
-	assert.match(result.nextSteps.join("\n"), /index\.js setup\nmise run dev$/);
-	const log = spawnSync("git", ["log"], { cwd: path.join(cwd, "my-game"), encoding: "utf8" });
-	assert.notEqual(log.status, 0, "no commit yet");
-});
+for (const language of ["luau", "typescript"]) {
+	test(`commits a ${language} starter at once: its lockfiles list its packages`, () => {
+		const cwd = tempDir();
+		const run = create(cwd, "my-game", "--language", language);
+		assert.equal(run.status, 0, run.stderr);
+		const result = JSON.parse(run.stdout) as { git: boolean; committed: boolean; warnings: string[] };
+		assert.equal(result.git, true);
+		assert.equal(result.committed, true, result.warnings.join("\n"));
+		const lock = fs.readFileSync(
+			path.join(cwd, "my-game", language === "luau" ? "wally.lock" : "pnpm-lock.yaml"),
+			"utf8",
+		);
+		assert.match(lock, language === "luau" ? /ProfileStore/ : /@rbxts\/lapis/, "the libraries are locked");
+	});
+}
 
-test("leaves the first commit until mise.lock records the tools an add-on brings", () => {
+test("leaves an empty project's first commit to setup until its packages are locked", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game");
+	const run = create(cwd, "my-game", "--language", "typescript", "--start", "empty");
 	assert.equal(run.status, 0, run.stderr);
-	const result = JSON.parse(run.stdout) as { git: boolean; committed: boolean; warnings: string[] };
-	assert.equal(result.git, true, result.warnings.join("\n"));
+	const result = JSON.parse(run.stdout) as { committed: boolean; warnings: string[]; nextSteps: string[] };
 	assert.equal(result.committed, false);
-	assert.match(result.warnings.join("\n"), /Nothing is committed yet/);
+	assert.match(result.warnings.join("\n"), /Nothing is committed yet: pnpm-lock\.yaml doesn't list the packages/);
+	assert.match(result.nextSteps.join("\n"), /index\.js setup\nmise run dev$/);
 	const log = spawnSync("git", ["log"], { cwd: path.join(cwd, "my-game"), encoding: "utf8" });
 	assert.notEqual(log.status, 0, "no commit yet");
 });
