@@ -417,8 +417,8 @@
 				"starter": false
 			},
 			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "to check what the tests and story pictures can't (characters, physics, the whole UI in play)",
-			"to": "to check what the check can't (characters, physics, the game in play)"
+			"from": "to check what the tests and story pictures can't (the game in play)",
+			"to": "to check what the check can't (the game in play)"
 		},
 		{
 			"when": {

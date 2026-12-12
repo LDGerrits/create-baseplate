@@ -39,7 +39,7 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 - `write-tests`: a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong. <!-- when: starter=true -->
 - `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
-- `drive-studio`: playing the game in real Studio: characters, physics, its output, a screenshot.
+- `drive-studio`: playing the game in real Studio: its output, a screenshot.
 - `upgrade`: a Renovate update, a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update. <!-- when: starter=true -->
 - `upgrade`: a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update. <!-- when: starter=false -->
 
@@ -67,7 +67,7 @@ The server takes what clients send only through Remo remotes ([Remo](https://git
 
 - A module's logic: a spec, `<Name>.spec.luau` beside the code, with Jest from `ReplicatedStorage.DevPackages.JestGlobals`.
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
-- Physics (a character's walk or fall), `Touched`, a Humanoid that isn't a player's character, or real DataStore limits, which the offline tests don't simulate: an engine spec, `<Name>.engine.spec.luau`, run in real Roblox by `mise run test:engine`. A player's character, and its Humanoid's damage and death, ree does emulate: test them end to end.
+- What ree doesn't emulate (it names the member, or a wait never ends) or real DataStore limits: an engine spec, `<Name>.engine.spec.luau`, run in real Roblox by `mise run test:engine`.
 
 A failing test's trace names the instance and the file: `ServerScriptService.shop.ShopService.spec:22 → src/server/shop/ShopService.spec.luau:22`.
 
