@@ -7,7 +7,7 @@ name: Lock mise tools and Wally packages
 on:
   push:
     branches: ["renovate/**"]
-    paths: ["**/mise.toml", "**/mise.lock", "**/wally.toml"]
+    paths: ["**/mise.toml", "**/mise.lock", "**/wally.toml", ".github/workflows/**", "**/cloud-setup.sh"]
 
 permissions:
   contents: write
@@ -52,6 +52,9 @@ jobs:
           for manifest in $(git ls-files -- '*wally.toml'); do
             (cd "$(dirname "$manifest")" && mise install --quiet github:UpliftGames/wally && mise exec -- wally install)
           done
+          # A mise update changes the version beside its SHA-256s in cloud-setup.sh; the sums come from the
+          # release's own SHASUMS256.txt, which check-mise-pins.ts checks them against.
+          mise exec node@24 -- node .github/scripts/check-mise-pins.ts --write
           if git diff --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
