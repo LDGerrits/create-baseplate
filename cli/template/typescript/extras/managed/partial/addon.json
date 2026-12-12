@@ -75,11 +75,6 @@
 			"to": ""
 		},
 		{
-			"file": "AGENTS.md",
-			"from": "and for the map its file in `world/`.",
-			"to": "and for the map, the place in Studio (`.agents/skills/drive-studio/SKILL.md`)."
-		},
-		{
 			"file": "README.md",
 			"from": "1. Run `mise run dev` (with the place's name, in a game with several places) and press Play in Studio.",
 			"to": "1. Run `mise run dev` (with the place's name, in a game with several places), open your place in Studio, press Connect in Rojo's plugin, and press Play."

@@ -2,8 +2,6 @@
 
 A Roblox game in TypeScript: roblox-ts compiled by Sloptor, placed in the game by Rojo, with Flamework for services and controllers and React for the UI. The code runs as Luau, not JavaScript (see roblox-ts is not JavaScript).
 
-Read this file on its own: printed with other files in one command, it is cut off in the middle.
-
 ## Look it up, don't recall it
 <!-- kit -->
 
@@ -16,11 +14,6 @@ What you remember of roblox-ts, this project's libraries and the Roblox API is l
 - Any other package: its `README.md` and `.d.ts` files in `node_modules/<name>/`.
 - Other tools: `<tool> --help`, and the skills below for how this game uses them.
 - How this game is set up (the check, tests, UI, the world, publishing, its keys): `mise run doc <topic>`, Baseplate's docs for the version this game came from; `mise run doc` lists the topics.
-
-Before you change something, look at what's there: the code that calls it, and where it lands (`mise run where <path>`). <!-- when: starter=false -->
-Before you change something, look at what's there: the code that calls it, where it lands (`mise run where <path>`), and for the map its file in `world/`. <!-- when: starter=true -->
-
-Where this file and the code disagree, the code is right: follow it, and say so when you report back.
 
 ## Checking your work
 <!-- kit -->
@@ -85,11 +78,11 @@ React from `@rbxts/react`. Look at each component's picture: `mise run ui` rende
 ## World and Studio
 <!-- kit -->
 
-The map and lighting live in `world/` as files; code reaches them through the types in `src/world.d.ts`, such as `Workspace.SpawnLocation`. Each instance is an `.rbxm`, one `Model` per area or asset. Build and change them in Studio through its MCP, and `mise run save` the edits (`.agents/skills/edit-world/SKILL.md`). Without Studio, don't read that skill: make what the feature needs from code when the server starts, and tell the user. To see what's in a model, `rbx-merge textconv <file>`; review a change with `git diff` once `mise run install` has set up rbx-merge. Edit a file by hand only for a service's settings, in `world/*.project.json`.
+The map and lighting live in `world/` as files; code reaches them through the types in `src/world.d.ts`, such as `Workspace.SpawnLocation`. Each instance is an `.rbxm`. Build and change them in Studio through its MCP, and `mise run save` the edits (`.agents/skills/edit-world/SKILL.md`). Without Studio, don't read that skill: make what the feature needs from code when the server starts, and tell the user. To see what's in a model, `rbx-merge textconv <file>`; review a change with `git diff` once `mise run install` has set up rbx-merge. Edit a file by hand only for a service's settings, in `world/*.project.json`.
 
 Which services `world/` maps, where to put what (what clients need in `ReplicatedStorage.Assets`, the server's in `ServerStorage`), and the map checks the check and `mise run save` run are in the edit-world skill.
 
-`Workspace` streams (`StreamingEnabled`), so the client may not have a part yet: client code waits for it (`WaitForChild` with a timeout), while server code indexes the world directly, as the generated types allow. A model the client must have whole gets `ModelStreamingMode` `Atomic` (streams in whole) or `Persistent` (always present).
+`Workspace` streams (`StreamingEnabled`), so the client may not have a part yet: client code waits for it (`WaitForChild` with a timeout), while server code indexes the world directly, as the generated types allow.
 
 ## roblox-ts is not JavaScript
 <!-- kit -->
@@ -115,8 +108,3 @@ If the package's scope is new, such as `@rbxts-js`, mount it under `ReplicatedSt
 <!-- kit -->
 
 You make a release ready and the user ships it: a hook stops `mise run publish`, Studio's Open Cloud tools and Luau run in Studio that reaches the live game's data. `mise run doc publishing` says how the game is published. After the user has published to dev, `mise run errors <version>` reads the new errors, with stack traces, with a read-only key.
-
-## Writing for people
-<!-- kit -->
-
-Comments, commit messages and pull requests are read by someone who never saw this conversation. Say what the code does and why, not how you got there. When you report back, say how you checked the work: the check passed, which pictures you looked at, what you played in Studio.
