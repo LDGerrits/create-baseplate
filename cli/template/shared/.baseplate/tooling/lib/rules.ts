@@ -2,16 +2,13 @@
 // tests named so they never run or left focused, packages loaded twice, a place that doesn't build.
 // Stack rules run for a game that uses the stack they are about (Remo or Flamework's networking for
 // remotes taken without validators; ProfileStore or Lapis for player data saved by hand), and for a
-// starter game. Convention rules, below, are how the starter lays out and covers a game: they run for a
-// starter game and, for another project, only when .baseplate/project.json turns one on,
-// `"rules": { "naming": true }`. A starter game turns one off the same way
-// (`"naming": false`), or on (`"specs": true`) one that is off until it does, and the check says
-// which of the ones on by default are off each time it passes. Agents follow the rules left on and
-// never turn one off themselves (the guard hook stops them); that is the user's call.
+// starter game. Convention rules, below, are how the starter lays out and covers a game: they are off
+// until .baseplate/project.json turns one on, `"rules": { "naming": true }`. Agents follow the rules
+// turned on and never turn one off themselves (the guard hook stops them); that is the user's call.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, isStarter, RECORD_FILE, recordIn, type Stack } from "./game.ts";
+import { gameRoot, RECORD_FILE, recordIn, type Stack } from "./game.ts";
 
 export const RULES = {
 	naming: "file and folder names follow the template's case",
@@ -22,8 +19,6 @@ export const RULES = {
 } as const;
 
 export type Rule = keyof typeof RULES;
-
-export const OFF_BY_DEFAULT: readonly Rule[] = ["specs", "stories", "e2e"];
 
 export const ALL_RULES = Object.keys(RULES) as Rule[];
 
@@ -47,26 +42,24 @@ export function recordText(root: string = gameRoot()): string {
 }
 
 /**
- * The rules a record's text turns off, and the names in it that aren't rules. Besides what it turns
- * off, a game that isn't a starter has every convention rule off, until it turns one on. Text that
- * isn't JSON reads as the template's own, the defaults.
+ * The rules a record's text leaves off, and the names in it that aren't rules. Every convention rule
+ * is off until the record turns it on. Text that isn't JSON reads as the template's own, the defaults.
  */
-export function rulesIn(text: string): { off: Set<Rule>; unknown: string[]; starter: boolean } {
+export function rulesIn(text: string): { off: Set<Rule>; unknown: string[] } {
 	const record = recordIn(text) as { rules?: unknown } | undefined;
-	const starter = isStarter(record);
-	const off = new Set<Rule>(starter ? OFF_BY_DEFAULT : ALL_RULES);
+	const off = new Set<Rule>(ALL_RULES);
 	const unknown: string[] = [];
 	const rules = record?.rules;
-	if (typeof rules !== "object" || rules === null) return { off, unknown, starter };
+	if (typeof rules !== "object" || rules === null) return { off, unknown };
 	for (const [name, on] of Object.entries(rules)) {
 		if (!isRule(name)) unknown.push(name);
 		else if (on === false) off.add(name);
 		else if (on === true) off.delete(name);
 	}
-	return { off, unknown, starter };
+	return { off, unknown };
 }
 
-export function readRules(root: string = gameRoot()): { off: Set<Rule>; unknown: string[]; starter: boolean } {
+export function readRules(root: string = gameRoot()): { off: Set<Rule>; unknown: string[] } {
 	return rulesIn(recordText(root));
 }
 
@@ -83,9 +76,8 @@ export const unknownRuleErrors = (unknown: string[]) =>
 	unknown.map((name) => `${RECORD_FILE}: rules has no rule "${name}". The rules: ${Object.keys(RULES).join(", ")}.`);
 
 /**
- * The rules that are on in the record text `before` and off in `after`: written `false`, a
- * `true` removed from a rule that is off by default, or the game made no starter (its `start`
- * removed or renamed). It judges whole files, so the guard applies an edit first.
+ * The rules that are on in the record text `before` and off in `after`: written `false`, or a
+ * `true` removed. It judges whole files, so the guard applies an edit first.
  */
 export function rulesTurnedOff(before: string, after: string): Rule[] {
 	const had = rulesIn(before).off;

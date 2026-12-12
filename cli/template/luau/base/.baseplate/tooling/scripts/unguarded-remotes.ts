@@ -8,7 +8,7 @@ export function unguardedRemotes(files: Map<string, string>): string[] {
 			const taken = /\bOnServer(Event|Invoke)\b/.exec(line)?.[0];
 			if (taken === undefined) return;
 			problems.push(
-				`${file}:${index + 1}: ${taken} takes what clients send with no validators or throttle. Declare the remote with Remo in the feature's shared module, <Feature>Network.luau, with a \`t\` validator for each argument and throttleMiddleware, and connect to it, as the add-feature skill shows.`,
+				`${file}:${index + 1}: ${taken} takes what clients send with no validators or throttle. Declare the remote with Remo, in a module both sides require, with a \`t\` validator for each argument and throttleMiddleware, and connect to it.`,
 			);
 		});
 	}
@@ -108,7 +108,7 @@ function unthrottledRemotes(files: Map<string, string>): string[] {
 		const typed = sent.size > 0 || /\bRemo\.ServerToClient\s*</.test(code);
 		if (!typed) {
 			problems.push(
-				`${file}:${lineOf(create.index)}: Remo.createRemotes has no Remotes type, so the check can't tell which remotes clients send. Type it (\`local remotes: Remotes = Remo.createRemotes(...)\`) with Remo.ClientToServer, Remo.ServerToClient and Remo.ServerAsync, as the add-feature skill's network module does.`,
+				`${file}:${lineOf(create.index)}: Remo.createRemotes has no Remotes type, so the check can't tell which remotes clients send. Type it (\`local remotes: Remotes = Remo.createRemotes(...)\`) with Remo.ClientToServer, Remo.ServerToClient and Remo.ServerAsync.`,
 			);
 			continue;
 		}
@@ -130,7 +130,7 @@ function unthrottledRemotes(files: Map<string, string>): string[] {
 			const found = declared.get(key);
 			if (found === undefined) {
 				problems.push(
-					`${file}:${lineOf(create.index)}: can't find where the remote "${key}" that clients send is declared in Remo.createRemotes, so the check can't tell whether it's throttled. Declare it there, \`${name} = Remo.remote(...)\`, as the add-feature skill's network module does.`,
+					`${file}:${lineOf(create.index)}: can't find where the remote "${key}" that clients send is declared in Remo.createRemotes, so the check can't tell whether it's throttled. Declare it there, \`${name} = Remo.remote(...)\`.`,
 				);
 				continue;
 			}

@@ -70,7 +70,7 @@ export function unstartedErrors(files: string[], read: (file: string) => string)
 		if (others.some((other) => other !== file && required.test(code(other)))) return [];
 		const side = /Controller$/.test(name) ? "client" : "server";
 		return [
-			`${file}: nothing requires ${name}, so its start never runs. Require it and call \`${name}.start()\` from a ${side} script beside it, as the add-feature skill shows. If something else starts it, say so at its top: \`-- no-start: <why>\`.`,
+			`${file}: nothing requires ${name}, so its start never runs. Require it and call \`${name}.start()\` from a ${side} script beside it. If something else starts it, say so at its top: \`-- no-start: <why>\`.`,
 		];
 	});
 }

@@ -32,38 +32,25 @@ const starter = { language: "luau", start: "starter", addOns: { ui: "vide" } };
 const withoutGit = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
 
 test("readRules reads the rules turned off, and names what isn't a rule", () => {
+	const all = ["naming", "startByName", "specs", "stories", "e2e"];
 	const { off, unknown } = readRules(recordWith({ ...starter, rules: { specs: false, stories: true, spec: false } }));
-	assert.deepEqual([...off], ["specs", "e2e"], "stories turned on, specs turned off, e2e off by default");
+	assert.deepEqual([...off], ["naming", "startByName", "specs", "e2e"], "stories turned on, the rest off by default");
 	assert.deepEqual(unknown, ["spec"]);
 	assert.match(unknownRuleErrors(unknown)[0] ?? "", /no rule "spec"\. The rules: naming, startByName, specs/);
 	assert.deepEqual(
 		[...readRules(recordWith(starter)).off],
-		["specs", "stories", "e2e"],
-		"the coverage rules are off by default",
+		all,
+		"every convention is off by default, in a starter too",
 	);
 	assert.deepEqual(
 		[...readRules(recordWith({ ...starter, rules: { e2e: true } })).off],
-		["specs", "stories"],
+		all.slice(0, -1),
 		"true turns one on",
 	);
-	assert.deepEqual(
-		[...readRules(fs.mkdtempSync(path.join(os.tmpdir(), "no-record-"))).off],
-		["specs", "stories", "e2e"],
-	);
-	assert.deepEqual([...readRules(recordWith(undefined)).off], ["specs", "stories", "e2e"], "the template itself");
-});
-
-test("a game that isn't a starter has every convention rule off until it turns one on", () => {
-	const all = ["naming", "startByName", "specs", "stories", "e2e"];
-	const adopted = readRules(recordWith({ language: "luau", adopted: "tools" }));
-	assert.deepEqual([...adopted.off], all);
-	assert.equal(adopted.starter, false);
-	assert.deepEqual(
-		[...readRules(recordWith({ language: "luau", adopted: "tools", rules: { naming: true } })).off],
-		all.slice(1),
-	);
-	assert.deepEqual([...readRules(recordWith({ language: "luau", start: "starter" })).off], ["specs", "stories", "e2e"]);
-	assert.equal(readRules(recordWith(starter)).starter, true);
+	assert.deepEqual([...readRules(fs.mkdtempSync(path.join(os.tmpdir(), "no-record-"))).off], all);
+	assert.deepEqual([...readRules(recordWith(undefined)).off], all, "the template itself");
+	const adopted = readRules(recordWith({ language: "luau", adopted: "tools", rules: { naming: true } }));
+	assert.deepEqual([...adopted.off], all.slice(1));
 });
 
 test("a stack rule runs for a game that uses the stack, and for a starter", () => {
@@ -74,13 +61,10 @@ test("a stack rule runs for a game that uses the stack, and for a starter", () =
 	assert.equal(stackRuleOn("dataStore", { starter: true, stack: [] }), true);
 });
 
-test("an edit that turns a rule off is found, including one that drops the starter's record", () => {
+test("an edit that turns a rule off is found, including one that drops its line", () => {
 	const before = JSON.stringify({ ...starter, rules: { naming: true } });
 	assert.deepEqual(rulesTurnedOff(before, before.replace('"naming":true', '"naming":false')), ["naming"]);
-	assert.deepEqual(rulesTurnedOff(before, JSON.stringify({ language: "luau", rules: { specs: true } })), [
-		"naming",
-		"startByName",
-	]);
+	assert.deepEqual(rulesTurnedOff(before, JSON.stringify({ language: "luau", rules: { specs: true } })), ["naming"]);
 	assert.deepEqual(rulesTurnedOff(before, before), []);
 });
 
@@ -143,8 +127,8 @@ test("what the record turns off is judged against the last commit, whatever wrot
 	const env = {};
 	assert.deepEqual(turnedOffSinceCommit(repoWith(adopted, adopted), env).added, []);
 	assert.deepEqual(turnedOffSinceCommit(repoWith(adopted, more), env).added, ["check.off.place"]);
-	const dropped = { ...starter, rules: { naming: false } };
-	assert.deepEqual(turnedOffSinceCommit(repoWith(starter, dropped), env).added, ["rules.naming"]);
+	const named = { ...starter, rules: { naming: true } };
+	assert.deepEqual(turnedOffSinceCommit(repoWith(named, starter), env).added, ["rules.naming"]);
 	assert.deepEqual(turnedOffSinceCommit(repoWith(more, adopted), env).added, [], "turning one back on is fine");
 	assert.match(turnedOffSinceCommit(repoWith(undefined, more), env).note ?? "", /isn't committed yet/);
 	assert.match(turnedOffSinceCommit(repoWith({ name: "x" }, more), env).note ?? "", /has no record yet/);
