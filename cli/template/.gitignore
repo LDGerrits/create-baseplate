@@ -1,12 +1,15 @@
 # Written by scripts/share.ts: each base's copies of shared/.
 /*/base/.agents/hooks/run
 /*/base/.baseplate/tooling/hooks/check.ts
+/*/base/.baseplate/tooling/hooks/guard.ts
 /*/base/.baseplate/tooling/hooks/project.test.ts
 /*/base/.baseplate/tooling/hooks/project.ts
 /*/base/.baseplate/tooling/hooks/shell-words.test.ts
 /*/base/.baseplate/tooling/hooks/shell-words.ts
 /*/base/.baseplate/tooling/hooks/skill-rules.test.ts
 /*/base/.baseplate/tooling/hooks/skill-rules.ts
+/*/base/.baseplate/tooling/hooks/source-problems.test.ts
+/*/base/.baseplate/tooling/hooks/source-problems.ts
 /*/base/.baseplate/tooling/hooks/tooling-writes.test.ts
 /*/base/.baseplate/tooling/hooks/tooling-writes.ts
 /*/base/.baseplate/tooling/hooks/update-notice.ts

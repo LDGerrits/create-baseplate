@@ -368,7 +368,9 @@ test("without mise, the guard still blocks Studio's live tools and publishing, a
 	}
 });
 
-test("Cursor's hooks go through .agents/hooks/run, so the guard fails closed without mise", () => {
+test("Cursor's hooks go through .agents/hooks/run, so the guard fails closed without mise", {
+	skip: !fs.existsSync(path.join(import.meta.dirname, "../../../.cursor/hooks.json")) && "no Cursor files",
+}, () => {
 	const hooks = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../../.cursor/hooks.json"), "utf8")) as {
 		hooks: Record<string, { command: string }[]>;
 	};
@@ -571,6 +573,16 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 		"forge status --json",
 		"mise x -- forge logs studio",
 		'git commit -m "Run forge up through mise"',
+		'git commit -m "Run: HUSKY=0 git commit"',
+		'gh pr create --body "run mise run publish after merge"',
+		'grep -n "mise run publish" README.md',
+		'echo "mise run publish" >> notes.txt',
+		"grep -n node publish.ts",
+		'git commit -m "x; rm selene.toml"',
+		'echo "git commit --no-verify" > notes.txt',
+		'grep "pnpm dlx" README.md',
+		'echo "npm install" | cat',
+		"echo --baseline",
 	]) {
 		assert.equal(bash(allowed), undefined, allowed);
 	}
@@ -588,6 +600,18 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 		"rbx-forge down",
 		"pnpm rbx-forge up --studio",
 		"node_modules/.bin/forge down",
+		'sh -c "HUSKY=0 git commit -m x"',
+		"bash -lc 'mise run publish'",
+		"eval 'mise run publish'",
+		"echo hi && mise run publish",
+		"echo hi; mise run publish",
+		"ls | mise run publish",
+		"CI=1 mise run publish",
+		"sudo mise run publish",
+		"mise x -- mise run publish",
+		"echo $(mise run publish)",
+		"rojo upload game.rbxl",
+		"export HUSKY=0",
 	]) {
 		assert.notEqual(bash(blocked), undefined, blocked);
 	}
