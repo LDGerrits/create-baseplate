@@ -7,12 +7,10 @@ import {
 } from "../../../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
-import { lockBlocks } from "./biome-pin.ts";
 import type { Kit } from "./kit.ts";
+import { type MiseFiles, setToolVersion, splitLock, withLockBlocks } from "./mise-file.ts";
 
 export { KIT_TOOLS_FILE };
-
-const readText = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined);
 
 export function kitToolVersions(language: Language, kit: Kit): Record<string, string> {
 	const pinned = miseVersions(fs.readFileSync(path.join(templateBase(language), "mise.toml"), "utf8"));
@@ -27,56 +25,32 @@ export function kitToolVersions(language: Language, kit: Kit): Record<string, st
 
 export const kitToolsText = (versions: Record<string, string>) => `${JSON.stringify(versions, null, "\t")}\n`;
 
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
+/** The files with the tools the tooling runs set to the versions it was built for, and locked at them. */
 export function withKitTools(
-	dir: string,
 	language: Language,
 	kitTools: Record<string, string>,
-	edited: { mise?: string; lock?: string } = {},
-): { mise?: string; lock?: string; moved: string[] } {
-	const miseText = edited.mise ?? readText(path.join(dir, "mise.toml"));
-	if (miseText === undefined) return { moved: [] };
-	const drift = kitToolDrift(kitTools, miseText);
-	const lockText = edited.lock ?? readText(path.join(dir, "mise.lock"));
-	const baseLock = readText(path.join(templateBase(language), "mise.lock"));
-	const lockStale = (name: string, built: string) =>
-		lockText !== undefined &&
-		!new RegExp(`^\\[\\[tools\\."${escapeRegex(name)}"\\]\\]\\nversion = "${escapeRegex(built)}"$`, "m").test(lockText);
-	const pinned = miseVersions(miseText);
-	const relock = Object.entries(kitTools).filter(
-		([name, built]) => pinned.get(name) !== undefined && lockStale(name, built),
-	);
-	if (drift.length === 0 && relock.length === 0) return { moved: [] };
-	let mise = miseText;
-	for (const { name, pinned: from, built } of drift) {
-		mise = mise.replace(
-			new RegExp(`^("${escapeRegex(name)}"\\s*=\\s*(?:\\{[^\\n]*?\\bversion\\s*=\\s*)?")${escapeRegex(from)}"`, "m"),
-			`$1${built}"`,
+	files: MiseFiles,
+): { files: MiseFiles; moved: string[] } {
+	const drift = kitToolDrift(kitTools, files.mise);
+	let mise = files.mise;
+	for (const { name, built } of drift) mise = setToolVersion(mise, name, built);
+	let lock = files.lock;
+	const lockFile = path.join(templateBase(language), "mise.lock");
+	if (lock !== undefined && fs.existsSync(lockFile)) {
+		const have = new Map(splitLock(lock).blocks.map((block) => [block.name, block.text]));
+		const theirs = new Map(
+			splitLock(fs.readFileSync(lockFile, "utf8")).blocks.map((block) => [block.name, block.text]),
 		);
-	}
-	let lock: string | undefined;
-	if (lockText !== undefined && baseLock !== undefined) {
-		const mine = lockBlocks(lockText);
-		const theirs = new Map(lockBlocks(baseLock).blocks.map((block) => [block.name, block.text]));
-		const blocks = mine.blocks.map((block) => {
-			const wanted = relock.some(([name]) => name === block.name) ? theirs.get(block.name) : undefined;
-			return { name: block.name, text: (wanted ?? block.text).replace(/\n*$/, "\n") };
-		});
-		for (const [name] of relock) {
+		const pinned = miseVersions(mise);
+		const relock = Object.entries(kitTools).flatMap(([name, built]) => {
 			const text = theirs.get(name);
-			if (text === undefined || blocks.some((block) => block.name === name)) continue;
-			const at = blocks.findIndex((block) => block.name > name);
-			blocks.splice(at < 0 ? blocks.length : at, 0, { name, text: text.replace(/\n*$/, "\n") });
-		}
-		const next = [mine.head.replace(/\n*$/, "\n"), ...blocks.map((block) => block.text)]
-			.join("\n")
-			.replace(/\n+$/, "\n");
-		if (next !== lockText) lock = next;
+			const current = have.get(name)?.startsWith(`[[tools."${name}"]]\nversion = "${built}"\n`);
+			return pinned.has(name) && !current && text !== undefined ? [{ name, text }] : [];
+		});
+		lock = withLockBlocks(lock, relock);
 	}
 	return {
-		...(mise === miseText ? {} : { mise }),
-		...(lock === undefined ? {} : { lock }),
-		moved: drift.map(({ name, pinned: from, built }) => `${name} ${from} → ${built}`),
+		files: { mise, lock },
+		moved: drift.map(({ name, pinned, built }) => `${name} ${pinned} → ${built}`),
 	};
 }
