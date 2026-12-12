@@ -82,6 +82,8 @@ The map and lighting live in `world/` as files; luau-lsp types them from `source
 
 Which services `world/` maps, where to put what (what clients need in `ReplicatedStorage.Assets`, the server's in `ServerStorage`), and the map checks the check and `mise run save` run are in the edit-world skill.
 
+`Workspace` streams (`StreamingEnabled`), so the client may not have a part yet: client code waits for it (`WaitForChild` with a timeout), while server code indexes the world directly, as the generated types allow.
+
 ## Luau gotchas
 <!-- kit -->
 
