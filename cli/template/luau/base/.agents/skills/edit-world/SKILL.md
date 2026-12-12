@@ -29,8 +29,6 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 - **Anchor what stays put:** every part that isn't meant to move by physics is `Anchored`, or welded to an anchored part. A part that should move by physics (a ball, a crate) gets the attribute `Physics` = `true`, on it or its model, and the map check leaves it alone. Run a build script once: running it again builds a second copy in the same place, which the map check reports.
 - **Undo:** each `execute_luau` call is one step in Studio's history, so `game:GetService("ChangeHistoryService"):Undo()` in the next call takes back the last one.
 - **Many instances** (a few hundred and up): build in chunks of up to about 1000, each in a container that isn't parented yet; parent the chunk, then `task.wait()` once before the next. Studio is frozen until the script yields, and the MCP connection can drop.
-- **Performance:** keep scenery anchored; turn off `CanCollide`, `CanTouch` and `CastShadow` on small decoration nobody walks into; give a light `Shadows` only where it shows. To measure, use Roblox's own skills in Studio (`list_roblox_skills`: profiling and scene analysis), and playtest on the slowest device the game targets.
-- **What code reacts to** (lava, checkpoints, doors) gets a tag (`CollectionService:AddTag` in Studio) rather than a special name, as the game's components look for tags.
 - **Assets made by AI or taken from the store** (`generate_scene`, `generate_procedural_model`, `generate_mesh`, `generate_material`, `generate_texture`, `insert_asset`): only when the user asked for them, since each uploads a permanent asset to their account or puts someone else's in the game. Start the generation tools with `async` `true` and wait with `wait_job_finished` when you need the result. A mesh comes back as a `MeshPart` that points to its asset ID, so it stays small in `world/`.
 
 ### Look at it
@@ -56,16 +54,6 @@ Make a change in Studio, as above, and run `mise run save`; a hand edit can't to
 - Source art (`.fbx`, `.blend`, `.psd`) goes outside `world/`, such as in `art/`. `.gitattributes` stores it in Git LFS, which each machine sets up once with `git lfs install`; it can't be merged, so lock a file (`git lfs lock <path>`) while you change it.
 - Uploading a mesh or texture again gives it a new asset ID: update the instances that use it.
 
-## Many copies of one asset
-
-A copy placed by hand is a separate instance: changing the original leaves it as it was. To place an asset many times, keep it once and place markers:
-
-1. Keep the asset in `world/ServerStorage/Props/`, as a model named after it, with its `WorldPivot` at its base, where it stands on the ground.
-2. Where it stands, place a marker: an anchored, invisible, non-colliding Part named after the asset, tagged `Prop`, its pivot where the asset's goes.
-3. A server service swaps each marker for the asset when the game starts: for each part `CollectionService` tags `Prop`, clone the model of its name, `PivotTo` the marker's pivot, parent it where the marker was, and destroy the marker. Give it a spec, and fail loudly on a marker whose asset is missing.
-
-Changing the asset then changes every place it stands, and the world's files stay small. A render of `build/game.rbxl` shows the markers, not the assets: they're swapped in only when the game runs. To see them while you build, clone each asset to its marker's pivot under `workspace.CurrentCamera`: syncback ignores the camera, so the copies never reach `world/`, and they're gone after `mise run studio:restart`.
-
 ## Gotchas
 
 - Syncback stops, writing nothing, when two instances directly under a mapped service or folder (`Workspace`, `Lighting`, `ReplicatedStorage.Assets`, `ServerStorage`, `StarterGui`, ...) share a name, or when a name can't be a file name (a trailing space, `/`, `:`). Group what repeats instead of renaming it: a `Model` or `Folder` (a forest, a row of lamps) becomes one `.rbxm`, and names repeat freely inside it.
@@ -76,4 +64,4 @@ Changing the asset then changes every place it stands, and the world's files sta
 - An edit to `world/`'s files reaches Studio only through `mise run studio:restart`. Rojo serves just the code, and its live sync couldn't set a MeshId, Terrain or a union anyway.
 - Terrain is one blob that rbx-merge can't merge inside, so one person changes it at a time. When two branches both changed it, keep one side and redo the other's edit in Studio.
 - Anything in a service or folder that neither the code nor `world/` maps is lost, so the save refuses it. To keep a service not listed above, such as `ReplicatedFirst`, give it a folder in `world/` and map it in `world/default.project.json`; a node can take children from both the code and the world, but the world can't add to a folder the code maps with `$path`, and a setting can't be in both.
-- `Workspace` streams (`StreamingEnabled`): the client may not have a part yet. Client code waits for it (`WaitForChild` with a timeout, or reacts to tagged instances through the components pattern); server code can index the world directly. A model the client must have whole gets `ModelStreamingMode` `Atomic` (streams in whole) or `Persistent` (always present): set it on the model in Studio.
+- `Workspace` streams (`StreamingEnabled`): the client may not have a part yet. Client code waits for it (`WaitForChild` with a timeout); server code can index the world directly. A model the client must have whole gets `ModelStreamingMode` `Atomic` (streams in whole) or `Persistent` (always present): set it on the model in Studio.

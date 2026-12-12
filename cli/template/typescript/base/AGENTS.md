@@ -31,12 +31,10 @@ Where this file and the code disagree, the code is right: follow it, and say so 
 - **Play what you changed before you say it works.** `mise run play` runs the game offline, its server and one player, and saves a picture of the screen: look at it. Tell it what to do, one action each: `mise run play "wait 5" "key W 2" "click Buy" "shot shop" "server return #game.Players:GetPlayers()"` (`--help` lists them; a game with several places takes the place's name first). It takes seconds and needs no Studio. Walking into a part doesn't fire the server's `Touched` there; the action `"touch Coin"` does. When the user flagged a moment while playing ("look at my flag"), `mise run play --flag` shows their screen and note and puts you back there: your actions go on from that moment, and running it again after a fix shows whether it's gone.
 - For one question, narrower commands answer sooner: `mise run compile` for type errors, `mise run test shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui --filter <name>` for one story's picture. They print only their own result: the packages, generated files and compiling they need first run silently, and show their output only when they fail. <!-- when: starter=true -->
 - For one question, a narrower command answers sooner: `mise run compile` for type errors. It prints only its own result: the packages, generated files and compiling it needs first run silently, and show their output only when they fail. <!-- when: starter=false -->
-- Some of the check's rules are this template's conventions, each named in its failure: `naming` and `startByName` are on; `specs`, `stories` and `e2e` are off until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Follow the ones that are on, and don't turn one off yourself (a hook stops it): fix what it reports, or ask the user. A spec for each service and a story for each component are how this game is tested either way. The safety rules are always on. <!-- when: starter=true -->
-- The check's safety rules, such as which side code runs on, are always on; its conventions are off here until `.baseplate/project.json` turns them on (`"rules": { "specs": true }`). Don't turn one on or off yourself (a hook stops it): fix what the check reports, or ask the user. <!-- when: starter=false -->
 - The project's tools come from mise: `forge`, `ror`, `ree`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=true -->
 - The project's tools come from mise: `forge`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=false -->
 - When a tool is missing, a task won't start or something in the setup looks broken, run `mise run doctor` before anything else: it checks the tools, packages, generated files, commit hook, `.env` keys and Studio, and prints the command that fixes each problem (`--json` for tools).
-- The tasks run Baseplate's tooling, in `.baseplate/tooling/` (its scripts, and the hooks' code). Read it when a check's message isn't enough, but don't change it: a hook stops edits there, and `create-baseplate sync` replaces it whole. To change what the game checks, ask the user: the rules are in `.baseplate/project.json`'s `rules`, and a task can be overridden in `mise.toml`.
+- The tasks run Baseplate's tooling, in `.baseplate/tooling/` (its scripts, and the hooks' code). Read it when a check's message isn't enough, but don't change it: a hook stops edits there, and `create-baseplate sync` replaces it whole. To change what the game checks, ask the user: a task can be overridden in `mise.toml`.
 - `mise run dev` compiles on save, opens the user's Studio on the world and syncs the code into it. <!-- when: managed=full -->
 - `mise run dev` compiles on save and serves the code to Studio, where the user connects Rojo's plugin. <!-- when: managed=partial -->
 
@@ -45,13 +43,11 @@ Where this file and the code disagree, the code is right: follow it, and say so 
 
 Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
-- `add-feature`: a new mechanic, system or screen (a shop, a quest, a daily reward). <!-- when: starter=true -->
 - `write-tests`: a spec, an end-to-end test or an engine spec, or a test that fails. <!-- when: starter=true -->
 - `write-tests`: a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong. <!-- when: starter=true -->
 - `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
 - `drive-studio`: playing the game in real Studio: characters, physics, its output, a screenshot.
-- `release`: preparing a release or a publish.
 - `upgrade`: a Renovate update, a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update. <!-- when: starter=true -->
 - `upgrade`: a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update. <!-- when: starter=false -->
 
@@ -68,30 +64,23 @@ Code in `src/` sits in three folders, one for the side it runs on, compiled to `
 - `src/server/runtime.server.ts` starts every Flamework service in a file named `<name>-service.ts` anywhere in `src/server/`, and `src/client/runtime.client.tsx` every controller in `src/client/` named `<name>-controller.ts`, then mounts the UI. Their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported.
 - `src/client/app.tsx` is the UI root: the screens, in their layers. `src/client/providers.tsx` wraps it in what every screen reads.
 
-The game's own code sits in the side folders directly. An area of the game with several files of its own gets a folder in each side that has code for it: a shop would be `src/server/shop/`, `src/client/shop/` (its screens too) and `src/shared/shop/`. `src/client/ui/` holds the UI's building blocks, which know nothing of the game. Keep a file flat until its area needs that; a `server`, `client` or `shared` folder inside a side folder is refused. Name each file after what it holds: `inventory-service.ts`.
-
-Code meets in two ways. Import directly by default: a feature imports the service it needs. For a fact that others react to, the emitter exports a typed signal that listeners subscribe to, a `Signal` from `@rbxutil/signal`: `readonly changed = new Signal<[player: Player, coins: number]>();`. Never a string-keyed event bus.
+A `server`, `client` or `shared` folder inside a side folder is refused.
 
 ## Server and client
 
-- **Never trust the client.** Clients ask; services decide. Check every request on the server: rate limits, ownership, cost, distance, cooldowns. Flamework checks the types of remote arguments, not whether the request is allowed. Limit how often each client-to-server remote may come with middleware; the `add-feature` skill has a `rateLimit` to add with the game's first request.
-- **Services decide.** A service holds its system's rules, as methods a spec can call, and owns the state they change: other code calls its methods. Depend on another service through the constructor: `constructor(private readonly shop: ShopService) {}`. Where the game has a state library (the State section of this file), that holds the state, and a service changes it through the library: a slice's actions, or a signal's setter.
-- **Controllers run the client side.** A controller handles input and the server's events. Where the game has a state library, it puts there what the UI shows and keeps none of it; without one, it keeps what the UI shows, and the UI subscribes to it.
-- **Clean up what you start.** What lives as long as something else (a tagged part, a player, a round) goes in a `Janitor` from `@rbxts/janitor`: its connections, the threads `task.delay` returns, the instances it made. Destroy the Janitor when that thing ends. Connections to an instance end when it is destroyed.
+Flamework checks the types of what clients send, not whether a request is allowed, and the check fails on a client-to-server remote the server takes without middleware: give each one middleware that limits how often it may come (a `Networking.EventMiddleware`), and check each request in the service (ownership, cost, cooldowns), since a client can send anything. A service depends on another through its constructor: `constructor(private readonly shop: ShopService) {}`.
 
 ## Tests
 
 `mise run test` runs them offline in ree, an emulated Roblox engine, in a few seconds. Pick the kind by what you test:
 
-- A service's rules and decisions: a spec, `<name>.spec.ts` beside the code. Pass time in as a parameter (`now`, see `.agents/skills/write-tests/SKILL.md` for which clock) so the spec doesn't wait.
+- A module's logic: a spec, `<name>.spec.ts` beside the code.
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
 - Physics (a character's walk or fall), `Touched`, a Humanoid that isn't a player's character, or real DataStore limits, which the offline tests don't simulate: an engine spec, `<name>.engine.spec.ts`, run in real Roblox by `mise run test:engine`. A player's character, and its Humanoid's damage and death, ree does emulate: test them end to end.
 
 ## UI
 
 React from `@rbxts/react`. Look at each component's picture: `mise run ui` renders its story offline.
-
-`App` (`src/client/app.tsx`) holds the screens, each in a `Layer` (`src/client/ui/layer.tsx`, a ScreenGui kept across respawns), and each screen places itself. Draw with Roblox's instances, and size in rem, not pixels: `const rem = useRem()` (`src/client/ui/rem.tsx`), then `UDim2.fromOffset(rem(12), rem(3))`, so the UI fits a phone as well as a monitor. When a second screen needs the same piece, make it a component in `src/client/ui/` with its story.
 
 ## World and Studio
 <!-- kit -->
@@ -100,7 +89,7 @@ The map and lighting live in `world/` as files; code reaches them through the ty
 
 Which services `world/` maps, where to put what (what clients need in `ReplicatedStorage.Assets`, the server's in `ServerStorage`), and the map checks the check and `mise run save` run are in the edit-world skill.
 
-`Workspace` streams (`StreamingEnabled`), so the client may not have a part yet: client code waits for it (`WaitForChild` with a timeout, or reacts to tagged instances through the components pattern), while server code indexes the world directly, as the generated types allow. A model the client must have whole gets `ModelStreamingMode` `Atomic` (streams in whole) or `Persistent` (always present).
+`Workspace` streams (`StreamingEnabled`), so the client may not have a part yet: client code waits for it (`WaitForChild` with a timeout), while server code indexes the world directly, as the generated types allow. A model the client must have whole gets `ModelStreamingMode` `Atomic` (streams in whole) or `Persistent` (always present).
 
 ## roblox-ts is not JavaScript
 <!-- kit -->
@@ -125,7 +114,7 @@ If the package's scope is new, such as `@rbxts-js`, mount it under `ReplicatedSt
 ## Releases and updates
 <!-- kit -->
 
-You make a release ready and the user ships it: a hook stops `mise run publish`, Studio's Open Cloud tools and Luau run in Studio that reaches the live game's data. Read `.agents/skills/release/SKILL.md` to prepare one. After the user has published to dev, `mise run errors <version>` reads the new errors, with stack traces, with a read-only key.
+You make a release ready and the user ships it: a hook stops `mise run publish`, Studio's Open Cloud tools and Luau run in Studio that reaches the live game's data. `mise run doc publishing` says how the game is published. After the user has published to dev, `mise run errors <version>` reads the new errors, with stack traces, with a read-only key.
 
 ## Writing for people
 <!-- kit -->

@@ -1,9 +1,6 @@
 ## State
 
-State the UI shows lives in Reflex, one slice per game system: a producer holding the system's state and the actions that change it, beside the selectors that read it. Where a value goes:
-
-- A slice of the system that owns it: anything a component shows that comes from outside it, such as coins, a reward's cooldown or a round's time left. Controllers put there what the server sends, and keep no state for the UI themselves.
-- A component's `useState`: what only that component shows, such as an open panel. Move it to a slice when another component needs it.
+State the UI shows lives in Reflex: a slice is a producer holding some state and the actions that change it, beside the selectors that read it.
 
 The server and every client hold the same slices, listed in `src/shared/slices.ts`. The server's store (`src/server/store.ts`) is the one to change: its broadcaster sends each action to the clients (of `playerData`, only their own player's), whose stores (`src/client/store.ts`) receive them. The player's saved data is the `playerData` slice, keyed by player name. State the server decides and players see (a round's phase, a score) is a new slice there too, and needs no remotes or controller: add it to `src/shared/slices.ts` and change it on the server's store. A slice only the client holds, such as a round's time the client counts down, joins the client's store alone:
 
