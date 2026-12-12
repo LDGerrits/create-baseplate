@@ -238,6 +238,16 @@ export function docsOnly(files: string[]): boolean {
 	);
 }
 
+// What a created game's code, packages and tools come from. Other files (workflows, the root's own
+// dependencies, docs, repo scripts) can't change how a game behaves in the engine. `cli/package.json`
+// holds the CLI's own dependencies, which write the games.
+export function reachesGames(files: string[]): boolean {
+	return (
+		files.length === 0 ||
+		files.some((file) => file.startsWith("cli/template/") || file.startsWith("cli/src/") || file === "cli/package.json")
+	);
+}
+
 export interface Plan {
 	create: Batch[];
 	windows: Batch[];
@@ -287,7 +297,7 @@ export function plan({
 		create: [...batches(create, true), ...oldNode],
 		windows: batches("windows", false),
 		macos: extra ? batches("macos", false) : [],
-		engine: !pullRequest || headRef.startsWith("renovate/") ? allMatrices.engine : [],
+		engine: !pullRequest || (headRef.startsWith("renovate/") && reachesGames(changedFiles)) ? allMatrices.engine : [],
 	};
 }
 
