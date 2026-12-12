@@ -86,15 +86,6 @@
 			]
 		},
 		{
-			"name": "release",
-			"paths": [
-				".agents/skills/release"
-			],
-			"when": {
-				"managed": "full"
-			}
-		},
-		{
 			"name": "upgrade",
 			"paths": [
 				".agents/skills/upgrade",
@@ -160,15 +151,6 @@
 			]
 		},
 		{
-			"name": "add-feature",
-			"when": {
-				"starter": true
-			},
-			"paths": [
-				".agents/skills/add-feature"
-			]
-		},
-		{
 			"name": "world",
 			"when": {
 				"managed": "full"
@@ -229,7 +211,6 @@
 			"from": "extras/managed/partial/files",
 			"paths": [
 				".agents/skills/edit-world",
-				".agents/skills/release",
 				"rbx-forge.config.ts"
 			]
 		},
@@ -462,14 +443,6 @@
 			"file": ".agents/skills/drive-studio/SKILL.md",
 			"from": "Turn what you found into a test where you can (the `write-tests` skill), so it's checked without Studio from then on. Then end the session if it's yours, and tell the user what you played and saw.",
 			"to": "End the session if it's yours, and tell the user what you played and saw."
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/release/SKILL.md",
-			"from": "3. **Look at what the UI does.** The tests don't see a layout that looks wrong. Render the stories you changed (`mise run ui`), and play it in Studio when the change is about feel (`drive-studio` skill).",
-			"to": "3. **Play it.** The check doesn't see how a change feels: play it in Studio when the change is about feel (`drive-studio` skill)."
 		},
 		{
 			"when": {
