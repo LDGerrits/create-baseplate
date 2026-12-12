@@ -86,7 +86,9 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 		seconds = ((performance.now() - started) / 1000).toFixed(1);
 		if (checked.code !== 0) {
 			const why = checked.output.trim().split("\n").slice(-25).join("\n  ");
-			console.log(`✗ the corpus in ${name} (${seconds}s): ${dir}\n  ${why}`);
+			console.log(
+				`✗ the corpus in ${name} (${seconds}s): ${dir}\n  ${why}\n  full output: ${logOf(dir, checked.output)}`,
+			);
 			return false;
 		}
 	}
@@ -96,8 +98,22 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 		return true;
 	}
 	const why = (result.error ?? created.output).trim().split("\n").slice(-25).join("\n  ");
-	console.log(`✗ ${name} (${seconds}s): ${dir}\n  ${why}`);
+	console.log(
+		`✗ ${name} (${seconds}s): ${dir}\n  ${why}\n  full output: ${logOf(dir, `${created.output}\n${result.error ?? ""}`)}`,
+	);
 	return false;
+}
+
+// A failed game stays on disk, so its whole output goes beside it; the last lines shown can miss the assertion.
+function logOf(dir: string, output: string): string {
+	let file = path.join(dir, "try.log");
+	try {
+		fs.mkdirSync(dir, { recursive: true });
+	} catch {
+		file = path.join(os.tmpdir(), `try-${path.basename(dir)}.log`);
+	}
+	fs.writeFileSync(file, output);
+	return file;
 }
 
 const results: boolean[] = [];

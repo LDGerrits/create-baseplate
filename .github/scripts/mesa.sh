@@ -16,8 +16,7 @@ package=mesa-vulkan-drivers
 archives="${MESA_APT_ARCHIVES:-/var/cache/apt/archives}"
 
 install_from_network() {
-	sudo apt-get install -y -q --no-install-recommends "$package" ||
-		{ sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends "$package"; }
+	sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends "$package"
 }
 
 keep_debs() {
@@ -30,7 +29,8 @@ keep_debs() {
 
 install() {
 	if ls "$debs"/*.deb > /dev/null 2>&1; then
-		sudo apt-get install -y -q --no-install-recommends "$debs"/*.deb && return 0
+		# dpkg, not apt-get: apt reads local files as its `_apt` user, which can't enter the runner's temp folder.
+		sudo dpkg -i "$debs"/*.deb && return 0
 		echo "The cached packages didn't install; installing from the network."
 	fi
 	install_from_network || return 1
