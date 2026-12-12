@@ -7,7 +7,8 @@ const files = execFileSync("git", ["ls-files", "*.yml", "*.yaml", "*cloud-setup.
 
 const versions = new Map<string, string[]>();
 const pin = (version: string, where: string) => versions.set(version, [...(versions.get(version) ?? []), where]);
-let sums: { file: string; arch: string; sum: string }[] = [];
+const sums: { file: string; arch: string; sum: string }[] = [];
+const write = process.argv.includes("--write");
 
 for (const file of files) {
 	const text = fs.readFileSync(file, "utf8");
@@ -23,11 +24,9 @@ for (const file of files) {
 	const misePin = /^MISE_VERSION="([^"]+)"/m.exec(text);
 	if (misePin?.[1] !== undefined) {
 		pin(misePin[1], file);
-		sums = [...text.matchAll(/(x86_64|aarch64)[^\n]*arch="(\w+)" sum="([0-9a-f]{64})"/g)].map((match) => ({
-			file,
-			arch: match[2] ?? "",
-			sum: match[3] ?? "",
-		}));
+		for (const match of text.matchAll(/(x86_64|aarch64)[^\n]*arch="(\w+)" sum="([0-9a-f]{64})"/g)) {
+			sums.push({ file, arch: match[2] ?? "", sum: match[3] ?? "" });
+		}
 	}
 }
 
@@ -53,7 +52,11 @@ if (version !== undefined && sums.length > 0) {
 			`^([0-9a-f]{64})\\s+\\./mise-v${version.replaceAll(".", "\\.")}-linux-${arch}$`,
 			"m",
 		).exec(published)?.[1];
-		if (expected !== sum) problems.push(`${file}: the linux-${arch} SHA-256 for mise ${version} should be ${expected}`);
+		if (expected === sum) continue;
+		if (write && expected !== undefined) {
+			fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(sum, expected));
+			console.log(`${file}: the linux-${arch} SHA-256 for mise ${version} is now ${expected}`);
+		} else problems.push(`${file}: the linux-${arch} SHA-256 for mise ${version} should be ${expected}`);
 	}
 }
 
