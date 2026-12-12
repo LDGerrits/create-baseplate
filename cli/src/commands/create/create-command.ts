@@ -55,7 +55,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 		return fail(error instanceof Error ? error.message : String(error));
 	}
 	const { replaced, stale } = rendered;
-	recordAgentFiles(options.dir, version);
+	recordAgentFiles(options.dir, options.language, version);
 	const place = isMultiPlace(options.addOns) ? (PLACES[0] ?? "") : "";
 	const framed = !options.json && process.stdout.isTTY === true;
 	if (framed) p.log.success(`Created ${options.name} in ${options.dir}`);

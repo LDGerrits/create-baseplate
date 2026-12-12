@@ -512,7 +512,7 @@ export function adoptKit(dir: string, spec: AdoptSpec, result: Adopted): Adopted
 				result,
 			);
 		}
-		if (spec.adoption === "agents") result.base = readAgentFiles(temp).files;
+		if (spec.adoption === "agents") result.base = readAgentFiles(temp, kitOf(modelOf(dir).language)).files;
 	} finally {
 		fs.rmSync(temp, { recursive: true, force: true });
 	}
@@ -555,7 +555,7 @@ export function adoptAgents(dir: string, spec: AdoptSpec, result: Adopted): Adop
 			(to) => fs.readFileSync(to, "utf8") === fs.readFileSync(from, "utf8"),
 			result,
 		);
-		const kit = readAgentFiles(temp).files;
+		const kit = readAgentFiles(temp, kitOf(modelOf(dir).language)).files;
 		writeBase(dir, {
 			version: spec.version,
 			files: { ...result.base, ...(kit[COMPOSED_LAST] === undefined ? {} : { [COMPOSED_LAST]: kit[COMPOSED_LAST] }) },

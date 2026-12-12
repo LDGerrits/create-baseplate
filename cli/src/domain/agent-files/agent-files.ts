@@ -3,37 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DOCS_DIR } from "../../base/template.ts";
+import type { Language } from "../add-ons/language.ts";
+import { covers, type Kit, kitOf } from "../kit/kit.ts";
 
 export type Files = Record<string, string>;
-
-// Workflows stay out: pushing one needs a GitHub App with the Workflows permission, which the
-// update's workflow doesn't ask for.
-const MOVED_SINCE_0_3_0 = [/^CLAUDE\.md$/];
-const AGENT_FILES = [
-	...MOVED_SINCE_0_3_0,
-	/^AGENTS\.md$/,
-	/^\.claude\/CLAUDE\.md$/,
-	/^\.agents\//,
-	/^\.claude\/settings\.json$/,
-	/^\.claude\/plugins\//,
-	/^\.claude\/rules\//,
-	/^\.codex\//,
-	/^\.cursor\//,
-	/^\.gemini\//,
-	/^\.github\/hooks\//,
-	/^\.github\/instructions\//,
-	/^\.devcontainer\//,
-];
-const AGENT_FOLDERS = [
-	".agents",
-	".claude",
-	".codex",
-	".cursor",
-	".gemini",
-	".github/hooks",
-	".github/instructions",
-	".devcontainer",
-];
 
 export const TOOLING_DIR = ".baseplate/tooling";
 
@@ -103,34 +76,56 @@ export interface AgentFiles {
 	executable: Set<string>;
 }
 
-const isAgentFile = (relative: string) => AGENT_FILES.some((re) => re.test(relative));
+/** AGENTS.md is composed from sections, so no kit.json path names it. */
+const COMPOSED_FILES = ["AGENTS.md"];
 
-export function readAgentFiles(dir: string): AgentFiles {
+/**
+ * What sync three-way merges: the kit's paths, which kit.json lists, and AGENTS.md. The tooling is
+ * replaced whole, so it isn't one, nor is an entry kit.json marks `unsynced`.
+ */
+export function syncRoots(kit: Kit): string[] {
+	return [...new Set([...COMPOSED_FILES, ...kit.entries.flatMap((entry) => entry.paths ?? [])])].filter(
+		(root) => !covers(TOOLING_DIR, root),
+	);
+}
+
+export function isSynced(kit: Kit, file: string): boolean {
+	if (COMPOSED_FILES.includes(file)) return true;
+	if (covers(TOOLING_DIR, file)) return false;
+	const covering = kit.entries.flatMap((entry) =>
+		(entry.paths ?? []).filter((listed) => covers(listed, file)).map((listed) => ({ listed, entry })),
+	);
+	const longest = Math.max(...covering.map(({ listed }) => listed.length));
+	return covering.some(({ listed, entry }) => listed.length === longest && entry.unsynced === undefined);
+}
+
+/** `recorded` are files an earlier version synced and may since have dropped from the kit, read for the removal. */
+export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): AgentFiles {
 	const found: AgentFiles = { files: {}, clashes: [], executable: new Set() };
-	const visit = (relative: string, entry: fs.Dirent) => {
-		if (entry.isDirectory()) {
-			if (!fs.existsSync(path.join(dir, relative, ".git")) && relative !== ".claude/worktrees") walk(relative);
-		} else if (entry.isFile()) {
+	const visit = (relative: string) => {
+		const at = path.join(dir, relative);
+		const stat = fs.lstatSync(at, { throwIfNoEntry: false });
+		if (stat?.isDirectory()) {
+			for (const entry of fs.readdirSync(at)) visit(`${relative}/${entry}`);
+		} else if (stat?.isFile()) {
 			const clashed = relative.endsWith(CLASH_SUFFIX) ? relative.slice(0, -CLASH_SUFFIX.length) : undefined;
 			if (clashed !== undefined) {
-				if (isAgentFile(clashed)) found.clashes.push(clashed);
-			} else if (isAgentFile(relative)) {
-				const at = path.join(dir, relative);
+				if (isSynced(kit, clashed)) found.clashes.push(clashed);
+			} else if (isSynced(kit, relative)) {
 				found.files[relative] = fs.readFileSync(at, "utf8");
-				if ((fs.statSync(at).mode & 0o111) !== 0) found.executable.add(relative);
+				if ((stat.mode & 0o111) !== 0) found.executable.add(relative);
 			}
 		}
 	};
-	const walk = (folder: string) => {
-		for (const entry of fs.readdirSync(path.join(dir, folder), { withFileTypes: true })) {
-			visit(`${folder}/${entry.name}`, entry);
-		}
-	};
-	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-		if (entry.isFile()) visit(entry.name, entry);
+	for (const root of syncRoots(kit)) {
+		visit(root);
+		visit(root + CLASH_SUFFIX);
 	}
-	for (const folder of AGENT_FOLDERS) {
-		if (fs.existsSync(path.join(dir, folder)) && fs.statSync(path.join(dir, folder)).isDirectory()) walk(folder);
+	for (const file of recorded) {
+		if (!(file in found.files) && fs.lstatSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile()) {
+			found.files[file] = fs.readFileSync(path.join(dir, file), "utf8");
+			if ((fs.statSync(path.join(dir, file)).mode & 0o111) !== 0) found.executable.add(file);
+		}
 	}
 	return found;
 }
@@ -262,6 +257,6 @@ export function applyPlan(dir: string, plan: SyncPlan, executable: Set<string>) 
 	}
 }
 
-export function recordAgentFiles(dir: string, version: string) {
-	writeBase(dir, { version, files: readAgentFiles(dir).files });
+export function recordAgentFiles(dir: string, language: Language, version: string) {
+	writeBase(dir, { version, files: readAgentFiles(dir, kitOf(language)).files });
 }

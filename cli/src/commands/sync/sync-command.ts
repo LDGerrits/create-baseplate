@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { isLanguage } from "../../domain/add-ons/language.ts";
+import { isLanguage, type Language } from "../../domain/add-ons/language.ts";
 import { settleChoices } from "../../domain/add-ons/questions.ts";
 import { type AdoptSpec, adoptionProblem, renderKit } from "../../domain/adopt/adopt.ts";
 import { detectProject } from "../../domain/adopt/detect.ts";
@@ -25,6 +25,7 @@ import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
 import { withBiomePin } from "../../domain/kit/biome-pin.ts";
+import { kitOf } from "../../domain/kit/kit.ts";
 import { KIT_TOOLS_FILE, withKitTools } from "../../domain/kit/kit-tools.ts";
 import { groupsOf, withGroupPaths } from "../../domain/kit/tooling-paths.ts";
 
@@ -45,20 +46,26 @@ type Tooling = ReturnType<typeof readTooling>;
 const isPackageFile = (file: string) => file === `${TOOLING_DIR}/pnpm-lock.yaml` || /(^|\/)package\.json$/.test(file);
 
 function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFiles & { tooling: Tooling } {
+	const kit = kitOf(spec.language);
 	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	try {
 		const dir = path.join(temp, "game");
 		renderGame(dir, spec, { keepToolingTests });
-		return { ...readAgentFiles(dir), tooling: readTooling(dir) };
+		return { ...readAgentFiles(dir, kit), tooling: readTooling(dir) };
 	} finally {
 		fs.rmSync(temp, { recursive: true, force: true });
 	}
 }
 
-function ownKit(dir: string, spec: AdoptSpec, keepToolingTests: boolean): AgentFiles & { tooling: Tooling } {
+function ownKit(
+	dir: string,
+	language: Language,
+	spec: AdoptSpec,
+	keepToolingTests: boolean,
+): AgentFiles & { tooling: Tooling } {
 	const temp = renderKit(dir, spec, keepToolingTests);
 	try {
-		return { ...readAgentFiles(temp), tooling: readTooling(temp) };
+		return { ...readAgentFiles(temp, kitOf(language)), tooling: readTooling(temp) };
 	} finally {
 		fs.rmSync(temp, { recursive: true, force: true });
 	}
@@ -71,6 +78,10 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		return 1;
 	}
 	const { name, language } = origin;
+	if (!isLanguage(language)) {
+		console.log(`✗ This create-baseplate has no ${language} template: update create-baseplate first.`);
+		return 1;
+	}
 	if (origin.adopted !== undefined) {
 		const project = detectProject(dir);
 		const problem =
@@ -82,16 +93,12 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 			return 1;
 		}
 		const spec: AdoptSpec = { name, adoption: origin.adopted, agents: origin.agents, version };
-		const theirs = ownKit(dir, spec, keepToolingTests);
-		return applySync(dir, version, origin.version, theirs, check, origin.adopted === "agents");
-	}
-	if (!isLanguage(language)) {
-		console.log(`✗ This create-baseplate has no ${language} template: update create-baseplate first.`);
-		return 1;
+		const theirs = ownKit(dir, language, spec, keepToolingTests);
+		return applySync(dir, version, language, origin.version, theirs, check, origin.adopted === "agents");
 	}
 	if (origin.start === "empty") {
-		const empty = ownKit(dir, { name, adoption: "agents", agents: origin.agents, version }, keepToolingTests);
-		return applySync(dir, version, origin.version, empty, check);
+		const empty = ownKit(dir, language, { name, adoption: "agents", agents: origin.agents, version }, keepToolingTests);
+		return applySync(dir, version, language, origin.version, empty, check);
 	}
 	const settled = settleChoices(language, origin.addOns);
 	if ("problem" in settled) {
@@ -104,12 +111,13 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		{ name, language, start: "starter", choices: settled.choices, agents: origin.agents, version },
 		keepToolingTests,
 	);
-	return applySync(dir, version, origin.version, theirs, check);
+	return applySync(dir, version, language, origin.version, theirs, check);
 }
 
 function applySync(
 	dir: string,
 	version: string,
+	language: Language,
 	pinned: string | undefined,
 	theirs: AgentFiles & { tooling?: Tooling },
 	check: boolean,
@@ -122,7 +130,6 @@ function applySync(
 		tooling !== undefined && fs.existsSync(miseFile)
 			? withGroupPaths(fs.readFileSync(miseFile, "utf8"), groupsOf(tooling.files))
 			: undefined;
-	const language = readOrigin(dir)?.language;
 	const biome =
 		tooling !== undefined && language !== undefined && isLanguage(language) ? withBiomePin(dir, language, pathed) : {};
 	const kitToolsText = tooling?.files[KIT_TOOLS_FILE];
@@ -138,7 +145,7 @@ function applySync(
 			})
 		: { moved: [] };
 	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
-	const ours = readAgentFiles(dir);
+	const ours = readAgentFiles(dir, kitOf(language), Object.keys(base.files));
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
 	const changed = record
 		? planChanges(plan, base.files) || base.version !== version || pinned !== version
