@@ -10,105 +10,46 @@ Every test runs in one of two engines:
 
 - **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline. `mise run check` runs it.
   `mise run test <regex>` runs only the specs and end-to-end tests whose path matches; `mise run test -t <regex>` runs the tests whose name matches.
-- **A real Roblox engine** through jest-roblox: `mise run test:engine`, about twenty seconds, in Studio or Open Cloud.
+- **A real Roblox engine** through jest-roblox: `mise run test:engine`, about twenty seconds, in Studio or Open Cloud, for files named `<name>.engine.spec.ts`, which ree skips ([engine-specs.md](engine-specs.md)).
 
-When the two disagree, the real engine is right. ree answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the game first used it: prove that behaviour in an engine spec instead.
+When the two disagree, the real engine is right.
 <!-- end -->
 <!-- when: starter=false -->
-Tests run in **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline; `mise run check` runs it. `mise run test <regex>` runs only the specs whose path matches; `mise run test -t <regex>` runs the tests whose name matches. ree answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the project first used it.
+Tests run in **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline; `mise run check` runs it. `mise run test <regex>` runs only the specs whose path matches; `mise run test -t <regex>` runs the tests whose name matches.
 <!-- end -->
 
-ree runs on simulated time: a wait costs no real time, so an end-to-end test's `task.wait(10)` returns at once, and a test that passes quickly still waited. Each end-to-end test gets 300 simulated seconds; one still waiting then fails with `never printed "@done"`. A timer of a minute or two can be waited for. For a longer one (an hour, a day), split what one tick does into a function that takes the time (`now`), test that in a spec with times you choose, and leave the end-to-end test to prove only that the loop starts.
-In a spec, pass the time in (`now`) rather than waiting: Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`.
-In an end-to-end test the player has a character, as in Roblox: damaging or killing its Humanoid (`TakeDamage`, setting `Health`) fires `HealthChanged` and `Died`. Test `Touched`, and the death of a Humanoid that isn't a player's character, in an engine spec ([engine-specs.md](engine-specs.md)): the tests run ree without physics, so `Touched` never fires. <!-- when: starter=true -->
+## Running in ree
 
-AGENTS.md says which kind of test fits what you test. How to write each:
+- **Time is simulated.** A wait costs no real time: `task.wait(10)` returns at once, and a test that passes quickly may still have waited minutes. Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`. <!-- when: starter=true -->
+- **Time is simulated.** A wait costs no real time: `task.wait(10)` returns at once. Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`. <!-- when: starter=false -->
+- **ree doesn't emulate all of Roblox.** It answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the game first used it. A behaviour it doesn't simulate shows up as a wait that never ends: the test runs out of its simulated time. <!-- when: starter=true -->
+- **ree doesn't emulate all of Roblox.** It answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the project first used it. A behaviour it doesn't simulate shows up as a wait that never ends: the test runs out of its simulated time. <!-- when: starter=false -->
+- **When a test fails or times out only in ree,** run it with `mise run test:engine`: if the real engine passes, it is an emulation gap, so make it an engine spec and tell the user. <!-- when: starter=true -->
+- What ree covers changes with each release: for the latest, see its parity by area at https://oss.vanguards.gg/r-engine/ (the game's version is ree's pin in `mise.toml`).
 
 ## Specs
 
 <!-- when: starter=true -->
-Jest tests written with `@rbxts/jest-globals`, beside the code: `<name>-service.spec.ts` beside `<name>-service.ts`. A spec constructs the service with `new` and calls its public methods.
+Jest tests, `<name>.spec.ts` beside the code, written with `@rbxts/jest-globals`. A Flamework service is a class: a spec constructs it with `new`, passing what its constructor takes, and calls its methods.
 <!-- end -->
 <!-- when: starter=false -->
 Jest tests, `<name>.spec.ts` beside the code, written with the project's Jest package (`@rbxts/jest` and its globals): import them the way its existing specs do.
 <!-- end -->
 
-When a decision depends on the time, take `now` as a parameter, so a spec passes its own times instead of waiting. Default it to `os.time()` for anything saved or compared across servers (a daily reward, a cooldown that outlives a session): `os.clock()` counts from each server's own start and means nothing on another. Default to `os.clock()` only for durations within one server.
-
 <!-- when: starter=true -->
 ## End-to-end tests
 
-A ree harness in `tests/e2e/<feature>.luau`, run with the server and one player's client in one process; `.baseplate/tooling/scripts/test.ts` runs every file there. Start one from this one, a daily reward's, which asks the server for the seconds left through the feature's remotes as a client would and checks the answer; put a test in it for each request a client sends:
+`tests/e2e/<name>.luau`, written in Luau, runs the server and one player's client in one process; `mise run test` runs every file there. `tests/e2e/coins.luau` is a complete one: copy it to start.
 
-```luau
---!nolint DeprecatedApi
-local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
-	local runtime = game:GetService("ServerScriptService").runtime
-	local run = assert(loadstring(Context.ReadSource(runtime), "=" .. runtime:GetFullName()))
-	setfenv(run, setmetatable({ script = runtime }, { __index = getfenv(0) }) :: any)
-	task.spawn(run)
-end
-
-local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
-	local deadline = os.clock() + (seconds or 5)
-	while os.clock() < deadline do
-		local value = check()
-		if value then
-			return value
-		end
-		task.wait()
-	end
-	error(`timed out waiting for {what}`)
-end
-
--- Flamework creates the feature's remotes as the server starts, in a folder named after its network file.
-local NETWORK = "/daily-reward-network@DailyRewardNetwork"
-
-local function remote(name: string): RemoteEvent
-	return waitFor(`the daily-reward {name} remote`, function(): RemoteEvent?
-		for _, folder in game:GetService("ReplicatedStorage"):GetChildren() do
-			if folder:IsA("Folder") and string.find(folder.Name, NETWORK, 1, true) then
-				local found = folder:FindFirstChild(name)
-				if found and found:IsA("RemoteEvent") then
-					return found
-				end
-			end
-		end
-		return nil
-	end)
-end
-
-return {
-	Server = function(Context)
-		bootServer(Context)
-	end,
-
-	Client = function()
-		local values = {}
-		remote("changed").OnClientEvent:Connect(function(value)
-			table.insert(values, value)
-		end)
-		remote("request"):FireServer()
-		waitFor("the server's answer", function()
-			return #values >= 1
-		end)
-		assert(values[1] == 0, `expected 0, got {values[1]}`)
-		print("@done")
-	end,
-}
-```
-
-
-- `Server` boots the game's own server script; keep `bootServer` as it is. A test of the world can also do its checks in `Server`, and print `@done` there.
-- `Client` talks to the server through the game's remotes, the way the real client would, and `assert`s on what comes back. Wait for what you expect with `waitFor`, not a fixed `task.wait`.
-- The test passes when the client prints `@done`. A failed `assert`, or any script error on either side, fails it.
-- ree loads the player's character but runs no physics: it never walks or falls, and `Touched` never fires, so a test that waits for them times out. Call the handler a touch would call from a spec, and test the touch itself in an engine spec.
-- To check the server's state, or that something saved survives a rejoin, start from [server-state.md](server-state.md) instead.
-- The client can't run a script's source in ree, so a test of what the player sees can't boot `runtime.client.tsx`: test the controller's logic in a spec, and look at the UI through its stories.
-
+- The file returns `{ Server = function(Context) ... end, Client = function() ... end }`.
+- ree runs none of the game's scripts by itself. `Server` runs the game's server runtime from its source with `bootServer`: copy it as it is.
+- The test passes when either side prints `@done`. A failed `assert`, or any script error on either side, fails it, and so does running out of time: each test gets 300 simulated seconds, then fails with `never printed "@done"`.
+- `Context.Join({ identity = { userId = 2, name = "Bob" } })` joins another player, and `Context.Leave(player)` makes one leave. For the server's state, or what survives a rejoin, see [server-state.md](server-state.md).
+- The client finds a remote by name: Flamework creates a network file's remotes in a folder under `ReplicatedStorage` whose name ends in `/<file>@<Network>` (`/daily-reward-network@DailyRewardNetwork`), one child per event.
+- Wait for what you expect by polling (`waitFor` in `coins.luau`), not with a fixed `task.wait`.
+- Test a controller's logic in a spec, and the UI through its stories.
 <!-- end -->
 
 ## When a test fails
 
 `mise run test` prints each failing run's output, with the spec and line. Fix the code or the test until it passes, or tell the user why it stays failing.
-A test that fails only in ree while it passes in `mise run test:engine` is an emulation gap: make it an engine spec and tell the user. <!-- when: starter=true -->

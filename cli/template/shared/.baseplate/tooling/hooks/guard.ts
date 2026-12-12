@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { type GameSettings, gameProjectOf, gameRoot, gameSettings, RECORD_FILE } from "../lib/game.ts";
-import { checkKnownRaised, checkOffAdded, rulesTurnedOff } from "../lib/rules.ts";
+import { type GameSettings, gameProjectOf, gameRoot, gameSettings, languageOf, RECORD_FILE } from "../lib/game.ts";
+import { checkKnownRaised, checkOffAdded } from "../lib/rules.ts";
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
-import { runsScript } from "./shell-words.ts";
+import { base, commandsIn, commandWords, runsScript } from "./shell-words.ts";
 import { writesTooling } from "./tooling-writes.ts";
 import { isShell, stampShell } from "./written.ts";
 
@@ -22,20 +22,34 @@ export interface Payload {
 	workspace_roots?: string[]; // Cursor
 }
 
+const TYPESCRIPT = languageOf(gameRoot()) === "typescript";
+
 export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 	const world = settings.managed === "full";
 	return [
 		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
-		[/^node_modules\//, "the project's package manager writes it from its package.json: run `mise run install`"],
-		[
-			/^(Packages|ServerPackages|DevPackages)\//,
-			"Wally installs it from wally.toml: add or change the package there and run `mise run install`",
-		],
-		[/^wally\.lock$/, "Wally writes it: change wally.toml and run `mise run install`"],
-		[
-			/^\.luau-lsp\//,
-			".baseplate/tooling/scripts/packages.ts fetches it for the pinned luau-lsp: run `mise run generate`",
-		],
+		...(TYPESCRIPT
+			? ([[/^(out|include)\//, "the compiler writes it: edit its TypeScript source and run `mise run check`"]] as [
+					RegExp,
+					string,
+				][])
+			: []),
+		TYPESCRIPT
+			? [/^node_modules\//, "pnpm writes it: `pnpm add <package>`, or a patch with `pnpm patch`"]
+			: [/^node_modules\//, "the project's package manager writes it from its package.json: run `mise run install`"],
+		...(TYPESCRIPT
+			? []
+			: ([
+					[
+						/^(Packages|ServerPackages|DevPackages)\//,
+						"Wally installs it from wally.toml: add or change the package there and run `mise run install`",
+					],
+					[/^wally\.lock$/, "Wally writes it: change wally.toml and run `mise run install`"],
+					[
+						/^\.luau-lsp\//,
+						".baseplate/tooling/scripts/packages.ts fetches it for the pinned luau-lsp: run `mise run generate`",
+					],
+				] as [RegExp, string][])),
 		[
 			settings.template ? /^\.baseplate\/(?!tooling\/|project\.json$)/ : /^\.baseplate\/(?!project\.json$)/,
 			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
@@ -46,12 +60,23 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 				: world
 					? /^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/
 					: /^((projects\/[^/]+\/)?(game|test)|test\.[^/]+)\.project\.json$/,
-			`.baseplate/tooling/scripts/game-project.ts writes it from the code's project file${world ? " and world/" : ""}: run \`mise run check\``,
+			`.baseplate/tooling/scripts/game-project.ts writes it from ${TYPESCRIPT ? (settings.adopted ? "the project's own project file" : "default.project.json") : "the code's project file"}${world ? " and world/" : ""}: run \`mise run check\``,
 		],
-		[
-			/^(projects\/[^/]+\/)?sourcemap\.json$/,
-			`Rojo writes it from ${gameProjectOf(gameRoot())} for luau-lsp: change the code${world ? " or world/" : ""} and run \`mise run generate\``,
-		],
+		...(TYPESCRIPT
+			? world
+				? ([
+						[
+							/^(projects\/[^/]+\/)?src\/world\.d\.ts$/,
+							"`mise run generate` writes it from world/: change world/ and run `mise run check`",
+						],
+					] as [RegExp, string][])
+				: []
+			: ([
+					[
+						/^(projects\/[^/]+\/)?sourcemap\.json$/,
+						`Rojo writes it from ${gameProjectOf(gameRoot())} for luau-lsp: change the code${world ? " or world/" : ""} and run \`mise run generate\``,
+					],
+				] as [RegExp, string][])),
 	];
 }
 
@@ -65,17 +90,44 @@ const isSecretFile = (file: string) => /(^|[/\\])\.env(\.(?!example$)[\w.*-]+|\*
 const SECRET =
 	".env holds secret keys: don't print it. .env.example lists the names it can hold; ask the user which are set.";
 
-const PUBLISH_SCRIPT = /\b(node|bun|deno|tsx)\b[^|;&\n]*publish\.ts\b|\brojo\s+upload\b/;
+const ADD = { pnpm: "pnpm add", npm: "npm install", yarn: "corepack yarn add", bun: "bun add" } as const;
+
+/** The commands of `command` as the words each one runs, past what only runs it (`sudo`, `mise x --`). */
+const commandsRun = (command: string, runners = true) =>
+	commandsIn(command).map((words) => commandWords(words, runners));
+
+/** Commands that only show or search text, so a flag or a name among their words is not run. */
+const SHOWS = new Set([
+	"echo",
+	"printf",
+	"grep",
+	"egrep",
+	"rg",
+	"cat",
+	"less",
+	"man",
+	"head",
+	"tail",
+	"sed",
+	"awk",
+	"git",
+	"gh",
+]);
 
 /**
  * Whether a command publishes: the script, or the task however mise is asked to run it
  * (`mise run -q publish`, `mise r 'publish'`, `mise publish`, a pattern such as `publi*`). Only
- * mise's own arguments count, not those after `--`, which go to the task.
+ * mise's own arguments count, not those after `--`, which go to the task. Only a command that runs
+ * mise counts, not text that names it (a commit message, a pull request's body, an `echo`).
  */
 function publishes(command: string): boolean {
-	if (PUBLISH_SCRIPT.test(command)) return true;
-	for (const [, args = ""] of command.matchAll(/\bmise\b([^|;&\n]*)/g)) {
-		const words = (args.split(/\s--(?=\s|$)/)[0] ?? "").split(/\s+/).map((word) => word.replace(/^["']+|["']+$/g, ""));
+	if (runsScript(command, "publish.ts")) return true;
+	for (const [first = "", ...rest] of commandsRun(command)) {
+		const name = base(first);
+		if (name === "rojo" && rest.find((word) => !word.startsWith("-")) === "upload") return true;
+		if (name !== "mise") continue;
+		const dash = rest.indexOf("--");
+		const words = dash === -1 ? rest : rest.slice(0, dash);
 		const matches = (word: string) =>
 			new RegExp(
 				`^${word
@@ -88,51 +140,130 @@ function publishes(command: string): boolean {
 	return false;
 }
 
+const HOOKS = ".githooks";
+
+/** Whether a command turns the commit hook off: `--no-verify`, `HUSKY=0`, or a `core.hooksPath` other than ours. */
+function skipsCommitHook(command: string): "verify" | "hook" | undefined {
+	for (const raw of commandsIn(command)) {
+		const words = commandWords(raw);
+		const [first = "", ...rest] = words;
+		const name = base(first);
+		const lead = raw.slice(0, raw.length - words.length);
+		if ([...lead, ...(name === "export" ? rest : [])].includes("HUSKY=0")) return "hook";
+		if (name !== "git") continue;
+		const at = rest.indexOf("commit");
+		if (
+			at !== -1 &&
+			rest.slice(at + 1).some((word) => /^--no-v[a-z-]*$/.test(word) || /^-[A-Za-z]*n[A-Za-z]*$/.test(word))
+		) {
+			return "verify";
+		}
+		for (const [i, word] of rest.entries()) {
+			if (/^--unset(-all)?$/.test(word) && rest.slice(i + 1).includes("core.hooksPath")) return "hook";
+			const set = /^core\.hooksPath=(.*)$/.exec(word);
+			if (set !== null && set[1] !== HOOKS) return "hook";
+			if (
+				word === "core.hooksPath" &&
+				rest[i + 1] !== undefined &&
+				!rest[i + 1]?.startsWith("-") &&
+				rest[i + 1] !== HOOKS
+			) {
+				return "hook";
+			}
+		}
+	}
+	return undefined;
+}
+
 function checkCommand(command: string, settings: GameSettings): string | undefined {
-	const bare = command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
-	if (/\bgit\b[^|;&]*\bcommit\b[^|;&]*(\s--no-v[a-z-]*|\s-[A-Za-z]*n[A-Za-z]*)(?=\s|$)/.test(bare)) {
+	const skipped = skipsCommitHook(command);
+	if (skipped === "verify") {
 		return "The commit hook runs the check on what you commit; commit without --no-verify, and fix what it reports.";
 	}
-	const unmessaged = command.replace(/(\s(?:-[A-Za-z]*m\s*|--message(?:=|\s+)))("(?:[^"\\]|\\.)*"|'[^']*')/g, '$1""');
-	if (publishes(unmessaged)) {
+	if (publishes(command)) {
 		return settings.managed === "full"
 			? "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready."
 			: "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready.";
 	}
-	if (runsScript(command, "baseline.ts") || /--baseline(?=\s|$)/.test(bare)) {
+	const commands = commandsRun(command);
+	if (
+		runsScript(command, "baseline.ts") ||
+		commands.some(([first = "", ...rest]) => !SHOWS.has(base(first)) && rest.includes("--baseline"))
+	) {
 		return ".baseplate/tooling/scripts/baseline.ts makes the check let through what fails now, which is the user's call: fix what the check reports, or ask the user.";
 	}
 	if (runsScript(command, "with-env.ts")) {
 		return ".baseplate/tooling/scripts/with-env.ts hands .env's keys to the command after it; only mise's tasks run it. Run the task that needs them (`mise run test:engine`, `ui`, `errors`), or ask the user.";
 	}
+	if (skipped === "hook") return "Leave the commit hook on; commit normally and fix what it reports.";
 	if (
-		/\bHUSKY=0\b|--unset(-all)?\s+core\.hooksPath\b/.test(unmessaged) ||
-		/core\.hooksPath(?:=|\s+)(?!\.githooks(?=["'\s]|$))[^\s-]/.test(unmessaged)
+		commands.some(
+			([first = "", pkg, change, ...rest]) =>
+				["npm", "pnpm", "yarn", "bun"].includes(base(first)) &&
+				pkg === "pkg" &&
+				(change === "set" || change === "delete") &&
+				rest.some((word) => /\bbaseplate\b/.test(word)),
+		)
 	) {
-		return "Leave the commit hook on; commit normally and fix what it reports.";
-	}
-	if (/\b(npm|pnpm|yarn|bun)\s+pkg\s+(set|delete)\b[^|;&\n]*\bbaseplate\b/.test(bare)) {
-		return "`.baseplate/project.json` records what the user chose, including the check's steps and rules they turn off: only the user changes it.";
+		return "`.baseplate/project.json` records what the user chose, including the check's steps they turn off: only the user changes it.";
 	}
 	if (!settings.template && writesTooling(command)) {
 		return ".baseplate/ is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. Leave it as it is; to change what the check does, ask the user.";
 	}
 	const manager = settings.packageManager;
-	const others = ["pnpm", "npm", "yarn", "bun"].filter((name) => name !== manager).join("|");
-	if (new RegExp(`\\b(${others})\\s+(i|install|add|ci|remove|rm|uninstall|update|up)\\b`).test(bare)) {
-		return `The game's Roblox packages are Wally's: add them to wally.toml and run \`mise run install\`. The Node tools the check runs are Baseplate's, in .baseplate/tooling: \`create-baseplate sync\` updates them.`;
+	const others = ["pnpm", "npm", "yarn", "bun"].filter((name) => name !== manager);
+	if (
+		commands.some(
+			([first = "", change = ""]) =>
+				others.includes(base(first)) && /^(i|install|add|ci|remove|rm|uninstall|update|up)$/.test(change),
+		)
+	) {
+		return TYPESCRIPT
+			? manager === "pnpm"
+				? "This project's packages are pnpm's: `pnpm add <package>` (or `pnpm add -D`), `pnpm install --frozen-lockfile`."
+				: `This project's packages are ${manager}'s: add one with \`${ADD[manager]} <package>\`; \`mise run install\` installs them.`
+			: `The game's Roblox packages are Wally's: add them to wally.toml and run \`mise run install\`. The Node tools the check runs are Baseplate's, in .baseplate/tooling: \`create-baseplate sync\` updates them.`;
 	}
-	if (/(^|[\s;&|(])(npx|bunx|pnpm dlx|bun x)\s/.test(bare)) {
-		return "Run the project's tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
+	const compiler = settings.compiler;
+	if (
+		commandsRun(command, false).some(([first = "", second]) => {
+			const name = base(first);
+			return (
+				name === "npx" ||
+				name === "bunx" ||
+				(TYPESCRIPT && compiler !== "rbxtsc" && name === "rbxtsc") ||
+				(name === "pnpm" && second === "dlx") ||
+				(name === "bun" && second === "x")
+			);
+		})
+	) {
+		return TYPESCRIPT
+			? `\`mise run check\` compiles with ${compiler === "rbxtsc" ? "rbxtsc" : "Sloptor"}; run other tools by name: mise puts both the npm ones and its own on the PATH (\`mise x -- <tool>\` where your shell doesn't activate mise).`
+			: "Run the project's tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
 	}
-	if (/(^|[\s;&|(/])(rbx-)?forge\s+(up|start|down|restart|stop|open)(?=\s|$)/.test(bare)) {
+	if (
+		commands.some((words) =>
+			words
+				.slice(0, 3)
+				.some(
+					(word, i) =>
+						["forge", "rbx-forge"].includes(base(word)) &&
+						/^(up|start|down|restart|stop|open)$/.test(words[i + 1] ?? ""),
+				),
+		)
+	) {
 		const studio =
 			settings.managed === "full"
 				? "Open, restart and end Studio with `mise run studio`, `mise run studio:restart` and `mise run studio:stop`"
 				: "Open and end Studio with `mise run studio` and `mise run studio:stop`";
 		return `${studio}: they work out whose session it is, which Studio to drive and how to clear what a killed session left, and never end a session the user runs. \`forge status\`, \`forge logs\` and \`forge show\` are fine.`;
 	}
-	if (/\b(rokit|aftman|foreman)\s+(add|install|init|update)\b/.test(command)) {
+	if (
+		commands.some(
+			([first = "", change = ""]) =>
+				["rokit", "aftman", "foreman"].includes(base(first)) && /^(add|install|init|update)$/.test(change),
+		)
+	) {
 		return "This project's tools are mise's: pin a tool in mise.toml, then `mise lock` and `mise install`.";
 	}
 	const plain = !/["'`$\\]|\b(python3?|node|bun|deno|ruby|perl|sh|bash|zsh|pwsh)(\s+-\w+)*\s+-[ce]\b/.test(command);
@@ -233,14 +364,14 @@ function checkStudioTool(tool: string, name: string, input: Record<string, unkno
 const CONFIG_FILE = /^(eslint\.config\.[cm]?[jt]s|selene\.toml|biome\.jsonc?|\.?stylua\.toml)$/;
 const CONFIG_REASON =
 	"is a tool's config, and the check leaves that tool out without it: edit it, but don't delete or move it. Only the user changes which tools the game uses.";
-const removesFiles =
-	/^\s*(sudo\s+)?(git\s+)?(rm|mv|unlink|del|erase|rmdir)(?=\s)|^\s*(Remove-Item|Move-Item|ri|mi)(?=\s)/i;
+const removesFiles = /^(rm|mv|unlink|del|erase|rmdir|Remove-Item|Move-Item|ri|mi)$/i;
 
 function configRemoved(command: string, root: string, start: string): string | undefined {
-	for (const part of command.split(/;|&&|\|\||\||\n/)) {
-		if (!removesFiles.test(part)) continue;
-		for (const word of part.split(/\s+/).slice(1)) {
-			const token = word.replace(/^["']+|["']+$/g, "");
+	for (const raw of commandsIn(command)) {
+		let [first = "", ...rest] = commandWords(raw);
+		if (base(first) === "git") [first = "", ...rest] = rest;
+		if (!removesFiles.test(base(first))) continue;
+		for (const token of rest) {
 			if (token.startsWith("-") || token === "") continue;
 			const name = token.split(/[\\/]/).at(-1) ?? "";
 			let named = [name];
@@ -348,9 +479,7 @@ function rulesReason(
 	if (raised.length > 0) {
 		return `Recording more problems for the check to let through (${raised.join(", ")}) is the user's call: fix what it reports, or ask the user (\`check.known\` in .baseplate/project.json). Lowering a count or removing an entry, once problems are fixed, is fine.`;
 	}
-	const off = [...new Set(afters.flatMap((after) => rulesTurnedOff(current, after)))];
-	if (off.length === 0) return undefined;
-	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (\`rules\` in .baseplate/project.json). Removing \`start\` there turns off every convention rule too.`;
+	return undefined;
 }
 
 const kitToolReason = (name: string, built: string) =>
@@ -385,16 +514,11 @@ function kitToolNamed(word: string, kitTools: Record<string, string>): { name: s
 }
 
 function kitToolsCommandReason(command: string, kitTools: Record<string, string>): string | undefined {
-	for (const part of command.split(/;|&&|\|\||\n/)) {
-		const match = /\bmise\s+(use|u|upgrade|up)\b(.*)$/.exec(part);
-		if (match === null) continue;
-		const words = (match[2] ?? "")
-			.trim()
-			.split(/\s+/)
-			.filter((word) => word !== "");
+	for (const [first = "", verb = "", ...words] of commandsIn(command).map((one) => commandWords(one))) {
+		if (base(first) !== "mise" || !["use", "u", "upgrade", "up"].includes(verb)) continue;
 		const tools = words.filter((word) => !word.startsWith("-"));
 		const named = tools.map((word) => kitToolNamed(word, kitTools)).find((tool) => tool !== undefined);
-		if (match[1] === "use" || match[1] === "u") {
+		if (verb === "use" || verb === "u") {
 			if (words.some((word) => /^(-g|--global|--rm|--remove)(=|$)/.test(word))) continue;
 			if (named !== undefined && named.version !== kitTools[named.name])
 				return kitToolReason(named.name, kitTools[named.name] ?? "");

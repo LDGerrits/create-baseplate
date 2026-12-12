@@ -26,7 +26,7 @@ A starter game puts its code in Rojo's standard folders, the side first. A Luau 
 
 ```
 src/
-  server/              each system's module and the script that starts it
+  server/              code that runs only on the server
     playerdata/        an area with several files: PlayerData.server.luau, PlayerDataState.luau
     coins/             CoinsService.luau (pays on a timer), Coins.server.luau, which starts it, and Payout.luau, the rule it pays by, with its spec
   client/              App.luau (the UI root) and Ui.client.luau, which mounts it
@@ -56,7 +56,7 @@ A TypeScript game is the same with `.ts` files, compiled to `out/`, which `defau
 
 ## Partially managed
 
-With `--managed partial`, Studio owns the place and its world, and the files hold only the code. Compared with the layout above, the game has no `world/` (and, in a TypeScript game, no `src/world.d.ts` or `.baseplate/tooling/scripts/world-types.ts`), no `mise run save` and `mise run publish` tasks, no `.baseplate/tooling/scripts/publish.ts` and its test, `.baseplate/tooling/scripts/snapshot.ts` or `.github/workflows/publish.yml`, and no `edit-world` skill. It adds `.baseplate/tooling/scripts/dev.ts`, which `mise run dev` runs to serve the code to the Rojo plugin in Studio, and replaces `rbx-forge.config.ts`, `.baseplate/tooling/scripts/game-project.ts` and the `release` skill with versions for a place made of the code alone.
+With `--managed partial`, Studio owns the place and its world, and the files hold only the code. Compared with the layout above, the game has no `world/` (and, in a TypeScript game, no `src/world.d.ts` or `.baseplate/tooling/scripts/world-types.ts`), no `mise run save` and `mise run publish` tasks, no `.baseplate/tooling/scripts/publish.ts` and its test, `.baseplate/tooling/scripts/snapshot.ts` or `.github/workflows/publish.yml`. It adds `.baseplate/tooling/scripts/dev.ts`, which `mise run dev` runs to serve the code to the Rojo plugin in Studio, and replaces `rbx-forge.config.ts`, `.baseplate/tooling/scripts/game-project.ts` and the `edit-world` skill with versions for a place made of the code alone.
 
 ## Several places
 

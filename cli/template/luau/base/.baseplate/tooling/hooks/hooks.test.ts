@@ -408,7 +408,9 @@ test("without mise, the guard still blocks Studio's live tools and publishing, a
 	}
 });
 
-test("Cursor's hooks go through .agents/hooks/run, so the guard fails closed without mise", () => {
+test("Cursor's hooks go through .agents/hooks/run, so the guard fails closed without mise", {
+	skip: !fs.existsSync(path.join(import.meta.dirname, "../../../.cursor/hooks.json")) && "no Cursor files",
+}, () => {
 	const hooks = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../../.cursor/hooks.json"), "utf8")) as {
 		hooks: Record<string, { command: string }[]>;
 	};
@@ -636,6 +638,16 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 		"forge status --json",
 		"mise x -- forge logs studio",
 		'git commit -m "Run forge up through mise"',
+		'git commit -m "Run: HUSKY=0 git commit"',
+		'gh pr create --body "run mise run publish after merge"',
+		'grep -n "mise run publish" README.md',
+		'echo "mise run publish" >> notes.txt',
+		"grep -n node publish.ts",
+		'git commit -m "x; rm selene.toml"',
+		'echo "git commit --no-verify" > notes.txt',
+		'grep "pnpm dlx" README.md',
+		'echo "npm install" | cat',
+		"echo --baseline",
 	]) {
 		assert.equal(bash(allowed), undefined, allowed);
 	}
@@ -653,6 +665,18 @@ test("a commit message or a plain read doesn't trip the guard's rules for tools"
 		"rbx-forge down",
 		"pnpm rbx-forge up --studio",
 		"node_modules/.bin/forge down",
+		'sh -c "HUSKY=0 git commit -m x"',
+		"bash -lc 'mise run publish'",
+		"eval 'mise run publish'",
+		"echo hi && mise run publish",
+		"echo hi; mise run publish",
+		"ls | mise run publish",
+		"CI=1 mise run publish",
+		"sudo mise run publish",
+		"mise x -- mise run publish",
+		"echo $(mise run publish)",
+		"rojo upload game.rbxl",
+		"export HUSKY=0",
 	]) {
 		assert.notEqual(bash(blocked), undefined, blocked);
 	}
@@ -703,65 +727,6 @@ test("the record is the one file of .baseplate an agent may edit, and the rest o
 	assert.match(edit(".baseplate/agent-files.json") ?? "", /is generated/);
 	assert.match(edit(".baseplate/tooling/scripts/check.ts") ?? "", /it is Baseplate's/);
 	assert.match(edit(".baseplate/tooling/node_modules/x/index.js") ?? "", /it is Baseplate's/);
-	fs.rmSync(root, { recursive: true, force: true });
-});
-
-test("an agent can't turn off one of the check's rules, but can edit the record otherwise", () => {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-rules-"));
-	fs.mkdirSync(path.join(root, ".baseplate"));
-	const text = `${JSON.stringify(
-		{ name: "x", language: "luau", start: "starter", addOns: { ui: "vide" }, rules: { stories: false }, private: true },
-		null,
-		"\t",
-	)}\n`;
-	const recordFile = path.join(root, ".baseplate", "project.json");
-	const edit = (tool_input: Record<string, unknown>, tool_name = "Edit") => {
-		fs.writeFileSync(recordFile, text);
-		return guardReason({ tool_name, tool_input: { file_path: ".baseplate/project.json", ...tool_input } }, root, root);
-	};
-	assert.match(
-		edit({ old_string: '"stories": false', new_string: '"stories": false, "naming": false' }) ?? "",
-		/`naming` is the user's call/,
-	);
-	assert.match(edit({ old_string: '"stories": false', new_string: '"naming": false' }) ?? "", /`naming`/);
-	assert.equal(edit({ old_string: '"stories": false', new_string: '"stories": false, "private": false' }), undefined);
-	assert.equal(edit({ old_string: '"private": true', new_string: '"private": false' }), undefined);
-	assert.equal(
-		edit({ content: text.replace('"name": "x"', '"name": "y"') }, "Write"),
-		undefined,
-		"a rule already off stays off",
-	);
-	assert.match(
-		edit({ content: text.replace('"stories": false', '"stories": false, "naming": false') }, "Write") ?? "",
-		/`naming`/,
-	);
-	const record = /\t"start": "starter",\n/.exec(text)?.[0] ?? "";
-	assert.notEqual(record, "");
-	const dropped = /`naming`.*every convention rule/;
-	assert.match(edit({ old_string: record, new_string: "" }) ?? "", dropped, "delete the record of the start");
-	assert.match(edit({ old_string: '"start"', new_string: '"Start"' }) ?? "", dropped, "rename it");
-	assert.match(edit({ content: text.replace(record, "") }, "Write") ?? "", dropped, "write without it");
-	assert.match(
-		edit({ edits: [{ old_string: record, new_string: "" }] }, "MultiEdit") ?? "",
-		dropped,
-		"the edits of a MultiEdit",
-	);
-	fs.writeFileSync(recordFile, text);
-	const patch = (command: string) =>
-		guardReason({ tool_name: "apply_patch", tool_input: { command } }, root, root) ?? "";
-	assert.match(
-		patch(
-			'*** Begin Patch\n*** Update File: .baseplate/project.json\n@@\n-\t\t"stories": false\n+\t\t"stories": false,\n+\t\t"startByName": false\n*** End Patch',
-		),
-		/`startByName`/,
-	);
-	assert.match(
-		patch(
-			`*** Begin Patch\n*** Update File: .baseplate/project.json\n@@\n-${record.trimEnd().replaceAll("\n", "\n-")}\n*** End Patch`,
-		),
-		dropped,
-		"a patch that removes the record",
-	);
 	fs.rmSync(root, { recursive: true, force: true });
 });
 

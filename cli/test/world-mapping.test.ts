@@ -79,7 +79,8 @@ for (const language of ["luau", "typescript"]) {
 		}
 		const agents = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
 		assert.match(agents, /`ReplicatedStorage\.Assets`/);
-		assert.match(agents, /StreamingEnabled/);
+		const skill = fs.readFileSync(path.join(dir, ".agents/skills/edit-world/SKILL.md"), "utf8");
+		assert.match(skill, /StreamingEnabled/);
 	});
 
 	test(`${language}: every place of a multi-place game has the same world and guards`, () => {

@@ -62,9 +62,15 @@
 		{
 			"name": "copilot",
 			"paths": [
-				".github/hooks",
-				".github/workflows/copilot-setup-steps.yml"
+				".github/hooks"
 			]
+		},
+		{
+			"name": "copilot-setup",
+			"paths": [
+				".github/workflows/copilot-setup-steps.yml"
+			],
+			"unsynced": "Renovate keeps the workflows' pins, and pushing a changed workflow needs the Workflows permission, which the update's token lacks"
 		},
 		{
 			"name": "devcontainer",
@@ -76,7 +82,8 @@
 			"name": "ci",
 			"paths": [
 				".github/workflows/ci.yml"
-			]
+			],
+			"unsynced": "Renovate keeps the workflows' pins, and pushing a changed workflow needs the Workflows permission, which the update's token lacks"
 		},
 		{
 			"name": "renovate",
@@ -85,22 +92,14 @@
 			},
 			"paths": [
 				".github/workflows/renovate-fixups.yml"
-			]
+			],
+			"unsynced": "Renovate keeps the workflows' pins, and pushing a changed workflow needs the Workflows permission, which the update's token lacks"
 		},
 		{
 			"name": "drive-studio",
 			"paths": [
 				".agents/skills/drive-studio"
 			]
-		},
-		{
-			"name": "release",
-			"paths": [
-				".agents/skills/release"
-			],
-			"when": {
-				"managed": "full"
-			}
 		},
 		{
 			"name": "upgrade",
@@ -168,15 +167,6 @@
 			]
 		},
 		{
-			"name": "add-feature",
-			"when": {
-				"starter": true
-			},
-			"paths": [
-				".agents/skills/add-feature"
-			]
-		},
-		{
 			"name": "world",
 			"when": {
 				"managed": "full"
@@ -199,7 +189,6 @@
 				".baseplate/tooling/scripts/publish.ts",
 				".baseplate/tooling/scripts/publish.test.ts",
 				".baseplate/tooling/scripts/snapshot.ts",
-				".github/workflows/publish.yml",
 				".claude/rules/edit-world.md",
 				".cursor/rules/edit-world.mdc",
 				".github/instructions/edit-world.instructions.md"
@@ -211,6 +200,16 @@
 				"publish:build",
 				"publish"
 			]
+		},
+		{
+			"name": "publish",
+			"when": {
+				"managed": "full"
+			},
+			"paths": [
+				".github/workflows/publish.yml"
+			],
+			"unsynced": "Renovate keeps the workflows' pins, and pushing a changed workflow needs the Workflows permission, which the update's token lacks"
 		},
 		{
 			"name": "dev",
@@ -238,7 +237,6 @@
 			"from": "extras/managed/partial/files",
 			"paths": [
 				".agents/skills/edit-world",
-				".agents/skills/release",
 				"rbx-forge.config.ts"
 			]
 		},
@@ -461,8 +459,8 @@
 				"starter": false
 			},
 			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "to check what the tests and story pictures can't (characters, physics, the whole UI in play)",
-			"to": "to check what the check can't (characters, physics, the game in play)"
+			"from": "to check what the tests and story pictures can't (the game in play)",
+			"to": "to check what the check can't (the game in play)"
 		},
 		{
 			"when": {
@@ -487,14 +485,6 @@
 			"file": ".agents/skills/drive-studio/SKILL.md",
 			"from": "Turn what you found into a test where you can (the `write-tests` skill), so it's checked without Studio from then on. Then end the session if it's yours, and tell the user what you played and saw.",
 			"to": "End the session if it's yours, and tell the user what you played and saw."
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/release/SKILL.md",
-			"from": "3. **Look at what the UI does.** The tests don't see a layout that looks wrong. Render the stories you changed (`mise run ui`), and play it in Studio when the change is about feel (`drive-studio` skill).",
-			"to": "3. **Play it.** The check doesn't see how a change feels: play it in Studio when the change is about feel (`drive-studio` skill)."
 		},
 		{
 			"when": {

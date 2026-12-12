@@ -101,3 +101,12 @@ function markDown(file: string, model: Model) {
 	const text = fs.readFileSync(file, "utf8");
 	if (hasMarkers(text)) fs.writeFileSync(file, composeMarked(text, model));
 }
+
+/** The tooling's own tests, which a game made for use leaves out. */
+export function dropToolingTests(dir: string) {
+	for (const folder of [".baseplate/tooling/hooks", ".baseplate/tooling/lib", ".baseplate/tooling/scripts"]) {
+		for (const file of fs.readdirSync(path.join(dir, folder))) {
+			if (file.endsWith(".test.ts")) fs.rmSync(path.join(dir, folder, file));
+		}
+	}
+}

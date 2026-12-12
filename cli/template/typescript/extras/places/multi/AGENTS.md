@@ -2,7 +2,7 @@
 
 This game has several places: each place is a folder in `projects/`, and the code they share is `projects/common/src`.
 
-- `projects/common/src/`: what several places use, laid out as one place's `src/` is: `server/`, `client/` and `shared/`, and an area's folder in each side that has code for it. Rojo mounts them in every place, `ReplicatedStorage.shared` among them.
+- `projects/common/src/`: what several places use, laid out as one place's `src/` is: `server/`, `client/` and `shared/`. Rojo mounts them in every place, `ReplicatedStorage.shared` among them.
 - `projects/<place>/src/`: what only that place has, in the same three folders. Its entry scripts, `server/runtime.server.ts` and `client/runtime.client.tsx`, start every service and controller the place has, shared ones included, by file name, and its `client/app.tsx` is its UI root.
 - Each place's `default.project.json` is written by hand, from the place's folder. It mounts the compiled shared folders (`out/<place>/common/src/server`, `client` and `shared`) on `ServerScriptService`, `StarterPlayer.StarterPlayerScripts` and `ReplicatedStorage.shared`, and the place's own (`out/<place>/<place>/src/...`) as a child named `Place` of each: `StarterPlayerScripts.Place.app`. It also holds the packages, as paths from the place's folder (`../../node_modules/@rbxts`). A new mount or package goes in every place's file.
 - Each place's folder holds the rest of it: `tsconfig.json`, `world/` (its map, typed in its own `src/world.d.ts`), `tests/e2e/` and forge config. Shared code can't use one place's world types.
@@ -18,8 +18,6 @@ In each source root, the folder a file sits in decides where it runs:
 - `client/`: only on the player's device.
 - `shared/`: both. It can't import `server/` or `client/` code; ESLint enforces the sides.
 
-Code meets in two ways: a direct import by default; a typed signal the emitter exports, for a fact others react to. Never a string-keyed event bus.
-
-`mise run check` builds, checks and tests every place; Studio commands name one: `mise run dev lobby`, `mise run save lobby`. Name each file after what it holds: `inventory-service.ts`.
+`mise run check` builds, checks and tests every place; Studio commands name one: `mise run dev lobby`, `mise run save lobby`.
 
 Each place compiles from its own `tsconfig.<place>.json` at the root (the place's `tsconfig.json` extends it, for editors) into `out/<place>/`; `mise run check` also type-checks the shared code on its own. `mise run test:engine` runs each place's specs in turn, in the one test place set in `.env`.

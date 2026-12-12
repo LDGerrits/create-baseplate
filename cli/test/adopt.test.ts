@@ -162,7 +162,7 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	for (const gone of [".agents/scripts", ".agents/package.json", ".codex", ".cursor", "world", "src/app"]) {
 		assert.ok(!fs.existsSync(path.join(dir, gone)), `${gone} isn't there`);
 	}
-	assert.ok(!out.added.some((file) => /skills\/(add-feature|build-ui|write-tests)/.test(file)), "no starter skill");
+	assert.ok(!out.added.some((file) => /skills\/(build-ui|write-tests)/.test(file)), "no starter skill");
 	assert.ok((fs.statSync(path.join(dir, ".agents/hooks/run")).mode & 0o111) !== 0, "the hook runner stays executable");
 
 	const agents = read(dir, "AGENTS.md.baseplate-new");
@@ -712,7 +712,7 @@ test("sync refuses a project whose adoption from a place never finished", () => 
 	fs.mkdirSync(path.join(dir, ".baseplate"));
 	fs.writeFileSync(
 		path.join(dir, ".baseplate", "project.json"),
-		JSON.stringify({ name: "half", version: "0.0.0", language: "luau", adopted: "agents" }),
+		JSON.stringify({ name: "half", version: "0.0.0", language: "luau", adopted: "agents", agents: [] }),
 	);
 	const sync = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
 	assert.equal(sync.status, 1);
