@@ -10,8 +10,9 @@ import { type AgentTool, removeAgentTools } from "../agent-files/agent-tools.ts"
 import { RECORD_FILE, readRecord, writeRecord } from "../game/origin.ts";
 import { composeAgentsFile } from "../kit/agents.ts";
 import { ownsBiome, withoutBiomePin } from "../kit/biome-pin.ts";
-import { composeKit, copyTemplateFile, makeLink } from "../kit/compose.ts";
+import { composeKit, copyTemplateFile, dropToolingTests, makeLink } from "../kit/compose.ts";
 import { kitOf, type Model, modelOf } from "../kit/kit.ts";
+import { addTools, readTools, replaceToolValue } from "../kit/mise-file.ts";
 import { kitMise } from "../kit/project-files.ts";
 import { TASK_CONFIG } from "../kit/tasks.ts";
 import type { ExistingProject, PackageManager } from "./detect.ts";
@@ -59,10 +60,7 @@ export function asAdopted(project: ExistingProject, named?: string): ExistingPro
 
 export function templatePin(repo: string): string | undefined {
 	const mise = fs.readFileSync(path.join(templateBase("luau"), "mise.toml"), "utf8");
-	for (const [key, value] of toolLines(mise)) {
-		if (repoOf(key) === repo.toLowerCase()) return /"([^"]+)"/.exec(value)?.[1];
-	}
-	return undefined;
+	return readTools(mise).find((tool) => repoOf(tool.key) === repo.toLowerCase())?.version;
 }
 
 const SYNCBACK_SINCE = [7, 7];
@@ -122,17 +120,6 @@ export const INSTALL: Record<PackageManager, { frozen: string; fresh: string }> 
 	bun: { frozen: "bun install --frozen-lockfile", fresh: "bun install" },
 };
 
-function toolLines(mise: string): Map<string, string> {
-	const lines = new Map<string, string>();
-	let inTools = false;
-	for (const line of mise.split("\n")) {
-		if (/^\[.*\]$/.test(line.trim())) inTools = line.trim() === "[tools]";
-		const match = inTools ? /^("[^"]+"|[\w-]+)\s*=\s*(.+)$/.exec(line) : null;
-		if (match?.[1] !== undefined && match[2] !== undefined) lines.set(match[1], match[2]);
-	}
-	return lines;
-}
-
 const repoOf = (key: string) => /^"(?:github|aqua|ubi):([^"]+)"$/.exec(key)?.[1]?.toLowerCase();
 
 const quoted = (items: string[]) => `[\n${items.map((item) => `\t${JSON.stringify(item)},`).join("\n")}\n]`;
@@ -173,11 +160,11 @@ run = "rbxtsc"
 
 export function miseToml(project: ExistingProject, model: Model, adoption: Adoption): string {
 	const language = project.language;
-	const template = toolLines(fs.readFileSync(path.join(templateBase(language), "mise.toml"), "utf8"));
+	const template = readTools(fs.readFileSync(path.join(templateBase(language), "mise.toml"), "utf8"));
 	const byRepo = new Map(
-		[...template].flatMap(([key, value]) => {
-			const repo = repoOf(key);
-			return repo === undefined ? [] : [[repo, { key, value }] as const];
+		template.flatMap((tool) => {
+			const repo = repoOf(tool.key);
+			return repo === undefined ? [] : [[repo, tool] as const];
 		}),
 	);
 	let text = kitMise(language, kitOf(language), model);
@@ -198,14 +185,14 @@ export function miseToml(project: ExistingProject, model: Model, adoption: Adopt
 		const repo = pin.repo.toLowerCase();
 		const known = byRepo.get(repo);
 		const key = known?.key ?? `"github:${pin.repo}"`;
+		const name = known?.name ?? `github:${pin.repo}`;
 		const value = known?.value.startsWith("{")
 			? known.value.replace(/version\s*=\s*"[^"]*"/, `version = "${pin.version}"`)
 			: `"${pin.version}"`;
-		const line = new RegExp(`^${key.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*=.*$`, "m");
-		if (line.test(text)) text = text.replace(line, `${key} = ${value}`);
+		if (readTools(text).some((tool) => tool.name === name)) text = replaceToolValue(text, name, value);
 		else added.push(`${key} = ${value}`);
 	}
-	if (added.length > 0) text = text.replace(/(\[tools\]\n(?:.*\n)*?)(\n\[)/, `$1${added.join("\n")}\n$2`);
+	if (added.length > 0) text = addTools(text, `${added.join("\n")}\n`);
 	const imported =
 		project.manager === undefined
 			? ""
@@ -617,12 +604,4 @@ function writeAdoption(dir: string, project: ExistingProject, spec: AdoptSpec) {
 		agents: spec.agents,
 		...(project.fromPlace === undefined ? {} : { place: project.fromPlace }),
 	});
-}
-
-function dropToolingTests(dir: string) {
-	for (const folder of [".baseplate/tooling/hooks", ".baseplate/tooling/lib", ".baseplate/tooling/scripts"]) {
-		for (const file of fs.readdirSync(path.join(dir, folder))) {
-			if (file.endsWith(".test.ts")) fs.rmSync(path.join(dir, folder, file));
-		}
-	}
 }

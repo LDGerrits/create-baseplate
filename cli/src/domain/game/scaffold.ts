@@ -70,11 +70,3 @@ export function scaffoldEmpty(dir: string, language: Language): string[] {
 	for (const file of emptyFiles(language)) copyTemplateFile(templateEmpty(language), dir, file);
 	return present.filter((file) => REPLACED.has(file));
 }
-
-export function dropToolingTests(dir: string) {
-	for (const folder of [".baseplate/tooling/hooks", ".baseplate/tooling/lib", ".baseplate/tooling/scripts"]) {
-		for (const file of fs.readdirSync(path.join(dir, folder))) {
-			if (file.endsWith(".test.ts")) fs.rmSync(path.join(dir, folder, file));
-		}
-	}
-}
