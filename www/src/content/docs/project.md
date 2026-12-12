@@ -19,7 +19,7 @@ In TypeScript, `server/runtime.server.ts` and `client/runtime.client.tsx` start 
 
 ## The rules
 
-The check holds two kinds of rules. The safety rules below always run. The template's conventions, `naming` (file names in the template's case), `startByName` (every service and controller gets started), `specs` (a spec beside each service; in TypeScript, each with a public method), `stories` (a story beside each component; in TypeScript, each that draws) and `e2e` (an end-to-end test for each feature whose clients send remotes), are off until `.baseplate/project.json`'s `rules` turns one on (`"rules": { "specs": true }`). A failure names its rule, and an unknown name fails the check. Agents can't turn a rule off themselves: a hook stops the edit, so that stays a person's call.
+The check holds rules that catch what would break or never run, and no rules on how you lay out or cover a game: whether every service has a spec or every component a story is yours to decide.
 
 The check also fails on what would let it pass without checking: a test file outside `tests/e2e/`, which nothing runs, and in Luau an empty test, a `.luaurc` that isn't strict, or `--!nocheck` without a `-- nocheck: <why>` above it. An adopted project keeps its own choices there.
 

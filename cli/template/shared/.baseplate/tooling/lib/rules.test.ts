@@ -11,12 +11,8 @@ import {
 	checkOffAdded,
 	checkOffIn,
 	knownSummary,
-	readRules,
-	rulesTurnedOff,
 	stackRuleOn,
 	turnedOffSinceCommit,
-	underRule,
-	unknownRuleErrors,
 } from "./rules.ts";
 
 const recordWith = (record: object | undefined) => {
@@ -31,49 +27,12 @@ const starter = { language: "luau", start: "starter", addOns: { ui: "vide" } };
 // Without the variables git sets in a hook, which would point these commands at the repository being committed.
 const withoutGit = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
 
-test("readRules reads the rules turned off, and names what isn't a rule", () => {
-	const all = ["naming", "startByName", "specs", "stories", "e2e"];
-	const { off, unknown } = readRules(recordWith({ ...starter, rules: { specs: false, stories: true, spec: false } }));
-	assert.deepEqual([...off], ["naming", "startByName", "specs", "e2e"], "stories turned on, the rest off by default");
-	assert.deepEqual(unknown, ["spec"]);
-	assert.match(unknownRuleErrors(unknown)[0] ?? "", /no rule "spec"\. The rules: naming, startByName, specs/);
-	assert.deepEqual(
-		[...readRules(recordWith(starter)).off],
-		all,
-		"every convention is off by default, in a starter too",
-	);
-	assert.deepEqual(
-		[...readRules(recordWith({ ...starter, rules: { e2e: true } })).off],
-		all.slice(0, -1),
-		"true turns one on",
-	);
-	assert.deepEqual([...readRules(fs.mkdtempSync(path.join(os.tmpdir(), "no-record-"))).off], all);
-	assert.deepEqual([...readRules(recordWith(undefined)).off], all, "the template itself");
-	const adopted = readRules(recordWith({ language: "luau", adopted: "tools", rules: { naming: true } }));
-	assert.deepEqual([...adopted.off], all.slice(1));
-});
-
 test("a stack rule runs for a game that uses the stack, and for a starter", () => {
 	assert.equal(stackRuleOn("remotes", { starter: false, stack: [] }), false);
 	assert.equal(stackRuleOn("remotes", { starter: false, stack: ["remo"] }), true);
 	assert.equal(stackRuleOn("remotes", { starter: false, stack: ["lapis"] }), false);
 	assert.equal(stackRuleOn("dataStore", { starter: false, stack: ["lapis"] }), true);
 	assert.equal(stackRuleOn("dataStore", { starter: true, stack: [] }), true);
-});
-
-test("an edit that turns a rule off is found, including one that drops its line", () => {
-	const before = JSON.stringify({ ...starter, rules: { naming: true } });
-	assert.deepEqual(rulesTurnedOff(before, before.replace('"naming":true', '"naming":false')), ["naming"]);
-	assert.deepEqual(rulesTurnedOff(before, JSON.stringify({ language: "luau", rules: { specs: true } })), ["naming"]);
-	assert.deepEqual(rulesTurnedOff(before, before), []);
-});
-
-test("underRule drops a rule's errors when it is off, and names the rule when it is on", () => {
-	assert.deepEqual(underRule("specs", new Set(["specs"]), ["x.luau: no spec"]), []);
-	assert.match(
-		underRule("specs", new Set(), ["x.luau: no spec"])[0] ?? "",
-		/^x\.luau: no spec \(Rule `specs`: .*project\.json's rules/,
-	);
 });
 
 test("checkOffIn reads the steps a project turns off, and only adding one counts as turning one off", () => {
@@ -127,8 +86,6 @@ test("what the record turns off is judged against the last commit, whatever wrot
 	const env = {};
 	assert.deepEqual(turnedOffSinceCommit(repoWith(adopted, adopted), env).added, []);
 	assert.deepEqual(turnedOffSinceCommit(repoWith(adopted, more), env).added, ["check.off.place"]);
-	const named = { ...starter, rules: { naming: true } };
-	assert.deepEqual(turnedOffSinceCommit(repoWith(named, starter), env).added, ["rules.naming"]);
 	assert.deepEqual(turnedOffSinceCommit(repoWith(more, adopted), env).added, [], "turning one back on is fine");
 	assert.match(turnedOffSinceCommit(repoWith(undefined, more), env).note ?? "", /isn't committed yet/);
 	assert.match(turnedOffSinceCommit(repoWith({ name: "x" }, more), env).note ?? "", /has no record yet/);

@@ -1,28 +1,13 @@
-// The check's rules come in three tiers. Safety rules always run: client code reaching the server,
+// The check's rules come in two tiers. Safety rules always run: client code reaching the server,
 // tests named so they never run or left focused, packages loaded twice, a place that doesn't build.
 // Stack rules run for a game that uses the stack they are about (Remo or Flamework's networking for
 // remotes taken without validators; ProfileStore or Lapis for player data saved by hand), and for a
-// starter game. Convention rules, below, are how the starter lays out and covers a game: they are off
-// until .baseplate/project.json turns one on, `"rules": { "naming": true }`. Agents follow the rules
-// turned on and never turn one off themselves (the guard hook stops them); that is the user's call.
+// starter game. A project can turn a check step off, or let known problems through, in
+// .baseplate/project.json; agents never do that themselves (the guard hook stops them).
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { gameRoot, RECORD_FILE, recordIn, type Stack } from "./game.ts";
-
-export const RULES = {
-	naming: "file and folder names follow the template's case",
-	startByName: "every service and controller gets started",
-	specs: "every service has a spec beside it",
-	stories: "every UI component has a story beside it",
-	e2e: "every feature whose clients send remotes has an end-to-end test",
-} as const;
-
-export type Rule = keyof typeof RULES;
-
-export const ALL_RULES = Object.keys(RULES) as Rule[];
-
-const isRule = (name: string): name is Rule => Object.hasOwn(RULES, name);
 
 export const STACK_RULES = {
 	remotes: ["remo", "flamework-networking"],
@@ -39,49 +24,6 @@ export function recordText(root: string = gameRoot()): string {
 	} catch {
 		return "";
 	}
-}
-
-/**
- * The rules a record's text leaves off, and the names in it that aren't rules. Every convention rule
- * is off until the record turns it on. Text that isn't JSON reads as the template's own, the defaults.
- */
-export function rulesIn(text: string): { off: Set<Rule>; unknown: string[] } {
-	const record = recordIn(text) as { rules?: unknown } | undefined;
-	const off = new Set<Rule>(ALL_RULES);
-	const unknown: string[] = [];
-	const rules = record?.rules;
-	if (typeof rules !== "object" || rules === null) return { off, unknown };
-	for (const [name, on] of Object.entries(rules)) {
-		if (!isRule(name)) unknown.push(name);
-		else if (on === false) off.add(name);
-		else if (on === true) off.delete(name);
-	}
-	return { off, unknown };
-}
-
-export function readRules(root: string = gameRoot()): { off: Set<Rule>; unknown: string[] } {
-	return rulesIn(recordText(root));
-}
-
-/** `errors` under `rule`: none when the game turns it off, else each naming how to turn it off. */
-export function underRule(rule: Rule, off: ReadonlySet<Rule>, errors: string[]): string[] {
-	if (off.has(rule)) return [];
-	return errors.map(
-		(error) =>
-			`${error} (Rule \`${rule}\`: ${RULES[rule]}. The user can turn it off in .baseplate/project.json's rules.)`,
-	);
-}
-
-export const unknownRuleErrors = (unknown: string[]) =>
-	unknown.map((name) => `${RECORD_FILE}: rules has no rule "${name}". The rules: ${Object.keys(RULES).join(", ")}.`);
-
-/**
- * The rules that are on in the record text `before` and off in `after`: written `false`, or a
- * `true` removed. It judges whole files, so the guard applies an edit first.
- */
-export function rulesTurnedOff(before: string, after: string): Rule[] {
-	const had = rulesIn(before).off;
-	return [...rulesIn(after).off].filter((rule) => !had.has(rule));
 }
 
 /**
@@ -157,7 +99,7 @@ export function knownSummary(known: Known): string {
 }
 
 /**
- * What the record turns off (`check.off` steps, `check.known` problems, `rules`) that the version the user
+ * What the record turns off (`check.off` steps, `check.known` problems) that the version the user
  * committed doesn't: HEAD's, or the index's while a commit is in progress (git sets GIT_INDEX_FILE for its
  * hooks), so the user's own commit of the change passes. Turning one off is the user's call, and this is
  * where it is judged, whatever wrote the file: the guard's edit checks are only the early warning. With no
@@ -189,7 +131,6 @@ export function turnedOffSinceCommit(
 		added: [
 			...checkOffAdded(shown.stdout, current).map((step) => `check.off.${step}`),
 			...checkKnownRaised(shown.stdout, current).map((entry) => `check.known.${entry}`),
-			...rulesTurnedOff(shown.stdout, current).map((rule) => `rules.${rule}`),
 		],
 	};
 }

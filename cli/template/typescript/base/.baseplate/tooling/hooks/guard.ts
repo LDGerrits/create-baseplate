@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { type GameSettings, gameRoot, gameSettings, RECORD_FILE } from "../lib/game.ts";
-import { checkKnownRaised, checkOffAdded, rulesTurnedOff } from "../lib/rules.ts";
+import { checkKnownRaised, checkOffAdded } from "../lib/rules.ts";
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { runsScript } from "./shell-words.ts";
@@ -349,9 +349,7 @@ function rulesReason(
 	if (raised.length > 0) {
 		return `Recording more problems for the check to let through (${raised.join(", ")}) is the user's call: fix what it reports, or ask the user (\`check.known\` in .baseplate/project.json). Lowering a count or removing an entry, once problems are fixed, is fine.`;
 	}
-	const off = [...new Set(afters.flatMap((after) => rulesTurnedOff(current, after)))];
-	if (off.length === 0) return undefined;
-	return `Turning off the check's rule ${off.map((rule) => `\`${rule}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this game should drop it (\`rules\` in .baseplate/project.json).`;
+	return undefined;
 }
 
 const kitToolReason = (name: string, built: string) =>

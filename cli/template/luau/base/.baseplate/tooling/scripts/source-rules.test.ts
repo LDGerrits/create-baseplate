@@ -1,31 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-	dataStoreErrors,
-	duplicateErrors,
-	e2eErrors,
-	focusedErrors,
-	namingErrors,
-	silencedErrors,
-	specErrors,
-	storyErrors,
-} from "./source-rules.ts";
-
-test("file names are PascalCase, with dotted suffixes", () => {
-	assert.deepEqual(
-		namingErrors([
-			"src/app/server/Main.server.luau",
-			"src/features/shop/server/ShopService.spec.luau",
-			"src/features/shop/client/init.luau",
-			"src/features/shop/server/shopService.luau",
-			"src/features/shop/server/shop-service.spec.luau",
-		]),
-		[
-			"src/features/shop/server/shopService.luau: file names are PascalCase, since they're module names: ShopService.luau.",
-			"src/features/shop/server/shop-service.spec.luau: file names are PascalCase, since they're module names: ShopService.spec.luau.",
-		],
-	);
-});
+import { dataStoreErrors, duplicateErrors, focusedErrors, silencedErrors } from "./source-rules.ts";
 
 test("a selene allow and an any cast say why", () => {
 	const source = [
@@ -39,45 +14,6 @@ test("a selene allow and an any cast say why", () => {
 		silencedErrors("A.luau", source).map((error) => error.split(":").slice(0, 2).join(":")),
 		["A.luau:2", "A.luau:4"],
 	);
-});
-
-const sources = (files: Record<string, string>) => [Object.keys(files), (file: string) => files[file] ?? ""] as const;
-const firstPart = (error: string) => error.split(":")[0];
-
-test("a service has a spec, unless it says why not", () => {
-	const [files, read] = sources({
-		"src/features/shop/server/ShopService.luau": "",
-		"src/features/shop/server/ShopService.spec.luau": "",
-		"src/features/arena/server/ArenaService.luau": "",
-		"src/features/arena/server/ArenaService.engine.spec.luau": "",
-		"src/features/bank/server/BankService.luau": "",
-		"src/features/spin/server/SpinService.luau": "-- no-spec: it only starts the spin system, whose spec tests it",
-	});
-	assert.deepEqual(specErrors(files, read).map(firstPart), ["src/features/bank/server/BankService.luau"]);
-});
-
-test("a feature with remotes has an end-to-end test, unless it says why not", () => {
-	const [files, read] = sources({
-		"src/features/shop/shared/ShopNetwork.luau": "request: Remo.ClientToServer<()>",
-		"src/features/bank/shared/BankNetwork.luau": "deposit: Remo.ClientToServer<number>",
-		"src/features/log/shared/LogNetwork.luau": "-- no-e2e: tested by hand\nsend: Remo.ClientToServer<string>",
-		"src/features/round/shared/RoundNetwork.luau": "tick: Remo.ServerToClient<number>",
-	});
-	assert.deepEqual(e2eErrors(files, ["tests/e2e/shop.luau"], read).map(firstPart), [
-		"src/features/bank/shared/BankNetwork.luau",
-	]);
-});
-
-test("a client module that creates UI has a story, unless it says why not", () => {
-	const [files, read] = sources({
-		"src/features/shop/client/ShopPanel.luau": 'return function() return React.createElement("Frame") end',
-		"src/features/shop/client/ShopPanel.story.luau": "",
-		"src/features/shop/client/PriceTag.luau": 'return function() return Vide.create "TextLabel" {} end',
-		"src/features/shop/client/ShopController.luau": "root:render(React.createElement(App))",
-		"src/features/shop/client/Prices.luau": "return { cost = 5 }",
-		"src/app/client/Root.luau": '-- no-story: it only mounts the screens\nReact.createElement("ScreenGui")',
-	});
-	assert.deepEqual(storyErrors(files, read).map(firstPart), ["src/features/shop/client/PriceTag.luau"]);
 });
 
 test("player data goes through a data library, unless the line above says why not", () => {
@@ -103,14 +39,4 @@ test("a package whose state the game shares, in two versions, is an error; anoth
 		duplicateErrors(lock).map((error) => error.split(" is installed")[0]),
 		["wally.lock: littensy/charm"],
 	);
-});
-
-test("in the Rojo layout, a feature's remotes are in its shared folder", () => {
-	const [files, read] = sources({
-		"src/shared/features/shop/ShopNetwork.luau": "request: Remo.ClientToServer<()>",
-		"src/shared/features/bank/BankNetwork.luau": "deposit: Remo.ClientToServer<number>",
-	});
-	assert.deepEqual(e2eErrors(files, ["tests/e2e/shop.luau"], read).map(firstPart), [
-		"src/shared/features/bank/BankNetwork.luau",
-	]);
 });
