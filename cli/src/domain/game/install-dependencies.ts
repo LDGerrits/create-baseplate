@@ -24,7 +24,7 @@ export async function installDependencies(
 		...(lock ? ([["Locking the tools", ["lock"]]] as [string, string[]][]) : []),
 		[`Installing the tools (${TOOLS[language]})`, ["install"]],
 		["Installing the kit's packages", KIT_PACKAGES],
-		// pnpm freezes the lockfile where CI=true. An empty project's package.json comes without one.
+		// A starter ships a complete lockfile and installs from it. An empty project's package.json comes without one, so pnpm resolves it (it freezes the lockfile where CI=true).
 		...(fs.existsSync(path.join(dir, "package.json"))
 			? ([
 					[
