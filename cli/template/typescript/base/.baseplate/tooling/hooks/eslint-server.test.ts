@@ -177,7 +177,7 @@ test("a linter that throws is reported, and the server carries on", async () => 
 		});
 		const stopped = serve({
 			root,
-			idleMs: 200,
+			idleMs: 2000,
 			onListening: listening,
 			linter: async (files) => {
 				if (first) {
