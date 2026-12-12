@@ -35,6 +35,8 @@ export interface Step {
 	tooling?: boolean;
 	/** Checks Baseplate's own tooling (its types, tests and Luau), which only a starter game carries the sources of. */
 	ownTooling?: boolean;
+	/** Checks the tooling through its tests or Luau, which a game made for use leaves out. */
+	ownTests?: boolean;
 	/** Started with the check, so it loads while the steps it needs run; it waits for `go()`. */
 	warm?: boolean;
 	/** Why the game has no use for this step, which leaves it out of the check. */
@@ -199,20 +201,9 @@ export function workflowFiles(): string {
 }
 
 export function prepare(): GameModel {
-	const deps = spawnSync("mise", ["run", "--quiet", "deps"], {
-		cwd: ROOT,
-		encoding: "utf8",
-		stdio: process.argv.includes("--quiet") ? "pipe" : "inherit",
-		shell: process.platform === "win32",
-	});
-	if (deps.status !== 0) {
-		console.error(
-			`✗ deps: mise run deps failed\n${deps.error?.message ?? ""}${deps.stdout ?? ""}${deps.stderr ?? ""}`.trim(),
-		);
-		process.exit(1);
-	}
+	// One mise run: `generate` depends on `deps`, which makes the installed packages match their locks first.
 	const generating = performance.now();
-	const generated = spawnSync("mise", ["run", "--quiet", "--skip-deps", "generate"], {
+	const generated = spawnSync("mise", ["run", "--quiet", "generate"], {
 		cwd: ROOT,
 		encoding: "utf8",
 		shell: process.platform === "win32",
@@ -220,7 +211,7 @@ export function prepare(): GameModel {
 	if (generated.status !== 0) {
 		const seconds = ((performance.now() - generating) / 1000).toFixed(1);
 		const text = `${generated.error?.message ?? ""}${generated.stdout}${generated.stderr}`.trim();
-		console.log(`✗ generate (${seconds}s): mise run --quiet --skip-deps generate\n${text}\n`);
+		console.log(`✗ generate (${seconds}s): mise run --quiet generate\n${text}\n`);
 		fail("generate", seconds);
 	}
 	const model = gameModel(ROOT);
@@ -279,9 +270,24 @@ function applyCheckOff(steps: Step[], known: Known) {
 	return sinceCommit.note !== undefined && recorded > 0 ? sinceCommit.note : undefined;
 }
 
-const toolingFile = (file: string) =>
-	!file.includes("/") ||
-	/^(\.baseplate\/tooling|\.agents|\.claude|\.codex|\.cursor|\.gemini|\.github\/workflows)\//.test(file);
+// What the tooling's steps read: the tooling itself, the agent tools' files, the workflows, and the game's
+// own root files they type-check or take their settings from.
+export const toolingFile = (file: string) =>
+	/^(\.baseplate\/tooling|\.agents|\.claude|\.codex|\.cursor|\.gemini|\.github\/workflows)\//.test(file) ||
+	/^(projects\/[^/]+\/)?[^/]*\.config\.ts$/.test(file) ||
+	/^(mise\.toml|mise\.lock|tsconfig[^/]*\.json|\.luaurc|\.vscode\/settings\.json)$/.test(file);
+
+/** Whether the tooling ships its own tests: not in a game made for use, which has no way to change it. */
+export function hasToolingTests(root: string): boolean {
+	const scripts = path.join(root, ".baseplate", "tooling", "scripts");
+	return fs.existsSync(scripts) && fs.readdirSync(scripts).some((name) => name.endsWith(".test.ts"));
+}
+
+export const runsHere = (
+	step: Pick<Step, "ownTooling" | "ownTests">,
+	model: Pick<GameModel, "starter">,
+	tests: boolean,
+) => (step.ownTooling !== true || model.starter) && (step.ownTests !== true || tests);
 const TOOLING_RECORD = "check-tooling-passed";
 const STEP_LINES = 40;
 const GENERATED_FILE = /(^|\/)(world\.d\.ts|[^/]*\.project\.json|sourcemap\.json)$/;
@@ -357,7 +363,8 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	const fixedRules = path.join(os.tmpdir(), `baseplate-fixed-${process.pid}.txt`);
 	process.env.BASEPLATE_FIXED_RULES = fixedRules;
 	const started = performance.now();
-	const used = steps.filter((step) => step.off === undefined && (model.starter || step.ownTooling !== true));
+	const toolingTests = hasToolingTests(ROOT);
+	const used = steps.filter((step) => step.off === undefined && runsHere(step, model, toolingTests));
 	const notRun = steps.flatMap((step) => (step.off === undefined ? [] : [`${step.name} (${step.off})`]));
 	const needsThatRun = (names: string[]): string[] =>
 		names.flatMap((name) => {

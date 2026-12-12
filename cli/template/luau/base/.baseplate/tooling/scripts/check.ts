@@ -74,6 +74,7 @@ const steps: Step[] = [
 		needs: FORMATTED,
 		tooling: true,
 		ownTooling: true,
+		ownTests: true,
 	},
 	{
 		name: "analyze",
@@ -88,19 +89,21 @@ const steps: Step[] = [
 		needs: FORMATTED,
 		tooling: true,
 		ownTooling: true,
+		ownTests: true,
 	},
 	{
 		name: "editor",
 		command: "node .baseplate/tooling/scripts/editor.ts",
-		needs: ["analyze"],
+		needs: FORMATTED,
 		perFile: { read: editorProblems },
 	},
 	{
 		name: "editor-tooling",
 		command: "node .baseplate/tooling/scripts/editor.ts --tooling",
-		needs: ["analyze-tooling"],
+		needs: FORMATTED,
 		tooling: true,
 		ownTooling: true,
+		ownTests: true,
 	},
 	{
 		name: "selene",
