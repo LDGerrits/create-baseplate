@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MISE_VERSION="2026.11.8"
+MISE_VERSION="2026.12.8"
 if [ "${1:-}" = "--pin" ]; then
 	echo "version=$MISE_VERSION"
 	exit 0
@@ -27,8 +27,8 @@ fi
 install_mise() {
 	local arch sum
 	case "$(uname -m)" in
-	x86_64) arch="x64" sum="32b6abe844efa43d37d7ac4ed21d2ec41e9479d66feb19b0db8d2c548cd6e36d" ;;
-	aarch64 | arm64) arch="arm64" sum="0de1450dcc3f838e372e05e8c5231423760ad3f22d14275ef340bc0a250303ce" ;;
+	x86_64) arch="x64" sum="c2857f0ac537563ddd883127d8f7f8278d9cce7bf3705559eb4bf19ff7116b1d" ;;
+	aarch64 | arm64) arch="arm64" sum="75b611916d658173af128abce62c8b9ed1614e1e902d65b036098db0366f6b8b" ;;
 	*)
 		echo "No pinned mise for $(uname -m)" >&2
 		return 1
