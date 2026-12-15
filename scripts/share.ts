@@ -77,31 +77,45 @@ export function staleCopies(template: string): string[] {
 		.map(({ copy }) => copy);
 }
 
-function removeOrphanedCopies(template: string, ignore: string, edited: (copy: string) => boolean) {
+/**
+ * Deletes the copies of files that left shared/: those the last .gitignore lists, and those this script
+ * wrote, since a pull brings the new .gitignore before the script runs and its record of them survives.
+ */
+function removeOrphanedCopies(
+	template: string,
+	ignore: string,
+	edited: (copy: string) => boolean,
+	written: readonly string[],
+) {
 	const kept: string[] = [];
 	const removed: string[] = [];
 	const shared = sharedFiles(template);
+	const bases = basesIn(template);
 	const before = fs.existsSync(ignore) ? fs.readFileSync(ignore, "utf8").split("\n") : [];
-	for (const line of before) {
-		const file = line.startsWith("/*/base/") ? line.slice("/*/base/".length) : undefined;
-		if (file === undefined || shared.includes(file)) continue;
-		for (const base of basesIn(template)) {
-			const copy = `${base}/${file}`;
-			if (!fs.existsSync(path.join(template, copy))) continue;
-			if (edited(copy)) {
-				kept.push(copy);
-				continue;
-			}
-			fs.rmSync(path.join(template, copy));
-			removed.push(copy);
+	const listed = before.flatMap((line) =>
+		line.startsWith("/*/base/") ? bases.map((base) => `${base}/${line.slice("/*/base/".length)}`) : [],
+	);
+	for (const copy of new Set([...listed, ...written])) {
+		const base = bases.find((each) => copy.startsWith(`${each}/`));
+		if (base === undefined || shared.includes(copy.slice(base.length + 1))) continue;
+		if (!fs.existsSync(path.join(template, copy))) continue;
+		if (edited(copy)) {
+			kept.push(copy);
+			continue;
 		}
+		fs.rmSync(path.join(template, copy));
+		removed.push(copy);
 	}
 	return { kept, removed };
 }
 
 export function share(
 	template: string,
-	{ edited, wrote }: { edited: (copy: string) => boolean; wrote?: (copy: string) => void },
+	{
+		edited,
+		wrote,
+		previous = [],
+	}: { edited: (copy: string) => boolean; wrote?: (copy: string) => void; previous?: readonly string[] },
 ): { written: string[]; kept: string[]; removed: string[] } {
 	const written: string[] = [];
 	const kept: string[] = [];
@@ -120,7 +134,7 @@ export function share(
 	}
 	const ignore = path.join(template, ".gitignore");
 	const shared = sharedFiles(template);
-	const orphans = removeOrphanedCopies(template, ignore, edited);
+	const orphans = removeOrphanedCopies(template, ignore, edited, previous);
 	kept.push(...orphans.kept);
 	removed.push(...orphans.removed);
 	const ignored = `# Written by scripts/share.ts: each base's copies of shared/.\n${shared
@@ -141,6 +155,7 @@ export function gitEdits(template: string) {
 			.update(fs.readFileSync(path.join(template, copy)))
 			.digest("hex");
 	return {
+		previous: Object.keys(last),
 		edited: (copy: string) => {
 			if (hash(copy) === last[copy]) return false;
 			const source = sourceOf(template, copy);
@@ -152,6 +167,7 @@ export function gitEdits(template: string) {
 			last[copy] = hash(copy);
 		},
 		save: () => {
+			last = Object.fromEntries(Object.entries(last).filter(([copy]) => fs.existsSync(path.join(template, copy))));
 			if (record !== undefined) fs.writeFileSync(record, `${JSON.stringify(last, undefined, "\t")}\n`);
 		},
 	};

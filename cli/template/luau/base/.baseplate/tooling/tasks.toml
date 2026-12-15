@@ -71,13 +71,13 @@ run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROB
 quiet = true
 description = "Render every UI story offline with r-interface; prints each picture's path"
 depends = ["generate"]
-run = 'node .baseplate/tooling/scripts/with-env.ts R_INTERFACE_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/ui.ts" --'
+run = 'node .baseplate/tooling/scripts/with-env.ts R_INTERFACE_*,R_OBJECT_*,ROBLOX_ASSET_DELIVERY_API_KEY -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/ui.ts" --'
 
 [play]
 quiet = true
 description = "Play the game offline, without Studio: start it, walk, click, run code, save pictures and report every error. mise run play -- --help lists what it can do"
 depends = ["generate"]
-run = 'node .baseplate/tooling/scripts/with-env.ts R_INTERFACE_* -- node .baseplate/tooling/scripts/each-place.ts --pick "node {root}/.baseplate/tooling/scripts/play.ts" --'
+run = 'node .baseplate/tooling/scripts/with-env.ts R_INTERFACE_*,R_OBJECT_*,ROBLOX_ASSET_DELIVERY_API_KEY -- node .baseplate/tooling/scripts/each-place.ts --pick "node {root}/.baseplate/tooling/scripts/play.ts" --'
 
 [dev]
 description = "Start the dev session: serve code to Studio, open Studio on the world, and sync each Studio save back to world/. A multi-place game names the place: mise run dev lobby"

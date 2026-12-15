@@ -152,3 +152,20 @@ test("sharing deletes a base's copy of a file shared/ no longer has, unless it w
 	assert.ok(!fs.existsSync(path.join(dir, "luau/base/hooks/old.ts")));
 	assert.ok(fs.existsSync(path.join(dir, "typescript/base/hooks/old.ts")));
 });
+
+test("sharing deletes a copy it wrote of a file that left shared/, when a pull already rewrote .gitignore", (t) => {
+	const dir = template({
+		".gitignore": "# Written by scripts/share.ts: each base's copies of shared/.\n/*/base/lib/new.ts\n",
+		"shared/lib/new.ts": "new\n",
+		"luau/base/lib/old.ts": "old\n",
+		"typescript/base/lib/old.ts": "old\n",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const previous = ["luau/base/lib/old.ts", "typescript/base/lib/old.ts"];
+	assert.deepEqual(share(dir, { edited: () => false, previous }), {
+		written: ["luau/base/lib/new.ts", "typescript/base/lib/new.ts"],
+		kept: [],
+		removed: previous,
+	});
+	assert.ok(!fs.existsSync(path.join(dir, "luau/base/lib/old.ts")));
+});

@@ -230,6 +230,7 @@ function taskOf(key: string): string | undefined {
 	if (/^ROBLOX_(OPEN_CLOUD_API_KEY|UNIVERSE_ID|PLACE_ID)$/.test(key)) return "test:engine";
 	if (key.startsWith("ROBLOX_PUBLISH_")) return "publish";
 	if (key.startsWith("ROBLOX_ERRORS_")) return "errors";
+	if (key === "ROBLOX_ASSET_DELIVERY_API_KEY") return "play";
 	return undefined;
 }
 

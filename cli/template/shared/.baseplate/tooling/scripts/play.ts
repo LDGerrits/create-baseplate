@@ -1,12 +1,13 @@
 // `mise run play`: plays the game offline in r-interface, the server and one player's client, with the world
 // and the UI drawn, does what it is told, saves pictures and reports every script error. With
 // --window it opens a window to play it by hand, and --flag goes back to a moment flagged there.
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { FLAGS, flagFor, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
+import { type LeftOut, leftOutIn, leftOutReport } from "../lib/left-out.ts";
 import {
 	ACTIONS,
 	type Action,
@@ -19,7 +20,7 @@ import {
 	touchPart,
 } from "../lib/play-actions.ts";
 import { scriptsOf, sourceNamer } from "../lib/trace.ts";
-import { studioDefaults } from "./studio.ts";
+import { useStudioContent } from "./studio.ts";
 import { isWsl, type WindowsRInterface, windowsRInterface } from "./windows-r-interface.ts";
 
 const HELP = `mise run play                      start the game, wait 3 s, save a picture, report errors
@@ -84,11 +85,7 @@ if (flagged.asked) {
 	moment = path.join(FLAGS, name);
 }
 
-// r-interface draws text with Studio's fonts and walks the character with Studio's player scripts, neither
-// of which it can find from WSL by itself.
-const studioContent = process.env.R_INTERFACE_ROBLOX_CONTENT ? undefined : studioDefaults().R_INTERFACE_ROBLOX_CONTENT;
-if (studioContent !== undefined) process.env.R_INTERFACE_ROBLOX_CONTENT = studioContent;
-else if (!process.env.R_INTERFACE_ROBLOX_CONTENT && process.platform === "linux") {
+if (!useStudioContent() && process.platform === "linux") {
 	console.log("! no Roblox Studio found: the pictures have no text, and the character can't walk");
 }
 
@@ -107,9 +104,20 @@ if (window) {
 	const before = new Set(flagsIn(FLAGS));
 	const size = flag === -1 ? [] : ["--viewport", viewport];
 	console.log("Playing in a window. F8 flags a moment for your agent: type what's wrong, then Enter.");
-	const run = spawnSync(windows?.exe ?? "r-interface", ["play", project, "--out", OUT, "--flags", FLAGS, ...size], {
-		stdio: "inherit",
+	const playing = spawn(windows?.exe ?? "r-interface", ["play", project, "--out", OUT, "--flags", FLAGS, ...size], {
+		stdio: ["inherit", "pipe", "pipe"],
 		env: windows?.env ?? process.env,
+	});
+	// The window prints the game's output as "<kind>: <message>".
+	const pass = (from: NodeJS.ReadableStream, to: NodeJS.WriteStream) =>
+		readline.createInterface({ input: from }).on("line", (line) => {
+			if (!NOISE.some((pattern) => pattern.test(line.replace(/^\w+: /, "")))) to.write(`${line}\n`);
+		});
+	pass(playing.stdout, process.stdout);
+	pass(playing.stderr, process.stderr);
+	const run = await new Promise<{ status: number | null; error?: Error }>((resolve) => {
+		playing.on("error", (error) => resolve({ status: null, error }));
+		playing.on("close", (status) => resolve({ status }));
 	});
 	if (run.error)
 		console.error(`✗ couldn't start r-interface (${run.error.message}); run it through mise: mise run play`);
@@ -151,9 +159,13 @@ const player = spawn(windows?.exe ?? "r-interface", ["play", ...session, "--head
 	env: windows?.env ?? process.env,
 });
 let log = "";
-player.stderr.on("data", (data) => {
-	log = (log + data).slice(-4000);
-});
+const leftOut: LeftOut[] = [];
+const aside = (line: string) => {
+	const missing = leftOutIn(line);
+	if (missing) leftOut.push(missing);
+	log = `${log}${line}\n`.slice(-4000);
+};
+readline.createInterface({ input: player.stderr }).on("line", aside);
 let errors = 0;
 let failed = false;
 let doing = "starting";
@@ -173,7 +185,7 @@ player.on("exit", (code) => {
 });
 readline.createInterface({ input: player.stdout }).on("line", (line) => {
 	if (!line.startsWith("@@R-INTERFACE ")) {
-		log = `${log}${line}\n`.slice(-4000);
+		aside(line);
 		return;
 	}
 	const reply = JSON.parse(line.slice("@@R-INTERFACE ".length)) as Reply;
@@ -388,6 +400,7 @@ if (actions.length > 0 && actions.at(-1)?.do !== "shot") await shoot("end");
 quitting = true;
 player.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
 
+for (const line of leftOutReport(leftOut, Boolean(process.env.ROBLOX_ASSET_DELIVERY_API_KEY))) console.log(line);
 const seconds = time.toFixed(1);
 if (errors === 0 && !failed) console.log(`✓ played ${seconds} s without an error`);
 else if (errors > 0) console.log(`✗ played ${seconds} s with ${errors === 1 ? "an error" : `${errors} errors`}`);

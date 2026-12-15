@@ -31,6 +31,24 @@ export function lockedWindowsRInterface(lock: string): { url: string; sha256: st
 
 const windowsPath = (file: string) => spawnSync("wslpath", ["-w", file], { encoding: "utf8" }).stdout?.trim() || file;
 
+const UNUSED_DAYS = 14;
+
+/**
+ * Marks `using` as used now and deletes the other versions in `folder` that no game used for UNUSED_DAYS,
+ * so games pinning different versions don't take turns downloading theirs again.
+ */
+export function pruneUnused(folder: string, using: string, now = Date.now()): void {
+	const time = new Date(now);
+	fs.utimesSync(using, time, time);
+	for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+		// A name with a dot is a download under way.
+		if (!entry.isDirectory() || entry.name.includes(".")) continue;
+		const other = path.join(folder, entry.name);
+		if (other === using) continue;
+		if (now - fs.statSync(other).mtimeMs > UNUSED_DAYS * 86_400_000) fs.rmSync(other, { recursive: true, force: true });
+	}
+}
+
 /** Downloads it once, into the Windows user's AppData. A string says why it can't be used. */
 export async function windowsRInterface(root: string): Promise<WindowsRInterface | string> {
 	const local = wslLocalAppData();
@@ -71,7 +89,10 @@ export async function windowsRInterface(root: string): Promise<WindowsRInterface
 			return `couldn't get r-interface for Windows (${(error as Error).message})`;
 		}
 	}
+	pruneUnused(path.dirname(dir), dir);
 	// WSL passes a Windows program only the variables WSLENV names; /p translates a path.
-	const WSLENV = [process.env.WSLENV, "R_INTERFACE_ROBLOX_CONTENT/p"].filter(Boolean).join(":");
+	const WSLENV = [process.env.WSLENV, "R_INTERFACE_ROBLOX_CONTENT/p:R_OBJECT_ROBLOX_CONTENT/p"]
+		.filter(Boolean)
+		.join(":");
 	return { exe, env: { ...process.env, WSLENV }, path: windowsPath };
 }

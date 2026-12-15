@@ -21,8 +21,8 @@
 		},
 		{
 			"file": ".env.example",
-			"from": "(test:engine, ui, publish and errors)",
-			"to": "(test:engine, ui and errors)"
+			"from": "(test:engine, play, ui, publish and errors)",
+			"to": "(test:engine, play, ui and errors)"
 		},
 		{
 			"file": ".gitignore",

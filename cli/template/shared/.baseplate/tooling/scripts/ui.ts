@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { gameProjectOf, gameRoot, gameSettings, languageOf } from "../lib/game.ts";
-import { studioDefaults } from "./studio.ts";
+import { useStudioContent } from "./studio.ts";
 
 const settings = gameSettings();
 const GAME_PROJECT = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
@@ -14,9 +14,7 @@ const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(),
 
 const OUT = "build/ui";
 
-// r-interface draws text with Roblox Studio's fonts, which it can't find from WSL by itself.
-const studioContent = process.env.R_INTERFACE_ROBLOX_CONTENT ? undefined : studioDefaults().R_INTERFACE_ROBLOX_CONTENT;
-if (studioContent !== undefined) process.env.R_INTERFACE_ROBLOX_CONTENT = studioContent;
+useStudioContent();
 
 const check = process.argv.includes("--check");
 const args = process.argv.slice(2).filter((arg) => arg !== "--check");

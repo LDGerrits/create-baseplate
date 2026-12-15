@@ -23,6 +23,8 @@
 /*/base/.baseplate/tooling/lib/flags.ts
 /*/base/.baseplate/tooling/lib/game.test.ts
 /*/base/.baseplate/tooling/lib/game.ts
+/*/base/.baseplate/tooling/lib/left-out.test.ts
+/*/base/.baseplate/tooling/lib/left-out.ts
 /*/base/.baseplate/tooling/lib/lsp.ts
 /*/base/.baseplate/tooling/lib/play-actions.test.ts
 /*/base/.baseplate/tooling/lib/play-actions.ts

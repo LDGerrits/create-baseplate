@@ -53,3 +53,15 @@ export function studioDefaults(): Record<string, string> {
 		JEST_ROBLOX_PLUGINS_DIR: path.join(studio, "..", "..", "Plugins"),
 	};
 }
+
+/**
+ * Points r-interface, and the r-object it runs to draw the world, at Studio's content folder (fonts, player
+ * scripts, built-in textures), which neither finds from WSL by itself. Returns whether one is set.
+ */
+export function useStudioContent(env: NodeJS.ProcessEnv = process.env): boolean {
+	const content = env.R_INTERFACE_ROBLOX_CONTENT || studioDefaults().R_INTERFACE_ROBLOX_CONTENT;
+	if (!content) return false;
+	env.R_INTERFACE_ROBLOX_CONTENT = content;
+	env.R_OBJECT_ROBLOX_CONTENT ||= content;
+	return true;
+}
