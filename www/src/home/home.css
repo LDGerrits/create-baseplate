@@ -1010,6 +1010,37 @@ section > .wrap > p.lede {
 	animation: cl-in 0.5s var(--e) both;
 	animation-delay: calc(0.15s + var(--i) * 0.45s);
 }
+.flag-screen img {
+	opacity: 1;
+}
+.flag-screen .before {
+	opacity: 0;
+}
+.reveal.wait .flag-screen .after {
+	opacity: 0;
+}
+.reveal.wait .flag-screen .before {
+	opacity: 1;
+}
+.reveal.in .flag-screen .after {
+	animation: shot-in 0.5s var(--e) both;
+	animation-delay: calc(0.15s + 4 * 0.45s);
+}
+.reveal.in .flag-screen .before {
+	opacity: 1;
+	animation: shot-out 0.5s var(--e) both;
+	animation-delay: calc(0.15s + 4 * 0.45s);
+}
+@keyframes shot-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes shot-out {
+	to {
+		opacity: 0;
+	}
+}
 .setup .aside,
 .adopt .aside,
 .catch .aside,
