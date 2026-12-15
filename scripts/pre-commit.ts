@@ -52,7 +52,7 @@ const inPlace = onDisk || index === undefined || copy === undefined;
 let linked = false;
 let exported = false;
 function onStaged(script: string[], copyFlags: (installed: boolean) => string[]): number {
-	if (inPlace) return spawnSync(process.execPath, script, { stdio: "inherit" }).status ?? 1;
+	if (inPlace) return spawnSync(process.execPath, script, { env: withoutGitEnv(), stdio: "inherit" }).status ?? 1;
 	if (!exported) {
 		linked = exportIndex(top, copy as string).installed;
 		exported = true;
