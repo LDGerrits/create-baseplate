@@ -900,10 +900,12 @@ section > .wrap > p.lede {
 .proof-text {
 	display: grid;
 	grid-template-rows: 0fr;
-	transition: grid-template-rows 0.35s var(--e);
+	transition: grid-template-rows 0.5s var(--e);
 }
 .proof-text > span {
 	overflow: hidden;
+	opacity: 0;
+	transition: opacity 0.4s var(--e);
 	color: var(--muted);
 	font-size: 0.9375rem;
 	line-height: 1.55;
@@ -917,19 +919,12 @@ section > .wrap > p.lede {
 .proof-step.on .proof-text {
 	grid-template-rows: 1fr;
 }
-.proof-bar {
-	display: block;
-	height: 2px;
-	margin: 22px 0 -1px;
+.proof-step.on .proof-text > span {
+	opacity: 1;
+	transition-delay: 0.1s;
 }
-.proof-bar i {
-	display: block;
-	height: 100%;
-	width: calc(var(--p, 0) * 100%);
-	background: var(--ink);
-}
-.proof-step:not(.on) .proof-bar i {
-	width: 0;
+.proof-step {
+	padding-bottom: 22px;
 }
 .proof-panel {
 	display: grid;
@@ -950,6 +945,10 @@ section > .wrap > p.lede {
 }
 .proof-pane {
 	scroll-margin-top: 32px;
+	transition: opacity 0.5s var(--e);
+}
+.proof-grid.live .proof-pane:not(.on) {
+	opacity: 0.3;
 }
 .proof-panel .term-foot .ctl {
 	color: #9aa2a8;
@@ -1350,8 +1349,9 @@ footer {
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	*,
-	*::before {
+	/* The steps' text opening and the figures' dimming stay: they fade in place, moving nothing across the screen. */
+	:not(.proof-text, .proof-text > span, .proof-pane),
+	:not(.proof-text, .proof-text > span, .proof-pane)::before {
 		/* biome-ignore lint/complexity/noImportantStyles: no transition anywhere, whatever a rule sets */
 		transition: none !important;
 	}
@@ -1484,8 +1484,9 @@ footer {
 	.proof-text {
 		grid-template-rows: 1fr;
 	}
-	.proof-bar {
-		display: none;
+	.proof-text > span,
+	.proof-grid.live .proof-pane:not(.on) {
+		opacity: 1;
 	}
 	.proof-step[data-pane="panel-check"] {
 		order: 1;
