@@ -13,7 +13,7 @@ const title = "Create Baseplate";
 const headline = "The best way to build Roblox games with AI.";
 const image = new URL("/og.png", SITE_URL ?? Astro.url).href;
 const description =
-	"The best way to build Roblox games with AI. One command sets up a new or existing game for AI agents. Your agent can test its own work without opening Studio.";
+	"The best way to build Roblox games with AI. One command sets up a new or existing game for AI agents. Your agent tests and plays its own work without opening Studio.";
 ---
 <!doctype html>
 <html lang="en" data-mode="run" data-lang="luau">
@@ -70,7 +70,7 @@ const description =
 				<h1 id="h1" class="wrap">{headline}</h1>
 				<p class="sub wrap">
 					<span class="sen">One command sets up <span class="nw">a new or existing game</span> for AI agents.</span>{" "}
-					<span class="sen">Your agent can test <span class="nw">its own work</span> without opening Studio.</span>
+					<span class="sen">Your agent tests and plays <span class="nw">its own work</span> without opening Studio.</span>
 				</p>
 				<div class="wrap"><Act /></div>
 				<Plate />
@@ -107,19 +107,19 @@ const description =
 					<ul class="beats">
 						<li class="beat">
 							<h3>One check, a few seconds.</h3>
-							<p>Formats, type-checks, lints, builds, tests and <span class="nw">renders the UI.</span></p>
+							<p>Formats, type-checks, lints, builds, starts the game, tests and <span class="nw">renders the UI.</span></p>
 						</li>
 						<li class="beat">
 							<h3>Tests without Studio.</h3>
 							<p>Specs and end-to-end tests run in <span class="nw">an emulated Roblox engine.</span></p>
 						</li>
 						<li class="beat">
-							<h3>It sees its own UI.</h3>
-							<p>Every UI story renders to <span class="nw">a picture</span> <span class="nw">the agent can look at.</span></p>
+							<h3>It plays the game.</h3>
+							<p>A server and a player, offline: <span class="nw">it presses keys,</span> <span class="nw">clicks and looks.</span></p>
 						</li>
 						<li class="beat">
-							<h3>Same result every run.</h3>
-							<p>Every tool is pinned and locked.</p>
+							<h3>It sees its own UI.</h3>
+							<p>Every UI story renders to <span class="nw">a picture</span> <span class="nw">the agent can look at.</span></p>
 						</li>
 					</ul>
 				</div>
@@ -130,7 +130,8 @@ const description =
 					<div class="flip-text">
 						<h2 id="s-catch">Caught before you see it.</h2>
 						<p class="aside">
-							<span class="sen">The hooks run the check before your agent can finish.</span>{" "}
+							<span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}
+							<span class="sen">Before it can finish, the whole check runs and <span class="nw">starts the game.</span></span>{" "}
 							<span class="sen">Otherwise, a bug like this waits until a player joins.</span>
 						</p>
 					</div>
@@ -143,18 +144,96 @@ const description =
 								<div class="cl fail" style="--i: 0"><span class="s">✗</span><span class="tx">sources</span></div>
 								<div class="cl detail" style="--i: 0">
 									<span class="s"></span><span class="tx"
-										><span class="path">src/client/features/coins/CoinLabel.luau:2</span> ServerScriptService runs only on the
-										server: move this into server/ and have the client ask for it through a remote.</span
+										><span class="path">src/client/App.luau:2</span> ServerScriptService runs only on the server: move this into
+										server/ and have the client ask for it through a remote.</span
 									>
 								</div>
-								<div class="cl fail gap" style="--i: 1">
-									<span class="s">✗</span><span class="tx">check failed in 2.1s: sources, analyze, place</span>
+								<div class="cl fail gap" style="--i: 1"><span class="s">✗</span><span class="tx">boot</span></div>
+								<div class="cl detail" style="--i: 1">
+									<span class="s"></span><span class="tx"
+										><span class="path">the game has 2 errors in its first 5 s:</span> [client] playerdata is not a valid member of
+										ServerScriptService "ServerScriptService"</span
+									>
+								</div>
+								<div class="cl fail gap" style="--i: 2">
+									<span class="s">✗</span><span class="tx">check failed in 1.7s: sources, analyze, editor, place, boot</span>
+								</div>
+								<div class="cl note gap" style="--i: 3">
+									<span class="s">│</span><span class="tx">The agent reads the client's own copy of the data and tries again.</span>
+								</div>
+								<div class="cl done gap" style="--i: 4">
+									<span class="s">✓</span><span class="tx">check passed in 1.7s</span>
+								</div>
+							</div>
+						</div>
+					</figure>
+				</div>
+			</section>
+
+			<section class="play" id="play" aria-labelledby="s-play">
+				<div class="wrap play-grid">
+					<div>
+						<h2 id="s-play">It plays what it built.</h2>
+						<p class="aside">
+							<span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}
+							<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}
+							<span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span>
+						</p>
+					</div>
+					<figure class="term-fig reveal">
+						<div class="term">
+							<div class="term-cmd"><span class="p">$ </span>mise run play "wait 120" "shot coins"</div>
+							<div class="term-body">
+								<div class="cl" style="--i: 0">
+									<span class="s">▣</span><span class="tx">build/play/coins.png <span class="hint">at 122.3 s</span></span>
+								</div>
+								<div class="cl done" style="--i: 1">
+									<span class="s">✓</span><span class="tx">played 122.4 s without an error</span>
+								</div>
+							</div>
+							<img
+								class="shot"
+								src="/home/play.jpg"
+								width="784"
+								height="441"
+								loading="lazy"
+								alt="The starter game played offline: a character on the spawn pad, and 2 coins in the corner after two minutes"
+							/>
+						</div>
+					</figure>
+				</div>
+			</section>
+
+			<section class="flag" id="flag" aria-labelledby="s-flag">
+				<div class="wrap flip-grid">
+					<div class="flip-text">
+						<h2 id="s-flag">Show it the bug.</h2>
+						<p class="aside">
+							<span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span>{" "}
+							<span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span>
+						</p>
+					</div>
+					<figure class="term-fig flip-fig reveal">
+						<div class="term">
+							<div class="term-cmd catch-cmd">
+								<span><span class="p">$ </span>mise run play --flag</span><span class="by">run by your agent</span>
+							</div>
+							<div class="term-body">
+								<div class="cl flagged" style="--i: 0">
+									<span class="s">⚑</span><span class="tx">flagged: my coins don't go down when I buy the boost</span>
+								</div>
+								<div class="cl" style="--i: 1">
+									<span class="s">●</span><span class="tx"
+										>replayed to that moment: the screen is the same. After a fix, run this again to see it there.</span
+									>
 								</div>
 								<div class="cl note gap" style="--i: 2">
-									<span class="s">│</span><span class="tx">The agent fixes CoinLabel.luau and tries again.</span>
+									<span class="s">│</span><span class="tx">The agent fixes the shop and replays it.</span>
 								</div>
 								<div class="cl done gap" style="--i: 3">
-									<span class="s">✓</span><span class="tx">check passed in 2.2s</span>
+									<span class="s">▣</span><span class="tx"
+										>build/play/replay.png <span class="hint">the same moment with the code as it is now: open it, the screen differs</span></span
+									>
 								</div>
 							</div>
 						</div>
@@ -192,12 +271,9 @@ const description =
 					<div class="flip-text">
 						<h2 id="s-adopt">Already have a game?</h2>
 						<p class="aside">
-							<span class="sen">One command gives your Rojo project the same setup.</span>{" "}
-							<span class="sen"
-								>Your code stays as it is. <a class="nw" href="/cli/#adding-baseplate-to-an-existing-project"
-									>How adopting works</a
-								></span
-							>
+							<span class="sen">Run it in your Rojo project's folder, or on a Luau place saved from Studio.</span>{" "}
+							<span class="sen">Your code stays as it is: the check records the problems it has today and fails only on new ones.</span>{" "}
+							<a class="nw" href="/cli/#adding-baseplate-to-an-existing-project">How adopting works</a>
 						</p>
 					</div>
 					<figure class="term-fig flip-fig reveal">
@@ -218,7 +294,10 @@ const description =
 								<div class="cl done gap" style="--i: 1">
 									<span class="s">◇</span><span class="tx">Added Baseplate's tools and agent setup, with rokit.toml's pins</span>
 								</div>
-								<div class="cl next gap" style="--i: 2">
+								<div class="cl note gap" style="--i: 2">
+									<span class="s">│</span><span class="tx">The problems the code already has are recorded, by file.</span>
+								</div>
+								<div class="cl next gap" style="--i: 3">
 									<span class="s">│</span><span class="tx">Next: <span class="cmd">mise run check</span></span>
 								</div>
 							</div>
@@ -271,12 +350,36 @@ const description =
 				</div>
 			</section>
 
+			<section class="why upkeep" id="upkeep" aria-labelledby="s-upkeep">
+				<div class="wrap">
+					<h2 id="s-upkeep">Safe, and kept current.</h2>
+					<ul class="beats">
+						<li class="beat">
+							<h3>You ship, not the agent.</h3>
+							<p>A hook stops publishing, Studio's Open Cloud tools and code that reaches <span class="nw">live data.</span></p>
+						</li>
+						<li class="beat">
+							<h3>Upgrades in one command.</h3>
+							<p><code>create-baseplate upgrade</code> moves the game to the latest release, <span class="nw">merging your edits.</span></p>
+						</li>
+						<li class="beat">
+							<h3>Docs for its version.</h3>
+							<p><code>mise run doc</code> reads Baseplate's docs offline, for <span class="nw">the game's version.</span></p>
+						</li>
+						<li class="beat">
+							<h3>It says what's broken.</h3>
+							<p><code>mise run doctor</code> checks the tools, packages and Studio, and <span class="nw">prints each fix.</span></p>
+						</li>
+					</ul>
+				</div>
+			</section>
+
 			<section class="start" id="start" aria-labelledby="s-start">
 				<div class="wrap">
 					<h2 id="s-start">Start from <span class="nw">a working game.</span></h2>
 					<Act />
 					<Agents />
-					<p class="needs">Needs mise, git and Node with pnpm. <a href="/getting-started/">Read the docs</a></p>
+					<p class="needs">Needs Node, pnpm and git; it offers to install mise. <a href="/getting-started/">Read the docs</a></p>
 				</div>
 				<Plate class="start-stage" />
 			</section>
