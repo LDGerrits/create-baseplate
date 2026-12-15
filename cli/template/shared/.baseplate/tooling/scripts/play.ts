@@ -1,4 +1,4 @@
-// `mise run play`: plays the game offline in rur, the server and one player's client, with the world
+// `mise run play`: plays the game offline in r-interface, the server and one player's client, with the world
 // and the UI drawn, does what it is told, saves pictures and reports every script error. With
 // --window it opens a window to play it by hand, and --flag goes back to a moment flagged there.
 import { spawn, spawnSync } from "node:child_process";
@@ -20,7 +20,7 @@ import {
 } from "../lib/play-actions.ts";
 import { scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { studioDefaults } from "./studio.ts";
-import { isWsl, type WindowsRur, windowsRur } from "./windows-rur.ts";
+import { isWsl, type WindowsRInterface, windowsRInterface } from "./windows-r-interface.ts";
 
 const HELP = `mise run play                      start the game, wait 3 s, save a picture, report errors
 mise run play <action>...       do these in order, then save a last picture (build/play/end.png)
@@ -84,19 +84,19 @@ if (flagged.asked) {
 	moment = path.join(FLAGS, name);
 }
 
-// rur draws text with Studio's fonts and walks the character with Studio's player scripts, neither
+// r-interface draws text with Studio's fonts and walks the character with Studio's player scripts, neither
 // of which it can find from WSL by itself.
-const studioContent = process.env.RUR_ROBLOX_CONTENT ? undefined : studioDefaults().RUR_ROBLOX_CONTENT;
-if (studioContent !== undefined) process.env.RUR_ROBLOX_CONTENT = studioContent;
-else if (!process.env.RUR_ROBLOX_CONTENT && process.platform === "linux") {
+const studioContent = process.env.R_INTERFACE_ROBLOX_CONTENT ? undefined : studioDefaults().R_INTERFACE_ROBLOX_CONTENT;
+if (studioContent !== undefined) process.env.R_INTERFACE_ROBLOX_CONTENT = studioContent;
+else if (!process.env.R_INTERFACE_ROBLOX_CONTENT && process.platform === "linux") {
 	console.log("! no Roblox Studio found: the pictures have no text, and the character can't walk");
 }
 
 const project = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 
-/** rur's Windows build, where WSL can use it; otherwise says what will be worse for it. */
-async function onWindows(otherwise: string): Promise<WindowsRur | undefined> {
-	const found = await windowsRur(gameRoot());
+/** r-interface's Windows build, where WSL can use it; otherwise says what will be worse for it. */
+async function onWindows(otherwise: string): Promise<WindowsRInterface | undefined> {
+	const found = await windowsRInterface(gameRoot());
 	if (typeof found !== "string") return found;
 	console.log(`! ${found}, so ${otherwise}`);
 	return undefined;
@@ -107,11 +107,12 @@ if (window) {
 	const before = new Set(flagsIn(FLAGS));
 	const size = flag === -1 ? [] : ["--viewport", viewport];
 	console.log("Playing in a window. F8 flags a moment for your agent: type what's wrong, then Enter.");
-	const run = spawnSync(windows?.exe ?? "rur-native", ["play", project, "--out", OUT, "--flags", FLAGS, ...size], {
+	const run = spawnSync(windows?.exe ?? "r-interface", ["play", project, "--out", OUT, "--flags", FLAGS, ...size], {
 		stdio: "inherit",
 		env: windows?.env ?? process.env,
 	});
-	if (run.error) console.error(`✗ couldn't start rur (${run.error.message}); run it through mise: mise run play`);
+	if (run.error)
+		console.error(`✗ couldn't start r-interface (${run.error.message}); run it through mise: mise run play`);
 	const made = flagsIn(FLAGS).filter((name) => !before.has(name));
 	if (made.length > 0) {
 		console.log(`\nYou flagged ${made.length === 1 ? "a moment" : `${made.length} moments`}:`);
@@ -141,16 +142,16 @@ const windows =
 	moment !== undefined && isWsl() && savedOnWindows(moment)
 		? await onWindows("the replay runs on Linux, whose picture differs a little")
 		: undefined;
-const forRur = windows?.path ?? ((file: string) => path.resolve(file));
+const forInterface = windows?.path ?? ((file: string) => path.resolve(file));
 const session =
 	moment === undefined
 		? [project, "--viewport", viewport]
-		: ["--replay", flagFor(moment, forRur(process.cwd()), path.join(OUT, "flag")), "--session"];
-const rur = spawn(windows?.exe ?? "rur-native", ["play", ...session, "--headless", "--out", OUT], {
+		: ["--replay", flagFor(moment, forInterface(process.cwd()), path.join(OUT, "flag")), "--session"];
+const player = spawn(windows?.exe ?? "r-interface", ["play", ...session, "--headless", "--out", OUT], {
 	env: windows?.env ?? process.env,
 });
 let log = "";
-rur.stderr.on("data", (data) => {
+player.stderr.on("data", (data) => {
 	log = (log + data).slice(-4000);
 });
 let errors = 0;
@@ -163,17 +164,19 @@ const stopped = (why: string) => {
 	console.log(`✗ the game stopped running: ${why}\n${log.trim()}`);
 	process.exit(1);
 };
-rur.on("error", (error) => stopped(`couldn't start rur (${error.message}); run it through mise: mise run play`));
+player.on("error", (error) =>
+	stopped(`couldn't start r-interface (${error.message}); run it through mise: mise run play`),
+);
 let quitting = false;
-rur.on("exit", (code) => {
-	if (!quitting) stopped(`rur exited with ${code}`);
+player.on("exit", (code) => {
+	if (!quitting) stopped(`r-interface exited with ${code}`);
 });
-readline.createInterface({ input: rur.stdout }).on("line", (line) => {
-	if (!line.startsWith("@@RUR ")) {
+readline.createInterface({ input: player.stdout }).on("line", (line) => {
+	if (!line.startsWith("@@R-INTERFACE ")) {
 		log = `${log}${line}\n`.slice(-4000);
 		return;
 	}
-	const reply = JSON.parse(line.slice("@@RUR ".length)) as Reply;
+	const reply = JSON.parse(line.slice("@@R-INTERFACE ".length)) as Reply;
 	const next = waiting.shift();
 	if (next) next(reply);
 	else replies.push(reply);
@@ -195,7 +198,7 @@ function report(reply: Reply) {
 }
 
 const REPLY_LINES = 5000;
-// A loop that never yields stops rur from ever answering.
+// A loop that never yields stops r-interface from ever answering.
 let replyMs = 60_000;
 
 async function read(): Promise<Reply> {
@@ -205,7 +208,7 @@ async function read(): Promise<Reply> {
 		(await new Promise<Reply>((resolve) => {
 			timer = setTimeout(() => {
 				quitting = true;
-				rur.kill("SIGKILL");
+				player.kill("SIGKILL");
 				console.log(
 					`✗ the game hasn't answered for ${replyMs / 1000} s while ${doing}: a script is probably looping without yielding`,
 				);
@@ -219,11 +222,11 @@ async function read(): Promise<Reply> {
 }
 
 function send(command: object): Promise<Reply> {
-	rur.stdin.write(`${JSON.stringify(command)}\n`);
+	player.stdin.write(`${JSON.stringify(command)}\n`);
 	return read();
 }
 
-// In half seconds, as rur keeps only the last few thousand lines a step printed.
+// In half seconds, as r-interface keeps only the last few thousand lines a step printed.
 async function step(seconds: number, events: object[] = []) {
 	let frames = Math.max(1, Math.round(seconds * 60));
 	for (let first = true; frames > 0; first = false, frames -= 30) {
@@ -233,7 +236,7 @@ async function step(seconds: number, events: object[] = []) {
 
 async function shoot(name: string) {
 	const file = path.join(OUT, `${name}.png`);
-	await send({ cmd: "screenshot", file: forRur(file) });
+	await send({ cmd: "screenshot", file: forInterface(file) });
 	console.log(`▣ ${shown(file)}  at ${time.toFixed(1)} s`);
 }
 
@@ -362,7 +365,7 @@ if (moment === undefined) {
 	replyMs = 600_000;
 	const replayed = await read();
 	replyMs = 60_000;
-	// The replay answers with all its output at once, of which rur keeps only the last lines, and
+	// The replay answers with all its output at once, of which r-interface keeps only the last lines, and
 	// says nothing about the rest.
 	if ((replayed.output?.lines.length ?? 0) >= REPLY_LINES) {
 		failed = true;
@@ -383,7 +386,7 @@ doing = "finishing";
 await step(0.2);
 if (actions.length > 0 && actions.at(-1)?.do !== "shot") await shoot("end");
 quitting = true;
-rur.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
+player.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
 
 const seconds = time.toFixed(1);
 if (errors === 0 && !failed) console.log(`✓ played ${seconds} s without an error`);

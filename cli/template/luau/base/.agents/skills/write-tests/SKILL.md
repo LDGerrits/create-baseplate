@@ -1,6 +1,6 @@
 ---
 name: write-tests
-description: Write or run this game's tests. Use when adding a spec, an end-to-end test or an engine spec, when a test fails, or when choosing between ree and real Studio.
+description: Write or run this game's tests. Use when adding a spec, an end-to-end test or an engine spec, when a test fails, or when choosing between r-engine and real Studio.
 ---
 
 # Write tests
@@ -8,24 +8,24 @@ description: Write or run this game's tests. Use when adding a spec, an end-to-e
 <!-- when: starter=true -->
 Every test runs in one of two engines:
 
-- **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline. `mise run check` runs it.
+- **r-engine**, an emulated Roblox engine: `mise run test`, a few seconds, offline. `mise run check` runs it.
   `mise run test <regex>` runs only the specs and end-to-end tests whose path matches; `mise run test -t <regex>` runs the tests whose name matches.
-- **A real Roblox engine** through jest-roblox: `mise run test:engine`, about twenty seconds, in Studio or Open Cloud, for files named `<Name>.engine.spec.luau`, which ree skips ([engine-specs.md](engine-specs.md)).
+- **A real Roblox engine** through jest-roblox: `mise run test:engine`, about twenty seconds, in Studio or Open Cloud, for files named `<Name>.engine.spec.luau`, which r-engine skips ([engine-specs.md](engine-specs.md)).
 
 When the two disagree, the real engine is right.
 <!-- end -->
 <!-- when: starter=false -->
-Tests run in **ree**, an emulated Roblox engine: `mise run test`, a few seconds, offline; `mise run check` runs it. `mise run test <regex>` runs only the specs whose path matches; `mise run test -t <regex>` runs the tests whose name matches.
+Tests run in **r-engine**, an emulated Roblox engine: `mise run test`, a few seconds, offline; `mise run check` runs it. `mise run test <regex>` runs only the specs whose path matches; `mise run test -t <regex>` runs the tests whose name matches.
 <!-- end -->
 
-## Running in ree
+## Running in r-engine
 
 - **Time is simulated.** A wait costs no real time: `task.wait(10)` returns at once, and a test that passes quickly may still have waited minutes. Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`. <!-- when: starter=true -->
 - **Time is simulated.** A wait costs no real time: `task.wait(10)` returns at once. Jest's 5-second timeout counts simulated time too, and jest-lua has no `jest.setTimeout`. <!-- when: starter=false -->
-- **ree doesn't emulate all of Roblox.** It answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the game first used it. A behaviour it doesn't simulate shows up as a wait that never ends: the test runs out of its simulated time. <!-- when: starter=true -->
-- **ree doesn't emulate all of Roblox.** It answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the project first used it. A behaviour it doesn't simulate shows up as a wait that never ends: the test runs out of its simulated time. <!-- when: starter=false -->
-- **When a test fails or times out only in ree,** run it with `mise run test:engine`: if the real engine passes, it is an emulation gap, so make it an engine spec and tell the user. <!-- when: starter=true -->
-- What ree covers changes with each release: for the latest, see its parity by area at https://oss.vanguards.gg/r-engine/ (the game's version is ree's pin in `mise.toml`).
+- **r-engine doesn't emulate all of Roblox.** It answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the game first used it. A behaviour it doesn't simulate shows up as a wait that never ends: the test runs out of its simulated time. <!-- when: starter=true -->
+- **r-engine doesn't emulate all of Roblox.** It answers a call to a member it doesn't emulate with a stand-in of the right type (`false`, `0`, an empty table), never Roblox's answer, so `mise run test` fails any run that reaches one and names the member and where the project first used it. A behaviour it doesn't simulate shows up as a wait that never ends: the test runs out of its simulated time. <!-- when: starter=false -->
+- **When a test fails or times out only in r-engine,** run it with `mise run test:engine`: if the real engine passes, it is an emulation gap, so make it an engine spec and tell the user. <!-- when: starter=true -->
+- What r-engine covers changes with each release: for the latest, see its parity by area at https://oss.vanguards.gg/r-engine/ (the game's version is r-engine's pin in `mise.toml`).
 
 ## Specs
 
@@ -44,7 +44,7 @@ jest-lua follows Jest's API with Luau names: `expect(x).toBe(y)`, `toEqual`, `to
 `tests/e2e/<name>.luau` runs the server and one player's client in one process; `mise run test` runs every file there. `tests/e2e/coins.luau` is a complete one: copy it to start.
 
 - The file returns `{ Server = function(Context) ... end, Client = function() ... end }`.
-- ree runs none of the game's scripts by itself. `Server` runs the ones the test needs from their source with `boot`, each by its path in the game: copy `boot` as it is.
+- r-engine runs none of the game's scripts by itself. `Server` runs the ones the test needs from their source with `boot`, each by its path in the game: copy `boot` as it is.
 - The test passes when either side prints `@done`. A failed `assert`, or any script error on either side, fails it, and so does running out of time: each test gets 300 simulated seconds, then fails with `never printed "@done"`.
 - `Context.Join({ identity = { userId = 2, name = "Bob" } })` joins another player, and `Context.Leave(player)` makes one leave. For the server's state, or what survives a rejoin, see [server-state.md](server-state.md).
 - The client finds a remote by name: Remo creates each as a `RemoteEvent` or `RemoteFunction` named `<namespace>.<name>` (`dailyReward.claim`) under `ReplicatedStorage`.

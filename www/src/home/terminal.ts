@@ -17,7 +17,7 @@ const AGENTS = ["Claude Code", "Codex", "Cursor", "GitHub Copilot", "Gemini CLI"
 const PICKED_AGENTS = ["Claude Code", "Codex"];
 const INSTALL_STEPS: readonly (readonly [string, number])[] = [
 	["Trusting the project's mise.toml", 500],
-	["Installing the tools (Node, pnpm, Rojo, Sloptor, ree…)", 1800],
+	["Installing the tools (Node, pnpm, Rojo, Sloptor, r-engine…)", 1800],
 	["Installing the packages", 1200],
 	["Generating files and setting up the hooks", 1000],
 	["Formatting", 500],

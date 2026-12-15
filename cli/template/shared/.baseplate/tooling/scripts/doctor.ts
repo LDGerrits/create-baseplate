@@ -53,7 +53,7 @@ export function platformCheck(host: DoctorHost): Check {
 	if (SUPPORTED.includes(here)) return ok("platform", `Platform: ${here}`);
 	return fail(
 		"platform",
-		`${here} isn't supported: ree, ror and rbx-merge have no build for it.`,
+		`${here} isn't supported: r-engine, r-object and rbx-merge have no build for it.`,
 		"Use Linux (or WSL) on x64, macOS on Apple silicon, or Windows on x64.",
 	);
 }

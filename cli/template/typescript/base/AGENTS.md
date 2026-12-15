@@ -24,7 +24,7 @@ What you remember of roblox-ts, this project's libraries and the Roblox API is l
 - **Play what you changed before you say it works.** `mise run play` runs the game offline, its server and one player, and saves a picture of the screen: look at it. Tell it what to do, one action each: `mise run play "wait 5" "key W 2" "click Buy" "shot shop" "server return #game.Players:GetPlayers()"` (`--help` lists them; a game with several places takes the place's name first). It takes seconds and needs no Studio. Walking into a part doesn't fire the server's `Touched` there; the action `"touch Coin"` does. When the user flagged a moment while playing ("look at my flag"), `mise run play --flag` shows their screen and note and puts you back there: your actions go on from that moment, and running it again after a fix shows whether it's gone.
 - For one question, narrower commands answer sooner: `mise run compile` for type errors, `mise run test shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui --filter <name>` for one story's picture. They print only their own result: the packages, generated files and compiling they need first run silently, and show their output only when they fail. <!-- when: starter=true -->
 - For one question, a narrower command answers sooner: `mise run compile` for type errors. It prints only its own result: the packages, generated files and compiling it needs first run silently, and show their output only when they fail. <!-- when: starter=false -->
-- The project's tools come from mise: `forge`, `ror`, `ree`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=true -->
+- The project's tools come from mise: `forge`, `r-object`, `r-engine`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=true -->
 - The project's tools come from mise: `forge`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=false -->
 - When a tool is missing, a task won't start or something in the setup looks broken, run `mise run doctor` before anything else: it checks the tools, packages, generated files, commit hook, `.env` keys and Studio, and prints the command that fixes each problem (`--json` for tools).
 - The tasks run Baseplate's tooling, in `.baseplate/tooling/` (its scripts, and the hooks' code). Read it when a check's message isn't enough, but don't change it: a hook stops edits there, and `create-baseplate sync` replaces it whole. To change what the game checks, ask the user: a task can be overridden in `mise.toml`.
@@ -65,11 +65,11 @@ Flamework checks the types of what clients send, not whether a request is allowe
 
 ## Tests
 
-`mise run test` runs them offline in ree, an emulated Roblox engine, in a few seconds. Pick the kind by what you test:
+`mise run test` runs them offline in r-engine, an emulated Roblox engine, in a few seconds. Pick the kind by what you test:
 
 - A module's logic: a spec, `<name>.spec.ts` beside the code.
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
-- What ree doesn't emulate (it names the member, or a wait never ends) or real DataStore limits: an engine spec, `<name>.engine.spec.ts`, run in real Roblox by `mise run test:engine`.
+- What r-engine doesn't emulate (it names the member, or a wait never ends) or real DataStore limits: an engine spec, `<name>.engine.spec.ts`, run in real Roblox by `mise run test:engine`.
 
 ## UI
 

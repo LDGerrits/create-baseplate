@@ -4,7 +4,7 @@ type Context = {
 	Join: (profile: { identity: { userId: number, name: string } }) -> Player,
 }
 
--- ree doesn't run the game's scripts by itself: the test runs the ones it needs.
+-- r-engine doesn't run the game's scripts by itself: the test runs the ones it needs.
 local function boot(Context: Context, source: LuaSourceContainer)
 	local run = assert(loadstring(Context.ReadSource(source), "=" .. source:GetFullName()))
 	setfenv(run, setmetatable({ script = source }, { __index = getfenv(0) }) :: any)

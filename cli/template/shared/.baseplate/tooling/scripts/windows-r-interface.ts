@@ -1,4 +1,4 @@
-// rur's Windows build, run from WSL. Linux there has no driver for the GPU, so a window of the Linux
+// r-interface's Windows build, run from WSL. Linux there has no driver for the GPU, so a window of the Linux
 // build draws about 10 frames a second; the Windows build of the same release draws on the GPU, and
 // reads the project from where it is.
 import { spawnSync } from "node:child_process";
@@ -10,17 +10,17 @@ import { wslLocalAppData } from "./studio.ts";
 
 export const isWsl = () => process.platform === "linux" && /microsoft/i.test(os.release());
 
-export interface WindowsRur {
+export interface WindowsRInterface {
 	exe: string;
 	env: NodeJS.ProcessEnv;
 	/** A file's path, as a Windows program takes it. */
 	path: (file: string) => string;
 }
 
-const SECTION = '[tools."github:Anime-Vanguards/roblox-ui-renderer"."platforms.windows-x64"]';
+const SECTION = '[tools."github:Anime-Vanguards/r-interface"."platforms.windows-x64"]';
 
 /** The Windows download mise.lock pins, beside the Linux one that is installed. */
-export function lockedWindowsRur(lock: string): { url: string; sha256: string } | undefined {
+export function lockedWindowsRInterface(lock: string): { url: string; sha256: string } | undefined {
 	const at = lock.indexOf(SECTION);
 	if (at === -1) return undefined;
 	const section = lock.slice(at + SECTION.length).split("\n[")[0] ?? "";
@@ -32,19 +32,19 @@ export function lockedWindowsRur(lock: string): { url: string; sha256: string } 
 const windowsPath = (file: string) => spawnSync("wslpath", ["-w", file], { encoding: "utf8" }).stdout?.trim() || file;
 
 /** Downloads it once, into the Windows user's AppData. A string says why it can't be used. */
-export async function windowsRur(root: string): Promise<WindowsRur | string> {
+export async function windowsRInterface(root: string): Promise<WindowsRInterface | string> {
 	const local = wslLocalAppData();
 	if (local === undefined) return "Windows has no Roblox Studio";
 	let lock = "";
 	try {
 		lock = fs.readFileSync(path.join(root, "mise.lock"), "utf8");
 	} catch {}
-	const pinned = lockedWindowsRur(lock);
-	if (pinned === undefined) return "mise.lock pins no Windows build of rur (run `mise lock`)";
-	const dir = path.join(local, "baseplate", "rur", pinned.sha256.slice(0, 16));
-	const exe = path.join(dir, "rur-native.exe");
+	const pinned = lockedWindowsRInterface(lock);
+	if (pinned === undefined) return "mise.lock pins no Windows build of r-interface (run `mise lock`)";
+	const dir = path.join(local, "baseplate", "r-interface", pinned.sha256.slice(0, 16));
+	const exe = path.join(dir, "r-interface.exe");
 	if (!fs.existsSync(exe)) {
-		console.log("Getting rur for Windows, once (34 MB)…");
+		console.log("Getting r-interface for Windows, once (34 MB)…");
 		const partial = `${dir}.${process.pid}`;
 		try {
 			const response = await fetch(pinned.url);
@@ -54,7 +54,7 @@ export async function windowsRur(root: string): Promise<WindowsRur | string> {
 				throw new Error("the download doesn't match mise.lock's checksum");
 			}
 			fs.mkdirSync(partial, { recursive: true });
-			const archive = path.join(partial, "rur.zip");
+			const archive = path.join(partial, "r-interface.zip");
 			fs.writeFileSync(archive, zip);
 			// Windows' own tar reads zips; WSL may have no unzip.
 			const unpacked = spawnSync(
@@ -68,10 +68,10 @@ export async function windowsRur(root: string): Promise<WindowsRur | string> {
 			fs.renameSync(partial, dir);
 		} catch (error) {
 			fs.rmSync(partial, { recursive: true, force: true });
-			return `couldn't get rur for Windows (${(error as Error).message})`;
+			return `couldn't get r-interface for Windows (${(error as Error).message})`;
 		}
 	}
 	// WSL passes a Windows program only the variables WSLENV names; /p translates a path.
-	const WSLENV = [process.env.WSLENV, "RUR_ROBLOX_CONTENT/p"].filter(Boolean).join(":");
+	const WSLENV = [process.env.WSLENV, "R_INTERFACE_ROBLOX_CONTENT/p"].filter(Boolean).join(":");
 	return { exe, env: { ...process.env, WSLENV }, path: windowsPath };
 }

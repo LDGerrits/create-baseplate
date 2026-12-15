@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   check:
-    name: Check and test in ree
+    name: Check and test in r-engine
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
           # A pull request's checkout is a merge commit; its two parents are the base and the branch.
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
-      # rur renders the stories in the check; GitHub's Linux machines have no GPU, so it needs Mesa's software
+      # r-interface renders the stories in the check; GitHub's Linux machines have no GPU, so it needs Mesa's software
       # Vulkan driver. It installs while the rest sets up; `wait` blocks until it is done.
       - id: mesa
         run: sh .baseplate/tooling/scripts/mesa.sh key >> "$GITHUB_OUTPUT"
@@ -39,7 +39,7 @@ jobs:
         with:
           version: ${{ steps.mise.outputs.version }}
         env:
-          # mise downloads Rojo, Sloptor, ree and the rest from GitHub releases.
+          # mise downloads Rojo, Sloptor, r-engine and the rest from GitHub releases.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: mise run install
       - run: sh .baseplate/tooling/scripts/mesa.sh wait
@@ -53,7 +53,7 @@ jobs:
 
   engine:
     # Every spec, *.engine.spec included, in a real Roblox engine through Open Cloud: on main, before
-    # it publishes to dev, and when run by hand. Not on pull requests, which ree already checks: each
+    # it publishes to dev, and when run by hand. Not on pull requests, which r-engine already checks: each
     # run spends the key's Open Cloud quota and the test place's real DataStores.
     # Set the secret ROBLOX_OPEN_CLOUD_API_KEY and the variables ROBLOX_UNIVERSE_ID and ROBLOX_PLACE_ID
     # (Settings > Secrets and variables > Actions); without the variables the job is skipped.

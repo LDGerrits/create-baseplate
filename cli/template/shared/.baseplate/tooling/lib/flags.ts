@@ -1,4 +1,4 @@
-// The moments a person flagged (F8) while playing in a window: rur saves each as a folder, named by
+// The moments a person flagged (F8) while playing in a window: r-interface saves each as a folder, named by
 // its time, with a screenshot, their note and every input up to it, which it can play again.
 import fs from "node:fs";
 import path from "node:path";
@@ -25,7 +25,7 @@ export function noteOf(flag: string): string {
 	}
 }
 
-/** Whether rur's Windows build saved the flag. Only that build replays it to the same picture. */
+/** Whether r-interface's Windows build saved the flag. Only that build replays it to the same picture. */
 export function savedOnWindows(flag: string): boolean {
 	try {
 		const bundle = JSON.parse(fs.readFileSync(path.join(flag, "bundle.json"), "utf8"));
@@ -36,7 +36,7 @@ export function savedOnWindows(flag: string): boolean {
 }
 
 /**
- * A copy of the flag, in `into`, that replays the game in `cwd`: rur replays in the folder the flag
+ * A copy of the flag, in `into`, that replays the game in `cwd`: r-interface replays in the folder the flag
  * was saved from, which isn't this one after a move, or in another worktree.
  */
 export function flagFor(flag: string, cwd: string, into: string): string {

@@ -34,11 +34,11 @@ test("renderArgs frames the instance the first time, and reuses the last camera 
 	]);
 });
 
-test("missingOf lists what ror's JSON says it couldn't load, and nothing from other output", () => {
+test("missingOf lists what r-object's JSON says it couldn't load, and nothing from other output", () => {
 	const missing = "Workspace.SpawnLocation: rbxasset://textures/SpawnLocation.png not found (its decal is not drawn)";
 	assert.deepEqual(missingOf(JSON.stringify({ parts: 2, stats: { missing: [missing] } })), [missing]);
 	assert.deepEqual(missingOf(JSON.stringify({ stats: {} })), []);
-	assert.deepEqual(missingOf("ror: error"), []);
+	assert.deepEqual(missingOf("r-object: error"), []);
 });
 
 test("picturesOf leaves out the ids and depth images, which are data, not pictures", () => {

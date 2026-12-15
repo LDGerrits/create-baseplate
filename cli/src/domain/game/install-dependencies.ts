@@ -6,8 +6,8 @@ import { runMise } from "./mise.ts";
 const KIT_PACKAGES = ["exec", "--", "pnpm", "install", "--dir", ".baseplate/tooling", "--frozen-lockfile", "--silent"];
 
 const TOOLS: Record<Language, string> = {
-	luau: "Node, Rojo, Wally, StyLua, Selene, luau-lsp, ree…",
-	typescript: "Node, pnpm, Rojo, Sloptor, ree…",
+	luau: "Node, Rojo, Wally, StyLua, Selene, luau-lsp, r-engine…",
+	typescript: "Node, pnpm, Rojo, Sloptor, r-engine…",
 };
 
 export async function installDependencies(
