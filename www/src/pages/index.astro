@@ -130,18 +130,21 @@ const description =
 					<h2 id="s-proof">It checks, plays <span class="nw">and looks.</span></h2>
 					<div class="proof-grid">
 						<div class="proof-steps">
-							<div class="proof-step" data-pane="panel-check">
+							<a class="proof-step" href="#panel-check" data-pane="panel-check">
 								<h3 class="proof-title">Caught before you see it.</h3>
-								<p class="proof-text"><span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}<span class="sen">Before it can finish, the whole check runs and <span class="nw">starts the game.</span></span>{" "}<span class="sen">Otherwise, a bug like this waits until a player joins.</span></p>
-							</div>
-							<div class="proof-step" data-pane="panel-play">
+								<span class="proof-text"><span><span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}<span class="sen">Before it can finish, the whole check runs and <span class="nw">starts the game.</span></span>{" "}<span class="sen">Otherwise, a bug like this waits until a player joins.</span></span></span>
+								<span class="proof-bar" aria-hidden="true"><i></i></span>
+							</a>
+							<a class="proof-step" href="#panel-play" data-pane="panel-play">
 								<h3 class="proof-title">It plays what it built.</h3>
-								<p class="proof-text"><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}<span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span></p>
-							</div>
-							<div class="proof-step" data-pane="panel-flag">
+								<span class="proof-text"><span><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}<span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span></span></span>
+								<span class="proof-bar" aria-hidden="true"><i></i></span>
+							</a>
+							<a class="proof-step" href="#panel-flag" data-pane="panel-flag">
 								<h3 class="proof-title">Show it the bug.</h3>
-								<p class="proof-text"><span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span>{" "}<span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span></p>
-							</div>
+								<span class="proof-text"><span><span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span>{" "}<span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span></span></span>
+								<span class="proof-bar" aria-hidden="true"><i></i></span>
+							</a>
 						</div>
 						<div class="proof-panel">
 							<div class="proof-pane" id="panel-check">
@@ -178,7 +181,7 @@ const description =
 									</div>
 								</figure>
 							</div>
-							<div class="proof-pane" id="panel-play" hidden>
+							<div class="proof-pane" id="panel-play">
 								<figure class="term-fig play-run" aria-label="A run of mise run play on the starter game: each picture is the moment its line names">
 									<div class="term">
 										<div class="term-cmd play-cmd">
@@ -260,7 +263,7 @@ const description =
 									<div class="term-foot"><PlayPause id="run-ctl" /></div>
 								</figure>
 							</div>
-							<div class="proof-pane" id="panel-flag" hidden>
+							<div class="proof-pane" id="panel-flag">
 								<figure class="term-fig reveal">
 									<div class="term">
 										<div class="term-cmd catch-cmd">

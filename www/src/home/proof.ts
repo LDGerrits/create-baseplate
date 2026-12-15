@@ -1,51 +1,41 @@
-// "It checks, plays and looks.": a story told by scrolling. The step crossing the middle of the
-// screen picks the figure the panel shows, and the figure plays its lines again. On a phone every
-// figure sits under its own step, and the stylesheet shows them all.
-const steps = [...document.querySelectorAll<HTMLElement>(".proof-step")];
-const wide = matchMedia("(min-width: 901px)");
+// "It checks, plays and looks.": the three figures stand one under the other in the panel, and the
+// list beside them stays on screen, opening the step of the figure at the middle of the screen, its
+// bar following how far you have scrolled through it. Nothing appears or disappears; without
+// JavaScript every figure is still there and the links jump to them.
+const steps = [...document.querySelectorAll<HTMLAnchorElement>(".proof-step")];
+const panes = steps.map((step) => document.getElementById(step.dataset.pane ?? ""));
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
-// A figure that plays its lines as it comes into view plays them again each time its step opens.
-const replay = (pane: HTMLElement) => {
-	for (const figure of pane.querySelectorAll<HTMLElement>(".reveal.in")) {
-		figure.classList.replace("in", "wait");
-		void figure.offsetWidth;
-		figure.classList.replace("wait", "in");
+let current = -1;
+const update = () => {
+	const middle = innerHeight / 2;
+	let index = 0;
+	panes.forEach((pane, i) => {
+		if (pane !== null && pane.getBoundingClientRect().top <= middle) index = i;
+	});
+	if (index !== current) {
+		current = index;
+		for (const [i, step] of steps.entries()) step.classList.toggle("on", i === index);
 	}
+	const pane = panes[index];
+	if (pane === null || pane === undefined) return;
+	const box = pane.getBoundingClientRect();
+	const through = Math.min(1, Math.max(0, (middle - box.top) / box.height));
+	steps[index]?.style.setProperty("--p", through.toFixed(3));
 };
 
-let current: HTMLElement | undefined;
-const open = (step: HTMLElement) => {
-	if (step === current) return;
-	current = step;
-	for (const other of steps) {
-		const on = other === step;
-		other.classList.toggle("on", on);
-		const pane = document.getElementById(other.dataset.pane ?? "");
-		if (pane !== null) pane.hidden = !on;
-	}
-	const pane = document.getElementById(step.dataset.pane ?? "");
-	if (pane !== null && wide.matches) replay(pane);
-};
-
-// The panel sticks in the middle of the screen, whichever figure makes it tall.
-const panel = document.querySelector<HTMLElement>(".proof-panel");
-if (panel !== null) {
-	const centre = () => {
-		panel.style.top = `${Math.max(24, (innerHeight - panel.offsetHeight) / 2)}px`;
-	};
-	new ResizeObserver(centre).observe(panel);
-	addEventListener("resize", centre);
-}
-
-if (steps[0] !== undefined) {
-	open(steps[0]);
-	const observer = new IntersectionObserver(
-		(entries) => {
-			for (const entry of entries) if (entry.isIntersecting) open(entry.target as HTMLElement);
-		},
-		{ rootMargin: "-50% 0px -50% 0px" },
-	);
-	for (const step of steps) observer.observe(step);
+if (steps.length > 0) {
+	update();
+	addEventListener("scroll", update, { passive: true });
+	addEventListener("resize", update);
+	steps.forEach((step, i) => {
+		step.addEventListener("click", (event) => {
+			const pane = panes[i];
+			if (pane === null || pane === undefined) return;
+			event.preventDefault();
+			pane.scrollIntoView({ behavior: reduced.matches ? "auto" : "smooth", block: "center" });
+		});
+	});
 }
 
 export {};

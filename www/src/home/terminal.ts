@@ -33,7 +33,8 @@ const language = () => (root.dataset.lang === "ts" ? "ts" : "luau");
 
 let run = 0;
 let visible = false;
-let paused = false;
+// With reduced motion the replay waits at its end for Play.
+let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 class Stopped extends Error {}
 const sleep = (ms: number, id: number) =>
@@ -233,8 +234,10 @@ const setControl = () => {
 
 measure();
 setControl();
-term.innerHTML = "";
-commandTyped.textContent = "";
+if (!paused) {
+	term.innerHTML = "";
+	commandTyped.textContent = "";
+}
 new IntersectionObserver(
 	(entries) => {
 		for (const entry of entries) {

@@ -110,7 +110,8 @@ const showUI = (i: number, on: boolean) => {
 
 let index = 0;
 let position = 0;
-let userPaused = false;
+// With reduced motion the sessions wait, each at its finished UI, for Play or a tab.
+let userPaused = reduce;
 let seen = false;
 let last = 0;
 
@@ -235,7 +236,8 @@ const setControl = () => {
 	(control.querySelector("span") as HTMLElement).textContent = userPaused ? "Play" : "Pause";
 };
 
-go(0, 0);
+go(0, userPaused ? (timed[0]?.look ?? 0) : 0);
+setControl();
 control.addEventListener("click", () => {
 	userPaused = !userPaused;
 	setControl();
