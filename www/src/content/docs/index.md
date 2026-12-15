@@ -30,4 +30,4 @@ Baseplate creates a Roblox game in [Luau](/luau/) or TypeScript ([roblox-ts](htt
 
 Start from a starter game with the recommended stack, or from an empty project with only the agent setup (`--start empty`). A game you already have gets the same setup with `pnpm create baseplate adopt`, or `pnpm create baseplate` in its folder: a Rojo project in either language, or a Luau place saved from Studio, with its code left as it is. The check records the problems the code has today and fails only on new ones ([adopting](/cli/#adding-baseplate-to-an-existing-project)).
 
-`create-baseplate upgrade` moves a game to the latest release, merging your edits to its agent files; `mise run doc` reads these docs offline, for the game's version, and `mise run doctor` says what's broken in the setup and how to fix it.
+`create-baseplate upgrade` moves a game to the latest release, merging your edits to its agent files and saying what changed; `mise run doc` reads these docs offline, for the game's version, and `mise run doctor` says what's broken in the setup and how to fix it.
