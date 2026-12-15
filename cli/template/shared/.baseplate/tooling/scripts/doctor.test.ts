@@ -276,6 +276,10 @@ test("a task whose keys are only partly set in .env is named, with the keys, and
 	const set = envCheck(game.host);
 	assert.equal(set.length, 1);
 	assert.equal(set[0]?.message, ".env sets the keys for mise run test:engine");
+
+	write(game.root, ".env.example", `${EXAMPLE}ROBLOX_ASSET_DELIVERY_API_KEY=\n`);
+	write(game.root, ".env", "ROBLOX_ASSET_DELIVERY_API_KEY=a\n");
+	assert.equal(envCheck(game.host)[0]?.message, ".env sets the keys for mise run play");
 	game.done();
 });
 

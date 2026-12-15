@@ -91,6 +91,8 @@ export async function windowsRInterface(root: string): Promise<WindowsRInterface
 	}
 	pruneUnused(path.dirname(dir), dir);
 	// WSL passes a Windows program only the variables WSLENV names; /p translates a path.
-	const WSLENV = [process.env.WSLENV, "R_INTERFACE_ROBLOX_CONTENT/p"].filter(Boolean).join(":");
+	const WSLENV = [process.env.WSLENV, "R_INTERFACE_ROBLOX_CONTENT/p:R_OBJECT_ROBLOX_CONTENT/p"]
+		.filter(Boolean)
+		.join(":");
 	return { exe, env: { ...process.env, WSLENV }, path: windowsPath };
 }

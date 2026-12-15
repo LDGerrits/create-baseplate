@@ -14,7 +14,8 @@ None of these is needed for `mise run check`, nor for agents in the cloud, which
 | `ROBLOX_PLACE_ID` | `mise run test:engine` | The place the tests upload to and run in. |
 | `JEST_ROBLOX_STUDIO_PATH` | `mise run test:engine` | WSL only, optional: Windows Studio's `RobloxStudioBeta.exe`, as a `/mnt/c/...` path; the newest install by default. |
 | `JEST_ROBLOX_PLUGINS_DIR` | `mise run test:engine` | WSL only, optional: Windows Studio's plugins folder; found by default. |
-| `R_INTERFACE_ROBLOX_CONTENT` | `mise run ui` | Studio's `content` folder, for its fonts, where r-interface can't find Studio by itself (macOS and Linux without Studio). |
+| `R_INTERFACE_ROBLOX_CONTENT` | `mise run play`, `mise run ui` | Studio's `content` folder, for its fonts, player scripts and built-in textures, where r-interface can't find Studio by itself (macOS and Linux without Studio; on WSL it is found). |
+| `ROBLOX_ASSET_DELIVERY_API_KEY` | `mise run play`, `mise run ui` | A key to download private assets with (your game's own images and meshes, the default character's head), which Roblox doesn't send without one. Create it on your own account, since a group's can't read assets, with `legacy-asset:manage`. That permission can also change the account's assets, so keep the key on your machine. |
 | `ROBLOX_PUBLISH_API_KEY` | `mise run publish` (not with `--managed partial`) | A key with `universe-places:write` on the experience you publish to. Keep it apart from the test key. |
 | `ROBLOX_PUBLISH_UNIVERSE_ID` | `mise run publish` | That experience's ID. |
 | `ROBLOX_PUBLISH_PLACE_ID` | `mise run publish` | The place's ID; in a multi-place game, each place's: `lobby=123,game=456`. |
