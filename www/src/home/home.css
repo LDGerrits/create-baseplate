@@ -862,8 +862,38 @@ section > .wrap > p.lede {
 	align-items: start;
 }
 .adopt,
-.catch {
+.catch,
+.play,
+.flag {
 	padding-top: 200px;
+}
+.play-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 36rem);
+	gap: 64px;
+	align-items: center;
+}
+.term .shot {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-top: 1px solid var(--rule);
+}
+.reveal.wait .shot {
+	opacity: 0;
+}
+.reveal.in .shot {
+	animation: cl-in 0.6s var(--e) both;
+	animation-delay: 0.6s;
+}
+.cl.flagged .s {
+	color: var(--ink);
+}
+.cl.flagged .tx {
+	color: var(--ink);
+}
+.beat code {
+	color: var(--ink);
 }
 .flip-grid {
 	display: grid;
@@ -935,7 +965,9 @@ section > .wrap > p.lede {
 }
 .setup .aside,
 .adopt .aside,
-.catch .aside {
+.catch .aside,
+.play .aside,
+.flag .aside {
 	margin: 16px 0 0;
 	color: var(--muted);
 	font-size: 0.9375rem;
@@ -1265,6 +1297,8 @@ footer {
 	}
 	.why,
 	.catch,
+	.play,
+	.flag,
 	.setup,
 	.adopt,
 	.stack,
@@ -1284,6 +1318,7 @@ footer {
 		order: 0;
 	}
 	.setup-grid,
+	.play-grid,
 	.flip-grid,
 	.stack-grid {
 		grid-template-columns: minmax(0, 1fr);

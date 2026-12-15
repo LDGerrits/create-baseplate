@@ -15,13 +15,18 @@ const SHAPE: readonly (readonly [string, readonly Option[]])[] = [
 ];
 const AGENTS = ["Claude Code", "Codex", "Cursor", "GitHub Copilot", "Gemini CLI"];
 const PICKED_AGENTS = ["Claude Code", "Codex"];
-const INSTALL_STEPS: readonly (readonly [string, number])[] = [
+const installSteps = (lang: "luau" | "ts"): readonly (readonly [string, number])[] => [
 	["Trusting the project's mise.toml", 500],
-	["Installing the tools (Node, pnpm, Rojo, Sloptor, r-engine…)", 1800],
-	["Installing the packages", 1200],
+	[
+		`Installing the tools (${lang === "ts" ? "Node, pnpm, Rojo, Sloptor, r-engine…" : "Node, Rojo, Wally, StyLua, Selene, luau-lsp, r-engine…"})`,
+		1800,
+	],
+	["Installing the kit's packages", 700],
+	...(lang === "ts" ? ([["Installing the packages", 1200]] as const) : []),
 	["Generating files and setting up the hooks", 1000],
 	["Formatting", 500],
 ];
+const COMMITTED = "Made the first commit; the check passed";
 const FRAMES = ["◒", "◐", "◓", "◑"];
 const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const language = () => (root.dataset.lang === "ts" ? "ts" : "luau");
@@ -105,6 +110,35 @@ async function pickAgents(id: number) {
 	row("a", "│", escapeHtml(PICKED_AGENTS.join(", ")));
 }
 
+async function spin(id: number, start: string, steps: readonly (readonly [string, number])[], done: string) {
+	let text = start;
+	const spinner = row("spin gap", FRAMES[0] ?? "", text);
+	let frame = 0;
+	let dots = 0;
+	const turn = setInterval(() => {
+		if (id !== run) {
+			clearInterval(turn);
+			return;
+		}
+		frame = (frame + 1) % FRAMES.length;
+		dots = (dots + 0.125) % 4;
+		(spinner.querySelector(".s") as HTMLElement).textContent = FRAMES[frame] ?? "";
+		setText(spinner, `${escapeHtml(text)}${".".repeat(Math.floor(dots))}`);
+	}, 80);
+	try {
+		await sleep(900, id);
+		for (const [step, ms] of steps) {
+			text = step || text;
+			await sleep(ms * between(0.85, 1.15), id);
+		}
+	} finally {
+		clearInterval(turn);
+	}
+	spinner.className = "cl done gap";
+	(spinner.querySelector(".s") as HTMLElement).textContent = "◇";
+	setText(spinner, escapeHtml(done));
+}
+
 async function play() {
 	run += 1;
 	const id = run;
@@ -144,29 +178,14 @@ async function play() {
 		await confirm(id, "Should we initialize a Git repository and make the first commit?");
 
 		await sleep(200, id);
-		let text = "Installing the tools and packages with mise";
-		const spinner = row("spin gap", FRAMES[0] ?? "", text);
-		let frame = 0;
-		let dots = 0;
-		const turn = setInterval(() => {
-			if (id !== run) {
-				clearInterval(turn);
-				return;
-			}
-			frame = (frame + 1) % FRAMES.length;
-			dots = (dots + 0.125) % 4;
-			(spinner.querySelector(".s") as HTMLElement).textContent = FRAMES[frame] ?? "";
-			setText(spinner, `${escapeHtml(text)}${".".repeat(Math.floor(dots))}`);
-		}, 80);
-		await sleep(900, id);
-		for (const [step, ms] of INSTALL_STEPS) {
-			text = step;
-			await sleep(ms * between(0.85, 1.15), id);
-		}
-		clearInterval(turn);
-		spinner.className = "cl done gap";
-		(spinner.querySelector(".s") as HTMLElement).textContent = "◇";
-		setText(spinner, "Installed the tools and packages");
+		await spin(
+			id,
+			"Installing the tools and packages with mise",
+			installSteps(lang),
+			"Installed the tools and packages",
+		);
+		await sleep(200, id);
+		await spin(id, "Making the first commit; its hook runs the game's check", [["", 2400]], COMMITTED);
 
 		await sleep(5200, id);
 		term.classList.add("fade");
@@ -198,6 +217,7 @@ function finalState() {
 	};
 	answers.forEach(show);
 	row("done gap", "◇", "Installed the tools and packages");
+	row("done gap", "◇", escapeHtml(COMMITTED));
 }
 
 const measure = () => {
