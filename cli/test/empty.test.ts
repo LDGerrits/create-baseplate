@@ -94,9 +94,9 @@ for (const { value: language } of languages) {
 		}
 		const mise = read(dir, "mise.toml");
 		assert.match(mise, /rojo-rbx\/rojo/);
-		assert.doesNotMatch(mise, /wally|rbx-merge|roblox-object-renderer/);
-		assert.match(mise, /roblox-engine-emulator/);
-		assert.match(mise, /roblox-ui-renderer/);
+		assert.doesNotMatch(mise, /wally|rbx-merge|r-object/);
+		assert.match(mise, /r-engine/);
+		assert.match(mise, /r-interface/);
 		const base = read(path.join(TEMPLATE, language, "base"), "mise.toml");
 		for (const [, tool, version] of mise.matchAll(/^"?([\w:/.-]+)"? = "([^"]+)"$/gm)) {
 			assert.ok(
@@ -162,7 +162,7 @@ for (const { value: language } of languages) {
 		const absent: [string, RegExp][] = [
 			["Renovate", /renovate/i],
 			["Mesa", /mesa/i],
-			["tests, stories and their tools", /\bree\b|\brur\b|\bror\b|jest|\bstor(y|ies)\b/i],
+			["tests, stories and their tools", /\br-(engine|interface|object)\b|jest|\bstor(y|ies)\b/i],
 			...(has("wally.toml") ? [] : ([["Wally", /wally/i]] as [string, RegExp][])),
 			...(has("biome.json") ? [] : ([["Biome", /biome/i]] as [string, RegExp][])),
 			...(has("world") ? [] : ([["rbx-merge", /rbx-merge/i]] as [string, RegExp][])),
@@ -179,8 +179,7 @@ for (const { value: language } of languages) {
 			if (/^\.(cursor|github)\//.test(file)) text = text.replace(/^---\n[\s\S]*?\n---\n/, "");
 			if (file === "AGENTS.md") text = text.replace(/^## (Tests|Packages)\n[\s\S]*?(?=^## |(?![\s\S]))/gm, "");
 			// Every project has the engine and the renderer, to start and play the game.
-			if (file === "mise.toml")
-				text = text.replace(/^"github:Anime-Vanguards\/roblox-(engine-emulator|ui-renderer)".*\n/gm, "");
+			if (file === "mise.toml") text = text.replace(/^"github:Anime-Vanguards\/r-(engine|interface)".*\n/gm, "");
 			check(file, text);
 		}
 		const tasks = read(dir, ".baseplate/tooling/tasks.toml");

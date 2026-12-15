@@ -28,11 +28,11 @@ mise run doctor    # something not working? says what is missing and how to fix 
 After a fresh clone of the repo, install the tools and packages first:
 
 ```sh
-mise install       # Node, pnpm, Rojo, Sloptor, Lune, ree, rur, ror, rbx-merge
+mise install       # Node, pnpm, Rojo, Sloptor, Lune, r-engine, r-interface, r-object, rbx-merge
 mise run install   # packages, generated files, the commit hook, git diff and merge of the world (rbx-merge), Claude Code's language server, Studio's MCP server for the agent tools
 ```
 
-Platforms: ree, ror and rbx-merge ship builds only for linux-x64, macos-arm64 and windows-x64, so an Intel Mac, Linux on ARM and Windows on ARM can't use them: the tests, `mise run ui` and the world's text diff and merge need them. mise.lock is locked, so `mise install` doesn't skip them there: it fails with `No lockfile URL found for <tool> on platform <platform> (--locked mode)`. Work on an x64 Linux machine, Windows x64 or an Apple-silicon Mac instead.
+Platforms: r-engine, r-object and rbx-merge ship builds only for linux-x64, macos-arm64 and windows-x64, so an Intel Mac, Linux on ARM and Windows on ARM can't use them: the tests, `mise run ui` and the world's text diff and merge need them. mise.lock is locked, so `mise install` doesn't skip them there: it fails with `No lockfile URL found for <tool> on platform <platform> (--locked mode)`. Work on an x64 Linux machine, Windows x64 or an Apple-silicon Mac instead.
 
 Keys and local paths go in `.env`: copy `.env.example`, which lists each one.
 
@@ -75,5 +75,5 @@ The docs for this game's create-baseplate version are offline, in `mise run doc 
 | Framework | [Flamework](https://flamework.fireboltofdeath.dev): services, controllers, typed networking                                                                                                                                                                                          |
 | UI        | [React](https://github.com/jsdotlua/react-lua) with [pretty-react-hooks](https://github.com/littensy/pretty-react-hooks), stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                                                                       |
 | Checks    | ESLint with typescript-eslint, eslint-plugin-roblox-ts, React's rules (react-hooks, react-x) and eslint-plugin-jest; Biome for formatting; Lune for place checks; the tooling scripts are TypeScript, type-checked too                                                               |
-| Tests     | [Jest](https://github.com/jsdotlua/jest-lua) run in [ree](https://github.com/Anime-Vanguards/roblox-engine-emulator), and in Studio or Open Cloud through [jest-roblox](https://github.com/christopher-buss/jest-roblox-cli)                                                         |
+| Tests     | [Jest](https://github.com/jsdotlua/jest-lua) run in [r-engine](https://github.com/Anime-Vanguards/r-engine), and in Studio or Open Cloud through [jest-roblox](https://github.com/christopher-buss/jest-roblox-cli)                                                         |
 | Tools     | [mise](https://mise.jdx.dev) pins every tool; pnpm installs packages                                                                                                                                                                                                                 |

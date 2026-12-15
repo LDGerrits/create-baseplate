@@ -1,8 +1,8 @@
 # Engine specs
 
-Name the file `<Name>.engine.spec.luau`; ree skips it. After writing or changing one, run `mise run test:engine` yourself.
+Name the file `<Name>.engine.spec.luau`; r-engine skips it. After writing or changing one, run `mise run test:engine` yourself.
 
-This is where what ree doesn't emulate is tested, in the real engine. The example tests `Touched` and `Died`: a spec drops an unanchored part onto a brick to fire `Touched` and sets a rig's `Health` to 0 to fire `Died`, then waits for the event on the engine's own clock. To test a service's own `Touched` handler, hand the brick to the service instead of connecting it in the spec, and check what the service did. Open Cloud's execution session doesn't simulate physics, so these specs need Studio; without it they time out.
+This is where what r-engine doesn't emulate is tested, in the real engine. The example tests `Touched` and `Died`: a spec drops an unanchored part onto a brick to fire `Touched` and sets a rig's `Health` to 0 to fire `Died`, then waits for the event on the engine's own clock. To test a service's own `Touched` handler, hand the brick to the service instead of connecting it in the spec, and check what the service did. Open Cloud's execution session doesn't simulate physics, so these specs need Studio; without it they time out.
 
 ```luau
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

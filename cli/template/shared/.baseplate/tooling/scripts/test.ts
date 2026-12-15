@@ -1,5 +1,5 @@
-// A run fails on a non-zero exit, on any script error (ree counts errors from scripts other than the
-// harness without failing the run), on reaching an engine member ree doesn't emulate, and, for an
+// A run fails on a non-zero exit, on any script error (r-engine counts errors from scripts other than the
+// harness without failing the run), on reaching an engine member r-engine doesn't emulate, and, for an
 // end-to-end test, when it never prints "@done".
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -12,7 +12,7 @@ import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
 // test that never finishes. A timer longer than this is tested in a spec, with the time passed in.
 const E2E_SECONDS = 300;
 
-// ree reports this in every session whose place streams, whatever the game's code does, so it fails no run.
+// r-engine reports this in every session whose place streams, whatever the game's code does, so it fails no run.
 const SESSION_MEMBERS = [/^Workspace\.StreamingEnabled\b/];
 
 // What every run prints, which says nothing about why one failed.
@@ -25,18 +25,18 @@ interface Run {
 	needsDone?: boolean;
 }
 
-interface ReeLine {
+interface EngineLine {
 	message: string;
 	kind: string;
 	side?: string;
 	trace?: string;
 }
 
-interface ReeSummary {
+interface EngineSummary {
 	status: string;
 	failure?: string;
 	errors: number;
-	output?: ReeLine[];
+	output?: EngineLine[];
 	unemulated?: { member: string; first: string | null }[];
 }
 
@@ -95,16 +95,17 @@ const runs: Run[] = [
 			needsDone: true,
 		})),
 ];
-// ree loads each end-to-end test as ReplicatedStorage.RURFixtures.<name>.
+// r-engine loads each end-to-end test as ReplicatedStorage.RInterfaceFixtures.<name>.
 for (const run of runs) {
-	if (run.name.startsWith("e2e/")) scripts.set(`ReplicatedStorage.RURFixtures.${run.name.slice(4)}`, run.harness);
+	if (run.name.startsWith("e2e/"))
+		scripts.set(`ReplicatedStorage.RInterfaceFixtures.${run.name.slice(4)}`, run.harness);
 }
 
 const withSources = sourceNamer(scripts);
 
 const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
 
-const NOT_OURS = /rbxts_include|node_modules|_Index|DevPackages|\brur\.\w+:|RURFixtures\.jest\b/;
+const NOT_OURS = /rbxts_include|node_modules|_Index|DevPackages|\br-interface\.\w+:|RInterfaceFixtures\.jest\b/;
 const FRAME = /^\s*\S+:\d+(\s|$)/;
 const ownLines = (text: string) =>
 	text
@@ -121,21 +122,25 @@ let failed = 0;
 let ran = 0;
 for (const run of runs) {
 	const started = performance.now();
-	const ree = spawnSync("ree", ["run", "--rojo", project, "--load-string", "--harness", run.harness, ...run.args], {
-		encoding: "utf8",
-		maxBuffer: 64 * 1024 * 1024,
-	});
+	const engine = spawnSync(
+		"r-engine",
+		["run", "--rojo", project, "--load-string", "--harness", run.harness, ...run.args],
+		{
+			encoding: "utf8",
+			maxBuffer: 64 * 1024 * 1024,
+		},
+	);
 	const seconds = ((performance.now() - started) / 1000).toFixed(2);
 
-	let summary: ReeSummary;
+	let summary: EngineSummary;
 	try {
-		summary = JSON.parse(ree.stdout);
+		summary = JSON.parse(engine.stdout);
 	} catch {
 		failed++;
 		console.log(
-			ree.error === undefined
-				? `✗ ${run.name}: ree printed no summary (exit ${ree.status})\n${ree.stderr.trim()}`
-				: `✗ ${run.name}: couldn't start ree (${ree.error.message}); run the tests through mise: \`mise run test\``,
+			engine.error === undefined
+				? `✗ ${run.name}: r-engine printed no summary (exit ${engine.status})\n${engine.stderr.trim()}`
+				: `✗ ${run.name}: couldn't start r-engine (${engine.error.message}); run the tests through mise: \`mise run test\``,
 		);
 		continue;
 	}
@@ -147,11 +152,11 @@ for (const run of runs) {
 		(member) => !SESSION_MEMBERS.some((pattern) => pattern.test(member.member)),
 	);
 	const problems = [
-		ree.status !== 0 && `ree exited ${ree.status}`,
+		engine.status !== 0 && `r-engine exited ${engine.status}`,
 		summary.status === "error" && (summary.failure ?? "the harness failed"),
 		summary.errors > 0 && `${summary.errors} script error(s)`,
 		unemulated.length > 0 &&
-			`reached what ree doesn't emulate (${unemulated.map((u) => (u.first === null ? u.member : `${u.member} at ${u.first}`)).join(", ")}); test that in a *.engine.spec`,
+			`reached what r-engine doesn't emulate (${unemulated.map((u) => (u.first === null ? u.member : `${u.member} at ${u.first}`)).join(", ")}); test that in a *.engine.spec`,
 		neverDone && `the test never printed "@done" in its ${E2E_SECONDS} simulated seconds`,
 	].filter(Boolean);
 
@@ -186,7 +191,7 @@ for (const run of runs) {
 			(summary.errors === 0 && neverDone));
 	if (run.name.startsWith("e2e/") && timedOut) {
 		console.log(
-			`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.\n  If it waits on a touch or physics instead: the tests run ree without physics. Test that in an *.engine.spec, run in Roblox by \`mise run test:engine\`.`,
+			`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.\n  If it waits on a touch or physics instead: the tests run r-engine without physics. Test that in an *.engine.spec, run in Roblox by \`mise run test:engine\`.`,
 		);
 	}
 }

@@ -23,7 +23,7 @@ The game is built from git, never edited in place: `mise run build` makes the pl
 - **Many copies of one asset.** Keep the asset once, in `world/ServerStorage/`, and place tagged marker parts where it stands; a server service swaps each for a copy when the game starts, so changing the asset changes every copy. The `edit-world` skill describes it.
 - **Terrain** is one blob that rbx-merge can't merge inside: one person changes it at a time.
 
-`ror` renders the world to pictures without Studio, and compares two renders.
+`r-object` renders the world to pictures without Studio, and compares two renders.
 
 #### Several places
 

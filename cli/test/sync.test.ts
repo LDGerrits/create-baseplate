@@ -294,23 +294,23 @@ test("sync replaces the tooling and leaves what is installed in it", () => {
 test("sync sets the tools the tooling runs back to the versions it was built for, with their lock", () => {
 	const dir = createGame("--language", "luau");
 	const kitTools = JSON.parse(fs.readFileSync(path.join(dir, ".baseplate/tooling/kit-tools.json"), "utf8"));
-	const ree = "github:Anime-Vanguards/roblox-engine-emulator";
-	const built = kitTools[ree] as string;
+	const engine = "github:Anime-Vanguards/r-engine";
+	const built = kitTools[engine] as string;
 	assert.match(built, /^\d+\.\d+\.\d+$/);
 	const mise = path.join(dir, "mise.toml");
 	const lock = path.join(dir, "mise.lock");
 	const original = { mise: fs.readFileSync(mise, "utf8"), lock: fs.readFileSync(lock, "utf8") };
-	fs.writeFileSync(mise, original.mise.replace(`"${ree}" = { version = "${built}"`, `"${ree}" = { version = "99.0.0"`));
+	fs.writeFileSync(mise, original.mise.replace(`"${engine}" = "${built}"`, `"${engine}" = "99.0.0"`));
 	fs.writeFileSync(
 		lock,
-		original.lock.replace(`version = "${built}"\nbackend = "${ree}"`, `version = "99.0.0"\nbackend = "${ree}"`),
+		original.lock.replace(`version = "${built}"\nbackend = "${engine}"`, `version = "99.0.0"\nbackend = "${engine}"`),
 	);
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 1);
-	assert.match(check.stdout, /roblox-engine-emulator.*99\.0\.0.*run create-baseplate sync/);
+	assert.match(check.stdout, /r-engine.*99\.0\.0.*run create-baseplate sync/);
 	const run = sync(dir);
 	assert.equal(run.status, 0, run.stdout + run.stderr);
-	assert.match(run.stdout, new RegExp(`roblox-engine-emulator.*99\\.0\\.0.*${built.replaceAll(".", "\\.")}`));
+	assert.match(run.stdout, new RegExp(`r-engine.*99\\.0\\.0.*${built.replaceAll(".", "\\.")}`));
 	assert.equal(fs.readFileSync(mise, "utf8"), original.mise);
 	assert.equal(fs.readFileSync(lock, "utf8"), original.lock);
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);

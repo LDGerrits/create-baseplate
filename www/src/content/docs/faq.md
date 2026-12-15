@@ -5,7 +5,7 @@ description: Keeping a game up to date, npm and yarn, Studio, another library, a
 
 ## How do I keep my game up to date?
 
-The game's tools and packages, with Renovate: `.github/renovate.json` proposes updates two weeks after each release, and the game's CI checks each one before it merges. A tool's pin also needs its checksums in `mise.lock`, which `.github/workflows/renovate-fixups.yml` adds on Renovate's branches. The tools Baseplate's tooling runs (Rojo, Lune, luau-lsp, ree, rur, ror and rbx-merge) are the exception: they stay at the versions the tooling was built for and move with create-baseplate, since its scripts may not work with another version.
+The game's tools and packages, with Renovate: `.github/renovate.json` proposes updates two weeks after each release, and the game's CI checks each one before it merges. A tool's pin also needs its checksums in `mise.lock`, which `.github/workflows/renovate-fixups.yml` adds on Renovate's branches. The tools Baseplate's tooling runs (Rojo, Lune, luau-lsp, r-engine, r-interface, r-object and rbx-merge) are the exception: they stay at the versions the tooling was built for and move with create-baseplate, since its scripts may not work with another version.
 
 The template's agent files (`AGENTS.md`, the skills, the hooks and the agent tools' settings) follow the create-baseplate version in `.baseplate/project.json`'s `version`: Renovate moves it, and `create-baseplate sync` brings them up to that version, keeping your edits (see [keeping the agent files current](/agents/#keeping-the-agent-files-current)). Without Renovate, `pnpm dlx create-baseplate@latest upgrade` does it in one step: it syncs the game to the latest version, then installs and runs the check. A game where Renovate doesn't run hears of a new version anyway: `mise run doctor` warns, and a Claude Code session's agent tells you, once a day (`BASEPLATE_NO_UPDATE_CHECK=1` turns both off). The rest of the template, no: there's no command for it, and once created, the game is yours. Its `.baseplate/project.json` records where it started:
 
@@ -35,7 +35,7 @@ Yes, to a game that Rojo builds, in Luau or roblox-ts: `pnpm create baseplate ad
 
 ## Does it need Roblox Studio?
 
-Not for the loop: `mise run check`, the tests (in ree) and the UI pictures (with rur) run without it, on Linux, macOS, Windows and in cloud agents. Studio is needed to edit the map and play the game (`mise run dev`), to run the specs in a real engine locally (`mise run test:engine`; CI uses Open Cloud instead), and for text in the UI pictures, which rur draws with Studio's fonts. See [the world and Studio](/world-and-studio/).
+Not for the loop: `mise run check`, the tests (in r-engine) and the UI pictures (with r-interface) run without it, on Linux, macOS, Windows and in cloud agents. Studio is needed to edit the map and play the game (`mise run dev`), to run the specs in a real engine locally (`mise run test:engine`; CI uses Open Cloud instead), and for text in the UI pictures, which r-interface draws with Studio's fonts. See [the world and Studio](/world-and-studio/).
 
 ## Can I use a different library?
 

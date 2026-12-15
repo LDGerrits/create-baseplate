@@ -45,19 +45,19 @@ Each tool's config runs the same hooks, in `.baseplate/tooling/hooks/`, through 
 
 A hook that can't find mise lets the agent carry on, so a machine without the tools never blocks it; the guard is the exception, and still blocks publishing and Studio's `open_cloud_invoke` and `execute_luau` when it can't run, since nothing else stops them. Codex runs project hooks once you trust them with `/hooks`, and Gemini CLI once you trust the folder. Copilot's CLI also reads `.claude/settings.json`, so there the hooks can run twice.
 
-In Claude Code, the commands the skills use (`forge`, `ror`, `mise run`, and their `mise x --` forms) are allowed in `.claude/settings.json`, so the agent isn't stopped to ask.
+In Claude Code, the commands the skills use (`forge`, `r-object`, `mise run`, and their `mise x --` forms) are allowed in `.claude/settings.json`, so the agent isn't stopped to ask.
 
 ## Skills
 
-Skills in `.agents/skills/` cover what only some tasks need: how to use the game's tools (ree, rur, Studio, the world's files, the upgrade path), not how to structure a game, so they sit beside skills of your own. `AGENTS.md` says when to read each, and the tools load the right one when the agent works on a story, a spec, the world or the packages: Claude Code through `.claude/rules/`, Cursor through `.cursor/rules/`, Copilot through `.github/instructions/`. Those rules load only when the tool's own file tools touch a file, and Codex and Gemini CLI have none, so the edit hook names the skill the first time in a session the agent writes such a file from the shell (`cat > file <<EOF`, as agents often do) or in Codex or Gemini CLI. After Claude Code or Gemini CLI compacts the conversation, the skills are named again, as Claude Code reloads its own rules then.
+Skills in `.agents/skills/` cover what only some tasks need: how to use the game's tools (r-engine, r-interface, Studio, the world's files, the upgrade path), not how to structure a game, so they sit beside skills of your own. `AGENTS.md` says when to read each, and the tools load the right one when the agent works on a story, a spec, the world or the packages: Claude Code through `.claude/rules/`, Cursor through `.cursor/rules/`, Copilot through `.github/instructions/`. Those rules load only when the tool's own file tools touch a file, and Codex and Gemini CLI have none, so the edit hook names the skill the first time in a session the agent writes such a file from the shell (`cat > file <<EOF`, as agents often do) or in Codex or Gemini CLI. After Claude Code or Gemini CLI compacts the conversation, the skills are named again, as Claude Code reloads its own rules then.
 
 | Skill | For |
 | --- | --- |
-| `write-tests` | (Starter only.) A spec, an end-to-end test or an engine spec, and choosing between ree and real Studio. |
+| `write-tests` | (Starter only.) A spec, an end-to-end test or an engine spec, and choosing between r-engine and real Studio. |
 | `build-ui` | (Starter only.) A component, a screen or the UI root: writing stories, looking at their pictures on any screen size, clicking into them, before and after a change. |
 | `edit-world` | (Not with `--managed partial`.) The map and lighting in `world/`: looking at it, changing it in Studio or in files, syncing back. |
 | `drive-studio` | Playtesting in real Studio through its MCP server. |
-| `upgrade` | A Renovate update, a `.baseplate-new` file to merge, and the tools that move only with create-baseplate (Rojo, ree, rur and the rest the tooling runs, rbx-forge). |
+| `upgrade` | A Renovate update, a `.baseplate-new` file to merge, and the tools that move only with create-baseplate (Rojo, r-engine, r-interface and the rest the tooling runs, rbx-forge). |
 
 An [empty project](/cli/#an-empty-project) has the skills that serve any Rojo project, `drive-studio`, `edit-world` and `upgrade`, and an `AGENTS.md` made of the kit's sections: where to look things up, the check, the skills, where code goes (written from `default.project.json`, with each folder's side), what the check says about tests, the map in Studio, packages and releases. It says nothing of layers, features or the starter's libraries.
 

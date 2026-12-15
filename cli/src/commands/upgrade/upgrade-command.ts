@@ -6,7 +6,7 @@ export const UPGRADE_HELP = `Usage: create-baseplate upgrade
 
 Run in a game, with the create-baseplate to move it to: pnpm dlx create-baseplate@latest upgrade.
 Brings the game to this version as create-baseplate sync does (its agent files, its tooling, and the
-tools the tooling runs, such as Rojo, ree and rur, at the versions this tooling was built for), then
+tools the tooling runs, such as Rojo, r-engine and r-interface, at the versions this tooling was built for), then
 installs (mise install, mise run install) and runs the check (mise run check). Review what changed
 with git diff, then commit it.`;
 

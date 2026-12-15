@@ -21,7 +21,7 @@ Every tool is pinned in `mise.toml` with its checksums in `mise.lock`, and every
 
 ### Tested in the real engine
 
-Specs run in seconds in ree, an emulated engine, but an emulator can be wrong. The same specs run in a real Roblox server through Open Cloud (`mise run test:engine`), in the game's CI once you add a key (on pushes to main and when run by hand, not on pull requests), and in Baseplate's own CI, where every add-on choice runs in a real server. A library update that breaks only in the real engine fails there.
+Specs run in seconds in r-engine, an emulated engine, but an emulator can be wrong. The same specs run in a real Roblox server through Open Cloud (`mise run test:engine`), in the game's CI once you add a key (on pushes to main and when run by hand, not on pull requests), and in Baseplate's own CI, where every add-on choice runs in a real server. A library update that breaks only in the real engine fails there.
 
 ### The world is files
 
@@ -35,6 +35,6 @@ With full management (`--managed full`), Studio edits the map and syncback write
 | [Flamework](https://flamework.fireboltofdeath.dev) | Services and controllers give each feature an obvious shape, and its networking checks the types of what clients send at runtime, from the TypeScript types. |
 | [Luau](https://luau.org), for `--language luau` | For teams that write Luau: luau-lsp type-checks every file strictly against every instance in the game, Selene and StyLua hold the style, and Wally brings the packages. Services and controllers are plain modules; remotes are declared once with [Remo](https://github.com/littensy/remo), a [`t`](https://github.com/osyrisrblx/t) validator and a throttle. See [Luau games](/luau/). |
 | [rbx-forge](https://github.com/christopher-buss/rbx-forge) | Opens Studio on the world, serves the code and syncs Studio's edits back into files, from one command, WSL included. |
-| [ree](https://github.com/Anime-Vanguards/roblox-engine-emulator) and [rur](https://github.com/Anime-Vanguards/roblox-ui-renderer) | Tests, end-to-end tests included, and UI pictures without Studio, in seconds and in CI, so the check can run them on every change and an agent can look at the UI it built. |
+| [r-engine](https://github.com/Anime-Vanguards/r-engine) and [r-interface](https://github.com/Anime-Vanguards/r-interface) | Tests, end-to-end tests included, and UI pictures without Studio, in seconds and in CI, so the check can run them on every change and an agent can look at the UI it built. |
 | [mise](https://mise.jdx.dev) | One file pins Node, pnpm, Rojo, the compiler and the rest, with checksums, and runs the same tasks on Linux, macOS, Windows and in cloud agents. Inside a game, installing mise is the only setup; creating one also runs `pnpm create`, which mise can bring Node and pnpm for. |
 | [pnpm](https://pnpm.io) | The two-week rule (`minimumReleaseAge`), a strict lockfile, and the hoisted layout roblox-ts needs. |

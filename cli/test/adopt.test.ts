@@ -82,11 +82,8 @@ test("reads Rokit's, Aftman's and Foreman's pins", () => {
 });
 
 test("pinDrift names a tool the two files pin differently, or mise.toml lacks", () => {
-	const { pins } = parsePins(
-		'[tools]\nrojo = "rojo-rbx/rojo@7.4.4"\nree = "Anime-Vanguards/roblox-engine-emulator@0.15.0"\n',
-	);
-	const mise =
-		'[tools]\n"github:Rojo-Rbx/rojo" = "7.4.4"\n"github:Anime-Vanguards/roblox-engine-emulator" = { version = "0.15.0", bin = "ree" }\n';
+	const { pins } = parsePins('[tools]\nrojo = "rojo-rbx/rojo@7.4.4"\nr-engine = "Anime-Vanguards/r-engine@0.15.0"\n');
+	const mise = '[tools]\n"github:Rojo-Rbx/rojo" = "7.4.4"\n"github:Anime-Vanguards/r-engine" = "0.15.0"\n';
 	assert.deepEqual(pinDrift("rokit.toml", pins, mise), []);
 	assert.match(
 		pinDrift("rokit.toml", pins, mise.replace('"7.4.4"', '"7.5.0"')).join(),
@@ -177,7 +174,7 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	assert.match(mise, /^"aqua:Kampfkarren\/selene" = "0\.27\.1"$/m, "selene from aqua, as the template has it");
 	assert.match(mise, /^"github:JohnnyMorganz\/StyLua" = /m, "the project configures StyLua");
 	assert.doesNotMatch(mise, /wally|sloptor/i, "no tool the project has no use for");
-	assert.match(mise, /roblox-ui-renderer/, "what `mise run play` runs the game in");
+	assert.match(mise, /r-interface/, "what `mise run play` runs the game in");
 	assert.match(mise, /includes = \["\.baseplate\/tooling\/tasks\.toml"\]/);
 
 	assert.deepEqual(recordOf(dir), {
@@ -300,12 +297,12 @@ test("a project with Wally, Jest and a spec gets the tests' skill, the engine em
 	assert.ok(fs.existsSync(path.join(jest, ".agents/skills/write-tests/SKILL.md")));
 	const skill = read(jest, ".agents/skills/write-tests/SKILL.md");
 	assert.doesNotMatch(skill, /<!--|test:engine|End-to-end tests|DevPackages/, "the starter's examples are marked out");
-	assert.match(skill, /Tests run in \*\*ree\*\*/);
-	assert.match(read(jest, "mise.toml"), /roblox-engine-emulator/);
+	assert.match(skill, /Tests run in \*\*r-engine\*\*/);
+	assert.match(read(jest, "mise.toml"), /r-engine/);
 	assert.match(read(jest, "mise.toml"), /wally-package-types/);
 	assert.match(
 		read(jest, "AGENTS.md.baseplate-new"),
-		/## Tests\n\n`mise run test` runs the project's specs offline in ree/,
+		/## Tests\n\n`mise run test` runs the project's specs offline in r-engine/,
 	);
 	assert.doesNotMatch(read(jest, ".baseplate/tooling/tasks.toml"), /test:engine/);
 	assert.match(read(jest, ".baseplate/tooling/tasks.toml"), /^\[test\]/m);

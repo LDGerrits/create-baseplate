@@ -14,9 +14,9 @@ const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(),
 
 const OUT = "build/ui";
 
-// rur draws text with Roblox Studio's fonts, which it can't find from WSL by itself.
-const studioContent = process.env.RUR_ROBLOX_CONTENT ? undefined : studioDefaults().RUR_ROBLOX_CONTENT;
-if (studioContent !== undefined) process.env.RUR_ROBLOX_CONTENT = studioContent;
+// r-interface draws text with Roblox Studio's fonts, which it can't find from WSL by itself.
+const studioContent = process.env.R_INTERFACE_ROBLOX_CONTENT ? undefined : studioDefaults().R_INTERFACE_ROBLOX_CONTENT;
+if (studioContent !== undefined) process.env.R_INTERFACE_ROBLOX_CONTENT = studioContent;
 
 const check = process.argv.includes("--check");
 const args = process.argv.slice(2).filter((arg) => arg !== "--check");
@@ -35,13 +35,13 @@ const viewport = args.some((arg) => arg === "--viewport" || arg.startsWith("--vi
 	: ["--viewport", "800x600"];
 const say = check ? () => {} : (line: string) => console.log(line);
 
-// Without Studio's fonts rur draws no text; `rur-native doctor` says when it can't find them. The
+// Without Studio's fonts r-interface draws no text; `r-interface doctor` says when it can't find them. The
 // pictures still show layout, size and overlap, so render them anyway, as in a cloud session. The
 // check looks at no picture, so it doesn't ask.
-const doctor = check ? undefined : spawnSync("rur-native", ["doctor"], { encoding: "utf8" });
+const doctor = check ? undefined : spawnSync("r-interface", ["doctor"], { encoding: "utf8" });
 const noStudio = doctor && `${doctor.stdout}${doctor.stderr}`.split("\n").find((line) => /^!\s*studio/.test(line));
 if (noStudio) {
-	console.log(`! rur can't draw text, so the pictures have none: ${noStudio.replace(/^!\s*studio\s*/, "")}`);
+	console.log(`! r-interface can't draw text, so the pictures have none: ${noStudio.replace(/^!\s*studio\s*/, "")}`);
 	console.log("  Judge layout, size and overlap from them.");
 }
 
@@ -72,7 +72,7 @@ if (story !== -1) {
 	const command = diff
 		? ["diff", "--git-ref", ref, "--story", compiled, "--out", dir, ...others]
 		: ["render", "--story", compiled, "--dir", dir, "--time", "1", ...others];
-	const run = spawnSync("rur-native", [...command, "--rojo", GAME_PROJECT, ...viewport], {
+	const run = spawnSync("r-interface", [...command, "--rojo", GAME_PROJECT, ...viewport], {
 		encoding: "utf8",
 		maxBuffer: 64 * 1024 * 1024,
 	});
@@ -89,13 +89,13 @@ if (story !== -1) {
 		diagnostics: { output?: { kind: string; message: string; time: number }[] | Record<string, never> };
 		nodes?: { class: string; name: string; path: string }[];
 	};
-	// rur writes an empty object, not an empty list, when the story printed nothing.
+	// r-interface writes an empty object, not an empty list, when the story printed nothing.
 	const output = scene.diagnostics.output;
 	const lines = Array.isArray(output) ? output : [];
 	for (const line of lines) {
-		// rur's hint names a tool of its own repo; the node list below says the same here.
+		// r-interface's hint names a tool of its own repo; the node list below says the same here.
 		const message = line.message.replace(/; `node cli\/inspect\.mjs tree <render dir>` lists the node paths$/, "");
-		// rur says this of every game's StarterPlayerScripts mapping, which Rojo builds fine.
+		// r-interface says this of every game's StarterPlayerScripts mapping, which Rojo builds fine.
 		if (message.includes('"$className": "StarterPlayerScripts" and a $path')) continue;
 		console.log(`[${line.time.toFixed(2)}s] ${line.kind === "print" ? "" : `${line.kind}: `}${message}`);
 	}
@@ -103,7 +103,7 @@ if (story !== -1) {
 	const failedAction = lines.some((line) => line.kind === "error" && line.message.includes("--actions"));
 	if (failedAction) {
 		// A node is named after its React key, or its Name; the story's own frames come first.
-		const nodes = (scene.nodes ?? []).filter((node) => !["RURStory", "StoryTarget"].includes(node.name));
+		const nodes = (scene.nodes ?? []).filter((node) => !["RInterfaceStory", "StoryTarget"].includes(node.name));
 		console.log(`Nodes an action can name: ${nodes.map((node) => `${node.name} (${node.class})`).join(", ")}`);
 	}
 	process.exit(lines.some((line) => line.kind === "error") ? 1 : 0);
@@ -119,7 +119,7 @@ if (oneStoryOnly.length > 0) {
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });
-const sweep = spawnSync("rur-native", ["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...args], {
+const sweep = spawnSync("r-interface", ["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...args], {
 	encoding: "utf8",
 	maxBuffer: 64 * 1024 * 1024,
 });
@@ -128,7 +128,7 @@ let report;
 try {
 	report = JSON.parse(fs.readFileSync(path.join(OUT, "report.json"), "utf8"));
 } catch {
-	console.log(`rur sweep wrote no report (exit ${sweep.status})\n${`${sweep.stdout}${sweep.stderr}`.trim()}`);
+	console.log(`r-interface sweep wrote no report (exit ${sweep.status})\n${`${sweep.stdout}${sweep.stderr}`.trim()}`);
 	process.exit(1);
 }
 
@@ -144,13 +144,14 @@ if (report.records.length === 0) {
 	process.exit(0);
 }
 
-// Without a GPU or a software renderer (Mesa's Vulkan driver on Linux), rur can't draw at all. In CI
+// Without a GPU or a software renderer (Mesa's Vulkan driver on Linux), r-interface can't draw at all. In CI
 // that's a setup error; elsewhere, as in a cloud session, the check says so and goes on.
 const noAdapter = (report.records as { failure?: string | null }[]).some((record) =>
 	/graphics adapter|WGPU adapter/i.test(record.failure ?? ""),
 );
 if (check && noAdapter) {
-	const message = "rur found no graphics adapter, so no story was rendered. On Linux, install mesa-vulkan-drivers.";
+	const message =
+		"r-interface found no graphics adapter, so no story was rendered. On Linux, install mesa-vulkan-drivers.";
 	if (process.env.CI) {
 		console.log(`✗ ${message}`);
 		process.exit(1);

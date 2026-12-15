@@ -232,24 +232,24 @@ function testsOf(model: Model): string {
 	if (model.jestSpecs) {
 		return `## Tests
 
-\`mise run test\` runs the project's specs offline in ree, an emulated Roblox engine, in a few seconds; \`mise run test <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. ree doesn't emulate all of the engine: a test that needs more fails naming the member, or waits until it runs out of simulated time. Say so when that happens. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec.`;
+\`mise run test\` runs the project's specs offline in r-engine, an emulated Roblox engine, in a few seconds; \`mise run test <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. r-engine doesn't emulate all of the engine: a test that needs more fails naming the member, or waits until it runs out of simulated time. Say so when that happens. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec.`;
 	}
 	if (model.hasSpecs) {
 		return `## Tests
 
-The project has specs but no Jest in its packages, so the check's \`test\` step fails and prints the lines to add. Tell the user what it takes (Jest, run offline in ree, an emulated Roblox engine) and propose it before you add it.`;
+The project has specs but no Jest in its packages, so the check's \`test\` step fails and prints the lines to add. Tell the user what it takes (Jest, run offline in r-engine, an emulated Roblox engine) and propose it before you add it.`;
 	}
 	if (model.hasJest) {
 		return `## Tests
 
-The project has Jest but no specs yet: the check says \`test (no specs)\`. Once a \`*.spec\` file exists, \`mise run test\` runs it offline in ree, an emulated Roblox engine, and \`.agents/skills/write-tests/SKILL.md\` says how to write one.`;
+The project has Jest but no specs yet: the check says \`test (no specs)\`. Once a \`*.spec\` file exists, \`mise run test\` runs it offline in r-engine, an emulated Roblox engine, and \`.agents/skills/write-tests/SKILL.md\` says how to write one.`;
 	}
 	return NO_TESTS;
 }
 
 const NO_TESTS = `## Tests
 
-There are no tests yet, and no test framework: the check says \`test (no specs)\`. When the user asks for tests, tell them what it takes (Jest, run offline in ree, an emulated Roblox engine) and propose it before you add any; \`mise run doc testing\` describes how the starter game does it.`;
+There are no tests yet, and no test framework: the check says \`test (no specs)\`. When the user asks for tests, tell them what it takes (Jest, run offline in r-engine, an emulated Roblox engine) and propose it before you add any; \`mise run doc testing\` describes how the starter game does it.`;
 
 const LANGUAGE_NAME = { luau: "Luau", typescript: "roblox-ts" } as const;
 
