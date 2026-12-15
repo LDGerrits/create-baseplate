@@ -1,7 +1,7 @@
 // `mise run play`: plays the game offline in r-interface, the server and one player's client, with the world
 // and the UI drawn, does what it is told, saves pictures and reports every script error. With
 // --window it opens a window to play it by hand, and --flag goes back to a moment flagged there.
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
@@ -107,9 +107,20 @@ if (window) {
 	const before = new Set(flagsIn(FLAGS));
 	const size = flag === -1 ? [] : ["--viewport", viewport];
 	console.log("Playing in a window. F8 flags a moment for your agent: type what's wrong, then Enter.");
-	const run = spawnSync(windows?.exe ?? "r-interface", ["play", project, "--out", OUT, "--flags", FLAGS, ...size], {
-		stdio: "inherit",
+	const playing = spawn(windows?.exe ?? "r-interface", ["play", project, "--out", OUT, "--flags", FLAGS, ...size], {
+		stdio: ["inherit", "pipe", "pipe"],
 		env: windows?.env ?? process.env,
+	});
+	// The window prints the game's output as "<kind>: <message>".
+	const pass = (from: NodeJS.ReadableStream, to: NodeJS.WriteStream) =>
+		readline.createInterface({ input: from }).on("line", (line) => {
+			if (!NOISE.some((pattern) => pattern.test(line.replace(/^\w+: /, "")))) to.write(`${line}\n`);
+		});
+	pass(playing.stdout, process.stdout);
+	pass(playing.stderr, process.stderr);
+	const run = await new Promise<{ status: number | null; error?: Error }>((resolve) => {
+		playing.on("error", (error) => resolve({ status: null, error }));
+		playing.on("close", (status) => resolve({ status }));
 	});
 	if (run.error)
 		console.error(`✗ couldn't start r-interface (${run.error.message}); run it through mise: mise run play`);
