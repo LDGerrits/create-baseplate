@@ -260,3 +260,48 @@ test("--help lists the game's shape as flags, and no library", () => {
 	assert.match(help, /--language <language> the game's language/);
 	assert.doesNotMatch(help, /--(ui|state|data|components|assets) </);
 });
+
+const robloxProject = () => {
+	const dir = path.join(tempDir(), "old-game");
+	fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+	fs.writeFileSync(
+		path.join(dir, "default.project.json"),
+		JSON.stringify({ name: "old-game", tree: { $className: "DataModel", ServerScriptService: { $path: "src" } } }),
+	);
+	fs.writeFileSync(path.join(dir, "src/init.server.luau"), 'print("hi")\n');
+	return dir;
+};
+
+test("run in a Roblox project, offers to add Baseplate and skips a new game's questions", {
+	skip: !hasScript,
+}, async () => {
+	const { shown } = await atTerminal(robloxProject(), "--language typescript", [
+		{ waitFor: /This folder already holds a Roblox project\. What should Baseplate do/, send: "\r" },
+		{ waitFor: /Which coding agents will you use/, send: "\u0003" },
+	]);
+	assert.match(shown, /Ignoring --language: only a new game takes it/);
+	assert.doesNotMatch(shown, /game called|Luau or TypeScript|starter game|one place, or several/);
+});
+
+test("run in a Roblox project without a terminal, points to adopt instead of creating a game inside it", () => {
+	const cwd = robloxProject();
+	const run = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
+	assert.equal(run.status, 1);
+	assert.match(JSON.parse(run.stdout).error, /This folder holds a Roblox project\. .*create-baseplate adopt/);
+	assert.ok(!fs.existsSync(path.join(cwd, "my-game")));
+});
+
+test("run in a Baseplate game, points to upgrade", () => {
+	const cwd = robloxProject();
+	fs.mkdirSync(path.join(cwd, ".baseplate"));
+	fs.writeFileSync(path.join(cwd, ".baseplate/project.json"), JSON.stringify({ language: "luau", agents: [] }));
+	const run = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
+	assert.match(JSON.parse(run.stdout).error, /is a Baseplate game already\. .*create-baseplate upgrade/);
+	fs.writeFileSync(path.join(cwd, ".baseplate/project.json"), JSON.stringify({ adopted: "tools" }));
+	const tools = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
+	assert.match(
+		JSON.parse(tools.stdout).error,
+		/run create-baseplate adopt/,
+		"a project with the tools alone can take the rest",
+	);
+});

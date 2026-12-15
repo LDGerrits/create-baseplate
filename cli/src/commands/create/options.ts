@@ -6,7 +6,7 @@ import { printJsonError } from "../../base/logger.ts";
 import { platformProblem } from "../../base/platform.ts";
 import { DEFAULT_LANGUAGE, type Language, languages } from "../../domain/add-ons/language.ts";
 import { type AddOnChoices, addOns, flagHelp, flagProblem, settleChoices } from "../../domain/add-ons/questions.ts";
-import { ADOPTION_CHOICES, type AdoptRequest, adoptionProblem } from "../../domain/adopt/adopt.ts";
+import { ADOPTION_CHOICES, type Adoption, type AdoptRequest, adoptionProblem } from "../../domain/adopt/adopt.ts";
 import { detectProject } from "../../domain/adopt/detect.ts";
 import {
 	AGENT_TOOLS,
@@ -16,7 +16,7 @@ import {
 	parseAgentTools,
 } from "../../domain/agent-files/agent-tools.ts";
 import { nameProblem } from "../../domain/game/app-name.ts";
-import { folderBlocker, folderProblem, otherFiles } from "../../domain/game/scaffold.ts";
+import { folderBlocker, folderProblem, hasBaseplate, otherFiles } from "../../domain/game/scaffold.ts";
 import { DEFAULT_START, emptyProblem, type Start, starts } from "../../domain/game/start.ts";
 import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "./parse-name-and-path.ts";
 import { playTitle } from "./title.ts";
@@ -48,6 +48,29 @@ function flagsNpmTook(): string[] {
 	return names
 		.filter((name) => process.env[`npm_config_${name}`] !== undefined)
 		.map((name) => (name === "git" || name === "install" ? `--no-${name}` : `--${name}`));
+}
+
+/** The flags that shape a new game, which an existing project's own files settle. */
+function unusedWhenAdopting(
+	flags: { git: boolean; name?: string; language?: string; start?: string },
+	givenAddOns: Partial<AddOnChoices>,
+): string[] {
+	return [
+		...(flags.name === undefined ? [] : ["--name"]),
+		...(flags.language === undefined ? [] : ["--language"]),
+		...(flags.start === undefined ? [] : ["--start"]),
+		...Object.keys(givenAddOns).map((name) => `--${name}`),
+		...(flags.git ? [] : ["--no-git"]),
+	];
+}
+
+function askAgents(detected: AgentTool[], initial: AgentTool[]) {
+	return p.multiselect({
+		message: `Which coding agents will you use? ${detected.length > 0 ? "The ones installed here are picked" : "None found installed here, so all are picked"}; AGENTS.md and the skills serve every agent.`,
+		options: AGENT_TOOLS.map(({ value, label }) => ({ value, label })),
+		initialValues: initial,
+		required: false,
+	});
 }
 
 function answerProblem(input: string, name: string | undefined): string | undefined {
@@ -169,24 +192,62 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 		const problem = flagProblem(givenAddOns);
 		if (problem !== undefined) refuse(problem);
 	}
-	const existing = given === undefined ? undefined : detectProject(parseNameAndPath(given).dir);
-	if (
-		ask &&
-		given !== undefined &&
-		existing !== undefined &&
-		adoptionProblem(existing, undefined, parseNameAndPath(given).dir) === undefined
-	) {
-		const { dir } = parseNameAndPath(given);
+	const givenAgents = flags.agents === undefined ? undefined : parseAgentTools(flags.agents);
+	if (typeof givenAgents === "string") refuse(givenAgents);
+	const detected = detectAgentTools();
+	let agents: AgentTool[] =
+		(givenAgents as AgentTool[] | undefined) ?? (detected.length > 0 ? detected : ALL_AGENT_TOOLS);
+
+	// A Roblox project, named or the folder this runs in, takes Baseplate as it is, without a new game's questions.
+	const projectDir = given === undefined ? process.cwd() : parseNameAndPath(given).dir;
+	const existing = detectProject(projectDir);
+	const where = given === undefined ? "This folder" : projectDir;
+	if (hasBaseplate(projectDir)) {
+		refuse(
+			`${where} is a Baseplate game already. To bring it to this version, run create-baseplate upgrade in it; to create a new game, name a new folder, as in create-baseplate my-game.`,
+		);
+	}
+	const adoptable = existing !== undefined && adoptionProblem(existing, undefined, projectDir) === undefined;
+	if (given === undefined && existing !== undefined && !(ask && adoptable)) {
+		const problem = adoptionProblem(existing, undefined, projectDir);
+		refuse(
+			problem === undefined
+				? "This folder holds a Roblox project. To add Baseplate to it, run create-baseplate adopt (--tools-only for the tools without the agent setup); to create a new game, name its folder, as in create-baseplate my-game."
+				: `This folder holds a Roblox project, but Baseplate can't be added to it yet. ${problem} To create a new game instead, name its folder, as in create-baseplate my-game.`,
+		);
+	}
+	if (ask && adoptable && existing !== undefined) {
 		p.intro(pc.inverse(" create-baseplate "));
+		const toolsOnly = existing.adopted === "tools";
 		const answer = await p.select({
-			message: `${dir} already holds a Roblox project. What should Baseplate do?`,
-			options: ADOPTION_CHOICES.map((choice) => ({ ...choice })),
+			message: toolsOnly
+				? `${where} has Baseplate's tools. What should Baseplate do?`
+				: `${where} already holds a Roblox project. What should Baseplate do?`,
+			options: ADOPTION_CHOICES.filter((choice) => !toolsOnly || choice.value !== "tools").map((choice) => ({
+				...choice,
+			})),
 		});
-		if (p.isCancel(answer) || answer === "new") {
-			p.cancel("Run create-baseplate again with a new folder for the game.");
-			process.exit(p.isCancel(answer) ? 1 : 0);
+		if (p.isCancel(answer)) {
+			p.cancel("Cancelled.");
+			process.exit(1);
 		}
-		return { dir, adoption: answer as "agents" | "tools", install: flags.install, json: false };
+		if (answer === "new") {
+			p.cancel("Run create-baseplate again with a new folder for the game, as in create-baseplate my-game.");
+			process.exit(0);
+		}
+		const unused = unusedWhenAdopting(flags, givenAddOns);
+		if (unused.length > 0) {
+			p.log.warn(`Ignoring ${unused.join(", ")}: only a new game takes ${unused.length > 1 ? "them" : "it"}.`);
+		}
+		if (answer === "agents" && givenAgents === undefined) {
+			const picked = await askAgents(detected, agents);
+			if (p.isCancel(picked)) {
+				p.cancel("Cancelled.");
+				process.exit(1);
+			}
+			agents = picked as AgentTool[];
+		}
+		return { dir: projectDir, adoption: answer as Adoption, agents, install: flags.install, json: false };
 	}
 	const unsupported = platformProblem();
 	if (unsupported !== undefined) refuse(unsupported);
@@ -194,11 +255,6 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 		const problem = answerProblem(given, flags.name);
 		if (problem !== undefined) refuse(problem);
 	}
-	const givenAgents = flags.agents === undefined ? undefined : parseAgentTools(flags.agents);
-	if (typeof givenAgents === "string") refuse(givenAgents);
-	const detected = detectAgentTools();
-	let agents: AgentTool[] =
-		(givenAgents as AgentTool[] | undefined) ?? (detected.length > 0 ? detected : ALL_AGENT_TOOLS);
 	let chosen: AddOnChoices;
 	let git = flags.git;
 	if (ask) {
@@ -306,12 +362,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 			picked[name] = answer as string;
 		}
 		if (givenAgents === undefined) {
-			const answer = await p.multiselect({
-				message: `Which coding agents will you use? ${detected.length > 0 ? "The ones installed here are picked" : "None found installed here, so all are picked"}; AGENTS.md and the skills serve every agent.`,
-				options: AGENT_TOOLS.map(({ value, label }) => ({ value, label })),
-				initialValues: agents,
-				required: false,
-			});
+			const answer = await askAgents(detected, agents);
 			cancelled(answer);
 			agents = answer as AgentTool[];
 		}
