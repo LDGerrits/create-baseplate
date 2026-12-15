@@ -820,38 +820,6 @@ section > .wrap > p.lede {
 	transition: none !important;
 }
 
-.why {
-	padding-top: 200px;
-}
-.beats {
-	list-style: none;
-	margin: 56px 0 0;
-	padding: 0;
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 40px;
-}
-.beat {
-	border-top: 1px solid var(--rule);
-	padding-top: 22px;
-}
-.beat h3 {
-	margin: 0;
-	font-weight: 500;
-	font-size: 1.25rem;
-	line-height: 1.25;
-	letter-spacing: -0.016em;
-	white-space: nowrap;
-}
-.beat p {
-	margin: 8px 0 0;
-	color: var(--muted);
-	font-size: 1rem;
-	line-height: 1.55;
-	max-width: 30ch;
-	text-wrap: balance;
-}
-
 .setup {
 	--paper: #16191c;
 	--field: #1b1f22;
@@ -915,8 +883,8 @@ section > .wrap > p.lede {
 	line-height: 1.55;
 	text-wrap: balance;
 }
-.adopt,
-.proof {
+.proof,
+.upkeep {
 	padding-top: 200px;
 }
 .proof-grid {
@@ -1077,15 +1045,6 @@ section > .wrap > p.lede {
 .cl.flagged .tx {
 	color: var(--ink);
 }
-.beat code {
-	color: var(--ink);
-}
-.flip-grid {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 33rem);
-	gap: 64px;
-	align-items: center;
-}
 .adopt-cmd {
 	display: flex;
 	align-items: center;
@@ -1099,9 +1058,6 @@ section > .wrap > p.lede {
 	font-size: inherit;
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
-.flip-fig .term-body {
-	padding-bottom: 18px;
 }
 .catch-cmd {
 	display: flex;
@@ -1173,13 +1129,106 @@ section > .wrap > p.lede {
 		opacity: 0;
 	}
 }
-.adopt .aside {
-	margin: 16px 0 0;
+.setup-adopt {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 24px 40px;
+	align-items: center;
+	width: 100%;
+	max-width: 50rem;
+	margin-top: 72px;
+	padding-top: 40px;
+	border-top: 1px solid var(--rule);
+	text-align: left;
+}
+.setup-adopt h3 {
+	margin: 0;
+	font-size: 1.375rem;
+	font-weight: 500;
+	letter-spacing: -0.015em;
+	line-height: 1.2;
+}
+.setup-adopt p {
+	margin: 8px 0 0;
+	max-width: 52ch;
 	color: var(--muted);
 	font-size: 0.9375rem;
 	line-height: 1.55;
-	max-width: 58ch;
 	text-wrap: pretty;
+}
+.setup-adopt .adopt-cmd {
+	min-width: 19rem;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--field);
+}
+.cards {
+	list-style: none;
+	margin: 56px 0 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20px;
+}
+.card {
+	display: flex;
+	flex-direction: column;
+	padding: 28px 28px 0;
+	border: 1px solid var(--rule);
+	border-radius: 16px;
+	background: var(--raised);
+	overflow: hidden;
+}
+.card h3 {
+	margin: 0;
+	font-size: 1.375rem;
+	font-weight: 500;
+	letter-spacing: -0.015em;
+	line-height: 1.2;
+}
+.card > p {
+	margin: 8px 0 0;
+	max-width: 40ch;
+	color: var(--muted);
+	font-size: 0.9375rem;
+	line-height: 1.55;
+	text-wrap: pretty;
+}
+.card-term {
+	flex: 1;
+	margin: 28px -1px -1px;
+	border-radius: 10px 10px 0 0;
+}
+.card-term .term-cmd {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.card-term .term-body {
+	padding-bottom: 20px;
+}
+.cl.topic {
+	grid-template-columns: 9.5rem minmax(0, 1fr);
+}
+.cl.topic .k {
+	color: var(--ink);
+}
+.cl.topic .tx {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cl.warn .s {
+	color: #a86b12;
+}
+.cl.warn .tx {
+	color: var(--ink);
+}
+.cl .fix {
+	display: block;
+	color: var(--muted);
+}
+.cl .cmd {
+	color: var(--ink);
 }
 .term-fig {
 	margin: 0;
@@ -1371,12 +1420,6 @@ footer {
 	}
 }
 
-@media (max-width: 1080px) {
-	.beats {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 48px 40px;
-	}
-}
 @media (max-width: 900px) {
 	.stage {
 		aspect-ratio: auto;
@@ -1460,22 +1503,30 @@ footer {
 	.setup .term-fig {
 		margin-top: 36px;
 	}
-	.why,
+	.setup-adopt {
+		grid-template-columns: minmax(0, 1fr);
+		margin-top: 48px;
+		padding-top: 32px;
+	}
+	.setup-adopt .adopt-cmd {
+		min-width: 0;
+	}
+	.cards {
+		grid-template-columns: minmax(0, 1fr);
+		margin-top: 36px;
+	}
+	.card {
+		padding: 22px 20px 0;
+	}
+	.cl.topic {
+		grid-template-columns: minmax(0, 1fr);
+	}
 	.proof,
-	.adopt,
+	.upkeep,
 	.start {
 		padding-top: 128px;
 	}
-	.beats {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 32px;
-		margin-top: 36px;
-	}
-	.beat h3 {
-		white-space: normal;
-	}
-	.proof-grid,
-	.flip-grid {
+	.proof-grid {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 32px;
 	}

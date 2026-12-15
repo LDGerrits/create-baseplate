@@ -101,30 +101,6 @@ const description =
 				</div>
 			</section>
 
-			<section class="why" id="why" aria-labelledby="s-why">
-				<div class="wrap">
-					<h2 id="s-why">Built for agents.</h2>
-					<ul class="beats">
-						<li class="beat">
-							<h3>One check, a few seconds.</h3>
-							<p>Formats, type-checks, lints, builds, starts the game, tests and <span class="nw">renders the UI.</span></p>
-						</li>
-						<li class="beat">
-							<h3>Tests without Studio.</h3>
-							<p>Specs and end-to-end tests run in <span class="nw">an emulated Roblox engine.</span></p>
-						</li>
-						<li class="beat">
-							<h3>It plays the game.</h3>
-							<p>A server and a player, offline: <span class="nw">it presses keys,</span> <span class="nw">clicks and looks.</span></p>
-						</li>
-						<li class="beat">
-							<h3>It sees its own UI.</h3>
-							<p>Every UI story renders to <span class="nw">a picture</span> <span class="nw">the agent can look at.</span></p>
-						</li>
-					</ul>
-				</div>
-			</section>
-
 			<section class="proof" id="proof" aria-labelledby="s-proof">
 				<div class="wrap">
 					<h2 id="s-proof">It checks, plays <span class="nw">and looks.</span></h2>
@@ -132,7 +108,7 @@ const description =
 						<div class="proof-steps">
 							<a class="proof-step" href="#panel-check" data-pane="panel-check">
 								<h3 class="proof-title">Caught before you see it.</h3>
-								<span class="proof-text"><span><span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}<span class="sen">Before it can finish, the whole check runs and <span class="nw">starts the game.</span></span>{" "}<span class="sen">Otherwise, a bug like this waits until a player joins.</span></span></span>
+								<span class="proof-text"><span><span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}<span class="sen">Before it can finish, the whole check runs in seconds: it lints, runs the tests without Studio, renders the UI to pictures and <span class="nw">starts the game.</span></span>{" "}<span class="sen">Otherwise, a bug like this waits until a player joins.</span></span></span>
 							</a>
 							<a class="proof-step" href="#panel-play" data-pane="panel-play">
 								<h3 class="proof-title">It plays what it built.</h3>
@@ -346,24 +322,18 @@ const description =
 						>{" "}
 						<a class="nw" href="/add-ons/">See what it comes with</a>
 					</p>
-				</div>
-			</section>
-
-			<section class="adopt" id="adopt" aria-labelledby="s-adopt">
-				<div class="wrap flip-grid">
-					<div class="flip-text">
-						<h2 id="s-adopt">Already have a game?</h2>
-						<p class="aside">
-							<span class="sen">Run it in your Rojo project's folder, or on a Luau place saved from Studio.</span>{" "}
-							<span class="sen">Your code stays as it is: the check records the problems it has today and fails only on new ones.</span>{" "}
-							<a class="nw" href="/cli/#adding-baseplate-to-an-existing-project">How adopting works</a>
-						</p>
-					</div>
-					<figure class="term-fig flip-fig reveal">
-						<div class="term">
-							<div class="term-cmd adopt-cmd">
-								<span class="p">$ </span><code class="val on">pnpm create baseplate adopt</code>
-								<button class="copy" type="button" aria-label="Copy the command">
+					<div class="setup-adopt" id="adopt">
+						<div>
+							<h3>Already have a game?</h3>
+							<p>
+								<span class="sen">Run it in your Rojo project's folder, or on a Luau place saved from Studio.</span>{" "}
+								<span class="sen">Your code stays as it is: the check records the problems it has today and fails only on new ones.</span>{" "}
+								<a class="nw" href="/cli/#adding-baseplate-to-an-existing-project">How adopting works</a>
+							</p>
+						</div>
+						<div class="term-cmd adopt-cmd">
+							<span class="p">$ </span><code class="val on">pnpm create baseplate adopt</code>
+							<button class="copy" type="button" aria-label="Copy the command">
 									<svg class="idle" viewBox="0 0 16 16" aria-hidden="true"
 										><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.75"></rect><path
 											d="M10.5 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5"></path></svg
@@ -371,43 +341,62 @@ const description =
 									<svg class="done" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.5"></path></svg>
 									<span class="tip" role="status">Copy</span>
 								</button>
-							</div>
-							<div class="term-body">
-								<div class="cl done" style="--i: 0"><span class="s">◇</span><span class="tx">Installed the tools</span></div>
-								<div class="cl done gap" style="--i: 1">
-									<span class="s">◇</span><span class="tx">Added Baseplate's tools and agent setup, with rokit.toml's pins</span>
-								</div>
-								<div class="cl note gap" style="--i: 2">
-									<span class="s">│</span><span class="tx">The problems the code already has are recorded, by file.</span>
-								</div>
-								<div class="cl next gap" style="--i: 3">
-									<span class="s">│</span><span class="tx">Next: <span class="cmd">mise run check</span></span>
-								</div>
-							</div>
 						</div>
-					</figure>
+					</div>
 				</div>
 			</section>
 
-			<section class="why upkeep" id="upkeep" aria-labelledby="s-upkeep">
+			<section class="upkeep" id="upkeep" aria-labelledby="s-upkeep">
 				<div class="wrap">
 					<h2 id="s-upkeep">Safe, and kept current.</h2>
-					<ul class="beats">
-						<li class="beat">
+					<ul class="cards">
+						<li class="card">
 							<h3>You ship, not the agent.</h3>
 							<p>A hook stops publishing, Studio's Open Cloud tools and code that reaches <span class="nw">live data.</span></p>
+							<div class="term card-term reveal" aria-hidden="true">
+								<div class="term-cmd"><span class="p">$ </span>mise run publish</div>
+								<div class="term-body">
+									<div class="cl fail" style="--i: 0"><span class="s">✗</span><span class="tx">Publishing replaces the game players join. Only a person publishes, with <span class="cmd">mise run publish</span> or a tag: tell the user it's ready.</span></div>
+								</div>
+							</div>
 						</li>
-						<li class="beat">
+						<li class="card">
 							<h3>Upgrades in one command.</h3>
-							<p><code>create-baseplate upgrade</code> moves the game to the latest release, merging your edits and <span class="nw">saying what changed.</span></p>
+							<p>It moves the game to the latest release, merging your edits and <span class="nw">saying what changed.</span></p>
+							<div class="term card-term reveal" aria-hidden="true">
+								<div class="term-cmd"><span class="p">$ </span>pnpm dlx create-baseplate@latest upgrade</div>
+								<div class="term-body">
+									<div class="cl" style="--i: 0"><span class="s">│</span><span class="tx">Upgrading the game from create-baseplate 0.2.0 to 0.3.0.</span></div>
+									<div class="cl" style="--i: 1"><span class="s">│</span><span class="tx">replaced .baseplate/tooling</span></div>
+									<div class="cl" style="--i: 2"><span class="s">│</span><span class="tx">updated AGENTS.md</span></div>
+									<div class="cl done" style="--i: 3"><span class="s">◇</span><span class="tx">The game is on create-baseplate 0.3.0.</span></div>
+								</div>
+							</div>
 						</li>
-						<li class="beat">
+						<li class="card">
 							<h3>Docs for its version.</h3>
-							<p><code>mise run doc</code> reads Baseplate's docs offline, for <span class="nw">the game's version.</span></p>
+							<p>Baseplate's docs, offline, for the version <span class="nw">the game is on.</span></p>
+							<div class="term card-term reveal" aria-hidden="true">
+								<div class="term-cmd"><span class="p">$ </span>mise run doc</div>
+								<div class="term-body">
+									<div class="cl topic" style="--i: 0"><span class="k">testing</span><span class="tx">Specs, end-to-end tests and engine specs, offline in r-engine or in real Roblox.</span></div>
+									<div class="cl topic" style="--i: 1"><span class="k">ui</span><span class="tx">React (TypeScript) or Vide (Luau) components, stories, and checking them as pictures without Studio.</span></div>
+									<div class="cl topic" style="--i: 2"><span class="k">world-and-studio</span><span class="tx">Where the map lives, in Studio or as files, and how an agent builds in Studio.</span></div>
+									<div class="cl topic" style="--i: 3"><span class="k">publishing</span><span class="tx">Build the place file and publish it to Roblox, from Studio or the command line.</span></div>
+								</div>
+							</div>
 						</li>
-						<li class="beat">
+						<li class="card">
 							<h3>It says what's broken.</h3>
-							<p><code>mise run doctor</code> checks the tools, packages and Studio, and <span class="nw">prints each fix.</span></p>
+							<p>It checks the tools, packages and Studio, and <span class="nw">prints each fix.</span></p>
+							<div class="term card-term reveal" aria-hidden="true">
+								<div class="term-cmd"><span class="p">$ </span>mise run doctor</div>
+								<div class="term-body">
+									<div class="cl done" style="--i: 0"><span class="s">✓</span><span class="tx">The pinned tools are installed</span></div>
+									<div class="cl done" style="--i: 1"><span class="s">✓</span><span class="tx">The commit hook runs the check</span></div>
+									<div class="cl warn" style="--i: 2"><span class="s">!</span><span class="tx">Studio's MCP server isn't registered with Claude Code.<span class="fix">fix: mise run install</span></span></div>
+								</div>
+							</div>
 						</li>
 					</ul>
 				</div>
