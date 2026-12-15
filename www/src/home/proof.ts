@@ -1,84 +1,51 @@
-// "It checks, plays and looks.": three tabs, one panel. While the section is on screen the tabs take
-// turns, each for about as long as its figure takes to play; a click or a key stops that for good.
-// With reduced motion they wait for a click.
-const list = document.querySelector<HTMLElement>(".proof-list");
+// "It checks, plays and looks.": a story told by scrolling. The step crossing the middle of the
+// screen picks the figure the panel shows, and the figure plays its lines again. On a phone every
+// figure sits under its own step, and the stylesheet shows them all.
+const steps = [...document.querySelectorAll<HTMLElement>(".proof-step")];
+const wide = matchMedia("(min-width: 901px)");
 
-if (list !== null) {
-	const tabs = [...list.querySelectorAll<HTMLButtonElement>(".proof-tab")];
-	const panes = tabs.map((tab) => document.getElementById(tab.getAttribute("aria-controls") ?? "") as HTMLElement);
-	// The play run's eleven seconds, and time to look at its last picture.
-	const durations = [7000, 14000, 7500];
-	const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-	let current = 0;
-	let auto = !reduced;
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	let visible = false;
+// A figure that plays its lines as it comes into view plays them again each time its step opens.
+const replay = (pane: HTMLElement) => {
+	for (const figure of pane.querySelectorAll<HTMLElement>(".reveal.in")) {
+		figure.classList.replace("in", "wait");
+		void figure.offsetWidth;
+		figure.classList.replace("wait", "in");
+	}
+};
 
-	// A figure that plays its lines as it comes into view plays them again each time its tab opens.
-	const replay = (pane: HTMLElement) => {
-		for (const figure of pane.querySelectorAll<HTMLElement>(".reveal.in")) {
-			figure.classList.replace("in", "wait");
-			void figure.offsetWidth;
-			figure.classList.replace("wait", "in");
-		}
+let current: HTMLElement | undefined;
+const open = (step: HTMLElement) => {
+	if (step === current) return;
+	current = step;
+	for (const other of steps) {
+		const on = other === step;
+		other.classList.toggle("on", on);
+		const pane = document.getElementById(other.dataset.pane ?? "");
+		if (pane !== null) pane.hidden = !on;
+	}
+	const pane = document.getElementById(step.dataset.pane ?? "");
+	if (pane !== null && wide.matches) replay(pane);
+};
+
+// The panel sticks in the middle of the screen, whichever figure makes it tall.
+const panel = document.querySelector<HTMLElement>(".proof-panel");
+if (panel !== null) {
+	const centre = () => {
+		panel.style.top = `${Math.max(24, (innerHeight - panel.offsetHeight) / 2)}px`;
 	};
+	new ResizeObserver(centre).observe(panel);
+	addEventListener("resize", centre);
+}
 
-	const schedule = () => {
-		clearTimeout(timer);
-		if (!auto || !visible) return;
-		list.style.setProperty("--dur", `${durations[current]}ms`);
-		timer = setTimeout(() => select((current + 1) % tabs.length, false), durations[current]);
-	};
-
-	const select = (index: number, byUser: boolean) => {
-		if (byUser && auto) {
-			auto = false;
-			list.classList.remove("auto");
-		}
-		current = index;
-		tabs.forEach((tab, i) => {
-			const on = i === index;
-			tab.setAttribute("aria-selected", String(on));
-			tab.tabIndex = on ? 0 : -1;
-			(panes[i] as HTMLElement).hidden = !on;
-		});
-		replay(panes[index] as HTMLElement);
-		// Restart the bar's fill for the tab that just opened.
-		const bar = tabs[index]?.querySelector<HTMLElement>(".proof-bar i");
-		if (bar !== null && bar !== undefined) {
-			bar.style.animation = "none";
-			void bar.offsetWidth;
-			bar.style.animation = "";
-		}
-		schedule();
-	};
-
-	tabs.forEach((tab, i) => {
-		tab.addEventListener("click", () => select(i, true));
-		tab.addEventListener("keydown", (event) => {
-			const step =
-				event.key === "ArrowDown" || event.key === "ArrowRight"
-					? 1
-					: event.key === "ArrowUp" || event.key === "ArrowLeft"
-						? -1
-						: 0;
-			if (step === 0) return;
-			event.preventDefault();
-			const next = (i + step + tabs.length) % tabs.length;
-			select(next, true);
-			tabs[next]?.focus();
-		});
-	});
-
-	if (auto) list.classList.add("auto");
-	new IntersectionObserver(
+if (steps[0] !== undefined) {
+	open(steps[0]);
+	const observer = new IntersectionObserver(
 		(entries) => {
-			visible = entries.some((entry) => entry.isIntersecting);
-			if (visible) select(current, false);
-			else clearTimeout(timer);
+			for (const entry of entries) if (entry.isIntersecting) open(entry.target as HTMLElement);
 		},
-		{ threshold: 0.35 },
-	).observe(list);
+		{ rootMargin: "-50% 0px -50% 0px" },
+	);
+	for (const step of steps) observer.observe(step);
 }
 
 export {};

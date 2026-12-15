@@ -129,25 +129,22 @@ const description =
 				<div class="wrap">
 					<h2 id="s-proof">It checks, plays <span class="nw">and looks.</span></h2>
 					<div class="proof-grid">
-						<div class="proof-list" role="tablist" aria-label="What your agent does with its work">
-							<button class="proof-tab" type="button" role="tab" id="tab-check" aria-controls="panel-check" aria-selected="true">
-								<span class="proof-title">Caught before you see it.</span>
-								<span class="proof-text"><span><span class="sen">After each file your agent writes, a hook hands back its problems.</span><span class="sen">Before it can finish, the whole check runs and <span class="nw">starts the game.</span></span><span class="sen">Otherwise, a bug like this waits until a player joins.</span></span></span>
-								<span class="proof-bar" aria-hidden="true"><i></i></span>
-							</button>
-							<button class="proof-tab" type="button" role="tab" id="tab-play" aria-controls="panel-play" aria-selected="false" tabindex="-1">
-								<span class="proof-title">It plays what it built.</span>
-								<span class="proof-text"><span><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span><span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span><span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span></span></span>
-								<span class="proof-bar" aria-hidden="true"><i></i></span>
-							</button>
-							<button class="proof-tab" type="button" role="tab" id="tab-flag" aria-controls="panel-flag" aria-selected="false" tabindex="-1">
-								<span class="proof-title">Show it the bug.</span>
-								<span class="proof-text"><span><span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span><span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span></span></span>
-								<span class="proof-bar" aria-hidden="true"><i></i></span>
-							</button>
+						<div class="proof-steps">
+							<div class="proof-step" data-pane="panel-check">
+								<h3 class="proof-title">Caught before you see it.</h3>
+								<p class="proof-text"><span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}<span class="sen">Before it can finish, the whole check runs and <span class="nw">starts the game.</span></span>{" "}<span class="sen">Otherwise, a bug like this waits until a player joins.</span></p>
+							</div>
+							<div class="proof-step" data-pane="panel-play">
+								<h3 class="proof-title">It plays what it built.</h3>
+								<p class="proof-text"><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}<span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span></p>
+							</div>
+							<div class="proof-step" data-pane="panel-flag">
+								<h3 class="proof-title">Show it the bug.</h3>
+								<p class="proof-text"><span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span>{" "}<span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span></p>
+							</div>
 						</div>
 						<div class="proof-panel">
-							<div class="proof-pane" role="tabpanel" id="panel-check" aria-labelledby="tab-check">
+							<div class="proof-pane" id="panel-check">
 								<figure class="term-fig reveal">
 									<div class="term">
 										<div class="term-cmd catch-cmd">
@@ -181,7 +178,7 @@ const description =
 									</div>
 								</figure>
 							</div>
-							<div class="proof-pane" role="tabpanel" id="panel-play" aria-labelledby="tab-play" hidden>
+							<div class="proof-pane" id="panel-play" hidden>
 								<figure class="term-fig play-run" aria-label="A run of mise run play on the starter game: each picture is the moment its line names">
 									<div class="term">
 										<div class="term-cmd play-cmd">
@@ -263,7 +260,7 @@ const description =
 									<div class="term-foot"><PlayPause id="run-ctl" /></div>
 								</figure>
 							</div>
-							<div class="proof-pane" role="tabpanel" id="panel-flag" aria-labelledby="tab-flag" hidden>
+							<div class="proof-pane" id="panel-flag" hidden>
 								<figure class="term-fig reveal">
 									<div class="term">
 										<div class="term-cmd catch-cmd">
