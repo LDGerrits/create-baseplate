@@ -317,45 +317,13 @@ const description =
 			</section>
 
 			<section class="setup" id="setup" aria-labelledby="s-setup">
-				<div class="wrap setup-grid">
-					<div>
+				<div class="wrap setup-band">
+					<div class="setup-head">
 						<h2 id="s-setup">One command sets it up.</h2>
 						<p class="aside">
 							<span class="sen">Start with a <span class="nw">starter game</span> or an empty project.</span>{" "}
-							<span class="sen">The starter's libraries are chosen to work together. <a class="nw" href="/add-ons/">See what it comes with</a></span>
+							<span class="sen">It asks a few questions, installs every tool pinned and makes the first commit.</span>
 						</p>
-						<div class="stacks">
-							<div>
-								<h3 class="stack-label">The starter game</h3>
-								<ul class="tools" aria-label="The starter game">
-									<li data-only="luau">Vide <span>UI</span></li>
-									<li data-only="luau">Charm <span>client state</span></li>
-									<li data-only="luau">ProfileStore <span>player data</span></li>
-									<li data-only="luau">Remo <span>typed networking</span></li>
-									<li data-only="luau">Wally <span>packages</span></li>
-									<li data-only="ts">React <span>UI</span></li>
-									<li data-only="ts">Reflex <span>client state</span></li>
-									<li data-only="ts">Lapis <span>player data</span></li>
-									<li data-only="ts">Flamework <span>services and typed networking</span></li>
-									<li>Jest in r-engine <span>tests, without Studio</span></li>
-									<li>r-interface <span>UI stories, as pictures</span></li>
-									<li>Renovate <span>updates</span></li>
-								</ul>
-							</div>
-							<div>
-								<h3 class="stack-label">Every project</h3>
-								<ul class="tools" aria-label="Every project">
-									<li data-only="luau">Luau <span>type-checked by luau-lsp</span></li>
-									<li data-only="luau">StyLua, Selene <span>format and lint</span></li>
-									<li data-only="ts">roblox-ts <span>compiled by Sloptor</span></li>
-									<li data-only="ts">ESLint, Biome <span>lint and format</span></li>
-									<li data-only="ts">pnpm <span>packages</span></li>
-									<li>Rojo <span>sync with Studio</span></li>
-									<li>mise <span>every tool, pinned and locked</span></li>
-									<li>GitHub Actions <span>CI</span></li>
-								</ul>
-							</div>
-						</div>
 					</div>
 					<figure class="term-fig">
 						<div
@@ -370,6 +338,14 @@ const description =
 						</div>
 						<div class="term-foot"><PlayPause id="term-ctl" /></div>
 					</figure>
+					<p class="setup-libs">
+						<span class="sen"
+							>The starter comes with <span data-only="luau">Vide, Charm, ProfileStore and Remo</span
+							><span data-only="ts">React, Reflex, Lapis and Flamework</span>, tests in <span class="nw">r-engine</span> and UI pictures
+							from <span class="nw">r-interface</span>.</span
+						>{" "}
+						<a class="nw" href="/add-ons/">See what it comes with</a>
+					</p>
 				</div>
 			</section>
 
