@@ -1123,26 +1123,10 @@ section > .wrap > p.lede {
 	margin-top: 12px;
 }
 
-.stack {
-	padding-top: 200px;
-}
-.stack-grid {
-	display: grid;
-	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-	gap: 64px;
-	align-items: start;
-}
-.stack .aside {
-	margin: 16px 0 0;
-	color: var(--muted);
-	font-size: 0.9375rem;
-	line-height: 1.55;
-	max-width: 58ch;
-	text-wrap: pretty;
-}
 .stacks {
 	display: grid;
 	gap: 40px;
+	margin-top: 56px;
 }
 .stack-label {
 	margin: 0 0 6px;
@@ -1348,7 +1332,6 @@ footer {
 	.flag,
 	.setup,
 	.adopt,
-	.stack,
 	.start {
 		padding-top: 128px;
 	}
@@ -1366,8 +1349,7 @@ footer {
 	}
 	.setup-grid,
 	.play-grid,
-	.flip-grid,
-	.stack-grid {
+	.flip-grid {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 32px;
 	}
