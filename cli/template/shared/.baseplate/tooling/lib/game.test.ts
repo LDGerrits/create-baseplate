@@ -437,7 +437,7 @@ test("specs, stories, end-to-end tests and Jest are found where the project file
 			"src/Shop.engine.spec.luau": "",
 		},
 		(root) => {
-			assert.equal(gameModel(root).hasSpecs, false, "an engine spec runs in Roblox alone, not in ree");
+			assert.equal(gameModel(root).hasSpecs, false, "an engine spec runs in Roblox alone, not in r-engine");
 		},
 	);
 });

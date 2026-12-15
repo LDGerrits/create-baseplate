@@ -91,7 +91,7 @@ test("detectAgentTools finds the tools on the PATH, and Claude Code running this
 	assert.deepEqual(parseAgentTools("Gemini, claude"), ["claude", "gemini"]);
 });
 
-test("a game is made only on the platforms ree, ror and rbx-merge ship builds for", () => {
+test("a game is made only on the platforms r-engine, r-object and rbx-merge ship builds for", () => {
 	assert.equal(platformProblem("linux", "x64"), undefined);
 	assert.equal(platformProblem("darwin", "arm64"), undefined);
 	assert.equal(platformProblem("win32", "x64"), undefined);

@@ -1,4 +1,4 @@
-// The check's boot step: starts the game offline in ree, its server and a player's client with the
+// The check's boot step: starts the game offline in r-engine, its server and a player's client with the
 // game's own scripts, runs it for a few seconds of game time, and fails on any script error. Types
 // and tests pass on a game that stops as soon as it starts; this doesn't.
 import { spawnSync } from "node:child_process";
@@ -9,8 +9,8 @@ import { scriptsOf, sourceNamer } from "../lib/trace.ts";
 const SECONDS = 5;
 
 const project = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
-const ree = spawnSync(
-	"ree",
+const engine = spawnSync(
+	"r-engine",
 	[
 		"run",
 		"--rojo",
@@ -29,9 +29,9 @@ const ree = spawnSync(
 
 let output: { kind: string; message: string; side?: string }[];
 try {
-	output = (JSON.parse(ree.stdout) as { output?: typeof output }).output ?? [];
+	output = (JSON.parse(engine.stdout) as { output?: typeof output }).output ?? [];
 } catch {
-	console.log(`✗ the game didn't start: ${ree.error?.message ?? ree.stderr.trim()}`);
+	console.log(`✗ the game didn't start: ${engine.error?.message ?? engine.stderr.trim()}`);
 	process.exit(1);
 }
 const errors = output.filter((line) => line.kind === "error");

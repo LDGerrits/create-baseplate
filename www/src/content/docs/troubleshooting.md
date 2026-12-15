@@ -24,7 +24,7 @@ It prints one line per check, with the command that fixes each problem under it,
 
 ## Tools and packages
 
-- **A command isn't found, such as `forge` or `ror`.** The game's tools are on the PATH only where your shell activates mise. Run them as `mise x -- ror …`, or add mise's activation to your shell.
+- **A command isn't found, such as `forge` or `r-object`.** The game's tools are on the PATH only where your shell activates mise. Run them as `mise x -- r-object …`, or add mise's activation to your shell.
 - **"… is not in the lockfile".** A tool's pin in `mise.toml` changed without `mise.lock`. Run `mise lock`, and commit `mise.lock`. An agent's edit hook runs it after each change to `mise.toml`.
 - **"Regenerate the lockfile" from pnpm.** A `package.json` changed without its `pnpm-lock.yaml`: a roblox-ts game's own, or the kit's in `.baseplate/tooling` (which `create-baseplate sync` replaces, so a change there isn't yours to make). Run `mise exec -- pnpm install` (with `--dir .baseplate/tooling` for the kit's), and commit the lockfile.
 - **pnpm refuses a package version.** It installs only versions published at least two weeks ago. Pick an older version.
@@ -38,7 +38,7 @@ It prints one line per check, with the command that fixes each problem under it,
 
 ## Pictures and Studio
 
-- **Story pictures have no text.** rur draws text with Studio's fonts. On macOS, or Linux without Studio, set `RUR_ROBLOX_CONTENT` to Studio's `content` folder.
-- **"rur sweep wrote no report" on Linux.** rur may be failing to start for lack of `libudev.so.1`, which a minimal container can leave out: `sudo apt-get install libudev1`.
-- **"rur found no graphics adapter".** The machine has no GPU and no software renderer, so no story was rendered. On Linux, install Mesa's Vulkan driver: `sudo apt-get install mesa-vulkan-drivers`.
+- **Story pictures have no text.** r-interface draws text with Studio's fonts. On macOS, or Linux without Studio, set `R_INTERFACE_ROBLOX_CONTENT` to Studio's `content` folder.
+- **"r-interface sweep wrote no report" on Linux.** r-interface may be failing to start for lack of `libudev.so.1`, which a minimal container can leave out: `sudo apt-get install libudev1`.
+- **"r-interface found no graphics adapter".** The machine has no GPU and no software renderer, so no story was rendered. On Linux, install Mesa's Vulkan driver: `sudo apt-get install mesa-vulkan-drivers`.
 - **`mise run dev` asks for a place.** A multi-place game has several: name one, as in `mise run dev lobby`.

@@ -176,7 +176,7 @@ export interface GameModel extends GameSettings {
 	tests: string[];
 	/** Every file under `roots` and `tests`, from the game's root, without packages and build output. */
 	files: string[];
-	/** Specs that ree runs (an `*.engine.spec` is for the real engine alone), UI stories and end-to-end tests the game has. */
+	/** Specs that r-engine runs (an `*.engine.spec` is for the real engine alone), UI stories and end-to-end tests the game has. */
 	hasSpecs: boolean;
 	hasStories: boolean;
 	hasE2E: boolean;
@@ -184,7 +184,7 @@ export interface GameModel extends GameSettings {
 	jest: string[] | undefined;
 	/** Jest is among the project's packages (wally.toml or package.json), installed or not, so a fresh clone counts. */
 	hasJest: boolean;
-	/** The project has specs ree can run and the Jest that runs them: what the test step and the write-tests skill are for. */
+	/** The project has specs r-engine can run and the Jest that runs them: what the test step and the write-tests skill are for. */
 	jestSpecs: boolean;
 	/** The Rokit, Aftman or Foreman file the project keeps its tools in, whose pins the check compares with mise.toml's. */
 	toolManager: string | undefined;

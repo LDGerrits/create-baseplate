@@ -10,7 +10,7 @@ const ENV = `# keys
 ROBLOX_OPEN_CLOUD_API_KEY=test-key
 ROBLOX_PUBLISH_API_KEY="publish key"
 ROBLOX_PUBLISH_PLACE_ID=123
-RUR_ROBLOX_CONTENT=
+R_INTERFACE_ROBLOX_CONTENT=
 `;
 
 test("takes only the named variables, and prefixes ending in *", () => {
@@ -19,9 +19,9 @@ test("takes only the named variables, and prefixes ending in *", () => {
 		ROBLOX_PUBLISH_API_KEY: "publish key",
 		ROBLOX_PUBLISH_PLACE_ID: "123",
 	});
-	assert.deepEqual(pick(ENV, ["RUR_ROBLOX_CONTENT", "MISSING"]), { RUR_ROBLOX_CONTENT: "" });
-	assert.equal(matches("RUR_ROBLOX_CONTENT", ["ROBLOX_*", "RUR_*"]), true);
-	assert.equal(matches("RUR", ["RUR_*", "RUR_ROBLOX_CONTENT"]), false);
+	assert.deepEqual(pick(ENV, ["R_INTERFACE_ROBLOX_CONTENT", "MISSING"]), { R_INTERFACE_ROBLOX_CONTENT: "" });
+	assert.equal(matches("R_INTERFACE_ROBLOX_CONTENT", ["ROBLOX_*", "R_INTERFACE_*"]), true);
+	assert.equal(matches("R_INTERFACE", ["R_INTERFACE_*", "R_INTERFACE_ROBLOX_CONTENT"]), false);
 });
 
 test("the command gets the picked variables and the environment, which wins over .env", () => {

@@ -1,7 +1,7 @@
 // `mise run render [--focus <instance>]`: pictures of the built game, from above at an angle and
 // straight down, framed on an instance (`Workspace.Town`) or on the whole map. Each picture goes in
 // build/render/<instance>/; a new one takes the last one's camera, and once it is drawn the last one
-// moves to <folder>.before, so ror's diff of the two says what changed and where. A render that fails
+// moves to <folder>.before, so r-object's diff of the two says what changed and where. A render that fails
 // leaves the last one as it was.
 import fs from "node:fs";
 import path from "node:path";
@@ -44,10 +44,13 @@ if (import.meta.main) {
 	const fresh = `${out}.new`;
 	const hadOne = fs.existsSync(path.join(out, "summary.json"));
 	fs.rmSync(fresh, { recursive: true, force: true });
-	// ror draws Roblox's built-in textures (the spawn's decal, skies) from an installed Studio.
-	const content = process.env.ROR_ROBLOX_CONTENT ?? studioDefaults().RUR_ROBLOX_CONTENT;
-	const env = content === undefined ? process.env : { ...process.env, ROR_ROBLOX_CONTENT: content };
-	const run = spawn.sync("ror", renderArgs(place, fresh, target, hadOne ? out : undefined), { encoding: "utf8", env });
+	// r-object draws Roblox's built-in textures (the spawn's decal, skies) from an installed Studio.
+	const content = process.env.R_OBJECT_ROBLOX_CONTENT ?? studioDefaults().R_INTERFACE_ROBLOX_CONTENT;
+	const env = content === undefined ? process.env : { ...process.env, R_OBJECT_ROBLOX_CONTENT: content };
+	const run = spawn.sync("r-object", renderArgs(place, fresh, target, hadOne ? out : undefined), {
+		encoding: "utf8",
+		env,
+	});
 	if (run.status !== 0) {
 		fs.rmSync(fresh, { recursive: true, force: true });
 		console.error(run.stderr || run.stdout || run.error?.message);
@@ -62,11 +65,11 @@ if (import.meta.main) {
 	const missing = missingOf(run.stdout).slice(0, 5);
 	if (missing.length > 0) {
 		console.log(
-			`Not drawn (ror couldn't load these; Studio shows them):\n${missing.map((line) => `  ${line}`).join("\n")}`,
+			`Not drawn (r-object couldn't load these; Studio shows them):\n${missing.map((line) => `  ${line}`).join("\n")}`,
 		);
 	}
 	if (hadOne) {
-		const diff = spawn.sync("ror", ["diff", before, out], { encoding: "utf8" });
+		const diff = spawn.sync("r-object", ["diff", before, out], { encoding: "utf8" });
 		console.log(`Since the last render of ${target ?? "the map"} (${before}):\n${(diff.stdout || diff.stderr).trim()}`);
 	}
 }

@@ -50,8 +50,8 @@ const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf
 // jsdotlua/jest 3.10, the last jest-lua release under that name, reports a run's `success` inverted:
 // true when a test failed, false when all passed. jest-roblox (`mise run test:engine`) reads it for
 // its exit code, so fix that one line in each installed jest-core. Roblox's own roblox/jest (3.20 and
-// later, on Wally) has the fix, but needs ScriptService.ResolveModulePath, which ree doesn't emulate
-// yet; move to it once ree does, and this goes. A Jest without the line is left alone.
+// later, on Wally) has the fix, but needs ScriptService.ResolveModulePath, which r-engine doesn't emulate
+// yet; move to it once r-engine does, and this goes. A Jest without the line is left alone.
 const INVERTED_SUCCESS =
 	"aggregatedResults.success = anyTestFailures or aggregatedResults.snapshot.failure or anyReporterErrors";
 function fixJestSuccess() {

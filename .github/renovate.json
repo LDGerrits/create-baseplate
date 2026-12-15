@@ -90,9 +90,9 @@
 			"automerge": false
 		},
 		{
-			"description": "ree, rur and ror (Anime-Vanguards' engine emulator and renderers) release together and often: one update for the three, so the tests, the pictures and the renders move as one",
+			"description": "r-engine, r-interface and r-object (Anime-Vanguards' engine emulator and renderers) release together and often: one update for the three, so the tests, the pictures and the renders move as one",
 			"matchPackageNames": ["/^Anime-Vanguards\\//"],
-			"groupName": "ree, rur and ror"
+			"groupName": "r-engine, r-interface and r-object"
 		}
 	],
 	"customDatasources": {

@@ -28,11 +28,11 @@ mise run doctor    # something not working? says what is missing and how to fix 
 After a fresh clone of the repo, install the tools and packages first:
 
 ```sh
-mise install       # Node, pnpm, Rojo, Wally, StyLua, Selene, luau-lsp, Lune, ree, rur, ror, rbx-merge
+mise install       # Node, pnpm, Rojo, Wally, StyLua, Selene, luau-lsp, Lune, r-engine, r-interface, r-object, rbx-merge
 mise run install   # packages, generated files and types, the commit hook, git diff and merge of the world (rbx-merge), Claude Code's language server, Studio's MCP server for the agent tools
 ```
 
-Platforms: ree, ror and rbx-merge ship builds only for linux-x64, macos-arm64 and windows-x64, so an Intel Mac, Linux on ARM and Windows on ARM can't use them: the tests, `mise run ui` and the world's text diff and merge need them. mise.lock is locked, so `mise install` doesn't skip them there: it fails with `No lockfile URL found for <tool> on platform <platform> (--locked mode)`. Work on an x64 Linux machine, Windows x64 or an Apple-silicon Mac instead.
+Platforms: r-engine, r-object and rbx-merge ship builds only for linux-x64, macos-arm64 and windows-x64, so an Intel Mac, Linux on ARM and Windows on ARM can't use them: the tests, `mise run ui` and the world's text diff and merge need them. mise.lock is locked, so `mise install` doesn't skip them there: it fails with `No lockfile URL found for <tool> on platform <platform> (--locked mode)`. Work on an x64 Linux machine, Windows x64 or an Apple-silicon Mac instead.
 
 Keys and local paths go in `.env`: copy `.env.example`, which lists each one.
 
@@ -77,5 +77,5 @@ The docs for this game's create-baseplate version are offline, in `mise run doc 
 | Structure | A module and a script per system; remotes declared once with [Remo](https://github.com/littensy/remo), checked with [`t`](https://github.com/osyrisrblx/t) and throttled                                                                             |
 | UI        | [Vide](https://github.com/centau/vide), stories in [UI Labs](https://github.com/PepeElToro41/ui-labs) format                                                                                              |
 | Checks    | [StyLua](https://github.com/JohnnyMorganz/StyLua) for formatting, [Selene](https://github.com/Kampfkarren/selene) for lint, luau-lsp for types; Lune for place checks; Biome for JSON and the tooling scripts |
-| Tests     | [Jest](https://github.com/jsdotlua/jest-lua) run in [ree](https://github.com/Anime-Vanguards/roblox-engine-emulator), and in Studio or Open Cloud through [jest-roblox](https://github.com/christopher-buss/jest-roblox-cli) |
+| Tests     | [Jest](https://github.com/jsdotlua/jest-lua) run in [r-engine](https://github.com/Anime-Vanguards/r-engine), and in Studio or Open Cloud through [jest-roblox](https://github.com/christopher-buss/jest-roblox-cli) |
 | Tools     | [mise](https://mise.jdx.dev) pins every tool; pnpm installs the tools written for Node (rbx-forge, jest-roblox)                                                                                     |

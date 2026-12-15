@@ -1,5 +1,5 @@
 #!/bin/sh
-# Mesa's software Vulkan driver, which rur needs to render the stories on GitHub's Linux runners
+# Mesa's software Vulkan driver, which r-interface needs to render the stories on GitHub's Linux runners
 # (they have no GPU). `start` installs it in the background and `wait` blocks until it is done. The
 # .deb files are kept in $MESA_DEBS, which the workflow caches under `key`, so a cached run downloads
 # nothing.

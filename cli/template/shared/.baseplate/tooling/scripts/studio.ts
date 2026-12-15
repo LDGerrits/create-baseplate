@@ -1,4 +1,4 @@
-// Roblox Studio on Windows, seen from WSL: the tools that need it (rur's fonts, jest-roblox, Studio's
+// Roblox Studio on Windows, seen from WSL: the tools that need it (r-interface's fonts, jest-roblox, Studio's
 // MCP server) can't find it there by themselves.
 import fs from "node:fs";
 import path from "node:path";
@@ -48,7 +48,7 @@ export function studioDefaults(): Record<string, string> {
 	const studio = windowsStudio();
 	if (studio === undefined) return {};
 	return {
-		RUR_ROBLOX_CONTENT: path.join(studio, "content"),
+		R_INTERFACE_ROBLOX_CONTENT: path.join(studio, "content"),
 		JEST_ROBLOX_STUDIO_PATH: path.join(studio, STUDIO),
 		JEST_ROBLOX_PLUGINS_DIR: path.join(studio, "..", "..", "Plugins"),
 	};

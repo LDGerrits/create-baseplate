@@ -4,7 +4,7 @@ type Context = {
 	Join: (profile: { identity: { userId: number, name: string } }) -> Player,
 }
 
--- ree doesn't run the game's scripts by itself: the test starts the server's.
+-- r-engine doesn't run the game's scripts by itself: the test starts the server's.
 local function bootServer(Context: Context)
 	local scripts = game:GetService("ServerScriptService")
 	-- A multi-place game's entry script is its place's.

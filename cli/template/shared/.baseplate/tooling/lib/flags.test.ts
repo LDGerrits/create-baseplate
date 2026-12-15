@@ -55,8 +55,8 @@ test("knows a flag the Windows build saved", () => {
 		return savedOnWindows(dir);
 	};
 	try {
-		assert.equal(savedBy("C:\\Users\\me\\rur-native.exe"), true);
-		assert.equal(savedBy("/home/me/rur-native"), false);
+		assert.equal(savedBy("C:\\Users\\me\\r-interface.exe"), true);
+		assert.equal(savedBy("/home/me/r-interface"), false);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}

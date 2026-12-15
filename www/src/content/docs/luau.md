@@ -3,7 +3,7 @@ title: Luau games
 description: "The Luau route: its tools, where code goes, remotes, tests and UI."
 ---
 
-The first question the CLI asks is the language, and Luau is the default. `--language luau` takes a different road from roblox-ts: its own template, with the tools Luau developers use. It holds to the same standard for agents: one check, the hooks, the skills, tests in ree and stories in rur.
+The first question the CLI asks is the language, and Luau is the default. `--language luau` takes a different road from roblox-ts: its own template, with the tools Luau developers use. It holds to the same standard for agents: one check, the hooks, the skills, tests in r-engine and stories in r-interface.
 
 ```sh
 pnpm create baseplate my-game --language luau
@@ -17,7 +17,7 @@ pnpm create baseplate my-game --language luau
 | Types | [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp), strict in every file (`.luaurc`), against every instance in the game |
 | Lint and format | [Selene](https://github.com/Kampfkarren/selene) and [StyLua](https://github.com/JohnnyMorganz/StyLua) |
 | Sync | [Rojo](https://rojo.space) , and [rbx-forge](https://github.com/christopher-buss/rbx-forge) for Studio and syncback (not with `--managed partial`, where `mise run dev` only serves the code), as in roblox-ts games |
-| Tests | [jest-lua](https://github.com/jsdotlua/jest-lua) from Wally, run in ree and through jest-roblox |
+| Tests | [jest-lua](https://github.com/jsdotlua/jest-lua) from Wally, run in r-engine and through jest-roblox |
 | UI | [Vide](https://github.com/centau/vide);  stories in UI Labs' format |
 
 mise pins every tool and locks its checksums. The scripts, hooks and rbx-forge and jest-roblox still run on Node, which mise installs: you write Luau, and the game has no `package.json`: those tools are Baseplate's, in `.baseplate/tooling`.
