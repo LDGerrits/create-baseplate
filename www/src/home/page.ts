@@ -89,10 +89,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(".copy")) {
 	});
 }
 
-// With reduced motion a figure shows its end at once: its lines, and the last picture.
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 for (const figure of document.querySelectorAll<HTMLElement>(".reveal")) {
-	if (still) continue;
 	figure.classList.add("wait");
 	new IntersectionObserver(
 		(entries, observer) => {

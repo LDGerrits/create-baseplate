@@ -504,7 +504,7 @@ section > .wrap > p.lede {
 	overflow: hidden;
 	background: var(--rule);
 	opacity: 0;
-	transition: opacity 0.4s var(--e);
+	transition: opacity 0.2s var(--e);
 }
 .tab .bar i {
 	position: absolute;
@@ -900,12 +900,12 @@ section > .wrap > p.lede {
 .proof-text {
 	display: grid;
 	grid-template-rows: 0fr;
-	transition: grid-template-rows 0.5s var(--e);
+	transition: grid-template-rows 0.25s var(--e);
 }
 .proof-text > span {
 	overflow: hidden;
 	opacity: 0;
-	transition: opacity 0.4s var(--e);
+	transition: opacity 0.2s var(--e);
 	color: var(--muted);
 	font-size: 0.9375rem;
 	line-height: 1.55;
@@ -921,7 +921,7 @@ section > .wrap > p.lede {
 }
 .proof-step.on .proof-text > span {
 	opacity: 1;
-	transition-delay: 0.1s;
+	transition-delay: 0.05s;
 }
 .proof-step {
 	padding-bottom: 22px;

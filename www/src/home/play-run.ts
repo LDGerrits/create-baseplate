@@ -1,6 +1,6 @@
 // The play figure: a recorded run of `mise run play` on the starter, shown as it happened. Each line
 // appears with the picture it names, and the game's clock runs up to the line's time. Without
-// JavaScript the figure stays at the end of the run; with reduced motion it waits there for Play.
+// JavaScript the figure stays at the end of the run.
 const figure = document.querySelector<HTMLElement>(".play-run");
 const control = document.getElementById("run-ctl") as HTMLButtonElement | null;
 
@@ -55,7 +55,7 @@ if (figure !== null && control !== null) {
 	};
 
 	let playing = false;
-	let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	let paused = false;
 	const setPaused = (value: boolean) => {
 		paused = value;
 		control.dataset.state = paused ? "paused" : "playing";
