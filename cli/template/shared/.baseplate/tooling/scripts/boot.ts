@@ -21,6 +21,8 @@ const engine = spawnSync(
 		"play",
 		"--player",
 		"Tester",
+		"--physics",
+		"on",
 		"--seconds",
 		`${SECONDS}`,
 	],

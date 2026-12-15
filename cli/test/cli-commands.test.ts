@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { platformProblem } from "../src/base/platform.ts";
 import { oneTypoFrom } from "../src/base/typo.ts";
+import { changesSince } from "../src/commands/upgrade/changes.ts";
 import { detectAgentTools, parseAgentTools } from "../src/domain/agent-files/agent-tools.ts";
 import { CLI, create, recordOf, tempDir, test } from "./helpers.ts";
 
@@ -132,7 +133,9 @@ test("upgrade moves a game to this version, the tools its tooling runs with it, 
 	assert.match(upgrade.stdout, new RegExp(`from create-baseplate 0\\.0\\.1 to ${version.replaceAll(".", "\\.")}`));
 	assert.equal(recordOf(dir).version, version);
 	assert.equal(fs.readFileSync(mise, "utf8"), pinned, "Rojo is back at the tooling's version");
-	assert.deepEqual(fake.calls(), ["install", "run install", "run check"]);
+	assert.deepEqual(fake.calls(), ["install", "run install", "run check", "run test --engine-specs"]);
+	assert.match(upgrade.stdout, /What changed in create-baseplate since 0\.0\.1:/);
+	assert.match(upgrade.stdout, /## 0\.3\.0/);
 	assert.match(upgrade.stdout, /git diff/);
 });
 
@@ -157,4 +160,24 @@ test("upgrade stops where the check or the install fails, and won't move a game 
 	assert.equal(recordOf(dir).version, "999.0.0");
 	assert.match(run(tempDir(), "upgrade").stdout, /No game here/);
 	assert.match(run(tempDir(), "upgrade", "--help").stdout, /^Usage: create-baseplate upgrade/);
+});
+
+test("upgrade prints the changelog's sections after the game's version, up to this one", () => {
+	const changelog = [
+		"# create-baseplate",
+		"## 0.4.0",
+		"### Minor Changes",
+		"- abc1234: Four.",
+		"## 0.3.1",
+		"### Patch Changes",
+		"- def5678: Three point one.",
+		"## 0.3.0",
+		"- 0123abc: Three.",
+		"",
+	].join("\n\n");
+	const changes = changesSince(changelog, "0.3.0", "0.3.1") ?? "";
+	assert.match(changes, /^## 0\.3\.1\n\n### Patch Changes\n\n- Three point one\.$/);
+	assert.doesNotMatch(changesSince(changelog, "0.2.0", "0.4.0") ?? "", /abc1234/);
+	assert.match(changesSince(changelog, "0.2.0", "0.4.0") ?? "", /Four[\s\S]*Three point one[\s\S]*Three\./);
+	assert.equal(changesSince(changelog, "0.4.0", "0.4.0"), undefined);
 });

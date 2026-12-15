@@ -1,9 +1,19 @@
 ---
 name: upgrade
-description: Update the game's tools and packages, or bring its agent files and tooling up to a new create-baseplate version. Use for a Renovate pull request, a `.baseplate-new` file, a failing `agent-files` check, or a tool or package update.
+description: Update the game's tools and packages, or bring its agent files and tooling up to a new create-baseplate version. Use when the user asks to update or upgrade Baseplate, and for a Renovate pull request, a `.baseplate-new` file, a failing `agent-files` check, or a tool or package update.
 ---
 
 # Upgrade
+
+## A new create-baseplate
+
+When the user asks to update Baseplate, or the session's notice says a newer create-baseplate is out:
+
+1. With the working tree clean, so the upgrade is one diff, run `pnpm dlx create-baseplate@latest upgrade`. It prints what changed in create-baseplate since the game's version, syncs the agent files and tooling, installs, runs `mise run check`, and then `mise run test --engine-specs`.
+2. Tell the user in a few lines what changed that touches this game: new tasks, new rules, what the check now asks of the code. Leave out what doesn't.
+3. Merge any `*.baseplate-new` file the sync left (below). Fix what the check flags; each failure names the file and the fix. Don't turn a rule off or record it as known to get past it, and ask before a fix that changes how the game plays. When the upgrade stopped at the check, run `mise run check` until it passes, then `mise run test --engine-specs` yourself.
+4. `mise run test --engine-specs` runs each engine spec offline in the new r-engine. For each it says passes, suggest to the user that it become a plain spec (renamed from `.engine.spec` to `.spec`), so every check runs it; rename it when they agree, and keep it an engine spec if it no longer tests what it did in Roblox.
+5. Show the user `git diff --stat` and commit the upgrade when they agree.
 
 ## Agent files (`.baseplate-new`)
 

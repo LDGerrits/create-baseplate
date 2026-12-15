@@ -31,6 +31,15 @@ export function scriptsOf(project: string): Map<string, string> {
 	return scripts;
 }
 
+/** The file a script was compiled from, by its source map, else the script itself; from the game's root. */
+export function sourceOf(file: string): string {
+	try {
+		const { sources } = JSON.parse(fs.readFileSync(`${file}.map`, "utf8")) as { sources?: string[] };
+		if (sources?.[0] !== undefined) return shown(path.resolve(path.dirname(file), sources[0]));
+	} catch {}
+	return shown(file);
+}
+
 /** A player's copy of a script is the one in the container it was copied from. */
 const mounted = (instance: string) =>
 	instance

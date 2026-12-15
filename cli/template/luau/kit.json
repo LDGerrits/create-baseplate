@@ -482,8 +482,32 @@
 				"starter": false
 			},
 			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": "Use for a Renovate pull request, a `.baseplate-new` file, a failing `agent-files` check, or a tool or package update.",
-			"to": "Use for a `.baseplate-new` file, a failing `agent-files` check, or a tool or package update."
+			"from": "and for a Renovate pull request, a `.baseplate-new` file,",
+			"to": "and for a `.baseplate-new` file,"
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".agents/skills/upgrade/SKILL.md",
+			"from": "syncs the agent files and tooling, installs, runs `mise run check`, and then `mise run test --engine-specs`.",
+			"to": "syncs the agent files and tooling, installs and runs `mise run check`."
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".agents/skills/upgrade/SKILL.md",
+			"from": " When the upgrade stopped at the check, run `mise run check` until it passes, then `mise run test --engine-specs` yourself.",
+			"to": " When the upgrade stopped at the check, run `mise run check` until it passes."
+		},
+		{
+			"when": {
+				"starter": false
+			},
+			"file": ".agents/skills/upgrade/SKILL.md",
+			"from": "4. `mise run test --engine-specs` runs each engine spec offline in the new r-engine. For each it says passes, suggest to the user that it become a plain spec (renamed from `.engine.spec` to `.spec`), so every check runs it; rename it when they agree, and keep it an engine spec if it no longer tests what it did in Roblox.\n5. Show",
+			"to": "4. Show"
 		},
 		{
 			"when": {
@@ -538,7 +562,7 @@
 				"starter": false
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "Run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>",
+			"from": "Run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now",
 			"to": "Run the project's tests, when it has any: none yet, and no test framework (AGENTS.md says how to add one)"
 		},
 		{

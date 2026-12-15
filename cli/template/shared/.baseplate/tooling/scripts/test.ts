@@ -1,11 +1,12 @@
 // A run fails on a non-zero exit, on any script error (r-engine counts errors from scripts other than the
 // harness without failing the run), on reaching an engine member r-engine doesn't emulate, and, for an
-// end-to-end test, when it never prints "@done".
+// end-to-end test, when it never prints "@done". With --engine-specs it runs each *.engine.spec alone
+// instead, to say which pass in r-engine now, and fails none.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
-import { scriptsOf, sourceNamer } from "../lib/trace.ts";
+import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
 
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
@@ -51,10 +52,16 @@ const model = gameModel();
 const project =
 	filter.project ?? gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 const scripts = scriptsOf(project);
-const hasSpecs = [...scripts.values()].some(
-	(file) => file.endsWith(".spec.luau") && !file.endsWith(".engine.spec.luau"),
-);
+const engineSpecs = filter.engineSpecs === true;
+const specFiles = [...scripts.values()]
+	.filter((file) => file.endsWith(".spec.luau") && file.endsWith(".engine.spec.luau") === engineSpecs)
+	.sort();
+const hasSpecs = specFiles.length > 0;
 
+if (engineSpecs && !hasSpecs) {
+	console.log("No engine specs to try.");
+	process.exit(0);
+}
 if (hasSpecs && model.jest === undefined) {
 	const where = model.codeProject ?? "the project file";
 	console.log(
@@ -64,34 +71,45 @@ if (hasSpecs && model.jest === undefined) {
 	);
 	process.exit(1);
 }
+const jestRun = (name: string, context: TestArgs): Run => ({
+	name,
+	harness: path.join(import.meta.dirname, "test/jest.luau"),
+	args: [
+		"--run-context",
+		"server",
+		// Jest loads each module from its Source, which a game script may not read: the harness
+		// runs as Studio's command bar does.
+		"--identity",
+		"4",
+		"--physics",
+		"on",
+		"--seconds",
+		"60",
+		"--context",
+		JSON.stringify({ ...context, jest: model.jest, roots: model.testRoots }),
+	],
+});
+
 const runs: Run[] = [
-	...(hasSpecs
-		? [
-				{
-					name: "jest",
-					harness: path.join(import.meta.dirname, "test/jest.luau"),
-					args: [
-						"--run-context",
-						"server",
-						// Jest loads each module from its Source, which a game script may not read: the harness
-						// runs as Studio's command bar does.
-						"--identity",
-						"4",
-						"--seconds",
-						"60",
-						"--context",
-						JSON.stringify({ ...filter, jest: model.jest, roots: model.testRoots }),
-					],
-				},
-			]
-		: []),
+	...(hasSpecs ? [jestRun("jest", filter)] : []),
 	...(fs.existsSync("tests/e2e") ? fs.readdirSync("tests/e2e") : [])
 		.filter((file) => file.endsWith(".luau") && e2eSelected(`tests/e2e/${file}`, filter))
 		.sort()
 		.map((file) => ({
 			name: `e2e/${path.basename(file, ".luau")}`,
 			harness: path.join("tests/e2e", file),
-			args: ["--run-context", "loopback", "--mode", "play", "--player", "Tester", "--seconds", String(E2E_SECONDS)],
+			args: [
+				"--run-context",
+				"loopback",
+				"--mode",
+				"play",
+				"--player",
+				"Tester",
+				"--physics",
+				"on",
+				"--seconds",
+				String(E2E_SECONDS),
+			],
 			needsDone: true,
 		})),
 ];
@@ -113,14 +131,17 @@ const ownLines = (text: string) =>
 		.filter((line, index) => index === 0 || !(FRAME.test(line) && NOT_OURS.test(line)))
 		.join("\n");
 
-const filtered = filter.testPathPattern !== undefined || filter.testNamePattern !== undefined;
-if (runs.length === 0 && !model.multiPlace && !filtered) {
-	console.log("No specs or end-to-end tests yet: add a <name>.spec beside the code, or tests/e2e/<feature>.luau.");
-	process.exit(0);
+interface Outcome {
+	output: EngineLine[];
+	summary: EngineSummary;
+	problems: string[];
+	unemulated: string[];
+	neverDone: boolean;
+	seconds: string;
 }
-let failed = 0;
-let ran = 0;
-for (const run of runs) {
+
+/** Runs one harness in r-engine; a string says why r-engine gave no summary. */
+function execute(run: Run): Outcome | string {
 	const started = performance.now();
 	const engine = spawnSync(
 		"r-engine",
@@ -136,45 +157,119 @@ for (const run of runs) {
 	try {
 		summary = JSON.parse(engine.stdout);
 	} catch {
-		failed++;
-		console.log(
-			engine.error === undefined
-				? `✗ ${run.name}: r-engine printed no summary (exit ${engine.status})\n${engine.stderr.trim()}`
-				: `✗ ${run.name}: couldn't start r-engine (${engine.error.message}); run the tests through mise: \`mise run test\``,
-		);
-		continue;
+		return engine.error === undefined
+			? `r-engine printed no summary (exit ${engine.status})\n${engine.stderr.trim()}`
+			: `couldn't start r-engine (${engine.error.message}); run the tests through mise: \`mise run test\``;
 	}
 
 	const output = summary.output ?? [];
 	const neverDone =
 		run.needsDone === true && summary.status !== "error" && !output.some((line) => line.message === "@done");
-	const unemulated = (summary.unemulated ?? []).filter(
-		(member) => !SESSION_MEMBERS.some((pattern) => pattern.test(member.member)),
-	);
+	const unemulated = (summary.unemulated ?? [])
+		.filter((member) => !SESSION_MEMBERS.some((pattern) => pattern.test(member.member)))
+		.map((u) =>
+			u.first === null ? u.member : `${u.member} at ${withSources(u.first.replace(/^\[string "(.+)"\]/, "$1"))}`,
+		);
 	const problems = [
 		engine.status !== 0 && `r-engine exited ${engine.status}`,
 		summary.status === "error" && (summary.failure ?? "the harness failed"),
 		summary.errors > 0 && `${summary.errors} script error(s)`,
 		unemulated.length > 0 &&
-			`reached what r-engine doesn't emulate (${unemulated.map((u) => (u.first === null ? u.member : `${u.member} at ${u.first}`)).join(", ")}); test that in a *.engine.spec`,
+			`reached what r-engine doesn't emulate (${unemulated.join(", ")}); test that in a *.engine.spec`,
 		neverDone && `the test never printed "@done" in its ${E2E_SECONDS} simulated seconds`,
-	].filter(Boolean);
+	].filter((problem): problem is string => typeof problem === "string");
+	return { output, summary, problems, unemulated, neverDone, seconds };
+}
 
-	const jestLine = output.find((line) => line.message.startsWith("@jest "));
-	const detail = jestLine ? jestLine.message.slice("@jest ".length) : "passed";
+// When one side fails an assert, the other usually times out waiting for it: say the cause.
+const causeIn = (output: EngineLine[]) =>
+	output.find((line) => line.kind === "error" && !/timed out|Jest: tests failed/i.test(line.message));
+
+const jestCounts = (output: EngineLine[]) => {
+	const line = output.find((entry) => entry.message.startsWith("@jest "));
+	const counts = line ? /(\d+) passed, (\d+) failed/.exec(line.message) : null;
+	return line && counts
+		? { detail: line.message.slice("@jest ".length), passed: Number(counts[1]), failed: Number(counts[2]) }
+		: undefined;
+};
+
+/**
+ * Runs each engine spec alone in r-engine. One that passes, reaching nothing r-engine leaves out, can become
+ * a plain spec; the rest still need Roblox. Fails none: an engine spec is expected to fail here.
+ */
+function tryEngineSpecs(): number {
+	const picked = specFiles.filter(
+		(file) => filter.testPathPattern === undefined || new RegExp(filter.testPathPattern).test(sourceOf(file)),
+	);
+	const passing: string[] = [];
+	for (const file of picked) {
+		const name = path.basename(file, ".luau");
+		const shown = sourceOf(file);
+		const outcome = execute(
+			jestRun(shown, {
+				engineSpecs: true,
+				testPathPattern: `[/.]${name.replaceAll(".", "\\.")}$`,
+				...(filter.testNamePattern === undefined ? {} : { testNamePattern: filter.testNamePattern }),
+			}),
+		);
+		if (typeof outcome === "string") {
+			console.log(`✗ ${shown}: ${outcome}`);
+			continue;
+		}
+		const counts = jestCounts(outcome.output);
+		if (outcome.problems.length === 0 && counts !== undefined && counts.passed > 0) {
+			passing.push(shown);
+			console.log(`✓ ${shown}: ${counts.detail} in r-engine (${outcome.seconds}s)`);
+			continue;
+		}
+		const cause = causeIn(outcome.output);
+		const why =
+			outcome.unemulated.length > 0
+				? `reaches what r-engine doesn't emulate: ${outcome.unemulated.join(", ")}`
+				: cause !== undefined
+					? withSources(plain(cause.message).split("\n")[0] ?? "")
+					: counts === undefined || counts.passed + counts.failed === 0
+						? "Jest found no test in it"
+						: outcome.problems.join("; ");
+		console.log(`· ${shown}: still needs Roblox (${why})`);
+	}
+	if (passing.length > 0)
+		console.log(
+			`\n${passing.length} engine spec(s) pass in r-engine now. If each still tests what it did in Roblox, rename it from *.engine.spec to *.spec, so \`mise run test\` runs it on every check.`,
+		);
+	return 0;
+}
+
+if (engineSpecs) process.exit(tryEngineSpecs());
+
+const filtered = filter.testPathPattern !== undefined || filter.testNamePattern !== undefined;
+if (runs.length === 0 && !model.multiPlace && !filtered) {
+	console.log("No specs or end-to-end tests yet: add a <name>.spec beside the code, or tests/e2e/<feature>.luau.");
+	process.exit(0);
+}
+let failed = 0;
+let ran = 0;
+for (const run of runs) {
+	const outcome = execute(run);
+	if (typeof outcome === "string") {
+		failed++;
+		console.log(`✗ ${run.name}: ${outcome}`);
+		continue;
+	}
+	const { output, summary, problems, neverDone, seconds } = outcome;
+
+	const counts = jestCounts(output);
 	// Tests a name filter leaves out count as skipped in the total, so count what ran.
-	const counts = jestLine ? /(\d+) passed, (\d+) failed/.exec(jestLine.message) : null;
-	ran += counts ? Number(counts[1]) + Number(counts[2]) : 1;
+	ran += counts ? counts.passed + counts.failed : 1;
 	if (problems.length === 0) {
 		// A filter that picked an end-to-end test leaves Jest nothing to run.
-		const nothing = filtered && counts !== null && Number(counts[1]) + Number(counts[2]) === 0;
-		if (!nothing) console.log(`✓ ${run.name}: ${detail} (${seconds}s)`);
+		const nothing = filtered && counts !== undefined && counts.passed + counts.failed === 0;
+		if (!nothing) console.log(`✓ ${run.name}: ${counts?.detail ?? "passed"} (${seconds}s)`);
 		continue;
 	}
 
 	failed++;
-	// When one side fails an assert, the other usually times out waiting for it: say the cause.
-	const cause = output.find((line) => line.kind === "error" && !/timed out|Jest: tests failed/i.test(line.message));
+	const cause = causeIn(output);
 	console.log(`✗ ${run.name}: ${cause ? withSources(plain(cause.message).split("\n")[0] ?? "") : problems.join("; ")}`);
 	for (const line of output) {
 		if (line.message === "@done" || line.message.startsWith("@jest ") || line.message === "Jest: tests failed")
@@ -191,7 +286,7 @@ for (const run of runs) {
 			(summary.errors === 0 && neverDone));
 	if (run.name.startsWith("e2e/") && timedOut) {
 		console.log(
-			`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.\n  If it waits on a touch or physics instead: the tests run r-engine without physics. Test that in an *.engine.spec, run in Roblox by \`mise run test:engine\`.`,
+			`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.\n  If it waits on a touch or other physics instead: the tests run r-engine's physics, as \`mise run play\` does, which doesn't do all that Roblox's does. If it works in Studio, test it in an *.engine.spec, run in Roblox by \`mise run test:engine\`.`,
 		);
 	}
 }

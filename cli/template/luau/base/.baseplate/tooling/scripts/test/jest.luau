@@ -17,11 +17,18 @@ local CONFIG = [[return {
 	testPathIgnorePatterns = { "\\.engine\\.spec$", "ServerPackages" },
 }]]
 
+-- `mise run test --engine-specs` runs the specs written for Roblox, to see which pass here now.
+local ENGINE_CONFIG = [[return {
+	testMatch = { "**/*.engine.spec" },
+	testPathIgnorePatterns = { "ServerPackages" },
+}]]
+
 type Filter = {
 	jest: { string },
 	roots: { { string } },
 	testPathPattern: string?,
 	testNamePattern: string?,
+	engineSpecs: boolean?,
 }
 
 return function(filter: Filter)
@@ -38,7 +45,7 @@ return function(filter: Filter)
 	for _, root in roots do
 		local config = Instance.new("ModuleScript")
 		config.Name = "jest.config"
-		config.Source = CONFIG
+		config.Source = if filter.engineSpecs then ENGINE_CONFIG else CONFIG
 		config.Parent = root
 	end
 
