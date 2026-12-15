@@ -4,8 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { platformProblem } from "../src/base/platform.ts";
 import { oneTypoFrom } from "../src/base/typo.ts";
-import { changesSince } from "../src/commands/upgrade/changes.ts";
 import { detectAgentTools, parseAgentTools } from "../src/domain/agent-files/agent-tools.ts";
+import { changesSince } from "../template/shared/.baseplate/tooling/lib/updates.ts";
 import { CLI, create, recordOf, tempDir, test } from "./helpers.ts";
 
 test("oneTypoFrom counts one letter added, dropped, changed, or a swapped pair", () => {

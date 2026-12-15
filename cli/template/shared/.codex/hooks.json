@@ -1,5 +1,17 @@
 {
 	"hooks": {
+		"SessionStart": [
+			{
+				"matcher": "startup",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "d=\"$PWD\"; while [ ! -f \"$d/.agents/hooks/run\" ] && [ \"$d\" != / ]; do d=$(dirname \"$d\"); done; sh \"$d/.agents/hooks/run\" update-notice.ts codex",
+						"timeout": 15
+					}
+				]
+			}
+		],
 		"PreToolUse": [
 			{
 				"matcher": "Bash|apply_patch|mcp__.*__(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)",

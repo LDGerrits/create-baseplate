@@ -1,8 +1,7 @@
 import fs from "node:fs";
-import { isNewer } from "../../../template/shared/.baseplate/tooling/lib/updates.ts";
+import { changesSince, isNewer } from "../../../template/shared/.baseplate/tooling/lib/updates.ts";
 import { runShown } from "../../base/run.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
-import { changesSince } from "./changes.ts";
 
 export const UPGRADE_HELP = `Usage: create-baseplate upgrade
 

@@ -1,6 +1,12 @@
 {
 	"version": 1,
 	"hooks": {
+		"sessionStart": [
+			{
+				"command": "sh .agents/hooks/run update-notice.ts cursor",
+				"timeout": 15
+			}
+		],
 		"preToolUse": [
 			{
 				"command": "sh .agents/hooks/run guard.ts cursor"

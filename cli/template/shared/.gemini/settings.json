@@ -3,6 +3,19 @@
 		"fileName": ["AGENTS.md"]
 	},
 	"hooks": {
+		"SessionStart": [
+			{
+				"matcher": "startup",
+				"hooks": [
+					{
+						"name": "update-notice",
+						"type": "command",
+						"command": "sh \"$GEMINI_PROJECT_DIR\"/.agents/hooks/run update-notice.ts gemini",
+						"timeout": 15000
+					}
+				]
+			}
+		],
 		"BeforeTool": [
 			{
 				"matcher": "run_shell_command|write_file|replace|read_file|read_many_files|.*(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)",

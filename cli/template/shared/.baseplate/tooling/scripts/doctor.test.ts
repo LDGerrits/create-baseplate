@@ -442,6 +442,7 @@ test("update: warns where a newer create-baseplate is out, with the command that
 		env,
 		now: () => 0,
 		latest: async () => "0.4.0",
+		changelog: async () => "",
 		git: () => "",
 	});
 	const check = await updateCheck(root, deps({}));
