@@ -1,16 +1,20 @@
+import fs from "node:fs";
 import { isNewer } from "../../../template/shared/.baseplate/tooling/lib/updates.ts";
 import { runShown } from "../../base/run.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
+import { changesSince } from "./changes.ts";
 
 export const UPGRADE_HELP = `Usage: create-baseplate upgrade
 
 Run in a game, with the create-baseplate to move it to: pnpm dlx create-baseplate@latest upgrade.
 Brings the game to this version as create-baseplate sync does (its agent files, its tooling, and the
 tools the tooling runs, such as Rojo, r-engine and r-interface, at the versions this tooling was built for), then
-installs (mise install, mise run install) and runs the check (mise run check). Review what changed
-with git diff, then commit it.`;
+installs (mise install, mise run install) and runs the check (mise run check). It prints what changed
+in create-baseplate since the game's version, and runs the game's engine specs offline
+(mise run test --engine-specs) to say which pass in the new r-engine. Review what changed with
+git diff, then commit it.`;
 
-export function runUpgrade(dir: string, version: string, sync: () => number): number {
+export function runUpgrade(dir: string, version: string, sync: () => number, changelog: string): number {
 	const origin = readOrigin(dir);
 	if (origin === undefined) {
 		console.log("✗ No game here: run create-baseplate upgrade in a game created by create-baseplate.");
@@ -28,6 +32,11 @@ export function runUpgrade(dir: string, version: string, sync: () => number): nu
 			? `The game is on create-baseplate ${version} already: making sure its files are this version's.`
 			: `Upgrading the game from create-baseplate ${from ?? "an unrecorded version"} to ${version}.`,
 	);
+	const changes =
+		from === undefined || from === version || !fs.existsSync(changelog)
+			? undefined
+			: changesSince(fs.readFileSync(changelog, "utf8"), from, version);
+	if (changes !== undefined) console.log(`\nWhat changed in create-baseplate since ${from}:\n\n${changes}\n`);
 	const synced = sync();
 	if (synced !== 0) {
 		console.log(
@@ -45,6 +54,8 @@ export function runUpgrade(dir: string, version: string, sync: () => number): nu
 			return 1;
 		}
 	}
+	// r-engine may emulate what an engine spec needed Roblox for; this says which pass now and fails nothing.
+	runShown("mise", ["run", "test", "--engine-specs"], dir);
 	console.log(`The game is on create-baseplate ${version}. Review what changed with git diff, then commit it.`);
 	return 0;
 }

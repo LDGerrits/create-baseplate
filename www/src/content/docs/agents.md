@@ -57,7 +57,7 @@ Skills in `.agents/skills/` cover what only some tasks need: how to use the game
 | `build-ui` | (Starter only.) A component, a screen or the UI root: writing stories, looking at their pictures on any screen size, clicking into them, before and after a change. |
 | `edit-world` | (Not with `--managed partial`.) The map and lighting in `world/`: looking at it, changing it in Studio or in files, syncing back. |
 | `drive-studio` | Playtesting in real Studio through its MCP server. |
-| `upgrade` | A Renovate update, a `.baseplate-new` file to merge, and the tools that move only with create-baseplate (Rojo, r-engine, r-interface and the rest the tooling runs, rbx-forge). |
+| `upgrade` | Moving to a new create-baseplate (what changed for the game, what the check now flags, engine specs that pass offline now), a Renovate update, a `.baseplate-new` file to merge, and the tools that move only with create-baseplate (Rojo, r-engine, r-interface and the rest the tooling runs, rbx-forge). |
 
 An [empty project](/cli/#an-empty-project) has the skills that serve any Rojo project, `drive-studio`, `edit-world` and `upgrade`, and an `AGENTS.md` made of the kit's sections: where to look things up, the check, the skills, where code goes (written from `default.project.json`, with each folder's side), what the check says about tests, the map in Studio, packages and releases. It says nothing of layers, features or the starter's libraries.
 

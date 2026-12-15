@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { DOCS_DIR } from "./base/template.ts";
 import { oneTypoFrom } from "./base/typo.ts";
 import { adopt, runAdopt } from "./commands/adopt/adopt-command.ts";
@@ -41,7 +42,14 @@ if (command === "upgrade") {
 		console.log(UPGRADE_HELP);
 		process.exit(0);
 	}
-	process.exit(runUpgrade(process.cwd(), version, () => runSync(process.cwd(), version, false, keepToolingTests)));
+	process.exit(
+		runUpgrade(
+			process.cwd(),
+			version,
+			() => runSync(process.cwd(), version, false, keepToolingTests),
+			fileURLToPath(new URL("../CHANGELOG.md", import.meta.url)),
+		),
+	);
 }
 const meant =
 	command === undefined || command.startsWith("-") || /[/\\.]/.test(command) || fs.existsSync(command)

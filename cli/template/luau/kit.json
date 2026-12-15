@@ -482,8 +482,8 @@
 				"starter": false
 			},
 			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": "Use for a Renovate pull request, a `.baseplate-new` file, a failing `agent-files` check, or a tool or package update.",
-			"to": "Use for a `.baseplate-new` file, a failing `agent-files` check, or a tool or package update."
+			"from": "and for a Renovate pull request, a `.baseplate-new` file,",
+			"to": "and for a `.baseplate-new` file,"
 		},
 		{
 			"when": {

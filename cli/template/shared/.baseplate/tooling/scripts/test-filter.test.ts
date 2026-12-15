@@ -18,6 +18,11 @@ test("reads the project file, a path pattern per positional argument and a name 
 	});
 });
 
+test("reads --engine-specs, with a path pattern to pick some", () => {
+	assert.deepEqual(parseTestArgs(["--engine-specs"]), { engineSpecs: true });
+	assert.deepEqual(parseTestArgs(["--engine-specs", "shop"]), { engineSpecs: true, testPathPattern: "shop" });
+});
+
 test("refuses an option it doesn't know, so a typo doesn't run everything", () => {
 	assert.throws(() => parseTestArgs(["--only", "shop"]), /Unknown option --only/);
 	assert.throws(() => parseTestArgs(["-t"]), /needs a value/);

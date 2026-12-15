@@ -9,11 +9,11 @@ description: Specs, end-to-end tests and engine specs, offline in r-engine or in
 | --- | --- | --- |
 | A service's rules and decisions | Spec | `<name>.spec.ts` beside the code (Luau: `<Name>.spec.luau`) |
 | A client's request through the real server and remotes | End-to-end test | `tests/e2e/<feature>.luau`, in either language |
-| What r-engine doesn't emulate, real DataStore limits | Engine spec | `<name>.engine.spec.ts` (Luau: `<Name>.engine.spec.luau`) |
+| What r-engine doesn't emulate, such as pathfinding | Engine spec | `<name>.engine.spec.ts` (Luau: `<Name>.engine.spec.luau`) |
 
-An end-to-end test runs on simulated time, so a wait costs no real time, and gets 300 simulated seconds: test a longer timer in a spec that takes the time as a parameter.
+An end-to-end test runs on simulated time, so a wait costs no real time, and gets 300 simulated seconds: test a longer timer in a spec that takes the time as a parameter. Specs and end-to-end tests run r-engine's physics, as `mise run play` does, so a part that falls or a touch that fires in one does in the other. Test a touch or a fall in an end-to-end test: `mise run test:engine` runs every spec in Roblox too, and through Open Cloud a spec that waits on physics fails.
 
-`mise run test:engine` runs every spec, engine specs included, in real Roblox: in Studio, or through Open Cloud. When a test reaches a member r-engine doesn't emulate, it fails and names it; a behaviour it doesn't simulate shows up as a wait that never ends. When a test fails or times out only in r-engine and passes here, it is an emulation gap, and the test becomes an engine spec. What r-engine covers changes with each release: see its [parity by area](https://oss.vanguards.gg/r-engine/). In the game's CI, once the Open Cloud key and test place are set, the engine job runs on main before it publishes to dev, and when you run CI by hand; pull requests get the faster check in r-engine.
+`mise run test:engine` runs every spec, engine specs included, in real Roblox: in Studio, or through Open Cloud. When a test reaches a member r-engine doesn't emulate, it fails and names it; a behaviour it doesn't simulate shows up as a wait that never ends. When a test fails or times out only in r-engine and passes here, it is an emulation gap, and the test becomes an engine spec. What r-engine covers changes with each release: see its [parity by area](https://oss.vanguards.gg/r-engine/). `mise run test --engine-specs` runs the engine specs offline instead, each alone, and says which pass there now and what the others still reach; it fails none. One that passes can become a plain spec, which every check runs. In the game's CI, once the Open Cloud key and test place are set, the engine job runs on main before it publishes to dev, and when you run CI by hand; pull requests get the faster check in r-engine.
 
 ## Playing the game
 

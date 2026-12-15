@@ -58,7 +58,7 @@ run = "node .baseplate/tooling/scripts/check.ts --ci"
 
 [test]
 quiet = true
-description = "Compile and run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>"
+description = "Compile and run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now"
 depends = ["compile"]
 run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/test.ts" --'
 
