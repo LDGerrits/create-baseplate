@@ -3,7 +3,7 @@ import path from "node:path";
 import { templateExtras } from "../../base/template.ts";
 import type { Language } from "./language.ts";
 
-export interface TextReplacement {
+interface TextReplacement {
 	file: string;
 	from: string;
 	to: string;

@@ -17,7 +17,7 @@ export interface KitEntry {
 	when?: Condition;
 }
 
-export interface KitEdit {
+interface KitEdit {
 	when?: Condition;
 	file: string;
 	from: string;

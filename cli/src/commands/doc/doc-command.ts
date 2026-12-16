@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { printJsonError } from "../../base/logger.ts";
 
-export interface Topic {
+interface Topic {
 	topic: string;
 	title: string;
 	description: string;

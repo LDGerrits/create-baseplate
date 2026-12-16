@@ -16,7 +16,6 @@ import { composeKit, copyTemplateFile, dropToolingTests, makeLink } from "../kit
 import { kitOf, type Model, modelOf } from "../kit/kit.ts";
 import { addTools, readTools, replaceToolValue } from "../kit/mise-file.ts";
 import { kitMise } from "../kit/project-files.ts";
-import { TASK_CONFIG } from "../kit/tasks.ts";
 import type { ExistingProject } from "./detect.ts";
 
 export type Adoption = "agents" | "tools";
@@ -112,7 +111,7 @@ export function adoptionProblem(project: ExistingProject, named?: string, dir?: 
 	return undefined;
 }
 
-export const TOOLING_INSTALL = "pnpm install --dir .baseplate/tooling --frozen-lockfile";
+const TOOLING_INSTALL = "pnpm install --dir .baseplate/tooling --frozen-lockfile";
 
 export const INSTALL: Record<PackageManager, { frozen: string; fresh: string }> = {
 	pnpm: { frozen: "pnpm install --frozen-lockfile", fresh: "pnpm install" },
@@ -160,7 +159,7 @@ run = "rbxtsc"
 	return tables.join("\n");
 }
 
-export function miseToml(project: ExistingProject, model: Model, adoption: Adoption): string {
+function miseToml(project: ExistingProject, model: Model, adoption: Adoption): string {
 	const language = project.language;
 	const template = readTools(fs.readFileSync(path.join(templateBase(language), "mise.toml"), "utf8"));
 	const byRepo = new Map(
@@ -203,8 +202,6 @@ export function miseToml(project: ExistingProject, model: Model, adoption: Adopt
 	const body = text.replace(/\n+$/, "\n");
 	return `${imported}${body}${overrides === "" ? "" : `\n${overrides}`}`;
 }
-
-export const hasTaskInclude = (mise: string) => mise.includes(TASK_CONFIG.split("\n")[2] ?? "");
 
 const TOOLS_ONLY = [/^\.baseplate\/tooling\//];
 
@@ -320,7 +317,7 @@ const TOOLING_REFERENCE = '{ "path": ".baseplate/tooling" }';
  * The editor checks a .ts file with the tsconfig that includes it, which for rbx-forge.config.ts is
  * the tooling's: without a reference to it, the file shows errors.
  */
-export function referenceTooling(dir: string): boolean {
+function referenceTooling(dir: string): boolean {
 	const file = path.join(dir, "tsconfig.json");
 	if (!fs.existsSync(file)) return false;
 	const text = fs.readFileSync(file, "utf8");

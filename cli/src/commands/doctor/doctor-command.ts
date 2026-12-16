@@ -4,7 +4,7 @@ import { type Check, passed, type Status } from "../../domain/doctor/check.ts";
 import { diagnose } from "../../domain/doctor/diagnose.ts";
 import { type Host, realHost } from "../../domain/doctor/host.ts";
 
-export const DOCTOR_HELP = `Usage: create-baseplate doctor [--json]
+const DOCTOR_HELP = `Usage: create-baseplate doctor [--json]
 
 Says what on this machine is ready for Baseplate and, for each problem, the command that fixes it:
 Node, the platform, git and its identity, mise, the coding agents, Roblox Studio and Rojo's plugin.

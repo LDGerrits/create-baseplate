@@ -22,7 +22,7 @@ export interface ExistingProject {
 	node: NodeSide | undefined;
 }
 
-export interface NodeSide {
+interface NodeSide {
 	manager: PackageManager;
 	managerVersion: string | undefined;
 	eslint: boolean;
@@ -62,7 +62,7 @@ const readJson = (file: string): unknown => {
 	}
 };
 
-export function mappedSources(project: unknown, dir: string): string[] {
+function mappedSources(project: unknown, dir: string): string[] {
 	const found = new Set<string>();
 	const visit = (node: unknown) => {
 		if (typeof node !== "object" || node === null) return;

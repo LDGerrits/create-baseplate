@@ -50,7 +50,7 @@ export function flagHelp(addOn: AddOn): string {
 	return `${addOn.topic}: ${values.join(", ")}`;
 }
 
-export function choicesFor(given: Partial<AddOnChoices>): AddOnChoices {
+function choicesFor(given: Partial<AddOnChoices>): AddOnChoices {
 	return Object.fromEntries(addOns.map((addOn) => [addOn.name, given[addOn.name] ?? addOn.defaultValue]));
 }
 

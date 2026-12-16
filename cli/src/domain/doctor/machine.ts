@@ -27,7 +27,7 @@ export function platformCheck(host: Host): Check {
 	return fail("platform", problem, "Use Linux (or WSL) on x64, macOS on Apple silicon, or Windows on x64.");
 }
 
-export function gitChecks(host: Host, dir: string): Check[] {
+function gitChecks(host: Host, dir: string): Check[] {
 	const version = host.run("git", ["--version"]);
 	if (version.status !== 0) {
 		const install =

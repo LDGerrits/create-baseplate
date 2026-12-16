@@ -4,7 +4,7 @@ import { run } from "../../base/run.ts";
 
 const git = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
 
-export const isGitInstalled = () => spawnSync("git", ["--version"]).status === 0;
+const isGitInstalled = () => spawnSync("git", ["--version"]).status === 0;
 
 export function initGit(dir: string): string | undefined {
 	if (!isGitInstalled()) return "git isn't installed, so the game isn't a git repo.";
