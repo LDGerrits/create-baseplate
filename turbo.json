@@ -13,13 +13,17 @@
 			"dependsOn": ["^build"],
 			"inputs": [
 				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/scripts/**",
 				"$TURBO_ROOT$/www/src/content/docs/**",
 				"$TURBO_ROOT$/www/src/sidebar.ts",
 				"$TURBO_ROOT$/www/src/site.ts"
 			],
 			"outputs": ["dist/**"]
 		},
-		"typecheck": { "dependsOn": ["^build"], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.github/scripts/**"] },
+		"typecheck": {
+			"dependsOn": ["^build"],
+			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/**", "$TURBO_ROOT$/.github/scripts/**"]
+		},
 		// `astro sync` and `astro build` write the same files in `.astro/`, so they can't run at once.
 		"www#typecheck": { "dependsOn": ["^build", "build"] },
 		"test": {
@@ -27,9 +31,11 @@
 			"env": ["CI", "BASEPLATE_GAME_TESTS"],
 			"inputs": [
 				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/scripts/**",
 				"$TURBO_ROOT$/.github/scripts/**",
 				"$TURBO_ROOT$/README.md",
-				"$TURBO_ROOT$/www/src/content/docs/**"
+				"$TURBO_ROOT$/www/src/content/docs/**",
+				"$TURBO_ROOT$/www/src/sidebar.ts"
 			]
 		},
 		"dev": { "cache": false, "persistent": true }
