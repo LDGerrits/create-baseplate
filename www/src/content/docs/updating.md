@@ -12,7 +12,7 @@ Renovate proposes updates to every tool and package, two weeks after each releas
 Baseplate improves its agent files (`AGENTS.md`, the skills, the hooks) and its tooling with each release. To move your game to the latest:
 
 ```sh
-pnpm dlx create-baseplate@latest upgrade
+mise run upgrade
 ```
 
 It says what changed, merges the new files with your own edits, installs, and runs the check. Or ask your agent to update Baseplate, and its `upgrade` skill does it for you.

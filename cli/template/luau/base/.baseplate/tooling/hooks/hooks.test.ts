@@ -894,7 +894,7 @@ test("an agent can't move a tool the tooling runs off the version the tooling wa
 	};
 	assert.match(
 		edit(pinned("0.17.0"), { old_string: '"0.17.0"', new_string: '"0.18.0"' }) ?? "",
-		/r-engine.*0\.17\.0.*create-baseplate@latest upgrade/,
+		/r-engine.*0\.17\.0.*mise run upgrade/,
 	);
 	assert.match(edit(pinned("0.17.0"), { content: pinned("0.18.0") }, "Write") ?? "", /r-engine/);
 	assert.equal(
