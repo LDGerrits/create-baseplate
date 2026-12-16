@@ -10,6 +10,16 @@
 						"timeout": 15
 					}
 				]
+			},
+			{
+				"matcher": "compact",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "d=\"$PWD\"; while [ ! -f \"$d/.agents/hooks/run\" ] && [ \"$d\" != / ]; do d=$(dirname \"$d\"); done; sh \"$d/.agents/hooks/run\" skill-rules.ts claude",
+						"timeout": 10
+					}
+				]
 			}
 		],
 		"PreToolUse": [

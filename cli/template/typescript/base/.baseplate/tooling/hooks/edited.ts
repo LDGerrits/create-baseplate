@@ -10,7 +10,7 @@ import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard
 import { hintsFor } from "./hints.ts";
 import { luauLspLines, seleneProblems, styluaProblems } from "./luau-problems.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
-import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { newSkills, sessionOf, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
 import { writtenSourceProblems } from "./source-problems.ts";
 import {
 	changesTree,
@@ -232,7 +232,7 @@ function skillNotes(root: string, files: string[], payload: Payload, shell: bool
 	const command = toolInput(payload).command;
 	if (native) return [];
 	const read = shell && typeof command === "string" ? skillsRead(command) : [];
-	const notes = newSkills(root, files, payload.session_id, read);
+	const notes = newSkills(root, files, sessionOf(payload), read);
 	if (notes.length === 0) return [];
 	const readBefore = new Set(skillsReadIn(payload.transcript_path));
 	return notes.filter((skill) => !readBefore.has(skill)).map(skillNote);
