@@ -35,8 +35,8 @@ export function nestSettings(flat: Record<string, unknown>): Record<string, unkn
 		const parts = key.split(".");
 		let at = nested;
 		for (const part of parts.slice(0, -1)) {
-			const next = at[part];
-			at = (typeof next === "object" && next !== null ? next : (at[part] = {})) as Record<string, unknown>;
+			if (typeof at[part] !== "object" || at[part] === null) at[part] = {};
+			at = at[part] as Record<string, unknown>;
 		}
 		at[parts.at(-1) ?? key] = value;
 	}

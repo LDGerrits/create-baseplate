@@ -12,5 +12,6 @@ test("comments become spaces on the lines they were, and strings stay", () => {
 		'const a = 1;        \nconst u = "http://x";',
 	);
 	assert.equal(typescriptCode("/* a\nb */c"), "    \n    c");
+	// biome-ignore lint/suspicious/noTemplateCurlyInString: a TypeScript template string, as code under test
 	assert.equal(typescriptCode("const t = `// ${x}`;"), "const t = `// ${x}`;");
 });

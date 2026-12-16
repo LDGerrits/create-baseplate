@@ -4,6 +4,7 @@
 // instead, to say which pass in r-engine now, and fails none.
 import fs from "node:fs";
 import path from "node:path";
+import { stripVTControlCharacters as plain } from "node:util";
 import { ENGINE_NOISE, runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
@@ -111,8 +112,6 @@ for (const run of runs) {
 }
 
 const withSources = sourceNamer(scripts);
-
-const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
 
 const NOT_OURS = /rbxts_include|node_modules|_Index|DevPackages|\br-interface\.\w+:|RInterfaceFixtures\.jest\b/;
 const FRAME = /^\s*\S+:\d+(\s|$)/;

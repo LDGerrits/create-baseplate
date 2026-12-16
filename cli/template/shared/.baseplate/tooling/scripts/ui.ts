@@ -142,7 +142,18 @@ const sweep = spawnSync(
 	{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 );
 
-let report;
+interface SweepRecord {
+	story: string;
+	out: string;
+	status: string;
+	clean: boolean;
+	failure?: string | null;
+	missingFonts?: string[];
+	warningMessages?: unknown[];
+	errors?: unknown[];
+}
+
+let report: { records: SweepRecord[] };
 try {
 	report = JSON.parse(fs.readFileSync(path.join(OUT, "report.json"), "utf8"));
 } catch {
@@ -164,9 +175,7 @@ if (report.records.length === 0) {
 
 // Without a GPU or a software renderer (Mesa's Vulkan driver on Linux), r-interface can't draw at all. In CI
 // that's a setup error; elsewhere, as in a cloud session, the check says so and goes on.
-const noAdapter = (report.records as { failure?: string | null }[]).some((record) =>
-	/graphics adapter|WGPU adapter/i.test(record.failure ?? ""),
-);
+const noAdapter = report.records.some((record) => /graphics adapter|WGPU adapter/i.test(record.failure ?? ""));
 if (check && noAdapter) {
 	const message =
 		"r-interface found no graphics adapter, so no story was rendered. On Linux, install mesa-vulkan-drivers.";
