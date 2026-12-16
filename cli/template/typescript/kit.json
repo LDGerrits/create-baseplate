@@ -101,7 +101,8 @@
 		{
 			"name": "edit-world",
 			"paths": [
-				".agents/skills/edit-world"
+				".agents/skills/edit-world",
+				".agents/skills/edit-world/SKILL.md"
 			],
 			"when": {
 				"managed": "full"
@@ -223,7 +224,7 @@
 			},
 			"from": "extras/managed/partial/files",
 			"paths": [
-				".agents/skills/edit-world",
+				".agents/skills/edit-world/SKILL.md",
 				"rbx-forge.config.ts"
 			]
 		},
@@ -440,22 +441,6 @@
 			"file": ".github/workflows/ci.yml",
 			"from": "Rojo, Sloptor, r-engine and the rest",
 			"to": "Rojo, Sloptor and the rest"
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "to check what the tests and story pictures can't (the game in play)",
-			"to": "to check what the check can't (the game in play)"
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "Reach for Studio last: `mise run play` runs the whole game offline in seconds (it walks, clicks, runs code and saves pictures), and `mise run test` and `mise run ui` check the logic and each component. Studio is for what the offline engine doesn't do (it says `not emulated offline`), for how the game feels to play, and for the user's own place.",
-			"to": "Reach for Studio last: `mise run play` runs the whole game offline in seconds (it walks, clicks, runs code and saves pictures), and `mise run check` checks it. Studio is for what the offline engine doesn't do (it says `not emulated offline`), for how the game feels to play, and for the user's own place."
 		},
 		{
 			"when": {
