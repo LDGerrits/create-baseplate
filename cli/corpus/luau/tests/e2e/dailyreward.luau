@@ -6,7 +6,8 @@ local function boot(Context: { ReadSource: (LuaSourceContainer) -> string }, sou
 end
 
 local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
-	local deadline = os.clock() + (seconds or 5)
+	local limit = seconds or 5
+	local deadline = os.clock() + limit
 
 	while os.clock() < deadline do
 		local value = check()
@@ -17,7 +18,7 @@ local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
 		task.wait()
 	end
 
-	error(`timed out waiting for {what}`)
+	error(`gave up after {limit} s waiting for {what}`)
 end
 
 local function remote(name: string): RemoteEvent

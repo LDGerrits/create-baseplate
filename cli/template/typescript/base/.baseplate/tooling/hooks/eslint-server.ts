@@ -18,9 +18,9 @@ export interface Linted {
 
 export type Reply = { results: Linted[]; fixed?: string[] } | { stale: true } | { error: string };
 
-export type Linter = (files: string[], check: boolean) => Promise<{ results: Linted[]; fixed: string[] }>;
+type Linter = (files: string[], check: boolean) => Promise<{ results: Linted[]; fixed: string[] }>;
 
-export const UNFIXED_ON_EDIT = new Set([
+const UNFIXED_ON_EDIT = new Set([
 	"@typescript-eslint/no-unused-vars",
 	"prefer-const",
 	"@typescript-eslint/consistent-type-imports",
@@ -29,7 +29,7 @@ export const UNFIXED_ON_EDIT = new Set([
 	"roblox-ts/no-user-defined-lua-tuple",
 ]);
 
-export const UNFIXED_BY_CHECK = new Set(
+const UNFIXED_BY_CHECK = new Set(
 	[...UNFIXED_ON_EDIT].filter((rule) => rule !== "@typescript-eslint/consistent-type-imports"),
 );
 

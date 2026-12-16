@@ -27,4 +27,4 @@ Baseplate sets up a Roblox game, in Luau or TypeScript, for coding agents such a
 - **The agent plays the game.** `mise run play` runs it offline and reports every error. Press F8 while you play, and the agent replays that moment.
 - **Hooks keep it on track.** They run the check before the agent finishes, and stop it from publishing or touching live data.
 
-Start from a working starter game, or an empty project. For a game you already have, run the same command in its folder ([Add it to your game](/adopt/)).
+Start from the starter, a few files with its libraries wired in, or from an empty project. For a game you already have, run the same command in its folder ([Add it to your game](/adopt/)).

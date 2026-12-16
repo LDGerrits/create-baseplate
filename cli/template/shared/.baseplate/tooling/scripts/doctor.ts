@@ -19,7 +19,7 @@ import { wslLocalAppData } from "./studio.ts";
 import { type Host, realHost, SERVER, studioLauncher } from "./studio-mcp.ts";
 import { mainCheckout } from "./worktree.ts";
 
-export type Status = "ok" | "warn" | "fail";
+type Status = "ok" | "warn" | "fail";
 
 export interface Check {
 	id: string;
@@ -47,7 +47,7 @@ const fail = (id: string, message: string, fix: string): Check => ({ id, status:
 const miseInstall = (platform: string) =>
 	platform === "win32" ? "winget install jdx.mise" : "curl https://mise.run | sh";
 
-export const realDoctorHost = (root: string): DoctorHost => ({
+const realDoctorHost = (root: string): DoctorHost => ({
 	...realHost,
 	arch: process.arch,
 	root,
@@ -90,7 +90,7 @@ export function gitCheck(host: DoctorHost): Check[] {
 	return [ok("git", version.stdout.trim().replace(/^git version /, "git ")), identity];
 }
 
-export function miseCheck(host: DoctorHost): Check {
+function miseCheck(host: DoctorHost): Check {
 	const version = host.run("mise", ["--version"]);
 	if (version.status === 0) return ok("mise", `mise ${version.stdout.trim().split(/\s+/)[0]}`);
 	return fail(

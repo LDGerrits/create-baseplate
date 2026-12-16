@@ -106,7 +106,7 @@ export function multiPlaceReadme(readme: string, layout: string, managed: Manage
 	return text;
 }
 
-export const placeFolder = (place: string) => place.charAt(0).toUpperCase() + place.slice(1);
+const placeFolder = (place: string) => place.charAt(0).toUpperCase() + place.slice(1);
 
 export function makeSharedWorld(dir: string) {
 	const world = path.join(dir, "projects", "common", "world");

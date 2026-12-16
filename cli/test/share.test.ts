@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { gitEdits, share, sourceOf, staleCopies } from "../../scripts/share.ts";
+import { recordFile } from "../template/shared/.baseplate/tooling/lib/fingerprint.ts";
+import "./helpers.ts";
 
 const template = (files: Record<string, string>) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "share-"));
@@ -133,6 +135,23 @@ test("in a repo, a copy as committed in shared/ is the script's to update, and o
 		kept: ["luau/base/.baseplate/tooling/scripts/b.ts"],
 		removed: [],
 	});
+});
+
+test("a file git tracks in a base is the base's own, though another branch recorded a copy there", (t) => {
+	const dir = template({
+		"shared/.baseplate/tooling/scripts/a.ts": "a\n",
+		"luau/base/.baseplate/tooling/scripts/b.ts": "the base's own\n",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+	git("init", "-q");
+	git("add", ".");
+	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base");
+	const record = recordFile(dir, "baseplate-shared.json");
+	assert.ok(record);
+	fs.writeFileSync(record, JSON.stringify({ "luau/base/.baseplate/tooling/scripts/b.ts": "a copy's hash" }));
+	assert.deepEqual(gitEdits(dir).previous, []);
+	assert.deepEqual(share(dir, gitEdits(dir)).kept, []);
 });
 
 test("sharing deletes a base's copy of a file shared/ no longer has, unless it was edited in the base", (t) => {

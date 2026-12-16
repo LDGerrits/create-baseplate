@@ -74,7 +74,7 @@ export function sourcemapStale(files: string[], known: Set<string>, root: string
 const regenerateLock = (root: string) =>
 	path.join(os.tmpdir(), `baseplate-generate-${createHash("sha256").update(root).digest("hex").slice(0, 8)}`);
 
-export async function regenerated(root: string) {
+async function regenerated(root: string) {
 	const lock = regenerateLock(root);
 	for (const until = Date.now() + 10_000; Date.now() < until; ) {
 		if (!fs.existsSync(lock) && !fs.existsSync(`${lock}.again`)) return;
@@ -82,7 +82,7 @@ export async function regenerated(root: string) {
 	}
 }
 
-export function regenerate(root: string) {
+function regenerate(root: string) {
 	const lock = regenerateLock(root);
 	fs.writeFileSync(`${lock}.again`, "");
 	for (;;) {

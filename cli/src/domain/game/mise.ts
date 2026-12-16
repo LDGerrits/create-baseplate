@@ -60,17 +60,32 @@ export const dropBadDownloads = (output: string) => {
 
 export const RETRY_DELAYS_MS = [2000, 6000];
 
-export async function runMise(
-	args: string[],
-	dir: string,
-	wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-): Promise<string | undefined> {
-	let error = await run("mise", args, dir);
+export async function retryDownloads<T>(
+	attempt: () => Promise<T>,
+	errorOf: (outcome: T) => string | undefined,
+	wait: (ms: number) => Promise<unknown> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+	onRetry: () => void = () => {},
+): Promise<T> {
+	let outcome = await attempt();
 	for (const delay of RETRY_DELAYS_MS) {
-		if (error === undefined || !isDownloadFailure(error)) return error;
+		const error = errorOf(outcome);
+		if (error === undefined || !isDownloadFailure(error)) return outcome;
+		onRetry();
 		dropBadDownloads(error);
 		await wait(delay);
-		error = await run("mise", args, dir);
+		outcome = await attempt();
 	}
-	return error;
+	return outcome;
+}
+
+export function runMise(
+	args: string[],
+	dir: string,
+	wait?: (ms: number) => Promise<unknown>,
+): Promise<string | undefined> {
+	return retryDownloads(
+		() => run("mise", args, dir),
+		(error) => error,
+		wait,
+	);
 }
