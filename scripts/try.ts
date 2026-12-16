@@ -40,7 +40,9 @@ const variants = corpus
 			])
 		: [flags];
 
-const build = await run("pnpm", ["--filter", "create-baseplate", "build"], ROOT, { echo: "none" });
+const build = await run("turbo", ["run", "build", "--filter=create-baseplate", "--output-logs=errors-only"], ROOT, {
+	echo: "none",
+});
 if (build.code !== 0) {
 	console.log(`✗ the CLI didn't build:\n${build.output.trim().split("\n").slice(-20).join("\n")}`);
 	process.exit(1);

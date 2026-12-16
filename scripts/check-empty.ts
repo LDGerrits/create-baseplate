@@ -25,7 +25,9 @@ if (!fs.existsSync(path.join(ROOT, "node_modules"))) {
 }
 
 if (!args.includes("--no-build")) {
-	const build = await run("pnpm", ["--filter", "create-baseplate", "build"], ROOT, { echo: "none" });
+	const build = await run("turbo", ["run", "build", "--filter=create-baseplate", "--output-logs=errors-only"], ROOT, {
+		echo: "none",
+	});
 	if (build.code !== 0) {
 		console.log(`✗ the CLI didn't build:\n${shorten(build.output)}`);
 		process.exit(1);
