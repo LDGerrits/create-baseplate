@@ -1,13 +1,15 @@
-name: Lock mise tools and Wally packages
+name: Lock mise tools and Wally packages, and add a changeset
 
 # `mise install` refuses a tool that mise.lock doesn't list with its checksums, and the hosted
-# Renovate app runs no post-upgrade commands, so it updates mise.toml but not mise.lock. A push with
-# the default GITHUB_TOKEN doesn't start CI again.
+# Renovate app runs no post-upgrade commands, so it updates mise.toml but not mise.lock. An update to
+# the templates reaches games only in a release, which takes a changeset. A push with the default
+# GITHUB_TOKEN doesn't start CI again.
 
 on:
   push:
     branches: ["renovate/**"]
-    paths: ["**/mise.toml", "**/mise.lock", "**/wally.toml", ".github/workflows/**", "**/cloud-setup.sh"]
+    paths:
+      ["**/mise.toml", "**/mise.lock", "**/wally.toml", ".github/workflows/**", "**/cloud-setup.sh", "cli/template/**"]
 
 permissions:
   contents: write
@@ -18,7 +20,7 @@ concurrency:
 
 jobs:
   lock:
-    name: Regenerate mise.lock and wally.lock
+    name: Regenerate mise.lock and wally.lock, and add a changeset
     if: github.actor == 'renovate[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -34,6 +36,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ steps.app.outputs.token || secrets.GITHUB_TOKEN }}
+          # Renovate's commit and its parent, to see whether it changes the templates.
+          fetch-depth: 2
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
           version: 2026.11.8
@@ -44,7 +48,12 @@ jobs:
           # branch's mise.toml is what changed.
           MISE_SAFE: "1"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
         run: |
+          changeset=".changeset/$(echo "$BRANCH" | tr / -).md"
+          if [ ! -e "$changeset" ] && ! git diff --quiet HEAD^ HEAD -- cli/template; then
+            printf -- '---\n"create-baseplate": patch\n---\n\n%s in the templates.\n' "$(git log -1 --format=%s)" > "$changeset"
+          fi
           for lock in $(git ls-files -- '*mise.lock'); do
             (cd "$(dirname "$lock")" && mise trust --quiet . && mise lock)
           done
@@ -55,8 +64,11 @@ jobs:
           # A mise update changes the version beside its SHA-256s in cloud-setup.sh; the sums come from the
           # release's own SHASUMS256.txt, which check-mise-pins.ts checks them against.
           mise exec node@24 -- node .github/scripts/check-mise-pins.ts --write
-          if git diff --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit --all --quiet --message "Lock the updated tools and packages"
+          git diff --quiet || git commit --all --quiet --message "Lock the updated tools and packages"
+          if [ -e "$changeset" ] && ! git ls-files --error-unmatch -- "$changeset" > /dev/null 2>&1; then
+            git add -- "$changeset"
+            git commit --quiet --message "Add a changeset for the templates' update"
+          fi
           git push
