@@ -1,8 +1,7 @@
-// Whether a newer create-baseplate is out than the one the game pins, for a game whose Renovate
-// doesn't open the update itself: `mise run doctor` says so, `mise run dev` tells the person and the
-// session-start hook the agent, each once a day, with the release's main changes from its changelog.
-// Never in CI. npm is asked at most once a day; offline, or before the package is on npm, it says
-// nothing. BASEPLATE_NO_UPDATE_CHECK=1 turns it off.
+// Whether a newer create-baseplate is out than the one the game pins: `mise run doctor` says so,
+// `mise run dev` tells the person and the session-start hook the agent, each once a day, with the
+// release's main changes from its changelog. Never in CI. npm is asked at most once a day; offline,
+// or before the package is on npm, it says nothing. BASEPLATE_NO_UPDATE_CHECK=1 turns it off.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -117,13 +116,6 @@ export function highlights(changelog: string, from: string, to: string): string[
 	return lines;
 }
 
-function renovateRuns(deps: UpdateDeps): boolean {
-	return (
-		deps.git(["log", "-1", "--format=%h", "--author=renovate"]).trim() !== "" ||
-		deps.git(["branch", "-r", "--list", "*/renovate/*"]).trim() !== ""
-	);
-}
-
 const stateFile = (root: string, deps: UpdateDeps): string | undefined => {
 	const folder = deps.git(["rev-parse", "--git-common-dir"]).trim();
 	return folder === "" ? undefined : path.resolve(root, folder, STATE_FILE);
@@ -161,7 +153,7 @@ export async function findUpdate(
 		};
 		pinned = typeof record.version === "string" ? record.version : undefined;
 	} catch {}
-	if (pinned === undefined || renovateRuns(deps)) return undefined;
+	if (pinned === undefined) return undefined;
 	const now = deps.now();
 	const file = stateFile(root, deps);
 	const state = readState(file);

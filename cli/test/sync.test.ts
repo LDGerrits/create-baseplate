@@ -357,10 +357,14 @@ test("sync keeps Biome's new lock entry when it also moves a tool the tooling ru
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 
-test("sync brings the commit hook and the kit's root configs up to date, and leaves the workflows alone", () => {
+test("sync brings the commit hook, the kit's root configs and the workflows up to date, keeping the game's edits", () => {
 	for (const language of ["luau", "typescript"]) {
 		const dir = createGame("--language", language);
-		const files = [".githooks/pre-commit", ...(language === "luau" ? ["tsconfig.json"] : ["pnpm-workspace.yaml"])];
+		const files = [
+			".githooks/pre-commit",
+			".github/workflows/publish.yml",
+			...(language === "luau" ? ["tsconfig.json"] : ["pnpm-workspace.yaml"]),
+		];
 		const current = Object.fromEntries(files.map((file) => [file, fs.readFileSync(path.join(dir, file), "utf8")]));
 		const base = readBase(dir);
 		for (const file of files) {
@@ -370,13 +374,64 @@ test("sync brings the commit hook and the kit's root configs up to date, and lea
 		}
 		fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
 		const ci = path.join(dir, ".github/workflows/ci.yml");
-		fs.appendFileSync(ci, "# Renovate's pin\n");
+		fs.appendFileSync(ci, "# the game's own step\n");
 		assert.equal(sync(dir, "--check").status, 1, language);
 		const run = sync(dir);
 		assert.equal(run.status, 0, run.stdout + run.stderr);
 		for (const file of files) assert.equal(fs.readFileSync(path.join(dir, file), "utf8"), current[file], file);
-		assert.match(fs.readFileSync(ci, "utf8"), /# Renovate's pin\n$/);
-		assert.ok(!(".github/workflows/ci.yml" in readBase(dir).files), "not recorded");
+		assert.match(fs.readFileSync(ci, "utf8"), /# the game's own step\n$/);
+		assert.ok(".github/workflows/ci.yml" in readBase(dir).files, "recorded");
 		assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 	}
+});
+
+test("sync moves the pins a game left at Baseplate's to this version's, and keeps the game's own", () => {
+	const dir = createGame("--language", "luau");
+	const base = JSON.parse(fs.readFileSync(path.join(dir, BASE), "utf8")) as {
+		pins: Record<string, Record<string, string>>;
+	};
+	const stylua = "github:JohnnyMorganz/StyLua";
+	const current = { stylua: base.pins["mise.toml"]?.[stylua], charm: base.pins["wally.toml"]?.["dependencies.Charm"] };
+	assert.ok(current.stylua && current.charm, "the record holds the pins Baseplate wrote");
+	const mise = path.join(dir, "mise.toml");
+	const lock = path.join(dir, "mise.lock");
+	const wally = path.join(dir, "wally.toml");
+	const original = { mise: fs.readFileSync(mise, "utf8"), lock: fs.readFileSync(lock, "utf8") };
+	// As an earlier release left it: StyLua and Charm older, and Vide moved by the game itself.
+	fs.writeFileSync(mise, original.mise.replace(`"${stylua}" = "${current.stylua}"`, `"${stylua}" = "2.0.0"`));
+	fs.writeFileSync(
+		lock,
+		original.lock.replace(
+			`version = "${current.stylua}"\nbackend = "${stylua}"`,
+			`version = "2.0.0"\nbackend = "${stylua}"`,
+		),
+	);
+	const vide = /Vide = "centau\/vide@=([^"]+)"/.exec(fs.readFileSync(wally, "utf8"))?.[1];
+	fs.writeFileSync(
+		wally,
+		fs
+			.readFileSync(wally, "utf8")
+			.replace(`"${current.charm}"`, '"littensy/charm@=0.10.0"')
+			.replace(`centau/vide@=${vide}`, "centau/vide@=9.9.9"),
+	);
+	base.pins["mise.toml"] = { ...base.pins["mise.toml"], [stylua]: "2.0.0" };
+	base.pins["wally.toml"] = {
+		...base.pins["wally.toml"],
+		"dependencies.Charm": "littensy/charm@=0.10.0",
+		"dependencies.Vide": "centau/vide@=0.0.1",
+	};
+	fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
+
+	const check = sync(dir, "--check");
+	assert.equal(check.status, 1);
+	assert.match(check.stdout, /StyLua.*2\.0\.0/);
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.match(run.stdout, /dependencies\.Charm littensy\/charm@=0\.10\.0 → /);
+	assert.match(run.stdout, /dependencies\.Vide stays at your centau\/vide@=9\.9\.9/);
+	assert.equal(fs.readFileSync(mise, "utf8"), original.mise);
+	assert.equal(fs.readFileSync(lock, "utf8"), original.lock, "locked at the version it moved to");
+	assert.match(fs.readFileSync(wally, "utf8"), new RegExp(`Charm = "${current.charm}"`));
+	assert.match(fs.readFileSync(wally, "utf8"), /centau\/vide@=9\.9\.9/);
+	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });

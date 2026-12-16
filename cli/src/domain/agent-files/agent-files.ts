@@ -5,6 +5,7 @@ import path from "node:path";
 import { DOCS_DIR } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import { covers, type Kit, kitOf } from "../kit/kit.ts";
+import { type Pins, readPinFiles, readPins } from "../kit/pins.ts";
 
 export type Files = Record<string, string>;
 
@@ -68,6 +69,8 @@ export const CLASH_SUFFIX = ".baseplate-new";
 export interface Base {
 	version: string;
 	files: Files;
+	/** The versions Baseplate pinned in the game's manifests, which a sync moves where the game left them. */
+	pins?: Pins;
 }
 
 export interface AgentFiles {
@@ -81,7 +84,7 @@ const COMPOSED_FILES = ["AGENTS.md"];
 
 /**
  * What sync three-way merges: the kit's paths, which kit.json lists, and AGENTS.md. The tooling is
- * replaced whole, so it isn't one, nor is an entry kit.json marks `unsynced`.
+ * replaced whole, so it isn't one.
  */
 export function syncRoots(kit: Kit): string[] {
 	return [...new Set([...COMPOSED_FILES, ...kit.entries.flatMap((entry) => entry.paths ?? [])])].filter(
@@ -92,11 +95,7 @@ export function syncRoots(kit: Kit): string[] {
 export function isSynced(kit: Kit, file: string): boolean {
 	if (COMPOSED_FILES.includes(file)) return true;
 	if (covers(TOOLING_DIR, file)) return false;
-	const covering = kit.entries.flatMap((entry) =>
-		(entry.paths ?? []).filter((listed) => covers(listed, file)).map((listed) => ({ listed, entry })),
-	);
-	const longest = Math.max(...covering.map(({ listed }) => listed.length));
-	return covering.some(({ listed, entry }) => listed.length === longest && entry.unsynced === undefined);
+	return kit.entries.some((entry) => (entry.paths ?? []).some((listed) => covers(listed, file)));
 }
 
 /** `recorded` are files an earlier version synced and may since have dropped from the kit, read for the removal. */
@@ -296,5 +295,5 @@ export function applyPlan(dir: string, plan: SyncPlan, executable: Set<string>) 
 }
 
 export function recordAgentFiles(dir: string, language: Language, version: string) {
-	writeBase(dir, { version, files: readAgentFiles(dir, kitOf(language)).files });
+	writeBase(dir, { version, files: readAgentFiles(dir, kitOf(language)).files, pins: readPins(readPinFiles(dir)) });
 }

@@ -56,7 +56,6 @@ for (const { value: language } of languages) {
 			"src/platform",
 			"wally.toml",
 			"jest.config.ts",
-			".github/renovate.json",
 			".agents/skills/write-tests",
 			".agents/skills/build-ui",
 		]) {

@@ -25,4 +25,3 @@ Under **Settings > Secrets and variables > Actions**:
 | --- | --- |
 | `ROBLOX_OPEN_CLOUD_API_KEY` (secret), `ROBLOX_UNIVERSE_ID` and `ROBLOX_PLACE_ID` (variables) | Running the tests in real Roblox on each push to main. |
 | `ROBLOX_PUBLISH_API_KEY` (environment secret) and `ROBLOX_<TARGET>_…` variables | Publishing: see [Publishing](/publishing/#from-ci). |
-| `BOT_APP_CLIENT_ID`, `BOT_APP_PRIVATE_KEY` (secrets) | A GitHub App that pushes fixes to Renovate's updates, so CI runs again and they can merge. |
