@@ -39,7 +39,7 @@ export function wantsCheck(format: Format, payload: StopPayload): boolean {
 	return payload.status === "completed" && (payload.loop_count ?? 0) < CURSOR_FOLLOW_UPS;
 }
 
-export function clip(output: string, max: number): string {
+function clip(output: string, max: number): string {
 	if (output.length <= max) return output;
 	const tail = Math.floor(max / 5);
 	return `${output.slice(0, max - tail)}\n…\n${output.slice(-tail)}`;
@@ -91,7 +91,7 @@ const SKIPPED = new Set([
 	"DevPackages",
 ]);
 
-export function changedSince(root: string, since: number): boolean {
+function changedSince(root: string, since: number): boolean {
 	for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
 		const at = path.join(root, entry.name);
 		if (entry.isDirectory()) {

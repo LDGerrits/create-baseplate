@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { gitEdits, share, sourceOf, staleCopies } from "../../scripts/share.ts";
+import "./helpers.ts";
 
 const template = (files: Record<string, string>) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "share-"));

@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { readRecord, stateId } from "../../cli/template/shared/.baseplate/tooling/lib/fingerprint.ts";
 import {
 	EMPTY_RECORD,
 	emptiesOf,
@@ -10,7 +11,6 @@ import {
 	TEMPLATE_RECORD,
 	templatesOf,
 } from "../../scripts/repo-check.ts";
-import { readRecord, stateId } from "../../scripts/state.ts";
 
 let payload: { cwd?: string; stop_hook_active?: boolean } = {};
 try {

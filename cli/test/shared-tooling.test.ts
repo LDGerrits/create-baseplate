@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { isRenovateManaged, sharedFiles, staleCopies } from "../../scripts/share.ts";
+import "./helpers.ts";
 
 const TEMPLATE = path.resolve(import.meta.dirname, "../template");
 const SHARED = [

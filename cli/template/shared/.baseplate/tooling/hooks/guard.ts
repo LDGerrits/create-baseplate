@@ -25,7 +25,7 @@ export interface Payload {
 
 const TYPESCRIPT = languageOf(gameRoot()) === "typescript";
 
-export function generatedFiles(settings: GameSettings): [RegExp, string][] {
+function generatedFiles(settings: GameSettings): [RegExp, string][] {
 	const world = settings.managed === "full";
 	return [
 		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
@@ -279,7 +279,7 @@ export const patched = (patch: string) =>
 		(m[1] ?? m[2] ?? "").trim(),
 	);
 
-export function leavesSecretUnread(part: string): boolean {
+function leavesSecretUnread(part: string): boolean {
 	const command = part.trim();
 	if (!/[$`|;&<()]/.test(command)) {
 		if (
@@ -422,9 +422,17 @@ function hunksOf(patch: string, file: string): [string, string][] {
 		}
 		if (!inFile) continue;
 		if (line.startsWith("@@")) close();
-		else if (line.startsWith("-")) (open = true), old.push(line.slice(1));
-		else if (line.startsWith("+")) (open = true), now.push(line.slice(1));
-		else if (line.startsWith(" ")) (open = true), old.push(line.slice(1)), now.push(line.slice(1));
+		else if (line.startsWith("-")) {
+			open = true;
+			old.push(line.slice(1));
+		} else if (line.startsWith("+")) {
+			open = true;
+			now.push(line.slice(1));
+		} else if (line.startsWith(" ")) {
+			open = true;
+			old.push(line.slice(1));
+			now.push(line.slice(1));
+		}
 	}
 	close();
 	return hunks;

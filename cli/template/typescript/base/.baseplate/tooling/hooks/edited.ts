@@ -77,7 +77,7 @@ export function editedOutput(format: Format, problems: string[], notes: string[]
 
 const relative = (file: string) => path.relative(process.cwd(), file).split(path.sep).join("/");
 
-export function eslintProblems(result: Linted): string[] {
+function eslintProblems(result: Linted): string[] {
 	return result.messages.map((m) => `${relative(result.filePath)}:${m.line} ${m.ruleId ?? "error"}: ${m.message}`);
 }
 
