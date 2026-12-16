@@ -6,8 +6,8 @@ description: What to do when something doesn't work.
 ## Start with doctor
 
 ```sh
-pnpm dlx create-baseplate doctor    # this machine, and the game in this folder
-mise run doctor                     # in a game: its tools, packages, hooks, keys and Studio
+mise run doctor            # in a game: this machine, and the game's tools, packages, hooks, keys and Studio
+npx create-baseplate doctor  # anywhere else: this machine
 ```
 
 Each problem comes with the command that fixes it.

@@ -5,7 +5,7 @@ import { readOrigin } from "../../domain/game/origin.ts";
 
 export const UPGRADE_HELP = `Usage: create-baseplate upgrade
 
-Run in a game, with the create-baseplate to move it to: pnpm dlx create-baseplate@latest upgrade.
+Run in a game, with the create-baseplate to move it to: mise run upgrade, which runs pnpm dlx create-baseplate@latest upgrade.
 Brings the game to this version as create-baseplate sync does (its agent files, its tooling, and the
 tools the tooling runs, such as Rojo, r-engine and r-interface, at the versions this tooling was built for), then
 installs (mise install, mise run install) and runs the check (mise run check). It prints what changed
@@ -22,7 +22,7 @@ export function runUpgrade(dir: string, version: string, sync: () => number, cha
 	const from = origin.version;
 	if (from !== undefined && isNewer(from, version)) {
 		console.log(
-			`✗ This game is on create-baseplate ${from}, newer than this one (${version}): run the latest, pnpm dlx create-baseplate@latest upgrade.`,
+			`✗ This game is on create-baseplate ${from}, newer than this one (${version}): run the latest, mise run upgrade.`,
 		);
 		return 1;
 	}

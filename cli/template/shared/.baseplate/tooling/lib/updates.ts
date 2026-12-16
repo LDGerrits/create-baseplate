@@ -198,7 +198,7 @@ export async function findUpdate(
 	return { latest, pinned, news: lines.slice(0, NEWS_LINES), more: Math.max(0, lines.length - NEWS_LINES) };
 }
 
-export const UPGRADE_COMMAND = "pnpm dlx create-baseplate@latest upgrade";
+export const UPGRADE_COMMAND = "mise run upgrade";
 
 export const updateMessage = ({ latest, pinned }: Update) =>
 	`create-baseplate ${latest} is out, and this game is on ${pinned}: its tooling, agent files and the tools they run move with it`;

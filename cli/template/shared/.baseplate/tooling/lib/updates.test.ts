@@ -54,7 +54,7 @@ function setup(latest: string | Error = "0.4.0", over: Partial<UpdateDeps> = {})
 test("says when a newer create-baseplate is out, and how to move the game to it", async () => {
 	const { root, deps } = setup();
 	const notice = await updateNotice(root, deps);
-	assert.match(notice ?? "", /create-baseplate 0\.4\.0 is out.*0\.3\.0.*pnpm dlx create-baseplate@latest upgrade/);
+	assert.match(notice ?? "", /create-baseplate 0\.4\.0 is out.*0\.3\.0.*mise run upgrade/);
 });
 
 test("says nothing in CI, when turned off, or where the game is on the latest", async () => {
@@ -165,7 +165,7 @@ test("mise run dev tells the person once a day, apart from the agent, and never 
 		said[0] ?? "",
 		/^↑ create-baseplate 0\.4\.0 is out; this game is on 0\.3\.0\.\n  What's new:\n  - The tests run with physics\./,
 	);
-	assert.match(said[0] ?? "", /ask your agent to update Baseplate, or run pnpm dlx create-baseplate@latest upgrade/);
+	assert.match(said[0] ?? "", /ask your agent to update Baseplate, or run mise run upgrade/);
 	assert.match((await updateNotice(root, deps, { once: "agent" })) ?? "", /0\.4\.0/, "the agent is told too");
 	later(DAY + 1);
 	await announceUpdate(root, (text) => said.push(text), deps);

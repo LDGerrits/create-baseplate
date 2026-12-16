@@ -132,7 +132,7 @@ export function kitToolsDriftIn(root: string, read: Read = readFile): ReturnType
 }
 
 export const KIT_TOOLS_MOVE =
-	"Baseplate moves it with its tooling when the game moves to a newer create-baseplate: `pnpm dlx create-baseplate@latest upgrade`";
+	"Baseplate moves it with its tooling when the game moves to a newer create-baseplate: `mise run upgrade`";
 
 export const KIT_TOOLS_FIX = `set it back in mise.toml (then \`mise lock\`); ${KIT_TOOLS_MOVE}`;
 

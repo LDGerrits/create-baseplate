@@ -39,7 +39,7 @@ On failure it prints `{ "ok": false, "error": "..." }` and exits with 1.
 
 ## Other commands
 
-Run these in the game's folder, as `pnpm dlx create-baseplate@latest <command>`, or with `npx` before the game is installed.
+Run these in the game's folder as `npx create-baseplate <command>`. In a game, `mise run upgrade` runs the latest `upgrade` for you, and `mise run doctor` checks the game.
 
 | Command | What |
 | --- | --- |
