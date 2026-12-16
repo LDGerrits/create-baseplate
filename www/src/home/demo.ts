@@ -236,6 +236,7 @@ const setControl = () => {
 };
 
 go(0, 0);
+setControl();
 control.addEventListener("click", () => {
 	userPaused = !userPaused;
 	setControl();

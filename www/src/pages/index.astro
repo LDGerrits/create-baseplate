@@ -125,245 +125,205 @@ const description =
 				</div>
 			</section>
 
-			<section class="catch" id="catch" aria-labelledby="s-catch">
-				<div class="wrap flip-grid">
-					<div class="flip-text">
-						<h2 id="s-catch">Caught before you see it.</h2>
-						<p class="aside">
-							<span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}
-							<span class="sen">Before it can finish, the whole check runs and <span class="nw">starts the game.</span></span>{" "}
-							<span class="sen">Otherwise, a bug like this waits until a player joins.</span>
-						</p>
-					</div>
-					<figure class="term-fig flip-fig reveal">
-						<div class="term">
-							<div class="term-cmd catch-cmd">
-								<span><span class="p">$ </span>mise run check</span><span class="by">run by the Stop hook</span>
+			<section class="proof" id="proof" aria-labelledby="s-proof">
+				<div class="wrap">
+					<h2 id="s-proof">It checks, plays <span class="nw">and looks.</span></h2>
+					<div class="proof-grid">
+						<div class="proof-steps">
+							<a class="proof-step" href="#panel-check" data-pane="panel-check">
+								<h3 class="proof-title">Caught before you see it.</h3>
+								<span class="proof-text"><span><span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}<span class="sen">Before it can finish, the whole check runs and <span class="nw">starts the game.</span></span>{" "}<span class="sen">Otherwise, a bug like this waits until a player joins.</span></span></span>
+							</a>
+							<a class="proof-step" href="#panel-play" data-pane="panel-play">
+								<h3 class="proof-title">It plays what it built.</h3>
+								<span class="proof-text"><span><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}<span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span></span></span>
+							</a>
+							<a class="proof-step" href="#panel-flag" data-pane="panel-flag">
+								<h3 class="proof-title">Show it the bug.</h3>
+								<span class="proof-text"><span><span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span>{" "}<span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span></span></span>
+							</a>
+						</div>
+						<div class="proof-panel">
+							<div class="proof-pane" id="panel-check">
+								<figure class="term-fig reveal">
+									<div class="term">
+										<div class="term-cmd catch-cmd">
+											<span><span class="p">$ </span>mise run check</span><span class="by">run by the Stop hook</span>
+										</div>
+										<div class="term-body">
+											<div class="cl fail" style="--i: 0"><span class="s">✗</span><span class="tx">sources</span></div>
+											<div class="cl detail" style="--i: 0">
+												<span class="s"></span><span class="tx"
+													><span class="path">src/client/App.luau:2</span> ServerScriptService runs only on the server: move this into
+													server/ and have the client ask for it through a remote.</span
+												>
+											</div>
+											<div class="cl fail gap" style="--i: 1"><span class="s">✗</span><span class="tx">boot</span></div>
+											<div class="cl detail" style="--i: 1">
+												<span class="s"></span><span class="tx"
+													><span class="path">the game has 2 errors in its first 5 s:</span> [client] playerdata is not a valid member of
+													ServerScriptService "ServerScriptService"</span
+												>
+											</div>
+											<div class="cl fail gap" style="--i: 2">
+												<span class="s">✗</span><span class="tx">check failed in 1.7s: sources, analyze, editor, place, boot</span>
+											</div>
+											<div class="cl note gap" style="--i: 3">
+												<span class="s">│</span><span class="tx">The agent reads the client's own copy of the data and tries again.</span>
+											</div>
+											<div class="cl done gap" style="--i: 4">
+												<span class="s">✓</span><span class="tx">check passed in 1.7s</span>
+											</div>
+										</div>
+									</div>
+								</figure>
 							</div>
-							<div class="term-body">
-								<div class="cl fail" style="--i: 0"><span class="s">✗</span><span class="tx">sources</span></div>
-								<div class="cl detail" style="--i: 0">
-									<span class="s"></span><span class="tx"
-										><span class="path">src/client/App.luau:2</span> ServerScriptService runs only on the server: move this into
-										server/ and have the client ask for it through a remote.</span
-									>
-								</div>
-								<div class="cl fail gap" style="--i: 1"><span class="s">✗</span><span class="tx">boot</span></div>
-								<div class="cl detail" style="--i: 1">
-									<span class="s"></span><span class="tx"
-										><span class="path">the game has 2 errors in its first 5 s:</span> [client] playerdata is not a valid member of
-										ServerScriptService "ServerScriptService"</span
-									>
-								</div>
-								<div class="cl fail gap" style="--i: 2">
-									<span class="s">✗</span><span class="tx">check failed in 1.7s: sources, analyze, editor, place, boot</span>
-								</div>
-								<div class="cl note gap" style="--i: 3">
-									<span class="s">│</span><span class="tx">The agent reads the client's own copy of the data and tries again.</span>
-								</div>
-								<div class="cl done gap" style="--i: 4">
-									<span class="s">✓</span><span class="tx">check passed in 1.7s</span>
-								</div>
+							<div class="proof-pane" id="panel-play">
+								<figure class="term-fig play-run" aria-label="A run of mise run play on the starter game: each picture is the moment its line names">
+									<div class="term">
+										<div class="term-cmd play-cmd">
+											<span class="p">$ </span>mise run play "shot start" "key W 1.2" "shot walk" "key Space" "wait 0.25" "shot jump" "key D
+											0.9" "wait 60" "shot minute" "wait 60" "server return
+											require(game.ServerScriptService.playerdata.PlayerDataState).get('Player')" "shot coins"
+										</div>
+										<div class="run-screen">
+											<img
+												data-frame="start"
+												src="/home/play/start.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The starter game played offline. At 2.3 s: the character on the spawn pad, 0 coins."
+											/>
+											<img
+												data-frame="walk"
+												src="/home/play/walk.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The starter game played offline. At 3.5 s: walked forward off the spawn pad."
+											/>
+											<img
+												data-frame="jump"
+												src="/home/play/jump.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The starter game played offline. At 4.0 s: in the air after Space."
+											/>
+											<img
+												data-frame="minute"
+												src="/home/play/minute.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The starter game played offline. At 65 s: turned right, 1 coin."
+											/>
+											<img
+												class="on"
+												data-frame="coins"
+												src="/home/play/coins.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The starter game played offline. At 125 s: 2 coins."
+											/>
+											<div class="clock" aria-hidden="true">game time <b data-clock>125.2</b> s</div>
+										</div>
+										<div class="term-body run-lines">
+											<div class="cl" data-frame="start" data-at="2.3">
+												<span class="s">▣</span><span class="tx">build/play/start.png <span class="hint">at 2.3 s</span></span>
+											</div>
+											<div class="cl" data-frame="walk" data-at="3.5">
+												<span class="s">▣</span><span class="tx">build/play/walk.png <span class="hint">at 3.5 s</span></span>
+											</div>
+											<div class="cl" data-frame="jump" data-at="4.0">
+												<span class="s">▣</span><span class="tx">build/play/jump.png <span class="hint">at 4.0 s</span></span>
+											</div>
+											<div class="cl" data-frame="minute" data-at="65.0">
+												<span class="s">▣</span><span class="tx">build/play/minute.png <span class="hint">at 65.0 s</span></span>
+											</div>
+											<div class="cl" data-frame="minute" data-at="125.0">
+												<span class="s">●</span><span class="tx">server: return require(game.ServerScriptService.playerdata.PlayerDataState).get('Player')<span class="out">{"→ { coins = 2 }"}</span></span>
+											</div>
+											<div class="cl" data-frame="coins" data-at="125.0">
+												<span class="s">▣</span><span class="tx">build/play/coins.png <span class="hint">at 125.0 s</span></span>
+											</div>
+											<div class="cl done" data-frame="coins" data-at="125.2">
+												<span class="s">✓</span><span class="tx">played 125.2 s without an error</span>
+											</div>
+											<div class="cl finished" data-frame="coins" data-at="125.2">
+												<span class="s"></span><span class="tx">Finished in 5.84s</span>
+											</div>
+										</div>
+									</div>
+									<div class="term-foot"><PlayPause id="run-ctl" /></div>
+								</figure>
+							</div>
+							<div class="proof-pane" id="panel-flag">
+								<figure class="term-fig reveal">
+									<div class="term">
+										<div class="term-cmd catch-cmd">
+											<span><span class="p">$ </span>mise run play --flag</span><span class="by">run by your agent</span>
+										</div>
+										<div class="run-screen flag-screen">
+											<img
+												src="/home/flag/flagged.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The flagged moment, as the person saw it at 128.5 s: the coin counter shows 0."
+											/>
+											<img
+												class="after"
+												src="/home/flag/fixed.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The same moment replayed after the fix: the coin counter shows 2."
+											/>
+											<div class="clock before" aria-hidden="true">your screen, flagged</div>
+											<div class="clock after" aria-hidden="true">replayed after the fix</div>
+										</div>
+										<div class="term-body">
+											<div class="cl flagged" style="--i: 0">
+												<span class="s">⚑</span><span class="tx">flagged: my coins stay at 0</span>
+											</div>
+											<div class="cl" style="--i: 1">
+												<span class="s">▣</span><span class="tx"
+													>build/flags/20261215-232419-f12780/screenshot.png <span class="hint">what was on screen</span></span
+												>
+											</div>
+											<div class="cl" style="--i: 2">
+												<span class="s">●</span><span class="tx"
+													>replayed to that moment: the screen is the same. After a fix, run this again to see it there.</span
+												>
+											</div>
+											<div class="cl note gap" style="--i: 3">
+												<span class="s">│</span><span class="tx">The agent makes the label follow the coins and runs it again.</span>
+											</div>
+											<div class="cl done gap" style="--i: 4">
+												<span class="s">▣</span><span class="tx"
+													>build/play/replay.png <span class="hint">the same moment with the code as it is now: open it, the screen differs</span></span
+												>
+											</div>
+										</div>
+									</div>
+								</figure>
 							</div>
 						</div>
-					</figure>
-				</div>
-			</section>
-
-			<section class="play" id="play" aria-labelledby="s-play">
-				<div class="wrap play-grid">
-					<div>
-						<h2 id="s-play">It plays what it built.</h2>
-						<p class="aside">
-							<span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}
-							<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}
-							<span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span>
-						</p>
 					</div>
-					<figure class="term-fig play-run" aria-label="A run of mise run play on the starter game: each picture is the moment its line names">
-						<div class="term">
-							<div class="term-cmd play-cmd">
-								<span class="p">$ </span>mise run play "shot start" "key W 1.2" "shot walk" "key Space" "wait 0.25" "shot jump" "key D
-								0.9" "wait 60" "shot minute" "wait 60" "server return
-								require(game.ServerScriptService.playerdata.PlayerDataState).get('Player')" "shot coins"
-							</div>
-							<div class="run-screen">
-								<img
-									data-frame="start"
-									src="/home/play/start.jpg"
-									width="800"
-									height="450"
-									loading="lazy"
-									alt="The starter game played offline. At 2.3 s: the character on the spawn pad, 0 coins."
-								/>
-								<img
-									data-frame="walk"
-									src="/home/play/walk.jpg"
-									width="800"
-									height="450"
-									loading="lazy"
-									alt="The starter game played offline. At 3.5 s: walked forward off the spawn pad."
-								/>
-								<img
-									data-frame="jump"
-									src="/home/play/jump.jpg"
-									width="800"
-									height="450"
-									loading="lazy"
-									alt="The starter game played offline. At 4.0 s: in the air after Space."
-								/>
-								<img
-									data-frame="minute"
-									src="/home/play/minute.jpg"
-									width="800"
-									height="450"
-									loading="lazy"
-									alt="The starter game played offline. At 65 s: turned right, 1 coin."
-								/>
-								<img
-									class="on"
-									data-frame="coins"
-									src="/home/play/coins.jpg"
-									width="800"
-									height="450"
-									loading="lazy"
-									alt="The starter game played offline. At 125 s: 2 coins."
-								/>
-								<div class="clock" aria-hidden="true">game time <b data-clock>125.2</b> s</div>
-							</div>
-							<div class="term-body run-lines">
-								<div class="cl" data-frame="start" data-at="2.3">
-									<span class="s">▣</span><span class="tx">build/play/start.png <span class="hint">at 2.3 s</span></span>
-								</div>
-								<div class="cl" data-frame="walk" data-at="3.5">
-									<span class="s">▣</span><span class="tx">build/play/walk.png <span class="hint">at 3.5 s</span></span>
-								</div>
-								<div class="cl" data-frame="jump" data-at="4.0">
-									<span class="s">▣</span><span class="tx">build/play/jump.png <span class="hint">at 4.0 s</span></span>
-								</div>
-								<div class="cl" data-frame="minute" data-at="65.0">
-									<span class="s">▣</span><span class="tx">build/play/minute.png <span class="hint">at 65.0 s</span></span>
-								</div>
-								<div class="cl" data-frame="minute" data-at="125.0">
-									<span class="s">●</span><span class="tx">server: return require(game.ServerScriptService.playerdata.PlayerDataState).get('Player')<span class="out">{"→ { coins = 2 }"}</span></span>
-								</div>
-								<div class="cl" data-frame="coins" data-at="125.0">
-									<span class="s">▣</span><span class="tx">build/play/coins.png <span class="hint">at 125.0 s</span></span>
-								</div>
-								<div class="cl done" data-frame="coins" data-at="125.2">
-									<span class="s">✓</span><span class="tx">played 125.2 s without an error</span>
-								</div>
-								<div class="cl finished" data-frame="coins" data-at="125.2">
-									<span class="s"></span><span class="tx">Finished in 5.84s</span>
-								</div>
-							</div>
-						</div>
-						<div class="term-foot"><PlayPause id="run-ctl" /></div>
-					</figure>
-				</div>
-			</section>
-
-			<section class="flag" id="flag" aria-labelledby="s-flag">
-				<div class="wrap flip-grid">
-					<div class="flip-text">
-						<h2 id="s-flag">Show it the bug.</h2>
-						<p class="aside">
-							<span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span>{" "}
-							<span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span>
-						</p>
-					</div>
-					<figure class="term-fig flip-fig reveal">
-						<div class="term">
-							<div class="term-cmd catch-cmd">
-								<span><span class="p">$ </span>mise run play --flag</span><span class="by">run by your agent</span>
-							</div>
-							<div class="run-screen flag-screen">
-								<img
-									src="/home/flag/flagged.jpg"
-									width="800"
-									height="450"
-									loading="lazy"
-									alt="The flagged moment, as the person saw it at 128.5 s: the coin counter shows 0."
-								/>
-								<img
-									class="after"
-									src="/home/flag/fixed.jpg"
-									width="800"
-									height="450"
-									loading="lazy"
-									alt="The same moment replayed after the fix: the coin counter shows 2."
-								/>
-								<div class="clock before" aria-hidden="true">your screen, flagged</div>
-								<div class="clock after" aria-hidden="true">replayed after the fix</div>
-							</div>
-							<div class="term-body">
-								<div class="cl flagged" style="--i: 0">
-									<span class="s">⚑</span><span class="tx">flagged: my coins stay at 0</span>
-								</div>
-								<div class="cl" style="--i: 1">
-									<span class="s">▣</span><span class="tx"
-										>build/flags/20261215-232419-f12780/screenshot.png <span class="hint">what was on screen</span></span
-									>
-								</div>
-								<div class="cl" style="--i: 2">
-									<span class="s">●</span><span class="tx"
-										>replayed to that moment: the screen is the same. After a fix, run this again to see it there.</span
-									>
-								</div>
-								<div class="cl note gap" style="--i: 3">
-									<span class="s">│</span><span class="tx">The agent makes the label follow the coins and runs it again.</span>
-								</div>
-								<div class="cl done gap" style="--i: 4">
-									<span class="s">▣</span><span class="tx"
-										>build/play/replay.png <span class="hint">the same moment with the code as it is now: open it, the screen differs</span></span
-									>
-								</div>
-							</div>
-						</div>
-					</figure>
 				</div>
 			</section>
 
 			<section class="setup" id="setup" aria-labelledby="s-setup">
-				<div class="wrap setup-grid">
-					<div>
+				<div class="wrap setup-band">
+					<div class="setup-head">
 						<h2 id="s-setup">One command sets it up.</h2>
 						<p class="aside">
 							<span class="sen">Start with a <span class="nw">starter game</span> or an empty project.</span>{" "}
-							<span class="sen">The starter's libraries are chosen to work together. <a class="nw" href="/add-ons/">See what it comes with</a></span>
+							<span class="sen">It asks a few questions, installs every tool pinned and makes the first commit.</span>
 						</p>
-						<div class="stacks">
-							<div>
-								<h3 class="stack-label">The starter game</h3>
-								<ul class="tools" aria-label="The starter game">
-									<li data-only="luau">Vide <span>UI</span></li>
-									<li data-only="luau">Charm <span>client state</span></li>
-									<li data-only="luau">ProfileStore <span>player data</span></li>
-									<li data-only="luau">Remo <span>typed networking</span></li>
-									<li data-only="luau">Wally <span>packages</span></li>
-									<li data-only="ts">React <span>UI</span></li>
-									<li data-only="ts">Reflex <span>client state</span></li>
-									<li data-only="ts">Lapis <span>player data</span></li>
-									<li data-only="ts">Flamework <span>services and typed networking</span></li>
-									<li>Jest in r-engine <span>tests, without Studio</span></li>
-									<li>r-interface <span>UI stories, as pictures</span></li>
-									<li>Renovate <span>updates</span></li>
-								</ul>
-							</div>
-							<div>
-								<h3 class="stack-label">Every project</h3>
-								<ul class="tools" aria-label="Every project">
-									<li data-only="luau">Luau <span>type-checked by luau-lsp</span></li>
-									<li data-only="luau">StyLua, Selene <span>format and lint</span></li>
-									<li data-only="ts">roblox-ts <span>compiled by Sloptor</span></li>
-									<li data-only="ts">ESLint, Biome <span>lint and format</span></li>
-									<li data-only="ts">pnpm <span>packages</span></li>
-									<li>Rojo <span>sync with Studio</span></li>
-									<li>mise <span>every tool, pinned and locked</span></li>
-									<li>GitHub Actions <span>CI</span></li>
-								</ul>
-							</div>
-						</div>
 					</div>
 					<figure class="term-fig">
 						<div
@@ -378,6 +338,14 @@ const description =
 						</div>
 						<div class="term-foot"><PlayPause id="term-ctl" /></div>
 					</figure>
+					<p class="setup-libs">
+						<span class="sen"
+							>The starter comes with <span data-only="luau">Vide, Charm, ProfileStore and Remo</span
+							><span data-only="ts">React, Reflex, Lapis and Flamework</span>, tests in <span class="nw">r-engine</span> and UI pictures
+							from <span class="nw">r-interface</span>.</span
+						>{" "}
+						<a class="nw" href="/add-ons/">See what it comes with</a>
+					</p>
 				</div>
 			</section>
 
@@ -450,7 +418,7 @@ const description =
 					<h2 id="s-start">Start from <span class="nw">a working game.</span></h2>
 					<Act />
 					<Agents />
-					<p class="needs">Needs Node, pnpm and git; it offers to install mise. <a href="/getting-started/">Read the docs</a></p>
+					<p class="needs">Needs Node, pnpm and git; optionally installs mise. <a href="/getting-started/">Read the docs</a></p>
 				</div>
 				<Plate class="start-stage" />
 			</section>
@@ -469,6 +437,7 @@ const description =
 			import "../home/demo.ts";
 			import "../home/terminal.ts";
 			import "../home/play-run.ts";
+			import "../home/proof.ts";
 		</script>
 	</body>
 </html>
