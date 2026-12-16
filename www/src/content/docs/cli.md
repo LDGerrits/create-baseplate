@@ -9,7 +9,7 @@ npx create-baseplate [dir] [flags]
 pnpm create baseplate [dir] [flags]
 ```
 
-`npm create` takes flags as its own, so give them with `npx`, or after `--`: `npm create baseplate -- --yes`.
+`npm create` takes flags as its own, so give them with `npx`: `npx create-baseplate my-game --yes`. It needs Node 22.12 or later.
 
 ## Creating a game
 
@@ -29,13 +29,13 @@ pnpm create baseplate [dir] [flags]
 
 An empty project takes neither `--places multi` nor `--managed full`.
 
-With `--json`, it prints the game's folder, what it did, and the next steps:
+With `--json`, it prints its version, the game's folder, what it did, and the next steps:
 
 ```json
-{ "ok": true, "dir": "/path/to/my-game", "committed": true, "nextSteps": ["cd my-game", "mise run check", "mise run dev"] }
+{ "ok": true, "version": "0.5.0", "dir": "/path/to/my-game", "committed": true, "nextSteps": ["cd my-game", "mise run play --window", "mise run dev"] }
 ```
 
-On failure it prints `{ "ok": false, "error": "..." }` and exits with 1.
+On failure it prints `{ "ok": false, "error": "..." }` and exits with 1. Cancelling a question with Ctrl-C exits with 130.
 
 ## Other commands
 
@@ -43,7 +43,7 @@ Run these in the game's folder as `npx create-baseplate <command>`. In a game, `
 
 | Command | What |
 | --- | --- |
-| `setup` | Finishes a game whose tools aren't installed, such as a fresh clone. |
+| `setup` | Finishes a game whose tools aren't installed, such as a fresh clone, whether create-baseplate made it or adopted it. |
 | `adopt` | Adds Baseplate to a game you already have ([Add it to your game](/adopt/)). Takes `--tools-only`, `--agents`, `--place <file>` for a folder with several saved places, `--no-install` and `--json`. |
 | `upgrade` | Moves the game to the latest Baseplate, then installs and checks ([Keeping it up to date](/updating/)). |
 | `sync` | Only the merge of `upgrade`, for the version you run. `--check` changes nothing and exits with 1 if anything would change. |

@@ -5,7 +5,7 @@ description: Create a game, open it with your agent, and start building.
 
 ## What you need
 
-- **Node and git.** Set git's name and email (`git config --global user.name` and `user.email`) so the first commit can be made.
+- **Node 22.12 or later, and git.** Set git's name and email (`git config --global user.name` and `user.email`) so the first commit can be made.
 - **[mise](https://mise.jdx.dev/getting-started.html)**, which installs every other tool. If you don't have it, the CLI offers to install it.
 - **Roblox Studio**, to play the game and edit the map. The checks and tests don't need it.
 
@@ -25,7 +25,7 @@ It asks a few questions:
 - **One place or several.**
 - **Which coding agents you use**, and whether to make a git repository.
 
-Then it installs the tools and makes the first commit. To skip the questions, add `-- --yes`; [the CLI](/cli/) lists every flag.
+Then it installs the tools and makes the first commit. To skip the questions, run `npx create-baseplate my-game --yes`; [the CLI](/cli/) lists every flag.
 
 Already have a game? Run the same command in its folder: see [Add it to your game](/adopt/).
 
