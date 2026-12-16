@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { checkGame, lastJson } from "../.github/scripts/run-games.ts";
 import { MAIN_VARIANTS } from "../cli/test/variants.ts";
 import { applyCorpus, corpusFlags, examplesMissing, type Language, overlaysOf, pathsMisplaced } from "./corpus.ts";
 import { run } from "./run.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
+const CLI = path.join(ROOT, "cli/dist/index.js");
 const AT_ONCE = 4;
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
@@ -49,59 +51,54 @@ const env = { ...process.env, BASEPLATE_NO_CLAUDE_PLUGIN: "1", BASEPLATE_TOOLING
 
 async function tryOne(variant: string[], index: number): Promise<boolean> {
 	const dir = path.join(base, `game-${index + 1}`);
-	const name = variant.join(" ") || "the defaults";
+	const name = `${corpus ? "the corpus in " : ""}${variant.join(" ") || "the defaults"}`;
 	const started = performance.now();
-	const created = await run(
-		"node",
-		[path.join(ROOT, "cli/dist/index.js"), dir, "--json", "--agents", "all", ...variant],
-		ROOT,
-		{
-			env,
-			echo: "none",
-		},
-	);
-	let seconds = ((performance.now() - started) / 1000).toFixed(1);
-	let result: { ok?: boolean; error?: string } = {};
-	try {
-		result = JSON.parse(created.stdout.slice(created.stdout.indexOf("{")));
-	} catch {}
+	const seconds = () => ((performance.now() - started) / 1000).toFixed(1);
 	const language: Language = variant.includes("typescript") ? "typescript" : "luau";
-	if (created.code === 0 && result.ok === true && !corpus) {
+	let output = "";
+	const quietly = async (command: string, args: string[], cwd: string) => {
+		const outcome = await run(command, args, cwd, { env, echo: "none" });
+		output += outcome.output;
+		return outcome;
+	};
+	const steps = {
+		create: async (_flags: string, at: string) => {
+			const created = await quietly("node", [CLI, at, "--json", "--agents", "all", ...variant], ROOT);
+			const result = lastJson(created.stdout);
+			if (result?.error !== undefined) output += `\n${result.error}`;
+			return { code: created.code, result };
+		},
+		mise: async (args: string[], at: string) => (await quietly("mise", args, at)).code,
+		hooksPath: async (at: string) => (await quietly("git", ["config", "core.hooksPath"], at)).stdout.trim(),
+	};
+	const fail = (failure: string, shown = output) => {
+		const why = shown.trim().split("\n").slice(-25).join("\n  ");
+		console.log(`✗ ${name} (${seconds()}s): ${dir}\n  ${failure}\n  ${why}\n  full output: ${logOf(dir, output)}`);
+		return false;
+	};
+
+	if (corpus) {
+		const created = await steps.create("", dir);
+		if (created.code !== 0) return fail(`creating the game failed (exit ${created.code})`);
+		applyCorpus(dir, language, overlays.get(variant.join(" ")));
+		const code = await steps.mise(["run", "ci"], dir);
+		if (code !== 0) return fail(`mise run ci failed on the corpus (exit ${code})`);
+	} else {
+		const { failure } = await checkGame("", dir, steps, () => {});
+		if (failure !== undefined) return fail(failure.replace(/; the (output|report) is above$/, ""));
 		const misplaced = pathsMisplaced(dir);
-		if (misplaced.length > 0) {
-			console.log(`✗ ${name}: its agent is sent to paths where the file isn't:\n  ${misplaced.join("\n  ")}`);
-			return false;
-		}
+		if (misplaced.length > 0) return fail("its agent is sent to paths where the file isn't:", misplaced.join("\n"));
 		const missing = examplesMissing(dir, language);
 		if (missing.length > 0) {
-			console.log(
-				`✗ ${name}: code examples an agent reads here are in neither the game's code nor the corpus (cli/corpus):\n  ${missing.join("\n  ")}`,
+			return fail(
+				"code examples an agent reads here are in neither the game's code nor the corpus (cli/corpus):",
+				missing.join("\n"),
 			);
-			return false;
 		}
 	}
-	if (created.code === 0 && result.ok === true && corpus) {
-		applyCorpus(dir, language, overlays.get(variant.join(" ")));
-		const checked = await run("mise", ["run", "ci"], dir, { env, echo: "none" });
-		seconds = ((performance.now() - started) / 1000).toFixed(1);
-		if (checked.code !== 0) {
-			const why = checked.output.trim().split("\n").slice(-25).join("\n  ");
-			console.log(
-				`✗ the corpus in ${name} (${seconds}s): ${dir}\n  ${why}\n  full output: ${logOf(dir, checked.output)}`,
-			);
-			return false;
-		}
-	}
-	if (created.code === 0 && result.ok === true) {
-		console.log(`✓ ${corpus ? "the corpus in " : ""}${name} (${seconds}s)${keep ? `: ${dir}` : ""}`);
-		if (!keep) fs.rmSync(dir, { recursive: true, force: true });
-		return true;
-	}
-	const why = (result.error ?? created.output).trim().split("\n").slice(-25).join("\n  ");
-	console.log(
-		`✗ ${name} (${seconds}s): ${dir}\n  ${why}\n  full output: ${logOf(dir, `${created.output}\n${result.error ?? ""}`)}`,
-	);
-	return false;
+	console.log(`✓ ${name} (${seconds()}s)${keep ? `: ${dir}` : ""}`);
+	if (!keep) fs.rmSync(dir, { recursive: true, force: true });
+	return true;
 }
 
 // A failed game stays on disk, so its whole output goes beside it; the last lines shown can miss the assertion.
