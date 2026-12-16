@@ -106,18 +106,18 @@ const description =
 					<h2 id="s-proof">It checks, plays <span class="nw">and looks.</span></h2>
 					<div class="proof-grid">
 						<div class="proof-steps">
-							<a class="proof-step" href="#panel-check" data-pane="panel-check">
-								<h3 class="proof-title">Caught before you see it.</h3>
-								<span class="proof-text"><span><span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}<span class="sen">Before it can finish, the whole check runs in seconds: it lints, runs the tests without Studio, renders the UI to pictures and <span class="nw">starts the game.</span></span>{" "}<span class="sen">Otherwise, a bug like this waits until a player joins.</span></span></span>
-							</a>
-							<a class="proof-step" href="#panel-play" data-pane="panel-play">
-								<h3 class="proof-title">It plays what it built.</h3>
-								<span class="proof-text"><span><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}<span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span></span></span>
-							</a>
-							<a class="proof-step" href="#panel-flag" data-pane="panel-flag">
-								<h3 class="proof-title">Show it the bug.</h3>
-								<span class="proof-text"><span><span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span>{" "}<span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span></span></span>
-							</a>
+							<div class="proof-step" data-pane="panel-check">
+								<h3 class="proof-title"><a href="#panel-check">Caught before you see it.</a></h3>
+								<span class="proof-text"><span><span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}<span class="sen">Before it can finish, the whole check runs in seconds: it lints, runs the tests without Studio, renders the UI to pictures and <span class="nw">starts the game.</span></span>{" "}<span class="sen">Otherwise, a bug like this waits until a player joins.</span>{" "}<a class="more nw" href="/agents/#the-check">How the check works</a></span></span>
+							</div>
+							<div class="proof-step" data-pane="panel-play">
+								<h3 class="proof-title"><a href="#panel-play">It plays what it built.</a></h3>
+								<span class="proof-text"><span><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}<span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span>{" "}<a class="more nw" href="/testing/#playing-the-game">How playing works</a></span></span>
+							</div>
+							<div class="proof-step" data-pane="panel-flag">
+								<h3 class="proof-title"><a href="#panel-flag">Show it the bug.</a></h3>
+								<span class="proof-text"><span><span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span>{" "}<span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span>{" "}<a class="more nw" href="/testing/#show-your-agent-a-bug">How flags work</a></span></span>
+							</div>
 						</div>
 						<div class="proof-panel">
 							<div class="proof-pane" id="panel-check">
@@ -351,7 +351,8 @@ const description =
 					<h2 id="s-upkeep">It can't ship, <span class="nw">or skip the check.</span></h2>
 					<p class="lede">
 						<span class="sen">A hook reads each command and edit before it runs.</span>{" "}
-						<span class="sen">What only you should decide, it refuses, and tells your agent <span class="nw">why. Its replies:</span></span>
+						<span class="sen">What only you should decide, it refuses, and tells your agent why.</span>{" "}
+						<a class="nw" href="/agents/#hooks">How the hooks work</a>
 					</p>
 					<div class="guard reveal">
 						<div class="guard-head" aria-hidden="true"><span>Your agent tries</span><span>The hook answers</span></div>

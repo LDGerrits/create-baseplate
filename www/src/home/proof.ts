@@ -1,8 +1,8 @@
 // "It checks, plays and looks.": the three figures stand one under the other in the panel, and the
 // list beside them stays on screen, opening the step of the figure at the middle of the screen, which
 // stands out from the dimmed others. Nothing appears or disappears; without JavaScript every figure
-// is there at full strength and the links jump to them.
-const steps = [...document.querySelectorAll<HTMLAnchorElement>(".proof-step")];
+// is there at full strength and the titles' links jump to them.
+const steps = [...document.querySelectorAll<HTMLElement>(".proof-step")];
 const panes = steps.map((step) => document.getElementById(step.dataset.pane ?? ""));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -27,6 +27,7 @@ if (steps.length > 0) {
 	addEventListener("resize", update);
 	steps.forEach((step, i) => {
 		step.addEventListener("click", (event) => {
+			if ((event.target as Element).closest(".more") !== null) return;
 			const pane = panes[i];
 			if (pane === null || pane === undefined) return;
 			event.preventDefault();
