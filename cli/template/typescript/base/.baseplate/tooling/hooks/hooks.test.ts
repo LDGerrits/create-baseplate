@@ -376,7 +376,7 @@ test("Cursor's hooks go through .agents/hooks/run, so the guard fails closed wit
 	};
 	for (const [event, list] of Object.entries(hooks.hooks)) {
 		for (const { command } of list) {
-			assert.match(command, /^sh \.agents\/hooks\/run \w+\.ts cursor$/, event);
+			assert.match(command, /^sh \.agents\/hooks\/run [\w-]+\.ts cursor$/, event);
 		}
 	}
 });

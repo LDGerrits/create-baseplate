@@ -5,6 +5,8 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import crossSpawn from "cross-spawn";
+import { gameRoot } from "../lib/game.ts";
+import { announceUpdate } from "../lib/updates.ts";
 import { realHost as machine, studioLauncher } from "./studio-mcp.ts";
 
 const RECORD = ".forge/studio-session.json";
@@ -332,5 +334,6 @@ if (import.meta.main) {
 		console.error(`usage: node .baseplate/tooling/scripts/studio-session.ts ${Object.keys(commands).join("|")}`);
 		process.exit(2);
 	}
+	if (name === "dev") await announceUpdate(gameRoot());
 	process.exitCode = await commands[name](realHost());
 }

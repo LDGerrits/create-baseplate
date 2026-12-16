@@ -3,9 +3,26 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { type UpdateDeps, updateNotice } from "./updates.ts";
+import { announceUpdate, highlights, type UpdateDeps, updateNotice } from "./updates.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
+const CHANGELOG = [
+	"# create-baseplate",
+	"## 0.4.0",
+	"### Minor Changes",
+	"- abc1234: The tests run with physics. More about it.",
+	"- bcd2345: Upgrade says what changed.",
+	"### Patch Changes",
+	"- cde3456: A fix nobody needs to hear about.",
+	"## 0.3.1",
+	"### Minor Changes",
+	"- def4567: Doctor checks Studio.",
+	"- ef05678: Play says what it left out.",
+	"## 0.3.0",
+	"### Minor Changes",
+	"- 0123abc: Already in the game.",
+	"",
+].join("\n\n");
 const temps: string[] = [];
 after(() => {
 	for (const dir of temps) fs.rmSync(dir, { recursive: true, force: true });
@@ -27,6 +44,7 @@ function setup(latest: string | Error = "0.4.0", over: Partial<UpdateDeps> = {})
 			if (latest instanceof Error) throw latest;
 			return latest;
 		},
+		changelog: async () => CHANGELOG,
 		git: (args) => (args.includes("--git-common-dir") ? ".git\n" : ""),
 		...over,
 	};
@@ -81,11 +99,11 @@ test("asks npm at most once a day, and says nothing offline or before the packag
 
 test("once: tells the agent of a version once a day, and again when a newer one comes", async () => {
 	const { root, deps, later } = setup();
-	assert.match((await updateNotice(root, deps, { once: true })) ?? "", /0\.4\.0/);
-	assert.equal(await updateNotice(root, deps, { once: true }), undefined);
+	assert.match((await updateNotice(root, deps, { once: "agent" })) ?? "", /0\.4\.0/);
+	assert.equal(await updateNotice(root, deps, { once: "agent" }), undefined);
 	assert.match((await updateNotice(root, deps)) ?? "", /0\.4\.0/, "doctor says it every time");
 	later(DAY + 1);
-	assert.match((await updateNotice(root, deps, { once: true })) ?? "", /0\.4\.0/);
+	assert.match((await updateNotice(root, deps, { once: "agent" })) ?? "", /0\.4\.0/);
 });
 
 test("the session-start hook asks the agent to tell the user, once a day", async () => {
@@ -106,6 +124,67 @@ test("a release is newer than its prerelease, and a later prerelease than an ear
 
 test("outside a git repository, the agent isn't told: there's nowhere to remember it was", async () => {
 	const { root, deps } = setup("0.4.0", { git: () => "" });
-	assert.equal(await updateNotice(root, deps, { once: true }), undefined);
+	assert.equal(await updateNotice(root, deps, { once: "agent" }), undefined);
 	assert.match((await updateNotice(root, deps)) ?? "", /0\.4\.0 is out/);
+});
+
+test("the news is the first sentence of each major and minor change since the game's version, newest first", () => {
+	assert.deepEqual(highlights(CHANGELOG, "0.3.0", "0.4.0"), [
+		"The tests run with physics.",
+		"Upgrade says what changed.",
+		"Doctor checks Studio.",
+		"Play says what it left out.",
+	]);
+	assert.deepEqual(highlights(CHANGELOG, "0.3.1", "0.4.0").length, 2);
+});
+
+test("the agent's notice lists three changes and counts the rest; without the changelog it still says there's an update", async () => {
+	const { root, deps } = setup();
+	const notice = (await updateNotice(root, deps)) ?? "";
+	assert.match(
+		notice,
+		/What's new:\n- The tests run with physics\.\n- Upgrade says what changed\.\n- Doctor checks Studio\.\n- and 1 more$/,
+	);
+	const offline = setup("0.4.0", {
+		changelog: async () => {
+			throw new Error("offline");
+		},
+	});
+	const plain = (await updateNotice(offline.root, offline.deps)) ?? "";
+	assert.match(plain, /0\.4\.0 is out/);
+	assert.doesNotMatch(plain, /What's new/);
+});
+
+test("mise run dev tells the person once a day, apart from the agent, and never fails", async () => {
+	const { root, deps, later } = setup();
+	const said: string[] = [];
+	await announceUpdate(root, (text) => said.push(text), deps);
+	await announceUpdate(root, (text) => said.push(text), deps);
+	assert.equal(said.length, 1);
+	assert.match(
+		said[0] ?? "",
+		/^↑ create-baseplate 0\.4\.0 is out; this game is on 0\.3\.0\.\n  What's new:\n  - The tests run with physics\./,
+	);
+	assert.match(said[0] ?? "", /ask your agent to update Baseplate, or run pnpm dlx create-baseplate@latest upgrade/);
+	assert.match((await updateNotice(root, deps, { once: "agent" })) ?? "", /0\.4\.0/, "the agent is told too");
+	later(DAY + 1);
+	await announceUpdate(root, (text) => said.push(text), deps);
+	assert.equal(said.length, 2);
+	const broken = setup("0.4.0", {
+		git: () => {
+			throw new Error("no git");
+		},
+	});
+	await announceUpdate(broken.root, () => assert.fail("nothing to say"), broken.deps);
+});
+
+test("the session notice reaches each agent tool the way it reads context", async () => {
+	const { sessionOutput } = await import("../hooks/update-notice.ts");
+	assert.equal(sessionOutput("claude", "hi"), "hi");
+	assert.equal(sessionOutput("codex", "hi"), "hi");
+	assert.deepEqual(JSON.parse(sessionOutput("gemini", "hi")), {
+		hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: "hi" },
+	});
+	assert.deepEqual(JSON.parse(sessionOutput("cursor", "hi")), { additional_context: "hi" });
+	assert.deepEqual(JSON.parse(sessionOutput("copilot", "hi")), { additionalContext: "hi" });
 });
