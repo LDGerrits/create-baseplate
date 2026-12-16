@@ -111,7 +111,7 @@ const description =
 							</div>
 							<div class="proof-step" data-pane="panel-play">
 								<h3 class="proof-title"><a href="#panel-play">It plays what it built.</a></h3>
-								<span class="proof-text"><span><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}<span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span>{" "}<a class="more nw" href="/testing/#playing-the-game">Read more</a></span></span>
+								<span class="proof-text"><span><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}<span class="sen">Five minutes of play take <span class="nw">ten seconds,</span> and every script error comes back.</span>{" "}<a class="more nw" href="/testing/#playing-the-game">Read more</a></span></span>
 							</div>
 							<div class="proof-step" data-pane="panel-flag">
 								<h3 class="proof-title"><a href="#panel-flag">Show it the bug.</a></h3>
@@ -154,12 +154,11 @@ const description =
 								</figure>
 							</div>
 							<div class="proof-pane" id="panel-play">
-								<figure class="term-fig play-run" aria-label="A run of mise run play on the starter game: each picture is the moment its line names">
+								<figure class="term-fig play-run" aria-label="A run of mise run play on the shop from the session above: each picture is the moment its line names">
 									<div class="term">
 										<div class="term-cmd play-cmd">
-											<span class="p">$ </span>mise run play "shot start" "key W 1.2" "shot walk" "key Space" "wait 0.25" "shot jump" "key D
-											0.9" "wait 60" "shot minute" "wait 60" "server return
-											require(game.ServerScriptService.playerdata.PlayerDataState).get('Player')" "shot coins"
+											<span class="p">$ </span>mise run play "shot start" "wait 300" "shot coins" "click Shop" "shot shop" "click Buy" "shot
+											bought" "server return game.Players:GetPlayers()[1].Character.Humanoid.WalkSpeed" "click Close" "key W 2" "shot walked"
 										</div>
 										<div class="run-screen">
 											<img
@@ -168,67 +167,75 @@ const description =
 												width="800"
 												height="450"
 												loading="lazy"
-												alt="The starter game played offline. At 2.3 s: the character on the spawn pad, 0 coins."
+												alt="The shop played offline. At 2.3 s: the player on the spawn pad, 0 coins."
 											/>
 											<img
-												data-frame="walk"
-												src="/home/play/walk.jpg"
-												width="800"
-												height="450"
-												loading="lazy"
-												alt="The starter game played offline. At 3.5 s: walked forward off the spawn pad."
-											/>
-											<img
-												data-frame="jump"
-												src="/home/play/jump.jpg"
-												width="800"
-												height="450"
-												loading="lazy"
-												alt="The starter game played offline. At 4.0 s: in the air after Space."
-											/>
-											<img
-												data-frame="minute"
-												src="/home/play/minute.jpg"
-												width="800"
-												height="450"
-												loading="lazy"
-												alt="The starter game played offline. At 65 s: turned right, 1 coin."
-											/>
-											<img
-												class="on"
 												data-frame="coins"
 												src="/home/play/coins.jpg"
 												width="800"
 												height="450"
 												loading="lazy"
-												alt="The starter game played offline. At 125 s: 2 coins."
+												alt="The shop played offline. At 302 s: 5 coins, a coin a minute."
 											/>
-											<div class="clock" aria-hidden="true">game time <b data-clock>125.2</b> s</div>
+											<img
+												data-frame="shop"
+												src="/home/play/shop.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The shop played offline. At 302.8 s: the shop open."
+											/>
+											<img
+												data-frame="bought"
+												src="/home/play/bought.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The shop played offline. At 303.3 s: the boost bought, counting down, 0 coins."
+											/>
+											<img class="on"
+												data-frame="walked"
+												src="/home/play/walked.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The shop played offline. At 305.9 s: walked for 2 s with the boost."
+											/>
+											<div class="clock" aria-hidden="true">game time <b data-clock>306.1</b> s</div>
 										</div>
 										<div class="term-body run-lines">
 											<div class="cl" data-frame="start" data-at="2.3">
 												<span class="s">▣</span><span class="tx">build/play/start.png <span class="hint">at 2.3 s</span></span>
 											</div>
-											<div class="cl" data-frame="walk" data-at="3.5">
-												<span class="s">▣</span><span class="tx">build/play/walk.png <span class="hint">at 3.5 s</span></span>
+											<div class="cl" data-frame="coins" data-at="302.3">
+												<span class="s">▣</span><span class="tx">build/play/coins.png <span class="hint">at 302.3 s</span></span>
 											</div>
-											<div class="cl" data-frame="jump" data-at="4.0">
-												<span class="s">▣</span><span class="tx">build/play/jump.png <span class="hint">at 4.0 s</span></span>
+											<div class="cl" data-frame="coins" data-at="302.5">
+												<span class="s">●</span><span class="tx">clicked Shop</span>
 											</div>
-											<div class="cl" data-frame="minute" data-at="65.0">
-												<span class="s">▣</span><span class="tx">build/play/minute.png <span class="hint">at 65.0 s</span></span>
+											<div class="cl" data-frame="shop" data-at="302.8">
+												<span class="s">▣</span><span class="tx">build/play/shop.png <span class="hint">at 302.8 s</span></span>
 											</div>
-											<div class="cl" data-frame="minute" data-at="125.0">
-												<span class="s">●</span><span class="tx">server: return require(game.ServerScriptService.playerdata.PlayerDataState).get('Player')<span class="out">{"→ { coins = 2 }"}</span></span>
+											<div class="cl" data-frame="shop" data-at="303.0">
+												<span class="s">●</span><span class="tx">clicked Buy</span>
 											</div>
-											<div class="cl" data-frame="coins" data-at="125.0">
-												<span class="s">▣</span><span class="tx">build/play/coins.png <span class="hint">at 125.0 s</span></span>
+											<div class="cl" data-frame="bought" data-at="303.3">
+												<span class="s">▣</span><span class="tx">build/play/bought.png <span class="hint">at 303.3 s</span></span>
 											</div>
-											<div class="cl done" data-frame="coins" data-at="125.2">
-												<span class="s">✓</span><span class="tx">played 125.2 s without an error</span>
+											<div class="cl" data-frame="bought" data-at="303.3">
+												<span class="s">●</span><span class="tx">server: return game.Players:GetPlayers()[1].Character.Humanoid.WalkSpeed<span class="out">{"→ 32"}</span></span>
 											</div>
-											<div class="cl finished" data-frame="coins" data-at="125.2">
-												<span class="s"></span><span class="tx">Finished in 5.84s</span>
+											<div class="cl" data-frame="bought" data-at="303.5">
+												<span class="s">●</span><span class="tx">clicked Close</span>
+											</div>
+											<div class="cl" data-frame="walked" data-at="305.9">
+												<span class="s">▣</span><span class="tx">build/play/walked.png <span class="hint">at 305.9 s</span></span>
+											</div>
+											<div class="cl done" data-frame="walked" data-at="306.1">
+												<span class="s">✓</span><span class="tx">played 306.1 s without an error</span>
+											</div>
+											<div class="cl finished" data-frame="walked" data-at="306.1">
+												<span class="s"></span><span class="tx">Finished in 9.89s</span>
 											</div>
 										</div>
 									</div>
