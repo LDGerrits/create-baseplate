@@ -16,6 +16,7 @@ import {
 	adoptKit,
 	adoptTools,
 	asAdopted,
+	INSTALL,
 	placeToAdopt,
 	templatePin,
 } from "../../domain/adopt/adopt.ts";
@@ -205,6 +206,10 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const lockfile = LOCKFILES[manager];
 	const lockBefore = lockfile === undefined ? undefined : readIfThere(path.join(options.dir, lockfile));
 	if (canInstall && extractError === undefined) {
+		// The kit's install takes the project's packages from its lockfile, which it must have first.
+		if (project.language === "typescript" && lockBefore === undefined) {
+			await step("Locking the project's packages", "mise", ["exec", "--", ...INSTALL[manager].fresh.split(" ")]);
+		}
 		await step("Setting up", "mise", ["run", "install"]);
 		if (installError === undefined) {
 			spinner.message("Running the check once, to see which steps the project's code already fails");
@@ -300,10 +305,17 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 			? ["git status   (commit your own changes first, then:)", `${addByName} && git commit -m "Add Baseplate"`]
 			: ['git add -A && git commit -m "Add Baseplate"']),
 	];
+	const failing = baseline?.failing?.map(({ step }) => step) ?? [];
+	const failure =
+		installError ??
+		(failing.length === 0
+			? undefined
+			: `Baseplate is added, but \`mise run check\` fails on the project's code in ${failing.join(", ")}: fix what the warnings above show, then run it again.`);
 	if (options.json) {
 		console.log(
 			JSON.stringify({
-				ok: true,
+				ok: failure === undefined,
+				...(failure === undefined ? {} : { adopted: true, error: failure }),
 				dir: options.dir,
 				adoption: options.adoption,
 				projectFile: project.projectFile,
@@ -322,15 +334,16 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 				nextSteps,
 			}),
 		);
-		return 0;
+		return failure === undefined ? 0 : 1;
 	}
 	logger.success(
 		`Added Baseplate's ${options.adoption === "agents" ? "tools and agent setup" : "tools"} to ${options.dir}${project.manager === undefined ? "" : `, with ${project.manager.file}'s pins`}`,
 	);
 	for (const warning of warnings) logger.warn(warning);
+	if (failure !== undefined) logger.error(failure);
 	logger.info(`Next:\n${nextSteps.map((step) => `  ${pc.cyan(step)}`).join("\n")}`);
 	logger.info(pc.dim(`create-baseplate ${version}`));
-	return 0;
+	return failure === undefined ? 0 : 1;
 }
 
 const LOCKFILES: Record<string, string> = {

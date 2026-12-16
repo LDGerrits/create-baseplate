@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { type PackageManager, packageManagerOf } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { managerPins, type Pins } from "../../../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 import { readRecord } from "../game/origin.ts";
 
@@ -20,8 +21,6 @@ export interface ExistingProject {
 	compiler: boolean;
 	node: NodeSide | undefined;
 }
-
-export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
 
 export interface NodeSide {
 	manager: PackageManager;
@@ -51,23 +50,6 @@ export function eslintSetup(
 		};
 	}
 	return { ok: false, problem: undefined, major };
-}
-
-const LOCKFILES: [string, PackageManager][] = [
-	["pnpm-lock.yaml", "pnpm"],
-	["yarn.lock", "yarn"],
-	["bun.lock", "bun"],
-	["bun.lockb", "bun"],
-	["package-lock.json", "npm"],
-];
-
-export function packageManagerOf(
-	field: unknown,
-	files: string[],
-): { manager: PackageManager; version: string | undefined } {
-	const named = typeof field === "string" ? /^(pnpm|npm|yarn|bun)@(\d[^+\s]*)/.exec(field) : null;
-	if (named?.[1] !== undefined) return { manager: named[1] as PackageManager, version: named[2] };
-	return { manager: LOCKFILES.find(([file]) => files.includes(file))?.[1] ?? "npm", version: undefined };
 }
 
 const PACKAGES = new Set(["Packages", "ServerPackages", "DevPackages", "node_modules", "include", "out", "build"]);
@@ -133,7 +115,7 @@ export function detectProject(dir: string): ExistingProject | undefined {
 		return undefined;
 	}
 	const project = projectFile === undefined ? undefined : readJson(path.join(dir, projectFile));
-	const { manager: packageManager, version: managerVersion } = packageManagerOf(pkg?.packageManager, files);
+	const { manager: packageManager, version: managerVersion } = packageManagerOf(dir, pkg?.packageManager);
 	const eslint = eslintSetup({ ...pkg?.dependencies, ...pkg?.devDependencies }.eslint, files);
 	const node: NodeSide | undefined =
 		pkg === undefined

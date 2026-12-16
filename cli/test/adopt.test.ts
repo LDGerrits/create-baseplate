@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { adoptAgents, adoptKit, adoptTools, ignoreGenerated, limitTsconfig } from "../src/domain/adopt/adopt.ts";
-import { detectProject, eslintSetup, packageManagerOf } from "../src/domain/adopt/detect.ts";
+import { detectProject, eslintSetup } from "../src/domain/adopt/detect.ts";
 import {
 	extractPlace,
 	missingServices,
@@ -14,6 +14,7 @@ import {
 	syncbackProblem,
 } from "../src/domain/adopt/place.ts";
 import { modelOf } from "../src/domain/kit/kit.ts";
+import { packageManagerOf } from "../template/shared/.baseplate/tooling/lib/game.ts";
 import { parsePins, pinDrift } from "../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 import { CLI, create, GAMES, GIT_IDENTITY, needGames, recordOf, saveRecord, tempDir, test } from "./helpers.ts";
 
@@ -480,10 +481,57 @@ function robloxTsProject(files: Record<string, string | undefined> = {}): string
 	});
 }
 
+/** A mise that records what it was asked to run and fails `fails`, so adopt's install can be tested without one. */
+function fakeMise(fails = "nothing fails"): { env: NodeJS.ProcessEnv; calls: () => string[] } {
+	const bin = tempDir();
+	const log = path.join(bin, "calls.txt");
+	fs.writeFileSync(
+		path.join(bin, "mise"),
+		`#!/bin/sh\necho "$*" >> '${log}'\ncase "$*" in *'${fails}'*) echo "it broke" >&2; exit 1;; esac\n`,
+		{ mode: 0o755 },
+	);
+	return {
+		env: { ...process.env, ...GIT_IDENTITY, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}` },
+		calls: () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n") : []),
+	};
+}
+
+const adoptInstalling = (dir: string, env: NodeJS.ProcessEnv) => {
+	needGames();
+	return spawnSync("node", [CLI, "adopt", dir, "--json", "--agents", "claude"], { encoding: "utf8", env });
+};
+
+test("adopt locks a roblox-ts project's packages when it has no lockfile, before the frozen install", () => {
+	const dir = robloxTsProject({ "pnpm-lock.yaml": undefined });
+	const mise = fakeMise();
+	const result = adoptInstalling(dir, mise.env);
+	assert.equal(result.status, 0, result.stdout + result.stderr);
+	const calls = mise.calls();
+	const locking = calls.indexOf("exec -- pnpm install");
+	assert.ok(locking >= 0 && locking < calls.indexOf("run install"), calls.join("\n"));
+});
+
+test("adopt fails, with ok false, when the install fails", () => {
+	const mise = fakeMise("run install");
+	const result = adoptInstalling(rojoProject(), mise.env);
+	assert.equal(result.status, 1);
+	const output = JSON.parse(result.stdout) as { ok: boolean; adopted: boolean; error: string; installed: boolean };
+	assert.equal(output.ok, false);
+	assert.equal(output.adopted, true, "Baseplate's files are there");
+	assert.equal(output.installed, false);
+	assert.match(output.error, /mise run install failed:\nit broke/);
+});
+
 test("detects a roblox-ts project's package manager and code", () => {
-	assert.deepEqual(packageManagerOf("pnpm@9.15.0+sha512.abc", []), { manager: "pnpm", version: "9.15.0" });
-	assert.deepEqual(packageManagerOf(undefined, ["yarn.lock"]), { manager: "yarn", version: undefined });
-	assert.deepEqual(packageManagerOf(undefined, []), { manager: "npm", version: undefined });
+	const empty = tempDir();
+	assert.deepEqual(packageManagerOf(empty, "pnpm@9.15.0+sha512.abc"), {
+		manager: "pnpm",
+		version: "9.15.0",
+		lockfile: undefined,
+	});
+	assert.deepEqual(packageManagerOf(empty, undefined), { manager: "pnpm", version: undefined, lockfile: undefined });
+	fs.writeFileSync(path.join(empty, "yarn.lock"), "");
+	assert.deepEqual(packageManagerOf(empty, undefined), { manager: "yarn", version: undefined, lockfile: "yarn.lock" });
 	const project = detectProject(robloxTsProject());
 	assert.equal(project?.language, "typescript");
 	assert.deepEqual(project?.sources, ["src"], "the TypeScript, not out/ or include/");

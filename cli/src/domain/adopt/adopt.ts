@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { PackageManager } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { generatedProjects } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { mergeJson, stringifyLike } from "../../base/json-text.ts";
 import { readJsonc } from "../../base/jsonc.ts";
@@ -15,7 +16,7 @@ import { kitOf, type Model, modelOf } from "../kit/kit.ts";
 import { addTools, readTools, replaceToolValue } from "../kit/mise-file.ts";
 import { kitMise } from "../kit/project-files.ts";
 import { TASK_CONFIG } from "../kit/tasks.ts";
-import type { ExistingProject, PackageManager } from "./detect.ts";
+import type { ExistingProject } from "./detect.ts";
 
 export type Adoption = "agents" | "tools";
 
