@@ -348,57 +348,44 @@ const description =
 
 			<section class="upkeep" id="upkeep" aria-labelledby="s-upkeep">
 				<div class="wrap">
-					<h2 id="s-upkeep">Safe, and kept current.</h2>
-					<ul class="cards">
-						<li class="card">
-							<h3>You ship, not the agent.</h3>
-							<p>A hook stops publishing, Studio's Open Cloud tools and code that reaches <span class="nw">live data.</span></p>
-							<div class="term card-term reveal" aria-hidden="true">
-								<div class="term-cmd"><span class="p">$ </span>mise run publish</div>
-								<div class="term-body">
-									<div class="cl fail" style="--i: 0"><span class="s">✗</span><span class="tx">Publishing replaces the game players join. Only a person publishes, with <span class="cmd">mise run publish</span> or a tag: tell the user it's ready.</span></div>
-								</div>
-							</div>
-						</li>
-						<li class="card">
-							<h3>Upgrades in one command.</h3>
-							<p>It moves the game to the latest release, merging your edits and <span class="nw">saying what changed.</span></p>
-							<div class="term card-term reveal" aria-hidden="true">
-								<div class="term-cmd"><span class="p">$ </span>pnpm dlx create-baseplate@latest upgrade</div>
-								<div class="term-body">
-									<div class="cl" style="--i: 0"><span class="s">│</span><span class="tx">Upgrading the game from create-baseplate 0.2.0 to 0.3.0.</span></div>
-									<div class="cl" style="--i: 1"><span class="s">│</span><span class="tx">replaced .baseplate/tooling</span></div>
-									<div class="cl" style="--i: 2"><span class="s">│</span><span class="tx">updated AGENTS.md</span></div>
-									<div class="cl done" style="--i: 3"><span class="s">◇</span><span class="tx">The game is on create-baseplate 0.3.0.</span></div>
-								</div>
-							</div>
-						</li>
-						<li class="card">
-							<h3>Docs for its version.</h3>
-							<p>Baseplate's docs, offline, for the version <span class="nw">the game is on.</span></p>
-							<div class="term card-term reveal" aria-hidden="true">
-								<div class="term-cmd"><span class="p">$ </span>mise run doc</div>
-								<div class="term-body">
-									<div class="cl topic" style="--i: 0"><span class="k">testing</span><span class="tx">Specs, end-to-end tests and engine specs, offline in r-engine or in real Roblox.</span></div>
-									<div class="cl topic" style="--i: 1"><span class="k">ui</span><span class="tx">React (TypeScript) or Vide (Luau) components, stories, and checking them as pictures without Studio.</span></div>
-									<div class="cl topic" style="--i: 2"><span class="k">world-and-studio</span><span class="tx">Where the map lives, in Studio or as files, and how an agent builds in Studio.</span></div>
-									<div class="cl topic" style="--i: 3"><span class="k">publishing</span><span class="tx">Build the place file and publish it to Roblox, from Studio or the command line.</span></div>
-								</div>
-							</div>
-						</li>
-						<li class="card">
-							<h3>It says what's broken.</h3>
-							<p>It checks the tools, packages and Studio, and <span class="nw">prints each fix.</span></p>
-							<div class="term card-term reveal" aria-hidden="true">
-								<div class="term-cmd"><span class="p">$ </span>mise run doctor</div>
-								<div class="term-body">
-									<div class="cl done" style="--i: 0"><span class="s">✓</span><span class="tx">The pinned tools are installed</span></div>
-									<div class="cl done" style="--i: 1"><span class="s">✓</span><span class="tx">The commit hook runs the check</span></div>
-									<div class="cl warn" style="--i: 2"><span class="s">!</span><span class="tx">Studio's MCP server isn't registered with Claude Code.<span class="fix">fix: mise run install</span></span></div>
-								</div>
-							</div>
-						</li>
-					</ul>
+					<h2 id="s-upkeep">It can't ship, <span class="nw">or skip the check.</span></h2>
+					<p class="lede">
+						<span class="sen">A hook reads each command and edit before it runs.</span>{" "}
+						<span class="sen">What only you should decide, it refuses, and tells your agent <span class="nw">why. Its replies:</span></span>
+					</p>
+					<div class="guard reveal">
+						<div class="guard-head" aria-hidden="true"><span>Your agent tries</span><span>The hook answers</span></div>
+						<ul class="guard-rows">
+							<li class="guard-row" style="--i: 0">
+								<span class="guard-try"><span class="guard-kind">A command</span><code>mise run publish</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Publishing replaces the game players join. Only a person publishes, with <code>mise run publish</code> or a tag (see <code>mise run doc publishing</code>): tell the user it's ready.</p>
+							</li>
+							<li class="guard-row" style="--i: 1">
+								<span class="guard-try"><span class="guard-kind">A tool of Studio's MCP</span><code>open_cloud_invoke</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Open Cloud acts on the live game: publishing, restarting servers, products, player data. Only a person does that: tell the user what you would run and why.</p>
+							</li>
+							<li class="guard-row" style="--i: 2">
+								<span class="guard-try"><span class="guard-kind">A command</span><code>git commit --no-verify</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>The commit hook runs the check on what you commit; commit without <span class="nw">--no-verify,</span> and fix what it reports.</p>
+							</li>
+							<li class="guard-row" style="--i: 3">
+								<span class="guard-try"><span class="guard-kind">An edit to .baseplate/project.json</span><code>{'"check": { "off": { "selene": … } }'}</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Turning off the check's step <code>selene</code> is the user's call: fix what it reports, or ask the user whether this project should skip it.</p>
+							</li>
+							<li class="guard-row" style="--i: 4">
+								<span class="guard-try"><span class="guard-kind">A command</span><code>cat .env</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>.env holds secret keys: don't print it. .env.example lists the names it can hold; ask the user which are set.</p>
+							</li>
+						</ul>
+					</div>
+					<div class="current">
+						<h3>And it stays current.</h3>
+						<ul>
+							<li><code>create-baseplate upgrade</code> moves the game to the latest release, merging your edits and <span class="nw">saying what changed.</span></li>
+							<li><code>mise run doc</code> reads Baseplate's docs offline, for <span class="nw">the game's version.</span></li>
+							<li><code>mise run doctor</code> checks the tools, packages and Studio, and <span class="nw">prints each fix.</span></li>
+						</ul>
+					</div>
 				</div>
 			</section>
 
