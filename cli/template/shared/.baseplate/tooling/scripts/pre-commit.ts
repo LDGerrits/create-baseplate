@@ -7,7 +7,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { commitSkip, stagedFiles } from "../lib/fingerprint.ts";
-import { toolsOf } from "../lib/game.ts";
+import { type Tools, toolsOf } from "../lib/game.ts";
+import { type Known, readCheckKnown, readCheckOff } from "../lib/rules.ts";
 import { checkCommands } from "../lib/the-check.ts";
 
 const quoted = (files: string[]) => files.map((file) => JSON.stringify(file)).join(" ");
@@ -32,69 +33,86 @@ const commands = (prefix: string, files: string[]) => {
 };
 const ours = (file: string) => !path.relative(process.cwd(), file).split(path.sep).includes(".baseplate");
 
-function format(files: readonly string[]) {
+/**
+ * The formatters' commands for the staged files, leaving alone what the check does: a formatter
+ * `check.off` turns off, and a file whose unformatted stretches `check.known` records.
+ */
+export function formatCommands(
+	files: readonly string[],
+	{ tools, known, off }: { tools: Pick<Tools, "stylua" | "biome">; known: Known; off: Record<string, string> },
+): string[] {
 	const present = files.filter((file) => fs.existsSync(file) && ours(file));
-	const { stylua, biome } = toolsOf(process.cwd());
+	const formats = (step: string, file: string) =>
+		!(step in off) && !(path.relative(process.cwd(), file).split(path.sep).join("/") in (known[step] ?? {}));
 	return [
-		...(stylua
+		...(tools.stylua
 			? commands(
 					"stylua",
-					present.filter((file) => /\.luau?$/.test(file)),
+					present.filter((file) => /\.luau?$/.test(file) && formats("stylua", file)),
 				)
 			: []),
-		...(biome
+		...(tools.biome
 			? commands(
 					"biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
-					present.filter((file) => !/\.luau?$/.test(file)),
+					present.filter((file) => !/\.luau?$/.test(file) && formats("format", file)),
 				)
 			: []),
 	];
 }
 
-const skip = commitSkip(process.cwd(), stagedFiles(process.cwd()));
-if (skip !== undefined) {
-	console.log(`pre-commit: check skipped: ${skip}.`);
-	process.exit(0);
-}
+const format = (files: readonly string[]) =>
+	formatCommands(files, {
+		tools: toolsOf(process.cwd()),
+		known: readCheckKnown(process.cwd()),
+		off: readCheckOff(process.cwd()),
+	});
 
-const staged = spawnSync("git", ["diff", "--cached", "--name-only", "--relative", "--diff-filter=D", "-z"], {
-	encoding: "utf8",
-});
-const kept = staged.stdout.split("\0").filter((file) => file !== "" && fs.existsSync(file));
-
-const backup = fs.mkdtempSync(path.join(os.tmpdir(), "pre-commit-"));
-for (const file of kept) {
-	fs.mkdirSync(path.dirname(path.join(backup, file)), { recursive: true });
-	fs.copyFileSync(file, path.join(backup, file));
-}
-
-const lintStaged = await import("lint-staged").then(
-	(module) => module.default,
-	(error: Error) => {
-		console.error(`pre-commit: couldn't load lint-staged (${error.message}). Run \`mise run install\` first.`);
-	},
-);
-const passed =
-	lintStaged !== undefined &&
-	(await lintStaged({
-		config: { "*": [format, () => checkCommands("ci").map((command) => command.join(" "))] },
-		hideAll: true,
-		diffFilter: "ACMRD",
-		quiet: true,
-	}).catch((error: Error) => {
-		console.error("pre-commit: lint-staged couldn't run:", error);
-		return false;
-	}));
-
-for (const file of kept) {
-	if (!fs.existsSync(file)) {
-		fs.mkdirSync(path.dirname(file), { recursive: true });
-		fs.copyFileSync(path.join(backup, file), file);
+if (import.meta.main) {
+	const skip = commitSkip(process.cwd(), stagedFiles(process.cwd()));
+	if (skip !== undefined) {
+		console.log(`pre-commit: check skipped: ${skip}.`);
+		process.exit(0);
 	}
-}
-fs.rmSync(backup, { recursive: true, force: true });
-if (!passed)
-	console.error(
-		"pre-commit: the commit stopped; the check's output, if any, is above. Run `mise run ci` to see it again.",
+
+	const staged = spawnSync("git", ["diff", "--cached", "--name-only", "--relative", "--diff-filter=D", "-z"], {
+		encoding: "utf8",
+	});
+	const kept = staged.stdout.split("\0").filter((file) => file !== "" && fs.existsSync(file));
+
+	const backup = fs.mkdtempSync(path.join(os.tmpdir(), "pre-commit-"));
+	for (const file of kept) {
+		fs.mkdirSync(path.dirname(path.join(backup, file)), { recursive: true });
+		fs.copyFileSync(file, path.join(backup, file));
+	}
+
+	const lintStaged = await import("lint-staged").then(
+		(module) => module.default,
+		(error: Error) => {
+			console.error(`pre-commit: couldn't load lint-staged (${error.message}). Run \`mise run install\` first.`);
+		},
 	);
-process.exit(passed ? 0 : 1);
+	const passed =
+		lintStaged !== undefined &&
+		(await lintStaged({
+			config: { "*": [format, () => checkCommands("ci").map((command) => command.join(" "))] },
+			hideAll: true,
+			diffFilter: "ACMRD",
+			quiet: true,
+		}).catch((error: Error) => {
+			console.error("pre-commit: lint-staged couldn't run:", error);
+			return false;
+		}));
+
+	for (const file of kept) {
+		if (!fs.existsSync(file)) {
+			fs.mkdirSync(path.dirname(file), { recursive: true });
+			fs.copyFileSync(path.join(backup, file), file);
+		}
+	}
+	fs.rmSync(backup, { recursive: true, force: true });
+	if (!passed)
+		console.error(
+			"pre-commit: the commit stopped; the check's output, if any, is above. Run `mise run ci` to see it again.",
+		);
+	process.exit(passed ? 0 : 1);
+}

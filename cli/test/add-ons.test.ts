@@ -268,7 +268,7 @@ test("lays out a multi-place game in projects/", () => {
 	);
 	assert.doesNotMatch(
 		agents,
-		/(?<!each place's )`(src\/(?!world\.d\.ts`)|world\/Workspace|tests\/e2e\/<feature>)/,
+		/(?<!(?:each|one) place's )`(src\/(?!world\.d\.ts`)|world\/Workspace|tests\/e2e\/<feature>)/,
 		"no single-place paths left",
 	);
 	assert.match(read(".agents/skills/edit-world/SKILL.md"), /^# .+\n\n> This game has several places/m);

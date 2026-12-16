@@ -2,8 +2,8 @@
 # Starts one of the hooks in .baseplate/tooling/hooks/ with the project's pinned Node, for every agent tool:
 #   .agents/hooks/run guard.ts <format>
 # It runs from the project folder whichever folder the tool started it in, and finds mise on the
-# PATH or where mise's installer puts it (~/.local/bin), which apps started outside a shell may not
-# have on their PATH. Without mise, or when the hook itself fails, it lets the agent carry on rather
+# PATH or where mise's installer or Homebrew puts it (~/.local/bin, /opt/homebrew/bin), which apps
+# started outside a shell may not have on their PATH. Without mise, or when the hook itself fails, it lets the agent carry on rather
 # than blocking every command, except the guard: it still blocks Studio's live tools and publishing,
 # which nothing else stops.
 hook=$1
@@ -25,17 +25,19 @@ failed() {
 }
 
 # Cursor and Copilot also run Claude Code's hooks (.claude/settings.json) besides their own, with
-# their own payload (Cursor's fields, or Copilot's numeric timestamp): the Claude copy stands down, or every hook would run twice and the stop check
+# their own payload (Cursor's fields, or Copilot's timestamp, a number or an ISO string; Claude Code
+# and Codex send none): the Claude copy stands down, or every hook would run twice and the stop check
 # would ignore Cursor's limit on follow-ups.
-if [ "$1" = claude ] && printf '%s' "$input" | grep -Eq '"(cursor_version|loop_count|toolArgs)" *:|"timestamp" *: *[0-9]'; then
+if [ "$1" = claude ] && printf '%s' "$input" | grep -Eq '"(cursor_version|loop_count|toolArgs|timestamp)" *:'; then
 	exit 0
 fi
 
 cd "$(dirname "$0")/../.." 2>/dev/null || failed "$@"
 if ! mise=$(command -v mise 2>/dev/null); then
 	mise="$HOME/.local/bin/mise"
+	[ -x "$mise" ] || [ ! -x /opt/homebrew/bin/mise ] || mise=/opt/homebrew/bin/mise
 	# The hooks start mise's tools, and mise itself, by name.
-	PATH="$PATH:$HOME/.local/bin"
+	PATH="$PATH:$(dirname "$mise")"
 	export PATH
 fi
 # A Rokit, Aftman or Foreman shim answers for any tool name, and fails outside its own project

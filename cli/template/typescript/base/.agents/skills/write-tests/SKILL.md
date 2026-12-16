@@ -36,6 +36,10 @@ Jest tests, `<name>.spec.ts` beside the code, written with `@rbxts/jest-globals`
 Jest tests, `<name>.spec.ts` beside the code, written with the project's Jest package (`@rbxts/jest` and its globals): import them the way its existing specs do.
 <!-- end -->
 
+A module keeps its state between tests: to start each test fresh, call `jest.resetModules()` in `beforeEach` and require the module again through its instance, `require(script.Parent!.FindFirstChild("counter") as ModuleScript) as typeof import("./counter")`; an `import` is loaded once.
+
+`@rbxts/jest` is jest-lua with types: Jest's API with Luau names where they differ, such as `expect(x).never.toBe(y)` for `.not` and `toBeNil`. Its docs: https://jsdotlua.github.io/jest-lua/.
+
 <!-- when: starter=true -->
 ## End-to-end tests
 

@@ -30,6 +30,15 @@
 				"timeoutSec": 30
 			}
 		],
+		"preCompact": [
+			{
+				"type": "command",
+				"bash": "sh .agents/hooks/run skill-rules.ts copilot",
+				"powershell": "if (Get-Command mise -ErrorAction SilentlyContinue) { mise exec --quiet -- node .baseplate/tooling/hooks/skill-rules.ts copilot }; exit 0",
+				"cwd": ".",
+				"timeoutSec": 10
+			}
+		],
 		"agentStop": [
 			{
 				"type": "command",

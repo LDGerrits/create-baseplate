@@ -1,6 +1,6 @@
 ---
 description: UI components and their stories
-globs: **/*.story.luau,**/*.storybook.luau,**/client/**/*.luau
+globs: **/*.story.luau,**/*.storybook.luau,**/client/App.luau,**/ui/**/*.luau
 alwaysApply: false
 ---
 
