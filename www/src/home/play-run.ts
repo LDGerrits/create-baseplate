@@ -1,10 +1,10 @@
 // The play figure: a recorded run of `mise run play` on the starter, shown as it happened. Each line
 // appears with the picture it names, and the game's clock runs up to the line's time. Without
-// JavaScript, or with reduced motion, the figure stays at the end of the run.
+// JavaScript the figure stays at the end of the run; with reduced motion it waits there for Play.
 const figure = document.querySelector<HTMLElement>(".play-run");
-const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const control = document.getElementById("run-ctl") as HTMLButtonElement | null;
 
-if (figure !== null && !reduced) {
+if (figure !== null && control !== null) {
 	const frames = [...figure.querySelectorAll<HTMLImageElement>(".run-screen img")];
 	const lines = [...figure.querySelectorAll<HTMLElement>(".run-lines .cl")];
 	const clock = figure.querySelector<HTMLElement>("[data-clock]");
@@ -55,16 +55,37 @@ if (figure !== null && !reduced) {
 	};
 
 	let playing = false;
+	let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const setPaused = (value: boolean) => {
+		paused = value;
+		control.dataset.state = paused ? "paused" : "playing";
+		(control.querySelector("span") as HTMLElement).textContent = paused ? "Play" : "Pause";
+	};
+	const start = () => {
+		playing = true;
+		void play();
+	};
+	const stop = () => {
+		playing = false;
+		run += 1;
+	};
+	setPaused(paused);
+
+	control.addEventListener("click", () => {
+		if (paused) {
+			setPaused(false);
+			start();
+		} else {
+			setPaused(true);
+			stop();
+		}
+	});
+
 	new IntersectionObserver(
 		(entries) => {
 			const visible = entries.some((entry) => entry.isIntersecting);
-			if (visible && !playing) {
-				playing = true;
-				void play();
-			} else if (!visible && playing) {
-				playing = false;
-				run += 1;
-			}
+			if (visible && !playing && !paused) start();
+			else if (!visible && playing) stop();
 		},
 		{ threshold: 0.4 },
 	).observe(figure);
