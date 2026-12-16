@@ -14,6 +14,9 @@ export const tempDir = () => {
 after(() => {
 	for (const dir of temps) fs.rmSync(dir, { recursive: true, force: true });
 });
+// A person's own git config (hooks, signing, a default branch) stays out of every git the tests start, as on CI.
+process.env.GIT_CONFIG_GLOBAL = os.devNull;
+process.env.GIT_CONFIG_NOSYSTEM = "1";
 // CI has no git identity configured; a person's machine does.
 export const GIT_IDENTITY = {
 	GIT_AUTHOR_NAME: "Test",
