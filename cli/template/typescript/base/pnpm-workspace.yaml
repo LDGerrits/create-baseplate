@@ -8,3 +8,7 @@ overrides:
   "@typescript-eslint/parser": "8.72.1"
 
 minimumReleaseAge: 20160
+# `mise run upgrade` runs the latest create-baseplate, which pnpm dlx would otherwise refuse for two weeks
+# after the release its update notice announces.
+minimumReleaseAgeExclude:
+  - create-baseplate
