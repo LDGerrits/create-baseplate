@@ -106,13 +106,18 @@ test("treats a fresh clone as empty, and skips the question for a folder with fi
 	skip: !hasScript,
 }, async () => {
 	const clone = path.join(tempDir(), "clone");
-	fs.mkdirSync(path.join(clone, ".git"), { recursive: true });
+	fs.mkdirSync(clone);
 	fs.writeFileSync(path.join(clone, "README.md"), "# clone\n");
 	fs.writeFileSync(path.join(clone, "LICENSE"), "");
+	const git = (...args: string[]) => spawnSync("git", args, { cwd: clone });
+	git("init", "--quiet");
+	git("add", "--all");
+	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "--message", "Initial commit");
 	const fresh = await atTerminal(clone, "", [
 		{ waitFor: here, send: "\r" },
 		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
 	]);
+	assert.match(fresh.shown, /Its README\.md becomes the game's; git keeps the old/);
 	assert.match(fresh.shown, /Creating clone in this folder/);
 	const busy = await atTerminal(folderWithFile("busy"), "", [{ waitFor: called, send: "\u0003" }]);
 	assert.doesNotMatch(busy.shown, /Create your game in this folder/);

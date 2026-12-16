@@ -26,6 +26,10 @@ export function hasNoCommits(dir: string): boolean {
 
 export const isTracked = (dir: string, file: string) => git(dir, "ls-files", "--error-unmatch", file).status === 0;
 
+/** Whether git has the file as it is now, so replacing it loses nothing. */
+export const isCommitted = (dir: string, file: string) =>
+	isTracked(dir, file) && git(dir, "status", "--porcelain", "--", file).stdout === "";
+
 /** Without a name and an email git refuses the commit, or makes up an identity from the machine's user and host names. */
 export function hasGitIdentity(dir: string, env = process.env): boolean {
 	const set = (key: string, variable: string) =>

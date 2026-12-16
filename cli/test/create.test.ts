@@ -163,6 +163,25 @@ test("quotes the folder in the next steps", () => {
 	assert.equal(JSON.parse(run.stdout).nextSteps[0], "cd 'My Games/coin-rush'");
 });
 
+test("an existing folder named with capitals or spaces is taken as typed, and only the game's name is slugged", () => {
+	const cwd = tempDir();
+	const project = path.join(cwd, "My Rojo Game");
+	fs.mkdirSync(path.join(project, "src"), { recursive: true });
+	fs.writeFileSync(path.join(project, "default.project.json"), '{"name":"x","tree":{"$path":"src"}}');
+	const refused = spawnSync("node", [CLI, "My Rojo Game", "--json", "--no-install"], { cwd, encoding: "utf8" });
+	assert.equal(refused.status, 1);
+	assert.match(JSON.parse(refused.stdout).error, /My Rojo Game already holds a Roblox project/);
+	assert.deepEqual(fs.readdirSync(cwd), ["My Rojo Game"], "no sibling my-rojo-game");
+
+	fs.mkdirSync(path.join(cwd, "Coin Rush"));
+	const run = create(cwd, "Coin Rush", "--no-git");
+	assert.equal(run.status, 0, run.stderr);
+	const result = JSON.parse(run.stdout) as { name: string; dir: string };
+	assert.equal(result.name, "coin-rush");
+	assert.equal(result.dir, path.join(cwd, "Coin Rush"));
+	assert.ok(!fs.existsSync(path.join(cwd, "coin-rush")));
+});
+
 test("creates into a freshly cloned repo, and commits there", () => {
 	const cwd = tempDir();
 	const dir = path.join(cwd, "coin-rush");

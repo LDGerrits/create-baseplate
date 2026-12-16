@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import * as p from "@clack/prompts";
 import { Command, CommanderError, Option } from "commander";
@@ -16,9 +17,9 @@ import {
 	parseAgentTools,
 } from "../../domain/agent-files/agent-tools.ts";
 import { nameProblem } from "../../domain/game/app-name.ts";
-import { folderBlocker, folderProblem, hasBaseplate, otherFiles } from "../../domain/game/scaffold.ts";
+import { folderBlocker, folderProblem, hasBaseplate, otherFiles, replacedFiles } from "../../domain/game/scaffold.ts";
 import { DEFAULT_START, emptyProblem, type Start, starts } from "../../domain/game/start.ts";
-import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "./parse-name-and-path.ts";
+import { expandHome, parseNameAndPath, withSluggedName } from "./parse-name-and-path.ts";
 import { playTitle } from "./title.ts";
 
 const DEFAULT_APP_NAME = "my-game";
@@ -164,7 +165,9 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 			.map((addOn) => [addOn.name, opts[addOn.name]] as const)
 			.filter((entry): entry is readonly [string, string] => typeof entry[1] === "string"),
 	);
-	const named = (typed: string) => (flags.name === undefined ? withSluggedName(typed) : typed);
+	// A folder that is there already is the one meant; a new one is made with the game's name.
+	const named = (typed: string) =>
+		flags.name !== undefined || fs.existsSync(path.resolve(typed)) ? typed : withSluggedName(typed);
 	const given = program.args[0] === undefined ? undefined : named(program.args[0]);
 	const ask = !flags.yes && !flags.json && process.stdin.isTTY && process.stdout.isTTY;
 	const refuse = (problem: string): never => {
@@ -267,14 +270,17 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 		};
 		let target = given;
 		let typedName = false;
-		const hereSlug = slugOf(path.basename(process.cwd()));
+		const hereSlug = parseNameAndPath(".").name;
 		if (
 			target === undefined &&
 			nameProblem(flags.name ?? hereSlug) === undefined &&
 			folderBlocker(process.cwd()) === undefined &&
 			otherFiles(process.cwd()).length === 0
 		) {
-			const answer = await p.confirm({ message: `Create your game in this folder (${flags.name ?? hereSlug})?` });
+			const replaced = replacedFiles(process.cwd());
+			const answer = await p.confirm({
+				message: `Create your game in this folder (${flags.name ?? hereSlug})?${replaced.length === 0 ? "" : ` Its ${replaced.join(" and ")} become${replaced.length > 1 ? "" : "s"} the game's; git keeps the old.`}`,
+			});
 			cancelled(answer);
 			if (answer === true) {
 				target = ".";

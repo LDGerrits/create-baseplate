@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { folderProblem, REPLACED } from "./scaffold.ts";
+import { folderProblem, replacedFiles } from "./scaffold.ts";
 
 // Beside the target, so moving into place is a rename; inside it when the folder holding it isn't ours to write in.
 function stagingFolder(target: string): string {
@@ -16,13 +16,14 @@ function stagingFolder(target: string): string {
 /**
  * Builds into a folder beside the target and moves the result in, so a build that fails leaves the target as
  * it was, and the same command can run again. The target may be the current folder, which holds a `.git` or a
- * LICENSE: those stay, and the README, .gitignore and .gitattributes the build writes replace the folder's.
+ * LICENSE: those stay, and the README, .gitignore and .gitattributes the build writes replace the folder's, where
+ * git has them.
  */
 export function intoFolder<T>(dir: string, build: (staging: string) => T): { built: T; replaced: string[] } {
 	const target = path.resolve(dir);
 	const problem = folderProblem(target);
 	if (problem !== undefined) throw new Error(problem);
-	const present = fs.existsSync(target) ? fs.readdirSync(target) : [];
+	const replaced = replacedFiles(target);
 	fs.mkdirSync(path.dirname(target), { recursive: true });
 	const staging = stagingFolder(target);
 	try {
@@ -32,7 +33,7 @@ export function intoFolder<T>(dir: string, build: (staging: string) => T): { bui
 			fs.rmSync(path.join(target, entry), { recursive: true, force: true });
 			fs.renameSync(path.join(staging, entry), path.join(target, entry));
 		}
-		return { built, replaced: present.filter((file) => REPLACED.has(file)) };
+		return { built, replaced };
 	} finally {
 		fs.rmSync(staging, { recursive: true, force: true });
 	}
