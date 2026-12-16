@@ -407,6 +407,20 @@ button {
 .hero .act {
 	margin-top: 36px;
 }
+.hero-agents {
+	display: grid;
+	justify-items: center;
+	gap: 14px;
+	margin-top: 44px;
+}
+.hero-agents p {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--faint);
+}
+.hero-agents .agents {
+	margin: 0;
+}
 
 h2 {
 	font-weight: 500;
@@ -845,20 +859,6 @@ section > .wrap > p.lede {
 }
 .setup-libs .more {
 	margin-inline: auto;
-}
-.setup-agents {
-	display: grid;
-	justify-items: center;
-	gap: 14px;
-	margin-top: 48px;
-}
-.setup-agents p {
-	margin: 0;
-	font-size: 0.8125rem;
-	color: var(--faint);
-}
-.setup-agents .agents {
-	margin: 0;
 }
 .setup-libs {
 	margin: 20px 0 0;
