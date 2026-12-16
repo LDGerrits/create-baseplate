@@ -2,7 +2,6 @@
 // The docs' index.md is a draft so Starlight leaves this route alone.
 import Analytics from "../components/Analytics.astro";
 import Act from "../home/Act.astro";
-import Agents from "../home/Agents.astro";
 import "../home/home.css";
 import Plate from "../home/Plate.astro";
 import PlateDefs from "../home/PlateDefs.astro";
@@ -76,9 +75,6 @@ const description =
 				<Plate />
 			</section>
 
-			<div class="wrap works">
-				<Agents />
-			</div>
 
 			<section class="demo" id="demo" aria-labelledby="s-demo">
 				<div class="wrap">
@@ -306,7 +302,8 @@ const description =
 						<h2 id="s-setup">One command sets it up.</h2>
 						<p class="aside">
 							<span class="sen">Start from a <span class="nw">starter game</span> or an empty project.</span>{" "}
-							<span class="sen">It installs every tool and makes <span class="nw">the first commit.</span></span>
+							<span class="sen">It installs every tool and makes <span class="nw">the first commit.</span></span>{" "}
+							<span class="sen">For Claude Code, Codex, Cursor, <span class="nw">Copilot and Gemini CLI.</span></span>
 						</p>
 					</div>
 					<figure class="term-fig">
@@ -348,49 +345,54 @@ const description =
 								</button>
 						</div>
 					</div>
+					<div class="setup-adopt setup-update">
+						<div>
+							<h3>And it stays up to date.</h3>
+							<p>
+								Upgrading moves your game to the latest release and keeps your edits. <a class="more" href="/updating/">Read more</a>
+							</p>
+						</div>
+						<div class="term-cmd adopt-cmd"><span class="p">$ </span><code>pnpm dlx create-baseplate@latest upgrade</code></div>
+					</div>
 				</div>
 			</section>
 
 			<section class="upkeep" id="upkeep" aria-labelledby="s-upkeep">
 				<div class="wrap">
-					<h2 id="s-upkeep">It can't ship, <span class="nw">or skip the check.</span></h2>
+					<h2 id="s-upkeep">You stay in charge.</h2>
 					<p class="lede">
-						A hook refuses what only you should decide, and tells your agent why.
+						Leave your agent running. A hook stops it at what only you should decide, and tells it why.
 						<a class="more" href="/agents/#hooks">Read more</a>
 					</p>
-					<div class="guard reveal">
-						<div class="guard-head" aria-hidden="true"><span>Your agent tries</span><span>The hook answers</span></div>
-						<ul class="guard-rows">
-							<li class="guard-row" style="--i: 0">
-								<span class="guard-try"><code>mise run publish</code></span>
-								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Publishing replaces the game players join. Only a person publishes.</p>
-							</li>
-							<li class="guard-row" style="--i: 1">
-								<span class="guard-try"><span class="guard-kind">Studio MCP tool</span><code>open_cloud_invoke</code></span>
-								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Open Cloud acts on the live game. Only a person does that.</p>
-							</li>
-							<li class="guard-row" style="--i: 2">
-								<span class="guard-try"><code>git commit --no-verify</code></span>
-								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Commit without <code>--no-verify</code>, and fix what the check reports.</p>
-							</li>
-							<li class="guard-row" style="--i: 3">
-								<span class="guard-try"><span class="guard-kind">Edit to .baseplate/project.json</span><code>{'"check": { "off": { "selene": … } }'}</code></span>
-								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Turning off the check's step <code>selene</code> is the user's call.</p>
-							</li>
-							<li class="guard-row" style="--i: 4">
-								<span class="guard-try"><code>cat .env</code></span>
-								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>.env holds secret keys: don't print it.</p>
-							</li>
-						</ul>
-					</div>
-					<div class="current">
-						<h3>And it stays up to date.</h3>
-						<ul class="current-rows">
-							<li><code>create-baseplate upgrade</code><span>Updates the game to the latest release, keeping your edits.</span></li>
-							<li><code>mise run doc</code><span>Reads the docs offline, for the game's version.</span></li>
-							<li><code>mise run doctor</code><span>Checks your tools and Studio, and prints each fix.</span></li>
-						</ul>
-					</div>
+					<ul class="stops reveal">
+						<li class="stop" style="--i: 0">
+							<h3>Only you publish.</h3>
+							<div class="term">
+								<div class="term-cmd"><span><span class="p">$ </span>mise run publish</span></div>
+								<div class="term-body">
+									<div class="cl fail"><span class="s">✗</span><span class="tx">Publishing replaces the game players join. Only a person publishes.</span></div>
+								</div>
+							</div>
+						</li>
+						<li class="stop" style="--i: 1">
+							<h3>The check always runs.</h3>
+							<div class="term">
+								<div class="term-cmd"><span><span class="p">$ </span>git commit --no-verify</span></div>
+								<div class="term-body">
+									<div class="cl fail"><span class="s">✗</span><span class="tx">Commit without --no-verify, and fix what the check reports.</span></div>
+								</div>
+							</div>
+						</li>
+						<li class="stop" style="--i: 2">
+							<h3>Your keys stay private.</h3>
+							<div class="term">
+								<div class="term-cmd"><span><span class="p">$ </span>cat .env</span></div>
+								<div class="term-body">
+									<div class="cl fail"><span class="s">✗</span><span class="tx">.env holds secret keys: don't print it.</span></div>
+								</div>
+							</div>
+						</li>
+					</ul>
 				</div>
 			</section>
 

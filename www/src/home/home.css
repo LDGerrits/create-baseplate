@@ -444,16 +444,6 @@ section > .wrap > p.lede {
 	border: 0;
 }
 
-.works {
-	padding: 22px 0;
-	border-top: 1px solid var(--rule);
-	border-bottom: 1px solid var(--rule);
-}
-.works .agents {
-	margin: 0;
-	max-width: none;
-	justify-content: space-around;
-}
 .demo {
 	padding-top: 120px;
 }
@@ -1152,6 +1142,9 @@ section > .wrap > p.lede {
 	line-height: 1.55;
 	text-wrap: pretty;
 }
+.setup-update {
+	margin-top: 40px;
+}
 .setup-adopt .adopt-cmd {
 	min-width: 19rem;
 	border: 1px solid var(--line);
@@ -1165,102 +1158,37 @@ section > .wrap > p.lede {
 	font-size: 1.0625rem;
 	line-height: 1.55;
 }
-.guard {
-	margin-top: 48px;
-	border-top: 1px solid var(--ink);
-}
-.guard-head,
-.guard-row {
-	display: grid;
-	grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
-	gap: 40px;
-}
-.guard-head {
-	padding: 12px 0;
-	border-bottom: 1px solid var(--rule);
-	font-size: 0.8125rem;
-	font-weight: 500;
-	color: var(--faint);
-}
-.guard-rows {
+.stops {
 	list-style: none;
-	margin: 0;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 24px;
+	margin: 56px 0 0;
 	padding: 0;
 }
-.guard-row {
-	padding: 20px 0;
-	border-bottom: 1px solid var(--rule);
-	align-items: start;
+.stop {
+	display: flex;
+	flex-direction: column;
 }
-.guard-try {
-	display: grid;
-	gap: 4px;
+.stop .term {
+	flex: 1;
 }
-.guard-try code {
-	font: 400 0.875rem / 1.5 var(--mono);
-	color: var(--ink);
-	overflow-wrap: anywhere;
+.stop h3 {
+	margin: 0 0 14px;
+	font-size: 1.125rem;
+	font-weight: 500;
+	letter-spacing: -0.01em;
+	line-height: 1.3;
 }
-.guard-kind {
-	font-size: 0.8125rem;
-	color: var(--faint);
+.stop .term-body {
+	padding-bottom: 18px;
 }
-.guard-say {
-	position: relative;
-	margin: 0;
-	padding-left: 1.6em;
-	color: var(--muted);
-	font-size: 1rem;
-	line-height: 1.55;
-	max-width: 62ch;
-	text-wrap: pretty;
-}
-.guard-say .x {
-	position: absolute;
-	left: 0;
-	color: var(--fail);
-	font-family: var(--mono);
-}
-.guard-say code {
-	font-size: 0.875em;
-	color: var(--ink);
-}
-.reveal.wait .guard-row {
+.reveal.wait .stop {
 	opacity: 0;
 }
-.reveal.in .guard-row {
+.reveal.in .stop {
 	animation: cl-in 0.5s var(--e) both;
-	animation-delay: calc(0.1s + var(--i) * 0.3s);
-}
-.current {
-	margin-top: 72px;
-}
-.current h3 {
-	margin: 0;
-	font-size: 1.375rem;
-	font-weight: 500;
-	letter-spacing: -0.015em;
-	line-height: 1.2;
-}
-.current ul {
-	list-style: none;
-	margin: 20px 0 0;
-	padding: 0;
-	border-top: 1px solid var(--rule);
-	color: var(--muted);
-	font-size: 1rem;
-	line-height: 1.55;
-}
-.current li {
-	display: grid;
-	grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
-	gap: 40px;
-	padding: 14px 0;
-	border-bottom: 1px solid var(--rule);
-}
-.current code {
-	font: 400 0.875rem / 1.75 var(--mono);
-	color: var(--ink);
+	animation-delay: calc(0.1s + var(--i) * 0.2s);
 }
 .term-fig {
 	margin: 0;
@@ -1363,31 +1291,6 @@ section > .wrap > p.lede {
 	margin-top: 12px;
 }
 
-.agents {
-	list-style: none;
-	margin: 30px auto 0;
-	padding: 0;
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 12px 30px;
-	max-width: 40rem;
-}
-.agents li {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	font-size: 0.875rem;
-	color: var(--muted);
-	white-space: nowrap;
-}
-.agents svg {
-	width: 18px;
-	height: 18px;
-	fill: var(--ink);
-	flex: none;
-}
-
 .start {
 	padding-top: 200px;
 	text-align: center;
@@ -1453,6 +1356,11 @@ footer {
 }
 
 @media (max-width: 900px) {
+	.stops {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 32px;
+		margin-top: 40px;
+	}
 	.stage {
 		aspect-ratio: auto;
 		height: 260px;
@@ -1543,20 +1451,6 @@ footer {
 	.setup-adopt .adopt-cmd {
 		min-width: 0;
 	}
-	.guard-head {
-		display: none;
-	}
-	.guard-row,
-	.current li {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 8px;
-	}
-	.guard {
-		margin-top: 32px;
-	}
-	.current {
-		margin-top: 48px;
-	}
 	.proof,
 	.upkeep,
 	.start {
@@ -1622,10 +1516,6 @@ footer {
 	.line code.val,
 	.line .ask {
 		font-size: 0.75rem;
-	}
-	.works .agents {
-		justify-content: center;
-		gap: 12px 22px;
 	}
 	.demo {
 		padding-top: 88px;
