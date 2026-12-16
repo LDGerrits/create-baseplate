@@ -15,7 +15,7 @@ import {
 } from "../src/domain/adopt/place.ts";
 import { modelOf } from "../src/domain/kit/kit.ts";
 import { parsePins, pinDrift } from "../template/shared/.baseplate/tooling/lib/tool-pins.ts";
-import { CLI, create, GAMES, GIT_IDENTITY, needGames, recordOf, saveRecord, tempDir, test } from "./helpers.ts";
+import { CLI, GAMES, GIT_IDENTITY, needGames, recordOf, refused, saveRecord, tempDir, test } from "./helpers.ts";
 
 const TEMPLATE = path.join(import.meta.dirname, "..", "template");
 
@@ -434,19 +434,19 @@ test("sync of an empty project and an adopted one reads the project's own files"
 
 test("adopt refuses what it can't take yet, and create points an existing project to adopt", () => {
 	const mise = rojoProject({ "mise.toml": "[tools]\n" });
-	assert.match(JSON.parse(adopt(mise).stdout).error, /already has a mise\.toml/);
-	assert.match(JSON.parse(adopt(tempDir()).stdout).error, /holds no Roblox project/);
+	assert.match(JSON.parse(adoptNow(mise).stdout).error, /already has a mise\.toml/);
+	assert.match(JSON.parse(adoptNow(tempDir()).stdout).error, /holds no Roblox project/);
 
 	const place = path.join(tempDir(), "old");
 	fs.mkdirSync(place);
 	fs.writeFileSync(path.join(place, "a.rbxl"), "");
 	fs.writeFileSync(path.join(place, "b.rbxl"), "");
-	const places = JSON.parse(create(path.dirname(place), "old").stdout).error as string;
+	const places = JSON.parse(refused(path.dirname(place), "old").stdout).error as string;
 	assert.match(places, /holds a Roblox project\. It has several places \(a\.rbxl, b\.rbxl\)/);
 	assert.doesNotMatch(places, /run create-baseplate adopt/, "no pointer to what adopt refuses");
 
 	const existing = rojoProject();
-	const created = create(path.dirname(existing), "old-game");
+	const created = refused(path.dirname(existing), "old-game");
 	assert.equal(created.status, 1);
 	assert.match(
 		JSON.parse(created.stdout).error,

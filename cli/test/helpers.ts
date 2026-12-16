@@ -53,6 +53,8 @@ export const create = (cwd: string, ...args: string[]) => {
 	needGames();
 	return createNow(cwd, ...args);
 };
+/** Runs the CLI where it should refuse to create a game; since it creates nothing, it runs without the games too. */
+export const refused = (cwd: string, ...args: string[]) => createNow(cwd, ...args);
 const createNow = (cwd: string, ...args: string[]) =>
 	spawnSync(
 		"node",
