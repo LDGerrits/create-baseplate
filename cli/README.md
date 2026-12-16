@@ -3,8 +3,8 @@
 Creates a Roblox game, in roblox-ts or Luau, set up for coding agents.
 
 ```sh
-pnpm create baseplate my-game
 npm create baseplate@latest my-game
+pnpm create baseplate my-game
 ```
 
 With npm, put the flags after `--`, as in `npm create baseplate@latest my-game -- --yes`: npm reads flags before it as its own.

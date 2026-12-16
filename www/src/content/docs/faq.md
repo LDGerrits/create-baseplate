@@ -19,11 +19,11 @@ The template's agent files (`AGENTS.md`, the skills, the hooks and the agent too
 }
 ```
 
-To take a later improvement, create a game from the old and the new version (`pnpm create baseplate@<version> …`), compare the two, and apply what you want. `cli/CHANGELOG.md` in Baseplate's repository says what each release changed.
+To take a later improvement, create a game from the old and the new version (`npm create baseplate@<version> …`), compare the two, and apply what you want. `cli/CHANGELOG.md` in Baseplate's repository says what each release changed.
 
 ## Can I use npm or yarn?
 
-To create a game, yes: `npm create baseplate@latest my-game -- --yes`. Inside the game, no. It's built on pnpm: the kit's own packages are in `.baseplate/tooling` with a `pnpm-lock.yaml` and a `pnpm-workspace.yaml` of their own, a roblox-ts game's packages have its own pair (the two-week rule, the overrides and the hoisted layout roblox-ts needs), and the tasks run pnpm. npm or yarn would ignore all of that and install versions the lockfile doesn't name. A Luau game has no `package.json` at all. mise installs the pinned pnpm, so there's nothing to set up, and the agents' guard blocks npm, yarn and npx, saying to use pnpm.
+To create a game, yes: `npm create baseplate@latest my-game` is how these docs create one. Inside the game, no. It's built on pnpm: the kit's own packages are in `.baseplate/tooling` with a `pnpm-lock.yaml` and a `pnpm-workspace.yaml` of their own, a roblox-ts game's packages have its own pair (the two-week rule, the overrides and the hoisted layout roblox-ts needs), and the tasks run pnpm. npm or yarn would ignore all of that and install versions the lockfile doesn't name. A Luau game has no `package.json` at all. mise installs the pinned pnpm, so there's nothing to set up, and the agents' guard blocks npm, yarn and npx, saying to use pnpm.
 
 ## Can I use Rokit, Aftman or Foreman?
 
@@ -31,7 +31,7 @@ Baseplate's tools come from mise, in both languages: it also brings Node and pnp
 
 ## Can I add Baseplate to a game I already have?
 
-Yes, to a game that Rojo builds, in Luau or roblox-ts: `pnpm create baseplate adopt` in its folder adds the tools, the check and the agent kit and leaves the code as it is; steps of the check that fail on the code it had are turned off and named, for you to turn on. See [the CLI](/cli/#adding-baseplate-to-an-existing-project).
+Yes, to a game that Rojo builds, in Luau or roblox-ts: `npm create baseplate@latest` in its folder asks, then adds the tools, the check and the agent kit and leaves the code as it is (an agent runs `npm create baseplate@latest adopt`, which doesn't ask); steps of the check that fail on the code it had are turned off and named, for you to turn on. See [the CLI](/cli/#adding-baseplate-to-an-existing-project).
 
 ## Does it need Roblox Studio?
 

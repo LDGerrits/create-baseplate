@@ -1,4 +1,4 @@
-// The play figure: a recorded run of `mise run play` on the starter, shown as it happened. Each line
+// The play figure: a recorded run of `mise run play` on the shop the demo built, shown as it happened. Each line
 // appears with the picture it names, and the game's clock runs up to the line's time. Without
 // JavaScript the figure stays at the end of the run.
 const figure = document.querySelector<HTMLElement>(".play-run");

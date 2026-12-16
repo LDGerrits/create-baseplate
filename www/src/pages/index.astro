@@ -34,7 +34,7 @@ const description =
 		<meta property="og:image" content={image} />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
-		<meta property="og:image:alt" content={`${headline} pnpm create baseplate my-game, above a baseplate.`} />
+		<meta property="og:image:alt" content={`${headline} npm create baseplate@latest my-game, above a baseplate.`} />
 		<meta name="twitter:card" content="summary_large_image" />
 		<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -76,6 +76,10 @@ const description =
 				<Plate />
 			</section>
 
+			<div class="wrap works">
+				<Agents />
+			</div>
+
 			<section class="demo" id="demo" aria-labelledby="s-demo">
 				<div class="wrap">
 					<h2 id="s-demo">From a prompt to a tested feature.</h2>
@@ -85,43 +89,18 @@ const description =
 							<div class="left" id="left"></div>
 							<div class="screen" id="screen">
 								<img
-									class="world"
-									src="/home/baseplate.jpg"
-									alt="A Baseplate place: a grey baseplate with a grid, a spawn pad, and sky"
+									class="frame on"
+									src="/home/demo/start.jpg"
+									alt="The starter game: a player on a baseplate"
 								/>
-								<div class="ui cut" id="ui"><img alt="" /></div>
-								<p class="tag" id="tag"></p>
+								<p class="tag" id="tag">The starter game</p>
 							</div>
 						</div>
 					</div>
 					<div class="demo-foot">
-						<p>Recorded sessions, sped up.</p>
+						<p>Recorded sessions, shortened.</p>
 						<PlayPause id="ctl" />
 					</div>
-				</div>
-			</section>
-
-			<section class="why" id="why" aria-labelledby="s-why">
-				<div class="wrap">
-					<h2 id="s-why">Built for agents.</h2>
-					<ul class="beats">
-						<li class="beat">
-							<h3>One check, a few seconds.</h3>
-							<p>Formats, type-checks, lints, builds, starts the game, tests and <span class="nw">renders the UI.</span></p>
-						</li>
-						<li class="beat">
-							<h3>Tests without Studio.</h3>
-							<p>Specs and end-to-end tests run in <span class="nw">an emulated Roblox engine.</span></p>
-						</li>
-						<li class="beat">
-							<h3>It plays the game.</h3>
-							<p>A server and a player, offline: <span class="nw">it presses keys,</span> <span class="nw">clicks and looks.</span></p>
-						</li>
-						<li class="beat">
-							<h3>It sees its own UI.</h3>
-							<p>Every UI story renders to <span class="nw">a picture</span> <span class="nw">the agent can look at.</span></p>
-						</li>
-					</ul>
 				</div>
 			</section>
 
@@ -130,18 +109,18 @@ const description =
 					<h2 id="s-proof">It checks, plays <span class="nw">and looks.</span></h2>
 					<div class="proof-grid">
 						<div class="proof-steps">
-							<a class="proof-step" href="#panel-check" data-pane="panel-check">
-								<h3 class="proof-title">Caught before you see it.</h3>
-								<span class="proof-text"><span><span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}<span class="sen">Before it can finish, the whole check runs and <span class="nw">starts the game.</span></span>{" "}<span class="sen">Otherwise, a bug like this waits until a player joins.</span></span></span>
-							</a>
-							<a class="proof-step" href="#panel-play" data-pane="panel-play">
-								<h3 class="proof-title">It plays what it built.</h3>
-								<span class="proof-text"><span><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}<span class="sen">Two minutes of play take <span class="nw">a few seconds,</span> and every script error comes back.</span></span></span>
-							</a>
-							<a class="proof-step" href="#panel-flag" data-pane="panel-flag">
-								<h3 class="proof-title">Show it the bug.</h3>
-								<span class="proof-text"><span><span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span>{" "}<span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span></span></span>
-							</a>
+							<div class="proof-step" data-pane="panel-check">
+								<h3 class="proof-title"><a href="#panel-check">Caught before you see it.</a></h3>
+								<span class="proof-text"><span>Each file your agent writes is checked at once. Before it finishes, the whole check runs in seconds: lint, tests, UI pictures and a boot of the game. <a class="more" href="/agents/#the-check">Read more</a></span></span>
+							</div>
+							<div class="proof-step" data-pane="panel-play">
+								<h3 class="proof-title"><a href="#panel-play">It plays what it built.</a></h3>
+								<span class="proof-text"><span><code>mise run play</code> runs the game offline. Your agent clicks, walks and looks at the screen. Five minutes of play take ten seconds. <a class="more" href="/testing/#playing-the-game">Read more</a></span></span>
+							</div>
+							<div class="proof-step" data-pane="panel-flag">
+								<h3 class="proof-title"><a href="#panel-flag">Show it the bug.</a></h3>
+								<span class="proof-text"><span>Play in a window and press F8 where it goes wrong. Your agent replays the game to that moment, and again after the fix. <a class="more" href="/testing/#show-your-agent-a-bug">Read more</a></span></span>
+							</div>
 						</div>
 						<div class="proof-panel">
 							<div class="proof-pane" id="panel-check">
@@ -179,12 +158,11 @@ const description =
 								</figure>
 							</div>
 							<div class="proof-pane" id="panel-play">
-								<figure class="term-fig play-run" aria-label="A run of mise run play on the starter game: each picture is the moment its line names">
+								<figure class="term-fig play-run" aria-label="A run of mise run play on the shop from the session above: each picture is the moment its line names">
 									<div class="term">
 										<div class="term-cmd play-cmd">
-											<span class="p">$ </span>mise run play "shot start" "key W 1.2" "shot walk" "key Space" "wait 0.25" "shot jump" "key D
-											0.9" "wait 60" "shot minute" "wait 60" "server return
-											require(game.ServerScriptService.playerdata.PlayerDataState).get('Player')" "shot coins"
+											<span class="p">$ </span>mise run play "shot start" "wait 300" "shot coins" "click Shop" "shot shop" "click Buy" "shot
+											bought" "server return game.Players:GetPlayers()[1].Character.Humanoid.WalkSpeed" "click Close" "key W 2" "shot walked"
 										</div>
 										<div class="run-screen">
 											<img
@@ -193,67 +171,75 @@ const description =
 												width="800"
 												height="450"
 												loading="lazy"
-												alt="The starter game played offline. At 2.3 s: the character on the spawn pad, 0 coins."
+												alt="The shop played offline. At 2.3 s: the player on the spawn pad, 0 coins."
 											/>
 											<img
-												data-frame="walk"
-												src="/home/play/walk.jpg"
-												width="800"
-												height="450"
-												loading="lazy"
-												alt="The starter game played offline. At 3.5 s: walked forward off the spawn pad."
-											/>
-											<img
-												data-frame="jump"
-												src="/home/play/jump.jpg"
-												width="800"
-												height="450"
-												loading="lazy"
-												alt="The starter game played offline. At 4.0 s: in the air after Space."
-											/>
-											<img
-												data-frame="minute"
-												src="/home/play/minute.jpg"
-												width="800"
-												height="450"
-												loading="lazy"
-												alt="The starter game played offline. At 65 s: turned right, 1 coin."
-											/>
-											<img
-												class="on"
 												data-frame="coins"
 												src="/home/play/coins.jpg"
 												width="800"
 												height="450"
 												loading="lazy"
-												alt="The starter game played offline. At 125 s: 2 coins."
+												alt="The shop played offline. At 302 s: 5 coins, a coin a minute."
 											/>
-											<div class="clock" aria-hidden="true">game time <b data-clock>125.2</b> s</div>
+											<img
+												data-frame="shop"
+												src="/home/play/shop.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The shop played offline. At 302.8 s: the shop open."
+											/>
+											<img
+												data-frame="bought"
+												src="/home/play/bought.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The shop played offline. At 303.3 s: the boost bought, counting down, 0 coins."
+											/>
+											<img class="on"
+												data-frame="walked"
+												src="/home/play/walked.jpg"
+												width="800"
+												height="450"
+												loading="lazy"
+												alt="The shop played offline. At 305.9 s: walked for 2 s with the boost."
+											/>
+											<div class="clock" aria-hidden="true">game time <b data-clock>306.1</b> s</div>
 										</div>
 										<div class="term-body run-lines">
 											<div class="cl" data-frame="start" data-at="2.3">
 												<span class="s">▣</span><span class="tx">build/play/start.png <span class="hint">at 2.3 s</span></span>
 											</div>
-											<div class="cl" data-frame="walk" data-at="3.5">
-												<span class="s">▣</span><span class="tx">build/play/walk.png <span class="hint">at 3.5 s</span></span>
+											<div class="cl" data-frame="coins" data-at="302.3">
+												<span class="s">▣</span><span class="tx">build/play/coins.png <span class="hint">at 302.3 s</span></span>
 											</div>
-											<div class="cl" data-frame="jump" data-at="4.0">
-												<span class="s">▣</span><span class="tx">build/play/jump.png <span class="hint">at 4.0 s</span></span>
+											<div class="cl" data-frame="coins" data-at="302.5">
+												<span class="s">●</span><span class="tx">clicked Shop</span>
 											</div>
-											<div class="cl" data-frame="minute" data-at="65.0">
-												<span class="s">▣</span><span class="tx">build/play/minute.png <span class="hint">at 65.0 s</span></span>
+											<div class="cl" data-frame="shop" data-at="302.8">
+												<span class="s">▣</span><span class="tx">build/play/shop.png <span class="hint">at 302.8 s</span></span>
 											</div>
-											<div class="cl" data-frame="minute" data-at="125.0">
-												<span class="s">●</span><span class="tx">server: return require(game.ServerScriptService.playerdata.PlayerDataState).get('Player')<span class="out">{"→ { coins = 2 }"}</span></span>
+											<div class="cl" data-frame="shop" data-at="303.0">
+												<span class="s">●</span><span class="tx">clicked Buy</span>
 											</div>
-											<div class="cl" data-frame="coins" data-at="125.0">
-												<span class="s">▣</span><span class="tx">build/play/coins.png <span class="hint">at 125.0 s</span></span>
+											<div class="cl" data-frame="bought" data-at="303.3">
+												<span class="s">▣</span><span class="tx">build/play/bought.png <span class="hint">at 303.3 s</span></span>
 											</div>
-											<div class="cl done" data-frame="coins" data-at="125.2">
-												<span class="s">✓</span><span class="tx">played 125.2 s without an error</span>
+											<div class="cl" data-frame="bought" data-at="303.3">
+												<span class="s">●</span><span class="tx">server: return game.Players:GetPlayers()[1].Character.Humanoid.WalkSpeed<span class="out">{"→ 32"}</span></span>
 											</div>
-											<div class="cl finished" data-frame="coins" data-at="125.2">
-												<span class="s"></span><span class="tx">Finished in 5.84s</span>
+											<div class="cl" data-frame="bought" data-at="303.5">
+												<span class="s">●</span><span class="tx">clicked Close</span>
+											</div>
+											<div class="cl" data-frame="walked" data-at="305.9">
+												<span class="s">▣</span><span class="tx">build/play/walked.png <span class="hint">at 305.9 s</span></span>
+											</div>
+											<div class="cl done" data-frame="walked" data-at="306.1">
+												<span class="s">✓</span><span class="tx">played 306.1 s without an error</span>
+											</div>
+											<div class="cl finished" data-frame="walked" data-at="306.1">
+												<span class="s"></span><span class="tx">Finished in 9.89s</span>
 											</div>
 										</div>
 									</div>
@@ -321,8 +307,8 @@ const description =
 					<div class="setup-head">
 						<h2 id="s-setup">One command sets it up.</h2>
 						<p class="aside">
-							<span class="sen">Start with a <span class="nw">starter game</span> or an empty project.</span>{" "}
-							<span class="sen">It asks a few questions, installs every tool pinned and makes the first commit.</span>
+							<span class="sen">Start from a <span class="nw">starter game</span> or an empty project.</span>{" "}
+							<span class="sen">It installs every tool and makes <span class="nw">the first commit.</span></span>
 						</p>
 					</div>
 					<figure class="term-fig">
@@ -339,31 +325,22 @@ const description =
 						<div class="term-foot"><PlayPause id="term-ctl" /></div>
 					</figure>
 					<p class="setup-libs">
-						<span class="sen"
-							>The starter comes with <span data-only="luau">Vide, Charm, ProfileStore and Remo</span
-							><span data-only="ts">React, Reflex, Lapis and Flamework</span>, tests in <span class="nw">r-engine</span> and UI pictures
-							from <span class="nw">r-interface</span>.</span
-						>{" "}
-						<a class="nw" href="/add-ons/">See what it comes with</a>
+						The starter comes with <span data-only="luau">Vide, Charm, ProfileStore and Remo.</span><span data-only="ts"
+							>React, Reflex, Lapis and Flamework.</span
+						>
+						<a class="more" href="/add-ons/">Read more</a>
 					</p>
-				</div>
-			</section>
-
-			<section class="adopt" id="adopt" aria-labelledby="s-adopt">
-				<div class="wrap flip-grid">
-					<div class="flip-text">
-						<h2 id="s-adopt">Already have a game?</h2>
-						<p class="aside">
-							<span class="sen">Run it in your Rojo project's folder, or on a Luau place saved from Studio.</span>{" "}
-							<span class="sen">Your code stays as it is: the check records the problems it has today and fails only on new ones.</span>{" "}
-							<a class="nw" href="/cli/#adding-baseplate-to-an-existing-project">How adopting works</a>
-						</p>
-					</div>
-					<figure class="term-fig flip-fig reveal">
-						<div class="term">
-							<div class="term-cmd adopt-cmd">
-								<span class="p">$ </span><code class="val on">pnpm create baseplate adopt</code>
-								<button class="copy" type="button" aria-label="Copy the command">
+					<div class="setup-adopt" id="adopt">
+						<div>
+							<h3>Already have a game?</h3>
+							<p>
+								Run the same command in its folder: a Rojo project, or a place saved from Studio. Your code stays as it is, and the
+								check fails only on new problems. <a class="more" href="/cli/#adding-baseplate-to-an-existing-project">Read more</a>
+							</p>
+						</div>
+						<div class="term-cmd adopt-cmd">
+							<span class="p">$ </span><code class="val on">npm create baseplate@latest</code>
+							<button class="copy" type="button" aria-label="Copy the command">
 									<svg class="idle" viewBox="0 0 16 16" aria-hidden="true"
 										><rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.75"></rect><path
 											d="M10.5 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5"></path></svg
@@ -371,45 +348,51 @@ const description =
 									<svg class="done" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.5"></path></svg>
 									<span class="tip" role="status">Copy</span>
 								</button>
-							</div>
-							<div class="term-body">
-								<div class="cl done" style="--i: 0"><span class="s">◇</span><span class="tx">Installed the tools</span></div>
-								<div class="cl done gap" style="--i: 1">
-									<span class="s">◇</span><span class="tx">Added Baseplate's tools and agent setup, with rokit.toml's pins</span>
-								</div>
-								<div class="cl note gap" style="--i: 2">
-									<span class="s">│</span><span class="tx">The problems the code already has are recorded, by file.</span>
-								</div>
-								<div class="cl next gap" style="--i: 3">
-									<span class="s">│</span><span class="tx">Next: <span class="cmd">mise run check</span></span>
-								</div>
-							</div>
 						</div>
-					</figure>
+					</div>
 				</div>
 			</section>
 
-			<section class="why upkeep" id="upkeep" aria-labelledby="s-upkeep">
+			<section class="upkeep" id="upkeep" aria-labelledby="s-upkeep">
 				<div class="wrap">
-					<h2 id="s-upkeep">Safe, and kept current.</h2>
-					<ul class="beats">
-						<li class="beat">
-							<h3>You ship, not the agent.</h3>
-							<p>A hook stops publishing, Studio's Open Cloud tools and code that reaches <span class="nw">live data.</span></p>
-						</li>
-						<li class="beat">
-							<h3>Upgrades in one command.</h3>
-							<p><code>create-baseplate upgrade</code> moves the game to the latest release, merging your edits and <span class="nw">saying what changed.</span></p>
-						</li>
-						<li class="beat">
-							<h3>Docs for its version.</h3>
-							<p><code>mise run doc</code> reads Baseplate's docs offline, for <span class="nw">the game's version.</span></p>
-						</li>
-						<li class="beat">
-							<h3>It says what's broken.</h3>
-							<p><code>mise run doctor</code> checks the tools, packages and Studio, and <span class="nw">prints each fix.</span></p>
-						</li>
-					</ul>
+					<h2 id="s-upkeep">It can't ship, <span class="nw">or skip the check.</span></h2>
+					<p class="lede">
+						A hook refuses what only you should decide, and tells your agent why.
+						<a class="more" href="/agents/#hooks">Read more</a>
+					</p>
+					<div class="guard reveal">
+						<div class="guard-head" aria-hidden="true"><span>Your agent tries</span><span>The hook answers</span></div>
+						<ul class="guard-rows">
+							<li class="guard-row" style="--i: 0">
+								<span class="guard-try"><code>mise run publish</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Publishing replaces the game players join. Only a person publishes.</p>
+							</li>
+							<li class="guard-row" style="--i: 1">
+								<span class="guard-try"><span class="guard-kind">Studio MCP tool</span><code>open_cloud_invoke</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Open Cloud acts on the live game. Only a person does that.</p>
+							</li>
+							<li class="guard-row" style="--i: 2">
+								<span class="guard-try"><code>git commit --no-verify</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Commit without <code>--no-verify</code>, and fix what the check reports.</p>
+							</li>
+							<li class="guard-row" style="--i: 3">
+								<span class="guard-try"><span class="guard-kind">Edit to .baseplate/project.json</span><code>{'"check": { "off": { "selene": … } }'}</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Turning off the check's step <code>selene</code> is the user's call.</p>
+							</li>
+							<li class="guard-row" style="--i: 4">
+								<span class="guard-try"><code>cat .env</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>.env holds secret keys: don't print it.</p>
+							</li>
+						</ul>
+					</div>
+					<div class="current">
+						<h3>And it stays up to date.</h3>
+						<ul class="current-rows">
+							<li><code>create-baseplate upgrade</code><span>Updates the game to the latest release, keeping your edits.</span></li>
+							<li><code>mise run doc</code><span>Reads the docs offline, for the game's version.</span></li>
+							<li><code>mise run doctor</code><span>Checks your tools and Studio, and prints each fix.</span></li>
+						</ul>
+					</div>
 				</div>
 			</section>
 
@@ -417,8 +400,7 @@ const description =
 				<div class="wrap">
 					<h2 id="s-start">Start from <span class="nw">a working game.</span></h2>
 					<Act />
-					<Agents />
-					<p class="needs">Needs Node, pnpm and git; optionally installs mise. <a href="/getting-started/">Read the docs</a></p>
+					<p class="needs"><a href="/getting-started/">Installation guide</a></p>
 				</div>
 				<Plate class="start-stage" />
 			</section>

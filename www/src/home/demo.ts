@@ -1,10 +1,15 @@
-import { RENDER, SESSIONS, type Session } from "./sessions.ts";
+import { type Frame, SESSIONS, type Session, START } from "./sessions.ts";
 
 const TYPE_AT = 0.5;
 const PER_CHAR = 0.034;
 const SPEED = 26;
 const GAP = 1.0;
+const FRAME_GAP = 1.8;
 const HOLD = 4.2;
+// A wait of minutes between two steps plays ten times faster past its first minute.
+const LONG = 60;
+const FAST = 10;
+const span = (gap: number) => (Math.min(gap, LONG) + Math.max(0, gap - LONG) / FAST) / SPEED;
 const EASE = "cubic-bezier(0.22, 0.61, 0.36, 1)";
 
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -18,7 +23,6 @@ interface Timed {
 	readonly session: Session;
 	readonly typed: number;
 	readonly steps: readonly number[];
-	readonly look: number;
 	readonly total: number;
 	readonly keys: readonly (readonly [number, number])[];
 }
@@ -27,25 +31,25 @@ const timed: Timed[] = SESSIONS.map((session) => {
 	const typed = TYPE_AT + session.task.length * PER_CHAR + 0.6;
 	const steps: number[] = [];
 	let previous = typed;
+	let ideal = typed;
+	let clock = 0;
 	for (const step of session.steps) {
-		previous = Math.max(typed + step.t / SPEED, previous + GAP);
+		ideal += span(step.t - clock);
+		clock = step.t;
+		previous = Math.max(ideal, previous + (step.frame ? FRAME_GAP : GAP));
 		steps.push(previous);
 	}
-	const look = Math.max(typed + session.pictureOpenedAt / SPEED, previous + 0.7);
 	const keys: [number, number][] = [
 		[typed, 0],
 		...session.steps.map((step, i): [number, number] => [steps[i] ?? 0, step.t]),
-		[look, session.pictureOpenedAt],
 	];
-	return { session, typed, steps, look, total: look + HOLD, keys };
+	return { session, typed, steps, total: previous + HOLD, keys };
 });
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const tabs = byId("tabs");
 const left = byId("left");
 const screen = byId("screen");
-const ui = byId("ui");
-const uiImage = ui.querySelector("img") as HTMLImageElement;
 const tag = byId("tag");
 const control = byId<HTMLButtonElement>("ctl");
 
@@ -69,43 +73,40 @@ const tabEls = [...tabs.children] as HTMLElement[];
 const sessionEls = [...left.children] as HTMLElement[];
 const barOf = (i: number) => tabEls[i]?.querySelector(".bar i") as HTMLElement;
 
-let shown = -1;
-const layout = () => {
-	const session = SESSIONS[shown];
-	if (!session) return;
-	const { x, y, w, h } = session.crop;
-	const ratio = screen.clientWidth / screen.clientHeight;
-	let viewW = Math.max(w * 1.22, RENDER.width * 0.78);
-	let viewH = viewW / ratio;
-	if (viewH < h * 1.28) {
-		viewH = h * 1.28;
-		viewW = viewH * ratio;
+const frameEls = new Map<string, HTMLImageElement>();
+const frameEl = (frame: Frame) => {
+	let img = frameEls.get(frame.src);
+	if (img === undefined) {
+		img = screen.querySelector<HTMLImageElement>(`img[src="${frame.src}"]`) ?? document.createElement("img");
+		img.className = "frame";
+		img.src = frame.src;
+		img.alt = frame.alt;
+		img.decoding = "async";
+		if (img.parentElement === null) screen.insertBefore(img, tag);
+		frameEls.set(frame.src, img);
 	}
-	const scale = screen.clientWidth / viewW;
-	const left = (x - (RENDER.width - viewW) / 2) * scale;
-	const top = (y - (RENDER.height - viewH) / 2) * scale;
-	Object.assign(ui.style, { left: `${left}px`, top: `${top}px`, width: `${w * scale}px`, height: `${h * scale}px` });
+	return img;
 };
-new ResizeObserver(layout).observe(screen);
+frameEl(START);
+for (const session of SESSIONS) for (const step of session.steps) if (step.frame) frameEl(step.frame);
 
-const showUI = (i: number, on: boolean) => {
-	const session = SESSIONS[i];
-	if (on && session) {
-		if (shown !== i) {
-			shown = i;
-			uiImage.src = session.picture;
-			uiImage.alt = `${session.component}, the UI the ${session.id} session built, rendered from its story`;
-			layout();
-		}
-		tag.textContent = `${session.component}, rendered headless`;
-		ui.classList.remove("off");
-		ui.classList.add("on");
-		screen.classList.add("has");
-	} else if (ui.classList.contains("on")) {
-		ui.classList.remove("on");
-		ui.classList.add("off");
-		screen.classList.remove("has");
+let shownFrame: Frame | undefined;
+const showFrame = (frame: Frame) => {
+	if (shownFrame === frame) return;
+	shownFrame = frame;
+	for (const [src, img] of frameEls) {
+		const on = src === frame.src;
+		img.classList.toggle("on", on);
+		img.setAttribute("aria-hidden", String(!on));
 	}
+	tag.textContent = frame.tag;
+};
+const frameAt = (t: Timed, p: number) => {
+	let frame = START;
+	t.session.steps.forEach((step, j) => {
+		if (step.frame && p >= (t.steps[j] ?? 0)) frame = step.frame;
+	});
+	return frame;
 };
 
 let index = 0;
@@ -121,8 +122,12 @@ const clockAt = (t: Timed, p: number) => {
 		const [p1, t1] = t.keys[i] ?? [0, 0];
 		if (p <= p1) return t0 + ((p - p0) / (p1 - p0)) * (t1 - t0);
 	}
-	return t.session.pictureOpenedAt + (p - t.look) * SPEED;
+	const [p0, t0] = t.keys[t.keys.length - 1] ?? [0, 0];
+	return Math.min(t.session.duration, t0 + (p - p0) * SPEED);
 };
+
+// The list keeps its newest step in view, as a terminal does, the oldest going up under a fade.
+const scrolledTo = new WeakMap<HTMLElement, number>();
 
 const draw = (i: number, p: number) => {
 	const t = timed[i];
@@ -143,7 +148,14 @@ const draw = (i: number, p: number) => {
 			j === next ? Math.min(clockAt(t, p), recorded) : recorded,
 		);
 	});
-	if (i === index) showUI(i, p >= t.look);
+	if (i === index) showFrame(frameAt(t, p));
+	const list = el.querySelector(".steps") as HTMLElement;
+	const bottom = list.scrollHeight - list.clientHeight;
+	if (scrolledTo.get(list) !== bottom) {
+		scrolledTo.set(list, bottom);
+		list.scrollTo({ top: bottom, behavior: reduce || p < 0.2 ? "instant" : "smooth" });
+		list.classList.toggle("cut", bottom > 0);
+	}
 	const bar = barOf(i);
 	if (!bar.classList.contains("out")) bar.style.setProperty("--p", Math.min(1, p / t.total).toFixed(4));
 };
@@ -209,14 +221,6 @@ const go = (i: number, p = 0, animate = !reduce) => {
 		old.classList.remove("on");
 		el.classList.add("on");
 	}
-	const look = timed[index]?.look ?? 0;
-	if (position < look) showUI(index, false);
-	else if (animate) {
-		showUI(previous, false);
-		setTimeout(() => {
-			if (position >= look) showUI(index, true);
-		}, 300);
-	} else instant(ui, () => showUI(index, true));
 };
 
 const tick = (now: number) => {
@@ -241,7 +245,7 @@ control.addEventListener("click", () => {
 	userPaused = !userPaused;
 	setControl();
 });
-const jump = (i: number) => go(i, userPaused ? (timed[(i + timed.length) % timed.length]?.look ?? 0) : 0);
+const jump = (i: number) => go(i, userPaused ? (timed[(i + timed.length) % timed.length]?.total ?? HOLD) - HOLD : 0);
 tabs.addEventListener("click", (event) => {
 	const tab = (event.target as Element).closest<HTMLElement>(".tab");
 	if (tab) jump(tabEls.indexOf(tab));
