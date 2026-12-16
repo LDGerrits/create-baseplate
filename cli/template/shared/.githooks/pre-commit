@@ -1,4 +1,16 @@
 #!/bin/sh
+# A git client started outside a shell (an editor, a desktop app) may not have mise on its PATH, so
+# look where mise's installer and Homebrew put it too.
+if ! mise=$(command -v mise 2>/dev/null); then
+	for mise in "$HOME/.local/bin/mise" /opt/homebrew/bin/mise ""; do
+		[ -x "$mise" ] && break
+	done
+	if [ -z "$mise" ]; then
+		echo "pre-commit: mise isn't on this git client's PATH, so the check can't run. Install it (https://mise.jdx.dev) or start the client from a shell where \`mise --version\` works." >&2
+		exit 1
+	fi
+	PATH="$PATH:$(dirname "$mise")"
+fi
 # A Rokit, Aftman or Foreman shim answers for any tool name, and fails outside its own project
 # ("Failed to find tool 'rojo'") or runs another version. The tools here are mise's, which `mise exec`
 # puts first; these shims go last, so they can only answer for a tool mise and the system don't have.
@@ -14,4 +26,6 @@ done
 unset IFS
 PATH="${front#:}$back"
 export PATH
-exec mise exec -- node .baseplate/tooling/scripts/pre-commit.ts
+# A new clone or worktree has no packages yet, which the hook's own script imports.
+"$mise" run --quiet deps || exit 1
+exec "$mise" exec -- node .baseplate/tooling/scripts/pre-commit.ts

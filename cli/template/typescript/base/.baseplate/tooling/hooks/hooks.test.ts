@@ -5,8 +5,16 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { gameSettings } from "../lib/game.ts";
-import { changedFiles, failureOutput, wantsCheck } from "./check.ts";
-import { biomeProblems, compilerProblems, editedFiles, editedOutput, filesToCheck } from "./edited.ts";
+import { changedFiles, failureOutput, MAX_BLOCKS, readFailedStop, wantsCheck } from "./check.ts";
+import {
+	biomeProblems,
+	compilerProblems,
+	editedFiles,
+	editedOutput,
+	filesToCheck,
+	fixedNote,
+	othersNote,
+} from "./edited.ts";
 import { guardOutput, guardReason, type Payload } from "./guard.ts";
 import { isShell, movesFiles, runsCheck, writtenSince } from "./written.ts";
 
@@ -184,7 +192,7 @@ test("finds the edited files in each tool's payload, and none where it names non
 	for (const [payload, files] of edits) assert.deepEqual(editedFiles(payload), files, JSON.stringify(payload));
 });
 
-test("checks only the project's own files that Biome formats, not generated ones", () => {
+test("checks only the project's own files that Biome or StyLua formats, not generated ones", () => {
 	const files = [
 		"/game/src/a.ts",
 		"src/a.ts",
@@ -199,7 +207,12 @@ test("checks only the project's own files that Biome formats, not generated ones
 		"game.project.json",
 		"node_modules/x/index.js",
 	];
-	assert.deepEqual(filesToCheck(files, root, root), ["src/a.ts", "src/app/app.tsx", "tsconfig.json"]);
+	assert.deepEqual(filesToCheck(files, root, root), [
+		"src/a.ts",
+		"src/app/app.tsx",
+		"tsconfig.json",
+		"tests/e2e/shop.luau",
+	]);
 	assert.deepEqual(filesToCheck(["b.ts", "../c.ts"], root, "/game/src"), ["src/b.ts", "c.ts"]);
 });
 
@@ -216,7 +229,7 @@ test("hands the problems left to the agent in each tool's format, and caps them"
 	const problem = "src/a.ts:3 prefer-const: 'x' is never reassigned.";
 	for (const format of ["claude", "copilot", "gemini", "cursor"] as const)
 		assert.equal(editedOutput(format, []), undefined);
-	assert.equal(editedOutput("cursor", [problem]), undefined);
+	assert.match(JSON.stringify(editedOutput("cursor", [problem])), /^\{"additional_context":".*:3 /);
 	const message = (output: object | undefined) => JSON.stringify(output);
 	assert.deepEqual(Object.keys(editedOutput("claude", [problem]) ?? {}), ["hookSpecificOutput"]);
 	assert.match(
@@ -247,17 +260,23 @@ test("Cursor's stop runs the check only after a finished turn, a few times", () 
 	assert.equal(wantsCheck("claude", {}), true);
 });
 
-test("a failing check sends the agent back once, then tells the user", () => {
-	assert.deepEqual(failureOutput("claude", {}, "boom"), { decision: "block", reason: expect("boom") });
-	assert.deepEqual(failureOutput("copilot", { stop_hook_active: false }, "boom"), {
-		decision: "block",
-		reason: expect("boom"),
-	});
-	assert.deepEqual(failureOutput("gemini", {}, "boom"), { decision: "deny", reason: expect("boom") });
-	assert.deepEqual(failureOutput("cursor", { status: "completed" }, "boom"), { followup_message: expect("boom") });
-	assert.match(JSON.stringify(failureOutput("claude", { stop_hook_active: true }, "boom")), /systemMessage/);
-	assert.match(JSON.stringify(failureOutput("gemini", { stop_hook_active: true }, "boom")), /systemMessage/);
-	assert.equal(failureOutput("copilot", { stop_hook_active: true }, "boom"), undefined);
+test("a failing check sends the agent back while it changes the files, then tells the user", () => {
+	const once = { wrote: true, blocks: 1 };
+	assert.deepEqual(failureOutput("claude", "boom", once), { decision: "block", reason: expect("boom") });
+	assert.deepEqual(failureOutput("copilot", "boom", once), { decision: "block", reason: expect("boom") });
+	assert.deepEqual(failureOutput("gemini", "boom", once), { decision: "deny", reason: expect("boom") });
+	assert.deepEqual(failureOutput("cursor", "boom", once), { followup_message: expect("boom") });
+	const again = { wrote: true, blocks: MAX_BLOCKS };
+	assert.deepEqual(failureOutput("claude", "boom", again), { decision: "block", reason: expect("boom") });
+	const over = { wrote: true, blocks: MAX_BLOCKS + 1 };
+	assert.match(JSON.stringify(failureOutput("claude", "boom", over)), /systemMessage/);
+	assert.match(JSON.stringify(failureOutput("gemini", "boom", over)), /systemMessage/);
+	assert.equal(failureOutput("copilot", "boom", over), undefined);
+	const theirs = JSON.stringify(failureOutput("claude", "boom", { wrote: false, blocks: 1 }));
+	assert.match(theirs, /files you haven't changed since you last stopped/);
+	assert.doesNotMatch(theirs, /after your changes/);
+	assert.deepEqual(readFailedStop("abc 3"), { tree: "abc", blocks: 3 });
+	assert.equal(readFailedStop(""), undefined);
 });
 const expect = (output: string) =>
 	`\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${output}`;
@@ -294,7 +313,7 @@ test("the hook shim and the commit hook put Rokit's, Aftman's and Foreman's shim
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "shims-"));
 	const bin = path.join(home, "bin");
 	fs.mkdirSync(bin);
-	fs.writeFileSync(path.join(bin, "mise"), '#!/bin/sh\nprintf "%s" "$PATH"\n', { mode: 0o755 });
+	fs.writeFileSync(path.join(bin, "mise"), '#!/bin/sh\n[ "$1" = run ] || printf "%s" "$PATH"\n', { mode: 0o755 });
 	const shims = [".rokit", ".aftman", ".foreman"].map((tool) => path.join(home, tool, "bin"));
 	const start = [...shims, bin, "/usr/bin", "/bin"];
 	const root = path.join(import.meta.dirname, "../../..");
@@ -321,7 +340,7 @@ test("without mise, the guard still blocks Studio's live tools and publishing, a
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "no-mise-"));
 	const bin = path.join(home, "bin");
 	fs.mkdirSync(bin);
-	for (const tool of ["sh", "cat", "dirname", "grep"]) {
+	for (const tool of ["sh", "cat", "dirname", "grep", "node"]) {
 		const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
 		fs.symlinkSync(found, path.join(bin, tool));
 	}
@@ -439,6 +458,7 @@ test("finds the game's files a shell command wrote, not installed or built ones"
 			"src/out/d.ts",
 			"README.md",
 			"world/e.json",
+			"lib/f.luau",
 		]) {
 			fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
 			fs.writeFileSync(path.join(root, file), "old");
@@ -447,17 +467,32 @@ test("finds the game's files a shell command wrote, not installed or built ones"
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		const since = Date.now();
 		await new Promise((resolve) => setTimeout(resolve, 50));
-		for (const file of ["src/deep/b.luau", "node_modules/x/c.ts", "src/out/d.ts", "README.md", "world/e.json"]) {
+		for (const file of [
+			"src/deep/b.luau",
+			"node_modules/x/c.ts",
+			"src/out/d.ts",
+			"README.md",
+			"world/e.json",
+			"lib/f.luau",
+		]) {
 			fs.writeFileSync(path.join(root, file), "new");
 		}
 		assert.deepEqual(writtenSince(root, since).sort(), ["README.md", "src/deep/b.luau", "world/e.json"]);
+		// An adopted project's code can be anywhere its project file mounts.
+		assert.deepEqual(writtenSince(root, since, { roots: ["lib", "src/deep"], tests: [] }).sort(), [
+			"README.md",
+			"lib/f.luau",
+			"src/deep/b.luau",
+			"world/e.json",
+		]);
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}
 });
 
 test("knows each tool's shell, and leaves commands that run the check to the check", () => {
-	for (const tool_name of ["Bash", "run_shell_command", "Shell"]) assert.equal(isShell({ tool_name }), true, tool_name);
+	for (const tool_name of ["Bash", "PowerShell", "run_shell_command", "Shell"])
+		assert.equal(isShell({ tool_name }), true, tool_name);
 	assert.equal(isShell({ toolName: "bash" }), true);
 	assert.equal(isShell({ tool_name: "Edit" }), false);
 	assert.equal(runsCheck("cat > src/a.ts <<'EOF'\nx\nEOF\nmise run check"), true);
@@ -474,19 +509,66 @@ test("knows each tool's shell, and leaves commands that run the check to the che
 	assert.equal(movesFiles("cat > src/a.ts"), false);
 });
 
-test("reads the compiler's type errors as one line each", () => {
-	const output = `  x  compile: TypeScript diagnostics
+// Sloptor 3's output, as `mise run --quiet compile` prints it: type errors, and roblox-ts's own
+// errors, which it reports only once the types check.
+const SLOPTOR_TYPES = `  sloptor v3.0.0  ·  build  ·  ts-game
 
-error TS2322: Type 'string' is not assignable to type 'number'.
-  --> src/platform/probe/shared/probe.ts:3:2
-  |
-3 |     return a;
-error roblox-ts: Operator \`+\` is not supported here.
-  x 2 errors in 1 file`;
-	assert.deepEqual(compilerProblems(output), [
-		"src/platform/probe/shared/probe.ts:3 TS2322: Type 'string' is not assignable to type 'number'.",
-		"roblox-ts: Operator `+` is not supported here.",
+error[TS2322]: Type 'string' is not assignable to type 'number'.
+  ╭▸ src/shared/probe.ts:2:2
+  │
+2 │     return a;
+  │     ━━━━━━
+  ╰╴
+
+error[TS2322]: Type 'number' is not assignable to type 'string'.
+  ╭▸ src/shared/probe2.ts:1:7
+  │
+1 │ const s: string = 5;
+  │       ━
+  ╰╴
+
+error[TS2309]: An export assignment cannot be used in a module with other exported elements.
+  ╭▸ src/shared/probe2.ts:2:1
+  │
+2 │ export = s;
+  │ ━━━━━━━━━━━
+  ╰╴
+
+      Failed ts-game in 680 ms  ·  3 errors  ·  2 files
+[compile] ERROR task failed`;
+const SLOPTOR_ROBLOX_TS = `  sloptor v3.0.0  ·  build  ·  ts-game
+
+error[noForInStatement]: for-in loop statements are not supported!
+  ╭▸ src/shared/probe.ts:4:2
+  │
+4 │     for (const i in m) print(i);
+  │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ╰╴
+
+      Failed ts-game in 296 ms  ·  1 error  ·  1 file
+[compile] ERROR task failed`;
+
+test("reads the compiler's errors as one line each", () => {
+	assert.deepEqual(compilerProblems(SLOPTOR_TYPES), [
+		"src/shared/probe.ts:2 TS2322: Type 'string' is not assignable to type 'number'.",
+		"src/shared/probe2.ts:1 TS2322: Type 'number' is not assignable to type 'string'.",
+		"src/shared/probe2.ts:2 TS2309: An export assignment cannot be used in a module with other exported elements.",
 	]);
+	assert.deepEqual(compilerProblems(SLOPTOR_ROBLOX_TS), [
+		"src/shared/probe.ts:4 noForInStatement: for-in loop statements are not supported!",
+	]);
+	assert.deepEqual(
+		compilerProblems("src/a.ts:3:5 - error TS2322: Type 'string' is not assignable to type 'number'."),
+		["src/a.ts:3 TS2322: Type 'string' is not assignable to type 'number'."],
+		"rbxtsc's",
+	);
+	assert.match(othersNote(["src/b.ts:1 TS2322: x"])[0] ?? "", /files you didn't just write[\s\S]*src\/b\.ts:1/);
+	assert.deepEqual(othersNote([]), []);
+});
+
+test("names the ESLint fixes it applied, which can change what code does", () => {
+	assert.deepEqual(fixedNote([]), []);
+	assert.match(fixedNote(["roblox-ts/no-null"])[0] ?? "", /ESLint rewrote .*roblox-ts\/no-null/);
 });
 
 // Claude Code's own deny rules for reading keys, beside the guard: the guard blocks every `.env`
@@ -525,12 +607,16 @@ test("the Claude copy of a hook stands down when Cursor or Copilot runs it, and 
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "run-"));
 	const bin = path.join(home, "bin");
 	fs.mkdirSync(bin);
-	for (const tool of ["sh", "cat", "dirname", "grep"]) {
+	for (const tool of ["sh", "cat", "dirname", "grep", "node"]) {
 		const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
 		fs.symlinkSync(found, path.join(bin, tool));
 	}
 	fs.mkdirSync(path.join(home, ".local/bin"), { recursive: true });
-	fs.writeFileSync(path.join(home, ".local/bin/mise"), "#!/bin/sh\ncommand -v mise\n", { mode: 0o755 });
+	fs.writeFileSync(
+		path.join(home, ".local/bin/mise"),
+		'#!/bin/sh\n[ "$5" = -e ] && shift 4 && exec node "$@"\ncommand -v mise\n',
+		{ mode: 0o755 },
+	);
 	const run = (format: string, payload: object) =>
 		spawnSync(
 			path.join(bin, "sh"),
@@ -546,7 +632,21 @@ test("the Claude copy of a hook stands down when Cursor or Copilot runs it, and 
 		assert.equal(run("claude", { status: "aborted", loop_count: 4, cursor_version: "2.1" }).stdout, "", "Cursor");
 		assert.equal(run("claude", { toolName: "bash", toolArgs: "{}" }).stdout, "", "Copilot");
 		assert.equal(run("claude", { timestamp: 1764000000000, cwd: "/game" }).stdout, "", "Copilot's agentStop");
+		assert.equal(
+			run("claude", { timestamp: "2026-12-16T10:00:00.000Z", hook_event_name: "Stop", cwd: "/game" }).stdout,
+			"",
+			"Copilot's agentStop in Claude Code's format",
+		);
 		assert.notEqual(run("cursor", { status: "completed", loop_count: 0, cursor_version: "2.1" }).stdout, "");
+		assert.equal(
+			run("claude", {
+				hook_event_name: "PreToolUse",
+				tool_name: "mcp__Roblox_Studio__open_cloud_invoke",
+				tool_input: { body: { timestamp: 1764000000000 } },
+			}).stdout.trim(),
+			path.join(home, ".local/bin/mise"),
+			"a timestamp in the tool's input",
+		);
 	} finally {
 		fs.rmSync(home, { recursive: true, force: true });
 	}

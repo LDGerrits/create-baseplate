@@ -4,17 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { changedFiles, failureOutput, wantsCheck } from "./check.ts";
-import {
-	biomeProblems,
-	editedFiles,
-	editedOutput,
-	filesToCheck,
-	seleneProblems,
-	sourcemapFiles,
-	sourcemapStale,
-	styluaProblems,
-} from "./edited.ts";
+import { changedFiles, failureOutput, MAX_BLOCKS, readFailedStop, wantsCheck } from "./check.ts";
+import { biomeProblems, editedFiles, editedOutput, filesToCheck, sourcemapFiles, sourcemapStale } from "./edited.ts";
 import { guardOutput, guardReason, type Payload } from "./guard.ts";
 import { isShell, movesFiles, runsCheck, writtenSince } from "./written.ts";
 
@@ -221,28 +212,6 @@ test("checks only the project's own files that StyLua or Biome formats, not gene
 	assert.deepEqual(filesToCheck(["B.luau", "../C.luau"], root, "/game/src"), ["src/B.luau", "C.luau"]);
 });
 
-test("reads StyLua's parse errors", () => {
-	const output =
-		"error: could not format file /game/src/A.luau: error parsing: \n - unexpected token `(` (1:11 to 1:12), expected an expression after `(`\n - unexpected token `=` (1:9 to 1:10), expected an expression\n";
-	assert.deepEqual(styluaProblems(output, root), [
-		"src/A.luau:1 stylua: unexpected token `(`",
-		"src/A.luau:1 stylua: unexpected token `=`",
-	]);
-	assert.deepEqual(styluaProblems("", root), []);
-});
-
-test("reads Selene's diagnostics", () => {
-	const output = [
-		'{"type":"Diagnostic","severity":"Warning","code":"unused_variable","message":"x is assigned a value, but never used","primary_label":{"filename":"src/A.luau","span":{"start":6,"start_line":0,"start_column":6}},"notes":[],"secondary_labels":[]}',
-		'{"type":"Diagnostic","severity":"Error","code":"undefined_variable","message":"`y` is not defined","primary_label":{"filename":"src/A.luau","span":{"start":41,"start_line":2}}}',
-		"not json",
-	].join("\n");
-	assert.deepEqual(seleneProblems(output), [
-		"src/A.luau:1 selene(unused_variable): x is assigned a value, but never used",
-		"src/A.luau:3 selene(undefined_variable): `y` is not defined",
-	]);
-});
-
 test("reads Biome's errors", () => {
 	const output =
 		"::error title=parse,file=/game/world/x.json,line=3,endLine=3,col=9,endColumn=10::Expected a property but instead found ','.\n\nSome errors were emitted\n";
@@ -256,7 +225,7 @@ test("hands the problems left to the agent in each tool's format, and caps them"
 	const problem = "src/A.luau:3 selene(unused_variable): x is assigned a value, but never used";
 	for (const format of ["claude", "copilot", "gemini", "cursor"] as const)
 		assert.equal(editedOutput(format, []), undefined);
-	assert.equal(editedOutput("cursor", [problem]), undefined);
+	assert.match(JSON.stringify(editedOutput("cursor", [problem])), /^\{"additional_context":".*:3 /);
 	const message = (output: object | undefined) => JSON.stringify(output);
 	assert.deepEqual(Object.keys(editedOutput("claude", [problem]) ?? {}), ["hookSpecificOutput"]);
 	assert.match(
@@ -287,17 +256,23 @@ test("Cursor's stop runs the check only after a finished turn, a few times", () 
 	assert.equal(wantsCheck("claude", {}), true);
 });
 
-test("a failing check sends the agent back once, then tells the user", () => {
-	assert.deepEqual(failureOutput("claude", {}, "boom"), { decision: "block", reason: expect("boom") });
-	assert.deepEqual(failureOutput("copilot", { stop_hook_active: false }, "boom"), {
-		decision: "block",
-		reason: expect("boom"),
-	});
-	assert.deepEqual(failureOutput("gemini", {}, "boom"), { decision: "deny", reason: expect("boom") });
-	assert.deepEqual(failureOutput("cursor", { status: "completed" }, "boom"), { followup_message: expect("boom") });
-	assert.match(JSON.stringify(failureOutput("claude", { stop_hook_active: true }, "boom")), /systemMessage/);
-	assert.match(JSON.stringify(failureOutput("gemini", { stop_hook_active: true }, "boom")), /systemMessage/);
-	assert.equal(failureOutput("copilot", { stop_hook_active: true }, "boom"), undefined);
+test("a failing check sends the agent back while it changes the files, then tells the user", () => {
+	const once = { wrote: true, blocks: 1 };
+	assert.deepEqual(failureOutput("claude", "boom", once), { decision: "block", reason: expect("boom") });
+	assert.deepEqual(failureOutput("copilot", "boom", once), { decision: "block", reason: expect("boom") });
+	assert.deepEqual(failureOutput("gemini", "boom", once), { decision: "deny", reason: expect("boom") });
+	assert.deepEqual(failureOutput("cursor", "boom", once), { followup_message: expect("boom") });
+	const again = { wrote: true, blocks: MAX_BLOCKS };
+	assert.deepEqual(failureOutput("claude", "boom", again), { decision: "block", reason: expect("boom") });
+	const over = { wrote: true, blocks: MAX_BLOCKS + 1 };
+	assert.match(JSON.stringify(failureOutput("claude", "boom", over)), /systemMessage/);
+	assert.match(JSON.stringify(failureOutput("gemini", "boom", over)), /systemMessage/);
+	assert.equal(failureOutput("copilot", "boom", over), undefined);
+	const theirs = JSON.stringify(failureOutput("claude", "boom", { wrote: false, blocks: 1 }));
+	assert.match(theirs, /files you haven't changed since you last stopped/);
+	assert.doesNotMatch(theirs, /after your changes/);
+	assert.deepEqual(readFailedStop("abc 3"), { tree: "abc", blocks: 3 });
+	assert.equal(readFailedStop(""), undefined);
 });
 const expect = (output: string) =>
 	`\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${output}`;
@@ -334,7 +309,7 @@ test("the hook shim and the commit hook put Rokit's, Aftman's and Foreman's shim
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "shims-"));
 	const bin = path.join(home, "bin");
 	fs.mkdirSync(bin);
-	fs.writeFileSync(path.join(bin, "mise"), '#!/bin/sh\nprintf "%s" "$PATH"\n', { mode: 0o755 });
+	fs.writeFileSync(path.join(bin, "mise"), '#!/bin/sh\n[ "$1" = run ] || printf "%s" "$PATH"\n', { mode: 0o755 });
 	const shims = [".rokit", ".aftman", ".foreman"].map((tool) => path.join(home, tool, "bin"));
 	const start = [...shims, bin, "/usr/bin", "/bin"];
 	const root = path.join(import.meta.dirname, "../../..");
@@ -361,7 +336,7 @@ test("without mise, the guard still blocks Studio's live tools and publishing, a
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "no-mise-"));
 	const bin = path.join(home, "bin");
 	fs.mkdirSync(bin);
-	for (const tool of ["sh", "cat", "dirname", "grep"]) {
+	for (const tool of ["sh", "cat", "dirname", "grep", "node"]) {
 		const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
 		fs.symlinkSync(found, path.join(bin, tool));
 	}
@@ -475,12 +450,16 @@ test("the Claude copy of a hook stands down when Cursor or Copilot runs it, and 
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "run-"));
 	const bin = path.join(home, "bin");
 	fs.mkdirSync(bin);
-	for (const tool of ["sh", "cat", "dirname", "grep"]) {
+	for (const tool of ["sh", "cat", "dirname", "grep", "node"]) {
 		const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
 		fs.symlinkSync(found, path.join(bin, tool));
 	}
 	fs.mkdirSync(path.join(home, ".local/bin"), { recursive: true });
-	fs.writeFileSync(path.join(home, ".local/bin/mise"), "#!/bin/sh\ncommand -v mise\n", { mode: 0o755 });
+	fs.writeFileSync(
+		path.join(home, ".local/bin/mise"),
+		'#!/bin/sh\n[ "$5" = -e ] && shift 4 && exec node "$@"\ncommand -v mise\n',
+		{ mode: 0o755 },
+	);
 	const run = (format: string, payload: object) =>
 		spawnSync(
 			path.join(bin, "sh"),
@@ -496,7 +475,21 @@ test("the Claude copy of a hook stands down when Cursor or Copilot runs it, and 
 		assert.equal(run("claude", { status: "aborted", loop_count: 4, cursor_version: "2.1" }).stdout, "", "Cursor");
 		assert.equal(run("claude", { toolName: "bash", toolArgs: "{}" }).stdout, "", "Copilot");
 		assert.equal(run("claude", { timestamp: 1764000000000, cwd: "/game" }).stdout, "", "Copilot's agentStop");
+		assert.equal(
+			run("claude", { timestamp: "2026-12-16T10:00:00.000Z", hook_event_name: "Stop", cwd: "/game" }).stdout,
+			"",
+			"Copilot's agentStop in Claude Code's format",
+		);
 		assert.notEqual(run("cursor", { status: "completed", loop_count: 0, cursor_version: "2.1" }).stdout, "");
+		assert.equal(
+			run("claude", {
+				hook_event_name: "PreToolUse",
+				tool_name: "mcp__Roblox_Studio__open_cloud_invoke",
+				tool_input: { body: { timestamp: 1764000000000 } },
+			}).stdout.trim(),
+			path.join(home, ".local/bin/mise"),
+			"a timestamp in the tool's input",
+		);
 	} finally {
 		fs.rmSync(home, { recursive: true, force: true });
 	}
@@ -522,6 +515,7 @@ test("finds the game's files a shell command wrote, not installed or built ones"
 			"src/out/d.ts",
 			"README.md",
 			"world/e.json",
+			"lib/f.luau",
 		]) {
 			fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
 			fs.writeFileSync(path.join(root, file), "old");
@@ -530,17 +524,32 @@ test("finds the game's files a shell command wrote, not installed or built ones"
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		const since = Date.now();
 		await new Promise((resolve) => setTimeout(resolve, 50));
-		for (const file of ["src/deep/b.luau", "node_modules/x/c.ts", "src/out/d.ts", "README.md", "world/e.json"]) {
+		for (const file of [
+			"src/deep/b.luau",
+			"node_modules/x/c.ts",
+			"src/out/d.ts",
+			"README.md",
+			"world/e.json",
+			"lib/f.luau",
+		]) {
 			fs.writeFileSync(path.join(root, file), "new");
 		}
 		assert.deepEqual(writtenSince(root, since).sort(), ["README.md", "src/deep/b.luau", "world/e.json"]);
+		// An adopted project's code can be anywhere its project file mounts.
+		assert.deepEqual(writtenSince(root, since, { roots: ["lib", "src/deep"], tests: [] }).sort(), [
+			"README.md",
+			"lib/f.luau",
+			"src/deep/b.luau",
+			"world/e.json",
+		]);
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}
 });
 
 test("knows each tool's shell, and leaves commands that run the check to the check", () => {
-	for (const tool_name of ["Bash", "run_shell_command", "Shell"]) assert.equal(isShell({ tool_name }), true, tool_name);
+	for (const tool_name of ["Bash", "PowerShell", "run_shell_command", "Shell"])
+		assert.equal(isShell({ tool_name }), true, tool_name);
 	assert.equal(isShell({ toolName: "bash" }), true);
 	assert.equal(isShell({ tool_name: "Edit" }), false);
 	assert.equal(runsCheck("cat > src/a.ts <<'EOF'\nx\nEOF\nmise run check"), true);
