@@ -496,6 +496,11 @@ test("the Claude copy of a hook stands down when Cursor or Copilot runs it, and 
 		assert.equal(run("claude", { status: "aborted", loop_count: 4, cursor_version: "2.1" }).stdout, "", "Cursor");
 		assert.equal(run("claude", { toolName: "bash", toolArgs: "{}" }).stdout, "", "Copilot");
 		assert.equal(run("claude", { timestamp: 1764000000000, cwd: "/game" }).stdout, "", "Copilot's agentStop");
+		assert.equal(
+			run("claude", { timestamp: "2026-12-16T10:00:00.000Z", hook_event_name: "Stop", cwd: "/game" }).stdout,
+			"",
+			"Copilot's agentStop in Claude Code's format",
+		);
 		assert.notEqual(run("cursor", { status: "completed", loop_count: 0, cursor_version: "2.1" }).stdout, "");
 	} finally {
 		fs.rmSync(home, { recursive: true, force: true });
@@ -540,7 +545,8 @@ test("finds the game's files a shell command wrote, not installed or built ones"
 });
 
 test("knows each tool's shell, and leaves commands that run the check to the check", () => {
-	for (const tool_name of ["Bash", "run_shell_command", "Shell"]) assert.equal(isShell({ tool_name }), true, tool_name);
+	for (const tool_name of ["Bash", "PowerShell", "run_shell_command", "Shell"])
+		assert.equal(isShell({ tool_name }), true, tool_name);
 	assert.equal(isShell({ toolName: "bash" }), true);
 	assert.equal(isShell({ tool_name: "Edit" }), false);
 	assert.equal(runsCheck("cat > src/a.ts <<'EOF'\nx\nEOF\nmise run check"), true);

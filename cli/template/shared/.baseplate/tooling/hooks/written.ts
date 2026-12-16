@@ -5,9 +5,9 @@ import { GENERATED, type Payload } from "./guard.ts";
 
 const HALF_THE_EDIT_HOOKS_TIMEOUT_MS = 15_000;
 
-// Each agent tool's shell tool: Claude Code's and Codex's Bash, Gemini CLI's run_shell_command,
-// Copilot's bash and powershell, Cursor's Shell and its afterShellExecution hook.
-const SHELL_TOOLS = /^(Bash|bash|powershell|run_shell_command|Shell|shell)$/;
+// Each agent tool's shell tool: Claude Code's Bash and PowerShell (Windows), Codex's Bash, Gemini
+// CLI's run_shell_command, Copilot's bash and powershell, Cursor's Shell and its afterShellExecution hook.
+export const SHELL_TOOLS = /^(Bash|bash|PowerShell|powershell|run_shell_command|Shell|shell)$/;
 
 export const isShell = (payload: Payload) =>
 	SHELL_TOOLS.test(payload.tool_name ?? payload.toolName ?? "") ||
