@@ -68,6 +68,11 @@
 			"groupName": "patch updates"
 		},
 		{
+			"description": "Biome is pinned twice, from npm at the root and from its GitHub releases in the bases' mise.toml: one update moves both, so this repository formats and lints as a game does",
+			"matchPackageNames": ["@biomejs/biome", "biomejs/biome"],
+			"groupName": "Biome"
+		},
+		{
 			"description": "Patch and minor updates merge themselves once CI, with every created game, passes; majors wait for a person",
 			"matchUpdateTypes": ["patch", "minor", "digest"],
 			"automerge": true

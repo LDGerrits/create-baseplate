@@ -5,10 +5,19 @@ import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { CLI, recordOf, tempDir, test } from "./helpers.ts";
 
-const hasScript = spawnSync("script", ["--version"]).status === 0;
+// util-linux's script takes the command with -c; the BSD one on macOS takes it after the file, and has no --version.
+const flavour = (() => {
+	if (spawnSync("script", ["--version"]).status === 0) return "util-linux";
+	if (spawnSync("script", ["-q", "/dev/null", "true"]).status === 0) return "bsd";
+	return undefined;
+})();
+const hasScript = flavour !== undefined;
+const inTerminal = (command: string) =>
+	flavour === "bsd" ? ["-q", "/dev/null", "sh", "-c", command] : ["-qec", command, "/dev/null"];
+
 test("rejects a bad name before asking anything", { skip: !hasScript }, () => {
 	const cwd = tempDir();
-	const run = spawnSync("script", ["-qec", `stty cols 120 rows 40; node ${CLI} ___`, "/dev/null"], {
+	const run = spawnSync("script", inTerminal(`stty cols 120 rows 40; node ${CLI} ___`), {
 		cwd,
 		encoding: "utf8",
 		timeout: 10_000,
@@ -23,9 +32,9 @@ interface Turn {
 	send: string;
 }
 
-const atTerminal = (cwd: string, args: string, turns: Turn[], { cols = 120, timeout = 20_000 } = {}) =>
+const atTerminal = (cwd: string, args: string, turns: Turn[], { cols = 120, timeout = 20_000, cli = CLI } = {}) =>
 	new Promise<{ shown: string; status: number | null }>((resolve, reject) => {
-		const child = spawn("script", ["-qec", `stty cols ${cols} rows 40; node ${CLI} ${args}`, "/dev/null"], { cwd });
+		const child = spawn("script", inTerminal(`stty cols ${cols} rows 40; node ${cli} ${args}`), { cwd });
 		let raw = "";
 		let seen = 0;
 		let next = 0;
@@ -49,9 +58,21 @@ const atTerminal = (cwd: string, args: string, turns: Turn[], { cols = 120, time
 		child.stdin.on("error", () => {});
 		child.on("close", (status) => {
 			clearTimeout(timer);
-			resolve({ shown: shown(), status });
+			const waiting = turns[next]?.waitFor;
+			if (waiting === undefined) resolve({ shown: shown(), status });
+			else reject(new Error(`the CLI ended (exit ${status}) before showing ${waiting}. Shown:\n${shown()}`));
 		});
 	});
+
+test("a terminal run fails when the CLI ends before a question it waits for", { skip: !hasScript }, async () => {
+	const cwd = tempDir();
+	const ends = path.join(cwd, "ends.js");
+	fs.writeFileSync(ends, "process.exit(1);\n");
+	await assert.rejects(
+		atTerminal(cwd, "", [{ waitFor: /What.s your game called/, send: "\r" }], { cli: ends }),
+		/the CLI ended \(exit 1\) before showing/,
+	);
+});
 
 const NO = "\u001b[C\r";
 const here = /Create your game in this folder/;

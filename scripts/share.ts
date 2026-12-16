@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { recordFile } from "./state.ts";
+import { recordFile } from "../cli/template/shared/.baseplate/tooling/lib/fingerprint.ts";
 
 export const SHARED = "shared";
 const RECORD = "baseplate-shared.json";

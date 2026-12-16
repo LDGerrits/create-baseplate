@@ -201,7 +201,11 @@ test("keeps a new hook executable, and leaves an agent's worktree inside the gam
 	const run = sync(dir);
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.ok((fs.statSync(path.join(dir, hook)).mode & 0o111) !== 0, "still executable");
-	assert.ok(!(".claude/worktrees/feature/AGENTS.md" in readBase(dir).files));
+	assert.deepEqual(
+		Object.keys(readBase(dir).files).filter((file) => file.startsWith(".claude/worktrees/")),
+		[],
+	);
+	assert.equal(fs.readFileSync(path.join(worktree, "AGENTS.md.baseplate-new"), "utf8"), "theirs\n", "its clash stays");
 });
 
 test("creates a game in a folder named sync only when written ./sync", () => {

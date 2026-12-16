@@ -6,7 +6,7 @@ import { languages } from "../src/domain/add-ons/language.ts";
 import { emptyProblem } from "../src/domain/game/start.ts";
 import { composeAgents, conditionsIn, generatedAgents, parseCondition } from "../src/domain/kit/agents.ts";
 import { fieldOf, type Model, modelOf } from "../src/domain/kit/kit.ts";
-import { CLI, create, GIT_IDENTITY, recordOf, saveRecord, tempDir, test } from "./helpers.ts";
+import { CLI, create, GIT_IDENTITY, recordOf, refused, saveRecord, tempDir, test } from "./helpers.ts";
 
 const TEMPLATE = path.resolve(import.meta.dirname, "../template");
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -247,7 +247,7 @@ for (const { value: language } of languages) {
 			[["--managed", "full"], /can't keep the map in files \(--managed full\)/],
 			[["--places", "multi"], /can't have several places \(--places multi\)/],
 		] as const) {
-			const run = create(cwd, "refused", "--language", language, "--start", "empty", ...flags);
+			const run = refused(cwd, "refused", "--language", language, "--start", "empty", ...flags);
 			assert.equal(run.status, 1, flags.join(" "));
 			assert.match(JSON.parse(run.stdout.trim().split("\n").at(-1) ?? "{}").error, message);
 			assert.ok(!fs.existsSync(path.join(cwd, "refused")), "nothing is created");
