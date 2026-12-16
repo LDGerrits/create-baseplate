@@ -3,9 +3,10 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { alreadyPassed, isMarkdown } from "../lib/fingerprint.ts";
-import { checkCommands } from "../lib/the-check.ts";
+import { alreadyPassed, isMarkdown, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
+import { installPackages } from "./deps.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
+import { tookWrites } from "./written.ts";
 
 export interface StopPayload {
 	cwd?: string;
@@ -16,6 +17,21 @@ export interface StopPayload {
 }
 
 const CURSOR_FOLLOW_UPS = 3;
+// Claude Code and Copilot end the turn after 8 blocks in a row; Codex and Gemini CLI name no limit.
+export const MAX_BLOCKS = 8;
+
+/** The files' tree at the last stop whose check failed, and how many stops in a row it sent back. */
+export const STOP_RECORD = "stop-failed";
+
+export interface FailedStop {
+	tree: string;
+	blocks: number;
+}
+
+export function readFailedStop(record: string | undefined): FailedStop | undefined {
+	const [tree = "", blocks = ""] = (record ?? "").split(" ");
+	return tree === "" ? undefined : { tree, blocks: Number(blocks) || 1 };
+}
 
 export function wantsCheck(format: Format, payload: StopPayload): boolean {
 	if (format !== "cursor") return true;
@@ -29,14 +45,24 @@ export function clip(output: string, max: number): string {
 	return `${output.slice(0, max - tail)}\n…\n${output.slice(-tail)}`;
 }
 
-export function failureOutput(format: Format, payload: StopPayload, output: string): object | undefined {
-	const retried = format !== "cursor" && payload.stop_hook_active === true;
-	if (retried) {
+/**
+ * What to tell the agent when the check fails: it is sent back to fix it, as long as it changes the
+ * files between stops (a stop on the same files as a failed one is let through before the check runs),
+ * up to `MAX_BLOCKS` stops in a row.
+ */
+export function failureOutput(
+	format: Format,
+	output: string,
+	{ wrote, blocks }: { wrote: boolean; blocks: number },
+): object | undefined {
+	if (format !== "cursor" && blocks > MAX_BLOCKS) {
 		// Copilot has no message for the user; the agent's own reply has to say it.
 		if (format === "copilot") return undefined;
 		return { systemMessage: `The agent stopped, but \`mise run check\` still fails:\n${clip(output, 2000)}` };
 	}
-	const message = `\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${clip(output, 6000)}`;
+	const message = wrote
+		? `\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${clip(output, 6000)}`
+		: `\`mise run check\` fails, on files you haven't changed since you last stopped. Tell the user what fails, or fix it if they asked you to:\n${clip(output, 6000)}`;
 	switch (format) {
 		case "cursor":
 			return { followup_message: message };
@@ -107,13 +133,19 @@ if (import.meta.main) {
 	const root = projectRoot(start);
 	if (root === undefined) process.exit(0);
 	process.chdir(root);
+	const wrote = tookWrites(root);
 
 	if (changedFiles().length === 0) process.exit(0);
 	if (alreadyPassed(root, "files")) {
 		console.error("check: passed already on exactly these files; skipped");
 		process.exit(0);
 	}
+	const last = readFailedStop(readRecord(root, STOP_RECORD));
+	const tree = stateId(root, "files");
+	if (tree !== undefined && tree === last?.tree) process.exit(0);
 
+	installPackages(root, 120_000);
+	const { checkCommands } = await import("../lib/the-check.ts");
 	let failure: string | undefined;
 	for (const [command = "", ...args] of checkCommands("check")) {
 		const check = spawnSync(command, args, {
@@ -128,7 +160,14 @@ if (import.meta.main) {
 		}
 	}
 	fs.writeFileSync(lastRun(root), "");
-	if (failure === undefined) process.exit(0);
-	const output = failureOutput(format, payload, failure);
+	if (failure === undefined) {
+		if (last !== undefined) writeRecord(root, STOP_RECORD, "");
+		process.exit(0);
+	}
+	// The check's fixes may have changed the files: the next stop compares with them as they are now.
+	const failed = stateId(root, "files") ?? tree;
+	const blocks = format !== "cursor" && payload.stop_hook_active === true ? (last?.blocks ?? 0) + 1 : 1;
+	if (failed !== undefined) writeRecord(root, STOP_RECORD, `${failed} ${blocks}`);
+	const output = failureOutput(format, failure, { wrote, blocks });
 	if (output !== undefined) console.log(JSON.stringify(output));
 }

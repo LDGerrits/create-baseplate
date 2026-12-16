@@ -4,13 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
-import { create, recordOf, tempDir, test } from "./helpers.ts";
+import { create, recordOf, refused, tempDir, test } from "./helpers.ts";
 
 test("refuses a folder that has files", () => {
 	const cwd = tempDir();
 	fs.mkdirSync(path.join(cwd, "taken"));
 	fs.writeFileSync(path.join(cwd, "taken/file.txt"), "");
-	const run = create(cwd, "taken", "--no-git");
+	const run = refused(cwd, "taken", "--no-git");
 	assert.equal(run.status, 1);
 	assert.equal(JSON.parse(run.stdout).ok, false);
 });
@@ -29,11 +29,11 @@ test("a refused folder with files names the command that puts the game inside it
 
 test("refuses a name npm wouldn't accept", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-games", "--name", "My Game", "--no-git");
+	const run = refused(cwd, "my-games", "--name", "My Game", "--no-git");
 	assert.equal(run.status, 1);
 	assert.match(JSON.parse(run.stdout).error, /lowercase/);
 	assert.match(
-		JSON.parse(create(cwd, "___", "--no-git").stdout).error,
+		JSON.parse(refused(cwd, "___", "--no-git").stdout).error,
 		/can't start with/,
 		"nothing to make a name of",
 	);
@@ -198,14 +198,14 @@ test("lays out a multi-place Luau game in plain Rojo", async () => {
 
 test("refuses a language that doesn't exist", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "python");
+	const run = refused(cwd, "my-game", "--no-git", "--language", "python");
 	assert.equal(run.status, 1);
 	assert.match(JSON.parse(run.stdout).error, /luau, typescript/);
 });
 
 test("refuses a library flag: a game has one of each", () => {
 	const cwd = tempDir();
-	const run = create(cwd, "my-game", "--no-git", "--language", "typescript", "--state", "charm");
+	const run = refused(cwd, "my-game", "--no-git", "--language", "typescript", "--state", "charm");
 	assert.notEqual(run.status, 0);
 	assert.ok(!fs.existsSync(path.join(cwd, "my-game")), "creates nothing");
 });
@@ -268,7 +268,7 @@ test("lays out a multi-place game in projects/", () => {
 	);
 	assert.doesNotMatch(
 		agents,
-		/(?<!each place's )`(src\/(?!world\.d\.ts`)|world\/Workspace|tests\/e2e\/<feature>)/,
+		/(?<!(?:each|one) place's )`(src\/(?!world\.d\.ts`)|world\/Workspace|tests\/e2e\/<feature>)/,
 		"no single-place paths left",
 	);
 	assert.match(read(".agents/skills/edit-world/SKILL.md"), /^# .+\n\n> This game has several places/m);

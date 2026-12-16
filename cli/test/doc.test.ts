@@ -31,7 +31,10 @@ test("prints a page without its frontmatter, with links to other pages as comman
 	assert.doesNotMatch(run.stdout, /^---$/m);
 	assert.doesNotMatch(run.stdout, /\]\(\/[\w-]+\/(#[^)]*)?\)/);
 	const page = fs.readFileSync(path.resolve(import.meta.dirname, "../../www/src/content/docs/cli.md"), "utf8");
-	if (page.includes("](/agents/")) assert.match(doc("cli").stdout, /\(create-baseplate doc agents\)/);
+	const linked = [...page.matchAll(/\]\(\/([\w-]+)\/(?:#[^)]*)?\)/g)].map((link) => link[1]);
+	assert.notDeepEqual(linked, [], "cli.md links another page");
+	const shown = doc("cli").stdout;
+	for (const topic of linked) assert.match(shown, new RegExp(`\\(create-baseplate doc ${topic}\\)`), topic);
 });
 
 test("refuses an unknown topic and names the closest", () => {

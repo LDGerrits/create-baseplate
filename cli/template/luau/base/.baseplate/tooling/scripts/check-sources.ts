@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { filesIn, gameModel, sideOfFile } from "../lib/game.ts";
-import { stackRuleOn } from "../lib/rules.ts";
+import { dataLibraryOf, stackRuleOn } from "../lib/rules.ts";
 import { sideFolderErrors } from "../lib/side-folders.ts";
 import { sideErrors } from "../lib/sides.ts";
 import { emptyTestErrors, strayTestErrors } from "../lib/test-rules.ts";
@@ -54,7 +54,7 @@ const dataStore = stackRuleOn("dataStore", model);
 errors.push(
 	...sources.flatMap((file) => [
 		...silencedErrors(file, read(file)),
-		...(dataStore ? dataStoreErrors(file, read(file)) : []),
+		...(dataStore ? dataStoreErrors(file, read(file), dataLibraryOf(model.stack)) : []),
 		...focusedErrors(file, read(file)),
 	]),
 	...(fs.existsSync("wally.lock") ? duplicateErrors(read("wally.lock")) : []),

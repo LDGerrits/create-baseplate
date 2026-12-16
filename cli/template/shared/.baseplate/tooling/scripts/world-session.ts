@@ -239,7 +239,7 @@ interface ForgeConfig {
  * place's base, so a later sync merges again from the same base, and what an earlier one merged is
  * no conflict. Returns what it did, and whether a conflict waits for a person.
  */
-export function mergeStale(stamp: Stamp, place = modified()): { report: string; conflicted: boolean; empty?: boolean } {
+function mergeStale(stamp: Stamp, place = modified()): { report: string; conflicted: boolean; empty?: boolean } {
 	if (stamp.base === undefined) throw new Error(STALE);
 	const waiting = (stamp.conflicts ?? []).filter(isOpen);
 	if (waiting.length > 0) {
@@ -304,7 +304,7 @@ function setAside(dirs: string[]) {
  * or was stopped is put back over the world without deleting anything, since files may have been
  * added since.
  */
-export function putBack({ exact }: { exact: boolean }, dirs: string[] = worldDirs()): boolean {
+function putBack({ exact }: { exact: boolean }, dirs: string[] = worldDirs()): boolean {
 	if (!fs.existsSync(MERGED)) return false;
 	if (!exact) {
 		console.error(
@@ -356,7 +356,7 @@ function release(message: string): never {
 	return fail(message);
 }
 
-export function beforeSyncback() {
+function beforeSyncback() {
 	const savedAtStart = modified();
 	lockSharedWorld();
 	// A syncback that failed after a merge left Studio's copy in world/: the merged one comes first.
@@ -404,11 +404,11 @@ export function beforeSyncback() {
 	console.error(merged.report);
 }
 
-export function afterSyncback() {
+function afterSyncback() {
 	putBack({ exact: true });
 }
 
-export function synced() {
+function synced() {
 	const stamp = read();
 	if (stamp.merging === true) {
 		const { merging: _, syncing, ...rest } = stamp;
@@ -421,14 +421,14 @@ export function synced() {
 	unlockSharedWorld();
 }
 
-export function report() {
+function report() {
 	const { report: text, ...stamp } = read();
 	if (text === undefined) return;
 	console.log(text);
 	write(stamp);
 }
 
-export function beforeOpen() {
+function beforeOpen() {
 	putBack({ exact: false });
 	const stamp = read();
 	const now = modified();
@@ -444,7 +444,7 @@ export function beforeOpen() {
 	write({ ...read(), pending: { at: Date.now(), world: hashWorlds(), base: snapshotWorld(worldDirs()) } });
 }
 
-export function built() {
+function built() {
 	const { pending, ...stamp } = read();
 	if (pending === undefined) return;
 	const now = modified();

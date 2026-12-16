@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-const script = new URL("../../.github/scripts/mesa.sh", import.meta.url).pathname;
+const script = new URL("../template/shared/.baseplate/tooling/scripts/mesa.sh", import.meta.url).pathname;
 const temps: string[] = [];
 after(() => {
 	for (const dir of temps) fs.rmSync(dir, { recursive: true, force: true });
@@ -85,12 +85,4 @@ test("the cache key names the package and the runner image", () => {
 		env: { ...process.env, ImageOS: "ubuntu24", ImageVersion: "20261101.1" },
 	});
 	assert.equal(key.stdout.trim(), "key=mesa-vulkan-drivers-ubuntu24-20261101.1");
-});
-
-test("each template's .baseplate/tooling/scripts/mesa.sh is this repository's, so the games' CI caches the driver the same way", () => {
-	const mine = fs.readFileSync(script, "utf8");
-	for (const language of ["typescript", "luau"]) {
-		const copy = new URL(`../template/${language}/base/.baseplate/tooling/scripts/mesa.sh`, import.meta.url);
-		assert.equal(fs.readFileSync(copy, "utf8"), mine, language);
-	}
 });

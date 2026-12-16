@@ -62,11 +62,25 @@ export function commandWords(words: string[], runners = true): string[] {
 		} else if (name === "mise" && ["x", "exec"].includes(words[i + 1] ?? "")) {
 			const dash = words.indexOf("--", i);
 			i = dash === -1 ? words.length : dash + 1;
-		} else if (runners && ["pnpm", "npm", "yarn", "bun"].includes(name) && ["exec", "x"].includes(words[i + 1] ?? "")) {
-			i += 2;
+		} else if (
+			runners &&
+			["pnpm", "npm", "yarn", "bun"].includes(name) &&
+			["exec", "x"].includes(words[pastFlags(words, i + 1)] ?? "")
+		) {
+			i = pastFlags(words, i + 1) + 1;
+			if (words[i] === "--") i++;
 		} else break;
 	}
 	return words.slice(i);
+}
+
+// A package manager's own flags that take the next word as their value: `pnpm --dir game exec`.
+const VALUE_FLAGS = new Set(["--dir", "-C", "--filter", "-F", "--prefix", "--cwd", "--workspace"]);
+
+function pastFlags(words: string[], from: number): number {
+	let i = from;
+	while ((words[i] ?? "").startsWith("-")) i += VALUE_FLAGS.has(words[i] ?? "") ? 2 : 1;
+	return i;
 }
 
 const globRegExp = (glob: string) =>

@@ -28,6 +28,9 @@ test("runsScript finds a script a runtime runs, however it is reached, and not o
 		"bash -c 'cd x && node baseline.ts'",
 		"echo $(node baseline.ts)",
 		"pnpm exec node baseline.ts",
+		"pnpm --dir . exec node baseline.ts",
+		"pnpm -C game --silent exec node baseline.ts",
+		"npm --prefix=. exec -- node baseline.ts",
 		"tsx baseline.ts",
 	]) {
 		assert.ok(runs(command), command);

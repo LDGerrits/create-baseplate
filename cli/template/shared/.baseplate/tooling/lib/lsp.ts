@@ -1,6 +1,8 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
+// cross-spawn finds a server on Windows without a shell, which would split paths with spaces.
+import spawn from "cross-spawn";
 
 export interface Diagnostic {
 	uri: string;
@@ -33,8 +35,8 @@ export function nestSettings(flat: Record<string, unknown>): Record<string, unkn
 		const parts = key.split(".");
 		let at = nested;
 		for (const part of parts.slice(0, -1)) {
-			const next = at[part];
-			at = (typeof next === "object" && next !== null ? next : (at[part] = {})) as Record<string, unknown>;
+			if (typeof at[part] !== "object" || at[part] === null) at[part] = {};
+			at = at[part] as Record<string, unknown>;
 		}
 		at[parts.at(-1) ?? key] = value;
 	}
@@ -64,7 +66,6 @@ export async function errorsIn(
 	const child = spawn(server.command, server.args, {
 		cwd: server.cwd,
 		stdio: ["pipe", "pipe", "ignore"],
-		shell: process.platform === "win32",
 	});
 	const published = new Map<string, Diagnostic[]>();
 	const waiting = new Map<number, (message: Message) => void>();

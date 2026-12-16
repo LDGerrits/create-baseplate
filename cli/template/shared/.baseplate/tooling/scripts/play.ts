@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
+import { ENGINE_NOISE } from "../lib/engine.ts";
 import { FLAGS, flagFor, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
 import { type LeftOut, leftOutIn, leftOutReport } from "../lib/left-out.ts";
@@ -19,7 +20,7 @@ import {
 	startEval,
 	touchPart,
 } from "../lib/play-actions.ts";
-import { scriptsOf, sourceNamer } from "../lib/trace.ts";
+import { foldPackageFrames, gameTrace, scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { useStudioContent } from "./studio.ts";
 import { isWsl, type WindowsRInterface, windowsRInterface } from "./windows-r-interface.ts";
 
@@ -41,12 +42,7 @@ Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio in
 text in the pictures and the character can't walk, as Studio supplies both.`;
 
 // Engine messages about the offline engine itself, which say nothing about the game.
-const NOISE = [
-	/^Roblox's default player scripts/,
-	/Roblox API services available/,
-	/^Failed to load animation/,
-	/^Workspace\.StreamingEnabled\b/,
-];
+const NOISE = [...ENGINE_NOISE, /^Roblox's default player scripts/, /^Failed to load animation/];
 
 let args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -142,7 +138,7 @@ interface Reply {
 	error?: string;
 	time?: number;
 	same?: boolean;
-	output?: { lines: { kind: string; message: string; side?: string }[]; skipped?: number };
+	output?: { lines: { kind: string; message: string; side?: string; trace?: string }[]; skipped?: number };
 }
 
 // Everything runs on Linux but the replay of a flag from a Windows window.
@@ -201,11 +197,13 @@ function report(reply: Reply) {
 		failed = true;
 		console.log(`✗ the game printed too much to show: ${lost} lines are lost, and an error may be among them`);
 	}
-	for (const { kind, side, message } of reply.output?.lines ?? []) {
+	for (const { kind, side, message, trace } of reply.output?.lines ?? []) {
 		if (NOISE.some((pattern) => pattern.test(message))) continue;
 		if (kind === "error") errors++;
 		const label = kind === "print" || kind === "info" ? "" : `${kind === "missing" ? "not emulated offline" : kind}: `;
-		console.log(`  [${side}] ${label}${withSources(message).replaceAll("\n", "\n    ")}`);
+		console.log(`  [${side}] ${label}${foldPackageFrames(withSources(message)).replaceAll("\n", "\n    ")}`);
+		const frames = gameTrace(trace, withSources);
+		if (frames !== undefined) console.log(`    ${frames.replaceAll("\n", "\n    ")}`);
 	}
 }
 

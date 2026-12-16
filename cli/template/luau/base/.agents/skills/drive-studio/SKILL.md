@@ -1,11 +1,11 @@
 ---
 name: drive-studio
-description: Run and drive the game in real Roblox Studio. Use to playtest, to check what the tests and story pictures can't (the game in play), to read Studio's output, or to take a screenshot of the running game.
+description: Playtest and inspect the game in real Roblox Studio through its MCP. Use when `mise run play` can't answer: what the offline engine doesn't emulate, how the game feels in real Roblox, Studio's output, a screenshot of the running game, or the user's own place.
 ---
 
 # Drive Studio
 
-Reach for Studio last: `mise run play` runs the whole game offline in seconds (it walks, clicks, runs code and saves pictures), and `mise run test` and `mise run ui` check the logic and each component. Studio is for what the offline engine doesn't do (it says `not emulated offline`), for how the game feels to play, and for the user's own place.
+Studio is for what `mise run play` can't do: what the offline engine doesn't emulate (it says `not emulated offline`), how the game feels to play, and the user's own place.
 
 ## Open Studio
 
@@ -26,17 +26,10 @@ The MCP can change the place in ways this project doesn't keep, so leave these a
 
 1. Pass the `studio_id` `mise run studio` printed in every call. Leave every other Studio alone: it's the user's or another checkout's.
 2. Inspect without running code: `search_game_tree`, `inspect_instance`, `script_grep`.
-3. Playtest: `start_stop_play`, then play as the user would: `user_mouse_input` and `user_keyboard_input` (`datamodel_type` `Client`), `character_navigation`. Read `get_console_output`, and look with `screen_capture`; the output also holds Studio's own lines (its MCP plugin connecting, an asset of Roblox's that fails to load), so judge the game by what its code prints and errors. To click a button, move to it by its path, which starts with `LocalPlayer`, then click:
-
-   ```json
-   [{ "action": "moveTo", "instance_path": "LocalPlayer.PlayerGui.ScreenGui.TextButton" },
-    { "action": "mouseButtonClick", "mouse_button": "left" }]
-   ```
-
-   Then read the result with `execute_luau` on the `Client`, such as the button's `Text`.
+3. Playtest: `start_stop_play`, then play as the user would with `user_mouse_input`, `user_keyboard_input` and `character_navigation`. Read `get_console_output`, and look with `screen_capture`; the output also holds Studio's own lines (its MCP plugin connecting, an asset of Roblox's that fails to load), so judge the game by what its code prints and errors. A button's path for the mouse starts with `LocalPlayer` (`LocalPlayer.PlayerGui.ScreenGui.TextButton`); read what a click did with `execute_luau` on the client, such as the button's `Text`.
 
    To jump through a course, script the character on the `Client` with `execute_luau`: `Humanoid:MoveTo` toward the next platform, then `Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)` at its edge (setting `Humanoid.Jump` from a script may do nothing), and read where `HumanoidRootPart` ends up.
-4. `execute_luau` runs Luau when the tools above can't answer. It needs `datamodel_type` (`Edit`, or `Server`/`Client` during a playtest) and runs as a plugin, so its `_G` isn't the game's.
+4. `execute_luau` runs Luau when the tools above can't answer. It runs as a plugin, so its `_G` isn't the game's.
 5. For debugging with breakpoints, profiling, other devices or anything else Studio covers, load the Roblox skill that fits from the list Studio serves. Its skill for unit tests is the exception: this game's tests run in r-engine (the `write-tests` skill).
 
 ## Finish

@@ -148,7 +148,8 @@ export function lastJson(stdout: string): Created | undefined {
 export async function checkGame(
 	flags: string,
 	dir: string,
-	steps: Steps,
+	steps: Pick<Steps, "create" | "mise" | "hooksPath">,
+	say: (line: string) => void = console.log,
 ): Promise<{ failure?: string; note?: string }> {
 	const created = await steps.create(flags, dir);
 	if (created.code !== 0) {
@@ -166,10 +167,10 @@ export async function checkGame(
 				failure: `the first commit didn't run the game's commit hook (core.hooksPath is "${hooks}"), so nothing checked the game`,
 			};
 		}
-		console.log("The first commit's hook ran the game's check (mise run ci), and it passed.");
+		say("The first commit's hook ran the game's check (mise run ci), and it passed.");
 		note = "checked in the first commit";
 	} else {
-		console.log("The first commit waits for an install, so the check runs here: mise run ci");
+		say("The first commit waits for an install, so the check runs here: mise run ci");
 		const code = await steps.mise(["run", "ci"], dir);
 		if (code !== 0)
 			return { failure: `mise run ci failed${code === null ? "" : ` (exit ${code})`}; the output is above` };

@@ -2,8 +2,8 @@
 
 This game has several places: each place is a folder in `projects/`, and the code they share is `projects/common/src`.
 
-- `projects/common/src/`: what several places use, laid out as one place's `src/` is: `server/`, `client/` and `shared/`, and an area's folder in each side that has code for it. The game starts with only `server/Places.luau`. Rojo mounts them in every place, `ReplicatedStorage.Shared` among them.
-- `projects/<place>/src/`: what only that place has, in the same three folders. Its UI root, `client/App.luau`, and the script that mounts it, `client/Ui.client.luau`, are the game's only own files at first. Each system's script starts it, in whichever source root it sits.
+- `projects/common/src/`: what several places use, laid out as one place's `src/` is: `server/`, `client/` and `shared/`. Rojo mounts them in every place, `ReplicatedStorage.Shared` among them.
+- `projects/<place>/src/`: what only that place has, in the same three folders. Its UI root, `client/App.luau`, and the script that mounts it, `client/Ui.client.luau`, are each place's own.
 - Each place's `default.project.json` is written by hand, from the place's folder. It mounts `../common/src/server`, `client` and `shared` on `ServerScriptService`, `StarterPlayer.StarterPlayerScripts` and `ReplicatedStorage.Shared`, and the place's own `src/server`, `client` and `shared` as a child named `Place` of each: `StarterPlayerScripts.Place.App`. It also holds the packages, as paths from the place's folder (`../../Packages`). A new mount or package goes in every place's file.
 - Each place's folder holds the rest of it: `tests/e2e/`, its forge and jest-roblox configs, and what the tasks write for the place (`game.project.json`, `sourcemap.json`, `build/`).
 - The shared code's specs run in the `game` place only: every other place's project file leaves them out with `globIgnorePaths`, so each runs once. Put an end-to-end test of shared code in `projects/game/tests/e2e/`, and a test of one place's own code in that place.
@@ -17,10 +17,8 @@ In each source root, the folder a file sits in decides where it runs:
 - `client/`: only on the player's device.
 - `shared/`: both: `ReplicatedStorage.Shared`. It can't require `server/` or `client/` code: the server's folders are empty on clients, and the check fails on client-visible code that reaches for `ServerScriptService` or `ServerStorage`.
 
-Require by instance path, which is the file's path under its side folder: `require(ReplicatedStorage.Shared.shop.ShopNetwork)` is `projects/common/src/shared/shop/ShopNetwork.luau`. A place's own client code is one folder below the shared client code, so it reaches that with `script.Parent.Parent`: `require(script.Parent.Parent.ui.Rem)` from the place's `src/client/Ui.client.luau`. Shared code can't require what only one place has: the other places don't have it.
+Require by instance path, which is the file's path under its side folder: `require(ReplicatedStorage.Shared.playerdata.PlayerData)` is `projects/common/src/shared/playerdata/PlayerData.luau`. A place's own client code is one folder below the shared client code, so it reaches that with `script.Parent.Parent`: `require(script.Parent.Parent.coins.Coins)` from the place's `src/client/App.luau`. Shared code can't require what only one place has: the other places don't have it.
 
-Code meets in two ways: a direct require by default; a typed signal the emitter exports, for a fact others react to. Never a string-keyed event bus.
-
-`mise run check` builds, type-checks and tests every place; `mise run dev` names the place it serves: `mise run dev lobby`. luau-lsp types each place against its own sourcemap in the check; your editor types them all at once from `sourcemap.json` at the root, which merges every place's. Name each file after what it holds: `InventoryService.luau`.
+`mise run check` builds, type-checks and tests every place; `mise run dev` names the place it serves: `mise run dev lobby`. luau-lsp types each place against its own sourcemap in the check; your editor types them all at once from `sourcemap.json` at the root, which merges every place's.
 
 A new place: copy `projects/lobby` to `projects/<place>`, and in the copy change `name` in `default.project.json` and the place's own folders. `mise run check` then builds and tests it too.

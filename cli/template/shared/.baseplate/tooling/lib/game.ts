@@ -235,15 +235,6 @@ export function mountOfFile(mounts: Mount[], file: string): { mount: Mount; inst
 	return { mount: best, instance: [...best.instance, ...names] };
 }
 
-/** The end-to-end tests' folder for a source file: its place's, and for the shared code the `game` place's, else the first's. */
-export function e2eFolderOf(places: Pick<Place, "name" | "dir">[], file: string): string {
-	const place =
-		places.find((one) => one.dir !== "." && file.startsWith(`${one.dir}/`)) ??
-		places.find((one) => one.name === "game") ??
-		places[0];
-	return path.posix.join(place?.dir ?? ".", "tests", "e2e");
-}
-
 /** The file to change to map something into the place: its code's project file. */
 export function mappedIn(model: Pick<GameModel, "codeProject">): string {
 	return model.codeProject ?? "default.project.json";

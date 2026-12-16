@@ -222,6 +222,8 @@ test("only the files the tooling's steps read count as the tooling", () => {
 		".baseplate/tooling/lib/game.ts",
 		".claude/settings.json",
 		".github/workflows/ci.yml",
+		// check.off and check.known: a step it stops turning off has to run again.
+		".baseplate/project.json",
 	]) {
 		assert.equal(toolingFile(file), true, file);
 	}
@@ -232,6 +234,7 @@ test("only the files the tooling's steps read count as the tooling", () => {
 		"wally.toml",
 		"src/server/start.server.luau",
 		".gitignore",
+		".baseplate/agent-files.json",
 	]) {
 		assert.equal(toolingFile(file), false, file);
 	}
