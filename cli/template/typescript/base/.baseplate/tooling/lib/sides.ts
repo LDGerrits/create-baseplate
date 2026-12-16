@@ -25,7 +25,7 @@ function messageFor(name: string, works: Works, side: Side): string {
 const error = (...options: unknown[]): ["error", ...unknown[]] => ["error", ...options];
 
 /** `dataLibrary` names what player data goes through, where the game is asked to use one. */
-export function sideRules(side: Side, engineSpec = false, dataLibrary?: string) {
+function sideRules(side: Side, engineSpec = false, dataLibrary?: string) {
 	const avoid: Works[] = side === "server" ? ["client"] : side === "client" ? ["server"] : ["client", "server"];
 	const services = (works: Works) => (works === "client" ? CLIENT_ONLY_SERVICES : SERVER_ONLY_SERVICES);
 	const members = (works: Works) => (works === "client" ? CLIENT_ONLY_MEMBERS : SERVER_ONLY_MEMBERS);

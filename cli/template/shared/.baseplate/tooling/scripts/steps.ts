@@ -181,7 +181,7 @@ export const ROOT = gameRoot();
 const ci = process.argv.includes("--ci");
 const verb = ci ? "ci" : "check";
 
-export function fail(reason: string, seconds?: string): never {
+function fail(reason: string, seconds?: string): never {
 	console.log(`✗ ${verb} failed${seconds === undefined ? "" : ` in ${seconds}s`}: ${reason}`);
 	process.exit(1);
 }

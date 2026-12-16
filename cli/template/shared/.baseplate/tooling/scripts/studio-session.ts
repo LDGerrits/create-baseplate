@@ -201,7 +201,7 @@ async function announce(host: Host, file: string): Promise<number> {
 	return 0;
 }
 
-export function mapNote(others: Studio[] | undefined): string {
+function mapNote(others: Studio[] | undefined): string {
 	const named = (studio: Studio) => `${studio.name ?? studio.file ?? "a place"} (studio_id "${studio.id}")`;
 	if (others === undefined || others.length === 0) {
 		return "This place holds the code but no map: Studio keeps the map in the user's own place. To look at or change it, ask the user to open their place in Studio (with `mise run dev` running), then use that Studio.";

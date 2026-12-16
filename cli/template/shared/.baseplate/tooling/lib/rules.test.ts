@@ -16,15 +16,6 @@ import {
 	turnedOffSinceCommit,
 } from "./rules.ts";
 
-const recordWith = (record: object | undefined) => {
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rules-"));
-	fs.mkdirSync(path.join(dir, ".baseplate"));
-	if (record !== undefined) fs.writeFileSync(path.join(dir, RECORD_FILE), JSON.stringify(record));
-	return dir;
-};
-
-const starter = { language: "luau", start: "starter", addOns: { ui: "vide" } };
-
 // Without the variables git sets in a hook, which would point these commands at the repository being committed.
 const withoutGit = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
 
