@@ -2,13 +2,14 @@ import { type Frame, SESSIONS, type Session, START } from "./sessions.ts";
 
 const TYPE_AT = 0.5;
 const PER_CHAR = 0.034;
-const HOLD = 2.5;
-
-// Between steps the clock fast-forwards, a long gap taking little longer than a short one; at each
-// step it stops long enough to read the line, longer for an error or a new picture.
-const travel = (gap: number) => 0.3 + 0.45 * Math.log2(1 + gap / 20);
-const dwell = (step: Session["steps"][number]) =>
-	1.1 + step.text.length * 0.025 + (step.error ? 2.6 : 0) + (step.frame ? 1.4 : 0);
+const SPEED = 26;
+const GAP = 1.0;
+const FRAME_GAP = 1.8;
+const HOLD = 4.2;
+// A wait of minutes between two steps plays ten times faster past its first minute.
+const LONG = 60;
+const FAST = 10;
+const span = (gap: number) => (Math.min(gap, LONG) + Math.max(0, gap - LONG) / FAST) / SPEED;
 const EASE = "cubic-bezier(0.22, 0.61, 0.36, 1)";
 
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -29,19 +30,20 @@ interface Timed {
 const timed: Timed[] = SESSIONS.map((session) => {
 	const typed = TYPE_AT + session.task.length * PER_CHAR + 0.6;
 	const steps: number[] = [];
-	const keys: [number, number][] = [[typed, 0]];
-	let at = typed;
+	let previous = typed;
+	let ideal = typed;
 	let clock = 0;
 	for (const step of session.steps) {
-		at += travel(step.t - clock);
-		steps.push(at);
-		keys.push([at, step.t]);
-		at += dwell(step);
-		keys.push([at, step.t]);
+		ideal += span(step.t - clock);
 		clock = step.t;
+		previous = Math.max(ideal, previous + (step.frame ? FRAME_GAP : GAP));
+		steps.push(previous);
 	}
-	keys.push([at + travel(session.duration - clock), session.duration]);
-	return { session, typed, steps, total: at + travel(session.duration - clock) + HOLD, keys };
+	const keys: [number, number][] = [
+		[typed, 0],
+		...session.steps.map((step, i): [number, number] => [steps[i] ?? 0, step.t]),
+	];
+	return { session, typed, steps, total: previous + HOLD, keys };
 });
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -120,7 +122,8 @@ const clockAt = (t: Timed, p: number) => {
 		const [p1, t1] = t.keys[i] ?? [0, 0];
 		if (p <= p1) return t0 + ((p - p0) / (p1 - p0)) * (t1 - t0);
 	}
-	return t.session.duration;
+	const [p0, t0] = t.keys[t.keys.length - 1] ?? [0, 0];
+	return Math.min(t.session.duration, t0 + (p - p0) * SPEED);
 };
 
 // The list keeps its newest step in view, as a terminal does, the oldest going up under a fade.

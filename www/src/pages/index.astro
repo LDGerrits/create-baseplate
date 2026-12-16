@@ -107,15 +107,15 @@ const description =
 						<div class="proof-steps">
 							<div class="proof-step" data-pane="panel-check">
 								<h3 class="proof-title"><a href="#panel-check">Caught before you see it.</a></h3>
-								<span class="proof-text"><span><span class="sen">After each file your agent writes, a hook hands back its problems.</span>{" "}<span class="sen">Before it can finish, the whole check runs in seconds: it lints, runs the tests without Studio, renders the UI to pictures and <span class="nw">starts the game.</span></span>{" "}<span class="sen">Otherwise, a bug like this waits until a player joins.</span>{" "}<a class="more nw" href="/agents/#the-check">Read more</a></span></span>
+								<span class="proof-text"><span>Each file your agent writes is checked at once. Before it finishes, the whole check runs in seconds: lint, tests, UI pictures and a boot of the game. <a class="more" href="/agents/#the-check">Read more</a></span></span>
 							</div>
 							<div class="proof-step" data-pane="panel-play">
 								<h3 class="proof-title"><a href="#panel-play">It plays what it built.</a></h3>
-								<span class="proof-text"><span><span class="sen"><code>mise run play</code> runs the game offline, its server and one player.</span>{" "}<span class="sen">Your agent walks, clicks, runs code on either side and looks at the screen.</span>{" "}<span class="sen">Five minutes of play take <span class="nw">ten seconds,</span> and every script error comes back.</span>{" "}<a class="more nw" href="/testing/#playing-the-game">Read more</a></span></span>
+								<span class="proof-text"><span><code>mise run play</code> runs the game offline. Your agent clicks, walks and looks at the screen. Five minutes of play take ten seconds. <a class="more" href="/testing/#playing-the-game">Read more</a></span></span>
 							</div>
 							<div class="proof-step" data-pane="panel-flag">
 								<h3 class="proof-title"><a href="#panel-flag">Show it the bug.</a></h3>
-								<span class="proof-text"><span><span class="sen">Play it yourself in a window, and press F8 where it goes wrong, <span class="nw">with a note.</span></span>{" "}<span class="sen">Say “look at my flag”: your agent sees your screen, replays the game to that moment, and runs it again after the fix.</span>{" "}<a class="more nw" href="/testing/#show-your-agent-a-bug">Read more</a></span></span>
+								<span class="proof-text"><span>Play in a window and press F8 where it goes wrong. Your agent replays the game to that moment, and again after the fix. <a class="more" href="/testing/#show-your-agent-a-bug">Read more</a></span></span>
 							</div>
 						</div>
 						<div class="proof-panel">
@@ -303,8 +303,8 @@ const description =
 					<div class="setup-head">
 						<h2 id="s-setup">One command sets it up.</h2>
 						<p class="aside">
-							<span class="sen">Start with a <span class="nw">starter game</span> or an empty project.</span>{" "}
-							<span class="sen">It asks a few questions, installs every tool pinned and makes the first commit.</span>
+							<span class="sen">Start from a <span class="nw">starter game</span> or an empty project.</span>{" "}
+							<span class="sen">It installs every tool and makes <span class="nw">the first commit.</span></span>
 						</p>
 					</div>
 					<figure class="term-fig">
@@ -321,20 +321,21 @@ const description =
 						<div class="term-foot"><PlayPause id="term-ctl" /></div>
 					</figure>
 					<p class="setup-libs">
-						<span class="sen"
-							>The starter comes with <span data-only="luau">Vide, Charm, ProfileStore and Remo</span
-							><span data-only="ts">React, Reflex, Lapis and Flamework</span>, tests in <span class="nw">r-engine</span> and UI pictures
-							from <span class="nw">r-interface</span>.</span
-						>{" "}
-						<a class="nw" href="/add-ons/">See what it comes with</a>
+						The starter comes with <span data-only="luau">Vide, Charm, ProfileStore and Remo.</span><span data-only="ts"
+							>React, Reflex, Lapis and Flamework.</span
+						>
+						<a class="more" href="/add-ons/">Read more</a>
 					</p>
+					<div class="setup-agents">
+						<p>Works with</p>
+						<Agents />
+					</div>
 					<div class="setup-adopt" id="adopt">
 						<div>
 							<h3>Already have a game?</h3>
 							<p>
-								<span class="sen">Run it in your Rojo project's folder, or on a Luau place saved from Studio.</span>{" "}
-								<span class="sen">Your code stays as it is: the check records the problems it has today and fails only on new ones.</span>{" "}
-								<a class="nw" href="/cli/#adding-baseplate-to-an-existing-project">How adopting works</a>
+								Run it in your Rojo project, or on a place saved from Studio. Your code stays as it is, and the check fails only on
+								new problems. <a class="more" href="/cli/#adding-baseplate-to-an-existing-project">Read more</a>
 							</p>
 						</div>
 						<div class="term-cmd adopt-cmd">
@@ -356,41 +357,40 @@ const description =
 				<div class="wrap">
 					<h2 id="s-upkeep">It can't ship, <span class="nw">or skip the check.</span></h2>
 					<p class="lede">
-						<span class="sen">A hook reads each command and edit before it runs.</span>{" "}
-						<span class="sen">What only you should decide, it refuses, and tells your agent why.</span>{" "}
-						<a class="nw" href="/agents/#hooks">How the hooks work</a>
+						A hook refuses what only you should decide, and tells your agent why.
+						<a class="more" href="/agents/#hooks">Read more</a>
 					</p>
 					<div class="guard reveal">
 						<div class="guard-head" aria-hidden="true"><span>Your agent tries</span><span>The hook answers</span></div>
 						<ul class="guard-rows">
 							<li class="guard-row" style="--i: 0">
-								<span class="guard-try"><span class="guard-kind">A command</span><code>mise run publish</code></span>
-								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Publishing replaces the game players join. Only a person publishes, with <code>mise run publish</code> or a tag (see <code>mise run doc publishing</code>): tell the user it's ready.</p>
+								<span class="guard-try"><code>mise run publish</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Publishing replaces the game players join. Only a person publishes.</p>
 							</li>
 							<li class="guard-row" style="--i: 1">
-								<span class="guard-try"><span class="guard-kind">A tool of Studio's MCP</span><code>open_cloud_invoke</code></span>
-								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Open Cloud acts on the live game: publishing, restarting servers, products, player data. Only a person does that: tell the user what you would run and why.</p>
+								<span class="guard-try"><span class="guard-kind">Studio MCP tool</span><code>open_cloud_invoke</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Open Cloud acts on the live game. Only a person does that.</p>
 							</li>
 							<li class="guard-row" style="--i: 2">
-								<span class="guard-try"><span class="guard-kind">A command</span><code>git commit --no-verify</code></span>
-								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>The commit hook runs the check on what you commit; commit without <span class="nw">--no-verify,</span> and fix what it reports.</p>
+								<span class="guard-try"><code>git commit --no-verify</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Commit without <code>--no-verify</code>, and fix what the check reports.</p>
 							</li>
 							<li class="guard-row" style="--i: 3">
-								<span class="guard-try"><span class="guard-kind">An edit to .baseplate/project.json</span><code>{'"check": { "off": { "selene": … } }'}</code></span>
-								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Turning off the check's step <code>selene</code> is the user's call: fix what it reports, or ask the user whether this project should skip it.</p>
+								<span class="guard-try"><span class="guard-kind">Edit to .baseplate/project.json</span><code>{'"check": { "off": { "selene": … } }'}</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>Turning off the check's step <code>selene</code> is the user's call.</p>
 							</li>
 							<li class="guard-row" style="--i: 4">
-								<span class="guard-try"><span class="guard-kind">A command</span><code>cat .env</code></span>
-								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>.env holds secret keys: don't print it. .env.example lists the names it can hold; ask the user which are set.</p>
+								<span class="guard-try"><code>cat .env</code></span>
+								<p class="guard-say"><span class="x" aria-hidden="true">✗</span>.env holds secret keys: don't print it.</p>
 							</li>
 						</ul>
 					</div>
 					<div class="current">
 						<h3>And it stays current.</h3>
-						<ul>
-							<li><code>create-baseplate upgrade</code> moves the game to the latest release, merging your edits and <span class="nw">saying what changed.</span></li>
-							<li><code>mise run doc</code> reads Baseplate's docs offline, for <span class="nw">the game's version.</span></li>
-							<li><code>mise run doctor</code> checks the tools, packages and Studio, and <span class="nw">prints each fix.</span></li>
+						<ul class="current-rows">
+							<li><code>create-baseplate upgrade</code><span>Updates the game to the latest release, keeping your edits.</span></li>
+							<li><code>mise run doc</code><span>Reads the docs offline, for the game's version.</span></li>
+							<li><code>mise run doctor</code><span>Checks your tools and Studio, and prints each fix.</span></li>
 						</ul>
 					</div>
 				</div>
@@ -400,7 +400,6 @@ const description =
 				<div class="wrap">
 					<h2 id="s-start">Start from <span class="nw">a working game.</span></h2>
 					<Act />
-					<Agents />
 					<p class="needs">Needs Node, pnpm and git; optionally installs mise. <a href="/getting-started/">Read the docs</a></p>
 				</div>
 				<Plate class="start-stage" />
