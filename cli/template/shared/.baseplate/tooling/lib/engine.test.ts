@@ -7,7 +7,9 @@ test("a run that never returns is stopped at its limit, and says why", () => {
 	assert.match(stoppedEarly(run, "the game", 0.5) ?? "", /still running after 0\.5 s of real time.*without yielding/);
 });
 
-test("a run stopped from outside says by what", () => {
+test("a run stopped from outside says by what", {
+	skip: process.platform === "win32" && "Windows has no signals",
+}, () => {
 	const run = runEngine(process.execPath, ["-e", "process.kill(process.pid, 'SIGTERM')"]);
 	assert.match(stoppedEarly(run, "the game") ?? "", /^the game was stopped by SIGTERM/);
 });
