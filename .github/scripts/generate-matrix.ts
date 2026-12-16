@@ -44,7 +44,18 @@ export function generatorFor(language: Language) {
 
 	const emptyFlags = [...(language === DEFAULT_LANGUAGE ? [] : [`--language ${language}`]), "--start empty"].join(" ");
 
-	return { questions, flagsOf, weightOf, emptyFlags, matrices };
+	// The defaults, then each other answer alone, and the empty project: what `mise run try --matrix` makes.
+	const main = [
+		...[
+			recommended,
+			...questions.flatMap((question) =>
+				question.values.slice(1).map((value) => ({ ...recommended, [question.name]: value })),
+			),
+		].map(flagsOf),
+		emptyFlags,
+	];
+
+	return { questions, flagsOf, weightOf, emptyFlags, matrices, main };
 }
 
 export const generators = Object.fromEntries(
