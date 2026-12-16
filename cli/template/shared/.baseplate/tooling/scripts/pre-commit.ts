@@ -19,7 +19,7 @@ const MAX_LINE = 6000;
 const commands = (prefix: string, files: string[]) => {
 	const groups: string[][] = [[]];
 	let length = prefix.length;
-	for (const file of files.map((one) => path.relative(process.cwd(), one))) {
+	for (const file of files.map((one) => path.relative(process.cwd(), one).split(path.sep).join("/"))) {
 		const last = groups.at(-1) ?? [];
 		if (last.length > 0 && length + file.length + 3 > MAX_LINE) {
 			groups.push([file]);
