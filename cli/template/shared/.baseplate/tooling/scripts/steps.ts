@@ -263,9 +263,11 @@ function applyCheckOff(steps: Step[], known: Known) {
 	return sinceCommit.note !== undefined && recorded > 0 ? sinceCommit.note : undefined;
 }
 
-// What the tooling's steps read: the tooling itself, the agent tools' files, the workflows, and the game's
-// own root files they type-check or take their settings from.
+// What the tooling's steps read: the tooling itself, the agent tools' files, the workflows, the game's
+// own root files they type-check or take their settings from, and the project file, whose check.off and
+// check.known say which steps run and what they let through.
 export const toolingFile = (file: string) =>
+	file === ".baseplate/project.json" ||
 	/^(\.baseplate\/tooling|\.agents|\.claude|\.codex|\.cursor|\.gemini|\.github\/workflows)\//.test(file) ||
 	/^(projects\/[^/]+\/)?[^/]*\.config\.ts$/.test(file) ||
 	/^(mise\.toml|mise\.lock|tsconfig[^/]*\.json|\.luaurc|\.vscode\/settings\.json)$/.test(file);
