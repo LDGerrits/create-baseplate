@@ -80,3 +80,34 @@ export function sourceNamer(scripts: Map<string, string>): (text: string) => str
 			return source === undefined ? frame : `${frame} → ${source}`;
 		});
 }
+
+// A frame of an installed package's code: Wally's (Packages._Index) or npm's.
+const PACKAGE_FRAME = /^\s*\S*(\._Index\.|\bnode_modules\.)\S*:\d+(\s|$)/;
+
+/** Folds each run of an installed package's frames into a count: the game's own frames are the ones to read. */
+export function foldPackageFrames(text: string): string {
+	const lines: string[] = [];
+	let folded = 0;
+	let indent = "";
+	const flush = () => {
+		if (folded > 0) lines.push(`${indent}… ${folded} frame${folded === 1 ? "" : "s"} in packages`);
+		folded = 0;
+	};
+	for (const line of text.split("\n")) {
+		if (PACKAGE_FRAME.test(line)) {
+			if (folded === 0) indent = /^\s*/.exec(line)?.[0] ?? "";
+			folded++;
+			continue;
+		}
+		flush();
+		lines.push(line);
+	}
+	flush();
+	return lines.join("\n");
+}
+
+/** An error's trace as `foldPackageFrames` shows it, or nothing when no frame in it is the game's. */
+export function gameTrace(trace: string | undefined, withSources: (text: string) => string): string | undefined {
+	const folded = foldPackageFrames(withSources(trace?.trim() ?? ""));
+	return folded.split("\n").some((line) => line.trim() !== "" && !line.trim().startsWith("… ")) ? folded : undefined;
+}

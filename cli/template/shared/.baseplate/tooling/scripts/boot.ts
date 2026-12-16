@@ -4,7 +4,7 @@
 import path from "node:path";
 import { runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
-import { scriptsOf, sourceNamer } from "../lib/trace.ts";
+import { foldPackageFrames, gameTrace, scriptsOf, sourceNamer } from "../lib/trace.ts";
 
 const SECONDS = 5;
 // It takes about a second; r-engine stops a script that runs a minute without yielding, but not one that
@@ -37,7 +37,7 @@ if (stopped !== undefined) {
 	process.exit(1);
 }
 
-let output: { kind: string; message: string; side?: string }[];
+let output: { kind: string; message: string; side?: string; trace?: string }[];
 try {
 	output = (JSON.parse(engine.stdout) as { output?: typeof output }).output ?? [];
 } catch {
@@ -53,7 +53,11 @@ const withSources = sourceNamer(scriptsOf(project));
 console.log(
 	`✗ the game has ${errors.length === 1 ? "an error" : `${errors.length} errors`} in its first ${SECONDS} s:`,
 );
-for (const { side, message } of errors) console.log(`  [${side}] ${withSources(message).replaceAll("\n", "\n  ")}`);
+for (const { side, message, trace } of errors) {
+	console.log(`  [${side}] ${foldPackageFrames(withSources(message)).replaceAll("\n", "\n  ")}`);
+	const frames = gameTrace(trace, withSources);
+	if (frames !== undefined) console.log(`    ${frames.replaceAll("\n", "\n    ")}`);
+}
 const place = path.relative(gameRoot(), process.cwd()) === "" ? "" : ` ${path.basename(process.cwd())}`;
 console.log(`Watch it happen: mise run play${place}`);
 process.exit(1);

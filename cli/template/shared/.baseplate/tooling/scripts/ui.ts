@@ -2,8 +2,9 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { runEngine, stoppedEarly } from "../lib/engine.ts";
+import { ENGINE_NOISE, runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameProjectOf, gameRoot, gameSettings, languageOf } from "../lib/game.ts";
+import { foldPackageFrames, scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { useStudioContent } from "./studio.ts";
 
 const settings = gameSettings();
@@ -14,6 +15,15 @@ const STORY = typescript ? "<path>.story.tsx" : "<path>.story.luau";
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 
 const OUT = "build/ui";
+
+let named: ((text: string) => string) | undefined;
+const withSources = (text: string) => {
+	named ??= sourceNamer(scriptsOf(GAME_PROJECT));
+	return named(text);
+};
+// A story's error, with its files named and the packages' frames folded; nothing for one every run prints.
+const told = (message: string) =>
+	ENGINE_NOISE.some((pattern) => pattern.test(message)) ? undefined : foldPackageFrames(withSources(message));
 
 useStudioContent();
 
@@ -95,9 +105,10 @@ if (story !== -1) {
 	const lines = Array.isArray(output) ? output : [];
 	for (const line of lines) {
 		// r-interface's hint names a tool of its own repo; the node list below says the same here.
-		const message = line.message.replace(/; `node cli\/inspect\.mjs tree <render dir>` lists the node paths$/, "");
-		// r-interface says this of every game's StarterPlayerScripts mapping, which Rojo builds fine.
-		if (message.includes('"$className": "StarterPlayerScripts" and a $path')) continue;
+		const message = told(
+			line.message.replace(/; `node cli\/inspect\.mjs tree <render dir>` lists the node paths$/, ""),
+		);
+		if (message === undefined) continue;
 		console.log(`[${line.time.toFixed(2)}s] ${line.kind === "print" ? "" : `${line.kind}: `}${message}`);
 	}
 	console.log(`Picture: ${shown(path.join(dir, "render.png"))}`);
@@ -184,11 +195,13 @@ for (const record of report.records) {
 		record.status === "timeout"
 			? `${record.failure ?? "timed out"}: a script is probably looping without yielding (a \`while\` loop with no \`task.wait()\` in it)`
 			: (record.failure ?? (record.clean ? `no font to draw ${missingFonts.join(", ")}` : "not clean"));
-	console.log(`✗ story ${name} (${record.status}): ${reason}`);
+	console.log(`✗ story ${name} (${record.status}): ${withSources(reason)}`);
 	// What the story's code raised, such as `Error: boom`; the errors below are often only the
 	// scheduler's trace around it.
-	for (const message of record.warningMessages ?? []) console.log(`  ${String(message).replaceAll("\n", "\n  ")}`);
-	for (const error of record.errors ?? []) console.log(`  ${String(error).replaceAll("\n", "\n  ")}`);
+	for (const message of [...(record.warningMessages ?? []), ...(record.errors ?? [])]) {
+		const text = told(String(message));
+		if (text !== undefined) console.log(`  ${text.replaceAll("\n", "\n  ")}`);
+	}
 	if (fs.existsSync(picture)) console.log(`  picture: ${shown(picture)}`);
 }
 if (check && failed > 0) console.log(`Render one story to see it: mise run ui --story ${STORY}`);

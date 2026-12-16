@@ -20,3 +20,11 @@ export function stoppedEarly(
 	if (run.signal !== null) return `${what} was stopped by ${run.signal} before it finished`;
 	return undefined;
 }
+
+/** What r-engine and r-interface print in every run, which says nothing about the game. */
+export const ENGINE_NOISE = [
+	/^Workspace\.StreamingEnabled\b/,
+	/Roblox API services available/,
+	// Said of every game's StarterPlayerScripts mapping, a folder, which Rojo builds fine.
+	/StarterPlayerScripts has "\$className": "StarterPlayerScripts" and a \$path/,
+];

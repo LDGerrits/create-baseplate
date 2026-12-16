@@ -100,6 +100,8 @@
 /*/base/.baseplate/tooling/scripts/studio.ts
 /*/base/.baseplate/tooling/scripts/test-filter.test.ts
 /*/base/.baseplate/tooling/scripts/test-filter.ts
+/*/base/.baseplate/tooling/scripts/test-report.test.ts
+/*/base/.baseplate/tooling/scripts/test-report.ts
 /*/base/.baseplate/tooling/scripts/test.ts
 /*/base/.baseplate/tooling/scripts/ui.test.ts
 /*/base/.baseplate/tooling/scripts/ui.ts
