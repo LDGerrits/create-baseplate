@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { stripVTControlCharacters as plain } from "node:util";
-import { ENGINE_NOISE, runEngine, stoppedEarly } from "../lib/engine.ts";
+import { ENGINE_NOISE, ENGINE_SECONDS, runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
@@ -133,17 +133,15 @@ interface Outcome {
 /** Runs one harness in r-engine; a string says why r-engine gave no summary. */
 function execute(run: Run): Outcome | string {
 	const started = performance.now();
-	const engine = runEngine("r-engine", [
-		"run",
-		"--rojo",
-		project,
-		"--load-string",
-		"--harness",
-		run.harness,
-		...run.args,
-	]);
+	// The specs run together in one engine, so a long suite gets longer.
+	const limit = run.name.startsWith("e2e/") ? ENGINE_SECONDS : ENGINE_SECONDS + 5 * specFiles.length;
+	const engine = runEngine(
+		"r-engine",
+		["run", "--rojo", project, "--load-string", "--harness", run.harness, ...run.args],
+		limit,
+	);
 	const seconds = ((performance.now() - started) / 1000).toFixed(2);
-	const stopped = stoppedEarly(engine, "r-engine");
+	const stopped = stoppedEarly(engine, "r-engine", limit);
 	if (stopped !== undefined) return stopped;
 
 	let summary: EngineSummary;
