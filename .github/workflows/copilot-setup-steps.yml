@@ -21,8 +21,6 @@ jobs:
         with:
           version: 2026.11.8
           working_directory: cli/template/typescript/base
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: node scripts/share.ts
       - run: mise run install
         working-directory: cli/template/typescript/base
