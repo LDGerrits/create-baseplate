@@ -9,6 +9,7 @@ import "./helpers.ts";
 const TEMPLATE = path.resolve(import.meta.dirname, "../template");
 const SHARED = [
 	".agents/hooks",
+	".agents/skills",
 	".baseplate/tooling",
 	".claude",
 	".codex",
@@ -17,24 +18,21 @@ const SHARED = [
 	".githooks",
 	".github",
 	".devcontainer",
+	".editorconfig",
+	".env.example",
+	".gitattributes",
 ];
+// In shared/, these would act on shared/ itself in this repo, or a base's .gitignore would keep its copy in git.
+const IN_EACH_BASE = new Set([".editorconfig", ".env.example", ".gitattributes"]);
 const BY_LANGUAGE = new Set([
+	".agents/skills/build-ui/SKILL.md",
+	".agents/skills/write-tests/engine-specs.md",
 	".baseplate/tooling/scripts/dev.ts",
-	".baseplate/tooling/tasks.toml",
 	".baseplate/tooling/package.json",
 	".baseplate/tooling/pnpm-lock.yaml",
 	".baseplate/tooling/hooks/edited.ts",
 	".baseplate/tooling/hooks/hooks.test.ts",
-	".claude/rules/build-ui.md",
-	".claude/rules/upgrade.md",
-	".claude/rules/write-tests.md",
-	".cursor/rules/build-ui.mdc",
-	".cursor/rules/upgrade.mdc",
-	".cursor/rules/write-tests.mdc",
 	".devcontainer/devcontainer.json",
-	".github/instructions/build-ui.instructions.md",
-	".github/instructions/upgrade.instructions.md",
-	".github/instructions/write-tests.instructions.md",
 	".github/workflows/ci.yml",
 	".baseplate/tooling/scripts/check-place.luau",
 	".baseplate/tooling/scripts/check-sources.ts",
@@ -82,6 +80,7 @@ test("a tooling file both templates have alike is in shared/, unless Renovate up
 			luau.has(file) &&
 			!shared.has(file) &&
 			!isRenovateManaged(file) &&
+			!IN_EACH_BASE.has(file) &&
 			read("typescript", file) === read("luau", file),
 	);
 	assert.deepEqual(unshared, [], "move the file to cli/template/shared/");

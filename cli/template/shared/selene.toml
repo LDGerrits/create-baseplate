@@ -1,0 +1,8 @@
+std = "roblox"
+exclude = ["Packages/**", "ServerPackages/**", "DevPackages/**", "**/node_modules/**"] # when: language=luau
+exclude = ["include/**", "out/**", "**/node_modules/**"] # when: language=typescript
+
+[lints]
+mixed_table = "allow" # when: language=luau
+# luau-lsp's LocalUnused reports an unused local too, in the check and the editor.
+unused_variable = "allow"

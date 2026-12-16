@@ -1,0 +1,49 @@
+---
+name: edit-world
+description: Build, change or inspect the game's world, the map, lighting and placed models in world/, through Roblox Studio and its MCP. Use when building a map, a level or a model, adding or moving parts, changing lighting, syncing Studio's edits back, or asked what the map looks like.
+---
+
+# Edit the world
+
+The world lives in `world/` as files, apart from the code:
+
+- `world/default.project.json` maps each world service to a project file beside it, which holds the service's properties (`$properties`: a light's brightness, the workspace's gravity, `StreamingEnabled`), and a folder of its instances. It maps `Workspace`, `Lighting`, `ReplicatedStorage.Assets` (what clients need), `ServerStorage` (server only), `StarterGui`, `StarterPack`, `StarterPlayer` (its settings and `StarterCharacter`), `SoundService`, `Teams` and `MaterialService`. The code owns the rest of `ReplicatedStorage` (shared code, packages), `ServerScriptService` and `StarterPlayerScripts`.
+- Each direct child of a mapped folder is its own file, so names there must be unique and usable as a file name (no trailing space, `/`, `:`); syncback writes nothing otherwise. Loose parts are one file each; a `Model` or `Folder` becomes one `.rbxm` (`world/Workspace/Town.rbxm`) and its names can repeat inside. A `Sky`, `Sound` or `ParticleEmitter` is a `.model.json`, and a folder or `Tool` is a folder. Syncback picks the type, and an instance keeps it.
+- Rojo serves only the code; Studio opens a place built from `world/` alone; syncback writes Studio's edits into `world/` and never touches code.
+- `game.project.json` (generated) joins code and world for builds and tests. `sourcemap.json` (generated from it) types every world instance for luau-lsp, so code can write `workspace.SpawnLocation` and the check fails on a part that isn't there. <!-- when: language=luau -->
+- `game.project.json` (generated) joins code and world for builds and tests. `src/world.d.ts` (generated) types every world instance, so code can write `Workspace.SpawnLocation`. <!-- when: language=typescript -->
+
+## Build in Studio
+
+Build and change the world in Studio, through its MCP; the files follow by syncing back.
+
+1. `mise run studio` opens a hidden Studio on the world, with the code synced in, or joins the session already running, and prints its `studio_id`: pass it in every MCP call, and leave every other Studio alone (it's the user's or another worktree's).
+2. Build (below), and look at what you built.
+3. `mise run save`: forge saves the place, then syncback writes the edits into `world/` and regenerates the types. It refuses instances neither the code nor `world/` maps: move them under a mapped folder, or map their service in `world/default.project.json`. When `world/` changed since the place was built, such as by a pull, it merges Studio's edits in rather than writing over the pull, and a conflict fails the save with the steps to resolve it ([merges.md](merges.md)).
+4. Read what the save prints: each changed world file should be something you meant to build. A file you didn't touch, or a class you didn't add, is a stray edit: undo it in Studio and save again. The save fails until its map check passes.
+5. `mise run check`, then `mise run studio:stop`: it ends the session only if `mise run studio` started it, so run it either way.
+
+`mise run studio:restart` rebuilds Studio's place from `world/` and prints the new `studio_id`. Run it after a pull or any edit of `world/`'s files: they reach Studio only that way, since Rojo serves just the code. It syncs back what Studio saved first and drops what it didn't, so `mise run save` first. It leaves a Studio a `mise run dev` terminal holds to the user, and says so.
+
+### Build
+
+- **One `execute_luau` call per piece:** a script that makes a whole platform, room or row of trees, not a call per part. Put what you build under `Workspace` (or a folder of related models), assets the game clones in `ReplicatedStorage.Assets` or `ServerStorage`, and UI designed in Studio in `StarterGui`. Name the parts that matter; syncback names the files after them.
+- **Anchor what stays put:** every part that isn't meant to move by physics is `Anchored`, or welded to an anchored part. A part that should move by physics (a ball, a crate) gets the attribute `Physics` = `true`, on it or its model, and the map check leaves it alone. Run a build script once: running it again builds a second copy in the same place, which the map check reports.
+- **Undo:** each `execute_luau` call is one step in Studio's history, so `game:GetService("ChangeHistoryService"):Undo()` in the next call takes back the last one.
+- **Assets made by AI or taken from the store** (`generate_*`, `insert_asset`): only when the user asked for them, since each uploads a permanent asset to their account or puts someone else's in the game. Models, meshes, unions and source art: [art.md](art.md).
+
+### Look at it
+
+- **In Studio:** `screen_capture` from two or three angles that frame what you built. It works on forge's hidden Studio; if it times out, try once more, then render offline.
+- **Offline:** `mise run render --focus Workspace.<Model>` builds the game and prints the paths of two pictures framed on it (from an angle and from above); open them. Without an instance it frames the whole map. Run it again after a change: it keeps the last pictures, takes the same camera, and says which parts changed. For what is at a point in a picture, `r-object inspect build/render/<folder> --view iso --at <x>,<y>` names the part and gives its world position.
+- **In play:** for a course or anything players move through, playtest it with the `drive-studio` skill.
+
+### Change a value
+
+A hand edit can't touch an `.rbxm`: change it in Studio and `mise run save`. A service's own settings, such as the time of day or the workspace's gravity, are `$properties` in `world/lighting.project.json` or `world/workspace.project.json`: set them in Studio during a session and the save writes them there (as typed: `0.6`, not the float Studio stores); or, with no session running, edit the file and run `mise run check`.
+
+## Gotchas
+
+- Anything in a service or folder that neither the code nor `world/` maps is lost, so the save refuses it. To keep a service not listed above, such as `ReplicatedFirst`, give it a folder in `world/` and map it in `world/default.project.json`; a node can take children from both the code and the world, but the world can't add to a folder the code maps with `$path`, and a setting can't be in both.
+- `Workspace` streams, so a model the client must have whole gets `ModelStreamingMode` `Atomic` (streams in whole) or `Persistent` (always present): set it on the model in Studio.
+- A git merge, a diff that shows less than you changed, a weld into another file, or Terrain: [merges.md](merges.md).

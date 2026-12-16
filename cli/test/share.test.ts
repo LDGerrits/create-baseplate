@@ -52,6 +52,52 @@ test("sharing writes each stale copy, executable bit included, and leaves nothin
 	assert.deepEqual(staleCopies(dir), []);
 });
 
+test("a line marked for one language reaches only that language's base, without its mark", (t) => {
+	const dir = template({
+		"shared/.agents/skills/a/SKILL.md":
+			"Both.\nIn Luau. <!-- when: language=luau -->\nIn TypeScript. <!-- when: language=typescript -->\n",
+		"shared/.baseplate/tooling/tasks.toml": 'run = "a"\ndepends = ["generate"] # when: language=luau\n',
+		"luau/base/AGENTS.md": "",
+		"typescript/base/AGENTS.md": "",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	share(dir, { edited: () => false });
+	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+	assert.equal(read("luau/base/.agents/skills/a/SKILL.md"), "Both.\nIn Luau.\n");
+	assert.equal(read("typescript/base/.agents/skills/a/SKILL.md"), "Both.\nIn TypeScript.\n");
+	assert.equal(read("luau/base/.baseplate/tooling/tasks.toml"), 'run = "a"\ndepends = ["generate"]\n');
+	assert.equal(read("typescript/base/.baseplate/tooling/tasks.toml"), 'run = "a"\n');
+	assert.deepEqual(staleCopies(dir), []);
+	assert.equal(sourceOf(dir, "luau/base/.agents/skills/a/SKILL.md"), "shared/.agents/skills/a/SKILL.md");
+});
+
+test("a mark for a language no base has is refused", (t) => {
+	const dir = template({
+		"shared/a.md": "Oops. <!-- when: language=lua -->\n",
+		"luau/base/AGENTS.md": "",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	assert.throws(() => share(dir, { edited: () => false }), /shared\/a\.md:1 .*lua/);
+});
+
+test("in a repo, a marked copy as committed in shared/ is the script's to update", (t) => {
+	const dir = template({
+		"shared/a.md": "Both.\nIn Luau. <!-- when: language=luau -->\n",
+		"luau/base/AGENTS.md": "",
+		"typescript/base/AGENTS.md": "",
+	});
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+	git("init", "-q");
+	git("add", ".");
+	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base");
+	share(dir, gitEdits(dir));
+	fs.rmSync(recordFile(dir, "baseplate-shared.json") ?? "", { force: true });
+	fs.writeFileSync(path.join(dir, "shared/a.md"), "Both, changed.\nIn Luau. <!-- when: language=luau -->\n");
+	assert.deepEqual(share(dir, gitEdits(dir)).kept, []);
+	assert.equal(fs.readFileSync(path.join(dir, "luau/base/a.md"), "utf8"), "Both, changed.\nIn Luau.\n");
+});
+
 test("sharing keeps a copy edited in its base, and names it instead of writing it", (t) => {
 	const dir = template({
 		"shared/.baseplate/tooling/scripts/a.ts": "a\n",

@@ -46,7 +46,8 @@ export function emptiesOf(given: string[]): Language[] {
 	const files = inBases(given);
 	const code = (file: string) =>
 		/^cli\/src\/(domain\/(kit|game|agent-files|add-ons)|commands\/(create|sync)|base)\//.test(file) ||
-		file === "scripts/check-empty.ts";
+		file === "scripts/check-empty.ts" ||
+		file === "cli/template/kit.json";
 	if (files.some(code)) return languages.map((language) => language.value);
 	return languages
 		.map((language) => language.value)

@@ -8,8 +8,8 @@ Baseplate creates Roblox games, in Luau or roblox-ts, set up for coding agents: 
 - `cli/template/<language>/base/`: the starter game exactly as a user gets it, a complete project with its own `AGENTS.md` and `mise run check`. Work on it from inside that folder and follow its `AGENTS.md`. Its tooling lives in `.baseplate/tooling/`, which games don't edit and `sync` replaces whole.
 - `cli/template/<language>/empty/`: the empty project (`--start empty`).
 - `cli/template/<language>/extras/<question>/<choice>/`: one choice of a shape question (`--managed partial`). `--places multi` is code, in `cli/src/domain/places/`.
-- `cli/template/<language>/kit.json`: which files of `base/` are the agent kit, and for which projects. Creation writes the starter or the empty project, then the kit, then the add-ons.
-- `cli/template/shared/`: tooling both languages share. `node scripts/share.ts` copies it into each base, where git ignores the copies. **Edit `shared/`, never a copy**: the script fails on an edited copy.
+- `cli/template/kit.json`, then `cli/template/<language>/kit.json`: which files of `base/` are the agent kit, and for which projects; the first holds what both languages have alike. Creation writes the starter or the empty project, then the kit, then the add-ons.
+- `cli/template/shared/`: tooling, skills and settings both languages share. `node scripts/share.ts` copies it into each base, where git ignores the copies; a line ending in `<!-- when: language=luau -->` (or `# when: language=luau`) reaches only that language's base. **Edit `shared/`, never a copy**: the script fails on an edited copy.
 - `www/`: the docs site (Astro, Starlight). Pages are `www/src/content/docs/*.md`, listed in `www/src/sidebar.ts`; games get a copy for `mise run doc`. Write them from what the template actually does.
 
 The two languages hold to the same standard, so a change to one template's machinery (tooling, skills, hooks, CI) usually belongs in the other too.

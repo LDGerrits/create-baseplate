@@ -66,6 +66,7 @@ test("the empty projects are made again when any code that makes them changes", 
 		"cli/src/domain/add-ons/manifest.ts",
 		"cli/src/commands/create/options.ts",
 		"cli/src/base/template.ts",
+		"cli/template/kit.json",
 	]) {
 		assert.deepEqual(emptiesOf([file]), ["luau", "typescript"], file);
 	}
