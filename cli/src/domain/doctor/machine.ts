@@ -7,17 +7,18 @@ import { studioChecks } from "./studio.ts";
 
 const versionOf = (text: string) => /(\d+)\.(\d+)/.exec(text)?.slice(1).map(Number) ?? [];
 
-export function nodeCheck(host: Host, range: string): Check {
-	const [major = 0, minor = 0] = versionOf(host.nodeVersion);
+export function nodeProblem(version: string, range: string): string | undefined {
+	const [major = 0, minor = 0] = versionOf(version);
 	const [needMajor, needMinor = 0] = range.startsWith(">=") ? versionOf(range) : [];
-	if (needMajor === undefined || major > needMajor || (major === needMajor && minor >= needMinor)) {
-		return ok("node", `Node ${host.nodeVersion}`);
-	}
-	return fail(
-		"node",
-		`Node ${host.nodeVersion} is too old: create-baseplate needs ${range.replace(">=", "")} or newer.`,
-		"Install the current Node from https://nodejs.org, then open a new terminal",
-	);
+	if (needMajor === undefined || major > needMajor || (major === needMajor && minor >= needMinor)) return undefined;
+	return `Node ${version} is too old: create-baseplate needs ${range.replace(">=", "")} or newer.`;
+}
+
+export const NODE_FIX = "Install the current Node from https://nodejs.org, then open a new terminal";
+
+export function nodeCheck(host: Host, range: string): Check {
+	const problem = nodeProblem(host.nodeVersion, range);
+	return problem === undefined ? ok("node", `Node ${host.nodeVersion}`) : fail("node", problem, NODE_FIX);
 }
 
 export function platformCheck(host: Host): Check {

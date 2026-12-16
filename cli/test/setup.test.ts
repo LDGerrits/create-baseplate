@@ -11,7 +11,14 @@ const posix = { skip: process.platform === "win32" };
 function uninstalledGame(tools = ['node = "24.0.0"'], locked = tools) {
 	const dir = tempDir();
 	fs.mkdirSync(path.join(dir, ".baseplate"));
-	saveRecord(dir, { name: "coin-rush", language: "luau", start: "starter", addOns: { places: "single" }, agents: [] });
+	saveRecord(dir, {
+		name: "coin-rush",
+		version: "0.0.0",
+		language: "luau",
+		start: "starter",
+		addOns: { places: "single" },
+		agents: [],
+	});
 	fs.writeFileSync(path.join(dir, "mise.toml"), `[tools]\n${tools.join("\n")}\n`);
 	fs.writeFileSync(
 		path.join(dir, "mise.lock"),
@@ -48,6 +55,19 @@ test("setup installs the game, makes the first commit and says how to play it", 
 	assert.ok(mise.calls().includes("run install"));
 	assert.match(commits(dir), /Initial commit from create-baseplate/);
 	assert.match(run.stdout, /mise run dev/);
+});
+
+test("setup installs a project Baseplate was added to, leaving its packages and its commits to it", posix, () => {
+	const dir = uninstalledGame();
+	saveRecord(dir, { name: "old-game", version: "0.0.0", language: "typescript", adopted: "agents", agents: [] });
+	fs.writeFileSync(path.join(dir, "package.json"), "{}");
+	const mise = fakeMise();
+	const run = setup(dir, withMise(mise.bin));
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.ok(mise.calls().includes("run install"));
+	assert.ok(!mise.calls().some((call) => call.startsWith("exec -- pnpm install --frozen")), mise.calls().join("\n"));
+	assert.equal(commits(dir), "");
+	assert.match(run.stdout, /mise run check/);
 });
 
 test("setup locks the tools mise.lock doesn't record yet", posix, () => {

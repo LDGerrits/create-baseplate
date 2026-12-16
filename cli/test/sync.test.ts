@@ -155,7 +155,7 @@ test("refuses to sync a game whose add-on this version doesn't have, rather than
 	const before = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
 	const run = sync(dir);
 	assert.equal(run.status, 1);
-	assert.match(run.stdout, /--places many isn't a choice/);
+	assert.match(run.stderr, /--places many isn't a choice/);
 	assert.equal(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), before, "nothing changed");
 });
 
@@ -227,7 +227,8 @@ test("stops on a clash, leaving the template's version beside the game's", () =>
 
 	const run = sync(dir);
 	assert.equal(run.status, 1);
-	assert.match(run.stdout, /edit-world\/SKILL\.md/);
+	assert.match(run.stderr, /edit-world\/SKILL\.md/);
+	assert.match(run.stdout, /once the file above is merged/);
 	assert.equal(fs.readFileSync(path.join(dir, `${file}.baseplate-new`), "utf8"), current);
 	assert.equal(sync(dir, "--check").status, 1, "the clash stays until a person settles it");
 });
@@ -241,8 +242,8 @@ test("replaces the tooling whole, whatever was changed in it, and --check names 
 	const stale = spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" });
 	assert.equal(stale.status, 1);
 	assert.match(
-		stale.stdout,
-		/\.baseplate\/tooling isn't create-baseplate .*'s: run create-baseplate sync, which replaces it/,
+		stale.stderr,
+		/\.baseplate\/tooling isn't create-baseplate .*'s: run `mise run upgrade`, which replaces it/,
 	);
 	const run = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
 	assert.equal(run.status, 0, run.stdout);
@@ -268,7 +269,7 @@ test("sync pins and locks Biome when the project comes to have a biome.json", ()
 	fs.writeFileSync(path.join(dir, "biome.json"), "{}\n");
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 1);
-	assert.match(check.stdout, /lacks Biome/);
+	assert.match(check.stderr, /lacks Biome/);
 	const run = sync(dir);
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.match(fs.readFileSync(path.join(dir, "mise.toml"), "utf8"), /^"aqua:biomejs\/biome" = "\d/m);
@@ -307,7 +308,7 @@ test("sync sets the tools the tooling runs back to the versions it was built for
 	);
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 1);
-	assert.match(check.stdout, /r-engine.*99\.0\.0.*run create-baseplate sync/);
+	assert.match(check.stderr, /r-engine.*99\.0\.0.*run `mise run upgrade`/);
 	const run = sync(dir);
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.match(run.stdout, new RegExp(`r-engine.*99\\.0\\.0.*${built.replaceAll(".", "\\.")}`));
@@ -424,7 +425,7 @@ test("sync moves the pins a game left at Baseplate's to this version's, and keep
 
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 1);
-	assert.match(check.stdout, /StyLua.*2\.0\.0/);
+	assert.match(check.stderr, /StyLua.*2\.0\.0/);
 	const run = sync(dir);
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.match(run.stdout, /dependencies\.Charm littensy\/charm@=0\.10\.0 → /);

@@ -3,6 +3,7 @@ import path from "node:path";
 import * as p from "@clack/prompts";
 import { Command, CommanderError, Option } from "commander";
 import pc from "picocolors";
+import { cliCommand, shellWord } from "../../base/cli-command.ts";
 import { printJsonError } from "../../base/logger.ts";
 import { platformProblem } from "../../base/platform.ts";
 import { DEFAULT_LANGUAGE, type Language, languages } from "../../domain/add-ons/language.ts";
@@ -79,14 +80,17 @@ function answerProblem(input: string, name: string | undefined): string | undefi
 	return nameProblem(name ?? parsed.name) ?? folderBlocker(parsed.dir);
 }
 
-const shellWord = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`);
+/** Ctrl-C at a question: the exit code a shell gives a command it interrupts. */
+const CANCELLED = 130;
+
+const NEW_GAME = "npm create baseplate my-game";
 
 function commandInside(typedFolder: string | undefined, inside: string): string {
 	const args = process.argv.slice(2);
 	const at = typedFolder === undefined ? -1 : args.indexOf(typedFolder);
 	if (at === -1) args.unshift(inside);
 	else args[at] = inside;
-	return ["create-baseplate", ...args.map(shellWord)].join(" ");
+	return cliCommand(args.map((arg) => shellWord(arg)).join(" "));
 }
 
 export async function runCli(version: string): Promise<CliResults | AdoptRequest | undefined> {
@@ -107,11 +111,11 @@ export async function runCli(version: string): Promise<CliResults | AdoptRequest
 			`
 Other commands:
   setup         in a game whose tools aren't installed, install them and make the first commit
-  adopt [dir]   add Baseplate to a Roblox project you already have (create-baseplate adopt --help)
-  sync          in a game, bring its agent files up to this version (create-baseplate sync --help)
-  upgrade       in a game, move it to this version, then install and check (create-baseplate upgrade --help)
+  adopt [dir]   add Baseplate to a Roblox project you already have (adopt --help)
+  sync          in a game, bring its agent files up to this version (sync --help)
+  upgrade       in a game, move it to this version, then install and check; mise run upgrade there runs the latest
   doc [topic]   print a page of the docs, offline; without a topic, list them
-  doctor        check this machine, and a game, and say how to fix what's wrong (create-baseplate doctor --help)
+  doctor        check this machine, and a game, and say how to fix what's wrong (doctor --help)
   help          print this
 
 To create a game in a folder named like a command, write ./setup, ./adopt, ./sync, ./upgrade, ./doc, ./doctor or ./help.`,
@@ -207,7 +211,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 	const where = given === undefined ? "This folder" : projectDir;
 	if (hasBaseplate(projectDir)) {
 		refuse(
-			`${where} is a Baseplate game already. To bring it to this version, run create-baseplate upgrade in it; to create a new game, name a new folder, as in create-baseplate my-game.`,
+			`${where} is a Baseplate game already. To bring it to the latest version, run \`mise run upgrade\` in it; to create a new game, name a new folder, as in ${NEW_GAME}.`,
 		);
 	}
 	const adoptable = existing !== undefined && adoptionProblem(existing, undefined, projectDir) === undefined;
@@ -215,8 +219,8 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 		const problem = adoptionProblem(existing, undefined, projectDir);
 		refuse(
 			problem === undefined
-				? "This folder holds a Roblox project. To add Baseplate to it, run create-baseplate adopt (--tools-only for the tools without the agent setup); to create a new game, name its folder, as in create-baseplate my-game."
-				: `This folder holds a Roblox project, but Baseplate can't be added to it yet. ${problem} To create a new game instead, name its folder, as in create-baseplate my-game.`,
+				? `This folder holds a Roblox project. To add Baseplate to it, run ${cliCommand("adopt")} (--tools-only for the tools without the agent setup); to create a new game, name its folder, as in ${NEW_GAME}.`
+				: `This folder holds a Roblox project, but Baseplate can't be added to it yet. ${problem} To create a new game instead, name its folder, as in ${NEW_GAME}.`,
 		);
 	}
 	if (ask && adoptable && existing !== undefined) {
@@ -232,10 +236,10 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 		});
 		if (p.isCancel(answer)) {
 			p.cancel("Cancelled.");
-			process.exit(1);
+			process.exit(CANCELLED);
 		}
 		if (answer === "new") {
-			p.cancel("Run create-baseplate again with a new folder for the game, as in create-baseplate my-game.");
+			p.cancel(`Run it again with a new folder for the game, as in ${NEW_GAME}.`);
 			process.exit(0);
 		}
 		const unused = unusedWhenAdopting(flags, givenAddOns);
@@ -246,7 +250,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 			const picked = await askAgents(detected, agents);
 			if (p.isCancel(picked)) {
 				p.cancel("Cancelled.");
-				process.exit(1);
+				process.exit(CANCELLED);
 			}
 			agents = picked as AgentTool[];
 		}
@@ -266,7 +270,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 		const cancelled = (value: unknown) => {
 			if (!p.isCancel(value)) return;
 			p.cancel("Cancelled.");
-			process.exit(1);
+			process.exit(CANCELLED);
 		};
 		let target = given;
 		let typedName = false;

@@ -2,6 +2,8 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { cliCommand } from "./base/cli-command.ts";
+import { printJsonError } from "./base/logger.ts";
 import { DOCS_DIR } from "./base/template.ts";
 import { oneTypoFrom } from "./base/typo.ts";
 import { adopt, runAdopt } from "./commands/adopt/adopt-command.ts";
@@ -11,6 +13,7 @@ import { runDoctor } from "./commands/doctor/doctor-command.ts";
 import { runSetup, SETUP_HELP } from "./commands/setup/setup-command.ts";
 import { runSync, SYNC_HELP } from "./commands/sync/sync-command.ts";
 import { runUpgrade, UPGRADE_HELP } from "./commands/upgrade/upgrade-command.ts";
+import { NODE_FIX, nodeProblem } from "./domain/doctor/machine.ts";
 
 const { version, engines } = createRequire(import.meta.url)("../package.json") as {
 	version: string;
@@ -21,27 +24,39 @@ const keepToolingTests = process.env.BASEPLATE_TOOLING_TESTS === "1";
 const COMMANDS = ["setup", "adopt", "sync", "upgrade", "doc", "doctor", "help"];
 
 const [command, ...rest] = process.argv.slice(2);
+const json = rest.includes("--json") || command === "--json";
 
+const refuse = (message: string, code: number): never => {
+	if (json) printJsonError(message);
+	else console.error(message);
+	process.exit(code);
+};
+
+// doctor says what is wrong with Node itself.
+const tooOld = command === "doctor" ? undefined : nodeProblem(process.versions.node, engines.node);
+if (tooOld !== undefined) refuse(`${tooOld} ${NODE_FIX}.`, 1);
+
+/** The flags of the commands without options of their own beyond these, which refuse any other. */
+const FLAGS: Record<string, string[]> = { setup: [], sync: ["--check"], upgrade: [] };
+const flags = command === undefined ? undefined : FLAGS[command];
+if (command !== undefined && flags !== undefined) {
+	const usage = { setup: SETUP_HELP, sync: SYNC_HELP, upgrade: UPGRADE_HELP }[command];
+	if (rest.includes("--help") || rest.includes("-h")) {
+		console.log(usage);
+		process.exit(0);
+	}
+	const unknown = rest.filter((arg) => !flags.includes(arg));
+	if (unknown.length > 0) {
+		refuse(
+			`${command} takes ${flags.length === 0 ? "no arguments" : `only ${flags.join(", ")}`}, not ${unknown.join(" ")}.`,
+			1,
+		);
+	}
+}
 if (command === "help") process.argv[2] = "--help";
-if (command === "setup") {
-	if (rest.includes("--help") || rest.includes("-h")) {
-		console.log(SETUP_HELP);
-		process.exit(0);
-	}
-	process.exit(await runSetup(process.cwd()));
-}
-if (command === "sync") {
-	if (rest.includes("--help") || rest.includes("-h")) {
-		console.log(SYNC_HELP);
-		process.exit(0);
-	}
-	process.exit(runSync(process.cwd(), version, rest.includes("--check"), keepToolingTests));
-}
+if (command === "setup") process.exit(await runSetup(process.cwd()));
+if (command === "sync") process.exit(runSync(process.cwd(), version, rest.includes("--check"), keepToolingTests));
 if (command === "upgrade") {
-	if (rest.includes("--help") || rest.includes("-h")) {
-		console.log(UPGRADE_HELP);
-		process.exit(0);
-	}
 	process.exit(
 		runUpgrade(
 			process.cwd(),
@@ -51,18 +66,23 @@ if (command === "upgrade") {
 		),
 	);
 }
+
+/** One letter off a command, or for a short one, its letters in another order or one more or fewer: `dco`, `docs`. */
+const typoOf = (typed: string, name: string) =>
+	oneTypoFrom(typed, name) &&
+	(name.length >= 4 || typed.length !== name.length || [...typed].sort().join("") === [...name].sort().join(""));
 const meant =
 	command === undefined || command.startsWith("-") || /[/\\.]/.test(command) || fs.existsSync(command)
 		? undefined
-		: COMMANDS.find((name) => name.length >= 4 && oneTypoFrom(command.toLowerCase(), name));
+		: COMMANDS.find((name) => typoOf(command.toLowerCase(), name));
 if (meant !== undefined) {
-	const message = `There's no command "${command}": did you mean create-baseplate ${meant}? To create a game in a folder named ${command}, write ./${command}.`;
-	if (rest.includes("--json")) console.log(JSON.stringify({ ok: false, error: message }));
-	else console.error(message);
-	process.exit(2);
+	refuse(
+		`There's no command "${command}": did you mean ${cliCommand(meant)}? To create a game in a folder named ${command}, write ./${command}.`,
+		2,
+	);
 }
-if (process.argv[2] === "doc") process.exit(runDoc(DOCS_DIR, process.argv.slice(3)));
-if (process.argv[2] === "doctor") process.exit(runDoctor(engines.node, process.argv.slice(3)));
-if (process.argv[2] === "adopt") process.exit(await runAdopt(version, process.argv.slice(3)));
+if (command === "doc") process.exit(runDoc(DOCS_DIR, rest));
+if (command === "doctor") process.exit(runDoctor(engines.node, rest));
+if (command === "adopt") process.exit(await runAdopt(version, rest));
 const handoff = await runCreate(version, keepToolingTests);
 if (handoff !== undefined) process.exit(await adopt(version, handoff));

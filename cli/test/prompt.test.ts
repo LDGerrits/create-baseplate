@@ -123,6 +123,11 @@ test("treats a fresh clone as empty, and skips the question for a folder with fi
 	assert.doesNotMatch(busy.shown, /Create your game in this folder/);
 });
 
+test("Ctrl-C at a question exits as an interrupted command does", { skip: !hasScript }, async () => {
+	const { status } = await atTerminal(folderWithFile("busy"), "", [{ waitFor: called, send: "\u0003" }]);
+	assert.equal(status, 130);
+});
+
 test("takes . as the current folder without advertising it", { skip: !hasScript }, async () => {
 	const cwd = path.join(tempDir(), "coin-rush");
 	fs.mkdirSync(cwd);
@@ -292,7 +297,7 @@ test("run in a Roblox project without a terminal, points to adopt instead of cre
 	const cwd = robloxProject();
 	const run = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
 	assert.equal(run.status, 1);
-	assert.match(JSON.parse(run.stdout).error, /This folder holds a Roblox project\. .*create-baseplate adopt/);
+	assert.match(JSON.parse(run.stdout).error, /This folder holds a Roblox project\. .*index\.js adopt/);
 	assert.ok(!fs.existsSync(path.join(cwd, "my-game")));
 });
 
@@ -301,12 +306,8 @@ test("run in a Baseplate game, points to upgrade", () => {
 	fs.mkdirSync(path.join(cwd, ".baseplate"));
 	fs.writeFileSync(path.join(cwd, ".baseplate/project.json"), JSON.stringify({ language: "luau", agents: [] }));
 	const run = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
-	assert.match(JSON.parse(run.stdout).error, /is a Baseplate game already\. .*create-baseplate upgrade/);
+	assert.match(JSON.parse(run.stdout).error, /is a Baseplate game already\. .*`mise run upgrade`/);
 	fs.writeFileSync(path.join(cwd, ".baseplate/project.json"), JSON.stringify({ adopted: "tools" }));
 	const tools = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
-	assert.match(
-		JSON.parse(tools.stdout).error,
-		/run create-baseplate adopt/,
-		"a project with the tools alone can take the rest",
-	);
+	assert.match(JSON.parse(tools.stdout).error, /index\.js adopt/, "a project with the tools alone can take the rest");
 });

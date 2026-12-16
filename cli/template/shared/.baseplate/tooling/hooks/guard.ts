@@ -52,7 +52,7 @@ export function generatedFiles(settings: GameSettings): [RegExp, string][] {
 				] as [RegExp, string][])),
 		[
 			settings.template ? /^\.baseplate\/(?!tooling\/|project\.json$)/ : /^\.baseplate\/(?!project\.json$)/,
-			"it is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
+			"it is Baseplate's: its tooling, which `mise run upgrade` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
 		],
 		[
 			settings.adopted
@@ -208,7 +208,7 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 		return "`.baseplate/project.json` records what the user chose, including the check's steps they turn off: only the user changes it.";
 	}
 	if (!settings.template && writesTooling(command)) {
-		return ".baseplate/ is Baseplate's: its tooling, which `create-baseplate sync` replaces whole, and its records. Leave it as it is; to change what the check does, ask the user.";
+		return ".baseplate/ is Baseplate's: its tooling, which `mise run upgrade` replaces whole, and its records. Leave it as it is; to change what the check does, ask the user.";
 	}
 	const manager = settings.packageManager;
 	const others = ["pnpm", "npm", "yarn", "bun"].filter((name) => name !== manager);
@@ -222,7 +222,7 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 			? manager === "pnpm"
 				? "This project's packages are pnpm's: `pnpm add <package>` (or `pnpm add -D`), `pnpm install --frozen-lockfile`."
 				: `This project's packages are ${manager}'s: add one with \`${ADD[manager]} <package>\`; \`mise run install\` installs them.`
-			: `The game's Roblox packages are Wally's: add them to wally.toml and run \`mise run install\`. The Node tools the check runs are Baseplate's, in .baseplate/tooling: \`create-baseplate sync\` updates them.`;
+			: `The game's Roblox packages are Wally's: add them to wally.toml and run \`mise run install\`. The Node tools the check runs are Baseplate's, in .baseplate/tooling: \`mise run upgrade\` updates them.`;
 	}
 	const compiler = settings.compiler;
 	if (

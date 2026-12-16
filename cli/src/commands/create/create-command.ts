@@ -6,6 +6,7 @@ import type { Language } from "../../domain/add-ons/language.ts";
 import { isMultiPlace } from "../../domain/add-ons/questions.ts";
 import type { AdoptRequest } from "../../domain/adopt/adopt.ts";
 import { recordAgentFiles } from "../../domain/agent-files/agent-files.ts";
+import { hookApproval } from "../../domain/agent-files/agent-tools.ts";
 import { commitAll, hasGitIdentity, initGit } from "../../domain/game/git.ts";
 import { installDependencies } from "../../domain/game/install-dependencies.ts";
 import { findMise, noMiseMessage } from "../../domain/game/mise.ts";
@@ -88,6 +89,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 		...(commit.state === "waiting"
 			? [`Nothing is committed yet: ${commit.unlocked.join(", and ")}. The next steps bring them in and commit.`]
 			: []),
+		...[hookApproval(options.agents) ?? []].flat(),
 	];
 	for (const warning of warnings) (framed ? p.log.warn : logger.warn)(warning);
 	const failure =
@@ -107,6 +109,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 			JSON.stringify({
 				ok: failure === undefined,
 				...(failure === undefined ? {} : { created: true, error: failure }),
+				version,
 				name: options.name,
 				dir: options.dir,
 				git: git.state === "repo",

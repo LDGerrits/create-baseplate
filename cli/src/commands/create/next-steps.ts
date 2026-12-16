@@ -1,6 +1,7 @@
 import path from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import { cliCommand, shellWord } from "../../base/cli-command.ts";
 import { logger } from "../../base/logger.ts";
 import { playCommand } from "../../domain/game/play-command.ts";
 
@@ -12,22 +13,17 @@ export interface NextStepsState {
 	place: string;
 }
 
-const quoted = (text: string) => (/^[\w./@+-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`);
-
-/** A build that npm didn't install, such as a checkout's, isn't what `npx create-baseplate` would fetch. */
-export function setupCommand(
-	version: string,
-	cli = process.argv[1] ?? "",
-	agent = process.env.npm_config_user_agent ?? "",
-): string {
-	if (!/[/\\]node_modules[/\\]/.test(cli)) return `node ${quoted(cli)} setup`;
-	return `${agent.startsWith("pnpm") ? "pnpm dlx" : "npx"} create-baseplate@${version} setup`;
-}
+/** The game pins the version that made it, which its setup runs. */
+export const setupCommand = (version: string, cli?: string, agent?: string) => cliCommand("setup", version, cli, agent);
 
 // For a person; the JSON result lists the commands alone.
-const explained = (step: string) => {
-	if (/^mise run play /.test(step)) return `${pc.cyan(step)}  ${pc.dim("play it now, without Studio")}`;
-	if (/^mise run dev\b/.test(step)) return `${pc.cyan(step)}  ${pc.dim("or in Studio, updating as you code")}`;
+export const explained = (step: string, _: number, steps: string[]) => {
+	const play = /^mise run play /;
+	if (play.test(step)) return `${pc.cyan(step)}  ${pc.dim("play it now, without Studio")}`;
+	if (/^mise run dev\b/.test(step)) {
+		const how = steps.some((one) => play.test(one)) ? "or in Studio" : "play it in Studio";
+		return `${pc.cyan(step)}  ${pc.dim(`${how}, updating as you code`)}`;
+	}
 	return pc.cyan(step);
 };
 
@@ -41,13 +37,13 @@ export function nextSteps(dir: string, state: NextStepsState): string[] {
 			: [];
 	const dev = state.place === "" ? "mise run dev" : `mise run dev ${state.place}`;
 	return [
-		...(relative === "" ? [] : [`cd ${quoted(relative)}`]),
+		...(relative === "" ? [] : [`cd ${shellWord(relative)}`]),
 		...identity,
 		...(state.installed
 			? [
 					// A commit runs the check, so it is only left to run when creating couldn't commit.
 					...(state.commit
-						? ['git add --all && git commit --message "Initial commit from create-baseplate"', "mise run check"]
+						? ["git add --all", 'git commit --message "Initial commit from create-baseplate"', "mise run check"]
 						: []),
 					playCommand(state.place),
 				]
@@ -65,6 +61,6 @@ export function showNextSteps(dir: string, state: NextStepsState, version: strin
 
 export function logNextSteps(dir: string, state: NextStepsState) {
 	logger.info(`\n${pc.bold("Next steps:")}`);
-	for (const step of nextSteps(dir, state)) logger.info(`  ${explained(step)}`);
+	for (const step of nextSteps(dir, state).map(explained)) logger.info(`  ${step}`);
 	logger.info(`\nOpen the folder with your coding agent: AGENTS.md tells it how the project works.`);
 }

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { expandHome, parseNameAndPath, slugOf, withSluggedName } from "../src/commands/create/parse-name-and-path.ts";
 import { validateAppName } from "../src/domain/game/app-name.ts";
-import { create, recordOf, tasksOf, tempDir, test } from "./helpers.ts";
+import { create, recordOf, tempDir, test } from "./helpers.ts";
 
 test("refuses a folder that has files", () => {
 	const cwd = tempDir();
@@ -21,7 +21,7 @@ test("a refused folder with files names the command that puts the game inside it
 	fs.writeFileSync(path.join(cwd, "games/taken/file.txt"), "");
 	const error = JSON.parse(create(cwd, "games/taken", "--no-git", "--language", "luau").stdout).error as string;
 	assert.match(error, /already has files in it \(file\.txt\)/);
-	assert.match(error, /run: create-baseplate games\/taken\/taken /);
+	assert.match(error, /run: node \S+index\.js games\/taken\/taken /);
 	assert.match(error, /--no-git --language luau/, "the same flags");
 	const run = create(cwd, "games/taken/taken", "--no-git", "--language", "luau");
 	assert.equal(JSON.parse(run.stdout).ok, true, run.stdout);

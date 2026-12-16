@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { stripVTControlCharacters } from "node:util";
 import { progress } from "../src/base/progress.ts";
-import { nextSteps, setupCommand } from "../src/commands/create/next-steps.ts";
+import { explained, nextSteps, setupCommand } from "../src/commands/create/next-steps.ts";
 import { hasGitIdentity } from "../src/domain/game/git.ts";
 import { miseInstallCommand, noMiseMessage } from "../src/domain/game/mise.ts";
 
@@ -47,6 +48,17 @@ test("hasGitIdentity needs a name and an email, from git's config or the environ
 		process.env = saved;
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("the dev step reads on its own when there is no play step before it", () => {
+	const shown = (installed: boolean) =>
+		stripVTControlCharacters(
+			nextSteps(process.cwd(), { installed, setup: "npx create-baseplate@1.2.3 setup", commit: false, place: "" })
+				.map(explained)
+				.join("\n"),
+		);
+	assert.match(shown(true), /mise run dev +or in Studio/);
+	assert.match(shown(false), /mise run dev +play it in Studio/);
 });
 
 test("without a git identity the next steps set one before the first commit", () => {

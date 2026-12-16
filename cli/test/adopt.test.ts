@@ -199,7 +199,7 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	assert.match(read(dir, ".gitignore"), /^sourcemap\.json$/m);
 
 	assert.equal(sync(dir, "--check").status, 1, "the AGENTS.md clash is still unmerged");
-	assert.match(sync(dir, "--check").stdout, /AGENTS\.md\.baseplate-new isn't merged yet/);
+	assert.match(sync(dir, "--check").stderr, /AGENTS\.md\.baseplate-new isn't merged yet/);
 	fs.rmSync(path.join(dir, "AGENTS.md.baseplate-new"));
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
@@ -451,7 +451,7 @@ test("adopt refuses what it can't take yet, and create points an existing projec
 	assert.equal(created.status, 1);
 	assert.match(
 		JSON.parse(created.stdout).error,
-		/already holds a Roblox project\. To add Baseplate to it, run create-baseplate adopt/,
+		/already holds a Roblox project\. To add Baseplate to it, run node \S+index\.js adopt /,
 	);
 });
 
@@ -735,7 +735,7 @@ test("adopt starts a place's project only with mise to install Rojo, and from a 
 	fs.writeFileSync(path.join(dir, "Other.rbxl"), "");
 	assert.match(
 		JSON.parse(adopt(dir).stdout).error,
-		/several places .* create-baseplate adopt <folder> --place Other\.rbxl/,
+		/several places .* node \S+index\.js adopt <folder> --place Other\.rbxl/,
 	);
 	assert.match(JSON.parse(adopt(dir, "--place", "Nope.rbxl").stdout).error, /no place Nope\.rbxl in its folder/);
 	assert.match(
@@ -761,7 +761,7 @@ test("sync refuses a project whose adoption from a place never finished", () => 
 	);
 	const sync = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
 	assert.equal(sync.status, 1);
-	assert.match(sync.stdout, /no Rojo project file: run create-baseplate adopt/);
+	assert.match(sync.stderr, /no Rojo project file: run node \S+index\.js adopt/);
 });
 
 test("the kit never writes over a project file of the project's own, whatever the project calls it", () => {

@@ -26,6 +26,7 @@ import {
 	type AgentTool,
 	ALL_AGENT_TOOLS,
 	detectAgentTools,
+	hookApproval,
 	parseAgentTools,
 } from "../../domain/agent-files/agent-tools.ts";
 import { isMiseInstalled, noMiseMessage, runMise } from "../../domain/game/mise.ts";
@@ -166,6 +167,8 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const agents: AgentTool[] = options.agents ?? (detectedAgents.length > 0 ? detectedAgents : ALL_AGENT_TOOLS);
 	const spec = { name, adoption: options.adoption, agents, version };
 	const dirty = dirtyTree(options.dir);
+	const miseLock = path.join(options.dir, "mise.lock");
+	const hadMiseLock = fs.existsSync(miseLock);
 	let adopted: Adopted;
 	try {
 		adopted = adoptTools(options.dir, project, spec);
@@ -223,6 +226,8 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		}
 	}
 	if (place === undefined || extracted !== undefined || !canInstall) adopted = adoptAgents(options.dir, spec, adopted);
+	if (!hadMiseLock && fs.existsSync(miseLock) && !adopted.added.includes("mise.lock"))
+		adopted.added = [...adopted.added, "mise.lock"].sort();
 	if (lockfile !== undefined && readIfThere(path.join(options.dir, lockfile)) !== lockBefore) {
 		if (lockBefore === undefined) adopted.added = [...adopted.added, lockfile].sort();
 		else adopted.edited.push(`${lockfile}: changed by ${manager} install`);
@@ -246,7 +251,6 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 				...adopted.added,
 				...adopted.edited.map((change) => change.split(":")[0] ?? ""),
 				...adopted.clashes.map((file) => `${file}.baseplate-new`),
-				...(fs.existsSync(path.join(options.dir, "mise.lock")) ? ["mise.lock"] : []),
 			].map(topOf),
 		),
 	].sort();
@@ -282,6 +286,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 				: `The ${step} step fails on the project's code, and it can't be turned off: the steps after it (the place, the tests, the type-check) work on what it makes, so \`mise run check\` fails until it passes. What it reports:\n${output}`,
 		),
 		...(options.install && !isMiseInstalled() ? [noMiseMessage()] : []),
+		...[(options.adoption === "agents" ? hookApproval(agents) : undefined) ?? []].flat(),
 		...(dirty
 			? [
 					"The project's git tree has changes that aren't committed. `git add -A` would commit them with Baseplate's files: commit your own work first, or add Baseplate's files by name (the second command under Next).",

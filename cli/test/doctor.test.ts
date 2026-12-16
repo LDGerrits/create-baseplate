@@ -207,11 +207,6 @@ test("in a game, doctor adds the game's own checks and drops the ones the machin
 	const garbled = machine({ exists: (file) => fs.existsSync(file), run: () => ({ status: 0, stdout: "no json" }) }, {});
 	assert.equal(diagnose(garbled, game, RANGE).find((check) => check.id === "game")?.status, "warn");
 
-	fs.rmSync(path.join(game, ".baseplate/tooling/scripts/doctor.ts"));
-	const old = diagnose(host, game, RANGE).find((check) => check.id === "game");
-	assert.match(old?.message ?? "", /without doctor/);
-	assert.equal(old?.fix, "create-baseplate sync");
-
 	const plain = diagnose(host, tempDir(), RANGE);
 	assert.ok(
 		!plain.some((check) => check.id === "game" || check.id === "tools"),
@@ -252,7 +247,7 @@ test("create-baseplate doctor runs, lists in help, and ./doctor still creates a 
 
 	const typo = run(dir, "doctr", "--json");
 	assert.equal(typo.status, 2);
-	assert.match(JSON.parse(typo.stdout).error, /did you mean create-baseplate doctor\?/);
+	assert.match(JSON.parse(typo.stdout).error, /did you mean node \S+index\.js doctor\?/);
 	assert.ok(!fs.existsSync(path.join(dir, "doctr")));
 
 	const made = create(dir, "./doctor", "--language", "luau", "--no-git");

@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { PackageManager } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { generatedProjects } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
+import { cliCommand } from "../../base/cli-command.ts";
 import { mergeJson, stringifyLike } from "../../base/json-text.ts";
 import { readJsonc } from "../../base/jsonc.ts";
 import { templateBase, templateEmpty } from "../../base/template.ts";
@@ -89,7 +90,7 @@ export function adoptionProblem(project: ExistingProject, named?: string, dir?: 
 			return `It has no place ${named} in its folder; its places: ${project.places.join(", ")}.`;
 		}
 		if (placeToAdopt(project, named) === undefined) {
-			return `It has several places (${project.places.join(", ")}) and no Rojo project file: name the one to start from, as in create-baseplate adopt <folder> --place ${project.places[0]}.`;
+			return `It has several places (${project.places.join(", ")}) and no Rojo project file: name the one to start from, as in ${cliCommand(`adopt <folder> --place ${project.places[0]}`)}.`;
 		}
 		const old = rojoBeforeSyncback(project);
 		if (old !== undefined) {
@@ -397,8 +398,6 @@ function mergedSettings(ours: string, theirs: string): { text: string; added: st
 		});
 	return { text: stringifyLike(merged, ours), added: parts.join("; ") };
 }
-
-const isLink = (file: string) => fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true;
 
 function place(
 	dir: string,
