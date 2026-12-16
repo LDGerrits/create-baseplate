@@ -17,6 +17,8 @@
 /*/base/.baseplate/tooling/hooks/written.ts
 /*/base/.baseplate/tooling/lib/code.test.ts
 /*/base/.baseplate/tooling/lib/code.ts
+/*/base/.baseplate/tooling/lib/engine.test.ts
+/*/base/.baseplate/tooling/lib/engine.ts
 /*/base/.baseplate/tooling/lib/fingerprint.test.ts
 /*/base/.baseplate/tooling/lib/fingerprint.ts
 /*/base/.baseplate/tooling/lib/flags.test.ts

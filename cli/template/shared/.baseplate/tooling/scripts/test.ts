@@ -2,9 +2,9 @@
 // harness without failing the run), on reaching an engine member r-engine doesn't emulate, and, for an
 // end-to-end test, when it never prints "@done". With --engine-specs it runs each *.engine.spec alone
 // instead, to say which pass in r-engine now, and fails none.
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
@@ -143,15 +143,18 @@ interface Outcome {
 /** Runs one harness in r-engine; a string says why r-engine gave no summary. */
 function execute(run: Run): Outcome | string {
 	const started = performance.now();
-	const engine = spawnSync(
-		"r-engine",
-		["run", "--rojo", project, "--load-string", "--harness", run.harness, ...run.args],
-		{
-			encoding: "utf8",
-			maxBuffer: 64 * 1024 * 1024,
-		},
-	);
+	const engine = runEngine("r-engine", [
+		"run",
+		"--rojo",
+		project,
+		"--load-string",
+		"--harness",
+		run.harness,
+		...run.args,
+	]);
 	const seconds = ((performance.now() - started) / 1000).toFixed(2);
+	const stopped = stoppedEarly(engine, "r-engine");
+	if (stopped !== undefined) return stopped;
 
 	let summary: EngineSummary;
 	try {

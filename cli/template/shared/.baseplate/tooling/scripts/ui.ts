@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameProjectOf, gameRoot, gameSettings, languageOf } from "../lib/game.ts";
 import { useStudioContent } from "./studio.ts";
 
@@ -70,10 +71,12 @@ if (story !== -1) {
 	const command = diff
 		? ["diff", "--git-ref", ref, "--story", compiled, "--out", dir, ...others]
 		: ["render", "--story", compiled, "--dir", dir, "--time", "1", ...others];
-	const run = spawnSync("r-interface", [...command, "--rojo", GAME_PROJECT, ...viewport], {
-		encoding: "utf8",
-		maxBuffer: 64 * 1024 * 1024,
-	});
+	const run = runEngine("r-interface", [...command, "--rojo", GAME_PROJECT, ...viewport]);
+	const stopped = stoppedEarly(run, "r-interface");
+	if (stopped !== undefined) {
+		console.log(`✗ ${stopped}`);
+		process.exit(1);
+	}
 	if (diff) {
 		console.log(`${run.stdout}${run.stderr}`.trim());
 		console.log(`Pictures: ${shown(dir)}/before, ${shown(dir)}/after, ${shown(dir)}/diff.png`);
@@ -116,11 +119,17 @@ if (oneStoryOnly.length > 0) {
 	process.exit(1);
 }
 
+// r-interface stops a story still running after this long, and goes on with the others.
+const STORY_SECONDS = 60;
+const timeout = args.some((arg) => arg === "--timeout" || arg.startsWith("--timeout="))
+	? []
+	: ["--timeout", `${STORY_SECONDS}`];
 fs.rmSync(OUT, { recursive: true, force: true });
-const sweep = spawnSync("r-interface", ["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...args], {
-	encoding: "utf8",
-	maxBuffer: 64 * 1024 * 1024,
-});
+const sweep = spawnSync(
+	"r-interface",
+	["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...timeout, ...args],
+	{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+);
 
 let report;
 try {
@@ -171,7 +180,10 @@ for (const record of report.records) {
 		continue;
 	}
 	failed++;
-	const reason = record.failure ?? (record.clean ? `no font to draw ${missingFonts.join(", ")}` : "not clean");
+	const reason =
+		record.status === "timeout"
+			? `${record.failure ?? "timed out"}: a script is probably looping without yielding (a \`while\` loop with no \`task.wait()\` in it)`
+			: (record.failure ?? (record.clean ? `no font to draw ${missingFonts.join(", ")}` : "not clean"));
 	console.log(`✗ story ${name} (${record.status}): ${reason}`);
 	// What the story's code raised, such as `Error: boom`; the errors below are often only the
 	// scheduler's trace around it.
