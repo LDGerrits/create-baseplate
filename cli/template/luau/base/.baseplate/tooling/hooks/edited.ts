@@ -110,7 +110,7 @@ export function regenerate(root: string) {
 }
 
 export function editedOutput(format: Format, problems: string[], notes: string[] = []): object | undefined {
-	if ((problems.length === 0 && notes.length === 0) || format === "cursor") return undefined;
+	if (problems.length === 0 && notes.length === 0) return undefined;
 	const hints = problems.filter((problem) => problem.startsWith("Hint: "));
 	const listed = problems.filter((problem) => !problem.startsWith("Hint: "));
 	const shown = listed.slice(0, MAX_PROBLEMS);
@@ -124,6 +124,8 @@ export function editedOutput(format: Format, problems: string[], notes: string[]
 	switch (format) {
 		case "copilot":
 			return { additionalContext: message };
+		case "cursor":
+			return { additional_context: message };
 		case "gemini":
 			return { hookSpecificOutput: { hookEventName: "AfterTool", additionalContext: message } };
 		default:
@@ -216,15 +218,13 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 	const locked = [...overwritten, ...lockTools(root, raw)];
 	const notes = skillNotes(root, raw, payload, shell);
 	// Who type-checks a write: Claude Code's language server sees what its edit tools write; nothing
-	// does for a shell command, Codex's apply_patch or the other tools' edits. Cursor shows the agent
-	// nothing a hook says, so a type check there would only cost time.
-	const noServer =
+	// does for a shell command, Codex's apply_patch or the other tools' edits.
+	const wantsTypes =
 		shell ||
 		replyFormat !== "claude" ||
 		(payload.tool_name ?? payload.toolName) === "apply_patch" ||
 		process.argv[3] === "codex" ||
 		!languageServerOn(root);
-	const wantsTypes = noServer && replyFormat !== "cursor";
 	const files = written.filter((file) => fs.existsSync(path.join(root, file)));
 	if (files.length === 0) {
 		if (moved)

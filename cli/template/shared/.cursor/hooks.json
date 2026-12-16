@@ -12,14 +12,10 @@
 				"command": "sh .agents/hooks/run guard.ts cursor"
 			}
 		],
-		"beforeMCPExecution": [
-			{
-				"command": "sh .agents/hooks/run guard.ts cursor"
-			}
-		],
-		"afterFileEdit": [
+		"postToolUse": [
 			{
 				"command": "sh .agents/hooks/run edited.ts cursor",
+				"matcher": "Write|Shell",
 				"timeout": 30
 			}
 		],
@@ -27,12 +23,6 @@
 			{
 				"command": "sh .agents/hooks/run check.ts cursor",
 				"timeout": 180
-			}
-		],
-		"afterShellExecution": [
-			{
-				"command": "sh .agents/hooks/run edited.ts cursor",
-				"timeout": 30
 			}
 		]
 	}

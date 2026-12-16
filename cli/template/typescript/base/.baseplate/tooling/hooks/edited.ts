@@ -52,7 +52,7 @@ export function filesToCheck(files: string[], root: string, start: string): stri
 }
 
 export function editedOutput(format: Format, problems: string[], notes: string[] = []): object | undefined {
-	if ((problems.length === 0 && notes.length === 0) || format === "cursor") return undefined;
+	if (problems.length === 0 && notes.length === 0) return undefined;
 	const hints = problems.filter((problem) => problem.startsWith("Hint: "));
 	const listed = problems.filter((problem) => !problem.startsWith("Hint: "));
 	const shown = listed.slice(0, MAX_PROBLEMS);
@@ -66,6 +66,8 @@ export function editedOutput(format: Format, problems: string[], notes: string[]
 	switch (format) {
 		case "copilot":
 			return { additionalContext: message };
+		case "cursor":
+			return { additional_context: message };
 		case "gemini":
 			return { hookSpecificOutput: { hookEventName: "AfterTool", additionalContext: message } };
 		default:
@@ -284,15 +286,13 @@ if (import.meta.main) {
 	const locked = [...overwritten, ...lockTools(root, raw)];
 	const notes = skillNotes(root, raw, payload, shell);
 	// Who type-checks a write: Claude Code's language server sees what its edit tools write; nothing
-	// does for a shell command, Codex's apply_patch or the other tools' edits. Cursor shows the agent
-	// nothing a hook says, so a type check there would only cost time.
-	const noServer =
+	// does for a shell command, Codex's apply_patch or the other tools' edits.
+	const wantsTypes =
 		shell ||
 		replyFormat !== "claude" ||
 		(payload.tool_name ?? payload.toolName) === "apply_patch" ||
 		process.argv[3] === "codex" ||
 		!languageServerOn(root);
-	const wantsTypes = noServer && replyFormat !== "cursor";
 	const files = written.filter((file) => fs.existsSync(path.join(root, file)));
 	if (files.length === 0 && !(moved && wantsTypes)) {
 		const reply = editedOutput(replyFormat, locked, notes);
@@ -311,7 +311,7 @@ if (import.meta.main) {
 	const luau = files.filter((file) => LUAU.test(file));
 	const scripts = files.filter((file) => !LUAU.test(file));
 	// No language server reads a Luau file in a TypeScript game.
-	const luauChecked = luauProblems(luau, root, model, replyFormat !== "cursor");
+	const luauChecked = luauProblems(luau, root, model, true);
 	const formatted = scripts.length === 0 ? Promise.resolve([]) : format(scripts, root);
 	const problems: string[] = [];
 	const linted = scripts.filter((file) => lints(file, roots));

@@ -225,7 +225,7 @@ test("hands the problems left to the agent in each tool's format, and caps them"
 	const problem = "src/A.luau:3 selene(unused_variable): x is assigned a value, but never used";
 	for (const format of ["claude", "copilot", "gemini", "cursor"] as const)
 		assert.equal(editedOutput(format, []), undefined);
-	assert.equal(editedOutput("cursor", [problem]), undefined);
+	assert.match(JSON.stringify(editedOutput("cursor", [problem])), /^\{"additional_context":".*:3 /);
 	const message = (output: object | undefined) => JSON.stringify(output);
 	assert.deepEqual(Object.keys(editedOutput("claude", [problem]) ?? {}), ["hookSpecificOutput"]);
 	assert.match(
