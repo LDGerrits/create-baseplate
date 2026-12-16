@@ -4,11 +4,12 @@ description: Every command and flag of create-baseplate.
 ---
 
 ```sh
-npm create baseplate@latest [dir] -- [flags]
+npm create baseplate
+npx create-baseplate [dir] [flags]
 pnpm create baseplate [dir] [flags]
 ```
 
-With npm, flags go after `--`, or npm takes them as its own.
+`npm create` takes flags as its own, so give them with `npx`, or after `--`: `npm create baseplate -- --yes`.
 
 ## Creating a game
 

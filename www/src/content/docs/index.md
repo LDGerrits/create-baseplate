@@ -17,7 +17,7 @@ hero:
 ---
 
 ```sh
-npm create baseplate@latest my-game
+npm create baseplate
 ```
 
 Baseplate sets up a Roblox game, in Luau or TypeScript, for coding agents such as Claude Code, Codex, Cursor, Copilot and Gemini CLI:

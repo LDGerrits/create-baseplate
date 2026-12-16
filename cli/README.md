@@ -3,12 +3,12 @@
 Sets up a Roblox game for coding agents, in Luau or roblox-ts: a new one, or the one you have.
 
 ```sh
-npm create baseplate@latest my-game
+npm create baseplate
 ```
 
 It asks a few questions, installs every tool with [mise](https://mise.jdx.dev) and makes the first commit. Run it in the folder of a game you already have to add Baseplate to it. Without a terminal, as when an agent runs it, it asks nothing and takes the defaults.
 
-With npm, flags go after `--`: `npm create baseplate@latest my-game -- --yes`.
+`npm create` takes flags as its own, so give them with `npx`: `npx create-baseplate my-game --yes`.
 
 | Flag | What |
 | --- | --- |

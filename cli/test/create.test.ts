@@ -152,7 +152,7 @@ test("refuses flags that npm create kept for itself", () => {
 	const result = JSON.parse(run.stdout) as { ok: boolean; error: string };
 	assert.equal(result.ok, false);
 	assert.match(result.error, /npm read --json, --no-git, --places as its own options/);
-	assert.match(result.error, /npm create baseplate@latest my-game -- --yes/);
+	assert.match(result.error, /npx create-baseplate my-game --yes/);
 	assert.ok(!fs.existsSync(path.join(cwd, "my-game")), "creates nothing");
 });
 
