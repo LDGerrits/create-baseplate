@@ -2,20 +2,18 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { gameRoot, RECORD_FILE } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff } from "../lib/rules.ts";
 
-export const REASON = "failing when adopted";
+const REASON = "failing when adopted";
 /** Steps no one can turn off: another step works on what they make, so passing without them would check stale files. */
 export const NEVER_OFF = new Set(["compile"]);
 const MOST_ROUNDS = 12;
 
 /** A failed step's output for the report: without colors, at most `lines` long. */
 export function excerpt(output: string, lines = 12): string {
-	const all = output
-		.replace(/\u001b\[[0-9;]*m/g, "")
-		.trim()
-		.split("\n");
+	const all = stripVTControlCharacters(output).trim().split("\n");
 	return [
 		...all.slice(0, lines),
 		...(all.length > lines ? [`… ${all.length - lines} more lines: run \`mise run check\``] : []),

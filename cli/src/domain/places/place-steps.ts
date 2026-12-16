@@ -159,10 +159,19 @@ export function worldForgeConfig(config: string) {
 	return replaceExact(text, '"biome check --write world"', '"biome check --write world ../common/world"', where);
 }
 
-export function addSkillNotes(dir: string, note: string) {
-	for (const skill of fs.readdirSync(path.join(dir, ".agents", "skills"))) {
+/** The skills that name a single place's paths. */
+const SKILLS_WITH_PATHS = ["build-ui", "write-tests", "edit-world"];
+
+const SHARED_WORLD_NOTE =
+	"> The world is the place's `world/` and the shared `projects/common/world/` (`ReplicatedStorage.Assets`, a library of assets; `ServerStorage`, props; `MaterialService`), merged into each place's; Workspace, Lighting and the other services are each place's own, since each has its own map. The two never claim one key: a service or folder is mapped in one of them, or each gives it its own children; `mise run generate` fails otherwise, and names the node. Studio opens a place built from both (`projects/<place>/world.project.json`, generated), and `mise run save <place>` writes an edit to the folder of the node it is in: what Studio puts directly under `Assets`, `ServerStorage` or `MaterialService` goes to the shared world, so put a place's own assets and props in its `Assets.<Place>` and `ServerStorage.<Place>` folders (`projects/<place>/world/ReplicatedStorage/Assets/<Place>/`, `.../ServerStorage/<Place>/`).";
+
+/** Puts the note on where a place's files are at the top of each skill that names their paths. */
+export function addSkillNotes(dir: string, note: string, managed: Managed) {
+	for (const skill of SKILLS_WITH_PATHS) {
 		const file = path.join(dir, ".agents", "skills", skill, "SKILL.md");
+		if (!fs.existsSync(file)) continue;
+		const notes = skill === "edit-world" && managed === "full" ? `${note}\n>\n${SHARED_WORLD_NOTE}` : note;
 		const text = fs.readFileSync(file, "utf8");
-		fs.writeFileSync(file, text.replace(/^(# .+\n)/m, `$1\n${note}\n`));
+		fs.writeFileSync(file, text.replace(/^(# .+\n)/m, `$1\n${notes}\n`));
 	}
 }

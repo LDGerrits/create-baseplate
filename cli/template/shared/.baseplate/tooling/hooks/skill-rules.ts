@@ -97,6 +97,8 @@ export function newSkills(root: string, files: string[], session: string | undef
 export const skillNote = (skill: string) =>
 	`If you haven't read it in this session, read .agents/skills/${skill}/SKILL.md before you go on: it covers the kind of file you just wrote.`;
 
+export const sessionOf = (payload: Payload) => payload.session_id ?? payload.sessionId;
+
 export function forgetSkills(root: string, session: string | undefined) {
 	if (session !== undefined && session !== "") fs.rmSync(recordOf(root, session), { force: true });
 }
@@ -109,6 +111,5 @@ if (import.meta.main) {
 		payload = JSON.parse(fs.readFileSync(0, "utf8")) as Payload;
 	} catch {}
 	const root = projectRoot(payload.cwd ?? process.cwd());
-	const session = payload.session_id;
-	if (root !== undefined) forgetSkills(root, session);
+	if (root !== undefined) forgetSkills(root, sessionOf(payload));
 }

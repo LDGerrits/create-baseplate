@@ -79,9 +79,9 @@ export function studioLauncher(host: Host): Launcher | undefined {
 	return { command: "cmd.exe", args: ["/c", "cd /d %LOCALAPPDATA% && %LOCALAPPDATA%\\Roblox\\mcp.bat"] };
 }
 
-export type Merge = "added" | "present" | "unreadable";
+type Merge = "added" | "present" | "unreadable";
 
-export function addToJson(host: Host, file: string, launcher: Launcher): Merge {
+function addToJson(host: Host, file: string, launcher: Launcher): Merge {
 	const text = host.readFile(file);
 	let settings: Record<string, unknown> = {};
 	if (text !== undefined && text.trim() !== "") {
@@ -102,7 +102,7 @@ export function addToJson(host: Host, file: string, launcher: Launcher): Merge {
 	return "added";
 }
 
-export function addToToml(host: Host, file: string, launcher: Launcher): Merge {
+function addToToml(host: Host, file: string, launcher: Launcher): Merge {
 	const text = host.readFile(file) ?? "";
 	if (new RegExp(`^\\s*\\[mcp_servers\\.("?)${SERVER}\\1(\\.[^\\]]*)?\\]`, "m").test(text)) return "present";
 	const block = `[mcp_servers.${SERVER}]\ncommand = ${JSON.stringify(launcher.command)}\nargs = [${launcher.args.map((arg) => JSON.stringify(arg)).join(", ")}]\n`;

@@ -10,19 +10,11 @@ import {
 	checkKnownRaised,
 	checkOffAdded,
 	checkOffIn,
+	dataLibraryOf,
 	knownSummary,
 	stackRuleOn,
 	turnedOffSinceCommit,
 } from "./rules.ts";
-
-const recordWith = (record: object | undefined) => {
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rules-"));
-	fs.mkdirSync(path.join(dir, ".baseplate"));
-	if (record !== undefined) fs.writeFileSync(path.join(dir, RECORD_FILE), JSON.stringify(record));
-	return dir;
-};
-
-const starter = { language: "luau", start: "starter", addOns: { ui: "vide" } };
 
 // Without the variables git sets in a hook, which would point these commands at the repository being committed.
 const withoutGit = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
@@ -33,6 +25,12 @@ test("a stack rule runs for a game that uses the stack, and for a starter", () =
 	assert.equal(stackRuleOn("remotes", { starter: false, stack: ["lapis"] }), false);
 	assert.equal(stackRuleOn("dataStore", { starter: false, stack: ["lapis"] }), true);
 	assert.equal(stackRuleOn("dataStore", { starter: true, stack: [] }), true);
+});
+
+test("the dataStore rule names the data library the game has", () => {
+	assert.equal(dataLibraryOf(["remo", "profilestore"]), "the game's data library (ProfileStore)");
+	assert.equal(dataLibraryOf(["lapis"]), "the game's data library (Lapis)");
+	assert.equal(dataLibraryOf([]), "a data library");
 });
 
 test("checkOffIn reads the steps a project turns off, and only adding one counts as turning one off", () => {

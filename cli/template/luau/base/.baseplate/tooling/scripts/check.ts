@@ -91,16 +91,18 @@ const steps: Step[] = [
 		ownTooling: true,
 		ownTests: true,
 	},
+	// After the type-check: an error both show is analyze's to report, and the editor's sourcemap, where its
+	// settings ask for another, would change the one analyze reads.
 	{
 		name: "editor",
 		command: "node .baseplate/tooling/scripts/editor.ts",
-		needs: FORMATTED,
+		needs: ["analyze"],
 		perFile: { read: editorProblems },
 	},
 	{
 		name: "editor-tooling",
 		command: "node .baseplate/tooling/scripts/editor.ts --tooling",
-		needs: FORMATTED,
+		needs: ["analyze", "analyze-tooling"],
 		tooling: true,
 		ownTooling: true,
 		ownTests: true,

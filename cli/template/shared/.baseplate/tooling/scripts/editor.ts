@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import spawn from "cross-spawn";
 import { gameProjectOf, gameRoot, gameSettings, languageOf } from "../lib/game.ts";
 import { type Diagnostic, errorsIn, nestSettings, tsserverErrors } from "../lib/lsp.ts";
 import { writeIfChanged } from "../lib/rojo-project.ts";
@@ -69,19 +70,20 @@ function generated(): boolean {
 function writeSourcemap(): string | undefined {
 	if (generated()) return undefined;
 	const generator = settings["luau-lsp.sourcemap.generatorCommand"];
-	// Once: the editor runs a generator with --watch for as long as it is open.
+	// Once: the editor runs a generator with --watch for as long as it is open. It is a command line, as
+	// the editor runs it.
 	if (typeof generator === "string") {
 		const run = spawnSync(generator.replace(/\s--watch\b/, ""), { shell: true, encoding: "utf8", timeout: 120_000 });
 		return run.status === 0 ? undefined : `the sourcemap: ${run.stderr || run.error?.message || ""}`.trim();
 	}
-	const run = spawnSync(
+	const run = spawn.sync(
 		"rojo",
 		[
 			"sourcemap",
 			(settings["luau-lsp.sourcemap.rojoProjectFile"] as string | undefined) ?? "default.project.json",
 			...(settings["luau-lsp.sourcemap.includeNonScripts"] === true ? ["--include-non-scripts"] : []),
 		],
-		{ encoding: "utf8", shell: process.platform === "win32", timeout: 120_000, maxBuffer: 256 * 1024 * 1024 },
+		{ encoding: "utf8", timeout: 120_000, maxBuffer: 256 * 1024 * 1024 },
 	);
 	if (run.status !== 0) return `the sourcemap: ${run.stderr || run.error?.message || ""}`.trim();
 	writeIfChanged("sourcemap.json", run.stdout);

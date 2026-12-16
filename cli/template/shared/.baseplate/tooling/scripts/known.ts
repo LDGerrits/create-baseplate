@@ -2,6 +2,7 @@
 // (`check.known` in .baseplate/project.json) and fail on any more. Each reader returns undefined for
 // output it can't account for line by line, such as a crash or a config error, which then fails the
 // step as it is.
+import { stripVTControlCharacters } from "node:util";
 
 export interface Problem {
 	file: string;
@@ -19,8 +20,7 @@ export type Reader = (output: string) => Read | undefined;
 const slashed = (file: string) => file.replaceAll("\\", "/").replace(/^\.\//, "");
 
 const linesOf = (output: string) =>
-	output
-		.replace(/\u001b\[[0-9;]*m/g, "")
+	stripVTControlCharacters(output)
 		.split(/\r?\n/)
 		.filter((line) => line.trim() !== "");
 

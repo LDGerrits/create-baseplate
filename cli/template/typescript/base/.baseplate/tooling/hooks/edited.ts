@@ -2,18 +2,32 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
-import { gameModel, mappedIn } from "../lib/game.ts";
+import { type GameModel, gameModel, mappedIn } from "../lib/game.ts";
+import { seleneLibrary } from "../scripts/luau-types.ts";
+import { installPackages } from "./deps.ts";
 import { fixable, type Linted, lintViaServer } from "./eslint-server.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { hintsFor } from "./hints.ts";
+import { luauLspLines, seleneProblems, styluaProblems } from "./luau-problems.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
-import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { newSkills, sessionOf, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
 import { writtenSourceProblems } from "./source-problems.ts";
-import { generatedWrites, isShell, lockTools, movesFiles, runsCheck, shellStarted, writtenSince } from "./written.ts";
+import {
+	changesTree,
+	generatedWrites,
+	isShell,
+	lockTools,
+	movesFiles,
+	noteWrites,
+	runsCheck,
+	shellStarted,
+	writtenSince,
+} from "./written.ts";
 
 const FORMATS = /\.(ts|tsx|js|mjs|cjs|json|jsonc)$/;
-const lints = (file: string, roots: readonly string[]) =>
-	roots.some((root) => file.startsWith(`${root}/`)) && /\.tsx?$/.test(file);
+const LUAU = /\.luau?$/;
+const under = (folders: readonly string[], file: string) => folders.some((folder) => file.startsWith(`${folder}/`));
+const lints = (file: string, roots: readonly string[]) => under(roots, file) && /\.tsx?$/.test(file);
 
 const MAX_PROBLEMS = 10;
 
@@ -32,13 +46,13 @@ export function filesToCheck(files: string[], root: string, start: string): stri
 		(file) =>
 			!file.startsWith("../") &&
 			!path.isAbsolute(file) &&
-			FORMATS.test(file) &&
+			(FORMATS.test(file) || LUAU.test(file)) &&
 			!GENERATED.some(([pattern]) => pattern.test(file)),
 	);
 }
 
 export function editedOutput(format: Format, problems: string[], notes: string[] = []): object | undefined {
-	if ((problems.length === 0 && notes.length === 0) || format === "cursor") return undefined;
+	if (problems.length === 0 && notes.length === 0) return undefined;
 	const hints = problems.filter((problem) => problem.startsWith("Hint: "));
 	const listed = problems.filter((problem) => !problem.startsWith("Hint: "));
 	const shown = listed.slice(0, MAX_PROBLEMS);
@@ -52,6 +66,8 @@ export function editedOutput(format: Format, problems: string[], notes: string[]
 	switch (format) {
 		case "copilot":
 			return { additionalContext: message };
+		case "cursor":
+			return { additional_context: message };
 		case "gemini":
 			return { hookSpecificOutput: { hookEventName: "AfterTool", additionalContext: message } };
 		default:
@@ -88,35 +104,73 @@ function format(files: string[], root: string): Promise<string[]> {
 	});
 }
 
-async function lint(files: string[], root: string, formatted: Promise<unknown>): Promise<Linted[]> {
+async function lint(
+	files: string[],
+	root: string,
+	formatted: Promise<unknown>,
+): Promise<{ results: Linted[]; fixed: string[] }> {
 	if (process.env.BASEPLATE_ESLINT_SERVER !== "0") {
 		await formatted;
 		const served = await lintViaServer(root, files);
 		if (served !== undefined) return served;
 	}
 	const { ESLint } = await import("eslint");
+	const fixed = new Set<string>();
 	const eslint = new ESLint({
-		fix: (message) => fixable(message.ruleId, false),
+		fix: (message) => {
+			const apply = fixable(message.ruleId, false);
+			if (apply && message.ruleId !== null) fixed.add(message.ruleId);
+			return apply;
+		},
 		warnIgnored: false,
 	});
 	await eslint.calculateConfigForFile(files[0] ?? "");
 	await formatted;
 	const results = await eslint.lintFiles(files);
 	await ESLint.outputFixes(results);
-	return results;
+	return { results, fixed: [...fixed] };
 }
 
+/** Says which of ESLint's fixes changed what the agent wrote, some of which change what code does. */
+export function fixedNote(rules: string[]): string[] {
+	return rules.length === 0
+		? []
+		: [
+				`ESLint rewrote parts of what you just wrote, for ${rules.join(", ")}: read the file again before you edit it, and check the rewrite does what you meant.`,
+			];
+}
+
+/**
+ * The compiler's errors, one `file:line code: message` each: Sloptor's (`error[TS2322]: …` over
+ * `╭▸ src/a.ts:3:5`), or rbxtsc's, which reads as tsc's (`src/a.ts:3:5 - error TS2322: …`).
+ */
 export function compilerProblems(output: string): string[] {
-	const lines = output.split(/\r?\n/);
+	const lines = output.replace(/\u001b\[[0-9;]*m/g, "").split(/\r?\n/);
 	return lines.flatMap((line, index) => {
-		const error = /^error ([\w-]+): (.*)$/.exec(line);
-		if (error === null) return [];
-		const at = /-->\s+(\S+?):(\d+):\d+/.exec(lines[index + 1] ?? "");
-		return [`${at === null ? "" : `${at[1]}:${at[2]} `}${error[1]}: ${error[2]}`];
+		const error = /^error\[([^\]]+)\]: (.*)$/.exec(line);
+		if (error !== null) {
+			const at = /^\s*╭▸\s+(\S+?):(\d+):\d+/.exec(lines[index + 1] ?? "");
+			return [`${at === null ? "" : `${at[1]}:${at[2]} `}${error[1]}: ${error[2]}`];
+		}
+		const tsc = /^(\S+?):(\d+):\d+ - error (.+?): (.*)$/.exec(line);
+		return tsc === null ? [] : [`${tsc[1]}:${tsc[2]} ${tsc[3]}: ${tsc[4]}`];
 	});
 }
 
-function typeCheck(): Promise<string[]> {
+const clipped = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max)}\n…`);
+
+/** The compiler's errors in files the agent didn't just write, which the type check of the whole game found too. */
+export function othersNote(problems: string[]): string[] {
+	if (problems.length === 0) return [];
+	const shown = problems.slice(0, MAX_PROBLEMS);
+	if (problems.length > MAX_PROBLEMS) shown.push(`...and ${problems.length - MAX_PROBLEMS} more`);
+	return [
+		`The type check covers the whole game, and also fails in files you didn't just write, maybe because of this change:\n${shown.join("\n")}`,
+	];
+}
+
+/** The compile's output when it fails. */
+function typeCheck(): Promise<string | undefined> {
 	return new Promise((resolve) => {
 		const child = spawn("mise", ["run", "--quiet", "compile"], {
 			shell: process.platform === "win32",
@@ -129,12 +183,45 @@ function typeCheck(): Promise<string[]> {
 		child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
 			text += chunk;
 		});
-		child.on("error", () => resolve([]));
-		child.on("close", (code) => {
-			const problems = compilerProblems(text);
-			resolve(code === 0 ? [] : problems.length > 0 ? problems : [text.trim().split("\n").slice(-5).join("\n")]);
-		});
+		child.on("error", () => resolve(undefined));
+		child.on("close", (code) => resolve(code === 0 ? undefined : text.trim()));
 	});
+}
+
+function output(command: string, args: string[], stream: "stdout" | "stderr" | "both"): Promise<string> {
+	return new Promise((resolve) => {
+		const child = spawn(command, args, { shell: process.platform === "win32", stdio: ["ignore", "pipe", "pipe"] });
+		let text = "";
+		const take = (chunk: string) => {
+			text += chunk;
+		};
+		if (stream !== "stderr") child.stdout.setEncoding("utf8").on("data", take);
+		if (stream !== "stdout") child.stderr.setEncoding("utf8").on("data", take);
+		child.on("error", () => resolve(""));
+		child.on("close", () => resolve(text));
+	});
+}
+
+/** A hand-written Luau module or an end-to-end test: formatted, linted and type-checked as the check does. */
+async function luauProblems(files: string[], root: string, model: GameModel, types: boolean): Promise<string[]> {
+	if (files.length === 0) return [];
+	const unparsed = model.tools.stylua ? styluaProblems(await output("stylua", files, "stderr"), root) : [];
+	const linted = files.filter(
+		(file) => under([...model.roots, ...model.tests], file) && !unparsed.some((p) => p.startsWith(`${file}:`)),
+	);
+	const problems = [...unparsed];
+	if (linted.length === 0) return problems;
+	if (model.tools.selene) {
+		seleneLibrary();
+		problems.push(
+			...seleneProblems(await output("selene", ["--display-style=json2", "--no-summary", ...linted], "stdout")),
+		);
+	}
+	if (types) {
+		const analyzed = await output("node", [".baseplate/tooling/scripts/luau.ts", "analyze"], "both");
+		problems.unshift(...luauLspLines(analyzed, linted));
+	}
+	return problems;
 }
 
 /**
@@ -147,7 +234,7 @@ function skillNotes(root: string, files: string[], payload: Payload, shell: bool
 	const command = toolInput(payload).command;
 	if (native) return [];
 	const read = shell && typeof command === "string" ? skillsRead(command) : [];
-	const notes = newSkills(root, files, payload.session_id, read);
+	const notes = newSkills(root, files, sessionOf(payload), read);
 	if (notes.length === 0) return [];
 	const readBefore = new Set(skillsReadIn(payload.transcript_path));
 	return notes.filter((skill) => !readBefore.has(skill)).map(skillNote);
@@ -173,6 +260,9 @@ if (import.meta.main) {
 		const since = shellStarted(root);
 		if (since === undefined) process.exit(0);
 		raw = writtenSince(root, since);
+		if (raw.length > 0) noteWrites(root);
+		// What a checkout, pull or merge brings in is someone else's work.
+		if (changesTree(command)) process.exit(0);
 		if (runsCheck(command)) {
 			const covered = filesToCheck(raw, root, root).filter((file) => fs.existsSync(path.join(root, file)));
 			const ran =
@@ -190,48 +280,67 @@ if (import.meta.main) {
 		moved = movesFiles(command);
 	} else {
 		raw = editedFiles(payload).map((file) => path.relative(root, path.resolve(start, file)).split(path.sep).join("/"));
+		if (raw.length > 0) noteWrites(root);
 		written = filesToCheck(raw, root, root);
 	}
 	const locked = [...overwritten, ...lockTools(root, raw)];
 	const notes = skillNotes(root, raw, payload, shell);
 	// Who type-checks a write: Claude Code's language server sees what its edit tools write; nothing
-	// does for a shell command, Codex's apply_patch or the other tools' edits. Cursor shows the agent
-	// nothing a hook says, so a type check there would only cost time.
-	const noServer =
+	// does for a shell command, Codex's apply_patch or the other tools' edits.
+	const wantsTypes =
 		shell ||
 		replyFormat !== "claude" ||
 		(payload.tool_name ?? payload.toolName) === "apply_patch" ||
 		process.argv[3] === "codex" ||
 		!languageServerOn(root);
-	const wantsTypes = noServer && replyFormat !== "cursor";
 	const files = written.filter((file) => fs.existsSync(path.join(root, file)));
 	if (files.length === 0 && !(moved && wantsTypes)) {
-		const output = editedOutput(replyFormat, locked, notes);
-		if (output !== undefined) console.log(JSON.stringify(output));
+		const reply = editedOutput(replyFormat, locked, notes);
+		if (reply !== undefined) console.log(JSON.stringify(reply));
 		process.exit(0);
 	}
-	const roots = gameModel(root).roots;
+	const model = gameModel(root);
+	const roots = model.roots;
 	const typeChecks = wantsTypes && (moved || files.some((file) => lints(file, roots)));
 	process.chdir(root);
+	installPackages(root, 20_000);
 	if (process.env.NODE_COMPILE_CACHE === undefined) {
 		module.enableCompileCache?.(path.join(root, ".baseplate/tooling/node_modules/.cache/node-compile-cache"));
 	}
 
-	const formatted = format(files, root);
+	const luau = files.filter((file) => LUAU.test(file));
+	const scripts = files.filter((file) => !LUAU.test(file));
+	// No language server reads a Luau file in a TypeScript game.
+	const luauChecked = luauProblems(luau, root, model, true);
+	const formatted = scripts.length === 0 ? Promise.resolve([]) : format(scripts, root);
 	const problems: string[] = [];
-	const linted = files.filter((file) => lints(file, roots));
+	const linted = scripts.filter((file) => lints(file, roots));
 	try {
-		const results = linted.length === 0 ? [] : await lint(linted, root, formatted);
+		const { results, fixed } = linted.length === 0 ? { results: [], fixed: [] } : await lint(linted, root, formatted);
 		const unparsed = results.filter((r) => r.messages.some((m) => m.fatal === true)).map((r) => relative(r.filePath));
 		problems.push(...(await formatted).filter((p) => !unparsed.some((file) => p.startsWith(`${file}:`))));
 		problems.push(...results.flatMap(eslintProblems));
+		notes.push(...fixedNote(fixed));
 	} catch {
 		problems.push(...(await formatted));
 	}
 	problems.push(...writtenSourceProblems(root, linted));
-	if (typeChecks) problems.unshift(...(await typeCheck()));
+	problems.push(...(await luauChecked));
+	// After the formatting and fixes, so its lines are the files' as they are now.
+	const failed = typeChecks ? await typeCheck() : undefined;
+	let others: string[] = [];
+	if (failed !== undefined) {
+		const found = compilerProblems(failed);
+		const own = found.filter((problem) => files.some((file) => problem.startsWith(`${file}:`)));
+		others = found.filter((problem) => !own.includes(problem));
+		problems.unshift(...own);
+		notes.push(...othersNote(others));
+		if (found.length === 0) notes.push(`\`mise run compile\` fails:\n${clipped(failed, 4000)}`);
+	}
 	problems.unshift(...locked);
-	if (problems.length > 0) problems.push(...hintsFor(problems.join("\n"), mappedIn(gameModel(root))));
-	const output = editedOutput(replyFormat, problems, notes);
-	if (output !== undefined) console.log(JSON.stringify(output));
+	const hints = hintsFor([...problems, ...others].join("\n"), mappedIn(model));
+	if (problems.length > 0) problems.push(...hints);
+	else notes.push(...hints);
+	const reply = editedOutput(replyFormat, problems, notes);
+	if (reply !== undefined) console.log(JSON.stringify(reply));
 }
