@@ -36,7 +36,8 @@ export async function installDependencies(
 				] as [string, string[]][])
 			: []),
 		["Generating files and setting up the hooks", ["run", "install"]],
-		...(!committed && fs.existsSync(path.join(dir, "biome.json"))
+		// An adopted project's files are its owner's, formatted or not as they keep them.
+		...(!committed && !adopted && fs.existsSync(path.join(dir, "biome.json"))
 			? ([["Formatting", ["exec", "--", "biome", "check", "--write", "--no-errors-on-unmatched", "."]]] as [
 					string,
 					string[],

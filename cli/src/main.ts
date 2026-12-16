@@ -68,9 +68,11 @@ if (command === "upgrade") {
 }
 
 /** One letter off a command, or for a short one, its letters in another order or one more or fewer: `dco`, `docs`. */
+// A short command is a likely game name with a letter more or less (dock, do), so only its letters swapped
+// count, and its plural.
 const typoOf = (typed: string, name: string) =>
 	oneTypoFrom(typed, name) &&
-	(name.length >= 4 || typed.length !== name.length || [...typed].sort().join("") === [...name].sort().join(""));
+	(name.length >= 4 || typed === `${name}s` || [...typed].sort().join("") === [...name].sort().join(""));
 const meant =
 	command === undefined || command.startsWith("-") || /[/\\.]/.test(command) || fs.existsSync(command)
 		? undefined

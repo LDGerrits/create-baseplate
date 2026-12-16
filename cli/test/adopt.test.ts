@@ -515,6 +515,15 @@ test("adopt locks a roblox-ts project's packages when it has no lockfile, before
 	assert.ok(locking >= 0 && locking < calls.indexOf("run install"), calls.join("\n"));
 });
 
+test("adopt locks with npm a roblox-ts project that names no package manager", () => {
+	const pkg = { name: "old-game", devDependencies: { "roblox-ts": "3.0.0", "@rbxts/types": "1.0.0" } };
+	const dir = robloxTsProject({ "pnpm-lock.yaml": undefined, "package.json": JSON.stringify(pkg) });
+	const mise = fakeMise();
+	const result = adoptInstalling(dir, mise.env);
+	assert.equal(result.status, 0, result.stdout + result.stderr);
+	assert.ok(mise.calls().includes("exec -- npm install --no-audit --no-fund"), mise.calls().join("\n"));
+});
+
 test("adopt fails, with ok false, when the install fails", () => {
 	const mise = fakeMise("run install");
 	const result = adoptInstalling(rojoProject(), mise.env);
