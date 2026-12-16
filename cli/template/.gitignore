@@ -89,6 +89,8 @@
 /*/base/.baseplate/tooling/scripts/setup.ts
 /*/base/.baseplate/tooling/scripts/shared-world.test.ts
 /*/base/.baseplate/tooling/scripts/snapshot.ts
+/*/base/.baseplate/tooling/scripts/sourcemap.test.ts
+/*/base/.baseplate/tooling/scripts/sourcemap.ts
 /*/base/.baseplate/tooling/scripts/steps.test.ts
 /*/base/.baseplate/tooling/scripts/steps.ts
 /*/base/.baseplate/tooling/scripts/studio-mcp.test.ts

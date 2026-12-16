@@ -13,7 +13,7 @@
 	"luau-lsp.platform.type": "roblox",
 	"luau-lsp.fflags.enableNewSolver": true,
 	"luau-lsp.diagnostics.strictDatamodelTypes": true,
-	"luau-lsp.sourcemap.generatorCommand": "mise exec -- node .baseplate/tooling/scripts/luau-sourcemap.ts",
+	"luau-lsp.sourcemap.generatorCommand": "mise exec -- node .baseplate/tooling/scripts/sourcemap.ts",
 	"luau-lsp.sourcemap.useVSCodeWatcher": true,
 	"luau-lsp.ignoreGlobs": ["**/node_modules/**", "**/out/**", "**/include/**", "**/.luau-lsp/**"],
 	"explorer.fileNesting.enabled": true,
