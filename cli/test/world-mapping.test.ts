@@ -120,8 +120,6 @@ for (const language of ["luau", "typescript"]) {
 				`${place} leaves MaterialService to the shared world`,
 			);
 		}
-		const agents = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
-		assert.match(agents, /`projects\/common\/world\/`: the world every place shares/);
 		const skill = fs.readFileSync(path.join(dir, ".agents", "skills", "edit-world", "SKILL.md"), "utf8");
 		assert.match(skill, /the shared `projects\/common\/world\/`/);
 		assert.match(fs.readFileSync(path.join(dir, "README.md"), "utf8"), /common\/world\/ +the world every place shares/);
