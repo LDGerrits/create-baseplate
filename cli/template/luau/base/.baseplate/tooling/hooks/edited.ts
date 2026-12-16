@@ -4,11 +4,24 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { gameModel } from "../lib/game.ts";
+import { ROBLOX_TYPES } from "../scripts/luau-types.ts";
+import { installPackages } from "./deps.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
+import { luauLspLines, seleneProblems, styluaProblems } from "./luau-problems.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
-import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { newSkills, sessionOf, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
 import { writtenSourceProblems } from "./source-problems.ts";
-import { generatedWrites, isShell, lockTools, movesFiles, runsCheck, shellStarted, writtenSince } from "./written.ts";
+import {
+	changesTree,
+	generatedWrites,
+	isShell,
+	lockTools,
+	movesFiles,
+	noteWrites,
+	runsCheck,
+	shellStarted,
+	writtenSince,
+} from "./written.ts";
 
 const LUAU = /\.luau?$/;
 const under = (folders: readonly string[], file: string) => folders.some((folder) => file.startsWith(`${folder}/`));
@@ -97,7 +110,7 @@ export function regenerate(root: string) {
 }
 
 export function editedOutput(format: Format, problems: string[], notes: string[] = []): object | undefined {
-	if ((problems.length === 0 && notes.length === 0) || format === "cursor") return undefined;
+	if (problems.length === 0 && notes.length === 0) return undefined;
 	const hints = problems.filter((problem) => problem.startsWith("Hint: "));
 	const listed = problems.filter((problem) => !problem.startsWith("Hint: "));
 	const shown = listed.slice(0, MAX_PROBLEMS);
@@ -111,6 +124,8 @@ export function editedOutput(format: Format, problems: string[], notes: string[]
 	switch (format) {
 		case "copilot":
 			return { additionalContext: message };
+		case "cursor":
+			return { additional_context: message };
 		case "gemini":
 			return { hookSpecificOutput: { hookEventName: "AfterTool", additionalContext: message } };
 		default:
@@ -123,42 +138,6 @@ export function biomeProblems(output: string, root: string): string[] {
 		([, title, file = "", line, message]) =>
 			`${path.relative(root, path.resolve(root, file)).split(path.sep).join("/")}:${line} biome(${title}): ${message}`,
 	);
-}
-
-export function styluaProblems(output: string, root: string): string[] {
-	const problems: string[] = [];
-	for (const [, file = "", detail = ""] of output.matchAll(
-		/could not format file (.+?): error parsing:\s*\n((?:\s+- .*\n?)*)/g,
-	)) {
-		const name = path.relative(root, path.resolve(root, file)).split(path.sep).join("/");
-		for (const [, message = "", line = ""] of detail.matchAll(/- (.*?) \((\d+):\d+ to [^)]*\)(.*)/g)) {
-			problems.push(`${name}:${line} stylua: ${message.trim()}`);
-		}
-	}
-	return problems;
-}
-
-interface SeleneDiagnostic {
-	type?: string;
-	severity?: string;
-	code?: string;
-	message?: string;
-	primary_label?: { filename?: string; span?: { start_line?: number } };
-}
-
-export function seleneProblems(output: string): string[] {
-	return output.split(/\r?\n/).flatMap((line) => {
-		let diagnostic: SeleneDiagnostic;
-		try {
-			diagnostic = JSON.parse(line) as SeleneDiagnostic;
-		} catch {
-			return [];
-		}
-		if (diagnostic.type !== "Diagnostic") return [];
-		const file = (diagnostic.primary_label?.filename ?? "").split(path.sep).join("/");
-		const at = (diagnostic.primary_label?.span?.start_line ?? 0) + 1;
-		return [`${file}:${at} selene(${diagnostic.code ?? "error"}): ${diagnostic.message ?? ""}`];
-	});
 }
 
 function output(command: string, args: string[], stream: "stdout" | "stderr" | "both"): Promise<string> {
@@ -185,7 +164,7 @@ function skillNotes(root: string, files: string[], payload: Payload, shell: bool
 	const command = toolInput(payload).command;
 	if (native) return [];
 	const read = shell && typeof command === "string" ? skillsRead(command) : [];
-	const notes = newSkills(root, files, payload.session_id, read);
+	const notes = newSkills(root, files, sessionOf(payload), read);
 	if (notes.length === 0) return [];
 	const readBefore = new Set(skillsReadIn(payload.transcript_path));
 	return notes.filter((skill) => !readBefore.has(skill)).map(skillNote);
@@ -213,6 +192,9 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		const since = shellStarted(root);
 		if (since === undefined) process.exit(0);
 		raw = writtenSince(root, since);
+		if (raw.length > 0) noteWrites(root);
+		// What a checkout, pull or merge brings in is someone else's work.
+		if (changesTree(command)) process.exit(0);
 		if (runsCheck(command)) {
 			const covered = filesToCheck(raw, root, root).filter((file) => fs.existsSync(path.join(root, file)));
 			const ran =
@@ -230,20 +212,19 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		moved = movesFiles(command);
 	} else {
 		raw = editedFiles(payload).map((file) => path.relative(root, path.resolve(start, file)).split(path.sep).join("/"));
+		if (raw.length > 0) noteWrites(root);
 		written = filesToCheck(raw, root, root);
 	}
 	const locked = [...overwritten, ...lockTools(root, raw)];
 	const notes = skillNotes(root, raw, payload, shell);
 	// Who type-checks a write: Claude Code's language server sees what its edit tools write; nothing
-	// does for a shell command, Codex's apply_patch or the other tools' edits. Cursor shows the agent
-	// nothing a hook says, so a type check there would only cost time.
-	const noServer =
+	// does for a shell command, Codex's apply_patch or the other tools' edits.
+	const wantsTypes =
 		shell ||
 		replyFormat !== "claude" ||
 		(payload.tool_name ?? payload.toolName) === "apply_patch" ||
 		process.argv[3] === "codex" ||
 		!languageServerOn(root);
-	const wantsTypes = noServer && replyFormat !== "cursor";
 	const files = written.filter((file) => fs.existsSync(path.join(root, file)));
 	if (files.length === 0) {
 		if (moved)
@@ -256,6 +237,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		process.exit(0);
 	}
 	process.chdir(root);
+	installPackages(root, 20_000);
 
 	const model = gameModel(root);
 	const luau = files.filter((file) => LUAU.test(file));
@@ -300,7 +282,9 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		} catch {}
 	}
 	if (linted.length > 0 && wantsTypes) {
-		if (sourcemapStale(files, known, root, model.roots)) regenerate(root);
+		// A new clone or worktree has neither the sourcemap nor Roblox's types until `generate` writes them.
+		if (known.size === 0 || !fs.existsSync(ROBLOX_TYPES) || sourcemapStale(files, known, root, model.roots))
+			regenerate(root);
 		await regenerated(root);
 		const analyzed = await output(
 			"node",
@@ -313,9 +297,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 			],
 			"both",
 		);
-		problems.unshift(
-			...new Set(analyzed.split(/\r?\n/).filter((line) => line.trim() !== "" && !line.startsWith("──"))),
-		);
+		problems.unshift(...luauLspLines(analyzed));
 	} else if (sourcemapStale(files, known, root, model.roots)) {
 		spawn(process.execPath, [import.meta.filename, "--regenerate", root], { detached: true, stdio: "ignore" }).unref();
 	}

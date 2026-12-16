@@ -265,13 +265,16 @@ async function start(root: string): Promise<boolean> {
 	return false;
 }
 
-export async function lintViaServer(root: string, files: string[]): Promise<Linted[] | undefined> {
+export async function lintViaServer(
+	root: string,
+	files: string[],
+): Promise<{ results: Linted[]; fixed: string[] } | undefined> {
 	let reply = await ask(root, files, ANSWER_MS);
 	if (reply === undefined || "stale" in reply) {
 		if (!(await start(root))) return undefined;
 		reply = await ask(root, files, ANSWER_MS);
 	}
-	return reply !== undefined && "results" in reply ? reply.results : undefined;
+	return reply !== undefined && "results" in reply ? { results: reply.results, fixed: reply.fixed ?? [] } : undefined;
 }
 
 if (import.meta.main) {

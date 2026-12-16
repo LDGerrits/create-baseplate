@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { forgetSkills, globPattern, newSkills, readRules, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { forgetSkills, globPattern, newSkills, readRules, sessionOf, skillsRead, skillsReadIn } from "./skill-rules.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 
@@ -83,4 +83,10 @@ test("skillsReadIn finds the skills the transcript shows read by a file tool or 
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("a session is named by Claude Code's, Codex's and Gemini CLI's session_id, or Copilot's sessionId", () => {
+	assert.equal(sessionOf({ session_id: "a" }), "a");
+	assert.equal(sessionOf({ sessionId: "b" }), "b");
+	assert.equal(sessionOf({}), undefined);
 });

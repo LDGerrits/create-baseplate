@@ -1,7 +1,13 @@
 # Written by scripts/share.ts: each base's copies of shared/.
 /*/base/.agents/hooks/run
+/*/base/.baseplate/tooling/hooks/agent-configs.test.ts
 /*/base/.baseplate/tooling/hooks/check.ts
+/*/base/.baseplate/tooling/hooks/commit-hook.test.ts
+/*/base/.baseplate/tooling/hooks/deps.test.ts
+/*/base/.baseplate/tooling/hooks/deps.ts
 /*/base/.baseplate/tooling/hooks/guard.ts
+/*/base/.baseplate/tooling/hooks/luau-problems.test.ts
+/*/base/.baseplate/tooling/hooks/luau-problems.ts
 /*/base/.baseplate/tooling/hooks/project.test.ts
 /*/base/.baseplate/tooling/hooks/project.ts
 /*/base/.baseplate/tooling/hooks/shell-words.test.ts
@@ -74,6 +80,7 @@
 /*/base/.baseplate/tooling/scripts/pinned-cli.ts
 /*/base/.baseplate/tooling/scripts/place-checks.test.ts
 /*/base/.baseplate/tooling/scripts/play.ts
+/*/base/.baseplate/tooling/scripts/pre-commit.test.ts
 /*/base/.baseplate/tooling/scripts/pre-commit.ts
 /*/base/.baseplate/tooling/scripts/publish.test.ts
 /*/base/.baseplate/tooling/scripts/publish.ts
