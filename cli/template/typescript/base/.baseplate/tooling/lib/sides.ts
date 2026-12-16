@@ -1,5 +1,5 @@
 import type { Mount, Side, Stack } from "./game.ts";
-import { stackRuleOn } from "./rules.ts";
+import { dataLibraryOf, stackRuleOn } from "./rules.ts";
 import {
 	CLIENT_ONLY_MEMBERS,
 	CLIENT_ONLY_SERVICES,
@@ -11,8 +11,8 @@ import {
 	type Works,
 } from "./side-apis.ts";
 
-export const SAVE_BY_HAND =
-	"Player data goes through a data library (ProfileStore or Lapis), not DataStoreService by hand. For another store, such as a leaderboard's, disable this rule on the line and say why.";
+const saveByHand = (library: string) =>
+	`Player data goes through ${library}, not DataStoreService by hand. For another store, such as a leaderboard's, disable this rule on the line and say why.`;
 
 function messageFor(name: string, works: Works, side: Side): string {
 	const base = `${name} ${WHERE[works]}`;
@@ -24,7 +24,8 @@ function messageFor(name: string, works: Works, side: Side): string {
 
 const error = (...options: unknown[]): ["error", ...unknown[]] => ["error", ...options];
 
-export function sideRules(side: Side, engineSpec = false, saveByHand = true) {
+/** `dataLibrary` names what player data goes through, where the game is asked to use one. */
+export function sideRules(side: Side, engineSpec = false, dataLibrary?: string) {
 	const avoid: Works[] = side === "server" ? ["client"] : side === "client" ? ["server"] : ["client", "server"];
 	const services = (works: Works) => (works === "client" ? CLIENT_ONLY_SERVICES : SERVER_ONLY_SERVICES);
 	const members = (works: Works) => (works === "client" ? CLIENT_ONLY_MEMBERS : SERVER_ONLY_MEMBERS);
@@ -32,7 +33,8 @@ export function sideRules(side: Side, engineSpec = false, saveByHand = true) {
 	const names = avoid.flatMap((works) =>
 		services(works).map((name) => ({ name, message: messageFor(name, works, side) })),
 	);
-	if (side === "server" && !engineSpec && saveByHand) names.push({ name: "DataStoreService", message: SAVE_BY_HAND });
+	if (side === "server" && !engineSpec && dataLibrary !== undefined)
+		names.push({ name: "DataStoreService", message: saveByHand(dataLibrary) });
 	return {
 		"@typescript-eslint/no-restricted-imports": error({
 			paths: names.map(({ name, message }) => ({
@@ -76,23 +78,23 @@ const foldersOf = (mounts: Mount[], side: Side) =>
 	);
 
 export function sideRestrictions(game: SideGame) {
-	const saveByHand = stackRuleOn("dataStore", game);
+	const dataLibrary = stackRuleOn("dataStore", game) ? dataLibraryOf(game.stack) : undefined;
 	const mounted = [...new Map(game.mounts.map((mount) => [`${mount.path}|${mount.side}`, mount])).values()]
 		.sort((a, b) => a.path.length - b.path.length)
 		.map((mount) => ({
 			files: [`${mount.path}/**/*.{ts,tsx}`, mount.path],
-			rules: sideRules(mount.side, false, saveByHand),
+			rules: sideRules(mount.side, false, dataLibrary),
 		}));
 	const scripts =
 		game.mounts.length === 0
 			? []
 			: (["server", "client"] as const).map((side) => ({
 					files: [...new Set(game.mounts.map((mount) => `${mount.path}/**/*.${side}.{ts,tsx}`))],
-					rules: sideRules(side, false, saveByHand),
+					rules: sideRules(side, false, dataLibrary),
 				}));
 	const engineSpecs = {
 		files: foldersOf(game.mounts, "server").map((folder) => `${folder}/**/*.engine.spec.ts`),
-		rules: sideRules("server", true, saveByHand),
+		rules: sideRules("server", true, dataLibrary),
 	};
 	return [...mounted, ...scripts, engineSpecs];
 }

@@ -26,6 +26,10 @@ test("player data goes through a data library, unless the line above says why no
 		dataStoreErrors("A.luau", source).map((error) => error.split(":").slice(0, 2).join(":")),
 		["A.luau:1"],
 	);
+	assert.match(
+		dataStoreErrors("A.luau", source, "the game's data library (ProfileStore)")[0] ?? "",
+		/goes through the game's data library \(ProfileStore\), not DataStoreService/,
+	);
 });
 
 test("a package whose state the game shares, in two versions, is an error; another isn't", () => {

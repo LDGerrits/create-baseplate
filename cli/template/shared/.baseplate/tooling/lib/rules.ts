@@ -1,7 +1,7 @@
 // The check's rules come in two tiers. Safety rules always run: client code reaching the server,
 // tests named so they never run or left focused, packages loaded twice, a place that doesn't build.
 // Stack rules run for a game that uses the stack they are about (Remo or Flamework's networking for
-// remotes taken without validators; ProfileStore or Lapis for player data saved by hand), and for a
+// remotes taken without validators; a data library for player data saved by hand), and for a
 // starter game. A project can turn a check step off, or let known problems through, in
 // .baseplate/project.json; agents never do that themselves (the guard hook stops them).
 import { spawnSync } from "node:child_process";
@@ -16,6 +16,17 @@ export const STACK_RULES = {
 
 export const stackRuleOn = (rule: keyof typeof STACK_RULES, game: { starter: boolean; stack: readonly Stack[] }) =>
 	game.starter || STACK_RULES[rule].some((library) => game.stack.includes(library));
+
+const DATA_LIBRARIES: Record<(typeof STACK_RULES.dataStore)[number], string> = {
+	profilestore: "ProfileStore",
+	lapis: "Lapis",
+};
+
+/** The data library the dataStore rule sends player data through: the game's own, by name. */
+export function dataLibraryOf(stack: readonly Stack[]): string {
+	const names = STACK_RULES.dataStore.filter((library) => stack.includes(library)).map((l) => DATA_LIBRARIES[l]);
+	return names.length === 0 ? "a data library" : `the game's data library (${names.join(" or ")})`;
+}
 
 /** The text of the game's record, `.baseplate/project.json`, or "" when there is none. */
 export function recordText(root: string = gameRoot()): string {

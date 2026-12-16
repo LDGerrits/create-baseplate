@@ -10,6 +10,7 @@ import {
 	checkKnownRaised,
 	checkOffAdded,
 	checkOffIn,
+	dataLibraryOf,
 	knownSummary,
 	stackRuleOn,
 	turnedOffSinceCommit,
@@ -33,6 +34,12 @@ test("a stack rule runs for a game that uses the stack, and for a starter", () =
 	assert.equal(stackRuleOn("remotes", { starter: false, stack: ["lapis"] }), false);
 	assert.equal(stackRuleOn("dataStore", { starter: false, stack: ["lapis"] }), true);
 	assert.equal(stackRuleOn("dataStore", { starter: true, stack: [] }), true);
+});
+
+test("the dataStore rule names the data library the game has", () => {
+	assert.equal(dataLibraryOf(["remo", "profilestore"]), "the game's data library (ProfileStore)");
+	assert.equal(dataLibraryOf(["lapis"]), "the game's data library (Lapis)");
+	assert.equal(dataLibraryOf([]), "a data library");
 });
 
 test("checkOffIn reads the steps a project turns off, and only adding one counts as turning one off", () => {
