@@ -192,7 +192,10 @@ test("a data library is asked for only where the game uses one, or is a starter"
 		linter({ mounts: [mount("src/server", "server")], roots: ["src"], starter, stack });
 	const store = `import { DataStoreService } from "@rbxts/services";`;
 	assert.deepEqual(await lint("src/server/a.ts", store, server(false, [])), []);
-	assert.match((await lint("src/server/a.ts", store, server(false, ["lapis"])))[0] ?? "", /data library/);
+	assert.match(
+		(await lint("src/server/a.ts", store, server(false, ["lapis"])))[0] ?? "",
+		/goes through the game's data library \(Lapis\), not DataStoreService/,
+	);
 	assert.match((await lint("src/server/a.ts", store, server(true, [])))[0] ?? "", /data library/);
 });
 

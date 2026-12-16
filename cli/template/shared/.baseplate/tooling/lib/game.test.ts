@@ -387,7 +387,7 @@ test("a game is a starter when its record says so, or is the template itself", (
 });
 
 test("an empty project is no starter and has no world in files, whatever else its record says", () => {
-	assert.equal(isStarter({ start: "empty", addOns: { ui: "vide" } }), false);
+	assert.equal(isStarter({ start: "empty", addOns: { places: "multi" } }), false);
 	assert.equal(isStarter({ start: "starter", addOns: {} }), true);
 	game({ ".baseplate/project.json": { language: "luau", start: "empty" } }, (root) => {
 		assert.equal(gameSettings(root).managed, "partial");

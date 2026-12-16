@@ -71,7 +71,7 @@ function textOf(file: string): string | undefined {
 	return run.status === 0 ? run.stdout : undefined;
 }
 
-export function changes(dirs: string[] = worldDirs()): string[] {
+function changes(dirs: string[] = worldDirs()): string[] {
 	const root = git(["rev-parse", "--show-toplevel"], process.cwd()).stdout.toString().trim();
 	if (root === "") return [];
 	const listed = git(

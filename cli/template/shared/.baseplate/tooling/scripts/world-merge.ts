@@ -111,7 +111,7 @@ export interface Outcome {
 	conflicts: Conflict[];
 }
 
-export const emptyOutcome = (): Outcome => ({ taken: [], merged: [], removed: [], kept: [], conflicts: [] });
+const emptyOutcome = (): Outcome => ({ taken: [], merged: [], removed: [], kept: [], conflicts: [] });
 
 function listFiles(dir: string): Map<string, Buffer> {
 	const files = new Map<string, Buffer>();
@@ -213,7 +213,7 @@ export function isOpen(conflict: Conflict): boolean {
 	return !fs.existsSync(report) || fs.readFileSync(report, "utf8").includes("= unresolved");
 }
 
-export function resolveSteps(stash: string, file: string): string {
+function resolveSteps(stash: string, file: string): string {
 	return `rbx-merge resolve --stash-dir ${stash} --out ${file}`;
 }
 

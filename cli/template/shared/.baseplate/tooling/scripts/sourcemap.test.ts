@@ -3,10 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { toSources } from "./luau-sourcemap.ts";
+import { toSources } from "./sourcemap.ts";
 
 test("points a hand-written Luau module at its source, and leaves compiled TypeScript in out/", () => {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "luau-sourcemap-"));
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "sourcemap-"));
 	const src = path.join(root, "src");
 	const out = path.join(root, "out");
 	fs.mkdirSync(path.join(src, "game"), { recursive: true });

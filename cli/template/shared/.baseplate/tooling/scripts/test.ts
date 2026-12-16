@@ -2,12 +2,14 @@
 // harness without failing the run), on reaching an engine member r-engine doesn't emulate, and, for an
 // end-to-end test, when it never prints "@done". With --engine-specs it runs each *.engine.spec alone
 // instead, to say which pass in r-engine now, and fails none.
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { stripVTControlCharacters as plain } from "node:util";
+import { ENGINE_NOISE, ENGINE_SECONDS, runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
+import { causeIn, type EngineLine, headline, JEST_FAILED, jestCounts, waitIn } from "./test-report.ts";
 
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
 // test that never finishes. A timer longer than this is tested in a spec, with the time passed in.
@@ -16,21 +18,11 @@ const E2E_SECONDS = 300;
 // r-engine reports this in every session whose place streams, whatever the game's code does, so it fails no run.
 const SESSION_MEMBERS = [/^Workspace\.StreamingEnabled\b/];
 
-// What every run prints, which says nothing about why one failed.
-const NOISE = [...SESSION_MEMBERS, /Roblox API services available/];
-
 interface Run {
 	name: string;
 	harness: string;
 	args: string[];
 	needsDone?: boolean;
-}
-
-interface EngineLine {
-	message: string;
-	kind: string;
-	side?: string;
-	trace?: string;
 }
 
 interface EngineSummary {
@@ -121,8 +113,6 @@ for (const run of runs) {
 
 const withSources = sourceNamer(scripts);
 
-const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
-
 const NOT_OURS = /rbxts_include|node_modules|_Index|DevPackages|\br-interface\.\w+:|RInterfaceFixtures\.jest\b/;
 const FRAME = /^\s*\S+:\d+(\s|$)/;
 const ownLines = (text: string) =>
@@ -143,15 +133,16 @@ interface Outcome {
 /** Runs one harness in r-engine; a string says why r-engine gave no summary. */
 function execute(run: Run): Outcome | string {
 	const started = performance.now();
-	const engine = spawnSync(
+	// The specs run together in one engine, so a long suite gets longer.
+	const limit = run.name.startsWith("e2e/") ? ENGINE_SECONDS : ENGINE_SECONDS + 5 * specFiles.length;
+	const engine = runEngine(
 		"r-engine",
 		["run", "--rojo", project, "--load-string", "--harness", run.harness, ...run.args],
-		{
-			encoding: "utf8",
-			maxBuffer: 64 * 1024 * 1024,
-		},
+		limit,
 	);
 	const seconds = ((performance.now() - started) / 1000).toFixed(2);
+	const stopped = stoppedEarly(engine, "r-engine", limit);
+	if (stopped !== undefined) return stopped;
 
 	let summary: EngineSummary;
 	try {
@@ -171,27 +162,15 @@ function execute(run: Run): Outcome | string {
 			u.first === null ? u.member : `${u.member} at ${withSources(u.first.replace(/^\[string "(.+)"\]/, "$1"))}`,
 		);
 	const problems = [
-		engine.status !== 0 && `r-engine exited ${engine.status}`,
 		summary.status === "error" && (summary.failure ?? "the harness failed"),
-		summary.errors > 0 && `${summary.errors} script error(s)`,
+		summary.errors > 0 && (summary.errors === 1 ? "a script error" : `${summary.errors} script errors`),
 		unemulated.length > 0 &&
 			`reached what r-engine doesn't emulate (${unemulated.join(", ")}); test that in a *.engine.spec`,
 		neverDone && `the test never printed "@done" in its ${E2E_SECONDS} simulated seconds`,
 	].filter((problem): problem is string => typeof problem === "string");
+	if (engine.status !== 0 && problems.length === 0) problems.push(`r-engine exited ${engine.status}`);
 	return { output, summary, problems, unemulated, neverDone, seconds };
 }
-
-// When one side fails an assert, the other usually times out waiting for it: say the cause.
-const causeIn = (output: EngineLine[]) =>
-	output.find((line) => line.kind === "error" && !/timed out|Jest: tests failed/i.test(line.message));
-
-const jestCounts = (output: EngineLine[]) => {
-	const line = output.find((entry) => entry.message.startsWith("@jest "));
-	const counts = line ? /(\d+) passed, (\d+) failed/.exec(line.message) : null;
-	return line && counts
-		? { detail: line.message.slice("@jest ".length), passed: Number(counts[1]), failed: Number(counts[2]) }
-		: undefined;
-};
 
 /**
  * Runs each engine spec alone in r-engine. One that passes, reaching nothing r-engine leaves out, can become
@@ -269,24 +248,23 @@ for (const run of runs) {
 	}
 
 	failed++;
-	const cause = causeIn(output);
-	console.log(`✗ ${run.name}: ${cause ? withSources(plain(cause.message).split("\n")[0] ?? "") : problems.join("; ")}`);
+	console.log(`✗ ${run.name}: ${withSources(plain(headline(output, problems)))}`);
 	for (const line of output) {
-		if (line.message === "@done" || line.message.startsWith("@jest ") || line.message === "Jest: tests failed")
-			continue;
-		if (NOISE.some((pattern) => pattern.test(line.message))) continue;
+		if (line.message === "@done" || line.message.startsWith("@jest ") || line.message === JEST_FAILED) continue;
+		if (ENGINE_NOISE.some((pattern) => pattern.test(line.message))) continue;
 		const side = line.side ? `[${line.side}] ` : "";
 		const kind = line.kind === "print" ? "" : `${line.kind}: `;
 		console.log(`  ${side}${kind}${withSources(ownLines(plain(line.message))).replaceAll("\n", "\n  ")}`);
 		if (line.trace) console.log(`    ${withSources(ownLines(plain(line.trace)).trim()).replaceAll("\n", "\n    ")}`);
 	}
-	const timedOut =
-		cause === undefined &&
-		(output.some((line) => line.kind !== "print" && /timed out/i.test(line.message)) ||
-			(summary.errors === 0 && neverDone));
-	if (run.name.startsWith("e2e/") && timedOut) {
+	const waited = causeIn(output) === undefined && (waitIn(output) !== undefined || (summary.errors === 0 && neverDone));
+	if (run.name.startsWith("e2e/") && waited) {
+		if (neverDone)
+			console.log(
+				`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.`,
+			);
 		console.log(
-			`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.\n  If it waits on a touch or other physics instead: the tests run r-engine's physics, as \`mise run play\` does, which doesn't do all that Roblox's does. If it works in Studio, test it in an *.engine.spec, run in Roblox by \`mise run test:engine\`.`,
+			"  If it waits on a touch or other physics: the tests run r-engine's physics, as `mise run play` does, which doesn't do all that Roblox's does. If it works in Studio, test it in an *.engine.spec, run in Roblox by `mise run test:engine`.",
 		);
 	}
 }

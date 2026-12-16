@@ -152,7 +152,7 @@ test("mise run dev tells the person once a day, apart from the agent, and never 
 	assert.equal(said.length, 1);
 	assert.match(
 		said[0] ?? "",
-		/^↑ create-baseplate 0\.4\.0 is out; this game is on 0\.3\.0\.\n  What's new:\n  - The tests run with physics\./,
+		/^↑ create-baseplate 0\.4\.0 is out; this game is on 0\.3\.0\.\n {2}What's new:\n {2}- The tests run with physics\./,
 	);
 	assert.match(said[0] ?? "", /ask your agent to update Baseplate, or run mise run upgrade/);
 	assert.match((await updateNotice(root, deps, { once: "agent" })) ?? "", /0\.4\.0/, "the agent is told too");

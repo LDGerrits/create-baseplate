@@ -23,6 +23,8 @@
 /*/base/.baseplate/tooling/hooks/written.ts
 /*/base/.baseplate/tooling/lib/code.test.ts
 /*/base/.baseplate/tooling/lib/code.ts
+/*/base/.baseplate/tooling/lib/engine.test.ts
+/*/base/.baseplate/tooling/lib/engine.ts
 /*/base/.baseplate/tooling/lib/fingerprint.test.ts
 /*/base/.baseplate/tooling/lib/fingerprint.ts
 /*/base/.baseplate/tooling/lib/flags.test.ts
@@ -94,6 +96,8 @@
 /*/base/.baseplate/tooling/scripts/setup.ts
 /*/base/.baseplate/tooling/scripts/shared-world.test.ts
 /*/base/.baseplate/tooling/scripts/snapshot.ts
+/*/base/.baseplate/tooling/scripts/sourcemap.test.ts
+/*/base/.baseplate/tooling/scripts/sourcemap.ts
 /*/base/.baseplate/tooling/scripts/steps.test.ts
 /*/base/.baseplate/tooling/scripts/steps.ts
 /*/base/.baseplate/tooling/scripts/studio-mcp.test.ts
@@ -103,6 +107,8 @@
 /*/base/.baseplate/tooling/scripts/studio.ts
 /*/base/.baseplate/tooling/scripts/test-filter.test.ts
 /*/base/.baseplate/tooling/scripts/test-filter.ts
+/*/base/.baseplate/tooling/scripts/test-report.test.ts
+/*/base/.baseplate/tooling/scripts/test-report.ts
 /*/base/.baseplate/tooling/scripts/test.ts
 /*/base/.baseplate/tooling/scripts/ui.test.ts
 /*/base/.baseplate/tooling/scripts/ui.ts

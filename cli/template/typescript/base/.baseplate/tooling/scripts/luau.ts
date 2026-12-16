@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
 import { gameModel } from "../lib/game.ts";
-import { placeDirs, writeSourcemap } from "./luau-sourcemap.ts";
 import { luneTypes, ROBLOX_TYPES, robloxTypes, seleneLibrary } from "./luau-types.ts";
+import { placeDirs, writeSourcemap } from "./sourcemap.ts";
 
 export function luauFolders(files: string[], folders: string[]): string[] {
 	return folders.filter((folder) => files.some((file) => file.startsWith(`${folder}/`) && file.endsWith(".luau")));

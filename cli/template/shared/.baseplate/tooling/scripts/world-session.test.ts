@@ -468,7 +468,7 @@ test("a syncback doesn't compile when the folders are there, and stops when the 
 		fs.writeFileSync(path.join(dir, "compile.js"), 'console.error("error TS2322: nope"); process.exit(1);\n');
 		const failed = session(dir, "before-syncback", bin);
 		assert.equal(failed.status, 1);
-		assert.match(failed.output, /Could not compile the code[^]*TS2322/);
+		assert.match(failed.output, /Could not compile the code[\s\S]*TS2322/);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}

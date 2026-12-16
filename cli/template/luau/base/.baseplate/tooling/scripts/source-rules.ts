@@ -39,14 +39,14 @@ export function strictModeErrors(file: string, text: string | undefined): string
 	];
 }
 
-export function dataStoreErrors(file: string, source: string): string[] {
+export function dataStoreErrors(file: string, source: string, library = "a data library"): string[] {
 	if (file.endsWith(".engine.spec.luau")) return [];
 	const lines = source.split("\n");
 	return lines.flatMap((line, index) => {
 		if (!/GetService\(\s*["']DataStoreService["']\s*\)/.test(line)) return [];
 		if (optedOut(line, "datastore") || optedOut(lines[index - 1] ?? "", "datastore")) return [];
 		return [
-			`${file}:${index + 1}: player data goes through a data library (ProfileStore or Lapis), not DataStoreService by hand: saving by hand loses data when a player joins a second server or a write fails. For another store, such as a leaderboard's, say why on the line above: \`-- datastore: <why>\`.`,
+			`${file}:${index + 1}: player data goes through ${library}, not DataStoreService by hand: saving by hand loses data when a player joins a second server or a write fails. For another store, such as a leaderboard's, say why on the line above: \`-- datastore: <why>\`.`,
 		];
 	});
 }

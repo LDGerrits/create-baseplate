@@ -1,15 +1,18 @@
 // The check's boot step: starts the game offline in r-engine, its server and a player's client with the
 // game's own scripts, runs it for a few seconds of game time, and fails on any script error. Types
 // and tests pass on a game that stops as soon as it starts; this doesn't.
-import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
-import { scriptsOf, sourceNamer } from "../lib/trace.ts";
+import { foldPackageFrames, gameTrace, scriptsOf, sourceNamer } from "../lib/trace.ts";
 
 const SECONDS = 5;
+// It takes about a second; r-engine stops a script that runs a minute without yielding, but not one that
+// catches that error and loops again.
+const REAL_SECONDS = 30;
 
 const project = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
-const engine = spawnSync(
+const engine = runEngine(
 	"r-engine",
 	[
 		"run",
@@ -26,10 +29,15 @@ const engine = spawnSync(
 		"--seconds",
 		`${SECONDS}`,
 	],
-	{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+	REAL_SECONDS,
 );
+const stopped = stoppedEarly(engine, "the game", REAL_SECONDS);
+if (stopped !== undefined) {
+	console.log(`✗ ${stopped}`);
+	process.exit(1);
+}
 
-let output: { kind: string; message: string; side?: string }[];
+let output: { kind: string; message: string; side?: string; trace?: string }[];
 try {
 	output = (JSON.parse(engine.stdout) as { output?: typeof output }).output ?? [];
 } catch {
@@ -45,7 +53,11 @@ const withSources = sourceNamer(scriptsOf(project));
 console.log(
 	`✗ the game has ${errors.length === 1 ? "an error" : `${errors.length} errors`} in its first ${SECONDS} s:`,
 );
-for (const { side, message } of errors) console.log(`  [${side}] ${withSources(message).replaceAll("\n", "\n  ")}`);
+for (const { side, message, trace } of errors) {
+	console.log(`  [${side}] ${foldPackageFrames(withSources(message)).replaceAll("\n", "\n  ")}`);
+	const frames = gameTrace(trace, withSources);
+	if (frames !== undefined) console.log(`    ${frames.replaceAll("\n", "\n    ")}`);
+}
 const place = path.relative(gameRoot(), process.cwd()) === "" ? "" : ` ${path.basename(process.cwd())}`;
 console.log(`Watch it happen: mise run play${place}`);
 process.exit(1);

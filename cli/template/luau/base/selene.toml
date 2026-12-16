@@ -3,3 +3,5 @@ exclude = ["Packages/**", "ServerPackages/**", "DevPackages/**", "**/node_module
 
 [lints]
 mixed_table = "allow"
+# luau-lsp's LocalUnused reports an unused local too, in the check and the editor.
+unused_variable = "allow"

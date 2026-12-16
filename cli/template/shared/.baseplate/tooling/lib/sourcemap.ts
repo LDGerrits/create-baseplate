@@ -24,7 +24,10 @@ function mergeInto(into: SourcemapNode, from: SourcemapNode) {
 		);
 		const sameFiles = String(same?.filePaths ?? []) === String(child.filePaths ?? []);
 		// luau-lsp reads one file per node: another place's file at the same path is a node of its own.
-		if (same === undefined || !sameFiles) (into.children ??= []).push(structuredClone(child));
-		else mergeInto(same, child);
+		if (same !== undefined && sameFiles) mergeInto(same, child);
+		else {
+			into.children ??= [];
+			into.children.push(structuredClone(child));
+		}
 	}
 }
