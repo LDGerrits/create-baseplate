@@ -1,27 +1,29 @@
 # create-baseplate
 
-Creates a Roblox game, in roblox-ts or Luau, set up for coding agents.
+Sets up a Roblox game for coding agents, in Luau or roblox-ts: a new one, or the one you have.
 
 ```sh
 npm create baseplate@latest my-game
-pnpm create baseplate my-game
 ```
 
-With npm, put the flags after `--`, as in `npm create baseplate@latest my-game -- --yes`: npm reads flags before it as its own.
+It asks a few questions, installs every tool with [mise](https://mise.jdx.dev) and makes the first commit. Run it in the folder of a game you already have to add Baseplate to it. Without a terminal, as when an agent runs it, it asks nothing and takes the defaults.
 
-| Flag                   | What                                                                                         |
-| ---------------------- | -------------------------------------------------------------------------------------------- |
-| `[dir]`                | The folder to create; its name names the game, made lowercase with dashes (`Coin Rush` → `coin-rush`) unless `--name` is given. Default: `my-game`. |
-| `-y, --yes`            | Take the defaults for everything not given, without asking.                                  |
-| `--no-git`             | Don't make the project a git repo.                                                           |
-| `--no-install`         | Don't install the tools and packages (with mise).                                            |
-| `--json`               | Print one JSON result on stdout, for agents and scripts. Implies `--yes`.                    |
-| `--name <name>`        | The game's name, when the folder's name can't be it. Default: the folder's name.             |
-| `--agents <list>` | The coding agents to set the game up for, comma-separated: `claude`, `codex`, `cursor`, `copilot`, `gemini`, or `all`. Default: the ones installed on this machine (their commands on the PATH), else all. `AGENTS.md`, the skills and the hooks serve every agent; this picks whose settings the game gets. Recorded in `package.json` as `baseplate.agents`, which `sync` follows. |
-| `--language <language>` | `luau` (default): Luau with Wally, StyLua, Selene and luau-lsp; or `typescript`: roblox-ts with Flamework. Asked first; each language has its own questions. |
-| `--start <kind>` | `starter` (default): the language's starter game, with its libraries, layers, tests and UI stories; or `empty`: a Rojo project in Rojo's standard layout (`src/server`, `src/client`, `src/shared`) with only the agent kit, the check, hooks, skills and tools, and no libraries, tests or world. Asked after the language. An empty project takes neither `--places multi` nor `--managed full`, and `--start empty --places multi` stops with a message. Recorded in `package.json` as `baseplate.start`. |
-| `--places <layout>`    | `single` (default), or `multi`: a lobby and a game sharing code, each place a folder in `projects/` with its own `default.project.json` that mounts the shared code.     |
-| `--managed <mode>`     | `full` (default): Rojo manages the whole place, code and world as files, built and published from git, so an agent can build and playtest the real map; or `partial`: Rojo manages only the code, and Studio keeps the place and its world, which works with Team Create. The prompt doesn't ask it. |
-| `-V, --version`        | Print the CLI's version.                                                                     |
+With npm, flags go after `--`: `npm create baseplate@latest my-game -- --yes`.
 
-Without a terminal (an agent, CI) it asks nothing and takes the defaults. Installing needs [mise](https://mise.jdx.dev/getting-started.html).
+| Flag | What |
+| --- | --- |
+| `[dir]` | The folder to create. Its name becomes the game's name. |
+| `--language <language>` | `luau` (default) or `typescript` (roblox-ts). |
+| `--start <kind>` | `starter` (default), the starter game, or `empty`, a project with only the agent setup. |
+| `--places <layout>` | `single` (default) or `multi`, a lobby and a game sharing code. |
+| `--managed <mode>` | `full` (default), the map in files, or `partial`, the map in Studio. Not asked. |
+| `--agents <list>` | The agents to set up for: `claude`, `codex`, `cursor`, `copilot`, `gemini` or `all`. By default, the ones installed. |
+| `-y, --yes` | Take the defaults instead of asking. |
+| `--json` | Print one JSON result, for agents and scripts. Implies `--yes`. |
+| `--name <name>` | The game's name, when the folder's name can't be it. |
+| `--no-git` | Don't make a git repository. |
+| `--no-install` | Don't install the tools and packages. |
+
+An empty project takes neither `--places multi` nor `--managed full`.
+
+In a game, `create-baseplate upgrade` moves it to the latest release, and `create-baseplate doctor` checks the machine and the game. The [docs](https://create-baseplate.vercel.app/cli/) list every command.

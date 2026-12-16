@@ -1,27 +1,31 @@
 ---
 title: UI
-description: React (TypeScript) or Vide (Luau) components, stories, and checking them as pictures without Studio.
+description: Components, their stories, and checking them as pictures without Studio.
 ---
 
-In a TypeScript game, UI is React from `@rbxts/react`. A [Luau game](/luau/) uses [Vide](#vide). The client's entry mounts the root, `src/client/app.tsx` (`App.luau` in a Luau game), where the screens go; with player data, it holds a coin counter, the one component the game starts with. The `build-ui` skill (`.agents/skills/build-ui/SKILL.md`) covers the rest. Each component worth looking at has a story beside it, `<component>.story.tsx`, in UI Labs' format, so it shows in the UI Labs plugin in Studio too. In a Luau game, stories are `<Component>.story.luau`; the commands below are the same.
+UI is React in a TypeScript game and [Vide](https://github.com/centau/vide) in a Luau game. The UI root is `src/client/app.tsx` (`App.luau` in Luau), where your screens go.
 
-- `mise run ui` renders every story to a picture, offline, and prints each picture's path.
-- `mise run ui --story <path>.story.tsx --actions '<json>'` (`.story.luau` in a Luau game) clicks or types into a story and prints what it printed, to check a component responds.
-- `mise run ui diff HEAD --story <path>.story.tsx` (`.story.luau` in a Luau game) renders a story before and after your change, with a picture of the difference.
-- Add `--viewport 320x240`, or any size, to any of these to render on a smaller or larger screen.
+Each component worth looking at has a story next to it, `<component>.story.tsx` or `<Component>.story.luau`. Stories use UI Labs' format, so they also show in the UI Labs plugin in Studio.
 
-## Layout and size
+## Checking UI without Studio
 
-Each screen sits in the root's ScreenGui (a `Layer` in TypeScript, kept across respawns) and places itself. Sizes are in rem, from `src/client/ui/rem.tsx` (`Rem.luau` in a Luau game): `const rem = useRem()`, then `rem(3)` for three of them. One rem is 16 pixels on a 1080p screen and follows the screen's size (more slowly below 1080p, so text stays readable on a phone), so the same screen fits a phone and a monitor. A story's rem stays 16; render it with `--viewport 844x390` to see it at a phone's size. In React, the game's development checks are on in Studio only (`react-config.ts`, which the client's entry imports first).
+```sh
+mise run ui                                               # render every story to a picture
+mise run ui --story <path> --viewport 844x390             # one story, on a phone-sized screen
+mise run ui --story <path> --actions '<json>'             # click or type into it
+mise run ui diff HEAD --story <path>                      # before and after your change
+```
 
-## Vide
+Your agent looks at these pictures to check what it built, on any screen size, without opening Studio. The check renders every story too.
 
-In a Luau game the UI is [Vide](https://github.com/centau/vide), `Packages.Vide` from Wally, built with `Vide.create`, and the rest of this page holds: stories, `mise run ui`, actions and diffs work the same. What differs:
+## Sizes
 
-- **Components run once.** A component is a function that returns instances; it never re-renders. State lives in sources, read by calling them (`clicks()`), and a prop given a function updates when the sources it reads change: `` Text={() => `Clicks: ${clicks()}`} ``.
-- **State and effects:** `source` makes state, `derive` derives a value, `effect` runs code when sources change, and `cleanup` disposes of what an effect or component set up. Props that change take a function (`amount: () => number`).
-- **Stories** use `CreateVideStory` from `@rbxts/ui-labs` (`DevPackages.UILabs`), with `vide: Vide` in its options; a control arrives as a source.
-- **Animation:** Vide's `spring`.
-- **Defaults:** Vide sets its own defaults on the instances it creates, such as a white background, unlike Roblox's; set the properties you rely on.
-- **Strict mode:** in Studio, `Vide.strict` is on where the root is mounted, which reports mistakes with readable errors; live servers skip it.
-- **State:** UI reads Charm signals with `useAtom` from `VideCharm`.
+Sizes are in rem: `rem(3)` is three of them. One rem is 16 pixels on a 1080p screen and scales with the screen, so the same screen fits a phone and a monitor.
+
+## In Vide
+
+Vide works differently from React:
+
+- A component runs once and never re-renders. State lives in sources, which you read by calling them: `clicks()`.
+- A property given a function updates when the sources it reads change.
+- Vide sets its own defaults, such as a white background, so set the properties you rely on.

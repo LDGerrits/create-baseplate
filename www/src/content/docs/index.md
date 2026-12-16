@@ -20,14 +20,11 @@ hero:
 npm create baseplate@latest my-game
 ```
 
-Baseplate creates a Roblox game in [Luau](/luau/) or TypeScript ([roblox-ts](https://roblox-ts.com)) that coding agents such as Claude Code, Codex, Cursor, Copilot and Gemini CLI can work on well:
+Baseplate sets up a Roblox game, in Luau or TypeScript, for coding agents such as Claude Code, Codex, Cursor, Copilot and Gemini CLI:
 
-- **One check.** `mise run check` formats, compiles or type-checks, lints, builds the place, starts the game and fails on an error in its first seconds, runs the tests and renders the UI stories, in a few seconds.
-- **Tests and UI without Studio.** Tests run in r-engine, an emulated Roblox engine, in a few seconds; UI stories render to pictures offline.
-- **The agent plays the game.** `mise run play` runs it offline, its server and one player: the agent presses keys, clicks, runs code on either side and looks at the screen, and every script error comes back. Two minutes of play take a few seconds. Play it yourself with `mise run play --window`, press F8 where something goes wrong, and the agent replays the game to that moment with `mise run play --flag`.
-- **Hooks that catch mistakes.** After each file an agent writes, a hook hands back that file's problems; before it ends its turn, the whole check runs. Hooks also block edits to generated files and stop publishing, Studio's Open Cloud tools and code that reaches live data. They're guard rails, not a sandbox: keep the agent's permissions narrow too.
-- **The world in files, if you want it.** With full management, Studio edits the map and syncback writes it into `world/`, as models git diffs and merges as text, apart from the code.
+- **One check.** `mise run check` lints, type-checks, runs the tests, renders the UI and starts the game, in seconds.
+- **No Studio needed to test.** Tests run in an emulated engine, and UI renders to pictures offline.
+- **The agent plays the game.** `mise run play` runs it offline and reports every error. Press F8 while you play, and the agent replays that moment.
+- **Hooks keep it on track.** They run the check before the agent finishes, and stop it from publishing or touching live data.
 
-Start from a starter game with the recommended stack, or from an empty project with only the agent setup (`--start empty`). A game you already have gets the same setup with `npm create baseplate@latest` in its folder (an agent, without a terminal, runs `npm create baseplate@latest adopt`): a Rojo project in either language, or a Luau place saved from Studio, with its code left as it is. The check records the problems the code has today and fails only on new ones ([adopting](/cli/#adding-baseplate-to-an-existing-project)).
-
-`create-baseplate upgrade` moves a game to the latest release, merging your edits to its agent files and saying what changed; `mise run doc` reads these docs offline, for the game's version, and `mise run doctor` says what's broken in the setup and how to fix it.
+Start from a working starter game, or an empty project. For a game you already have, run the same command in its folder ([Add it to your game](/adopt/)).

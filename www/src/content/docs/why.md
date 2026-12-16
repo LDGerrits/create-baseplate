@@ -1,40 +1,24 @@
 ---
 title: Why Baseplate
-description: The principles behind Baseplate, and why it picks each part of its stack.
+description: The idea behind Baseplate, and why it picks each part of its stack.
 ---
 
-Coding agents write good roblox-ts and Luau when the project tells them, fast, whether they got it right. Most Roblox projects can't: their tests need Studio, their UI can only be seen in Studio, and their map lives in a binary place file. Baseplate is a starting point built around that loop, the way create-t3-app is one for typesafe web apps.
+Coding agents write good Roblox code when the project tells them, quickly, whether they got it right. Most Roblox projects can't: tests need Studio, UI can only be seen in Studio, and the map is a binary file. Baseplate sets a game up around that loop.
 
-## Principles
+## What it stands for
 
-### Agents first
-
-Everything an agent needs to know whether its change works is one command, `mise run check`, which runs in a few seconds and prints what to fix. Hooks run it before the agent ends its turn and block what agents get wrong here, such as editing generated files; the commit hook runs it on every commit, whoever commits. `AGENTS.md` and the skills hold what the code can't show. The CLI itself takes every answer as a flag, and `--json` prints one result, so an agent creates a game in one command.
-
-### None is a choice
-
-Where create-t3-app asks about each library, Baseplate takes a side: Vide, Charm and ProfileStore in a Luau game, React, Reflex and Lapis in a TypeScript one. Someone new to Roblox has no way to judge those, and someone who does has a flag for each. Saving player data is in because a game without a library ends up with hand-written DataStore code that neither caches nor locks sessions; a components library and an asset tool are left out until a game needs them. An add-on is a folder of files and a manifest, so adding one never touches the base.
-
-### Pin everything, and wait
-
-Every tool is pinned in `mise.toml` with its checksums in `mise.lock`, and every package in a lockfile: `pnpm-lock.yaml` for the kit's own, in `.baseplate/tooling`, and for a roblox-ts game's, and `wally.lock` in a Luau game. pnpm installs only versions published at least two weeks ago, and Renovate proposes updates on the same rule: most hijacked releases are caught and pulled within days, so the wait keeps them out. The tool the game's workflow rests on, rbx-forge, comes in on release day for its fixes: Baseplate's own Renovate takes it, and a person merges it, and a game gets it with the next create-baseplate release (`create-baseplate sync`), since the kit's packages are Baseplate's and not the game's to update. So do a Luau game's Wally packages: Wally's registry gives no release dates for the wait to count from.
-
-### Tested in the real engine
-
-Specs run in seconds in r-engine, an emulated engine, but an emulator can be wrong. The same specs run in a real Roblox server through Open Cloud (`mise run test:engine`), in the game's CI once you add a key (on pushes to main and when run by hand, not on pull requests), and in Baseplate's own CI, where every add-on choice runs in a real server. A library update that breaks only in the real engine fails there.
-
-### The world is files
-
-With full management (`--managed full`), Studio edits the map and syncback writes it into `world/`, apart from the code: each model a binary `.rbxm`, which rbx-merge shows, diffs and merges as text, and each service's settings as JSON. An agent can read and diff the world, and code reaches it through generated types: `Workspace.SpawnLocation` compiles, or in Luau type-checks, only if it exists.
+- **One command tells the agent if it worked.** `mise run check` runs everything in seconds and says what to fix. Hooks run it for the agent, so it never has to remember.
+- **Decisions made for you.** A starter game comes with one set of libraries, already wired in and tested. Someone new to Roblox can't judge them yet; someone who can is free to swap them.
+- **Everything pinned.** Every tool and package is locked, and new versions come in only after two weeks, which keeps most hijacked releases out.
+- **Tested in the real engine too.** Tests run offline in seconds, and the same tests can run in a real Roblox server, so an emulator gap doesn't slip through.
+- **The world can live in files.** The map is saved next to the code, so an agent can read it, and git can diff and merge it.
 
 ## The stack
 
 | Part | Why |
 | --- | --- |
-| [roblox-ts](https://roblox-ts.com) | Types catch most of an agent's mistakes before the game runs, and agents know TypeScript well. ESLint's roblox-ts rules catch the JavaScript habits that don't hold in Luau. |
-| [Flamework](https://flamework.fireboltofdeath.dev) | Services and controllers give each feature an obvious shape, and its networking checks the types of what clients send at runtime, from the TypeScript types. |
-| [Luau](https://luau.org), for `--language luau` | For teams that write Luau: luau-lsp type-checks every file strictly against every instance in the game, Selene and StyLua hold the style, and Wally brings the packages. Services and controllers are plain modules; remotes are declared once with [Remo](https://github.com/littensy/remo), a [`t`](https://github.com/osyrisrblx/t) validator and a throttle. See [Luau games](/luau/). |
-| [rbx-forge](https://github.com/christopher-buss/rbx-forge) | Opens Studio on the world, serves the code and syncs Studio's edits back into files, from one command, WSL included. |
-| [r-engine](https://github.com/Anime-Vanguards/r-engine) and [r-interface](https://github.com/Anime-Vanguards/r-interface) | Tests, end-to-end tests included, and UI pictures without Studio, in seconds and in CI, so the check can run them on every change and an agent can look at the UI it built. |
-| [mise](https://mise.jdx.dev) | One file pins Node, pnpm, Rojo, the compiler and the rest, with checksums, and runs the same tasks on Linux, macOS, Windows and in cloud agents. Inside a game, installing mise is the only setup; creating one also runs `npm create`, which mise can bring Node for. |
-| [pnpm](https://pnpm.io) | The two-week rule (`minimumReleaseAge`), a strict lockfile, and the hoisted layout roblox-ts needs. |
+| [Luau](https://luau.org) or [roblox-ts](https://roblox-ts.com) | Luau for teams that write Luau, with strict types against every instance in the game. TypeScript for its types, which catch many mistakes before the game runs. |
+| [Rojo](https://rojo.space) and [rbx-forge](https://github.com/christopher-buss/rbx-forge) | Your code lives in files. Forge opens Studio, syncs the code in and saves Studio's edits back. |
+| [r-engine](https://github.com/Anime-Vanguards/r-engine) and [r-interface](https://github.com/Anime-Vanguards/r-interface) | Tests, UI pictures and a playable game without Studio, fast enough to run on every change. |
+| [mise](https://mise.jdx.dev) | One file pins every tool and runs the same tasks on Windows, macOS, Linux and in cloud agents. |
+| [pnpm](https://pnpm.io) | A strict lockfile and the two-week wait for new versions. |

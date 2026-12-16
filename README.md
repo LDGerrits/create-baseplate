@@ -1,36 +1,45 @@
 # Baseplate
 
-The best way to build Roblox games with AI: a new game or the one you have, in Luau or roblox-ts.
+The best way to build Roblox games with AI.
 
-Baseplate creates a Roblox game, in TypeScript (roblox-ts) or Luau, that coding agents can work on well: one command checks everything, tests and UI run without Studio, hooks keep agents to the rules, and the world can live in files. It works with Claude Code, Codex, Cursor, Copilot and Gemini CLI.
+One command sets up a new or existing Roblox game for coding agents, in Luau or roblox-ts. Your agent then tests and plays its own work without opening Studio, and finds out what it broke before you do.
 
-> Not published yet.
+> Not published to npm yet.
 
 ```sh
-npm create baseplate@latest my-game          # asks a few questions
-npm create baseplate@latest my-game -- --yes  # takes the defaults: what agents and scripts use
+npm create baseplate@latest my-game
 ```
 
-It creates the game, makes it a git repo, and installs everything with [mise](https://mise.jdx.dev). `--json` prints one machine-readable result; `--no-git` and `--no-install` skip those steps.
+It asks a few questions, installs every tool and makes the first commit. Then:
 
-The first question is the language, a fork in the road: `--language luau` (the default) makes a Luau game with Wally, StyLua, Selene and luau-lsp, `--language typescript` a roblox-ts game with Flamework. Each has its own template and the tools its developers use, and both get the same checks, hooks, tests and skills. The second is whether to start from the language's starter game or from an empty project: a Rojo project with only the agent kit (`--start empty`), which has no several places or map in files. The starter comes with one set of libraries, chosen for it: Vide, Charm and ProfileStore in Luau, React, Reflex and Lapis in TypeScript. There is nothing to pick; swapping one later is a change to your code. Two flags set the game's shape:
+```sh
+cd my-game
+mise run dev
+```
 
-| Flag         | Choices                                     |
-| ------------ | ------------------------------------------- |
-| `--language` | `luau`, `typescript`                        |
-| `--start`    | `starter`, `empty`          |
-| `--places`   | `single`, `multi`                           |
-| `--managed`  | `full`, `partial`                           |
+That opens Studio on your game. Open the folder in your coding agent and ask for a feature.
 
-## Repo
+## What your agent gets
 
-| Folder                 | What                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------- |
-| `cli/`                 | `create-baseplate`: prompts or flags, copies the template                             |
-| `cli/template/<language>/base/`   | A language's game template (`typescript`, `luau`): a complete project that passes its own checks |
-| `cli/template/<language>/extras/` | That language's shape add-ons, one folder per choice: managed, and the notes places carries |
-| `www/`                 | The docs site: Astro with Starlight, with `llms.txt` for agents                       |
+- **One check.** `mise run check` runs lint, types, tests, UI pictures and a boot of the game in seconds, and says what to fix. Hooks run it for the agent, so it can't skip it.
+- **A game it can play.** `mise run play` runs the game offline: the agent clicks, walks and looks at the screen. Five minutes of play take ten seconds.
+- **Rules it can't break.** Hooks refuse what only you should decide, like publishing or turning a check off, and tell the agent why.
+- **A working start.** The starter game comes with its libraries wired in and tested, so nothing needs deciding before the first feature. Or start from an empty project with only the agent setup.
+- **The map in files.** An agent can read it, and git can diff and merge it. Or keep the map in Studio and only the code in files.
+- **Kept up to date.** Every tool is pinned, and `create-baseplate upgrade` moves the game to the latest release, keeping your edits.
+
+It works with Claude Code, Codex, Cursor, Copilot and Gemini CLI.
+
+## Already have a game?
+
+Run the same command in its folder: a Rojo project, or a place saved from Studio. Your code stays as it is, and the check fails only on new problems.
+
+## Learn more
+
+The [docs](https://create-baseplate.vercel.app) cover getting started, testing, the UI, the world, publishing and keeping a game up to date. The CLI's flags are in [`cli/README.md`](cli/README.md).
+
+To work on Baseplate itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT ([LICENSE](LICENSE)). The game template, `cli/template/`, is MIT No Attribution, so a game created with Baseplate is entirely yours: no notice to keep.
+MIT ([LICENSE](LICENSE)). The game template, `cli/template/`, is MIT No Attribution, so a game made with Baseplate is entirely yours, with no notice to keep.
