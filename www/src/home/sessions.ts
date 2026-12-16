@@ -26,7 +26,7 @@ export interface Session {
 
 export const START: Frame = {
 	src: "/home/demo/start.jpg",
-	alt: "The starter game: a player on a baseplate, with a coin counter",
+	alt: "The starter game: a player on a baseplate",
 	tag: "The starter game",
 };
 
