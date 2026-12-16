@@ -1,5 +1,17 @@
 # create-baseplate
 
+## 0.5.0
+
+### Minor Changes
+
+- bf35f6b: When a newer create-baseplate is out, `mise run dev` says so as it starts, once a day, with what's new in it from the changelog and how to update. The agent's notice at the start of a session lists what's new too, and now reaches Codex, Cursor, Copilot and Gemini CLI as well as Claude Code.
+
+### Patch Changes
+
+- dd2d2e3: The starter's coin counter is bigger and sits in the bottom right: a gold coin beside the amount, on a dark pill.
+- 1fda667: The docs give `npm create baseplate` to create a game, and `npx create-baseplate` wherever there are flags, such as `npx create-baseplate my-game --json`, so the flags no longer need a `--` in front. When `npm create` takes the flags for itself, the error now suggests the `npx` command.
+- 35ca88a: The docs a game reads with `mise run doc` are rewritten to be short and plain, in fewer pages: the starter game, adding Baseplate to a game, testing and playing, keeping it up to date and keys each have one page, and the folder layout, project and per-language pages are gone. The package's README is shorter too.
+
 ## 0.4.0
 
 ### Minor Changes
