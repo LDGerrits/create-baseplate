@@ -81,6 +81,8 @@ export default defineConfig(
 			"@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
 			"@typescript-eslint/no-extraneous-class": "off",
 			"react-x/set-state-in-effect": "off",
+			// Flags setters in an Event table, such as Activated, as if they ran during render.
+			"react-x/set-state-in-render": "off",
 			"no-restricted-globals": [
 				"error",
 				{ name: "console", message: "There's no console in Roblox: use print, warn or error." },
