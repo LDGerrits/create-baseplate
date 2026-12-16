@@ -3,7 +3,15 @@
 // when a check fails, not for a warning.
 import path from "node:path";
 import util from "node:util";
-import { gameProjectOf, gameRoot, gameSettings, readRecord, wallyFolders } from "../lib/game.ts";
+import {
+	gameProjectOf,
+	gameRoot,
+	gameSettings,
+	type PackageManager,
+	packageManagerOf,
+	readRecord,
+	wallyFolders,
+} from "../lib/game.ts";
 import { knownSummary, readCheckKnown, readCheckOff } from "../lib/rules.ts";
 import { KIT_TOOLS_FIX, kitToolPinned, kitToolsDriftIn } from "../lib/tool-pins.ts";
 import { findUpdate, UPGRADE_COMMAND, type UpdateDeps, updateMessage } from "../lib/updates.ts";
@@ -114,17 +122,31 @@ export function toolsCheck(host: DoctorHost): Check {
 	return fail("tools", `Tools not installed: ${names.join(", ")}.`, "mise install");
 }
 
+/**
+ * The file pnpm and npm write in node_modules once they have installed there. The hooks make a node_modules
+ * of their own, with only a cache in it; for yarn and bun, anything else will do.
+ */
+const INSTALLED: Partial<Record<PackageManager, string>> = { pnpm: ".modules.yaml", npm: ".package-lock.json" };
+
 export function packagesCheck(host: DoctorHost): Check {
 	const at = (...parts: string[]) => path.join(host.root, ...parts);
 	const empty = (folder: string) => host.readDir(at(folder)).length === 0;
 	const missing = [] as string[];
-	if (empty(".baseplate/tooling/node_modules")) missing.push(".baseplate/tooling/node_modules");
-	if (
-		readRecord(host.root)?.language === "typescript" &&
-		host.readFile(at("package.json")) !== undefined &&
-		empty("node_modules")
-	) {
-		missing.push("node_modules");
+	if (!host.exists(at(".baseplate/tooling/node_modules", ".modules.yaml")))
+		missing.push(".baseplate/tooling/node_modules");
+	const pkg = host.readFile(at("package.json"));
+	if (readRecord(host.root)?.language === "typescript" && pkg !== undefined) {
+		let field: unknown;
+		try {
+			field = (JSON.parse(pkg) as { packageManager?: unknown }).packageManager;
+		} catch {}
+		const { manager } = packageManagerOf(host.root, field);
+		const marker = INSTALLED[manager];
+		const installed =
+			marker === undefined
+				? host.readDir(at("node_modules")).some((entry) => entry !== ".cache")
+				: host.exists(at("node_modules", marker));
+		if (!installed) missing.push("node_modules");
 	}
 	const wally = host.readFile(at("wally.toml"));
 	if (wally !== undefined) missing.push(...wallyFolders(wally).filter(empty));
@@ -190,7 +212,11 @@ export async function updateCheck(root: string, deps?: UpdateDeps): Promise<Chec
 	return update === undefined ? undefined : warn("update", `${updateMessage(update)}.`, UPGRADE_COMMAND);
 }
 
-export function hooksCheck(host: DoctorHost): Check {
+const toolsOnly = (host: DoctorHost) => readRecord(host.root)?.adopted === "tools";
+
+/** A project given only the tools has no commit hook, and no clone setup to install rbx-merge's driver. */
+export function hooksCheck(host: DoctorHost): Check | undefined {
+	if (toolsOnly(host)) return undefined;
 	const prefix = git(host, "rev-parse", "--show-prefix");
 	if (prefix.status !== 0) {
 		return warn(
@@ -208,6 +234,7 @@ export function hooksCheck(host: DoctorHost): Check {
 }
 
 export function rbxMergeCheck(host: DoctorHost): Check | undefined {
+	if (toolsOnly(host)) return undefined;
 	if (!(host.readFile(path.join(host.root, "mise.toml")) ?? "").includes("rbx-merge")) return undefined;
 	if (git(host, "rev-parse", "--git-dir").status !== 0) return undefined;
 	const driver = git(host, "config", "--get", "merge.rbxdom.driver").stdout.trim();
