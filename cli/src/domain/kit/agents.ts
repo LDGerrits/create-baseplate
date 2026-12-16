@@ -85,8 +85,6 @@ export function composeAgents(text: string, model: Model, generated: Generated):
 	return `${out.join("\n\n")}\n`;
 }
 
-const NO_COMPONENTS = { from: ", or react to tagged instances through the components pattern.", to: "." };
-
 export function composeAgentsFile(dir: string, language: Language, name: string, into: string = dir) {
 	const model = modelOf(dir);
 	const file = path.join(into, "AGENTS.md");
@@ -104,7 +102,6 @@ export function composeAgentsFile(dir: string, language: Language, name: string,
 			if (edit.file === "AGENTS.md" && text.includes(edit.from))
 				text = replaceExact(text, edit.from, edit.to, edit.file);
 		}
-		if (text.includes(NO_COMPONENTS.from)) text = replaceExact(text, NO_COMPONENTS.from, NO_COMPONENTS.to, "AGENTS.md");
 	}
 	fs.writeFileSync(file, text);
 }
@@ -131,16 +128,12 @@ export function generatedAgents(dir: string, model: Model, name: string): Genera
 }
 
 function adoptedEditsFor(model: Model): [from: string, to: string][] {
-	const { stylua, selene, eslint } = model.tools;
+	const { selene, eslint } = model.tools;
 	if (model.language === "luau") {
 		return [
 			[
 				"it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, starts the game and fails on an error in its first seconds, and runs the tests the project has, in a few seconds, and prints only what failed.",
 				"it formats and lints with the tools the project configures, type-checks (luau-lsp), builds the place and runs the tests the project has, in a few seconds, and prints only what failed. Its last line names the steps it left out, and why.",
-			],
-			[
-				"`forge`, `rojo`, `stylua`, `selene`, `luau-lsp`",
-				`\`forge\`, \`rojo\`, ${stylua ? "`stylua`, " : ""}${selene ? "`selene`, " : ""}\`luau-lsp\``,
 			],
 			[
 				"luau-lsp and Selene catch most mistakes.",
@@ -295,7 +288,7 @@ export function whereCodeGoes(dir: string, model: Model): string {
 
 ${list.join("\n")}
 
-A script that starts on its own is named for its side (${suffixes}); a module is required by the code that needs it. \`mise run where <file>\` prints a file's instance path, side and mount. Name each file after what it holds.
+A script that starts on its own is named for its side (${suffixes}); a module is required by the code that needs it. \`mise run where <file>\` prints a file's instance path, side and mount.
 
 ${requireLine}
 

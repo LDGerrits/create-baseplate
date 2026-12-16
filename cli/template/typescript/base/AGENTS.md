@@ -10,8 +10,9 @@ What you remember of roblox-ts, this project's libraries and the Roblox API is l
 - Roblox API: search `node_modules/@rbxts/types/include/generated/None.d.ts` for the class or member. Each has a doc comment and a `create.roblox.com` link; add `.md` to that link for the page as Markdown. Start from https://create.roblox.com/docs/llms.txt rather than guessing a URL.
 - roblox-ts's own types (`Promise`, arrays, maps): `node_modules/@rbxts/compiler-types/types/`.
 - Flamework: the `.d.ts` files in `node_modules/@flamework/core/out/` and `node_modules/@flamework/networking/out/` (events, functions, middleware). <!-- when: starter=true -->
-- React: `node_modules/@rbxts/react/README.md` (how React Lua differs) and `src/index.d.ts`; its hooks in `node_modules/@rbxts/pretty-react-hooks/README.md`. <!-- when: starter=true -->
+- React: `node_modules/@rbxts/react/README.md` (how React Lua differs) and `node_modules/@rbxts/react/src/index.d.ts`; its hooks in `node_modules/@rbxts/pretty-react-hooks/README.md`. <!-- when: starter=true -->
 - Any other package: its `README.md` and `.d.ts` files in `node_modules/<name>/`.
+- Luau, for the end-to-end tests and any hand-written `.luau` module: https://luau.org.
 - Other tools: `<tool> --help`, and the skills below for how this game uses them.
 - How this game is set up (the check, tests, UI, the world, publishing, its keys): `mise run doc <topic>`, Baseplate's docs for the version this game came from; `mise run doc` lists the topics.
 
@@ -21,13 +22,11 @@ What you remember of roblox-ts, this project's libraries and the Roblox API is l
 `mise run check` is the check: it formats, compiles, lints (applying the fixes ESLint can make), builds the place, starts the game and fails on an error in its first seconds, and runs the tests and renders the UI stories the project has, in a few seconds, and prints only what failed. Hooks run it for you: after each file you write, from an edit tool or the shell, they hand you the problems left in that file, and say nothing when it has none (not in Cursor, which shows that output to no one), and when you stop, and on each commit, they run the whole check and hand you what failed. In a tool without hooks, run it yourself before you finish. <!-- when: starter=true -->
 `mise run check` is the check: it formats, compiles, lints (applying the fixes ESLint can make), builds the place, starts the game and fails on an error in its first seconds, and runs the tests the project has, in a few seconds, and prints only what failed. Hooks run it for you: after each file you write, from an edit tool or the shell, they hand you the problems left in that file, and say nothing when it has none (not in Cursor, which shows that output to no one), and when you stop, and on each commit, they run the whole check and hand you what failed. In a tool without hooks, run it yourself before you finish. <!-- when: starter=false -->
 
-- **Play what you changed before you say it works.** `mise run play` runs the game offline, its server and one player, and saves a picture of the screen: look at it. Tell it what to do, one action each: `mise run play "wait 5" "key W 2" "click Buy" "shot shop" "server return #game.Players:GetPlayers()"` (`--help` lists them; a game with several places takes the place's name first). It takes seconds and needs no Studio. Walking into a part doesn't fire the server's `Touched` there; the action `"touch Coin"` does. When the user flagged a moment while playing ("look at my flag"), `mise run play --flag` shows their screen and note and puts you back there: your actions go on from that moment, and running it again after a fix shows whether it's gone.
-- For one question, narrower commands answer sooner: `mise run compile` for type errors, `mise run test shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui --filter <name>` for one story's picture. They print only their own result: the packages, generated files and compiling they need first run silently, and show their output only when they fail. <!-- when: starter=true -->
-- For one question, a narrower command answers sooner: `mise run compile` for type errors. It prints only its own result: the packages, generated files and compiling it needs first run silently, and show their output only when they fail. <!-- when: starter=false -->
-- The project's tools come from mise: `forge`, `r-object`, `r-engine`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=true -->
-- The project's tools come from mise: `forge`, `rojo`, `lune` and the rest are on the PATH in Claude Code's shell (a hook adds them when the session starts) and wherever your shell activates mise. Elsewhere, run them as `mise x -- rojo --help`, and so on for the commands below and in the skills. <!-- when: starter=false -->
-- When a tool is missing, a task won't start or something in the setup looks broken, run `mise run doctor` before anything else: it checks the tools, packages, generated files, commit hook, `.env` keys and Studio, and prints the command that fixes each problem (`--json` for tools).
-- The tasks run Baseplate's tooling, in `.baseplate/tooling/` (its scripts, and the hooks' code). Read it when a check's message isn't enough, but don't change it: a hook stops edits there, and `create-baseplate sync` replaces it whole. To change what the game checks, ask the user: a task can be overridden in `mise.toml`.
+- **Play what you changed before you say it works.** `mise run play` runs the game offline in seconds, its server and one player, and saves a picture of the screen: look at it. Give it actions to walk, click, touch a part and run code (`mise run play -- --help` lists them; a game with several places takes the place's name first). When the user flagged a moment while playing ("look at my flag"), `mise run play --flag` puts you back there.
+- For one question, narrower commands answer sooner: `mise run compile` for type errors, `mise run test shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui --filter <name>` for one story's picture. <!-- when: starter=true -->
+- For one question, `mise run compile` answers sooner: type errors only. <!-- when: starter=false -->
+- If a tool isn't found, run it as `mise x -- <tool>`. When a task won't start or the setup looks broken, run `mise run doctor` first: it prints the command that fixes each problem.
+- The tasks run Baseplate's tooling, in `.baseplate/tooling/`: read it when a check's message isn't enough, but don't change it (a hook stops edits there, and `create-baseplate sync` replaces it whole). To change what the game checks, ask the user: a task can be overridden in `mise.toml`.
 - `mise run dev` compiles on save, opens the user's Studio on the world and syncs the code into it. <!-- when: managed=full -->
 - `mise run dev` compiles on save and serves the code to Studio, where the user connects Rojo's plugin. <!-- when: managed=partial -->
 
@@ -40,7 +39,7 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 - `write-tests`: a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong. <!-- when: starter=true -->
 - `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
-- `drive-studio`: playing the game in real Studio: its output, a screenshot.
+- `drive-studio`: what `mise run play` can't answer: playing in real Studio, its output, a screenshot.
 - `upgrade`: a new create-baseplate, a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update. <!-- when: starter=true -->
 - `upgrade`: a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update. <!-- when: starter=false -->
 
@@ -105,46 +104,7 @@ The data lives in the store's `playerData` slice, keyed by player name. The serv
 
 ## State
 
-State the UI shows lives in Reflex: a slice is a producer holding some state and the actions that change it, beside the selectors that read it.
-
-The server and every client hold the same slices, listed in `src/shared/slices.ts`. The server's store (`src/server/store.ts`) is the one to change: its broadcaster sends each action to the clients (of `playerData`, only their own player's), whose stores (`src/client/store.ts`) receive them. The player's saved data is the `playerData` slice, keyed by player name. State the server decides and players see (a round's phase, a score) is a new slice there too, and needs no remotes or controller: add it to `src/shared/slices.ts` and change it on the server's store. A slice only the client holds, such as a round's time the client counts down, joins the client's store alone:
-
-```ts
-// src/client/round/round-slice.ts
-import { createProducer } from "@rbxts/reflex";
-
-export interface RoundState {
-	readonly secondsLeft: number | undefined;
-}
-
-const initialState: RoundState = { secondsLeft: undefined };
-
-export const roundSlice = createProducer(initialState, {
-	setSecondsLeft: (state, secondsLeft: number | undefined): RoundState => ({ ...state, secondsLeft }),
-});
-
-export const selectSecondsLeft = (state: { readonly round: RoundState }) => state.round.secondsLeft;
-```
-
-```ts
-// src/client/store.ts
-import { combineProducers, createBroadcastReceiver } from "@rbxts/reflex";
-import { RunService } from "@rbxts/services";
-import { roundSlice } from "./round/round-slice";
-import { slices } from "../shared/slices";
-import { StoreNetwork } from "../shared/store-network";
-
-const events = StoreNetwork.createClient({});
-
-const receiver = createBroadcastReceiver({ start: () => events.start.fire() });
-
-events.dispatch.connect((actions) => receiver.dispatch(actions));
-
-export const store = combineProducers({ ...slices, round: roundSlice });
-if (RunService.IsRunning()) store.applyMiddleware(receiver.middleware);
-```
-
-A controller puts what the server sends into a client slice with its action (`store.setSecondsLeft(seconds)`). A component reads the store with `useSelector(selectSecondsLeft)` from `@rbxts/react-reflex`. A selector returns a value the state holds, not a table it makes, or the component renders again on every action; derive one with `createSelector`. Reflex's API is its README, `node_modules/@rbxts/reflex/README.md`.
+State the UI shows lives in Reflex slices. State the server decides and players see (a round's phase, a score) is a slice in `src/shared/slices.ts`, which the server and every client hold, and needs no remotes: change it on the server's store (`src/server/store.ts`), whose broadcaster sends each action to the clients (of `playerData`, only their own player's). An action dispatched on a client's store changes that client alone. A slice only the client holds joins the client's store (`src/client/store.ts`) alone; the build-ui skill shows one. A selector returns a value the state holds, not a table it makes, or the component renders again on every action; derive one with `createSelector`. Reflex's API is its README, `node_modules/@rbxts/reflex/README.md`.
 
 ## Packages
 <!-- kit -->
