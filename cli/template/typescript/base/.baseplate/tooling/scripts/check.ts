@@ -106,6 +106,8 @@ const steps: Step[] = [
 		ownTooling: true,
 		ownTests: true,
 	},
+	// After the type-check: an error both show is luau-lsp's to report, and the editor writes the sourcemap
+	// luau-lsp reads.
 	{
 		name: "editor",
 		command: "node .baseplate/tooling/scripts/editor.ts",
@@ -115,7 +117,7 @@ const steps: Step[] = [
 	{
 		name: "editor-tooling",
 		command: "node .baseplate/tooling/scripts/editor.ts --tooling",
-		needs: ["luau-lsp-tooling"],
+		needs: ["luau-lsp", "luau-lsp-tooling"],
 		tooling: true,
 		ownTooling: true,
 		ownTests: true,
