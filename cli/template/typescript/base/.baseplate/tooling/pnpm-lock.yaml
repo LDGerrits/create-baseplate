@@ -12,7 +12,7 @@ importers:
         specifier: 6.0.6
         version: 6.0.6
       '@types/node':
-        specifier: ^24.19.2
+        specifier: 24.19.2
         version: 24.19.2
       cross-spawn:
         specifier: 7.0.6
