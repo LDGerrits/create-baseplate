@@ -126,6 +126,8 @@ test("packages are missing when the tooling's node_modules is empty, and, in a L
 	const game = setup();
 	assert.equal(packagesCheck(game.host).status, "fail");
 	assert.equal(packagesCheck(game.host).message, "Packages not installed: .baseplate/tooling/node_modules.");
+	write(game.root, ".baseplate/tooling/node_modules/.cache/hook.json", "{}");
+	assert.equal(packagesCheck(game.host).status, "fail", "a hook's cache isn't an install");
 	write(game.root, ".baseplate/tooling/node_modules/.modules.yaml");
 	assert.equal(packagesCheck(game.host).status, "ok");
 
@@ -214,16 +216,40 @@ test("problems the check lets through are counted by step", () => {
 });
 
 test("the commit hook is on when core.hooksPath is .githooks", () => {
-	assert.equal(hooksCheck(setup().host).status, "warn");
+	assert.equal(hooksCheck(setup().host)?.status, "warn");
 	const off = setup({ "git rev-parse --show-prefix": { stdout: "\n" } });
-	assert.deepEqual([hooksCheck(off.host).status, hooksCheck(off.host).fix], ["warn", "mise run install"]);
+	assert.deepEqual([hooksCheck(off.host)?.status, hooksCheck(off.host)?.fix], ["warn", "mise run install"]);
 	const on = setup({
 		"git rev-parse --show-prefix": { stdout: "\n" },
 		"git config --get core.hooksPath": { stdout: ".githooks\n" },
 	});
-	assert.equal(hooksCheck(on.host).status, "ok");
+	assert.equal(hooksCheck(on.host)?.status, "ok");
 	const inside = setup({ "git rev-parse --show-prefix": { stdout: "game/\n" } });
-	assert.equal(hooksCheck(inside.host).status, "ok");
+	assert.equal(hooksCheck(inside.host)?.status, "ok");
+});
+
+test("a project given only the tools has no commit hook or merge driver to warn about", () => {
+	const game = setup({
+		"git rev-parse --show-prefix": { stdout: "\n" },
+		"git rev-parse --git-dir": { stdout: ".git\n" },
+	});
+	write(game.root, ".baseplate/project.json", JSON.stringify({ language: "luau", adopted: "tools" }));
+	write(game.root, "mise.toml", '[tools]\n"github:kennethloeffler/rbx-merge" = "0.2.0"\n');
+	assert.equal(hooksCheck(game.host), undefined);
+	assert.equal(rbxMergeCheck(game.host), undefined);
+	game.done();
+});
+
+test("a roblox-ts project's packages are installed when its package manager says so", () => {
+	const game = setup();
+	write(game.root, ".baseplate/tooling/node_modules/.modules.yaml");
+	write(game.root, ".baseplate/project.json", JSON.stringify({ language: "typescript" }));
+	write(game.root, "package.json", JSON.stringify({ packageManager: "npm@10.0.0" }));
+	write(game.root, "node_modules/.cache/x", "");
+	assert.equal(packagesCheck(game.host).message, "Packages not installed: node_modules.");
+	write(game.root, "node_modules/.package-lock.json", "{}");
+	assert.equal(packagesCheck(game.host).status, "ok");
+	game.done();
 });
 
 test("rbx-merge's driver must exist and be the pinned tool's", () => {

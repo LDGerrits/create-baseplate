@@ -13,7 +13,9 @@ Claude Code, Codex, Cursor, GitHub Copilot and Gemini CLI, each with the same ho
 
 ## Can I use npm or yarn?
 
-To create a game, yes: these docs use npm. Inside the game, it uses pnpm, which mise installs for you. Its lockfiles and the two-week wait for new versions depend on it, so the agent's guard stops npm and yarn there.
+To create a game, yes: these docs use npm. Inside a game it makes, pnpm, which mise installs for you. Its lockfiles and the two-week wait for new versions depend on it, so the agent's guard stops npm and yarn there.
+
+A roblox-ts game you add Baseplate to keeps its own: npm, yarn or bun, whichever its `packageManager` field or lockfile names. The guard then stops the others, and `mise run install` installs with yours. Baseplate's own tooling still uses pnpm.
 
 ## Can I use Rokit, Aftman or Foreman?
 

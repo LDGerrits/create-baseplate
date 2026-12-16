@@ -10,8 +10,10 @@ import {
 	setToolVersion,
 	splitLock,
 	withLockBlocks,
+	withoutPathEntries,
 	withPathEntries,
 } from "../src/domain/kit/mise-file.ts";
+import { miseVersions } from "../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 
 const MISE = `[tools]
 node = "24.0.0"
@@ -99,4 +101,44 @@ test("puts a tool's block in the lock in name order, or in place of the one it r
 	const replaced = withLockBlocks(LOCK, [{ name: "alpha", text: '[[tools.alpha]]\nversion = "8"\n' }]);
 	assert.equal(replaced, LOCK.replace('version = "1"', 'version = "8"'));
 	assert.equal(withLockBlocks(LOCK, []), LOCK);
+});
+
+test("a tool's trailing comment is neither its version nor lost when the version moves", () => {
+	const mise =
+		'[tools]\n"github:rojo-rbx/rojo" = "7.4.4" # pinned for the plugin\nnode = { version = "24.0.0" } # lts\n';
+	assert.deepEqual(
+		readTools(mise).map((tool) => [tool.name, tool.version]),
+		[
+			["github:rojo-rbx/rojo", "7.4.4"],
+			["node", "24.0.0"],
+		],
+	);
+	assert.equal(
+		setToolVersion(mise, "github:rojo-rbx/rojo", "7.7.1"),
+		mise.replace('"7.4.4"', '"7.7.1"'),
+		"the comment stays",
+	);
+	assert.deepEqual(
+		[...miseVersions(mise)],
+		[
+			["github:rojo-rbx/rojo", "7.4.4"],
+			["node", "24.0.0"],
+		],
+	);
+});
+
+test("_.path reads single-quoted entries, and is left as it is when it has every entry", () => {
+	const mise = "[env]\n_.path = ['{{config_root}}/a', \"{{config_root}}/b\"]\n";
+	assert.deepEqual(pathEntries(mise), ["{{config_root}}/a", "{{config_root}}/b"]);
+	assert.equal(withPathEntries(mise, ["{{config_root}}/a"]), undefined);
+	assert.equal(
+		withoutPathEntries(mise, () => false),
+		mise,
+		"nothing to drop, so not rewritten",
+	);
+	assert.equal(
+		withoutPathEntries(mise, (entry) => entry.endsWith("/b")),
+		"[env]\n_.path = [\n\t'{{config_root}}/a',\n]\n",
+		"each entry keeps its quotes",
+	);
 });

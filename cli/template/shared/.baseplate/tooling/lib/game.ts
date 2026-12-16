@@ -93,7 +93,7 @@ export function gameSettings(root: string = gameRoot()): GameSettings {
 		managed: addOns.managed === "partial" || !starter ? "partial" : "full",
 		multiPlace: addOns.places === "multi",
 		template: record === undefined,
-		packageManager: packageManagerOf(root, pkg.packageManager),
+		packageManager: packageManagerOf(root, pkg.packageManager).manager,
 		compiler: languageOf(root) !== "typescript" ? "none" : dependencies.includes("roblox-ts") ? "rbxtsc" : "sloptor",
 		adopted: isAdopted(record),
 	};
@@ -107,10 +107,22 @@ const LOCKFILES: [string, PackageManager][] = [
 	["package-lock.json", "npm"],
 ];
 
-function packageManagerOf(root: string, field: unknown): PackageManager {
-	const named = typeof field === "string" ? /^(pnpm|npm|yarn|bun)@/.exec(field)?.[1] : undefined;
-	if (named !== undefined) return named as PackageManager;
-	return LOCKFILES.find(([file]) => fs.existsSync(path.join(root, file)))?.[1] ?? "pnpm";
+/**
+ * The package manager package.json's `packageManager` names, else the one whose lockfile is there, else pnpm,
+ * which installs the tooling's own packages.
+ */
+export function packageManagerOf(
+	root: string,
+	field: unknown,
+): { manager: PackageManager; version: string | undefined; lockfile: string | undefined } {
+	const lockfile = LOCKFILES.find(([file]) => fs.existsSync(path.join(root, file)));
+	const named = typeof field === "string" ? /^(pnpm|npm|yarn|bun)@(\d[^+\s]*)/.exec(field) : null;
+	if (named?.[1] !== undefined) {
+		const manager = named[1] as PackageManager;
+		const own = LOCKFILES.find(([file, owner]) => owner === manager && fs.existsSync(path.join(root, file)));
+		return { manager, version: named[2], lockfile: own?.[0] };
+	}
+	return { manager: lockfile?.[1] ?? "pnpm", version: undefined, lockfile: lockfile?.[0] };
 }
 
 export type Side = "server" | "client" | "shared";

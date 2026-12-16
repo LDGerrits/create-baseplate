@@ -15,6 +15,16 @@ export const ALL_AGENT_TOOLS: AgentTool[] = AGENT_TOOLS.map((tool) => tool.value
 
 export const isAgentTool = (value: string): value is AgentTool => ALL_AGENT_TOOLS.includes(value as AgentTool);
 
+/** Codex and Gemini CLI run a project's hooks only once the user approves them, and again after they change. */
+export function hookApproval(agents: readonly AgentTool[]): string | undefined {
+	const how = [
+		...(agents.includes("codex") ? ["in Codex, trust them with /hooks"] : []),
+		...(agents.includes("gemini") ? ["Gemini CLI asks when it first sees them"] : []),
+	];
+	if (how.length === 0) return undefined;
+	return `The guard and the check run as the agents' hooks, which ${how.length > 1 ? "Codex and Gemini CLI run" : agents.includes("codex") ? "Codex runs" : "Gemini CLI runs"} only once you approve them, and again after they change: ${how.join("; ")}.`;
+}
+
 const FILES: Record<AgentTool, string[]> = {
 	claude: [".claude"],
 	codex: [".codex"],

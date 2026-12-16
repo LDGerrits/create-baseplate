@@ -1,19 +1,13 @@
 /** Reading and editing a mise.toml's `[tools]` and `_.path` and a mise.lock, by text, so comments and layout stay. */
+import {
+	type ToolEntry,
+	toolEntry,
+	withoutComment,
+} from "../../../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 
-export interface MiseTool {
-	/** The tool's name as mise knows it: `github:rojo-rbx/rojo`. */
-	name: string;
-	/** The name as written in the file, quoted where it needs it. */
-	key: string;
-	/** What follows the `=`: `"7.7.1"` or `{ version = "7.7.1", exe = "rojo" }`. */
-	value: string;
-	version: string | undefined;
-}
+export type MiseTool = ToolEntry;
 
 const TABLE = /^\s*\[.*\]\s*$/;
-const TOOL = /^\s*("([^"]+)"|[\w:.-]+)\s*=\s*(.+?)\s*$/;
-
-const versionOf = (value: string) => /^"([^"]*)"$|\bversion\s*=\s*"([^"]*)"/.exec(value)?.slice(1).find(Boolean);
 
 /** The line numbers of `[tools]`'s body: from after its header to before the next table. */
 function toolsBody(lines: string[]): { from: number; to: number } | undefined {
@@ -23,12 +17,7 @@ function toolsBody(lines: string[]): { from: number; to: number } | undefined {
 	return { from: header + 1, to: next < 0 ? lines.length : next };
 }
 
-function toolAt(line: string): MiseTool | undefined {
-	if (line.trimStart().startsWith("#")) return undefined;
-	const match = TOOL.exec(line);
-	if (match?.[1] === undefined || match[3] === undefined) return undefined;
-	return { name: match[2] ?? match[1], key: match[1], value: match[3], version: versionOf(match[3]) };
-}
+const toolAt = (line: string): MiseTool | undefined => (line.trimStart().startsWith("#") ? undefined : toolEntry(line));
 
 export function readTools(mise: string): MiseTool[] {
 	const lines = mise.split("\n");
@@ -60,7 +49,7 @@ export function replaceToolValue(mise: string, name: string, value: string): str
 	return editTools(mise, (lines, body) =>
 		lines.map((line, i) => {
 			const tool = i >= body.from && i < body.to ? toolAt(line) : undefined;
-			return tool?.name === name ? `${tool.key} = ${value}` : line;
+			return tool?.name === name ? `${tool.key} = ${value}${line.slice(withoutComment(line).length)}` : line;
 		}),
 	);
 }
@@ -115,33 +104,35 @@ export interface MiseFiles {
 
 const PATH = /^(_\.path\s*=\s*)\[([^\]]*)\]/m;
 
-export function pathEntries(mise: string): string[] | undefined {
-	const list = PATH.exec(mise)?.[2];
-	return list === undefined ? undefined : [...list.matchAll(/"([^"]*)"/g)].map((match) => match[1] ?? "");
+/** `_.path`'s entries, each as written, in either quotes, and as read. */
+function pathList(mise: string) {
+	const list = PATH.exec(mise);
+	if (list?.[1] === undefined || list[2] === undefined) return undefined;
+	const entries = [...list[2].matchAll(/"([^"]*)"|'([^']*)'/g)].map((match) => ({
+		text: match[0],
+		value: match[1] ?? match[2] ?? "",
+	}));
+	const write = (kept: { text: string }[]) =>
+		mise.replace(list[0], `${list[1]}[\n${kept.map((entry) => `\t${entry.text},\n`).join("")}]`);
+	return { entries, comments: list[2].includes("#"), write };
 }
+
+export const pathEntries = (mise: string): string[] | undefined => pathList(mise)?.entries.map((entry) => entry.value);
 
 /** `_.path` with the entries it lacks added; undefined when it has them all, isn't a list, or has comments to keep. */
 export function withPathEntries(mise: string, wanted: string[]): string | undefined {
-	const list = PATH.exec(mise);
-	const entries = pathEntries(mise);
-	if (list?.[1] === undefined || entries === undefined || list[2]?.includes("#")) return undefined;
-	const missing = wanted.filter((entry) => !entries.includes(entry));
+	const list = pathList(mise);
+	if (list === undefined || list.comments) return undefined;
+	const missing = wanted.filter((entry) => !list.entries.some((one) => one.value === entry));
 	if (missing.length === 0) return undefined;
-	return mise.replace(list[0], `${list[1]}[\n${[...entries, ...missing].map((entry) => `\t"${entry}",\n`).join("")}]`);
+	return list.write([...list.entries, ...missing.map((entry) => ({ text: JSON.stringify(entry) }))]);
 }
 
-/** `_.path` without the entries `drop` names; as it was when it isn't a list or has comments. */
+/** `_.path` without the entries `drop` names; as it was when it has none of them, isn't a list or has comments. */
 export function withoutPathEntries(mise: string, drop: (entry: string) => boolean): string {
-	const list = PATH.exec(mise);
-	const entries = pathEntries(mise);
-	if (list?.[1] === undefined || entries === undefined || list[2]?.includes("#")) return mise;
-	return mise.replace(
-		list[0],
-		`${list[1]}[\n${entries
-			.filter((entry) => !drop(entry))
-			.map((entry) => `\t"${entry}",\n`)
-			.join("")}]`,
-	);
+	const list = pathList(mise);
+	if (list === undefined || list.comments || !list.entries.some((entry) => drop(entry.value))) return mise;
+	return list.write(list.entries.filter((entry) => !drop(entry.value)));
 }
 
 export interface LockBlock {

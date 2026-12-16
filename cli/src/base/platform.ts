@@ -1,5 +1,5 @@
 /** The platforms Baseplate supports: those its offline engine, renderer and world merge (r-engine, r-object, rbx-merge) ship builds for. */
-export const SUPPORTED_PLATFORMS = [
+const SUPPORTED_PLATFORMS = [
 	{ platform: "linux", arch: "x64", name: "Linux on x64 (and WSL)" },
 	{ platform: "darwin", arch: "arm64", name: "macOS on Apple silicon" },
 	{ platform: "win32", arch: "x64", name: "Windows on x64" },

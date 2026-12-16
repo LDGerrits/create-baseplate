@@ -8,7 +8,7 @@ import type { Start } from "./start.ts";
 
 export interface Origin {
 	name: string | undefined;
-	version: string | undefined;
+	version: string;
 	language: string;
 	start: Start | undefined;
 	addOns: Partial<AddOnChoices>;
@@ -43,7 +43,8 @@ export function readOrigin(dir: string): Origin | undefined {
 		adopted?: unknown;
 		agents?: unknown;
 	};
-	if (typeof origin.language !== "string" || !Array.isArray(origin.agents)) return undefined;
+	if (typeof origin.version !== "string" || typeof origin.language !== "string" || !Array.isArray(origin.agents))
+		return undefined;
 	return {
 		name: typeof origin.name === "string" ? origin.name : undefined,
 		version: origin.version,

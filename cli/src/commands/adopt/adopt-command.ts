@@ -4,6 +4,7 @@ import { Command, CommanderError } from "commander";
 import spawn from "cross-spawn";
 import pc from "picocolors";
 import { type Known, knownSummary } from "../../../template/shared/.baseplate/tooling/lib/rules.ts";
+import { cliCommand, shellWord } from "../../base/cli-command.ts";
 import { logger, logToStderr, printJsonError } from "../../base/logger.ts";
 import { progress } from "../../base/progress.ts";
 import { run } from "../../base/run.ts";
@@ -16,6 +17,7 @@ import {
 	adoptKit,
 	adoptTools,
 	asAdopted,
+	INSTALL,
 	placeToAdopt,
 	templatePin,
 } from "../../domain/adopt/adopt.ts";
@@ -25,6 +27,7 @@ import {
 	type AgentTool,
 	ALL_AGENT_TOOLS,
 	detectAgentTools,
+	hookApproval,
 	parseAgentTools,
 } from "../../domain/agent-files/agent-tools.ts";
 import { isMiseInstalled, noMiseMessage, runMise } from "../../domain/game/mise.ts";
@@ -120,9 +123,12 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		return 1;
 	};
 	const detected = detectProject(options.dir);
+	if (!fs.existsSync(options.dir)) {
+		return fail(`${options.dir} doesn't exist. To start a game there, run ${cliCommand(shellWord(options.dir))}.`);
+	}
 	if (detected === undefined) {
 		return fail(
-			`${options.dir} holds no Roblox project (no *.project.json, rokit.toml, aftman.toml, foreman.toml or wally.toml). To start one, run create-baseplate with a new folder.`,
+			`${options.dir} holds no Roblox project (no *.project.json, rokit.toml, aftman.toml, foreman.toml, wally.toml, package.json with roblox-ts, or .rbxl or .rbxlx place). To start a new game instead, run ${cliCommand("my-game")}.`,
 		);
 	}
 	const problem = adoptionProblem(detected, options.place, options.dir);
@@ -131,7 +137,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	if (already) {
 		const nextSteps = [
 			"mise run install   (finishes the setup, if it isn't)",
-			"create-baseplate sync   (brings its files to this version)",
+			"mise run upgrade   (brings its files to the latest version)",
 		];
 		const message = `${options.dir} already has Baseplate (adopted ${detected.adopted}). Nothing was changed.`;
 		if (options.json) {
@@ -165,6 +171,8 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const agents: AgentTool[] = options.agents ?? (detectedAgents.length > 0 ? detectedAgents : ALL_AGENT_TOOLS);
 	const spec = { name, adoption: options.adoption, agents, version };
 	const dirty = dirtyTree(options.dir);
+	const miseLock = path.join(options.dir, "mise.lock");
+	const hadMiseLock = fs.existsSync(miseLock);
 	let adopted: Adopted;
 	try {
 		adopted = adoptTools(options.dir, project, spec);
@@ -205,6 +213,10 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const lockfile = LOCKFILES[manager];
 	const lockBefore = lockfile === undefined ? undefined : readIfThere(path.join(options.dir, lockfile));
 	if (canInstall && extractError === undefined) {
+		// The kit's install takes the project's packages from its lockfile, which it must have first.
+		if (project.language === "typescript" && lockBefore === undefined) {
+			await step("Locking the project's packages", "mise", ["exec", "--", ...INSTALL[manager].fresh.split(" ")]);
+		}
 		await step("Setting up", "mise", ["run", "install"]);
 		if (installError === undefined) {
 			spinner.message("Running the check once, to see which steps the project's code already fails");
@@ -218,6 +230,8 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		}
 	}
 	if (place === undefined || extracted !== undefined || !canInstall) adopted = adoptAgents(options.dir, spec, adopted);
+	if (!hadMiseLock && fs.existsSync(miseLock) && !adopted.added.includes("mise.lock"))
+		adopted.added = [...adopted.added, "mise.lock"].sort();
 	if (lockfile !== undefined && readIfThere(path.join(options.dir, lockfile)) !== lockBefore) {
 		if (lockBefore === undefined) adopted.added = [...adopted.added, lockfile].sort();
 		else adopted.edited.push(`${lockfile}: changed by ${manager} install`);
@@ -228,7 +242,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	}
 	if (place !== undefined && extracted === undefined && canInstall) {
 		return fail(
-			`Baseplate's files are in ${options.dir}, but making the Rojo project from ${place} failed, so the project has no project file yet. ${extractError ?? installError ?? ""}\nFix that, then run create-baseplate adopt again.`,
+			`Baseplate's files are in ${options.dir}, but making the Rojo project from ${place} failed, so the project has no project file yet. ${extractError ?? installError ?? ""}\nFix that, then run ${cliCommand(`adopt ${shellWord(options.dir)}`)} again.`,
 		);
 	}
 	if (place !== undefined && !canInstall) {
@@ -241,7 +255,6 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 				...adopted.added,
 				...adopted.edited.map((change) => change.split(":")[0] ?? ""),
 				...adopted.clashes.map((file) => `${file}.baseplate-new`),
-				...(fs.existsSync(path.join(options.dir, "mise.lock")) ? ["mise.lock"] : []),
 			].map(topOf),
 		),
 	].sort();
@@ -277,6 +290,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 				: `The ${step} step fails on the project's code, and it can't be turned off: the steps after it (the place, the tests, the type-check) work on what it makes, so \`mise run check\` fails until it passes. What it reports:\n${output}`,
 		),
 		...(options.install && !isMiseInstalled() ? [noMiseMessage()] : []),
+		...[(options.adoption === "agents" ? hookApproval(agents) : undefined) ?? []].flat(),
 		...(dirty
 			? [
 					"The project's git tree has changes that aren't committed. `git add -A` would commit them with Baseplate's files: commit your own work first, or add Baseplate's files by name (the second command under Next).",
@@ -292,7 +306,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 					"mise run install",
 					"mise exec -- node .baseplate/tooling/scripts/baseline.ts",
 					...(options.adoption === "agents"
-						? ["create-baseplate sync   (writes what the baseline recorded into AGENTS.md)"]
+						? ["mise run upgrade   (writes what the baseline recorded into AGENTS.md)"]
 						: []),
 				]),
 		"mise run check",
@@ -300,10 +314,17 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 			? ["git status   (commit your own changes first, then:)", `${addByName} && git commit -m "Add Baseplate"`]
 			: ['git add -A && git commit -m "Add Baseplate"']),
 	];
+	const failing = baseline?.failing?.map(({ step }) => step) ?? [];
+	const failure =
+		installError ??
+		(failing.length === 0
+			? undefined
+			: `Baseplate is added, but \`mise run check\` fails on the project's code in ${failing.join(", ")}: fix what the warnings above show, then run it again.`);
 	if (options.json) {
 		console.log(
 			JSON.stringify({
-				ok: true,
+				ok: failure === undefined,
+				...(failure === undefined ? {} : { adopted: true, error: failure }),
 				dir: options.dir,
 				adoption: options.adoption,
 				projectFile: project.projectFile,
@@ -322,15 +343,16 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 				nextSteps,
 			}),
 		);
-		return 0;
+		return failure === undefined ? 0 : 1;
 	}
 	logger.success(
 		`Added Baseplate's ${options.adoption === "agents" ? "tools and agent setup" : "tools"} to ${options.dir}${project.manager === undefined ? "" : `, with ${project.manager.file}'s pins`}`,
 	);
 	for (const warning of warnings) logger.warn(warning);
+	if (failure !== undefined) logger.error(failure);
 	logger.info(`Next:\n${nextSteps.map((step) => `  ${pc.cyan(step)}`).join("\n")}`);
 	logger.info(pc.dim(`create-baseplate ${version}`));
-	return 0;
+	return failure === undefined ? 0 : 1;
 }
 
 const LOCKFILES: Record<string, string> = {

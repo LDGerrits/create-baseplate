@@ -4,14 +4,14 @@ import { run } from "../../base/run.ts";
 
 const git = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
 
-export const isGitInstalled = () => spawnSync("git", ["--version"]).status === 0;
+const isGitInstalled = () => spawnSync("git", ["--version"]).status === 0;
 
 export function initGit(dir: string): string | undefined {
 	if (!isGitInstalled()) return "git isn't installed, so the game isn't a git repo.";
 	const inside = git(dir, "rev-parse", "--show-toplevel");
 	if (inside.status === 0 && fs.realpathSync(inside.stdout.trim()) === fs.realpathSync(dir)) return undefined;
 	if (inside.status === 0) {
-		return `The game is inside the git repo at ${inside.stdout.trim()}, so it isn't a repo of its own. To make it one, run git init in it.`;
+		return `The game is inside the git repo at ${inside.stdout.trim()}, so it's part of that repo, not one of its own. To give it a repo of its own, create it somewhere else.`;
 	}
 	const init = git(dir, "init", "--quiet", "--initial-branch", "main");
 	return init.status === 0 ? undefined : `git init failed, so the game isn't a git repo:\n${init.stderr.trim()}`;
@@ -25,6 +25,10 @@ export function hasNoCommits(dir: string): boolean {
 }
 
 export const isTracked = (dir: string, file: string) => git(dir, "ls-files", "--error-unmatch", file).status === 0;
+
+/** Whether git has the file as it is now, so replacing it loses nothing. */
+export const isCommitted = (dir: string, file: string) =>
+	isTracked(dir, file) && git(dir, "status", "--porcelain", "--", file).stdout === "";
 
 /** Without a name and an email git refuses the commit, or makes up an identity from the machine's user and host names. */
 export function hasGitIdentity(dir: string, env = process.env): boolean {

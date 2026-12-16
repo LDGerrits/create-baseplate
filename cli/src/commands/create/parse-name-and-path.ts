@@ -23,7 +23,9 @@ export function expandHome(input: string): string {
 	return input === "~" || /^~[\\/]/.test(input) ? path.join(os.homedir(), input.slice(1)) : input;
 }
 
+/** The folder as typed, and the game's name: the folder's, slugged. */
 export function parseNameAndPath(input: string): { name: string; dir: string } {
 	const dir = path.resolve(input.replace(/[\\/]+$/, "") || ".");
-	return { name: path.basename(dir), dir };
+	const base = path.basename(dir);
+	return { name: slugOf(base) || base, dir };
 }

@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { cliCommand } from "../../base/cli-command.ts";
 
-export const CODE_SERVICES = [
+const CODE_SERVICES = [
 	"ServerScriptService",
 	"ReplicatedStorage",
 	"ReplicatedFirst",
@@ -12,7 +13,7 @@ export const CODE_SERVICES = [
 
 export type Run = (args: string[]) => { status: number; output: string };
 
-export const LIST_SCRIPTS = `local fs = require("@lune/fs")
+const LIST_SCRIPTS = `local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local game = roblox.deserializePlace(fs.readFile(process.args[1]))
@@ -51,7 +52,7 @@ export function missingServices(output: string, services: readonly string[]): st
 export function syncbackProblem(output: string): string {
 	const duplicate = /The child '([^']+)' of '([^']+)' is duplicated/.exec(output);
 	if (duplicate !== null) {
-		return `${duplicate[2]} has more than one child named ${duplicate[1]}, and Rojo can't write those as files: give them different names in Studio, save the place, then run create-baseplate adopt again.`;
+		return `${duplicate[2]} has more than one child named ${duplicate[1]}, and Rojo can't write those as files: give them different names in Studio, save the place, then run ${cliCommand("adopt")} again.`;
 	}
 	return `rojo syncback failed:\n${output.trim()}`;
 }

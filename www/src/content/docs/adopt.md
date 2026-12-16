@@ -33,4 +33,4 @@ Fixing old problems never fails anything; lower the count when you do. Agents ca
 
 ## For agents
 
-Without a terminal, the command stops instead of asking. An agent runs `npx create-baseplate adopt` to add the setup, or `npx create-baseplate adopt --tools-only` for the tools alone. [The CLI](/cli/) lists its other flags.
+Without a terminal, the command stops instead of asking. An agent runs `npx create-baseplate adopt` to add the setup, or `npx create-baseplate adopt --tools-only` for the tools alone. [The CLI](/cli/) lists its other flags. If the install or the check fails, it exits with 1 and says what failed; Baseplate's files stay, and with `--json` the result has `"adopted": true`.

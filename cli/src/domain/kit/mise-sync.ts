@@ -35,7 +35,7 @@ export function targetMise(dir: string, language: Language, tooling: Files, keep
 	if (pathed !== undefined) {
 		files = { ...files, mise: pathed };
 		target.problems.push(
-			"mise.toml's _.path lacks the binaries of the tooling's packages the project has: run create-baseplate sync, which adds them.",
+			"mise.toml's _.path lacks the binaries of the tooling's packages the project has: run `mise run upgrade`, which adds them.",
 		);
 		target.changes.push("updated mise.toml: the binaries of the tooling's packages are on its _.path");
 	}
@@ -43,7 +43,7 @@ export function targetMise(dir: string, language: Language, tooling: Files, keep
 	const biome = withBiomePin(dir, language, files);
 	if (biome.mise !== files.mise || biome.lock !== files.lock) {
 		target.problems.push(
-			"The project has a biome.json but mise.toml or mise.lock lacks Biome: run create-baseplate sync, which adds it.",
+			"The project has a biome.json but mise.toml or mise.lock lacks Biome: run `mise run upgrade`, which adds it.",
 		);
 	}
 	if (biome.mise !== files.mise) target.changes.push("updated mise.toml: pinned Biome, which mise installs now");
@@ -55,14 +55,12 @@ export function targetMise(dir: string, language: Language, tooling: Files, keep
 		const tools = withKitTools(language, JSON.parse(kitTools) as Record<string, string>, files);
 		for (const moved of tools.moved) {
 			target.problems.push(
-				`mise.toml pins ${moved.replace(" → ", ", but this version's tooling runs ")}: run create-baseplate sync.`,
+				`mise.toml pins ${moved.replace(" → ", ", but this version's tooling runs ")}: run \`mise run upgrade\`.`,
 			);
 			target.changes.push(`updated mise.toml: ${moved}, the version the tooling runs`);
 		}
 		if (tools.moved.length === 0 && tools.files.lock !== files.lock) {
-			target.problems.push(
-				"mise.lock doesn't lock the tools the tooling runs at their pins: run create-baseplate sync.",
-			);
+			target.problems.push("mise.lock doesn't lock the tools the tooling runs at their pins: run `mise run upgrade`.");
 		}
 		files = tools.files;
 	}
