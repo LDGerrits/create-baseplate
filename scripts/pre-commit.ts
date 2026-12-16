@@ -1,6 +1,13 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import {
+	readRecord,
+	recordFile,
+	stagedFiles,
+	stateId,
+	writeRecord,
+} from "../cli/template/shared/.baseplate/tooling/lib/fingerprint.ts";
+import {
 	DOCS_RECORD,
 	EMPTY_RECORD,
 	emptiesOf,
@@ -12,7 +19,6 @@ import {
 	withoutGitEnv,
 } from "./repo-check.ts";
 import { sharedFiles } from "./share.ts";
-import { readRecord, recordFile, stagedFiles, stateId, writeRecord } from "./state.ts";
 
 const git = (...args: string[]) => spawnSync("git", args, { encoding: "utf8" });
 

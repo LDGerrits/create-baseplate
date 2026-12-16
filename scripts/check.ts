@@ -1,7 +1,7 @@
 import fs from "node:fs";
+import { stateId, writeRecord } from "../cli/template/shared/.baseplate/tooling/lib/fingerprint.ts";
 import { DOCS_RECORD, ROOT_RECORD, type Scope, shorten } from "./repo-check.ts";
 import { run } from "./run.ts";
-import { stateId, writeRecord } from "./state.ts";
 
 const flag = (name: string) => process.argv.includes(`--${name}`);
 const ci = flag("ci");

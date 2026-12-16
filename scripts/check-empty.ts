@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { languages } from "../cli/src/domain/add-ons/language.ts";
+import { stateId, writeRecord } from "../cli/template/shared/.baseplate/tooling/lib/fingerprint.ts";
 import { EMPTY_FOLDER, EMPTY_RECORD, shorten, withoutGitEnv } from "./repo-check.ts";
 import { run } from "./run.ts";
-import { stateId, writeRecord } from "./state.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
