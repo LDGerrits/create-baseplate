@@ -139,6 +139,17 @@ test("upgrade moves a game to this version, the tools its tooling runs with it, 
 	assert.match(upgrade.stdout, /git diff/);
 });
 
+test("upgrade relocks a roblox-ts game's npm packages, which the sync may have moved", {
+	skip: process.platform === "win32",
+}, () => {
+	const cwd = tempDir();
+	assert.equal(create(cwd, "game", "--no-git", "--language", "typescript").status, 0);
+	const fake = fakeMise();
+	const upgrade = spawnSync("node", [CLI, "upgrade"], { cwd: path.join(cwd, "game"), encoding: "utf8", env: fake.env });
+	assert.equal(upgrade.status, 0, upgrade.stdout + upgrade.stderr);
+	assert.deepEqual(fake.calls().slice(0, 3), ["install", "x -- pnpm install --no-frozen-lockfile", "run install"]);
+});
+
 test("upgrade stops where the check or the install fails, and won't move a game back", {
 	skip: process.platform === "win32",
 }, () => {

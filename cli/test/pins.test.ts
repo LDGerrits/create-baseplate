@@ -63,3 +63,14 @@ test("moves an npm package by section, keeping the file's layout", () => {
 		"package.json: devDependencies.typescript stays at your 6.0.0 (this release has 5.9.4)",
 	]);
 });
+
+test("moves the pnpm that package.json's packageManager names", () => {
+	const manifest = (pnpm: string) => `{\n\t"name": "game",\n\t"packageManager": "pnpm@${pnpm}"\n}\n`;
+	const result = movePins(
+		readPins({ "package.json": manifest("10.1.0") }),
+		{ "package.json": manifest("10.1.0") },
+		readPins({ "package.json": manifest("10.2.0") }),
+	);
+	assert.deepEqual(result.files, { "package.json": manifest("10.2.0") });
+	assert.deepEqual(result.moved, ["package.json: packageManager pnpm@10.1.0 → pnpm@10.2.0"]);
+});

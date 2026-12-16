@@ -32,20 +32,25 @@ function tomlEntries(text: string): { key: string; value: string; line: number }
 const WALLY_TABLES = new Set(["dependencies", "server-dependencies", "dev-dependencies"]);
 
 const NPM_TABLES = ["dependencies", "devDependencies"] as const;
+const PACKAGE_MANAGER = "packageManager";
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const MANIFESTS: Record<string, Manifest> = {
 	"package.json": {
 		read: (text) => {
-			const json = JSON.parse(text) as Partial<Record<(typeof NPM_TABLES)[number], Record<string, string>>>;
-			return Object.fromEntries(
-				NPM_TABLES.flatMap((table) =>
+			const json = JSON.parse(text) as Partial<Record<(typeof NPM_TABLES)[number], Record<string, string>>> & {
+				packageManager?: unknown;
+			};
+			return Object.fromEntries([
+				...NPM_TABLES.flatMap((table) =>
 					Object.entries(json[table] ?? {}).map(([name, version]) => [`${table}.${name}`, version]),
 				),
-			);
+				...(typeof json.packageManager === "string" ? [[PACKAGE_MANAGER, json.packageManager]] : []),
+			]);
 		},
 		set: (text, key, version) => {
+			if (key === PACKAGE_MANAGER) return text.replace(/("packageManager"\s*:\s*")[^"]*(")/, `$1${version}$2`);
 			const table = key.slice(0, key.indexOf("."));
 			const name = key.slice(table.length + 1);
 			const from = text.indexOf(`"${table}"`);
@@ -118,10 +123,11 @@ export function readPins(files: Files): Pins {
 export interface PinMoves {
 	/** The manifests whose text changed. */
 	files: Files;
-	/** What moved, and what stayed at the game's own version though this release moved it. */
+	/** What moved to this release's version. */
 	moved: string[];
 	/** The mise tools that moved, to lock. */
 	tools: string[];
+	/** What stayed at the game's own version though this release moved it. */
 	kept: string[];
 	/** What to merge against next time: the release's pins of what the game still has. */
 	pins: Pins;

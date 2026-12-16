@@ -19,6 +19,6 @@ Or ask your agent to update Baseplate, and its `upgrade` skill does it for you.
 
 Where you and Baseplate changed the same lines, your file stays and Baseplate's goes beside it as `<file>.baseplate-new`. The check fails until you merge it and delete that file.
 
-To update one tool or package sooner, change its version yourself: from then on it's yours, and an upgrade keeps it.
+To update a tool or package sooner, change its version yourself: from then on it's yours, and an upgrade keeps it. The exception is the tools Baseplate's tooling runs, such as Rojo and Lune: it was built against their versions, so they always move with Baseplate.
 
 The rest of the game is yours once created. Baseplate never changes your code.

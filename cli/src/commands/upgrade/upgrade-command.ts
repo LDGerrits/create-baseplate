@@ -46,10 +46,10 @@ export function runUpgrade(dir: string, version: string, sync: () => number, cha
 		return synced;
 	}
 	// The sync may have moved the game's npm packages, which its frozen install would refuse.
-	const relock = fs.existsSync(path.join(dir, "package.json"))
+	const npmRelock = fs.existsSync(path.join(dir, "package.json"))
 		? [["x", "--", "pnpm", "install", "--no-frozen-lockfile"]]
 		: [];
-	for (const args of [["install"], ...relock, ["run", "install"], ["run", "check"]]) {
+	for (const args of [["install"], ...npmRelock, ["run", "install"], ["run", "check"]]) {
 		const step = runShown("mise", args, dir);
 		if (step.status !== 0) {
 			const why = step.error === undefined ? "" : `: ${step.error} (is mise installed? https://mise.jdx.dev)`;

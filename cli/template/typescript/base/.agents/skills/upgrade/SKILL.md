@@ -27,7 +27,7 @@ When the user asks to update Baseplate, or the session's notice says a newer cre
 
 ## Versions
 
-Each create-baseplate release pins tools and packages that were tested together. `mise run upgrade` moves each version of a tool, a package or a workflow's action that the game left at Baseplate's to the new one. A version the game changed stays and the upgrade names it, and a tool or package the game added is left alone. <!-- when: adopted=false -->
+Each create-baseplate release pins tools and packages that were tested together. `mise run upgrade` moves each tool and package version the game left at Baseplate's to the new one, and keeps and names one the game changed; a tool or package the game added is left alone. The tools Baseplate's tooling runs (below) always move. The workflows' actions move with the workflows, which merge like the agent files. <!-- when: adopted=false -->
 The game's tools and packages are its own: `mise run upgrade` leaves their versions alone. <!-- when: adopted=true -->
 
 ## Tools
