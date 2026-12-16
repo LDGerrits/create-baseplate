@@ -7,6 +7,7 @@ import { gameModel } from "../lib/game.ts";
 import { ROBLOX_TYPES } from "../scripts/luau-types.ts";
 import { installPackages } from "./deps.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
+import { luauLspLines, seleneProblems, styluaProblems } from "./luau-problems.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
 import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
 import { writtenSourceProblems } from "./source-problems.ts";
@@ -135,42 +136,6 @@ export function biomeProblems(output: string, root: string): string[] {
 		([, title, file = "", line, message]) =>
 			`${path.relative(root, path.resolve(root, file)).split(path.sep).join("/")}:${line} biome(${title}): ${message}`,
 	);
-}
-
-export function styluaProblems(output: string, root: string): string[] {
-	const problems: string[] = [];
-	for (const [, file = "", detail = ""] of output.matchAll(
-		/could not format file (.+?): error parsing:\s*\n((?:\s+- .*\n?)*)/g,
-	)) {
-		const name = path.relative(root, path.resolve(root, file)).split(path.sep).join("/");
-		for (const [, message = "", line = ""] of detail.matchAll(/- (.*?) \((\d+):\d+ to [^)]*\)(.*)/g)) {
-			problems.push(`${name}:${line} stylua: ${message.trim()}`);
-		}
-	}
-	return problems;
-}
-
-interface SeleneDiagnostic {
-	type?: string;
-	severity?: string;
-	code?: string;
-	message?: string;
-	primary_label?: { filename?: string; span?: { start_line?: number } };
-}
-
-export function seleneProblems(output: string): string[] {
-	return output.split(/\r?\n/).flatMap((line) => {
-		let diagnostic: SeleneDiagnostic;
-		try {
-			diagnostic = JSON.parse(line) as SeleneDiagnostic;
-		} catch {
-			return [];
-		}
-		if (diagnostic.type !== "Diagnostic") return [];
-		const file = (diagnostic.primary_label?.filename ?? "").split(path.sep).join("/");
-		const at = (diagnostic.primary_label?.span?.start_line ?? 0) + 1;
-		return [`${file}:${at} selene(${diagnostic.code ?? "error"}): ${diagnostic.message ?? ""}`];
-	});
 }
 
 function output(command: string, args: string[], stream: "stdout" | "stderr" | "both"): Promise<string> {
@@ -332,9 +297,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 			],
 			"both",
 		);
-		problems.unshift(
-			...new Set(analyzed.split(/\r?\n/).filter((line) => line.trim() !== "" && !line.startsWith("──"))),
-		);
+		problems.unshift(...luauLspLines(analyzed));
 	} else if (sourcemapStale(files, known, root, model.roots)) {
 		spawn(process.execPath, [import.meta.filename, "--regenerate", root], { detached: true, stdio: "ignore" }).unref();
 	}

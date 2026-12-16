@@ -5,6 +5,8 @@
 /*/base/.baseplate/tooling/hooks/deps.test.ts
 /*/base/.baseplate/tooling/hooks/deps.ts
 /*/base/.baseplate/tooling/hooks/guard.ts
+/*/base/.baseplate/tooling/hooks/luau-problems.test.ts
+/*/base/.baseplate/tooling/hooks/luau-problems.ts
 /*/base/.baseplate/tooling/hooks/project.test.ts
 /*/base/.baseplate/tooling/hooks/project.ts
 /*/base/.baseplate/tooling/hooks/shell-words.test.ts

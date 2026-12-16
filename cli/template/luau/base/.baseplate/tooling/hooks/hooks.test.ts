@@ -5,16 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { changedFiles, failureOutput, MAX_BLOCKS, readFailedStop, wantsCheck } from "./check.ts";
-import {
-	biomeProblems,
-	editedFiles,
-	editedOutput,
-	filesToCheck,
-	seleneProblems,
-	sourcemapFiles,
-	sourcemapStale,
-	styluaProblems,
-} from "./edited.ts";
+import { biomeProblems, editedFiles, editedOutput, filesToCheck, sourcemapFiles, sourcemapStale } from "./edited.ts";
 import { guardOutput, guardReason, type Payload } from "./guard.ts";
 import { isShell, movesFiles, runsCheck, writtenSince } from "./written.ts";
 
@@ -219,28 +210,6 @@ test("checks only the project's own files that StyLua or Biome formats, not gene
 		"tests/e2e/shop.luau",
 	]);
 	assert.deepEqual(filesToCheck(["B.luau", "../C.luau"], root, "/game/src"), ["src/B.luau", "C.luau"]);
-});
-
-test("reads StyLua's parse errors", () => {
-	const output =
-		"error: could not format file /game/src/A.luau: error parsing: \n - unexpected token `(` (1:11 to 1:12), expected an expression after `(`\n - unexpected token `=` (1:9 to 1:10), expected an expression\n";
-	assert.deepEqual(styluaProblems(output, root), [
-		"src/A.luau:1 stylua: unexpected token `(`",
-		"src/A.luau:1 stylua: unexpected token `=`",
-	]);
-	assert.deepEqual(styluaProblems("", root), []);
-});
-
-test("reads Selene's diagnostics", () => {
-	const output = [
-		'{"type":"Diagnostic","severity":"Warning","code":"unused_variable","message":"x is assigned a value, but never used","primary_label":{"filename":"src/A.luau","span":{"start":6,"start_line":0,"start_column":6}},"notes":[],"secondary_labels":[]}',
-		'{"type":"Diagnostic","severity":"Error","code":"undefined_variable","message":"`y` is not defined","primary_label":{"filename":"src/A.luau","span":{"start":41,"start_line":2}}}',
-		"not json",
-	].join("\n");
-	assert.deepEqual(seleneProblems(output), [
-		"src/A.luau:1 selene(unused_variable): x is assigned a value, but never used",
-		"src/A.luau:3 selene(undefined_variable): `y` is not defined",
-	]);
 });
 
 test("reads Biome's errors", () => {
