@@ -157,7 +157,7 @@ test("upgrade moves a game to this version, the tools its tooling runs with it, 
 	assert.equal(fs.readFileSync(mise, "utf8"), pinned, "Rojo is back at the tooling's version");
 	assert.deepEqual(fake.calls(), ["install", "run install", "run check", "run test --engine-specs"]);
 	assert.match(upgrade.stdout, /What changed in create-baseplate since 0\.0\.1:/);
-	assert.match(upgrade.stdout, /## 0\.3\.0/);
+	assert.match(upgrade.stdout, /## 0\.5\.0/);
 	assert.match(upgrade.stdout, /git diff/);
 });
 
