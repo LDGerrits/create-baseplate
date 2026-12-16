@@ -24,18 +24,17 @@ import {
 import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
-import { withBiomePin } from "../../domain/kit/biome-pin.ts";
 import { kitOf } from "../../domain/kit/kit.ts";
-import { KIT_TOOLS_FILE, withKitTools } from "../../domain/kit/kit-tools.ts";
 import { targetMise } from "../../domain/kit/mise-sync.ts";
-import { groupsOf, withGroupPaths } from "../../domain/kit/tooling-paths.ts";
+import { movePins, PIN_FILES, readPinFiles, releasePins, relock } from "../../domain/kit/pins.ts";
 
 export const SYNC_HELP = `Usage: create-baseplate sync [--check]
 
 Run in a game create-baseplate made or adopted: brings its agent files (AGENTS.md, skills, the
 agent tools' settings) up to this version's, keeping the game's own edits, and replaces its tooling
-(.baseplate/tooling, which holds Baseplate's tasks) with this version's. A clash is left beside the
-file as <file>.baseplate-new to merge by hand.
+(.baseplate/tooling, which holds Baseplate's tasks) with this version's. Each tool and package version
+the game left as Baseplate pinned it (mise.toml, wally.toml, package.json) moves to this version's; one
+the game changed stays. A clash is left beside the file as <file>.baseplate-new to merge by hand.
 
 Options:
   --check  change nothing; exit 1 when the agent files aren't this version's`;
@@ -126,8 +125,15 @@ function applySync(
 ): number {
 	const tooling = theirs.tooling;
 	const toolingStale = !sameTooling(readTooling(dir).files, tooling.files);
-	const target = targetMise(dir, language, tooling.files, readOrigin(dir)?.adopted !== undefined);
+	const ownPins = readOrigin(dir)?.adopted !== undefined;
+	const target = targetMise(dir, language, tooling.files, ownPins);
 	const base = readBase(dir) ?? { version: pinned ?? "", files: {} };
+	const manifests = { ...readPinFiles(dir), ...(target.mise === undefined ? {} : { "mise.toml": target.mise }) };
+	// A project that existed before Baseplate keeps its own pins.
+	const pins = ownPins ? undefined : movePins(base.pins ?? {}, manifests, releasePins(language));
+	const lockFile = path.join(dir, "mise.lock");
+	const lock = target.lock ?? (fs.existsSync(lockFile) ? fs.readFileSync(lockFile, "utf8") : undefined);
+	const locked = lock === undefined ? undefined : relock(language, lock, pins?.tools ?? []);
 	const ours = readAgentFiles(dir, kitOf(language), Object.keys(base.files));
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
 	const changed = record
@@ -148,8 +154,10 @@ function applySync(
 			);
 		}
 		for (const problem of target.problems) console.log(`✗ ${problem}`);
+		for (const moved of pins?.moved ?? []) console.log(`✗ ${moved} in this version: run create-baseplate sync.`);
 		for (const clash of clashes) console.log(`✗ ${clash} isn't merged yet: merge it by hand, then delete it.`);
-		return changed || toolingStale || target.problems.length > 0 || clashes.length > 0 ? 1 : 0;
+		const stale = changed || toolingStale || target.problems.length > 0 || (pins?.moved.length ?? 0) > 0;
+		return stale || clashes.length > 0 ? 1 : 0;
 	}
 
 	applyPlan(dir, plan, theirs.executable);
@@ -162,10 +170,16 @@ function applySync(
 		console.log(`replaced ${TOOLING_DIR}`);
 		if (packagesChanged) console.log("Its packages changed: run `mise run install` to install them.");
 	}
-	if (target.mise !== undefined) fs.writeFileSync(path.join(dir, "mise.toml"), target.mise);
-	if (target.lock !== undefined) fs.writeFileSync(path.join(dir, "mise.lock"), target.lock);
+	for (const file of PIN_FILES) {
+		const text = pins?.files[file] ?? (file === "mise.toml" ? target.mise : undefined);
+		if (text !== undefined) fs.writeFileSync(path.join(dir, file), text);
+	}
+	if (locked !== undefined && (target.lock !== undefined || (pins?.tools.length ?? 0) > 0))
+		fs.writeFileSync(lockFile, locked);
 	for (const change of target.changes) console.log(change);
-	if (record) writeBase(dir, { version, files: plan.base });
+	for (const moved of pins?.moved ?? []) console.log(`updated ${moved}`);
+	for (const kept of pins?.kept ?? []) console.log(`kept ${kept}`);
+	if (record) writeBase(dir, { version, files: plan.base, ...(pins === undefined ? {} : { pins: pins.pins }) });
 	if (pinned !== version) pinVersion(dir, version);
 	const written = Object.keys(plan.write).filter((file) => !file.endsWith(CLASH_SUFFIX));
 	for (const file of written) console.log(`updated ${file}`);

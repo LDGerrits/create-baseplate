@@ -69,17 +69,6 @@ test("says nothing in CI, when turned off, or where the game is on the latest", 
 	assert.equal(await updateNotice(older.root, older.deps), undefined);
 });
 
-test("says nothing where Renovate runs: it opens the update itself", async () => {
-	const committed = setup("0.4.0", { git: (args) => (args.includes("log") ? "abc123\n" : "") });
-	assert.equal(await updateNotice(committed.root, committed.deps), undefined);
-	const branched = setup("0.4.0", { git: (args) => (args.includes("branch") ? "  origin/renovate/x\n" : "") });
-	assert.equal(await updateNotice(branched.root, branched.deps), undefined);
-	const configured = setup();
-	fs.mkdirSync(path.join(configured.root, ".github"));
-	fs.writeFileSync(path.join(configured.root, ".github", "renovate.json"), "{}\n");
-	assert.match((await updateNotice(configured.root, configured.deps)) ?? "", /0\.4\.0 is out/, "set up, but never ran");
-});
-
 test("asks npm at most once a day, and says nothing offline or before the package is published", async () => {
 	const { root, deps, fetches, later } = setup();
 	await updateNotice(root, deps);

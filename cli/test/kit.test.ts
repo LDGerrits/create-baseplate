@@ -201,24 +201,7 @@ test("the longest path covering a file decides whether the kit has it", () => {
 	assert.ok(!kitHas(kit, { managed: "partial" } as Model, "x/y/w"));
 });
 
-test("a game's Renovate leaves the tools the kit owns alone: they move with create-baseplate", () => {
-	for (const { value: language } of languages) {
-		const kit = kitOf(language);
-		const renovate = JSON.parse(
-			fs.readFileSync(path.join(templateBase(language), ".github", "renovate.json"), "utf8"),
-		) as { packageRules: { matchPackageNames?: string[]; enabled?: boolean }[] };
-		const off = renovate.packageRules
-			.filter((rule) => rule.enabled === false)
-			.flatMap((rule) => rule.matchPackageNames ?? []);
-		assert.ok((kit.ownedTools ?? []).length > 0);
-		for (const tool of kit.ownedTools ?? []) {
-			const repo = tool.replace(/^github:/, "");
-			assert.ok(off.includes(repo) && off.includes(tool), `${language}: Renovate updates ${tool}`);
-		}
-	}
-});
-
-test("sync takes its files from kit.json: the kit's paths and AGENTS.md, without the tooling or a marked entry", () => {
+test("sync takes its files from kit.json: the kit's paths and AGENTS.md, without the tooling", () => {
 	for (const { value: language } of languages) {
 		const kit = kitOf(language);
 		const roots = syncRoots(kit);
@@ -229,13 +212,7 @@ test("sync takes its files from kit.json: the kit's paths and AGENTS.md, without
 		assert.ok(isSynced(kit, ".githooks/pre-commit"), language);
 		assert.ok(isSynced(kit, "rbx-forge.config.ts") || language === "typescript", language);
 		assert.ok(!isSynced(kit, ".baseplate/tooling/scripts/check.ts"), language);
-		assert.ok(!isSynced(kit, ".github/workflows/ci.yml"), `${language}: Renovate's`);
+		assert.ok(isSynced(kit, ".github/workflows/ci.yml"), `${language}: its action pins move with each release`);
 		assert.ok(!isSynced(kit, "src/server/main.server.ts"), `${language}: the starter's`);
-		for (const entry of kit.entries.filter((one) => one.unsynced !== undefined)) {
-			assert.ok(
-				(entry.paths ?? []).every((listed) => listed.startsWith(".github/workflows/")),
-				`${language}: ${entry.name} is left out of sync for a reason that only workflows have`,
-			);
-		}
 	}
 });

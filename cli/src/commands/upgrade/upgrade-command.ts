@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { changesSince, isNewer } from "../../../template/shared/.baseplate/tooling/lib/updates.ts";
 import { runShown } from "../../base/run.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
@@ -6,9 +7,10 @@ import { readOrigin } from "../../domain/game/origin.ts";
 export const UPGRADE_HELP = `Usage: create-baseplate upgrade
 
 Run in a game, with the create-baseplate to move it to: mise run upgrade, which runs pnpm dlx create-baseplate@latest upgrade.
-Brings the game to this version as create-baseplate sync does (its agent files, its tooling, and the
-tools the tooling runs, such as Rojo, r-engine and r-interface, at the versions this tooling was built for), then
-installs (mise install, mise run install) and runs the check (mise run check). It prints what changed
+Brings the game to this version as create-baseplate sync does (its agent files, its tooling, and every
+tool and package version the game left as Baseplate pinned it, moved to this version's), then installs
+(mise install, pnpm install where the game has a package.json, mise run install) and runs the check
+(mise run check). It prints what changed
 in create-baseplate since the game's version, and runs the game's engine specs offline
 (mise run test --engine-specs) to say which pass in the new r-engine. Review what changed with
 git diff, then commit it.`;
@@ -43,7 +45,11 @@ export function runUpgrade(dir: string, version: string, sync: () => number, cha
 		);
 		return synced;
 	}
-	for (const args of [["install"], ["run", "install"], ["run", "check"]]) {
+	// The sync may have moved the game's npm packages, which its frozen install would refuse.
+	const relock = fs.existsSync(path.join(dir, "package.json"))
+		? [["x", "--", "pnpm", "install", "--no-frozen-lockfile"]]
+		: [];
+	for (const args of [["install"], ...relock, ["run", "install"], ["run", "check"]]) {
 		const step = runShown("mise", args, dir);
 		if (step.status !== 0) {
 			const why = step.error === undefined ? "" : `: ${step.error} (is mise installed? https://mise.jdx.dev)`;

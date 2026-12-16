@@ -1,6 +1,6 @@
 ---
 name: upgrade
-description: Update the game's tools and packages, or bring its agent files and tooling up to a new create-baseplate version. Use when the user asks to update or upgrade Baseplate, and for a Renovate pull request, a `.baseplate-new` file, a failing `agent-files` check, or a tool or package update.
+description: Update the game's tools and packages, or bring its agent files and tooling up to a new create-baseplate version. Use when the user asks to update or upgrade Baseplate, and for a `.baseplate-new` file, a failing `agent-files` check, or a tool or package update.
 ---
 
 # Upgrade
@@ -10,7 +10,7 @@ description: Update the game's tools and packages, or bring its agent files and 
 When the user asks to update Baseplate, or the session's notice says a newer create-baseplate is out:
 
 1. With the working tree clean, so the upgrade is one diff, run `mise run upgrade`. It prints what changed in create-baseplate since the game's version, syncs the agent files and tooling, installs, runs `mise run check`, and then `mise run test --engine-specs`.
-2. Tell the user in a few lines what changed that touches this game: new tasks, new rules, what the check now asks of the code. Leave out what doesn't.
+2. Tell the user in a few lines what changed that touches this game: new tasks, new rules, what the check now asks of the code, the tools and packages that moved and any that kept the game's own version. Leave out what doesn't.
 3. Merge any `*.baseplate-new` file the sync left (below). Fix what the check flags; each failure names the file and the fix. Don't turn a rule off or record it as known to get past it, and ask before a fix that changes how the game plays. When the upgrade stopped at the check, run `mise run check` until it passes, then `mise run test --engine-specs` yourself.
 4. `mise run test --engine-specs` runs each engine spec offline in the new r-engine. For each it says passes, suggest to the user that it become a plain spec (renamed from `.engine.spec` to `.spec`), so every check runs it; rename it when they agree, and keep it an engine spec if it no longer tests what it did in Roblox.
 5. Show the user `git diff --stat` and commit the upgrade when they agree.
@@ -25,14 +25,19 @@ When the user asks to update Baseplate, or the session's notice says a newer cre
 
 `node .baseplate/tooling/scripts/agent-files.ts --check` says whether the files lag the pin or a clash is left, and changes nothing; `mise run install` brings them up to the pin.
 
+## Versions
+
+Each create-baseplate release pins tools and packages that were tested together. `mise run upgrade` moves each version of a tool, a package or a workflow's action that the game left at Baseplate's to the new one. A version the game changed stays and the upgrade names it, and a tool or package the game added is left alone. <!-- when: adopted=false -->
+The game's tools and packages are its own: `mise run upgrade` leaves their versions alone. <!-- when: adopted=true -->
+
 ## Tools
 
-A tool's pin in `mise.toml` is locked: `mise install` refuses a tool the lock doesn't list. The edit hook runs `mise lock` after each change to `mise.toml` (in a tool without hooks, run it yourself), and Renovate's branches do it in CI.
+A tool's pin in `mise.toml` is locked: `mise install` refuses a tool the lock doesn't list. The edit hook runs `mise lock` after each change to `mise.toml` (in a tool without hooks, run it yourself).
 
-- **Rojo, Lune, luau-lsp, r-engine, r-interface, r-object and rbx-merge** are the tools Baseplate's tooling runs, pinned in `mise.toml` at the versions it was built for (`.baseplate/tooling/kit-tools.json`). They move with create-baseplate, not on their own: `create-baseplate sync` sets them to the new version's, the check fails on one moved by hand, the guard won't let you move one, and Renovate leaves them alone. To move them, the user runs `mise run upgrade`, which syncs, installs and runs the check. <!-- when: starter=true -->
+- **Rojo, Lune, luau-lsp, r-engine, r-interface, r-object and rbx-merge** are the tools Baseplate's tooling runs, pinned in `mise.toml` at the versions it was built for (`.baseplate/tooling/kit-tools.json`). They move with create-baseplate, not on their own: `create-baseplate sync` sets them to the new version's, the check fails on one moved by hand, and the guard won't let you move one. To move them, the user runs `mise run upgrade`, which syncs, installs and runs the check. <!-- when: starter=true -->
 - **Rojo, Lune, luau-lsp** and the other tools Baseplate's tooling runs are pinned in `mise.toml` at the versions it was built for (`.baseplate/tooling/kit-tools.json`). They move with create-baseplate, not on their own: `create-baseplate sync` sets them to the new version's, the check fails on one moved by hand, and the guard won't let you move one. To move them, the user runs `mise run upgrade`, which syncs, installs and runs the check. <!-- when: starter=false, adopted=false -->
 - **Rojo** is pinned to a version rbx-forge supports, because forge patches Rojo's Studio plugin. Before a Rojo update, check forge's release notes for support of the new version, and test `mise run dev`. <!-- when: adopted=true -->
-- **rbx-forge, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand, and Renovate leaves them alone. After a sync, run `mise run install` and `mise run check`.
+- **rbx-forge, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand. After a sync, run `mise run install` and `mise run check`.
 
 ## Packages
 

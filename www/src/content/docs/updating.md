@@ -1,24 +1,24 @@
 ---
 title: Keeping it up to date
-description: How a game gets new tool and package versions, and new versions of Baseplate's agent files.
+description: How a game gets new versions of its tools and packages, and of Baseplate's agent files and tooling.
 ---
 
-## Tools and packages
-
-Renovate proposes updates to every tool and package, two weeks after each release. Your game's CI checks each update before it merges. Turn it on by installing the [Renovate app](https://github.com/apps/renovate) on your repository.
-
-## Baseplate itself
-
-Baseplate improves its agent files (`AGENTS.md`, the skills, the hooks) and its tooling with each release. To move your game to the latest:
+Each Baseplate release pins tools and packages that were tested together: the mise tools, the Wally or npm packages, the actions in the workflows. When a new one is out, `mise run dev` and your agent tell you, once a day. To move your game to it:
 
 ```sh
 mise run upgrade
 ```
 
-It says what changed, merges the new files with your own edits, installs, and runs the check. Or ask your agent to update Baseplate, and its `upgrade` skill does it for you.
+It says what changed, then:
+
+- merges Baseplate's new agent files (`AGENTS.md`, the skills, the hooks) and workflows with your own edits, and replaces its tooling;
+- moves each tool and package you left at Baseplate's version to the new one. One you changed keeps your version, and one you added is left alone;
+- installs, and runs the check.
+
+Or ask your agent to update Baseplate, and its `upgrade` skill does it for you.
 
 Where you and Baseplate changed the same lines, your file stays and Baseplate's goes beside it as `<file>.baseplate-new`. The check fails until you merge it and delete that file.
 
-With Renovate, you don't need to run anything: it proposes the new version like any package, and a workflow does the merge on its branch. Without it, `mise run dev` and your agent tell you once a day when a new version is out.
+To update one tool or package sooner, change its version yourself: from then on it's yours, and an upgrade keeps it.
 
 The rest of the game is yours once created. Baseplate never changes your code.

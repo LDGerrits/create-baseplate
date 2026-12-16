@@ -15,8 +15,6 @@ export interface KitEntry {
 	tasks?: string[];
 	from?: string;
 	when?: Condition;
-	/** Why sync leaves these paths alone, though the kit writes them; they are the game's once written. */
-	unsynced?: string;
 }
 
 export interface KitEdit {
