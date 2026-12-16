@@ -407,20 +407,6 @@ button {
 .hero .act {
 	margin-top: 36px;
 }
-.hero-agents {
-	display: grid;
-	justify-items: center;
-	gap: 14px;
-	margin-top: 44px;
-}
-.hero-agents p {
-	margin: 0;
-	font-size: 0.8125rem;
-	color: var(--faint);
-}
-.hero-agents .agents {
-	margin: 0;
-}
 
 h2 {
 	font-weight: 500;
@@ -458,8 +444,18 @@ section > .wrap > p.lede {
 	border: 0;
 }
 
+.works {
+	padding: 22px 0;
+	border-top: 1px solid var(--rule);
+	border-bottom: 1px solid var(--rule);
+}
+.works .agents {
+	margin: 0;
+	max-width: none;
+	justify-content: space-around;
+}
 .demo {
-	padding-top: 24px;
+	padding-top: 120px;
 }
 .demo h2 {
 	max-width: 22ch;
@@ -1478,9 +1474,6 @@ footer {
 	.line .ask {
 		font-size: 0.875rem;
 	}
-	.demo {
-		padding-top: 8px;
-	}
 	.win {
 		margin-top: 28px;
 		border-radius: 12px;
@@ -1630,9 +1623,12 @@ footer {
 	.line .ask {
 		font-size: 0.75rem;
 	}
-	.agents {
+	.works .agents {
+		justify-content: center;
 		gap: 12px 22px;
-		max-width: 22rem;
+	}
+	.demo {
+		padding-top: 88px;
 	}
 	.term-body {
 		padding: 12px 12px 14px;
