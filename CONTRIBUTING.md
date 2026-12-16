@@ -5,7 +5,7 @@ Thanks for helping. [AGENTS.md](AGENTS.md) explains the repo's parts and how to 
 - **Set up:** install [mise](https://mise.jdx.dev/getting-started.html), then `mise install` (which also copies `cli/template/shared/` into the bases, with `node scripts/share.ts`), `pnpm install` and `git config core.hooksPath .githooks`, which turns on the commit hook.
 - **Check:** `mise run check` at the root (it skips the CLI's tests that create whole games, which CI runs; `mise run check --games` runs them too); in `cli/template/<language>/base`, its own `mise run check`. The commit hook runs both as needed; don't skip it.
 - **Machinery both templates share:** edit it in `cli/template/shared/`, not in a base, where git ignores the copies; `node scripts/share.ts` (which `mise run check`, the build and the hooks run) copies it into both.
-- **A rule or a skill example:** a rule the check enforces must accept the corpus of correct code in `cli/corpus/<language>/` (`mise run try --corpus`; CI runs it). When you add or tighten a rule, add to the corpus the legitimate code it must let through, such as a file that rightly opts out; every code example an agent reads in a created game (its `AGENTS.md`, skills and docs page) must appear in the game's own code or in a corpus file, so it passes the check and the formatter too: `mise run try` and CI's games fail on one that doesn't. An example that needs an add-on goes in that add-on's overlay, `cli/corpus/<language>.<name>/`, whose `corpus.json` holds the flags of the game it is checked in.
+- **A rule or a skill example:** a rule the check enforces must accept the corpus of correct code in `cli/corpus/<language>/` (`mise run try --corpus`; CI runs it). When you add or tighten a rule, add to the corpus the legitimate code it must let through, such as a file that rightly opts out; every code example an agent reads in a created game (its `AGENTS.md`, skills and docs) must appear in the game's own code or in a corpus file, so it passes the check and the formatter too: `mise run try` and CI's games fail on one that doesn't. An example that needs an add-on goes in that add-on's overlay, `cli/corpus/<language>.<name>/`, whose `corpus.json` holds the flags of the game it is checked in.
 - **Changesets:** a change to `cli/src` or `cli/template` needs one: `pnpm changeset`, pick the bump, and say what changed for someone creating a game. CI fails without it.
 - **Bugs:** open an issue with your game's `.baseplate/project.json`; the template asks for the rest.
 
@@ -23,7 +23,7 @@ What a user picks is the game's shape, `--places` and `--managed`, which are add
 - `AGENTS.md`: the section that replaces the game's section of the same heading (`replaceAgentsSection`), starting with a `## ` heading.
 - `files/`: copied over the game, in place. A choice that only edits text has none.
 
-A new question, or a choice of an existing one, also goes in `addOns` in `cli/src/domain/add-ons/questions.ts` (its flag, question, choices with label and default), in `www/src/content/docs/cli.md`, `add-ons.md` and `layout.md`, and in both READMEs; a test fails until the docs name it. CI creates a game of every combination of the choices.
+A new question, or a choice of an existing one, also goes in `addOns` in `cli/src/domain/add-ons/questions.ts` (its flag, question, choices with label and default), in `www/src/content/docs/cli.md` and `cli/README.md`; a test fails until they name it. CI creates a game of every combination of the choices.
 
 ### The manifest
 

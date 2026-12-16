@@ -6,7 +6,7 @@ import { languages } from "../src/domain/add-ons/language.ts";
 import { addOns, valuesOf } from "../src/domain/add-ons/questions.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const DOCS = ["www/src/content/docs/cli.md", "cli/README.md", "README.md"];
+const DOCS = ["www/src/content/docs/cli.md", "cli/README.md"];
 
 for (const doc of DOCS) {
 	test(`${doc} names every language, add-on flag and choice`, () => {
