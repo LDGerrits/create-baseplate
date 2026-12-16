@@ -192,9 +192,9 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		const since = shellStarted(root);
 		if (since === undefined) process.exit(0);
 		raw = writtenSince(root, since);
-		if (raw.length > 0) noteWrites(root);
 		// What a checkout, pull or merge brings in is someone else's work.
 		if (changesTree(command)) process.exit(0);
+		if (raw.length > 0) noteWrites(root);
 		if (runsCheck(command)) {
 			const covered = filesToCheck(raw, root, root).filter((file) => fs.existsSync(path.join(root, file)));
 			const ran =

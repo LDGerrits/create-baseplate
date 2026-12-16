@@ -22,7 +22,8 @@ test("a command typed wrong creates nothing, and help lists the commands", () =>
 	assert.equal(typo.status, 2);
 	assert.match(JSON.parse(typo.stdout).error, /did you mean node \S+ adopt\? .* write \.\/adpot/);
 	for (const short of ["dco", "docs"]) assert.match(run(dir, short).stderr, /did you mean node \S+ doc\?/, short);
-	assert.equal(run(dir, "dog", "--help").status, 0, "a word one letter off a short command can name a game");
+	for (const name of ["dog", "dock", "do"])
+		assert.equal(run(dir, name, "--help").status, 0, `${name}: a word one letter off a short command can name a game`);
 	assert.ok(!fs.existsSync(path.join(dir, "adpot")));
 
 	const help = run(dir, "help");

@@ -16,7 +16,7 @@ export function stoppedEarly(
 	seconds = ENGINE_SECONDS,
 ): string | undefined {
 	if ((run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT")
-		return `${what} was still running after ${seconds} s of real time, so it was stopped: a script is probably looping without yielding (a \`while\` loop with no \`task.wait()\` in it)`;
+		return `${what} was still running after ${seconds} s of real time, so it was stopped. Most often a script loops without yielding (a \`while\` loop with no \`task.wait()\` in it); otherwise the run is slower than this machine allows`;
 	if (run.signal !== null) return `${what} was stopped by ${run.signal} before it finished`;
 	return undefined;
 }

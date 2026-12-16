@@ -173,6 +173,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const dirty = dirtyTree(options.dir);
 	const miseLock = path.join(options.dir, "mise.lock");
 	const hadMiseLock = fs.existsSync(miseLock);
+	const miseLockBefore = readIfThere(miseLock);
 	let adopted: Adopted;
 	try {
 		adopted = adoptTools(options.dir, project, spec);
@@ -185,7 +186,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	let extracted: Extracted | undefined;
 	let extractError: string | undefined;
 	let baseline: Baseline | undefined;
-	const manager = modelOf(options.dir).packageManager;
+	const manager = project.node?.manager ?? modelOf(options.dir).packageManager;
 	const canInstall = options.install && isMiseInstalled();
 	const spinner = progress(options.json);
 	const step = async (message: string, command: string, args: string[]) => {
@@ -232,6 +233,12 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	if (place === undefined || extracted !== undefined || !canInstall) adopted = adoptAgents(options.dir, spec, adopted);
 	if (!hadMiseLock && fs.existsSync(miseLock) && !adopted.added.includes("mise.lock"))
 		adopted.added = [...adopted.added, "mise.lock"].sort();
+	else if (
+		hadMiseLock &&
+		readIfThere(miseLock) !== miseLockBefore &&
+		!adopted.edited.some((e) => e.startsWith("mise.lock:"))
+	)
+		adopted.edited.push("mise.lock: locked the tools Baseplate added");
 	if (lockfile !== undefined && readIfThere(path.join(options.dir, lockfile)) !== lockBefore) {
 		if (lockBefore === undefined) adopted.added = [...adopted.added, lockfile].sort();
 		else adopted.edited.push(`${lockfile}: changed by ${manager} install`);

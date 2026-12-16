@@ -336,7 +336,7 @@ test("without mise, the guard still blocks Studio's live tools and publishing, a
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "no-mise-"));
 	const bin = path.join(home, "bin");
 	fs.mkdirSync(bin);
-	for (const tool of ["sh", "cat", "dirname", "grep"]) {
+	for (const tool of ["sh", "cat", "dirname", "grep", "node"]) {
 		const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
 		fs.symlinkSync(found, path.join(bin, tool));
 	}
@@ -450,12 +450,16 @@ test("the Claude copy of a hook stands down when Cursor or Copilot runs it, and 
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "run-"));
 	const bin = path.join(home, "bin");
 	fs.mkdirSync(bin);
-	for (const tool of ["sh", "cat", "dirname", "grep"]) {
+	for (const tool of ["sh", "cat", "dirname", "grep", "node"]) {
 		const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
 		fs.symlinkSync(found, path.join(bin, tool));
 	}
 	fs.mkdirSync(path.join(home, ".local/bin"), { recursive: true });
-	fs.writeFileSync(path.join(home, ".local/bin/mise"), "#!/bin/sh\ncommand -v mise\n", { mode: 0o755 });
+	fs.writeFileSync(
+		path.join(home, ".local/bin/mise"),
+		'#!/bin/sh\n[ "$5" = -e ] && shift 4 && exec node "$@"\ncommand -v mise\n',
+		{ mode: 0o755 },
+	);
 	const run = (format: string, payload: object) =>
 		spawnSync(
 			path.join(bin, "sh"),
@@ -477,6 +481,15 @@ test("the Claude copy of a hook stands down when Cursor or Copilot runs it, and 
 			"Copilot's agentStop in Claude Code's format",
 		);
 		assert.notEqual(run("cursor", { status: "completed", loop_count: 0, cursor_version: "2.1" }).stdout, "");
+		assert.equal(
+			run("claude", {
+				hook_event_name: "PreToolUse",
+				tool_name: "mcp__Roblox_Studio__open_cloud_invoke",
+				tool_input: { body: { timestamp: 1764000000000 } },
+			}).stdout.trim(),
+			path.join(home, ".local/bin/mise"),
+			"a timestamp in the tool's input",
+		);
 	} finally {
 		fs.rmSync(home, { recursive: true, force: true });
 	}

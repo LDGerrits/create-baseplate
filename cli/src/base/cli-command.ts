@@ -1,6 +1,7 @@
 /** A word as a shell takes it: as it is where it can be, else quoted, in double quotes on Windows, which cmd and PowerShell both read. */
 export function shellWord(word: string, platform = process.platform): string {
-	if (/^[\w@%+=:,./\\-]+$/.test(word)) return word;
+	// A backslash is a separator on Windows and an escape everywhere else.
+	if ((platform === "win32" ? /^[\w@%+=:,./\\-]+$/ : /^[\w@%+=:,./-]+$/).test(word)) return word;
 	return platform === "win32" ? `"${word.replaceAll('"', '\\"')}"` : `'${word.replaceAll("'", "'\\''")}'`;
 }
 

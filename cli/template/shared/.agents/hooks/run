@@ -25,11 +25,13 @@ failed() {
 }
 
 # Cursor and Copilot also run Claude Code's hooks (.claude/settings.json) besides their own, with
-# their own payload (Cursor's fields, or Copilot's timestamp, a number or an ISO string; Claude Code
-# and Codex send none): the Claude copy stands down, or every hook would run twice and the stop check
-# would ignore Cursor's limit on follow-ups.
+# their own payload (Cursor's fields, or Copilot's timestamp; Claude Code and Codex send none at the
+# top level): the Claude copy stands down, or every hook would run twice and the stop check would
+# ignore Cursor's limit on follow-ups. A tool's own input may hold such a key, so when one shows up
+# anywhere, Node reads whether it is the payload's own.
+foreign=
 if [ "$1" = claude ] && printf '%s' "$input" | grep -Eq '"(cursor_version|loop_count|toolArgs|timestamp)" *:'; then
-	exit 0
+	foreign=maybe
 fi
 
 cd "$(dirname "$0")/../.." 2>/dev/null || failed "$@"
@@ -56,4 +58,7 @@ unset IFS
 PATH="${front#:}$back"
 export PATH
 [ -x "$mise" ] || failed "$@"
+if [ -n "$foreign" ] && printf '%s' "$input" | "$mise" exec --quiet -- node -e 'const p = JSON.parse(require("fs").readFileSync(0, "utf8")); process.exit(["cursor_version", "loop_count", "toolArgs", "timestamp"].some((k) => k in p) ? 0 : 1)' 2>/dev/null; then
+	exit 0
+fi
 printf '%s' "$input" | "$mise" exec --quiet -- node ".baseplate/tooling/hooks/$hook" "$@" || failed "$@"

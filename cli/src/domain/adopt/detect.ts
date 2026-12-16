@@ -115,7 +115,11 @@ export function detectProject(dir: string): ExistingProject | undefined {
 		return undefined;
 	}
 	const project = projectFile === undefined ? undefined : readJson(path.join(dir, projectFile));
-	const { manager: packageManager, version: managerVersion } = packageManagerOf(dir, pkg?.packageManager);
+	const detected = packageManagerOf(dir, pkg?.packageManager);
+	const managerVersion = detected.version;
+	// Nothing names a manager: npm, as `npm install` is what such a project's owner runs. Adopt's first
+	// install then writes npm's lockfile, which the tooling reads from then on.
+	const packageManager = detected.lockfile === undefined && managerVersion === undefined ? "npm" : detected.manager;
 	const eslint = eslintSetup({ ...pkg?.dependencies, ...pkg?.devDependencies }.eslint, files);
 	const node: NodeSide | undefined =
 		pkg === undefined
