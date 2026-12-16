@@ -4,7 +4,7 @@ import net from "node:net";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { dropBadDownloads, isDownloadFailure, RETRY_DELAYS_MS } from "../../cli/src/domain/game/mise.ts";
+import { retryDownloads } from "../../cli/src/domain/game/mise.ts";
 import { applyCorpus, corpusFlags, examplesMissing, overlaysOf, pathsMisplaced } from "../../scripts/corpus.ts";
 import { type Outcome, run as runCommand } from "../../scripts/run.ts";
 import type { Batch } from "./generate-matrix.ts";
@@ -363,14 +363,12 @@ export async function retryingMise(
 	runMise: () => Promise<Outcome>,
 	wait: (ms: number) => Promise<unknown> = sleep,
 ): Promise<number | null> {
-	let outcome = await runMise();
-	for (const delay of RETRY_DELAYS_MS) {
-		if (outcome.code === 0 || !isDownloadFailure(outcome.output)) break;
-		console.log("A download failed its checksum or dropped; running it again.");
-		dropBadDownloads(outcome.output);
-		await wait(delay);
-		outcome = await runMise();
-	}
+	const outcome = await retryDownloads(
+		runMise,
+		(outcome) => (outcome.code === 0 ? undefined : outcome.output),
+		wait,
+		() => console.log("A download failed its checksum or dropped; running it again."),
+	);
 	return outcome.code;
 }
 

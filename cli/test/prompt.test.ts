@@ -127,16 +127,26 @@ test("treats a fresh clone as empty, and skips the question for a folder with fi
 	skip: !hasScript,
 }, async () => {
 	const clone = path.join(tempDir(), "clone");
-	fs.mkdirSync(path.join(clone, ".git"), { recursive: true });
+	fs.mkdirSync(clone);
 	fs.writeFileSync(path.join(clone, "README.md"), "# clone\n");
 	fs.writeFileSync(path.join(clone, "LICENSE"), "");
+	const git = (...args: string[]) => spawnSync("git", args, { cwd: clone });
+	git("init", "--quiet");
+	git("add", "--all");
+	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "--message", "Initial commit");
 	const fresh = await atTerminal(clone, "", [
 		{ waitFor: here, send: "\r" },
 		{ waitFor: /Luau or TypeScript/, send: "\u0003" },
 	]);
+	assert.match(fresh.shown, /Its README\.md becomes the game's; git keeps the old/);
 	assert.match(fresh.shown, /Creating clone in this folder/);
 	const busy = await atTerminal(folderWithFile("busy"), "", [{ waitFor: called, send: "\u0003" }]);
 	assert.doesNotMatch(busy.shown, /Create your game in this folder/);
+});
+
+test("Ctrl-C at a question exits as an interrupted command does", { skip: !hasScript }, async () => {
+	const { status } = await atTerminal(folderWithFile("busy"), "", [{ waitFor: called, send: "\u0003" }]);
+	assert.equal(status, 130);
 });
 
 test("takes . as the current folder without advertising it", { skip: !hasScript }, async () => {
@@ -308,7 +318,7 @@ test("run in a Roblox project without a terminal, points to adopt instead of cre
 	const cwd = robloxProject();
 	const run = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
 	assert.equal(run.status, 1);
-	assert.match(JSON.parse(run.stdout).error, /This folder holds a Roblox project\. .*create-baseplate adopt/);
+	assert.match(JSON.parse(run.stdout).error, /This folder holds a Roblox project\. .*index\.js adopt/);
 	assert.ok(!fs.existsSync(path.join(cwd, "my-game")));
 });
 
@@ -317,12 +327,8 @@ test("run in a Baseplate game, points to upgrade", () => {
 	fs.mkdirSync(path.join(cwd, ".baseplate"));
 	fs.writeFileSync(path.join(cwd, ".baseplate/project.json"), JSON.stringify({ language: "luau", agents: [] }));
 	const run = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
-	assert.match(JSON.parse(run.stdout).error, /is a Baseplate game already\. .*create-baseplate upgrade/);
+	assert.match(JSON.parse(run.stdout).error, /is a Baseplate game already\. .*`mise run upgrade`/);
 	fs.writeFileSync(path.join(cwd, ".baseplate/project.json"), JSON.stringify({ adopted: "tools" }));
 	const tools = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
-	assert.match(
-		JSON.parse(tools.stdout).error,
-		/run create-baseplate adopt/,
-		"a project with the tools alone can take the rest",
-	);
+	assert.match(JSON.parse(tools.stdout).error, /index\.js adopt/, "a project with the tools alone can take the rest");
 });

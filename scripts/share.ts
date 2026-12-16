@@ -150,6 +150,13 @@ export function gitEdits(template: string) {
 	try {
 		if (record !== undefined) last = JSON.parse(fs.readFileSync(record, "utf8"));
 	} catch {}
+	// A copy another branch made may be a file git tracks on this one, which is the base's own.
+	const tracked = spawnSync("git", ["ls-files", "-z"], {
+		cwd: template,
+		encoding: "utf8",
+		maxBuffer: 64 * 1024 * 1024,
+	});
+	if (tracked.status === 0) for (const file of tracked.stdout.split("\0")) delete last[file];
 	const hash = (copy: string) =>
 		createHash("sha256")
 			.update(fs.readFileSync(path.join(template, copy)))

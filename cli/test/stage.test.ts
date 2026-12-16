@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { intoFolder } from "../src/domain/game/stage.ts";
@@ -36,9 +37,17 @@ test("a build that throws leaves an existing folder as it was, so a rerun isn't 
 	assert.deepEqual(names(dir), [".git", "LICENSE", "a.txt"]);
 });
 
-test("moves what was built into the folder, replaces the README, and names what it replaced", () => {
+const commitAll = (dir: string) => {
+	const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+	git("init", "--quiet");
+	git("add", "--all");
+	git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "--message", "Initial commit");
+};
+
+test("moves what was built into the folder, replaces the committed README, and names what it replaced", () => {
 	const dir = tempDir();
 	fs.writeFileSync(path.join(dir, "README.md"), "old");
+	commitAll(dir);
 	const run = intoFolder(dir, (staging) => {
 		fs.mkdirSync(path.join(staging, "src"));
 		fs.writeFileSync(path.join(staging, "src", "main.luau"), "m");
@@ -48,6 +57,7 @@ test("moves what was built into the folder, replaces the README, and names what 
 	assert.equal(run.built, "built");
 	assert.deepEqual(run.replaced, ["README.md"]);
 	assert.equal(fs.readFileSync(path.join(dir, "README.md"), "utf8"), "new");
+	assert.deepEqual(names(dir), [".git", "README.md", "src"]);
 	assert.equal(fs.readFileSync(path.join(dir, "src", "main.luau"), "utf8"), "m");
 	assert.deepEqual(
 		names(path.dirname(dir)).filter((name) => name.includes("baseplate-staging")),
@@ -61,6 +71,17 @@ test("refuses a folder with other files in it before building anything", () => {
 	let built = false;
 	assert.throws(() => intoFolder(dir, () => (built = true)), /already has files in it \(notes\.txt\)/);
 	assert.equal(built, false);
+});
+
+test("refuses to replace a README or .gitignore git doesn't have as it is, which would lose it", () => {
+	const dir = tempDir();
+	fs.writeFileSync(path.join(dir, "README.md"), "mine");
+	assert.throws(() => intoFolder(dir, () => undefined), /README\.md.*commit it/);
+	commitAll(dir);
+	fs.writeFileSync(path.join(dir, "README.md"), "changed since");
+	fs.writeFileSync(path.join(dir, ".gitignore"), "new\n");
+	assert.throws(() => intoFolder(dir, () => undefined), /\(\.gitignore, README\.md\)/);
+	assert.equal(fs.readFileSync(path.join(dir, "README.md"), "utf8"), "changed since");
 });
 
 test("a render that fails after writing files leaves the folder empty, and the same command works again", async () => {

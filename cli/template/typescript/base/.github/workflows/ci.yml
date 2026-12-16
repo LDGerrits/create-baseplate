@@ -38,9 +38,6 @@ jobs:
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
           version: ${{ steps.mise.outputs.version }}
-        env:
-          # mise downloads Rojo, Sloptor, r-engine and the rest from GitHub releases.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: mise run install
       - run: sh .baseplate/tooling/scripts/mesa.sh wait
       - run: mise run ci
@@ -76,8 +73,6 @@ jobs:
       - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
         with:
           version: ${{ steps.mise.outputs.version }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: mise run install
       - run: mise run compile
       - run: mise run --skip-deps test:engine

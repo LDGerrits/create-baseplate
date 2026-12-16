@@ -29,6 +29,8 @@ The hooks run the check so the agent never has to remember to.
 - **Before a command or edit**, a guard stops what only you should decide: publishing, touching the live game's data, printing `.env`, or skipping the check. It tells the agent why, and what to do instead.
 - **On every commit**, the check runs on what's being committed, whoever commits.
 
+Codex and Gemini CLI run a project's hooks only once you approve them, and again after they change, as an upgrade can. In Codex, trust them with `/hooks`; Gemini CLI asks when it first sees them.
+
 The hooks are guard rails, not a sandbox. Keep your agent's own permissions narrow too.
 
 ## Skills

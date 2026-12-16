@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { templateBase } from "../src/base/template.ts";
 import { languages } from "../src/domain/add-ons/language.ts";
 import { isSynced, syncRoots } from "../src/domain/agent-files/agent-files.ts";
 import { composeKit } from "../src/domain/kit/compose.ts";

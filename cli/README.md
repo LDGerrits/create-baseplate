@@ -8,7 +8,7 @@ npm create baseplate
 
 It asks a few questions, installs every tool with [mise](https://mise.jdx.dev) and makes the first commit. Run it in the folder of a game you already have to add Baseplate to it. Without a terminal, as when an agent runs it, it asks nothing and takes the defaults.
 
-`npm create` takes flags as its own, so give them with `npx`: `npx create-baseplate my-game --yes`.
+`npm create` takes flags as its own, so give them with `npx`: `npx create-baseplate my-game --yes`. It needs Node 22.12 or later.
 
 | Flag | What |
 | --- | --- |
@@ -26,4 +26,4 @@ It asks a few questions, installs every tool with [mise](https://mise.jdx.dev) a
 
 An empty project takes neither `--places multi` nor `--managed full`.
 
-In a game, `create-baseplate upgrade` moves it to the latest release, and `create-baseplate doctor` checks the machine and the game. The [docs](https://create-baseplate.vercel.app/cli/) list every command.
+In a game, `mise run upgrade` moves it to the latest release, and `mise run doctor` checks the machine and the game. The [docs](https://create-baseplate.vercel.app/cli/) list every command.

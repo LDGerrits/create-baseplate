@@ -6,7 +6,7 @@ import { platformProblem } from "../src/base/platform.ts";
 import { oneTypoFrom } from "../src/base/typo.ts";
 import { detectAgentTools, parseAgentTools } from "../src/domain/agent-files/agent-tools.ts";
 import { changesSince } from "../template/shared/.baseplate/tooling/lib/updates.ts";
-import { CLI, create, recordOf, tempDir, test } from "./helpers.ts";
+import { CLI, create, needGames, recordOf, tempDir, test } from "./helpers.ts";
 
 test("oneTypoFrom counts one letter added, dropped, changed, or a swapped pair", () => {
 	for (const typo of ["adpot", "adop", "adoptt", "adapt"]) assert.ok(oneTypoFrom(typo, "adopt"), typo);
@@ -20,7 +20,10 @@ test("a command typed wrong creates nothing, and help lists the commands", () =>
 	const dir = tempDir();
 	const typo = run(dir, "adpot", "--json");
 	assert.equal(typo.status, 2);
-	assert.match(JSON.parse(typo.stdout).error, /did you mean create-baseplate adopt\? .* write \.\/adpot/);
+	assert.match(JSON.parse(typo.stdout).error, /did you mean node \S+ adopt\? .* write \.\/adpot/);
+	for (const short of ["dco", "docs"]) assert.match(run(dir, short).stderr, /did you mean node \S+ doc\?/, short);
+	for (const name of ["dog", "dock", "do"])
+		assert.equal(run(dir, name, "--help").status, 0, `${name}: a word one letter off a short command can name a game`);
 	assert.ok(!fs.existsSync(path.join(dir, "adpot")));
 
 	const help = run(dir, "help");
@@ -31,9 +34,29 @@ test("a command typed wrong creates nothing, and help lists the commands", () =>
 	assert.match(run(dir, "sync", "--help").stdout, /^Usage: create-baseplate sync/);
 	const sync = run(dir, "sync");
 	assert.equal(sync.status, 1);
-	assert.match(sync.stdout, /No game here/);
+	assert.match(sync.stderr, /No game here/);
 	assert.ok(!fs.existsSync(path.join(dir, "sync")), "sync outside a game doesn't create one");
 	assert.match(run(dir, "doc", "--help").stdout, /Read one with create-baseplate doc <topic>/);
+});
+
+test("sync, upgrade and setup refuse a flag they don't take, before doing anything", () => {
+	const dir = tempDir();
+	for (const [args, expected] of [
+		[["sync", "--chek"], /sync takes only --check, not --chek/],
+		[["upgrade", "--dry-run"], /upgrade takes no arguments, not --dry-run/],
+		[["setup", "now"], /setup takes no arguments, not now/],
+	] as const) {
+		const refused = run(dir, ...args);
+		assert.equal(refused.status, 1, args.join(" "));
+		assert.match(refused.stderr, expected);
+		assert.equal(refused.stdout, "");
+	}
+});
+
+test("a flag commander refuses reads once as an error in --json", () => {
+	const refused = run(tempDir(), "--bogus", "--json");
+	assert.equal(refused.status, 1);
+	assert.equal(JSON.parse(refused.stdout).error, "unknown option '--bogus'");
 });
 
 test("--agents sets the game up for the tools named, and sync keeps to them", () => {
@@ -135,7 +158,7 @@ test("upgrade moves a game to this version, the tools its tooling runs with it, 
 	assert.equal(fs.readFileSync(mise, "utf8"), pinned, "Rojo is back at the tooling's version");
 	assert.deepEqual(fake.calls(), ["install", "run install", "run check", "run test --engine-specs"]);
 	assert.match(upgrade.stdout, /What changed in create-baseplate since 0\.0\.1:/);
-	assert.match(upgrade.stdout, /## 0\.3\.0/);
+	assert.match(upgrade.stdout, /## 0\.5\.0/);
 	assert.match(upgrade.stdout, /git diff/);
 });
 
@@ -148,6 +171,30 @@ test("upgrade relocks a roblox-ts game's npm packages, which the sync may have m
 	const upgrade = spawnSync("node", [CLI, "upgrade"], { cwd: path.join(cwd, "game"), encoding: "utf8", env: fake.env });
 	assert.equal(upgrade.status, 0, upgrade.stdout + upgrade.stderr);
 	assert.deepEqual(fake.calls().slice(0, 3), ["install", "x -- pnpm install --no-frozen-lockfile", "run install"]);
+});
+
+test("upgrade leaves an adopted project's packages to its own package manager", {
+	skip: process.platform === "win32",
+}, () => {
+	needGames();
+	const dir = tempDir();
+	const files: Record<string, string> = {
+		"package.json": JSON.stringify({ name: "old-game", devDependencies: { "roblox-ts": "3.0.0" } }),
+		"package-lock.json": "{}",
+		"default.project.json": JSON.stringify({ name: "old-game", tree: { $className: "DataModel" } }),
+		"tsconfig.json": '{ "include": ["src"] }',
+		"src/main.server.ts": 'print("hi");\n',
+	};
+	for (const [file, text] of Object.entries(files)) {
+		fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+		fs.writeFileSync(path.join(dir, file), text);
+	}
+	const adopted = run(dir, "adopt", "--no-install", "--json", "--agents", "claude");
+	assert.equal(adopted.status, 0, adopted.stdout + adopted.stderr);
+	const fake = fakeMise();
+	const upgrade = spawnSync("node", [CLI, "upgrade"], { cwd: dir, encoding: "utf8", env: fake.env });
+	assert.equal(upgrade.status, 0, upgrade.stdout + upgrade.stderr);
+	assert.deepEqual(fake.calls(), ["install", "run install", "run check", "run test --engine-specs"]);
 });
 
 test("upgrade stops where the check or the install fails, and won't move a game back", {
@@ -167,9 +214,9 @@ test("upgrade stops where the check or the install fails, and won't move a game 
 	);
 	const back = spawnSync("node", [CLI, "upgrade"], { cwd: dir, encoding: "utf8", env: fakeMise().env });
 	assert.equal(back.status, 1);
-	assert.match(back.stdout, /999\.0\.0, newer than/);
+	assert.match(back.stderr, /999\.0\.0, newer than/);
 	assert.equal(recordOf(dir).version, "999.0.0");
-	assert.match(run(tempDir(), "upgrade").stdout, /No game here/);
+	assert.match(run(tempDir(), "upgrade").stderr, /No game here/);
 	assert.match(run(tempDir(), "upgrade", "--help").stdout, /^Usage: create-baseplate upgrade/);
 });
 

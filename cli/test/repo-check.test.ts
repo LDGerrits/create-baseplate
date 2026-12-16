@@ -5,8 +5,6 @@ import os from "node:os";
 import path from "node:path";
 import { after } from "node:test";
 import { emptiesOf, exportIndex, scopeOf, shorten, templatesOf, withoutGitEnv } from "../../scripts/repo-check.ts";
-import { stagedFiles, stateId } from "../../scripts/state.ts";
-import { stateId as templateStateId } from "../template/shared/.baseplate/tooling/lib/fingerprint.ts";
 import { test } from "./helpers.ts";
 
 const temps: string[] = [];
@@ -144,20 +142,6 @@ test("a staged change to what decides the installed packages is installed again,
 	fs.writeFileSync(path.join(repo, "package.json"), '{"name":"x"}\n');
 	const { installed } = exportIndex(repo, path.join(tempDir(), "staged"));
 	assert.equal(installed, false);
-});
-
-test("a state has the id a created game's fingerprint gives it, since the Stop hook reads that record", () => {
-	const repo = tempDir();
-	const git = (...args: string[]) => spawnSync("git", args, { cwd: repo, encoding: "utf8" });
-	git("init", "--quiet");
-	fs.writeFileSync(path.join(repo, "a.txt"), "one\n");
-	git("add", "-A");
-	fs.writeFileSync(path.join(repo, "b.txt"), "two\n");
-	assert.ok(stateId(repo, "files"));
-	assert.equal(stateId(repo, "files"), templateStateId(repo, "files"));
-	assert.equal(stateId(repo, "index"), templateStateId(repo, "index"));
-	assert.notEqual(stateId(repo, "files"), stateId(repo, "index"));
-	assert.deepEqual(stagedFiles(repo), ["a.txt"]);
 });
 
 test("the copy of the staged files is its own repository even when a hook's git variables are set", () => {

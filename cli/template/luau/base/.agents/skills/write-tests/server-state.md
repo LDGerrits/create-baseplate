@@ -17,7 +17,8 @@ local function boot(Context: Context, source: LuaSourceContainer)
 end
 
 local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
-	local deadline = os.clock() + (seconds or 5)
+	local limit = seconds or 5
+	local deadline = os.clock() + limit
 	while os.clock() < deadline do
 		local value = check()
 		if value then
@@ -25,7 +26,7 @@ local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
 		end
 		task.wait()
 	end
-	error(`timed out waiting for {what}`)
+	error(`gave up after {limit} s waiting for {what}`)
 end
 
 return {

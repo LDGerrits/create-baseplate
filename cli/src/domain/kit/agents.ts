@@ -172,7 +172,7 @@ function adoption(dir: string): { place: string | undefined; off: Record<string,
 	return { place: undefined, off: {}, known: {} };
 }
 
-export const ADD_PACKAGE = { pnpm: "pnpm add", npm: "npm install", yarn: "corepack yarn add", bun: "bun add" } as const;
+const ADD_PACKAGE = { pnpm: "pnpm add", npm: "npm install", yarn: "corepack yarn add", bun: "bun add" } as const;
 
 function adoptedIntro(dir: string, model: Model, name: string): string {
 	const typescript = model.language === "typescript";
@@ -265,7 +265,7 @@ const WHAT_SIDE = {
 
 const instanceOf = (instance: string[]) => instance.join(".");
 
-export function whereCodeGoes(dir: string, model: Model): string {
+function whereCodeGoes(dir: string, model: Model): string {
 	const typescript = model.language === "typescript";
 	const order = ["server", "client", "shared"];
 	const mounts = model.mounts

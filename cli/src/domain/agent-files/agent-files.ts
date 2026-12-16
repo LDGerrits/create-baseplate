@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DOCS_DIR } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
+import { makeLink } from "../kit/compose.ts";
 import { covers, type Kit, kitOf } from "../kit/kit.ts";
 import { type Pins, readPinFiles, readPins } from "../kit/pins.ts";
 
@@ -77,6 +78,8 @@ export interface AgentFiles {
 	files: Files;
 	clashes: string[];
 	executable: Set<string>;
+	/** The kit's links there, in whatever form. */
+	links: string[];
 }
 
 /** AGENTS.md is composed from sections, so no kit.json path names it. */
@@ -92,7 +95,11 @@ export function syncRoots(kit: Kit): string[] {
 	);
 }
 
+const isLink = (kit: Kit, file: string) => Object.keys(kit.links ?? {}).some((link) => covers(link, file));
+
+/** A link is kept apart (`keepLinks`): what it points to is synced, and on Windows it may be a copy, or git's file. */
 export function isSynced(kit: Kit, file: string): boolean {
+	if (isLink(kit, file)) return false;
 	if (COMPOSED_FILES.includes(file)) return true;
 	if (covers(TOOLING_DIR, file)) return false;
 	return kit.entries.some((entry) => (entry.paths ?? []).some((listed) => covers(listed, file)));
@@ -100,8 +107,12 @@ export function isSynced(kit: Kit, file: string): boolean {
 
 /** `recorded` are files an earlier version synced and may since have dropped from the kit, read for the removal. */
 export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): AgentFiles {
-	const found: AgentFiles = { files: {}, clashes: [], executable: new Set() };
+	const found: AgentFiles = { files: {}, clashes: [], executable: new Set(), links: [] };
+	for (const link of Object.keys(kit.links ?? {})) {
+		if (fs.lstatSync(path.join(dir, link), { throwIfNoEntry: false }) !== undefined) found.links.push(link);
+	}
 	const visit = (relative: string) => {
+		if (isLink(kit, relative)) return;
 		const at = path.join(dir, relative);
 		const stat = fs.lstatSync(at, { throwIfNoEntry: false });
 		if (stat?.isDirectory()) {
@@ -121,7 +132,11 @@ export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): 
 		visit(root + CLASH_SUFFIX);
 	}
 	for (const file of recorded) {
-		if (!(file in found.files) && fs.lstatSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile()) {
+		if (
+			!(file in found.files) &&
+			!isLink(kit, file) &&
+			fs.lstatSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile()
+		) {
 			found.files[file] = fs.readFileSync(path.join(dir, file), "utf8");
 			if ((fs.statSync(path.join(dir, file)).mode & 0o111) !== 0) found.executable.add(file);
 		}
@@ -291,6 +306,23 @@ export function applyPlan(dir: string, plan: SyncPlan, executable: Set<string>) 
 			if (fs.readdirSync(at).length > 0) break;
 			fs.rmdirSync(at);
 		}
+	}
+}
+
+/**
+ * Puts back each of the kit's links that is gone, and refreshes one Windows made as a copy, without the right to
+ * make links. A file in its place is git's, from a clone without links, which `mise run install` makes a link again.
+ */
+export function keepLinks(dir: string, kit: Kit, wanted: string[]) {
+	for (const link of wanted) {
+		const target = kit.links?.[link];
+		const at = path.join(dir, link);
+		const stat = fs.lstatSync(at, { throwIfNoEntry: false });
+		if (target === undefined || stat?.isSymbolicLink() === true || stat?.isFile() === true) continue;
+		if (stat?.isDirectory() === true) {
+			fs.rmSync(at, { recursive: true });
+			fs.cpSync(path.resolve(path.dirname(at), target), at, { recursive: true });
+		} else makeLink(at, target);
 	}
 }
 

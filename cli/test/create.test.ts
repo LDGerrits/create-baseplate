@@ -9,9 +9,24 @@ test("creates a named project an agent can read", () => {
 	const cwd = tempDir();
 	const run = create(cwd, "games/coin-rush", "--no-git", "--language", "typescript");
 	assert.equal(run.status, 0, run.stderr);
-	const result = JSON.parse(run.stdout) as { ok: boolean; name: string; dir: string; nextSteps: string[] };
+	const result = JSON.parse(run.stdout) as {
+		ok: boolean;
+		version: string;
+		name: string;
+		dir: string;
+		nextSteps: string[];
+		warnings: string[];
+	};
 	assert.equal(result.ok, true);
+	assert.equal(
+		result.version,
+		JSON.parse(fs.readFileSync(path.join(path.dirname(CLI), "../package.json"), "utf8")).version,
+	);
 	assert.equal(result.name, "coin-rush");
+	assert.match(
+		result.warnings.join("\n"),
+		/which Codex and Gemini CLI run only once you approve them, and again after they change: in Codex, trust them with \/hooks/,
+	);
 	assert.equal(result.nextSteps[0], "cd games/coin-rush");
 	assert.match(result.nextSteps[1] ?? "", /^node \S+index\.js setup$/);
 
@@ -130,7 +145,10 @@ test("says why the game isn't its own git repo", () => {
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as { git: boolean; warnings: string[] };
 	assert.equal(result.git, false);
-	assert.match(result.warnings.join("\n"), /inside the git repo at .*, so it isn't a repo of its own/);
+	assert.match(
+		result.warnings.join("\n"),
+		/inside the git repo at .*, so it's part of that repo, not one of its own\. To give it a repo of its own, create it somewhere else\./,
+	);
 });
 
 test("refuses flags that npm create kept for itself", () => {
@@ -161,6 +179,25 @@ test("quotes the folder in the next steps", () => {
 	const run = create(cwd, "My Games/coin-rush", "--no-git");
 	assert.equal(run.status, 0, run.stderr);
 	assert.equal(JSON.parse(run.stdout).nextSteps[0], "cd 'My Games/coin-rush'");
+});
+
+test("an existing folder named with capitals or spaces is taken as typed, and only the game's name is slugged", () => {
+	const cwd = tempDir();
+	const project = path.join(cwd, "My Rojo Game");
+	fs.mkdirSync(path.join(project, "src"), { recursive: true });
+	fs.writeFileSync(path.join(project, "default.project.json"), '{"name":"x","tree":{"$path":"src"}}');
+	const refused = spawnSync("node", [CLI, "My Rojo Game", "--json", "--no-install"], { cwd, encoding: "utf8" });
+	assert.equal(refused.status, 1);
+	assert.match(JSON.parse(refused.stdout).error, /My Rojo Game already holds a Roblox project/);
+	assert.deepEqual(fs.readdirSync(cwd), ["My Rojo Game"], "no sibling my-rojo-game");
+
+	fs.mkdirSync(path.join(cwd, "Coin Rush"));
+	const run = create(cwd, "Coin Rush", "--no-git");
+	assert.equal(run.status, 0, run.stderr);
+	const result = JSON.parse(run.stdout) as { name: string; dir: string };
+	assert.equal(result.name, "coin-rush");
+	assert.equal(result.dir, path.join(cwd, "Coin Rush"));
+	assert.ok(!fs.existsSync(path.join(cwd, "coin-rush")));
 });
 
 test("creates into a freshly cloned repo, and commits there", () => {

@@ -12,11 +12,44 @@ export interface Pin {
 
 const unquote = (text: string) => text.trim().replace(/^"(.*)"$|^'(.*)'$/, "$1$2");
 
+/** A TOML line without its comment: from the first `#` outside a string. */
+export function withoutComment(line: string): string {
+	let quote: string | undefined;
+	for (let i = 0; i < line.length; i++) {
+		const char = line[i];
+		if (quote !== undefined) {
+			if (char === "\\" && quote === '"') i++;
+			else if (char === quote) quote = undefined;
+		} else if (char === '"' || char === "'") quote = char;
+		else if (char === "#") return line.slice(0, i).trimEnd();
+	}
+	return line.trimEnd();
+}
+
+export interface ToolEntry {
+	/** The tool's name as mise knows it: `github:rojo-rbx/rojo`. */
+	name: string;
+	/** The name as written in the file, quoted where it needs it. */
+	key: string;
+	/** What follows the `=`, without a comment: `"7.7.1"` or `{ version = "7.7.1", exe = "rojo" }`. */
+	value: string;
+	version: string | undefined;
+}
+
+/** A line of a `[tools]` table, the one parser of them, which the CLI uses too. */
+export function toolEntry(line: string): ToolEntry | undefined {
+	const match = /^\s*("([^"]+)"|'([^']+)'|[\w:.-]+)\s*=\s*(.+)$/.exec(withoutComment(line));
+	const [, key, double, single, value] = match ?? [];
+	if (key === undefined || value === undefined) return undefined;
+	const version = /^"([^"]*)"$|^'([^']*)'$|\bversion\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(value)?.slice(1).find(Boolean);
+	return { name: double ?? single ?? key, key, value, version };
+}
+
 function toolLines(toml: string): string[] {
 	const lines: string[] = [];
 	let inTools = false;
 	for (const raw of toml.split(/\r?\n/)) {
-		const line = raw.replace(/\s+#.*$/, "").trim();
+		const line = withoutComment(raw).trim();
 		if (/^\[.*\]$/.test(line)) inTools = line === "[tools]";
 		else if (inTools && line !== "" && !line.startsWith("#")) lines.push(line);
 	}
@@ -76,12 +109,9 @@ export function managerPins(dir: string): ({ file: string } & Pins) | undefined 
 /** A mise.toml's GitHub-hosted tools by `owner/repo`, lower-cased, with their versions. */
 export function misePins(mise: string): Map<string, string> {
 	const pins = new Map<string, string>();
-	for (const line of toolLines(mise)) {
-		const match = /^"(?:github|aqua|ubi):([\w.-]+\/[\w.-]+)"\s*=\s*(?:"([^"]+)"|\{.*\bversion\s*=\s*"([^"]+)")/.exec(
-			line,
-		);
-		const pinned = match?.[2] ?? match?.[3];
-		if (match?.[1] !== undefined && pinned !== undefined) pins.set(match[1].toLowerCase(), pinned);
+	for (const [name, version] of miseVersions(mise)) {
+		const repo = /^(?:github|aqua|ubi):([\w.-]+\/[\w.-]+)$/.exec(name)?.[1];
+		if (repo !== undefined) pins.set(repo.toLowerCase(), version);
 	}
 	return pins;
 }
@@ -90,10 +120,8 @@ export function misePins(mise: string): Map<string, string> {
 export function miseVersions(mise: string): Map<string, string> {
 	const pins = new Map<string, string>();
 	for (const line of toolLines(mise)) {
-		const match = /^(?:"([^"]+)"|([\w:.-]+))\s*=\s*(?:"([^"]+)"|\{.*\bversion\s*=\s*"([^"]+)")/.exec(line);
-		const name = match?.[1] ?? match?.[2];
-		const pinned = match?.[3] ?? match?.[4];
-		if (name !== undefined && pinned !== undefined) pins.set(name, pinned);
+		const tool = toolEntry(line);
+		if (tool?.version !== undefined) pins.set(tool.name, tool.version);
 	}
 	return pins;
 }

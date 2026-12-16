@@ -13,4 +13,6 @@ export const logger = {
 	error: (text: string) => process.stderr.write(`${pc.red(text)}\n`),
 };
 
-export const printJsonError = (message: string) => console.log(JSON.stringify({ ok: false, error: message }));
+/** Commander starts its messages with "error: ", which the JSON's key already says. */
+export const printJsonError = (message: string) =>
+	console.log(JSON.stringify({ ok: false, error: message.replace(/^error: /, "") }));

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { type PackageManager, packageManagerOf } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { managerPins, type Pins } from "../../../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 import { readRecord } from "../game/origin.ts";
 
@@ -21,9 +22,7 @@ export interface ExistingProject {
 	node: NodeSide | undefined;
 }
 
-export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
-
-export interface NodeSide {
+interface NodeSide {
 	manager: PackageManager;
 	managerVersion: string | undefined;
 	eslint: boolean;
@@ -53,23 +52,6 @@ export function eslintSetup(
 	return { ok: false, problem: undefined, major };
 }
 
-const LOCKFILES: [string, PackageManager][] = [
-	["pnpm-lock.yaml", "pnpm"],
-	["yarn.lock", "yarn"],
-	["bun.lock", "bun"],
-	["bun.lockb", "bun"],
-	["package-lock.json", "npm"],
-];
-
-export function packageManagerOf(
-	field: unknown,
-	files: string[],
-): { manager: PackageManager; version: string | undefined } {
-	const named = typeof field === "string" ? /^(pnpm|npm|yarn|bun)@(\d[^+\s]*)/.exec(field) : null;
-	if (named?.[1] !== undefined) return { manager: named[1] as PackageManager, version: named[2] };
-	return { manager: LOCKFILES.find(([file]) => files.includes(file))?.[1] ?? "npm", version: undefined };
-}
-
 const PACKAGES = new Set(["Packages", "ServerPackages", "DevPackages", "node_modules", "include", "out", "build"]);
 
 const readJson = (file: string): unknown => {
@@ -80,7 +62,7 @@ const readJson = (file: string): unknown => {
 	}
 };
 
-export function mappedSources(project: unknown, dir: string): string[] {
+function mappedSources(project: unknown, dir: string): string[] {
 	const found = new Set<string>();
 	const visit = (node: unknown) => {
 		if (typeof node !== "object" || node === null) return;
@@ -133,7 +115,11 @@ export function detectProject(dir: string): ExistingProject | undefined {
 		return undefined;
 	}
 	const project = projectFile === undefined ? undefined : readJson(path.join(dir, projectFile));
-	const { manager: packageManager, version: managerVersion } = packageManagerOf(pkg?.packageManager, files);
+	const detected = packageManagerOf(dir, pkg?.packageManager);
+	const managerVersion = detected.version;
+	// Nothing names a manager: npm, as `npm install` is what such a project's owner runs. Adopt's first
+	// install then writes npm's lockfile, which the tooling reads from then on.
+	const packageManager = detected.lockfile === undefined && managerVersion === undefined ? "npm" : detected.manager;
 	const eslint = eslintSetup({ ...pkg?.dependencies, ...pkg?.devDependencies }.eslint, files);
 	const node: NodeSide | undefined =
 		pkg === undefined

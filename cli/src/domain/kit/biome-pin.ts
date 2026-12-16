@@ -13,7 +13,7 @@ import {
 	withLockBlocks,
 } from "./mise-file.ts";
 
-export const BIOME_TOOL = "aqua:biomejs/biome";
+const BIOME_TOOL = "aqua:biomejs/biome";
 
 const hasBiomeConfig = (dir: string) =>
 	["biome.json", "biome.jsonc"].some((file) => fs.existsSync(path.join(dir, file)));

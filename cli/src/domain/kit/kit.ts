@@ -17,7 +17,7 @@ export interface KitEntry {
 	when?: Condition;
 }
 
-export interface KitEdit {
+interface KitEdit {
 	when?: Condition;
 	file: string;
 	from: string;
@@ -35,11 +35,16 @@ export interface Kit {
 	tools?: KitName[];
 	ownedTools?: string[];
 	packages?: KitName[];
+	/** The template's symbolic links (`.claude/skills`), by path, with their targets. */
+	links?: Record<string, string>;
 }
 
 export const TASKS_FILE = ".baseplate/tooling/tasks.toml";
 
-export const kitOf = (language: Language): Kit => JSON.parse(fs.readFileSync(templateKit(language), "utf8")) as Kit;
+export const kitOf = (language: Language): Kit => ({
+	...(JSON.parse(fs.readFileSync(templateKit(language), "utf8")) as Kit),
+	links: baseLinks(language),
+});
 
 export function fieldOf(model: GameModel, field: string): unknown {
 	let value: unknown = model;

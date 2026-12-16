@@ -17,6 +17,8 @@ export async function installDependencies(
 	onStep: (step: string) => void = () => {},
 	/** The game is committed, so its files and lockfiles are the user's to change. */
 	committed = false,
+	/** A project that existed before Baseplate, whose `mise run install` installs its packages with its own package manager. */
+	adopted = false,
 ): Promise<string | undefined> {
 	const frozen = committed || fs.existsSync(path.join(dir, "pnpm-lock.yaml"));
 	const steps: [string, string[]][] = [
@@ -25,7 +27,7 @@ export async function installDependencies(
 		[`Installing the tools (${TOOLS[language]})`, ["install"]],
 		["Installing the kit's packages", KIT_PACKAGES],
 		// A starter ships a complete lockfile and installs from it. An empty project's package.json comes without one, so pnpm resolves it (it freezes the lockfile where CI=true).
-		...(fs.existsSync(path.join(dir, "package.json"))
+		...(!adopted && fs.existsSync(path.join(dir, "package.json"))
 			? ([
 					[
 						"Installing the packages",
@@ -34,7 +36,8 @@ export async function installDependencies(
 				] as [string, string[]][])
 			: []),
 		["Generating files and setting up the hooks", ["run", "install"]],
-		...(!committed && fs.existsSync(path.join(dir, "biome.json"))
+		// An adopted project's files are its owner's, formatted or not as they keep them.
+		...(!committed && !adopted && fs.existsSync(path.join(dir, "biome.json"))
 			? ([["Formatting", ["exec", "--", "biome", "check", "--write", "--no-errors-on-unmatched", "."]]] as [
 					string,
 					string[],

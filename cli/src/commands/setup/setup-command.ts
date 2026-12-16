@@ -15,8 +15,9 @@ import { PLACES } from "../../domain/places/place-steps.ts";
 export const SETUP_HELP = `Usage: create-baseplate setup
 
 Run in a game whose tools aren't installed: one created without mise or with --no-install, one whose
-install failed, or a fresh clone. Offers to install mise if it's missing, installs the tools and
-packages, and makes the first commit if the game has none. Safe to rerun.`;
+install failed, or a fresh clone, of a game create-baseplate made or a project it was added to. Offers
+to install mise if it's missing, installs the tools and packages, and makes the first commit if a game
+create-baseplate made has none. Safe to rerun.`;
 
 export async function runSetup(dir: string): Promise<number> {
 	const fail = (message: string) => {
@@ -24,8 +25,9 @@ export async function runSetup(dir: string): Promise<number> {
 		return 1;
 	};
 	const origin = readOrigin(dir);
-	if (origin === undefined || origin.adopted !== undefined || !isLanguage(origin.language))
-		return fail("No game here: run create-baseplate setup in the top folder of a game created by create-baseplate.");
+	if (origin === undefined || !isLanguage(origin.language))
+		return fail("No game here: run setup in the top folder of a game create-baseplate made or adopted.");
+	const adopted = origin.adopted !== undefined;
 
 	let mise = findMise();
 	if (!mise.found && process.stdin.isTTY && process.stdout.isTTY) mise = await offerMise(dir);
@@ -46,11 +48,13 @@ export async function runSetup(dir: string): Promise<number> {
 		origin.language,
 		(step) => spinner.message(step),
 		isTracked(dir, "mise.toml"),
+		adopted,
 	);
 	spinner.stop(error === undefined ? "Installed the tools and packages" : "Install failed");
 	if (error !== undefined) return fail(`${error}\nFix it, then run setup again.`);
 
-	const commits = hasNoCommits(dir);
+	// Adopting a project leaves what to commit to its owner, who has work of their own in it.
+	const commits = !adopted && hasNoCommits(dir);
 	if (commits) {
 		if (!hasGitIdentity(dir))
 			return fail(
@@ -67,6 +71,10 @@ export async function runSetup(dir: string): Promise<number> {
 		logger.warn(
 			`mise is in ${mise.addedToPath}, which isn't on your PATH yet: add it (https://mise.jdx.dev/getting-started.html), then open a new terminal.`,
 		);
+	if (adopted) {
+		logger.success("Ready. Check it with: mise run check.");
+		return 0;
+	}
 	const place = origin.addOns.places === "multi" ? (PLACES[0] ?? "") : "";
 	const unchecked = commits ? "" : "Check it with: mise run check. ";
 	const dev = place === "" ? "mise run dev" : `mise run dev ${place}`;
