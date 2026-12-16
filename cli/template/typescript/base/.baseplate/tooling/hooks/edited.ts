@@ -3,13 +3,24 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { gameModel, mappedIn } from "../lib/game.ts";
+import { installPackages } from "./deps.ts";
 import { fixable, type Linted, lintViaServer } from "./eslint-server.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { hintsFor } from "./hints.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
 import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
 import { writtenSourceProblems } from "./source-problems.ts";
-import { generatedWrites, isShell, lockTools, movesFiles, runsCheck, shellStarted, writtenSince } from "./written.ts";
+import {
+	changesTree,
+	generatedWrites,
+	isShell,
+	lockTools,
+	movesFiles,
+	noteWrites,
+	runsCheck,
+	shellStarted,
+	writtenSince,
+} from "./written.ts";
 
 const FORMATS = /\.(ts|tsx|js|mjs|cjs|json|jsonc)$/;
 const lints = (file: string, roots: readonly string[]) =>
@@ -173,6 +184,9 @@ if (import.meta.main) {
 		const since = shellStarted(root);
 		if (since === undefined) process.exit(0);
 		raw = writtenSince(root, since);
+		if (raw.length > 0) noteWrites(root);
+		// What a checkout, pull or merge brings in is someone else's work.
+		if (changesTree(command)) process.exit(0);
 		if (runsCheck(command)) {
 			const covered = filesToCheck(raw, root, root).filter((file) => fs.existsSync(path.join(root, file)));
 			const ran =
@@ -190,6 +204,7 @@ if (import.meta.main) {
 		moved = movesFiles(command);
 	} else {
 		raw = editedFiles(payload).map((file) => path.relative(root, path.resolve(start, file)).split(path.sep).join("/"));
+		if (raw.length > 0) noteWrites(root);
 		written = filesToCheck(raw, root, root);
 	}
 	const locked = [...overwritten, ...lockTools(root, raw)];
@@ -213,6 +228,7 @@ if (import.meta.main) {
 	const roots = gameModel(root).roots;
 	const typeChecks = wantsTypes && (moved || files.some((file) => lints(file, roots)));
 	process.chdir(root);
+	installPackages(root, 20_000);
 	if (process.env.NODE_COMPILE_CACHE === undefined) {
 		module.enableCompileCache?.(path.join(root, ".baseplate/tooling/node_modules/.cache/node-compile-cache"));
 	}

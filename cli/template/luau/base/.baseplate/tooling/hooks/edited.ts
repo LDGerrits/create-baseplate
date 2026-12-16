@@ -4,11 +4,23 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { gameModel } from "../lib/game.ts";
+import { ROBLOX_TYPES } from "../scripts/luau-types.ts";
+import { installPackages } from "./deps.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
 import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
 import { writtenSourceProblems } from "./source-problems.ts";
-import { generatedWrites, isShell, lockTools, movesFiles, runsCheck, shellStarted, writtenSince } from "./written.ts";
+import {
+	changesTree,
+	generatedWrites,
+	isShell,
+	lockTools,
+	movesFiles,
+	noteWrites,
+	runsCheck,
+	shellStarted,
+	writtenSince,
+} from "./written.ts";
 
 const LUAU = /\.luau?$/;
 const under = (folders: readonly string[], file: string) => folders.some((folder) => file.startsWith(`${folder}/`));
@@ -213,6 +225,9 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		const since = shellStarted(root);
 		if (since === undefined) process.exit(0);
 		raw = writtenSince(root, since);
+		if (raw.length > 0) noteWrites(root);
+		// What a checkout, pull or merge brings in is someone else's work.
+		if (changesTree(command)) process.exit(0);
 		if (runsCheck(command)) {
 			const covered = filesToCheck(raw, root, root).filter((file) => fs.existsSync(path.join(root, file)));
 			const ran =
@@ -230,6 +245,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		moved = movesFiles(command);
 	} else {
 		raw = editedFiles(payload).map((file) => path.relative(root, path.resolve(start, file)).split(path.sep).join("/"));
+		if (raw.length > 0) noteWrites(root);
 		written = filesToCheck(raw, root, root);
 	}
 	const locked = [...overwritten, ...lockTools(root, raw)];
@@ -256,6 +272,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		process.exit(0);
 	}
 	process.chdir(root);
+	installPackages(root, 20_000);
 
 	const model = gameModel(root);
 	const luau = files.filter((file) => LUAU.test(file));
@@ -300,7 +317,9 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		} catch {}
 	}
 	if (linted.length > 0 && wantsTypes) {
-		if (sourcemapStale(files, known, root, model.roots)) regenerate(root);
+		// A new clone or worktree has neither the sourcemap nor Roblox's types until `generate` writes them.
+		if (known.size === 0 || !fs.existsSync(ROBLOX_TYPES) || sourcemapStale(files, known, root, model.roots))
+			regenerate(root);
 		await regenerated(root);
 		const analyzed = await output(
 			"node",

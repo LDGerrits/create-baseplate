@@ -1,6 +1,9 @@
 # Written by scripts/share.ts: each base's copies of shared/.
 /*/base/.agents/hooks/run
 /*/base/.baseplate/tooling/hooks/check.ts
+/*/base/.baseplate/tooling/hooks/commit-hook.test.ts
+/*/base/.baseplate/tooling/hooks/deps.test.ts
+/*/base/.baseplate/tooling/hooks/deps.ts
 /*/base/.baseplate/tooling/hooks/guard.ts
 /*/base/.baseplate/tooling/hooks/project.test.ts
 /*/base/.baseplate/tooling/hooks/project.ts

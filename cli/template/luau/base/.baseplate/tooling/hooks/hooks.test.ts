@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { changedFiles, failureOutput, wantsCheck } from "./check.ts";
+import { changedFiles, failureOutput, MAX_BLOCKS, readFailedStop, wantsCheck } from "./check.ts";
 import {
 	biomeProblems,
 	editedFiles,
@@ -287,17 +287,23 @@ test("Cursor's stop runs the check only after a finished turn, a few times", () 
 	assert.equal(wantsCheck("claude", {}), true);
 });
 
-test("a failing check sends the agent back once, then tells the user", () => {
-	assert.deepEqual(failureOutput("claude", {}, "boom"), { decision: "block", reason: expect("boom") });
-	assert.deepEqual(failureOutput("copilot", { stop_hook_active: false }, "boom"), {
-		decision: "block",
-		reason: expect("boom"),
-	});
-	assert.deepEqual(failureOutput("gemini", {}, "boom"), { decision: "deny", reason: expect("boom") });
-	assert.deepEqual(failureOutput("cursor", { status: "completed" }, "boom"), { followup_message: expect("boom") });
-	assert.match(JSON.stringify(failureOutput("claude", { stop_hook_active: true }, "boom")), /systemMessage/);
-	assert.match(JSON.stringify(failureOutput("gemini", { stop_hook_active: true }, "boom")), /systemMessage/);
-	assert.equal(failureOutput("copilot", { stop_hook_active: true }, "boom"), undefined);
+test("a failing check sends the agent back while it changes the files, then tells the user", () => {
+	const once = { wrote: true, blocks: 1 };
+	assert.deepEqual(failureOutput("claude", "boom", once), { decision: "block", reason: expect("boom") });
+	assert.deepEqual(failureOutput("copilot", "boom", once), { decision: "block", reason: expect("boom") });
+	assert.deepEqual(failureOutput("gemini", "boom", once), { decision: "deny", reason: expect("boom") });
+	assert.deepEqual(failureOutput("cursor", "boom", once), { followup_message: expect("boom") });
+	const again = { wrote: true, blocks: MAX_BLOCKS };
+	assert.deepEqual(failureOutput("claude", "boom", again), { decision: "block", reason: expect("boom") });
+	const over = { wrote: true, blocks: MAX_BLOCKS + 1 };
+	assert.match(JSON.stringify(failureOutput("claude", "boom", over)), /systemMessage/);
+	assert.match(JSON.stringify(failureOutput("gemini", "boom", over)), /systemMessage/);
+	assert.equal(failureOutput("copilot", "boom", over), undefined);
+	const theirs = JSON.stringify(failureOutput("claude", "boom", { wrote: false, blocks: 1 }));
+	assert.match(theirs, /files you haven't changed since you last stopped/);
+	assert.doesNotMatch(theirs, /after your changes/);
+	assert.deepEqual(readFailedStop("abc 3"), { tree: "abc", blocks: 3 });
+	assert.equal(readFailedStop(""), undefined);
 });
 const expect = (output: string) =>
 	`\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${output}`;
@@ -334,7 +340,7 @@ test("the hook shim and the commit hook put Rokit's, Aftman's and Foreman's shim
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "shims-"));
 	const bin = path.join(home, "bin");
 	fs.mkdirSync(bin);
-	fs.writeFileSync(path.join(bin, "mise"), '#!/bin/sh\nprintf "%s" "$PATH"\n', { mode: 0o755 });
+	fs.writeFileSync(path.join(bin, "mise"), '#!/bin/sh\n[ "$1" = run ] || printf "%s" "$PATH"\n', { mode: 0o755 });
 	const shims = [".rokit", ".aftman", ".foreman"].map((tool) => path.join(home, tool, "bin"));
 	const start = [...shims, bin, "/usr/bin", "/bin"];
 	const root = path.join(import.meta.dirname, "../../..");

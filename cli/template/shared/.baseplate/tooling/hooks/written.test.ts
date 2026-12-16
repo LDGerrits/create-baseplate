@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { generatedWrites, SHELL_TOOLS } from "./written.ts";
+import { changesTree, generatedWrites, SHELL_TOOLS } from "./written.ts";
 
 const SETTINGS = path.join(import.meta.dirname, "../../../.claude/settings.json");
 
@@ -31,5 +31,33 @@ test("Claude Code's hooks and allowed commands cover each of its shell tools", {
 	const allowed = settings.permissions.allow;
 	for (const rule of allowed.filter((one) => one.startsWith("Bash("))) {
 		assert.ok(allowed.includes(rule.replace(/^Bash\(/, "PowerShell(")), rule);
+	}
+});
+
+test("knows the git commands that bring in others' files, which the edit hook leaves alone", () => {
+	for (const command of [
+		"git checkout main",
+		"git switch -c fix",
+		"git pull --rebase",
+		"git -C . merge origin/main",
+		"git stash pop",
+		"git restore src/a.ts",
+		"git fetch && git rebase origin/main",
+		"git reset --hard HEAD~1",
+		"git cherry-pick abc123",
+		"git revert HEAD",
+		"git am fix.patch",
+	]) {
+		assert.equal(changesTree(command), true, command);
+	}
+	for (const command of [
+		"git status",
+		"git commit -m 'checkout the shop'",
+		"git add -A",
+		"git diff",
+		"echo git checkout main",
+		"sed -i 's/a/b/' src/a.ts",
+	]) {
+		assert.equal(changesTree(command), false, command);
 	}
 });

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { GENERATED, type Payload } from "./guard.ts";
+import { base, commandsIn, commandWords } from "./shell-words.ts";
 
 const HALF_THE_EDIT_HOOKS_TIMEOUT_MS = 15_000;
 
@@ -30,9 +31,57 @@ export function stampShell(root: string) {
 
 export const shellStarted = (root: string) => fs.statSync(stampFile(root), { throwIfNoEntry: false })?.mtimeMs;
 
+const writesFile = (root: string) =>
+	path.join(root, ".baseplate", "tooling", "node_modules", ".cache", "baseplate-agent-wrote");
+
+/** Notes that the agent wrote files, for the stop hook to tell its own changes from others'. */
+export function noteWrites(root: string) {
+	try {
+		fs.mkdirSync(path.dirname(writesFile(root)), { recursive: true });
+		fs.writeFileSync(writesFile(root), "");
+	} catch {}
+}
+
+/** Whether the agent wrote files since the last stop, which this stop takes. */
+export function tookWrites(root: string): boolean {
+	try {
+		fs.rmSync(writesFile(root));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 export const runsCheck = (command: string) =>
 	/(^|[;&|(]|\n)\s*mise\s+(run|r)\s+(-q\s+|--quiet\s+)?(check|ci)\b/.test(command) ||
 	/(^|[;&|(]|\n)\s*mise\s+x\s+--\s+node\s+\.baseplate\/tooling\/scripts\/check/.test(command);
+
+// Git commands that bring in files someone else wrote, which aren't the agent's to fix.
+const TREE_CHANGES = new Set([
+	"checkout",
+	"switch",
+	"pull",
+	"merge",
+	"rebase",
+	"reset",
+	"stash",
+	"restore",
+	"revert",
+	"cherry-pick",
+	"am",
+]);
+// Git's own options that take the next word as their value: `git -C game pull`.
+const GIT_VALUE_FLAGS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace"]);
+
+export function changesTree(command: string): boolean {
+	return commandsIn(command).some((words) => {
+		const [first = "", ...rest] = commandWords(words);
+		if (base(first) !== "git") return false;
+		let i = 0;
+		while ((rest[i] ?? "").startsWith("-")) i += GIT_VALUE_FLAGS.has(rest[i] ?? "") ? 2 : 1;
+		return TREE_CHANGES.has(rest[i] ?? "");
+	});
+}
 
 export const movesFiles = (command: string) => /(^|[;&|(]|\n)\s*(git\s+)?(mv|rm)\s/.test(command);
 const SOURCES = ["src", "tests", "world", "projects", "scripts", ".agents"];
