@@ -19,7 +19,7 @@ Both also have `t`, Janitor and Signal. Each library arrives wired in and tested
 | Managed | `--managed` | `full` (default), `partial` |
 
 ```sh
-pnpm create baseplate my-game --language typescript --places multi
+npm create baseplate@latest my-game -- --language typescript --places multi
 ```
 
 CI creates a game of every combination of the choices.

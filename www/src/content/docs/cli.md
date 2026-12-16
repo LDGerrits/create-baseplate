@@ -4,8 +4,8 @@ description: Every flag of create-baseplate, and how agents use it.
 ---
 
 ```sh
-pnpm create baseplate [dir] [flags]
 npm create baseplate@latest [dir] -- [flags]
+pnpm create baseplate [dir] [flags]
 ```
 
 With npm, the flags go after `--`: npm reads flags before it as its own, and the CLI stops with an error when that happens.
@@ -29,7 +29,7 @@ In a terminal it asks what no flag answers: the name, the language, whether to s
 
 ## For agents
 
-`pnpm create baseplate my-game --json` prints one line:
+`npm create baseplate@latest my-game -- --json` prints one line:
 
 ```json
 {
@@ -66,7 +66,7 @@ npx create-baseplate setup
 ## An empty project
 
 ```sh
-pnpm create baseplate my-game --start empty [--language typescript]
+npm create baseplate@latest my-game -- --start empty [--language typescript]
 ```
 
 `--start empty` makes a Rojo project and gives it the agent kit, without the starter game: the check, the commit and edit hooks, the guard, the tasks, and the skills that don't need the starter (`drive-studio`, `edit-world`, `upgrade`). The code is `src/server`, `src/client` and `src/shared`, which `default.project.json` mounts on `ServerScriptService`, `StarterPlayerScripts` and `ReplicatedStorage`, with a greeting each side prints; Studio keeps the place and its map. It has no libraries (no Wally in a Luau project; no Flamework or React in a roblox-ts one), no tests or UI stories and no Renovate setup, and its `AGENTS.md` says so: where code goes is written from the project file, and the agent is told to ask before adding a framework. The check runs what the project has, and its success line names what it didn't run (`not run: format (no biome.json), test (no specs), ui (no stories)`). It takes neither `--places multi` nor `--managed full` (`--managed partial` and `--places single` are what it already is) and asks neither question, and its map can't be in files or its game in several places: use the starter for those. Its record in `.baseplate/project.json` has `"start": "empty"` and no `addOns`, and `sync` keeps its agent files current as it does any game's. [The layout](/layout/#an-empty-project) lists what it holds.
@@ -74,9 +74,9 @@ pnpm create baseplate my-game --start empty [--language typescript]
 ## Adding Baseplate to an existing project
 
 ```sh
-pnpm create baseplate adopt [dir]               # the full agent kit, for the project as it is
-pnpm create baseplate adopt [dir] --tools-only  # the tooling and the check alone
-pnpm create baseplate adopt [dir] --agents claude,codex  # the agent tools to set it up for
+npm create baseplate@latest adopt [dir]                  # the full agent kit, for the project as it is
+npm create baseplate@latest adopt [dir] -- --tools-only  # the tooling and the check alone
+npm create baseplate@latest adopt [dir] -- --agents claude,codex  # the agent tools to set it up for
 ```
 
 `adopt` gives a project that Rojo already builds, in Luau or roblox-ts, the same agent kit as an [empty project](#an-empty-project) has, and leaves its code and layout as they are. The kit is what the project qualifies for: the check and its tasks, the commit and edit hooks, the guard, the skills that don't need the starter, and `AGENTS.md`, whose "Where code goes" is written from the project's own `default.project.json`. Your agent can [play the game](/testing/#playing-the-game) with `mise run play`. A project with specs and Jest (Wally's `jsdotlua/jest`, or `@rbxts/jest`) also gets the `write-tests` skill, the `r-engine` engine emulator and `mise run test`; `build-ui` and `mise run test:engine` stay with the starter, since they stand on its UI libraries, its layout and its jest-roblox setup. A Luau place saved in Studio without a project file becomes a project first, partially managed: Rojo's syncback writes the scripts (and whatever else is there) of `ServerScriptService`, `ReplicatedStorage`, `ReplicatedFirst` and StarterPlayer's script folders into `src/`, `default.project.json` maps the ones that hold anything, and the place keeps the world, as Studio saved it. Scripts elsewhere (in `Workspace`, `StarterGui`, any other service) stay in the place, and a warning lists them, as Lune reads them from the place; another lists the scripts syncback kept inside a binary `.rbxm`, as it does a model whose children share names, with how to have them as files. That needs Rojo 7.7 or later (syncback), so not with `--no-install` or an older Rojo pinned; two children of the same name straight in a code service stop it, with which to rename. With several places, `--place <file>` names the one in the folder; `.baseplate/project.json` records it as `place`. Run in a Roblox project's folder, or given one (a `*.project.json`, a Rokit, Aftman or Foreman file, `wally.toml`, roblox-ts in `package.json` or a saved place), `create-baseplate` asks whether to add the agent setup, the tools only, or create a new game in another folder; adding the agent setup asks only which coding agents to set it up for, since the project's own files settle the rest, and the flags that shape a new game (`--language`, `--start`, the shape's) are ignored. Without a terminal it stops and names `adopt`, rather than create `my-game` inside the project. In a Baseplate game, it names `create-baseplate upgrade`.

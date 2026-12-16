@@ -17,7 +17,7 @@ hero:
 ---
 
 ```sh
-pnpm create baseplate my-game
+npm create baseplate@latest my-game
 ```
 
 Baseplate creates a Roblox game in [Luau](/luau/) or TypeScript ([roblox-ts](https://roblox-ts.com)) that coding agents such as Claude Code, Codex, Cursor, Copilot and Gemini CLI can work on well:
@@ -28,6 +28,6 @@ Baseplate creates a Roblox game in [Luau](/luau/) or TypeScript ([roblox-ts](htt
 - **Hooks that catch mistakes.** After each file an agent writes, a hook hands back that file's problems; before it ends its turn, the whole check runs. Hooks also block edits to generated files and stop publishing, Studio's Open Cloud tools and code that reaches live data. They're guard rails, not a sandbox: keep the agent's permissions narrow too.
 - **The world in files, if you want it.** With full management, Studio edits the map and syncback writes it into `world/`, as models git diffs and merges as text, apart from the code.
 
-Start from a starter game with the recommended stack, or from an empty project with only the agent setup (`--start empty`). A game you already have gets the same setup with `pnpm create baseplate adopt`, or `pnpm create baseplate` in its folder: a Rojo project in either language, or a Luau place saved from Studio, with its code left as it is. The check records the problems the code has today and fails only on new ones ([adopting](/cli/#adding-baseplate-to-an-existing-project)).
+Start from a starter game with the recommended stack, or from an empty project with only the agent setup (`--start empty`). A game you already have gets the same setup with `npm create baseplate@latest adopt`, or `npm create baseplate@latest` in its folder: a Rojo project in either language, or a Luau place saved from Studio, with its code left as it is. The check records the problems the code has today and fails only on new ones ([adopting](/cli/#adding-baseplate-to-an-existing-project)).
 
 `create-baseplate upgrade` moves a game to the latest release, merging your edits to its agent files and saying what changed; `mise run doc` reads these docs offline, for the game's version, and `mise run doctor` says what's broken in the setup and how to fix it.

@@ -202,7 +202,7 @@ button {
 }
 
 .act {
-	width: min(100%, 31rem);
+	width: min(100%, 36rem);
 	margin: 0 auto;
 	display: flex;
 	flex-direction: column;

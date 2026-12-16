@@ -7,8 +7,8 @@ Baseplate creates a Roblox game, in TypeScript (roblox-ts) or Luau, that coding 
 > Not published yet.
 
 ```sh
-pnpm create baseplate my-game      # asks a few questions
-pnpm create baseplate my-game --yes  # takes the defaults: what agents and scripts use
+npm create baseplate@latest my-game          # asks a few questions
+npm create baseplate@latest my-game -- --yes  # takes the defaults: what agents and scripts use
 ```
 
 It creates the game, makes it a git repo, and installs everything with [mise](https://mise.jdx.dev). `--json` prints one machine-readable result; `--no-git` and `--no-install` skip those steps.
