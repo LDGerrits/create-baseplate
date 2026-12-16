@@ -17,7 +17,7 @@ Each problem comes with the command that fixes it.
 - **npm ignores the flags.** `npm create` takes them as its own. Run `npx create-baseplate my-game --yes`, or put them after `--`: `npm create baseplate my-game -- --yes`.
 - **"Please tell me who you are".** Set git's name and email: `git config --global user.name "…"` and `git config --global user.email "…"`, then commit.
 - **The first commit failed.** The game is created but not committed, because its check failed. Fix what it printed, then commit.
-- **"The game is inside the git repo at …".** A folder above it is a git repository. Create the game somewhere else.
+- **"The game is inside the git repo at …".** A folder above it is a git repository, so the game is part of that one and makes no commit of its own. To give it a repo of its own, create it somewhere else.
 
 ## Tools and packages
 

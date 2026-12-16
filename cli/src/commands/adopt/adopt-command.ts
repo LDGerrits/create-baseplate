@@ -4,6 +4,7 @@ import { Command, CommanderError } from "commander";
 import spawn from "cross-spawn";
 import pc from "picocolors";
 import { type Known, knownSummary } from "../../../template/shared/.baseplate/tooling/lib/rules.ts";
+import { cliCommand, shellWord } from "../../base/cli-command.ts";
 import { logger, logToStderr, printJsonError } from "../../base/logger.ts";
 import { progress } from "../../base/progress.ts";
 import { run } from "../../base/run.ts";
@@ -122,9 +123,12 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		return 1;
 	};
 	const detected = detectProject(options.dir);
+	if (!fs.existsSync(options.dir)) {
+		return fail(`${options.dir} doesn't exist. To start a game there, run ${cliCommand(shellWord(options.dir))}.`);
+	}
 	if (detected === undefined) {
 		return fail(
-			`${options.dir} holds no Roblox project (no *.project.json, rokit.toml, aftman.toml, foreman.toml or wally.toml). To start one, run create-baseplate with a new folder.`,
+			`${options.dir} holds no Roblox project (no *.project.json, rokit.toml, aftman.toml, foreman.toml, wally.toml, package.json with roblox-ts, or .rbxl or .rbxlx place). To start a new game instead, run ${cliCommand("my-game")}.`,
 		);
 	}
 	const problem = adoptionProblem(detected, options.place, options.dir);
@@ -133,7 +137,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	if (already) {
 		const nextSteps = [
 			"mise run install   (finishes the setup, if it isn't)",
-			"create-baseplate sync   (brings its files to this version)",
+			"mise run upgrade   (brings its files to the latest version)",
 		];
 		const message = `${options.dir} already has Baseplate (adopted ${detected.adopted}). Nothing was changed.`;
 		if (options.json) {
@@ -238,7 +242,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	}
 	if (place !== undefined && extracted === undefined && canInstall) {
 		return fail(
-			`Baseplate's files are in ${options.dir}, but making the Rojo project from ${place} failed, so the project has no project file yet. ${extractError ?? installError ?? ""}\nFix that, then run create-baseplate adopt again.`,
+			`Baseplate's files are in ${options.dir}, but making the Rojo project from ${place} failed, so the project has no project file yet. ${extractError ?? installError ?? ""}\nFix that, then run ${cliCommand(`adopt ${shellWord(options.dir)}`)} again.`,
 		);
 	}
 	if (place !== undefined && !canInstall) {
@@ -302,7 +306,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 					"mise run install",
 					"mise exec -- node .baseplate/tooling/scripts/baseline.ts",
 					...(options.adoption === "agents"
-						? ["create-baseplate sync   (writes what the baseline recorded into AGENTS.md)"]
+						? ["mise run upgrade   (writes what the baseline recorded into AGENTS.md)"]
 						: []),
 				]),
 		"mise run check",

@@ -11,7 +11,7 @@ export function initGit(dir: string): string | undefined {
 	const inside = git(dir, "rev-parse", "--show-toplevel");
 	if (inside.status === 0 && fs.realpathSync(inside.stdout.trim()) === fs.realpathSync(dir)) return undefined;
 	if (inside.status === 0) {
-		return `The game is inside the git repo at ${inside.stdout.trim()}, so it isn't a repo of its own. To make it one, run git init in it.`;
+		return `The game is inside the git repo at ${inside.stdout.trim()}, so it's part of that repo, not one of its own. To give it a repo of its own, create it somewhere else.`;
 	}
 	const init = git(dir, "init", "--quiet", "--initial-branch", "main");
 	return init.status === 0 ? undefined : `git init failed, so the game isn't a git repo:\n${init.stderr.trim()}`;

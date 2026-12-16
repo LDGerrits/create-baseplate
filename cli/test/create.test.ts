@@ -145,7 +145,10 @@ test("says why the game isn't its own git repo", () => {
 	assert.equal(run.status, 0, run.stderr);
 	const result = JSON.parse(run.stdout) as { git: boolean; warnings: string[] };
 	assert.equal(result.git, false);
-	assert.match(result.warnings.join("\n"), /inside the git repo at .*, so it isn't a repo of its own/);
+	assert.match(
+		result.warnings.join("\n"),
+		/inside the git repo at .*, so it's part of that repo, not one of its own\. To give it a repo of its own, create it somewhere else\./,
+	);
 });
 
 test("refuses flags that npm create kept for itself", () => {

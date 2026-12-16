@@ -436,7 +436,11 @@ test("sync of an empty project and an adopted one reads the project's own files"
 test("adopt refuses what it can't take yet, and create points an existing project to adopt", () => {
 	const mise = rojoProject({ "mise.toml": "[tools]\n" });
 	assert.match(JSON.parse(adopt(mise).stdout).error, /already has a mise\.toml/);
-	assert.match(JSON.parse(adopt(tempDir()).stdout).error, /holds no Roblox project/);
+	assert.match(JSON.parse(adopt(tempDir()).stdout).error, /holds no Roblox project \(.*roblox-ts.*\.rbxl/);
+	assert.match(
+		JSON.parse(adopt(path.join(tempDir(), "missing")).stdout).error,
+		/missing doesn't exist\. To start a game there, run /,
+	);
 
 	const place = path.join(tempDir(), "old");
 	fs.mkdirSync(place);
