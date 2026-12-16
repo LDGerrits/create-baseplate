@@ -53,7 +53,7 @@ Each file your agent writes is checked at once, and before it finishes, `mise ru
 ## And the rest
 
 - **Rules it can't break.** Hooks refuse what only you should decide, like publishing or turning a check off, and tell the agent why.
-- **A working start.** The starter game comes with its libraries wired in and tested. Or start from an empty project with only the agent setup.
+- **Libraries chosen for you.** The starter is a few files with its libraries wired in and tested. Or start from an empty project with only the agent setup.
 - **The map in files,** so an agent can read it and git can merge it. Or keep it in Studio.
 - **Kept up to date.** Every tool is pinned, and `mise run upgrade` moves the game to the latest release, keeping your edits.
 
