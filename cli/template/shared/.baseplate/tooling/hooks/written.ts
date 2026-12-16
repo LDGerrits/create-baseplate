@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { type GameModel, gameModel } from "../lib/game.ts";
 import { GENERATED, type Payload } from "./guard.ts";
 import { base, commandsIn, commandWords } from "./shell-words.ts";
 
@@ -98,7 +99,12 @@ const SKIPPED = new Set([
 
 const ROOT_FILES_ONLY = "";
 
-export function writtenSince(root: string, since: number): string[] {
+/** The files written since `since`: at the root, and in the code and test folders the project has besides the usual ones. */
+export function writtenSince(
+	root: string,
+	since: number,
+	model: Pick<GameModel, "roots" | "tests"> = gameModel(root),
+): string[] {
 	const found: string[] = [];
 	const walk = (dir: string) => {
 		let entries: fs.Dirent[];
@@ -120,7 +126,8 @@ export function writtenSince(root: string, since: number): string[] {
 		}
 	};
 	walk(ROOT_FILES_ONLY);
-	for (const dir of SOURCES) walk(dir);
+	const folders = [...new Set([...SOURCES, ...model.roots, ...model.tests])];
+	for (const dir of folders.filter((one) => !folders.some((other) => one.startsWith(`${other}/`)))) walk(dir);
 	return found;
 }
 

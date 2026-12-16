@@ -502,6 +502,7 @@ test("finds the game's files a shell command wrote, not installed or built ones"
 			"src/out/d.ts",
 			"README.md",
 			"world/e.json",
+			"lib/f.luau",
 		]) {
 			fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
 			fs.writeFileSync(path.join(root, file), "old");
@@ -510,10 +511,24 @@ test("finds the game's files a shell command wrote, not installed or built ones"
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		const since = Date.now();
 		await new Promise((resolve) => setTimeout(resolve, 50));
-		for (const file of ["src/deep/b.luau", "node_modules/x/c.ts", "src/out/d.ts", "README.md", "world/e.json"]) {
+		for (const file of [
+			"src/deep/b.luau",
+			"node_modules/x/c.ts",
+			"src/out/d.ts",
+			"README.md",
+			"world/e.json",
+			"lib/f.luau",
+		]) {
 			fs.writeFileSync(path.join(root, file), "new");
 		}
 		assert.deepEqual(writtenSince(root, since).sort(), ["README.md", "src/deep/b.luau", "world/e.json"]);
+		// An adopted project's code can be anywhere its project file mounts.
+		assert.deepEqual(writtenSince(root, since, { roots: ["lib", "src/deep"], tests: [] }).sort(), [
+			"README.md",
+			"lib/f.luau",
+			"src/deep/b.luau",
+			"world/e.json",
+		]);
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}
