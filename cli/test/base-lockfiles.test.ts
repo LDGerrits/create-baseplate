@@ -19,11 +19,14 @@ test("the TypeScript base's pnpm-lock.yaml lists what its package.json asks for"
 			cwd: dir,
 			encoding: "utf8",
 			env: { ...process.env, CI: "true" },
+			timeout: 120_000,
 		});
 		assert.equal(
 			run.status,
 			0,
-			`Run \`pnpm install --lockfile-only\` in cli/template/typescript/base and commit pnpm-lock.yaml:\n${run.stdout}${run.stderr}`,
+			run.error === undefined
+				? `Run \`pnpm install --lockfile-only\` in cli/template/typescript/base and commit pnpm-lock.yaml:\n${run.stdout}${run.stderr}`
+				: `pnpm install didn't finish: ${run.error.message}\n${run.stdout}${run.stderr}`,
 		);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
