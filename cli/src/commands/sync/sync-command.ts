@@ -12,6 +12,7 @@ import {
 	applyPlan,
 	BASE_FILE,
 	CLASH_SUFFIX,
+	keepLinks,
 	mergeText,
 	planChanges,
 	planSync,
@@ -26,6 +27,7 @@ import {
 import { hookApproval } from "../../domain/agent-files/agent-tools.ts";
 import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
+import { emptyFiles } from "../../domain/game/scaffold.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
 import { kitOf } from "../../domain/kit/kit.ts";
 import { targetMise } from "../../domain/kit/mise-sync.ts";
@@ -44,15 +46,28 @@ Options:
 
 type Tooling = ReturnType<typeof readTooling>;
 
+/** This version's agent files and tooling, and the files a game starts with that are its own, such as the starter's. */
+type Theirs = AgentFiles & { tooling: Tooling; ownFiles: Set<string> };
+
+const filesIn = (dir: string) =>
+	new Set(
+		fs
+			.readdirSync(dir, { recursive: true, withFileTypes: true })
+			.filter((entry) => entry.isFile())
+			.map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/")),
+	);
+
 const isPackageFile = (file: string) => file === `${TOOLING_DIR}/pnpm-lock.yaml` || /(^|\/)package\.json$/.test(file);
 
-function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): AgentFiles & { tooling: Tooling } {
+function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): Theirs {
 	const kit = kitOf(spec.language);
 	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	try {
 		const dir = path.join(temp, "game");
 		renderGame(dir, spec, { keepToolingTests });
-		return { ...readAgentFiles(dir, kit), tooling: readTooling(dir) };
+		const agentFiles = readAgentFiles(dir, kit);
+		const ownFiles = new Set([...filesIn(dir)].filter((file) => !(file in agentFiles.files)));
+		return { ...agentFiles, tooling: readTooling(dir), ownFiles };
 	} finally {
 		fs.rmSync(temp, { recursive: true, force: true });
 	}
@@ -63,10 +78,11 @@ function ownKit(
 	language: Language,
 	spec: AdoptSpec,
 	keepToolingTests: boolean,
-): AgentFiles & { tooling: Tooling } {
+	ownFiles: string[] = [],
+): Theirs {
 	const temp = renderKit(dir, spec, keepToolingTests);
 	try {
-		return { ...readAgentFiles(temp, kitOf(language)), tooling: readTooling(temp) };
+		return { ...readAgentFiles(temp, kitOf(language)), tooling: readTooling(temp), ownFiles: new Set(ownFiles) };
 	} finally {
 		fs.rmSync(temp, { recursive: true, force: true });
 	}
@@ -98,7 +114,8 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		return applySync(dir, version, language, origin.version, theirs, check, origin.adopted === "agents");
 	}
 	if (origin.start === "empty") {
-		const empty = ownKit(dir, language, { name, adoption: "agents", agents: origin.agents, version }, keepToolingTests);
+		const spec: AdoptSpec = { name, adoption: "agents", agents: origin.agents, version };
+		const empty = ownKit(dir, language, spec, keepToolingTests, emptyFiles(language));
 		return applySync(dir, version, language, origin.version, empty, check);
 	}
 	const settled = settleChoices(origin.addOns);
@@ -120,7 +137,7 @@ function applySync(
 	version: string,
 	language: Language,
 	pinned: string,
-	theirs: AgentFiles & { tooling: Tooling },
+	theirs: Theirs,
 	check: boolean,
 	record = true,
 ): number {
@@ -137,6 +154,8 @@ function applySync(
 	const locked = lock === undefined ? undefined : relock(language, lock, pins?.tools ?? []);
 	const ours = readAgentFiles(dir, kitOf(language), Object.keys(base.files));
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
+	// A file that left the kit for the starter is the game's own now.
+	plan.remove = plan.remove.filter((file) => !theirs.ownFiles.has(file));
 	const changed = record
 		? planChanges(plan, base.files) || base.version !== version || pinned !== version
 		: pinned !== version;
@@ -163,6 +182,7 @@ function applySync(
 	}
 
 	applyPlan(dir, plan, theirs.executable);
+	keepLinks(dir, kitOf(language), theirs.links);
 	if (toolingStale) {
 		const installed = readTooling(dir).files;
 		const packagesChanged = [...new Set([...Object.keys(installed), ...Object.keys(tooling.files)])].some(

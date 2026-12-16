@@ -436,3 +436,47 @@ test("sync moves the pins a game left at Baseplate's to this version's, and keep
 	assert.match(fs.readFileSync(wally, "utf8"), /centau\/vide@=9\.9\.9/);
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
+
+test("sync keeps .claude/skills as a Windows clone or checkout has it: a copy it refreshes, or git's file", () => {
+	const dir = createGame("--language", "luau");
+	const skills = path.join(dir, ".claude/skills");
+	const skill = "edit-world/SKILL.md";
+	fs.rmSync(skills);
+	fs.cpSync(path.join(dir, ".agents/skills"), skills, { recursive: true });
+	const base = readBase(dir);
+	base.files[`.claude/skills/${skill}`] = fs.readFileSync(path.join(skills, skill), "utf8");
+	fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
+	fs.writeFileSync(path.join(skills, skill), "old\n");
+	const copied = sync(dir);
+	assert.equal(copied.status, 0, copied.stdout + copied.stderr);
+	assert.ok(fs.lstatSync(skills).isDirectory(), "still a copy");
+	assert.equal(
+		fs.readFileSync(path.join(skills, skill), "utf8"),
+		fs.readFileSync(path.join(dir, ".agents/skills", skill), "utf8"),
+		"refreshed from .agents/skills",
+	);
+	assert.ok(!Object.keys(readBase(dir).files).some((file) => file.startsWith(".claude/skills/")));
+
+	fs.rmSync(skills, { recursive: true });
+	fs.writeFileSync(skills, "../.agents/skills");
+	const asFile = sync(dir);
+	assert.equal(asFile.status, 0, asFile.stdout + asFile.stderr);
+	assert.equal(fs.readFileSync(skills, "utf8"), "../.agents/skills", "mise run install makes it a link again");
+
+	fs.rmSync(skills);
+	assert.equal(sync(dir).status, 0);
+	assert.ok(fs.lstatSync(skills).isSymbolicLink(), "made again where it was gone");
+});
+
+test("sync leaves a file the kit gave the game that is now the starter's, as the game's own", () => {
+	const dir = createGame("--language", "luau");
+	const file = "selene.toml";
+	const base = readBase(dir);
+	assert.ok(!(file in base.files), "the starter's, not the kit's");
+	base.files[file] = fs.readFileSync(path.join(dir, file), "utf8");
+	fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
+	const run = sync(dir);
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	assert.ok(fs.existsSync(path.join(dir, file)), run.stdout);
+	assert.ok(!(file in readBase(dir).files));
+});
