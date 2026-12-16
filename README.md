@@ -26,7 +26,7 @@
 ## Start
 
 ```sh
-npm create baseplate@latest my-game
+npm create baseplate
 ```
 
 It asks a few questions, in Luau or roblox-ts, installs every tool and makes the first commit. Then `mise run dev` opens Studio on your game. Open the folder in your coding agent and ask for a feature.

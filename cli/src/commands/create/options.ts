@@ -132,7 +132,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 	program.version(version).exitOverride();
 	const taken = flagsNpmTook();
 	if (taken.length > 0) {
-		const message = `npm read ${taken.join(", ")} as its own option${taken.length > 1 ? "s" : ""}, so create-baseplate never got ${taken.length > 1 ? "them" : "it"}. With npm, put the flags after --: npm create baseplate@latest my-game -- --yes`;
+		const message = `npm read ${taken.join(", ")} as its own option${taken.length > 1 ? "s" : ""}, so create-baseplate never got ${taken.length > 1 ? "them" : "it"}. Give them with npx instead: npx create-baseplate my-game --yes`;
 		if (process.env.npm_config_json === "true") printJsonError(message);
 		else console.error(message);
 		process.exit(2);

@@ -14,11 +14,12 @@ Games run on Windows, macOS on Apple silicon, and Linux on x64, WSL included.
 ## Create a game
 
 ```sh
-npm create baseplate@latest my-game
+npm create baseplate
 ```
 
 It asks a few questions:
 
+- **The game's name**, which also names its folder.
 - **Luau or TypeScript.** Luau is the default, with the tools Luau developers use: Wally, StyLua, Selene and luau-lsp. TypeScript uses [roblox-ts](https://roblox-ts.com). Both get the same check, hooks, tests and skills. A game can't switch later.
 - **A starter game or an empty project.** The starter is a small working game with libraries, tests and UI ([the starter](/starter/)). The empty project has only the agent setup, for when you want to choose everything yourself.
 - **One place or several.**
@@ -41,4 +42,4 @@ If the install didn't finish, or you cloned a game someone else made, `npx creat
 
 ## For agents
 
-To create a game for a user, run `npm create baseplate@latest <name> -- --json`. It asks nothing and prints one JSON result with the folder and the next steps. Then read the game's `AGENTS.md`.
+To create a game for a user, run `npx create-baseplate <name> --json`. It asks nothing and prints one JSON result with the folder and the next steps. Then read the game's `AGENTS.md`.

@@ -6,7 +6,7 @@ description: Give a game you already have the check, the hooks and the agent set
 Run the same command in your game's folder:
 
 ```sh
-npm create baseplate@latest
+npm create baseplate
 ```
 
 It finds the project and asks whether to add the agent setup, only the tools, or create a new game somewhere else. Your code and folders stay as they are.
@@ -33,4 +33,4 @@ Fixing old problems never fails anything; lower the count when you do. Agents ca
 
 ## For agents
 
-Without a terminal, the command stops instead of asking. An agent runs `npm create baseplate@latest adopt` to add the setup, or `npm create baseplate@latest adopt -- --tools-only` for the tools alone. [The CLI](/cli/) lists its other flags.
+Without a terminal, the command stops instead of asking. An agent runs `npx create-baseplate adopt` to add the setup, or `npx create-baseplate adopt --tools-only` for the tools alone. [The CLI](/cli/) lists its other flags.

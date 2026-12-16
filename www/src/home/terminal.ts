@@ -4,7 +4,7 @@ const command = document.getElementById("term-cmd") as HTMLElement;
 const commandTyped = command.querySelector("[data-cmdty]") as HTMLElement;
 const control = document.getElementById("term-ctl") as HTMLButtonElement;
 
-const COMMAND = "npm create baseplate@latest";
+const COMMAND = "npm create baseplate";
 interface Option {
 	readonly label: string;
 }
