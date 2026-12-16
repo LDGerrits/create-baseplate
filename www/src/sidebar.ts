@@ -1,7 +1,6 @@
 export const SIDEBAR = [
-	{ label: "Start here", items: ["why", "getting-started", "cli", "add-ons", "layout"] },
-	{ label: "Working with agents", items: ["agents"] },
-	{ label: "The game", items: ["project", "luau", "testing", "ui", "world-and-studio", "roblox-ts"] },
-	{ label: "Shipping", items: ["publishing", "environment"] },
-	{ label: "Help", items: ["faq", "troubleshooting"] },
+	{ label: "Start here", items: ["why", "getting-started", "starter", "adopt"] },
+	{ label: "Building", items: ["agents", "testing", "ui", "world-and-studio"] },
+	{ label: "Shipping", items: ["publishing", "updating", "keys"] },
+	{ label: "Reference", items: ["cli", "faq", "troubleshooting"] },
 ] as const satisfies readonly { label: string; items: readonly string[] }[];

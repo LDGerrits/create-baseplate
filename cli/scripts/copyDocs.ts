@@ -6,15 +6,13 @@ import { SITE_URL } from "../../www/src/site.ts";
 const SOURCE = "../www/src/content/docs";
 const OUT = "dist/docs";
 
-// Pages that are only about creating a game stay out of a game's own docs, and a language's page
-// goes only to games of that language; `create-baseplate doc` outside a game lists every page.
+// Pages that are only about creating a game stay out of a game's own docs; `create-baseplate doc`
+// outside a game lists every page.
 const LANGUAGES = ["luau", "typescript"];
 const ONLY: Record<string, string[]> = {
 	why: [],
 	"getting-started": [],
 	cli: [],
-	luau: ["luau"],
-	"roblox-ts": ["typescript"],
 };
 
 const field = (frontmatter: string, name: string) =>

@@ -72,8 +72,6 @@ test("a game's docs hold the pages that apply in it, and link the rest to the we
 	for (const creating of ["why", "getting-started", "cli"]) {
 		assert.ok(!luau.names.includes(creating) && !typescript.names.includes(creating), creating);
 	}
-	assert.ok(luau.names.includes("luau") && !luau.names.includes("roblox-ts"));
-	assert.ok(typescript.names.includes("roblox-ts") && !typescript.names.includes("luau"));
 	for (const { text } of [luau, typescript]) {
 		assert.match(text, /\(https:\/\/[^)]+\/cli\/\)/);
 		assert.doesNotMatch(text, /create-baseplate doc (cli|why|getting-started)\)/);

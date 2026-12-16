@@ -1,50 +1,37 @@
 ---
 title: World and Studio
-description: Where the map lives, in Studio or as files, and how an agent builds in Studio.
+description: Where the map lives, how Studio fits in, and how an agent builds in it.
 ---
 
-Where the map lives is the managed setting: by default (`--managed full`) it is kept in files, and `--managed partial` leaves it in Studio. This page covers each, with the default first.
+## Working in Studio
 
-## When files hold the world
+```sh
+mise run dev
+```
 
-With `--managed full`, Rojo manages the whole place, and the world lives in `world/`.
+This opens Studio on your game with the code synced in, and keeps it in sync as you edit. Each git worktree gets its own Studio, so agents working in parallel don't share one.
 
-### The world
+## The map in files
 
-The map and lighting live in `world/` as files, apart from the code: a project file per service, which holds its settings (lighting, gravity), and an `.rbxm` per instance, as in Roblox's [fully managed](https://create.roblox.com/docs/projects/rojo/fully-managed) workflow: build one `Model` per area or asset and it is one file. Studio edits them, and syncback writes the edits back. A few classes, such as a `Sky` or a `Sound`, are a `.model.json` instead. Code reaches world instances through generated types, such as `Workspace.SpawnLocation`, so a missing part fails the compile.
+By default the map and lighting live in `world/`, next to the code. You build in Studio as usual, and `mise run save` writes your edits back into `world/`. The game is always built from these files, so an edit you never saved back is lost on the next build.
 
-[rbx-merge](https://github.com/kennethloeffler/rbx-merge) reads and merges the `.rbxm` files. `mise run install` sets up your clone, after which `git diff` shows a changed file as text, and `git merge` combines edits to different instances or properties; `rbx-merge textconv <file>` prints one file. GitHub can't show an `.rbxm`, so on a pull request CI writes each changed one, as rbx-merge's text before and after, to the check's job summary; a pull request that leaves the world alone gets no such section, and neither does a `--managed partial` game, which has no world files. When both sides changed the same property, rbx-merge writes a report under `.rbxmerge/` to choose a side in, and `rbx-merge resolve` applies it. Until a clone has run it, git treats the files as binary.
+Each model is a file. Git shows the changes to it as text and merges edits to different parts, so two people can work on the map at once. Build one `Model` per area or asset, so each is its own file. Terrain is the exception: one person edits it at a time.
 
-`world/` maps `Workspace`, `Lighting`, `ReplicatedStorage.Assets`, `ServerStorage`, `StarterGui`, `StarterPack`, `StarterPlayer` (its settings and `StarterCharacter`), `SoundService`, `Teams`, `TextChatService` (its settings) and `MaterialService`. The code owns the rest of `ReplicatedStorage` (shared code and packages), `ServerScriptService` and `StarterPlayerScripts`; a service or folder can hold children from both, as `ReplicatedStorage` holds the packages and `Assets`. Put what clients need (tools, effects, UI templates) in `ReplicatedStorage.Assets`, what only the server needs in `ServerStorage`, and UI you design in Studio in `StarterGui`. Each direct child of a mapped service or folder is its own file, so their names must be unique: group what repeats in a `Model` or `Folder`, whose children may share names. `Workspace` streams (`StreamingEnabled`), so the client may not have a part yet: client code waits for it (`WaitForChild` with a timeout, or reacts to tagged instances), while server code indexes the world directly. Give a model the client must have whole the `ModelStreamingMode` `Atomic`, or `Persistent` to keep it always present.
+Code reaches parts of the map through generated types. `Workspace.SpawnLocation` only type-checks if that part exists, so a renamed part breaks the check, not the game.
 
-The game is built from git, never edited in place: `mise run build` makes the place from the code and `world/`, and [publishing](/publishing/) does the same from a commit. An edit made in Studio and never synced back is lost on the next build.
+Some tips:
 
-- **Art.** Models from Studio's 3D Importer point to their meshes and textures by asset ID, so they stay small. A model that holds its own mesh data is a large blob in one property: keep it as its own `Model`, so the rest of the area merges around it. Open Cloud's place publishing doesn't update unions, so the check fails on one: export it (right-click > Export Selection) and import it as a `MeshPart`. It doesn't update `SurfaceAppearance` or wrap layers either, which the check only warns about: after a CI publish that changed one, check it in the published place, and if it didn't update, publish that version from Studio. Source art (`.fbx`, `.blend`, `.psd`) goes in Git LFS, which `.gitattributes` sets up: run `git lfs install` once per machine.
-- **Many copies of one asset.** Keep the asset once, in `world/ServerStorage/`, and place tagged marker parts where it stands; a server service swaps each for a copy when the game starts, so changing the asset changes every copy. The `edit-world` skill describes it.
-- **Terrain** is one blob that rbx-merge can't merge inside: one person changes it at a time.
+- Put assets clients need in `ReplicatedStorage.Assets`, and server-only ones in `ServerStorage`.
+- For many copies of one asset, keep it once and place tagged markers where copies go. The `edit-world` skill shows how.
+- Roblox can't publish unions from the command line, so the check fails on one: export it from Studio and import it as a `MeshPart`.
+- Source art files (`.fbx`, `.blend`, `.psd`) go in Git LFS. Run `git lfs install` once per machine.
 
-`r-object` renders the world to pictures without Studio, and compares two renders.
+## The map in Studio
 
-#### Several places
+With `--managed partial`, Studio keeps the place and its map, and the files hold only the code. `mise run dev` serves the code: open your place in Studio and press **Connect** in the Rojo plugin. You save and publish from Studio.
 
-In a multi-place game each place has its own `world/`, `projects/<place>/world/`, for its map: `Workspace`, `Lighting`, `StarterGui` and the rest. A world they share, `projects/common/world/`, holds `ReplicatedStorage.Assets` (a library of assets), `ServerStorage` (props) and `MaterialService`, and is merged into every place's build, so a prop or a material made once is in every place. A place's own assets and props go in folders named after it, `Assets.Lobby` and `ServerStorage.Lobby`.
+Code can't know what's in the map, so it finds parts with `WaitForChild` and checks what it gets. Tests run in a place made from the code alone, so a test makes the parts it needs.
 
-The merge is the one the world already makes with the code: a node takes children from both worlds as long as they never claim the same key. A service or folder is mapped in one of them, or each gives it its own children, as the place folders are; otherwise `mise run generate` fails and names the node, and so does a place folder that the shared world already holds a file of. Studio opens a place built from both (`projects/<place>/world.project.json`, written by `mise run generate`), and `mise run save lobby` writes each edit to the folder of the node it is in: what Studio puts directly under `Assets`, `ServerStorage` or `MaterialService` goes to `projects/common/world/`, what it puts in `Assets.Lobby` or `Workspace` goes to the place's. The world types, the check and the pull request summary of changed `.rbxm` files cover both.
+## Agents in Studio
 
-### Studio
-
-`mise run dev` starts a session with [rbx-forge](https://github.com/christopher-buss/rbx-forge): the compiler on watch, Studio open on the world, and Rojo syncing the code in. One session runs per checkout, so each git worktree gets its own Studio. Agents open theirs with `mise run studio`, hidden, and end it with `mise run studio:stop`; a hook keeps them off forge's own session commands, so an agent never ends a session you started, and `mise run dev` joins an agent's session rather than failing. `mise run save` writes Studio's world edits into `world/`. An edit to `world/`'s files reaches a running Studio only when the place is rebuilt (Ctrl+C and `mise run dev` again): Rojo serves only the code, and its live sync can't set a MeshId, Terrain or unions anyway.
-
-The loop never loses or reverts work silently. Before a rebuild, forge syncs back what Studio saved and `mise run save` didn't; edits Studio holds unsaved are still lost, so sync first. When `world/` changed since the place was built (a pull or a branch switch), a sync merges what Studio changed into it, as git would, instead of writing the place's older copy over the pull: files only Studio changed are taken, files both changed merge (rbx-merge for `.rbxm`), and a conflict is listed with the steps to resolve it. `mise run save` prints what merged; the place doesn't show the pulled changes until it is rebuilt, so restart the session soon (each sync until then merges again). A conflict fails the sync. Without git there is nothing to merge from, and it refuses. Each sync ends with a line for every world file that changed since the last commit (instances added and removed, by class; values changed) and a map check of the saved place: a part or model built twice in the same place, a part that falls when the game starts (not anchored, nor welded to an anchored part; give a part meant to move by physics the attribute `Physics` = `true`), and a part below the height Roblox deletes parts at. `mise run check` fails on the same. A sync also stops, and says why, when the saved place holds instances neither the code nor `world/` maps, which syncback would drop; it lists them, and you move them under a mapped folder or map their service in `world/default.project.json`.
-
-Agents drive Studio through Roblox's Studio MCP server: playtest, read the output, simulate input and take screenshots. `mise run install` registers that server with the agent tools on your machine (Claude Code, Codex CLI, Cursor and Gemini CLI, those you have) when Roblox Studio is installed, under the name `Roblox_Studio`, in your own settings rather than in the game's files, since its command differs per OS. Switch on **Enable Studio as MCP server** under Assistant, Manage MCP Servers in Studio, and restart the agent. `BASEPLATE_NO_STUDIO_MCP=1` skips the registration. It runs on Windows, macOS and WSL, not in CI.
-
-## When Studio keeps the world
-
-With `--managed partial`, Studio owns the place and its world, as in Roblox's [partially managed](https://create.roblox.com/docs/projects/rojo/partially-managed) workflow, and files hold only the code. There is no `world/`, no `mise run save` and no world types: `Workspace.SpawnLocation` doesn't compile, and in Luau isn't in the sourcemap. Code reaches an instance of the world with `WaitForChild` or `FindFirstChild` and checks its class, or reacts to tagged instances.
-
-`mise run dev` compiles on save (TypeScript) and serves the code, and opens nothing: open your place in Studio and press **Connect** in the Rojo plugin. Rojo overwrites the scripts Studio holds with the code; the map stays yours, and you save and publish it from Studio.
-
-The check and the tests don't need the world: they build and run a place made of the code alone, so a spec or an end-to-end test creates the instances it uses.
-
-The agent builds and looks at the map with the `edit-world` skill, through Roblox's Studio MCP server, in the Studio you have open on your place: it builds one `Model` per piece in `Workspace`, tags what code reacts to, takes screenshots, and leaves saving and publishing to you. For that, `mise run install` registers the server, named `Roblox_Studio`, with the agent tools you have when Roblox Studio is installed (`BASEPLATE_NO_STUDIO_MCP=1` skips it), **Enable Studio as MCP server** must be switched on under Assistant, Manage MCP Servers in Studio, and the agent restarted. Without the server the agent can't see or change the map: it writes the code and its tests, gives you a script for Studio's Command Bar that builds the map (untested, and undone with Ctrl+Z), and says what you still have to do. The `drive-studio` skill plays the game in a place of the code alone that `mise run studio` opens hidden, for what the tests can't show (characters, physics, the UI in play).
+Agents drive Studio through Roblox's Studio MCP server: they playtest, read the output, press keys and take screenshots. With it, an agent can build in your map too. To turn it on, enable **Studio as MCP server** under Assistant, Manage MCP Servers in Studio, then restart your agent. `mise run install` has already registered it with your agent tools.

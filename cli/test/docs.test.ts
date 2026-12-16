@@ -6,15 +6,14 @@ import { languages } from "../src/domain/add-ons/language.ts";
 import { addOns, valuesOf } from "../src/domain/add-ons/questions.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const DOCS = ["www/src/content/docs/cli.md", "www/src/content/docs/add-ons.md", "cli/README.md", "README.md"];
+const DOCS = ["www/src/content/docs/cli.md", "cli/README.md", "README.md"];
 
 for (const doc of DOCS) {
 	test(`${doc} names every language, add-on flag and choice`, () => {
 		const text = fs.readFileSync(path.join(ROOT, doc), "utf8");
 		const missing = [
 			...(text.includes("--language") ? [] : ["--language"]),
-			...(doc.endsWith("add-ons.md") ||
-			(text.includes("--start") && text.includes("`starter`") && text.includes("`empty`"))
+			...(text.includes("--start") && text.includes("`starter`") && text.includes("`empty`")
 				? []
 				: ["--start starter|empty"]),
 			...languages

@@ -69,7 +69,6 @@ const filesIn = (dir: string): string[] =>
 		.filter((entry) => entry.isFile())
 		.map((entry) => path.join(entry.parentPath, entry.name));
 
-const DOCS_PAGE: Record<Language, string> = { luau: "luau.md", typescript: "roblox-ts.md" };
 const CODE = /\.(luau|lua|ts|tsx)$/;
 
 const instructions = (dir: string) => {
@@ -111,7 +110,7 @@ export function examplesMissing(dir: string, language: Language, corpus: string[
 	const markdown = [
 		"AGENTS.md",
 		...listed(".agents/skills").filter((file) => file.endsWith(".md")),
-		`.baseplate/docs/${DOCS_PAGE[language]}`,
+		...listed(".baseplate/docs").filter((file) => file.endsWith(".md")),
 	].filter((file) => ours(file) && fs.existsSync(path.join(dir, file)));
 	const code = [...listed("src"), ...listed("tests"), ...listed("projects")]
 		.filter((file) => ours(file) && CODE.test(file))
