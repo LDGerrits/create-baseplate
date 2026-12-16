@@ -79,6 +79,7 @@
 /*/base/.baseplate/tooling/scripts/pinned-cli.ts
 /*/base/.baseplate/tooling/scripts/place-checks.test.ts
 /*/base/.baseplate/tooling/scripts/play.ts
+/*/base/.baseplate/tooling/scripts/pre-commit.test.ts
 /*/base/.baseplate/tooling/scripts/pre-commit.ts
 /*/base/.baseplate/tooling/scripts/publish.test.ts
 /*/base/.baseplate/tooling/scripts/publish.ts
