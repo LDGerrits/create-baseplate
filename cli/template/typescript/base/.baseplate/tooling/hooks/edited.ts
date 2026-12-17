@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { type GameModel, gameModel, mappedIn } from "../lib/game.ts";
 import { seleneLibrary } from "../scripts/luau-types.ts";
 import { installPackages } from "./deps.ts";
@@ -145,7 +146,7 @@ export function fixedNote(rules: string[]): string[] {
  * `╭▸ src/a.ts:3:5`), or rbxtsc's, which reads as tsc's (`src/a.ts:3:5 - error TS2322: …`).
  */
 export function compilerProblems(output: string): string[] {
-	const lines = output.replace(/\u001b\[[0-9;]*m/g, "").split(/\r?\n/);
+	const lines = stripVTControlCharacters(output).split(/\r?\n/);
 	return lines.flatMap((line, index) => {
 		const error = /^error\[([^\]]+)\]: (.*)$/.exec(line);
 		if (error !== null) {
