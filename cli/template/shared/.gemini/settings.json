@@ -10,7 +10,7 @@
 					{
 						"name": "update-notice",
 						"type": "command",
-						"command": "sh \"$GEMINI_PROJECT_DIR\"/.agents/hooks/run update-notice.ts gemini",
+						"command": ".agents/hooks/run update-notice.ts gemini",
 						"timeout": 15000
 					}
 				]
@@ -23,7 +23,7 @@
 					{
 						"name": "guard",
 						"type": "command",
-						"command": "sh \"$GEMINI_PROJECT_DIR\"/.agents/hooks/run guard.ts gemini",
+						"command": ".agents/hooks/run guard.ts gemini",
 						"timeout": 30000
 					}
 				]
@@ -36,7 +36,7 @@
 					{
 						"name": "edited",
 						"type": "command",
-						"command": "sh \"$GEMINI_PROJECT_DIR\"/.agents/hooks/run edited.ts gemini",
+						"command": ".agents/hooks/run edited.ts gemini",
 						"timeout": 30000
 					}
 				]
@@ -48,7 +48,7 @@
 					{
 						"name": "check",
 						"type": "command",
-						"command": "sh \"$GEMINI_PROJECT_DIR\"/.agents/hooks/run check.ts gemini",
+						"command": ".agents/hooks/run check.ts gemini",
 						"timeout": 180000
 					}
 				]
@@ -60,7 +60,7 @@
 					{
 						"name": "skills",
 						"type": "command",
-						"command": "sh \"$GEMINI_PROJECT_DIR\"/.agents/hooks/run skill-rules.ts gemini",
+						"command": ".agents/hooks/run skill-rules.ts gemini",
 						"timeout": 10000
 					}
 				]

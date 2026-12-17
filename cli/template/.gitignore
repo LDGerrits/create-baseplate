@@ -1,5 +1,7 @@
 # Written by scripts/share.ts: each base's copies of shared/.
 /*/base/.agents/hooks/run
+/*/base/.agents/hooks/run-windows.ps1
+/*/base/.agents/hooks/run.cmd
 /*/base/.agents/skills/drive-studio/SKILL.md
 /*/base/.agents/skills/edit-world/SKILL.md
 /*/base/.agents/skills/edit-world/art.md
@@ -17,6 +19,7 @@
 /*/base/.baseplate/tooling/hooks/luau-problems.ts
 /*/base/.baseplate/tooling/hooks/project.test.ts
 /*/base/.baseplate/tooling/hooks/project.ts
+/*/base/.baseplate/tooling/hooks/run-windows.test.ts
 /*/base/.baseplate/tooling/hooks/shell-words.test.ts
 /*/base/.baseplate/tooling/hooks/shell-words.ts
 /*/base/.baseplate/tooling/hooks/skill-rules.test.ts
