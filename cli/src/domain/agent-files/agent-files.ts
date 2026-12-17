@@ -227,6 +227,8 @@ export function mergeText(ours: string, base: string, theirs: string): string | 
 export interface SyncPlan {
 	write: Files;
 	remove: string[];
+	/** Files this version dropped that the game changed, so they stay as its own. */
+	kept: string[];
 	conflicts: string[];
 	base: Files;
 }
@@ -238,7 +240,7 @@ export function planSync(
 	merge: (ours: string, base: string, theirs: string) => string | undefined,
 	unmerged: string[] = [],
 ): SyncPlan {
-	const plan: SyncPlan = { write: {}, remove: [], conflicts: [], base: {} };
+	const plan: SyncPlan = { write: {}, remove: [], kept: [], conflicts: [], base: {} };
 	const clash = (file: string, theirsText: string) => {
 		plan.write[file + CLASH_SUFFIX] = theirsText;
 		plan.conflicts.push(file);
@@ -248,6 +250,7 @@ export function planSync(
 		const [b, o, t] = [base[file], ours[file], theirs[file]];
 		if (t === undefined) {
 			if (o !== undefined && o === b) plan.remove.push(file);
+			else if (o !== undefined && b !== undefined) plan.kept.push(file);
 			continue;
 		}
 		if (o === undefined) {

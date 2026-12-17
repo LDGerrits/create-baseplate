@@ -28,7 +28,46 @@ test("Claude Code's hooks and allowed commands cover each of its shell tools", {
 	}
 });
 
-// Codex runs a hook's command with cmd or PowerShell on Windows, where the POSIX one can't run.
+const CURSOR = path.join(import.meta.dirname, "../../../.cursor/hooks.json");
+const GEMINI = path.join(import.meta.dirname, "../../../.gemini/settings.json");
+const COPILOT = path.join(import.meta.dirname, "../../../.github/hooks/checks.json");
+const TASKS = path.join(import.meta.dirname, "../tasks.toml");
+
+// One command for both shells: sh runs the shim, which is executable, and PowerShell runs run.cmd
+// beside it. Through the shim the guard fails closed without mise.
+test("Cursor's, Gemini's and Copilot's hooks run .agents/hooks/run, in sh and in PowerShell", () => {
+	const hookCommand = /^\.agents\/hooks\/run [\w-]+\.ts (cursor|gemini|copilot)$/;
+	if (fs.existsSync(CURSOR)) {
+		const config = JSON.parse(fs.readFileSync(CURSOR, "utf8")) as { hooks: Record<string, { command: string }[]> };
+		for (const [event, list] of Object.entries(config.hooks)) {
+			for (const { command } of list) assert.match(command, hookCommand, event);
+		}
+	}
+	if (fs.existsSync(GEMINI)) {
+		const config = JSON.parse(fs.readFileSync(GEMINI, "utf8")) as {
+			hooks: Record<string, { hooks: { command: string }[] }[]>;
+		};
+		for (const [event, groups] of Object.entries(config.hooks)) {
+			for (const { command } of groups.flatMap((group) => group.hooks)) assert.match(command, hookCommand, event);
+		}
+	}
+	if (fs.existsSync(COPILOT)) {
+		const config = JSON.parse(fs.readFileSync(COPILOT, "utf8")) as {
+			hooks: Record<string, { bash: string; powershell: string }[]>;
+		};
+		for (const [event, list] of Object.entries(config.hooks)) {
+			for (const { bash, powershell } of list) {
+				assert.match(powershell, hookCommand, event);
+				assert.equal(bash, `sh ${powershell}`, event);
+			}
+		}
+	}
+	const shim = path.join(import.meta.dirname, "../../../.agents/hooks/run");
+	if (fs.existsSync(shim) && process.platform !== "win32") assert.notEqual(fs.statSync(shim).mode & 0o111, 0);
+});
+
+// Codex runs a hook's command with cmd or PowerShell on Windows, from the folder it started in,
+// where the POSIX one can't run: mise finds the project from there, and runs the task in its folder.
 test("each Codex hook has a Windows command that starts the same hook", {
 	skip: !fs.existsSync(CODEX) && "no Codex files",
 }, () => {
@@ -39,7 +78,8 @@ test("each Codex hook has a Windows command that starts the same hook", {
 		for (const { command, commandWindows } of groups.flatMap((group) => group.hooks)) {
 			const hook = /\/\.agents\/hooks\/run" ([\w .-]+)$/.exec(command)?.[1];
 			assert.ok(hook !== undefined, `${event}: ${command}`);
-			assert.equal(commandWindows, `mise exec --quiet -- node .baseplate/tooling/hooks/${hook}`, event);
+			assert.equal(commandWindows, `mise run hook ${hook}`, event);
 		}
 	}
+	assert.match(fs.readFileSync(TASKS, "utf8"), /^\[hook\]\n(?:\w+ = .*\n)*raw = true$/m);
 });

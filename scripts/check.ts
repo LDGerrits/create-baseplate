@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { stateId, writeRecord } from "../cli/template/shared/.baseplate/tooling/lib/fingerprint.ts";
 import { DOCS_RECORD, ROOT_RECORD, type Scope, shorten } from "./repo-check.ts";
@@ -34,6 +35,22 @@ const workflowFiles = (dir: string) =>
 				.map((file) => `${folder}/${file}`),
 		);
 
+// The bases' own biome.json formats only, as a game's does; their tooling is ours, so lint it here.
+const toolingLint = (dir: string) =>
+	fs
+		.readdirSync(`${dir}/cli/template`)
+		.filter((language) => fs.existsSync(`${dir}/cli/template/${language}/base/biome.json`))
+		.map((language) => {
+			const cwd = `cli/template/${language}/base`;
+			const files = execFileSync("git", ["ls-files", ".baseplate/tooling/*.ts"], {
+				cwd: `${dir}/${cwd}`,
+				encoding: "utf8",
+			})
+				.split("\n")
+				.filter(Boolean);
+			return { command: ["biome", "lint", "--config-path", "../../../../scripts/tooling-lint.json", ...files], cwd };
+		});
+
 const commands: { command: string[]; cwd?: string }[] = [
 	...(flag("no-install") ? [] : [{ command: ["pnpm", "install", "--frozen-lockfile", "--silent"] }]),
 	{ command: ci ? ["biome", "ci", "."] : ["biome", "check", "--write", "."] },
@@ -51,6 +68,7 @@ const afterFormat: { command: string[]; cwd?: string }[] =
 			]
 		: [
 				{ command: ["actionlint", ...workflowFiles(root)] },
+				...toolingLint(root),
 				{ command: ["pnpm", "exec", "tsc", "-p", "tsconfig.json"] },
 				{ command: turbo("build", "typecheck", "test") },
 			];

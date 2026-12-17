@@ -1,6 +1,7 @@
 #!/bin/sh
 # Starts one of the hooks in .baseplate/tooling/hooks/ with the project's pinned Node, for every agent tool:
 #   .agents/hooks/run guard.ts <format>
+# In PowerShell that command starts run.cmd, the Windows twin.
 # It runs from the project folder whichever folder the tool started it in, and finds mise on the
 # PATH or where mise's installer or Homebrew puts it (~/.local/bin, /opt/homebrew/bin), which apps
 # started outside a shell may not have on their PATH. Without mise, or when the hook itself fails, it lets the agent carry on rather

@@ -156,6 +156,7 @@ function applySync(
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);
 	// A file that left the kit for the starter is the game's own now.
 	plan.remove = plan.remove.filter((file) => !theirs.ownFiles.has(file));
+	plan.kept = plan.kept.filter((file) => !theirs.ownFiles.has(file));
 	const changed = record
 		? planChanges(plan, base.files) || base.version !== version || pinned !== version
 		: pinned !== version;
@@ -208,6 +209,11 @@ function applySync(
 	const approval = hookApproval(readOrigin(dir)?.agents ?? []);
 	if (approval !== undefined && written.some((file) => /^\.(codex|gemini)\//.test(file))) console.log(approval);
 	for (const file of plan.remove.filter((file) => !file.endsWith(CLASH_SUFFIX))) console.log(`removed ${file}`);
+	for (const file of plan.kept) {
+		console.log(
+			`kept ${file}: this version no longer has it, but the game changed it, so it is the game's own now. Delete it if it isn't needed.`,
+		);
+	}
 	for (const clash of clashes) {
 		const file = clash.slice(0, -CLASH_SUFFIX.length);
 		console.error(`✗ ${file}: your edits and the template's change touch the same lines.`);

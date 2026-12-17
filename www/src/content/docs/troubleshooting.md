@@ -35,4 +35,4 @@ Each problem comes with the command that fixes it.
 
 ## Windows and WSL
 
-On Windows, install mise with `winget install jdx.mise` and git with [Git for Windows](https://git-scm.com/download/win). In WSL, the game runs in WSL and Studio on Windows; the tools find Studio by themselves.
+On Windows, install mise with `winget install jdx.mise` and git with [Git for Windows](https://git-scm.com/download/win). Claude Code runs the hooks in the Git Bash that Git for Windows brings; without it they fail, its guard blocks the agent's commands and edits, and `mise run doctor` warns. In WSL, the game runs in WSL and Studio on Windows; the tools find Studio by themselves.

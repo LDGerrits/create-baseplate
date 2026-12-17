@@ -9,6 +9,7 @@ import path from "node:path";
 import { commitSkip, stagedFiles } from "../lib/fingerprint.ts";
 import { type Tools, toolsOf } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff } from "../lib/rules.ts";
+import { markScripts } from "../lib/script-modes.ts";
 import { checkCommands } from "../lib/the-check.ts";
 
 const quoted = (files: string[]) => files.map((file) => JSON.stringify(file)).join(" ");
@@ -68,6 +69,7 @@ const format = (files: readonly string[]) =>
 	});
 
 if (import.meta.main) {
+	markScripts(process.cwd());
 	const skip = commitSkip(process.cwd(), stagedFiles(process.cwd()));
 	if (skip !== undefined) {
 		console.log(`pre-commit: check skipped: ${skip}.`);
