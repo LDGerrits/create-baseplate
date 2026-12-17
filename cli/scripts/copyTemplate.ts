@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { SHARED, sharedFiles, shareTemplate } from "../../scripts/share.ts";
+import { render, SHARED, sharedFiles, shareTemplate } from "../../scripts/share.ts";
 
 const SOURCE = "template";
 const OUT = "dist/template";
@@ -46,7 +46,7 @@ for (const language of languages) {
 			path.basename(file) === ".gitignore" ? "_gitignore" : path.basename(file),
 		);
 		fs.mkdirSync(path.dirname(to), { recursive: true });
-		fs.copyFileSync(from, to);
+		fs.writeFileSync(to, render(fs.readFileSync(from), language, [...languages], file));
 		fs.chmodSync(to, fs.statSync(from).mode);
 	}
 }

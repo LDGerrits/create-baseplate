@@ -172,7 +172,9 @@ export async function serve({ root, linter, idleMs = IDLE_MS, onListening }: Ser
 		busy = true;
 		if (idle !== undefined) clearTimeout(idle);
 		const hung = setTimeout(() => process.exit(1), ANSWER_MS * 2 + 120_000);
-		const answer = await (queue = queue.then(lint, lint));
+		const answering = queue.then(lint, lint);
+		queue = answering;
+		const answer = await answering;
 		clearTimeout(hung);
 		busy = false;
 		if ("stale" in answer) {

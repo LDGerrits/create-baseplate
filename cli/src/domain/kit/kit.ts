@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { type GameModel, gameModel } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
-import { SYMLINKS_FILE, templateBase, templateKit, templateRoot } from "../../base/template.ts";
+import { SYMLINKS_FILE, sharedKit, templateBase, templateKit, templateRoot } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 
 export type Model = GameModel;
@@ -41,10 +41,24 @@ export interface Kit {
 
 export const TASKS_FILE = ".baseplate/tooling/tasks.toml";
 
-export const kitOf = (language: Language): Kit => ({
-	...(JSON.parse(fs.readFileSync(templateKit(language), "utf8")) as Kit),
-	links: baseLinks(language),
-});
+const readKit = (file: string) => JSON.parse(fs.readFileSync(file, "utf8")) as Partial<Kit>;
+
+export function kitOf(language: Language): Kit {
+	const shared = readKit(sharedKit);
+	const own = readKit(templateKit(language));
+	const both = <T>(field: "entries" | "edits" | "tools" | "ownedTools" | "packages") => [
+		...((shared[field] ?? []) as T[]),
+		...((own[field] ?? []) as T[]),
+	];
+	return {
+		entries: both("entries"),
+		edits: both("edits"),
+		tools: both("tools"),
+		ownedTools: both("ownedTools"),
+		packages: both("packages"),
+		links: baseLinks(language),
+	};
+}
 
 export function fieldOf(model: GameModel, field: string): unknown {
 	let value: unknown = model;

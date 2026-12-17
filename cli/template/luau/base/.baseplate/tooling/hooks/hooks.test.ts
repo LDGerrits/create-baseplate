@@ -383,19 +383,6 @@ test("without mise, the guard still blocks Studio's live tools and publishing, a
 	}
 });
 
-test("Cursor's hooks go through .agents/hooks/run, so the guard fails closed without mise", {
-	skip: !fs.existsSync(path.join(import.meta.dirname, "../../../.cursor/hooks.json")) && "no Cursor files",
-}, () => {
-	const hooks = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../../.cursor/hooks.json"), "utf8")) as {
-		hooks: Record<string, { command: string }[]>;
-	};
-	for (const [event, list] of Object.entries(hooks.hooks)) {
-		for (const { command } of list) {
-			assert.match(command, /^sh \.agents\/hooks\/run [\w-]+\.ts cursor$/, event);
-		}
-	}
-});
-
 test("the guard judges each command of a chain on its own for .env, keeping pipes together", () => {
 	const bash = (command: string) => reason({ tool_name: "Bash", tool_input: { command } });
 	assert.equal(bash("ls .env .env.example && cat package.json"), undefined);

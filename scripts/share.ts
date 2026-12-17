@@ -41,14 +41,43 @@ export const sharedFiles = (template: string): string[] => filesIn(path.join(tem
 
 const executable = (file: string) => (fs.statSync(file).mode & 0o111) !== 0;
 
-const copies = (template: string) =>
-	basesIn(template).flatMap((base) =>
-		sharedFiles(template).map((file) => ({
-			from: path.join(template, SHARED, file),
-			to: path.join(template, base, file),
-			copy: `${base}/${file}`,
-		})),
+const LANGUAGE_MARK = /[ \t]*(?:<!-- when: language=(\S+) -->|# when: language=(\S+))[ \t]*$/;
+
+/**
+ * A shared file as one language's base has it: a line ending in `<!-- when: language=luau -->` (or
+ * `# when: language=luau`, where `#` starts a comment) is kept, without the mark, only in that base.
+ */
+export function render(content: Buffer, language: string, languages: readonly string[], file: string): Buffer {
+	const text = content.toString("utf8");
+	if (!text.includes("when: language=")) return content;
+	const lines = text.split("\n").flatMap((line, index) => {
+		const mark = LANGUAGE_MARK.exec(line);
+		if (mark === null) return [line];
+		const marked = mark[1] ?? mark[2] ?? "";
+		if (!languages.includes(marked))
+			throw new Error(`${SHARED}/${file}:${index + 1} is marked for ${marked}, which is no base's language`);
+		return marked === language ? [line.slice(0, mark.index)] : [];
+	});
+	return Buffer.from(lines.join("\n"));
+}
+
+const languageOf = (base: string) => base.split("/")[0] ?? "";
+
+const copies = (template: string) => {
+	const bases = basesIn(template);
+	const languages = bases.map(languageOf);
+	return bases.flatMap((base) =>
+		sharedFiles(template).map((file) => {
+			const from = path.join(template, SHARED, file);
+			return {
+				from,
+				to: path.join(template, base, file),
+				copy: `${base}/${file}`,
+				content: () => render(fs.readFileSync(from), languageOf(base), languages, file),
+			};
+		}),
 	);
+};
 
 function throughLink(template: string, copy: string) {
 	const parts = copy.split("/");
@@ -59,9 +88,9 @@ function throughLink(template: string, copy: string) {
 	}
 }
 
-const isStale = ({ from, to }: { from: string; to: string }) =>
+const isStale = ({ from, to, content }: { from: string; to: string; content: () => Buffer }) =>
 	!fs.existsSync(to) ||
-	!fs.readFileSync(from).equals(fs.readFileSync(to)) ||
+	!content().equals(fs.readFileSync(to)) ||
 	(process.platform !== "win32" && executable(from) !== executable(to));
 
 export function sourceOf(template: string, file: string): string | undefined {
@@ -120,14 +149,14 @@ export function share(
 	const written: string[] = [];
 	const kept: string[] = [];
 	const removed: string[] = [];
-	for (const { from, to, copy } of copies(template).filter(isStale)) {
+	for (const { from, to, copy, content } of copies(template).filter(isStale)) {
 		throughLink(template, copy);
 		if (fs.existsSync(to) && edited(copy)) {
 			kept.push(copy);
 			continue;
 		}
 		fs.mkdirSync(path.dirname(to), { recursive: true });
-		fs.copyFileSync(from, to);
+		fs.writeFileSync(to, content());
 		fs.chmodSync(to, fs.statSync(from).mode);
 		wrote?.(copy);
 		written.push(copy);
@@ -168,7 +197,12 @@ export function gitEdits(template: string) {
 			const source = sourceOf(template, copy);
 			if (source === undefined) return true;
 			const committed = spawnSync("git", ["show", `HEAD:./${source}`], { cwd: template, maxBuffer: 64 * 1024 * 1024 });
-			return committed.status !== 0 || !committed.stdout.equals(fs.readFileSync(path.join(template, copy)));
+			if (committed.status !== 0) return true;
+			const languages = basesIn(template).map(languageOf);
+			const file = source.slice(SHARED.length + 1);
+			return !render(committed.stdout, languageOf(copy), languages, file).equals(
+				fs.readFileSync(path.join(template, copy)),
+			);
 		},
 		wrote: (copy: string) => {
 			last[copy] = hash(copy);

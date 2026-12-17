@@ -7,22 +7,6 @@
 			]
 		},
 		{
-			"name": "tooling-starter",
-			"when": {
-				"starter": true
-			},
-			"paths": [
-				".baseplate/tooling/packages/starter"
-			]
-		},
-		{
-			"name": "hooks",
-			"paths": [
-				".agents/hooks",
-				".githooks"
-			]
-		},
-		{
 			"name": "pnpm",
 			"paths": [
 				"pnpm-workspace.yaml"
@@ -30,130 +14,6 @@
 			"when": {
 				"adopted": false
 			}
-		},
-		{
-			"name": "claude",
-			"paths": [
-				".claude/CLAUDE.md",
-				".claude/settings.json",
-				".claude/plugins",
-				".claude/skills"
-			]
-		},
-		{
-			"name": "codex",
-			"paths": [
-				".codex"
-			]
-		},
-		{
-			"name": "cursor",
-			"paths": [
-				".cursor/environment.json",
-				".cursor/hooks.json"
-			]
-		},
-		{
-			"name": "gemini",
-			"paths": [
-				".gemini"
-			]
-		},
-		{
-			"name": "copilot",
-			"paths": [
-				".github/hooks"
-			]
-		},
-		{
-			"name": "copilot-setup",
-			"paths": [
-				".github/workflows/copilot-setup-steps.yml"
-			]
-		},
-		{
-			"name": "devcontainer",
-			"paths": [
-				".devcontainer"
-			]
-		},
-		{
-			"name": "ci",
-			"paths": [
-				".github/workflows/ci.yml"
-			]
-		},
-		{
-			"name": "drive-studio",
-			"paths": [
-				".agents/skills/drive-studio"
-			]
-		},
-		{
-			"name": "upgrade",
-			"paths": [
-				".agents/skills/upgrade",
-				".claude/rules/upgrade.md",
-				".cursor/rules/upgrade.mdc",
-				".github/instructions/upgrade.instructions.md"
-			]
-		},
-		{
-			"name": "edit-world",
-			"paths": [
-				".agents/skills/edit-world",
-				".agents/skills/edit-world/SKILL.md"
-			],
-			"when": {
-				"managed": "full"
-			}
-		},
-		{
-			"name": "write-tests",
-			"when": {
-				"starter": true
-			},
-			"paths": [
-				".agents/skills/write-tests",
-				".claude/rules/write-tests.md",
-				".cursor/rules/write-tests.mdc",
-				".github/instructions/write-tests.instructions.md"
-			]
-		},
-		{
-			"name": "write-tests-jest",
-			"when": {
-				"starter": false,
-				"jestSpecs": true
-			},
-			"paths": [
-				".agents/skills/write-tests",
-				".claude/rules/write-tests.md",
-				".cursor/rules/write-tests.mdc",
-				".github/instructions/write-tests.instructions.md"
-			]
-		},
-		{
-			"name": "write-tests-starter",
-			"when": {
-				"starter": true
-			},
-			"paths": [
-				".agents/skills/write-tests/engine-specs.md",
-				".agents/skills/write-tests/server-state.md"
-			]
-		},
-		{
-			"name": "build-ui",
-			"when": {
-				"starter": true
-			},
-			"paths": [
-				".agents/skills/build-ui",
-				".claude/rules/build-ui.md",
-				".cursor/rules/build-ui.mdc",
-				".github/instructions/build-ui.instructions.md"
-			]
 		},
 		{
 			"name": "world",
@@ -189,79 +49,6 @@
 				"publish:build",
 				"publish"
 			]
-		},
-		{
-			"name": "publish",
-			"when": {
-				"managed": "full"
-			},
-			"paths": [
-				".github/workflows/publish.yml"
-			]
-		},
-		{
-			"name": "dev",
-			"when": {
-				"managed": "partial"
-			},
-			"paths": [
-				".baseplate/tooling/scripts/dev.ts"
-			]
-		},
-		{
-			"name": "forge",
-			"when": {
-				"managed": "full"
-			},
-			"paths": [
-				"rbx-forge.config.ts"
-			]
-		},
-		{
-			"name": "partial",
-			"when": {
-				"managed": "partial"
-			},
-			"from": "extras/managed/partial/files",
-			"paths": [
-				".agents/skills/edit-world/SKILL.md",
-				"rbx-forge.config.ts"
-			]
-		},
-		{
-			"name": "engine-tests",
-			"when": {
-				"starter": true
-			},
-			"tasks": [
-				"test:engine"
-			]
-		},
-		{
-			"name": "ui",
-			"when": {
-				"starter": true
-			},
-			"tasks": [
-				"ui"
-			]
-		},
-		{
-			"name": "play",
-			"tasks": [
-				"play"
-			]
-		},
-		{
-			"name": "starter-ci",
-			"when": {
-				"starter": true
-			},
-			"paths": [
-				".baseplate/tooling/scripts/world-summary.ts",
-				".baseplate/tooling/scripts/world-summary.test.ts",
-				".baseplate/tooling/scripts/mesa.sh"
-			]
 		}
 	],
 	"edits": [
@@ -283,23 +70,6 @@
 		},
 		{
 			"when": {
-				"adopted": true
-			},
-			"file": "rbx-forge.config.ts",
-			"from": "rojoProjectPath: \"default.project.json\"",
-			"to": "rojoProjectPath: gameModel().codeProject ?? \"default.project.json\""
-		},
-		{
-			"when": {
-				"managed": "partial",
-				"starter": true
-			},
-			"file": ".github/workflows/ci.yml",
-			"from": "on main, before\n    # it publishes to dev, and when run by hand.",
-			"to": "on main and\n    # when run by hand."
-		},
-		{
-			"when": {
 				"managed": "partial"
 			},
 			"file": ".agents/skills/drive-studio/SKILL.md",
@@ -311,40 +81,8 @@
 				"managed": "partial"
 			},
 			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "- **To change the world** rather than look at it, follow the `edit-world` skill: saving and syncing back happen there, and only when the user asked for the change.",
-			"to": "- **The world** is in the user's place, not in this repo. To look at the map or change it, follow the `edit-world` skill, which drives the user's own Studio. Change the world only when the user asked for it."
-		},
-		{
-			"when": {
-				"managed": "partial"
-			},
-			"file": ".agents/skills/drive-studio/SKILL.md",
 			"from": "Change the TypeScript and let forge sync it.",
 			"to": "Change the TypeScript and let Rojo sync it (`mise run dev` for the user's Studio)."
-		},
-		{
-			"when": {
-				"managed": "partial"
-			},
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "1. Pass the `studio_id` `mise run studio` printed in every call.",
-			"to": "1. Pick the Studio you mean: the one `mise run studio` printed the `studio_id` of (a place of the code alone), or the user's own place, which `mise run studio` names when it is open, when you were asked to look at the map; confirm that one with the user first. Use its id in every call."
-		},
-		{
-			"when": {
-				"managed": "partial"
-			},
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "- **Saving** (`save_place`): saving and syncing back to `world/` happen in the `edit-world` skill, and only when the user asked for the change.",
-			"to": "- **Saving** (`save_place`): the place is the user's, so leave saving and publishing to them."
-		},
-		{
-			"when": {
-				"managed": "partial"
-			},
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "- **Assets** (`insert_asset`, `generate_*`, `upload_image`): only as part of a world change the user asked for, through `edit-world`.",
-			"to": "- **Assets** (`insert_asset`, `generate_*`, `upload_image`): only as part of a world change the user asked for."
 		},
 		{
 			"when": {
@@ -367,40 +105,8 @@
 				"managed": "partial"
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "\"node {root}/.baseplate/tooling/scripts/studio-session.ts dev\"",
-			"to": "\"node {root}/.baseplate/tooling/scripts/dev.ts\""
-		},
-		{
-			"when": {
-				"managed": "partial"
-			},
-			"file": ".baseplate/tooling/tasks.toml",
 			"from": "Compile and build the whole game, code and world, to build/game.rbxl",
 			"to": "Compile and build the game's code to build/game.rbxl, the place the check and the tests run on"
-		},
-		{
-			"when": {
-				"managed": "partial"
-			},
-			"file": ".baseplate/tooling/tasks.toml",
-			"from": "For agents: open Studio hidden on the world with the code synced in,",
-			"to": "For agents: open Studio hidden on a place of the code alone (no map),"
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".github/workflows/ci.yml",
-			"from": "      # r-interface renders the stories in the check; GitHub's Linux machines have no GPU, so it needs Mesa's software\n      # Vulkan driver. It installs while the rest sets up; `wait` blocks until it is done.\n      - id: mesa\n        run: sh .baseplate/tooling/scripts/mesa.sh key >> \"$GITHUB_OUTPUT\"\n      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n        with:\n          path: ${{ runner.temp }}/mesa-debs\n          key: ${{ steps.mesa.outputs.key }}\n      - run: sh .baseplate/tooling/scripts/mesa.sh start\n",
-			"to": ""
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".github/workflows/ci.yml",
-			"from": "      - run: sh .baseplate/tooling/scripts/mesa.sh wait\n",
-			"to": ""
 		},
 		{
 			"when": {
@@ -417,118 +123,6 @@
 			"file": ".github/workflows/ci.yml",
 			"from": "\n  engine:\n    # Every spec, *.engine.spec included, in a real Roblox engine through Open Cloud: on main, before\n    # it publishes to dev, and when run by hand. Not on pull requests, which r-engine already checks: each\n    # run spends the key's Open Cloud quota and the test place's real DataStores.\n    # Set the secret ROBLOX_OPEN_CLOUD_API_KEY and the variables ROBLOX_UNIVERSE_ID and ROBLOX_PLACE_ID\n    # (Settings > Secrets and variables > Actions); without the variables the job is skipped.\n    name: Specs in Roblox (Open Cloud)\n    needs: check\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    concurrency:\n      group: roblox-open-cloud\n      cancel-in-progress: false\n    # Without the variables, GitHub shows the job as skipped, not passed. With them but no key, the\n    # specs fail. (A job's `if` can't read secrets; only the last step gets the key.)\n    if: github.event_name != 'pull_request' && vars.ROBLOX_UNIVERSE_ID != '' && vars.ROBLOX_PLACE_ID != ''\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - id: mise\n        run: bash .agents/hooks/cloud-setup.sh --pin >> \"$GITHUB_OUTPUT\"\n      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6\n        with:\n          version: ${{ steps.mise.outputs.version }}\n      - run: mise run install\n      - run: mise run compile\n      - run: mise run --skip-deps test:engine\n        env:\n          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}\n          ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}\n          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}\n",
 			"to": ""
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".github/workflows/copilot-setup-steps.yml",
-			"from": "      # r-interface renders the stories in the check; the agent's machine has no GPU, so it needs Mesa's\n      # software Vulkan driver, installed while the rest sets up; `wait` is before the check.\n      - id: mesa\n        run: sh .baseplate/tooling/scripts/mesa.sh key >> \"$GITHUB_OUTPUT\"\n      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n        with:\n          path: ${{ runner.temp }}/mesa-debs\n          key: ${{ steps.mesa.outputs.key }}\n      - run: sh .baseplate/tooling/scripts/mesa.sh start\n",
-			"to": ""
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".github/workflows/copilot-setup-steps.yml",
-			"from": "      - run: sh .baseplate/tooling/scripts/mesa.sh wait\n",
-			"to": ""
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": " Its skill for unit tests is the exception: this game's tests run in r-engine (the `write-tests` skill).",
-			"to": ""
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/drive-studio/SKILL.md",
-			"from": "Turn what you found into a test where you can (the `write-tests` skill), so it's checked without Studio from then on. Then end the session if it's yours, and tell the user what you played and saw.",
-			"to": "End the session if it's yours, and tell the user what you played and saw."
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": "- **rbx-forge, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand. After a sync, run `mise run install` and `mise run check`.",
-			"to": "- **rbx-forge** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand. After a sync, run `mise run install` and `mise run check`."
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".github/workflows/ci.yml",
-			"from": "name: Check and test in r-engine",
-			"to": "name: Check"
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": "syncs the agent files and tooling, installs, runs `mise run check`, and then `mise run test --engine-specs`.",
-			"to": "syncs the agent files and tooling, installs and runs `mise run check`."
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": " When the upgrade stopped at the check, run `mise run check` until it passes, then `mise run test --engine-specs` yourself.",
-			"to": " When the upgrade stopped at the check, run `mise run check` until it passes."
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": "4. `mise run test --engine-specs` runs each engine spec offline in the new r-engine. For each it says passes, suggest to the user that it become a plain spec (renamed from `.engine.spec` to `.spec`), so every check runs it; rename it when they agree, and keep it an engine spec if it no longer tests what it did in Roblox.\n5. Show",
-			"to": "4. Show"
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".baseplate/tooling/tasks.toml",
-			"from": "(the commit hook, rbx-merge, the editor's language server)",
-			"to": "(the commit hook, the editor's language server)"
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".baseplate/tooling/tasks.toml",
-			"from": "On CI, and with `--all`, it also reruns the tooling's own checks when they haven't changed",
-			"to": "Run by CI"
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/hooks/cloud-setup.sh",
-			"from": "# r-interface renders the stories in the check through Vulkan; with no GPU it needs Mesa's software driver.\ninstall_vulkan() {\n\tgrep -qs r-interface mise.toml || return 0\n\tcommand -v apt-get >/dev/null || return 0\n\tdpkg -s mesa-vulkan-drivers >/dev/null 2>&1 && return 0\n\tlocal sudo=\"\"\n\tif [ \"$(id -u)\" != 0 ]; then\n\t\tsudo -n true 2>/dev/null || return 0\n\t\tsudo=\"sudo -n\"\n\tfi\n\t$sudo apt-get update -q && $sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers ||\n\t\techo \"Couldn't install mesa-vulkan-drivers; story pictures may fail to render.\" >&2\n}\n\n",
-			"to": ""
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/hooks/cloud-setup.sh",
-			"from": "\tinstall_vulkan\n",
-			"to": ""
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/hooks/cloud-setup.sh",
-			"from": "run \\`mise run check\\`. No Studio here, so story pictures have no text.",
-			"to": "run \\`mise run check\\`. No Studio here."
 		},
 		{
 			"when": {
@@ -555,51 +149,12 @@
 			"to": "Compile, then run the project's tests, when it has any: none yet, and no test framework (AGENTS.md says how to add one)"
 		}
 	],
-	"ownedTools": [
-		"github:rojo-rbx/rojo",
-		"github:lune-org/lune",
-		"github:JohnnyMorganz/luau-lsp",
-		"github:Anime-Vanguards/r-engine",
-		"github:Anime-Vanguards/r-interface",
-		"github:Anime-Vanguards/r-object",
-		"github:kennethloeffler/rbx-merge"
-	],
 	"tools": [
-		{
-			"name": "node"
-		},
-		{
-			"name": "pnpm"
-		},
-		{
-			"name": "github:rojo-rbx/rojo"
-		},
 		{
 			"name": "github:howmanyslop/sloptor",
 			"when": {
 				"compiler": "sloptor"
 			}
-		},
-		{
-			"name": "github:JohnnyMorganz/luau-lsp"
-		},
-		{
-			"name": "github:lune-org/lune"
-		},
-		{
-			"name": "aqua:biomejs/biome",
-			"when": {
-				"tools.biome": true
-			}
-		},
-		{
-			"name": "aqua:rhysd/actionlint"
-		},
-		{
-			"name": "github:Anime-Vanguards/r-engine"
-		},
-		{
-			"name": "github:Anime-Vanguards/r-interface"
 		}
 	],
 	"packages": [

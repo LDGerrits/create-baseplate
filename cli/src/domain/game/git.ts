@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { markScripts } from "../../../template/shared/.baseplate/tooling/lib/script-modes.ts";
 import { run } from "../../base/run.ts";
 
 const git = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
@@ -39,5 +40,6 @@ export function hasGitIdentity(dir: string, env = process.env): boolean {
 
 export async function commitAll(dir: string, message: string): Promise<string | undefined> {
 	git(dir, "add", "--all");
+	markScripts(dir);
 	return run("git", ["commit", "--quiet", "--message", message], dir);
 }
