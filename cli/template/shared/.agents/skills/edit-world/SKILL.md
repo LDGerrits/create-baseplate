@@ -36,7 +36,7 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 
 - **In Studio:** `screen_capture` from two or three angles that frame what you built. It works on forge's hidden Studio; if it times out, try once more, then render offline.
 - **Offline:** `mise run render --focus Workspace.<Model>` builds the game and prints the paths of two pictures framed on it (from an angle and from above); open them. Without an instance it frames the whole map. Run it again after a change: it keeps the last pictures, takes the same camera, and says which parts changed. For what is at a point in a picture, `r-object inspect build/render/<folder> --view iso --at <x>,<y>` names the part and gives its world position.
-- **In play:** for a course or anything players move through, playtest it with the `drive-studio` skill.
+- **In play:** for a course or anything players move through, playtest it with the `drive-studio` skill. You can go on building during the playtest and try the change without stopping: what you change in Edit stays in the place, while a change on the Server or Client lasts only until the playtest stops. Stop it before `mise run save`.
 
 ### Change a value
 

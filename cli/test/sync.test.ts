@@ -55,6 +55,8 @@ test("deletes a file the template dropped, unless the game changed it", () => {
 	const changed = plan({ a: "old\n" }, { a: "mine\n" }, {});
 	assert.deepEqual(changed.remove, []);
 	assert.deepEqual(changed.base, {}, "the game's own file from now on");
+	assert.deepEqual(changed.kept, ["a"], "named, since an agent still reads a dropped skill the game kept");
+	assert.deepEqual(dropped.kept, []);
 });
 
 test("doesn't bring back a file the game deleted", () => {

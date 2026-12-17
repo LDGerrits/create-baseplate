@@ -35,3 +35,5 @@ Code can't know what's in the map, so it finds parts with `WaitForChild` and che
 ## Agents in Studio
 
 Agents drive Studio through Roblox's Studio MCP server: they playtest, read the output, press keys and take screenshots. With it, an agent can build in your map too. To turn it on, enable **Studio as MCP server** under Assistant, Manage MCP Servers in Studio, then restart your agent. `mise run install` has already registered it with your agent tools.
+
+With your place in Studio (`--managed partial`), an agent finds it from Studio's Start Page and opens it itself when no place is open. It never closes or switches a place you have open, and it leaves saving to you.

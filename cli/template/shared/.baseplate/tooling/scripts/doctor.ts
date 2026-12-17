@@ -90,6 +90,26 @@ export function gitCheck(host: DoctorHost): Check[] {
 	return [ok("git", version.stdout.trim().replace(/^git version /, "git ")), identity];
 }
 
+export function gitBashCheck(host: DoctorHost): Check | undefined {
+	if (host.platform !== "win32" || !host.exists(path.join(host.root, ".claude", "settings.json"))) return undefined;
+	const native = path.win32.join(host.home, ".local", "bin", "claude.exe");
+	if (host.run("claude", ["--version"]).status !== 0 && !host.exists(native)) return undefined;
+	// Where Claude Code looks for Git Bash; git's exec path is <Git>/mingw64/libexec/git-core.
+	const execPath = host.run("git", ["--exec-path"]);
+	const found = [
+		host.env.CLAUDE_CODE_GIT_BASH_PATH,
+		"C:\\Program Files\\Git\\bin\\bash.exe",
+		"C:\\Program Files (x86)\\Git\\bin\\bash.exe",
+		execPath.status === 0 ? path.win32.resolve(execPath.stdout.trim(), "../../../bin/bash.exe") : undefined,
+	].find((file) => file !== undefined && file !== "" && host.exists(file));
+	if (found !== undefined) return ok("git-bash", `Claude Code runs the hooks in Git Bash (${found})`);
+	return warn(
+		"git-bash",
+		"Claude Code runs its hooks in Git Bash on Windows, and Git Bash isn't installed: in PowerShell they fail, and a failed guard blocks the agent's shell commands and edits.",
+		"winget install Git.Git, then restart Claude Code",
+	);
+}
+
 function miseCheck(host: DoctorHost): Check {
 	const version = host.run("mise", ["--version"]);
 	if (version.status === 0) return ok("mise", `mise ${version.stdout.trim().split(/\s+/)[0]}`);
@@ -439,6 +459,7 @@ export function runChecks(host: DoctorHost): Check[] {
 	return [
 		platformCheck(host),
 		...gitCheck(host),
+		gitBashCheck(host),
 		mise,
 		...withMise,
 		packagesCheck(host),
