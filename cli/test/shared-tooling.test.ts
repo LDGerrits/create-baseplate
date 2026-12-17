@@ -66,6 +66,15 @@ test("each base's copy of shared/ is up to date, and git ignores the copies", ()
 		sharedFiles(TEMPLATE).map((file) => `/*/base/${file}`),
 		"run `node scripts/share.ts`, which writes cli/template/.gitignore",
 	);
+	const tracked = spawnSync("git", ["ls-files", "-z", "--", ...sharedFiles(TEMPLATE).map((file) => `*/base/${file}`)], {
+		cwd: TEMPLATE,
+		encoding: "utf8",
+	});
+	assert.deepEqual(
+		tracked.stdout.split("\0").filter(Boolean),
+		[],
+		"git rm --cached the copies: git keeps a tracked file it ignores",
+	);
 });
 
 test("shared/ holds no file Renovate updates, which it updates in each base", () => {
