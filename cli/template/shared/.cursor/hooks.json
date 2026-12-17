@@ -3,25 +3,25 @@
 	"hooks": {
 		"sessionStart": [
 			{
-				"command": "sh .agents/hooks/run update-notice.ts cursor",
+				"command": ".agents/hooks/run update-notice.ts cursor",
 				"timeout": 15
 			}
 		],
 		"preToolUse": [
 			{
-				"command": "sh .agents/hooks/run guard.ts cursor"
+				"command": ".agents/hooks/run guard.ts cursor"
 			}
 		],
 		"postToolUse": [
 			{
-				"command": "sh .agents/hooks/run edited.ts cursor",
+				"command": ".agents/hooks/run edited.ts cursor",
 				"matcher": "Write|Shell",
 				"timeout": 30
 			}
 		],
 		"stop": [
 			{
-				"command": "sh .agents/hooks/run check.ts cursor",
+				"command": ".agents/hooks/run check.ts cursor",
 				"timeout": 180
 			}
 		]

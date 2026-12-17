@@ -7,7 +7,7 @@
 					{
 						"type": "command",
 						"command": "d=\"$PWD\"; while [ ! -f \"$d/.agents/hooks/run\" ] && [ \"$d\" != / ]; do d=$(dirname \"$d\"); done; sh \"$d/.agents/hooks/run\" update-notice.ts codex",
-						"commandWindows": "mise exec --quiet -- node .baseplate/tooling/hooks/update-notice.ts codex",
+						"commandWindows": "mise run hook update-notice.ts codex",
 						"timeout": 15
 					}
 				]
@@ -18,7 +18,7 @@
 					{
 						"type": "command",
 						"command": "d=\"$PWD\"; while [ ! -f \"$d/.agents/hooks/run\" ] && [ \"$d\" != / ]; do d=$(dirname \"$d\"); done; sh \"$d/.agents/hooks/run\" skill-rules.ts claude",
-						"commandWindows": "mise exec --quiet -- node .baseplate/tooling/hooks/skill-rules.ts claude",
+						"commandWindows": "mise run hook skill-rules.ts claude",
 						"timeout": 10
 					}
 				]
@@ -31,7 +31,7 @@
 					{
 						"type": "command",
 						"command": "d=\"$PWD\"; while [ ! -f \"$d/.agents/hooks/run\" ] && [ \"$d\" != / ]; do d=$(dirname \"$d\"); done; sh \"$d/.agents/hooks/run\" guard.ts claude",
-						"commandWindows": "mise exec --quiet -- node .baseplate/tooling/hooks/guard.ts claude"
+						"commandWindows": "mise run hook guard.ts claude"
 					}
 				]
 			}
@@ -43,7 +43,7 @@
 					{
 						"type": "command",
 						"command": "d=\"$PWD\"; while [ ! -f \"$d/.agents/hooks/run\" ] && [ \"$d\" != / ]; do d=$(dirname \"$d\"); done; sh \"$d/.agents/hooks/run\" edited.ts claude codex",
-						"commandWindows": "mise exec --quiet -- node .baseplate/tooling/hooks/edited.ts claude codex",
+						"commandWindows": "mise run hook edited.ts claude codex",
 						"timeout": 30
 					}
 				]
@@ -55,7 +55,7 @@
 					{
 						"type": "command",
 						"command": "d=\"$PWD\"; while [ ! -f \"$d/.agents/hooks/run\" ] && [ \"$d\" != / ]; do d=$(dirname \"$d\"); done; sh \"$d/.agents/hooks/run\" check.ts claude",
-						"commandWindows": "mise exec --quiet -- node .baseplate/tooling/hooks/check.ts claude",
+						"commandWindows": "mise run hook check.ts claude",
 						"timeout": 180
 					}
 				]
