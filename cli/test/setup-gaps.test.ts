@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import { progress } from "../src/base/progress.ts";
 import { explained, nextSteps, setupCommand } from "../src/commands/create/next-steps.ts";
-import { hasGitIdentity } from "../src/domain/game/git.ts";
+import { hasGitIdentity, markScripts } from "../src/domain/game/git.ts";
 import { miseInstallCommand, noMiseMessage } from "../src/domain/game/mise.ts";
 
 test("progress without a terminal writes each step once, not a spinner's frames", (t) => {
@@ -28,6 +28,27 @@ test("progress for --json writes nothing", (t) => {
 	steps.stop("b");
 	t.mock.restoreAll();
 	assert.equal(write.mock.callCount(), 0);
+});
+
+test("the first commit keeps a script executable where git can't see the bit, as on Windows", (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-modes-"));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	spawnSync("git", ["init", "--quiet"], { cwd: dir });
+	spawnSync("git", ["config", "core.fileMode", "false"], { cwd: dir });
+	fs.mkdirSync(path.join(dir, ".agents/hooks"), { recursive: true });
+	fs.writeFileSync(path.join(dir, ".agents/hooks/run"), "#!/bin/sh\n", { mode: 0o644 });
+	fs.writeFileSync(path.join(dir, ".agents/hooks/run.ps1"), "# not a script for sh\n");
+	fs.writeFileSync(path.join(dir, "README.md"), "# A game\n");
+	spawnSync("git", ["add", "--all"], { cwd: dir });
+	const modes = () =>
+		spawnSync("git", ["ls-files", "--stage"], { cwd: dir, encoding: "utf8" })
+			.stdout.trim()
+			.split("\n")
+			.map((line) => `${line.split(" ")[0]} ${line.split("\t")[1]}`);
+	markScripts(dir, "linux");
+	assert.ok(modes().includes("100644 .agents/hooks/run"), "elsewhere git reads the bit itself");
+	markScripts(dir, "win32");
+	assert.deepEqual(modes(), ["100755 .agents/hooks/run", "100644 .agents/hooks/run.ps1", "100644 README.md"]);
 });
 
 test("hasGitIdentity needs a name and an email, from git's config or the environment", () => {
