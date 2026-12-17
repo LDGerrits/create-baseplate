@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import path from "node:path";
+import { markScripts } from "../../../template/shared/.baseplate/tooling/lib/script-modes.ts";
 import { run } from "../../base/run.ts";
 
 const git = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
@@ -36,19 +36,6 @@ export function hasGitIdentity(dir: string, env = process.env): boolean {
 	const set = (key: string, variable: string) =>
 		(env[variable] ?? "") !== "" || git(dir, "config", "--get", key).stdout.trim() !== "";
 	return set("user.name", "GIT_AUTHOR_NAME") && set("user.email", "GIT_AUTHOR_EMAIL");
-}
-
-/**
- * Git on Windows doesn't read a file's executable bit, so it adds every file as not executable, and a
- * clone elsewhere couldn't start the agent hooks' shim or the commit hook: it gives each script back its bit.
- */
-export function markScripts(dir: string, platform = process.platform) {
-	if (platform !== "win32") return;
-	const scripts = git(dir, "ls-files", "--stage", "-z")
-		.stdout.split("\0")
-		.flatMap((entry) => /^100644 \S+ \d\t(.+)$/s.exec(entry)?.[1] ?? [])
-		.filter((file) => fs.readFileSync(path.join(dir, file)).subarray(0, 2).toString() === "#!");
-	if (scripts.length > 0) git(dir, "update-index", "--chmod=+x", "--", ...scripts);
 }
 
 export async function commitAll(dir: string, message: string): Promise<string | undefined> {

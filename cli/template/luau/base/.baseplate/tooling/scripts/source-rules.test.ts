@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dataStoreErrors, duplicateErrors, focusedErrors, silencedErrors } from "./source-rules.ts";
+import { dataStoreErrors, duplicateErrors, silencedErrors } from "./source-rules.ts";
 
 test("a selene allow and an any cast say why", () => {
 	const source = [
