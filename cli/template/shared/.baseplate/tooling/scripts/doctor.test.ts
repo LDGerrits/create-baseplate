@@ -12,6 +12,7 @@ import {
 	envCheck,
 	findStudio,
 	generatedCheck,
+	gitBashCheck,
 	gitCheck,
 	hooksCheck,
 	kitToolsCheck,
@@ -72,6 +73,45 @@ test("the platform is one the offline tools have builds for", () => {
 	assert.equal(arm.status, "fail");
 	assert.match(arm.message, /linux-arm64/);
 	assert.ok(arm.fix);
+	done();
+});
+
+test("on Windows, Claude Code without Git Bash warns that its hooks fail, with the install command", () => {
+	const { host, root, done } = setup();
+	write(root, ".claude/settings.json", "{}");
+	const files = new Set<string>();
+	const windows = (replies: Replies, env: NodeJS.ProcessEnv = {}): DoctorHost => ({
+		...host,
+		platform: "win32",
+		home: "C:\\Users\\ada",
+		env,
+		exists: (file) => files.has(file) || file === path.join(root, ".claude", "settings.json"),
+		run: (command, args) => {
+			const reply = replies[[command, ...args].join(" ")];
+			return { status: reply === undefined ? 1 : (reply.status ?? 0), stdout: reply?.stdout ?? "" };
+		},
+	});
+	const claude = { "claude --version": { stdout: "2.1.0 (Claude Code)" } };
+	assert.equal(gitBashCheck(host), undefined, "not on Windows");
+	assert.equal(gitBashCheck(windows({})), undefined, "no Claude Code");
+
+	const missing = gitBashCheck(
+		windows({ ...claude, "git --exec-path": { stdout: "C:/Tools/Git/mingw64/libexec/git-core\n" } }),
+	);
+	assert.equal(missing?.status, "warn");
+	assert.match(missing?.message ?? "", /Git Bash isn't installed/);
+	assert.match(missing?.fix ?? "", /winget install Git\.Git/);
+	files.add("C:\\Users\\ada\\.local\\bin\\claude.exe");
+	assert.equal(gitBashCheck(windows({}))?.status, "warn", "Claude Code's installer puts it off the PATH");
+
+	files.add("C:\\Tools\\Git\\bin\\bash.exe");
+	const beside = gitBashCheck(windows({ "git --exec-path": { stdout: "C:/Tools/Git/mingw64/libexec/git-core\n" } }));
+	assert.equal(beside?.status, "ok", "beside the git on the PATH");
+	assert.equal(gitBashCheck(windows({}, { CLAUDE_CODE_GIT_BASH_PATH: "C:\\Tools\\Git\\bin\\bash.exe" }))?.status, "ok");
+	files.add("C:\\Program Files\\Git\\bin\\bash.exe");
+	assert.equal(gitBashCheck(windows({}))?.status, "ok", "where Git for Windows installs");
+
+	assert.equal(gitBashCheck({ ...windows(claude), exists: () => false }), undefined, "no Claude Code files");
 	done();
 });
 
