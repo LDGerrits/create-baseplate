@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { combineWorlds, mapPaths, mergeTrees, pathsIn, testProjectOf, worldDirs } from "./rojo-project.ts";
+import {
+	combineWorlds,
+	folderEntries,
+	mapPaths,
+	mergeTrees,
+	pathsIn,
+	testProjectOf,
+	worldDirs,
+} from "./rojo-project.ts";
 
 const project = {
 	name: "game",
@@ -181,6 +190,28 @@ test("mergeTrees fails when a child the place adds is also a file or folder of t
 	);
 	assert.doesNotThrow(() => mergeTrees({ Chair: { $path: "x" } }, { $path: folder }, "ServerStorage"));
 	assert.throws(() => mergeTrees({ Rock: { $path: "x" } }, { $path: folder }, "ServerStorage"), /ServerStorage\.Rock/);
+});
+
+test("folderEntries names what a folder holds as Rojo does", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "folder-entries-"));
+	try {
+		const src = path.join(dir, "src");
+		fs.mkdirSync(path.join(src, "area.one"), { recursive: true });
+		fs.writeFileSync(path.join(src, "area.one", "Inside.luau"), "return nil");
+		for (const file of ["Main.server.luau", "Ui.client.luau", "Game.storybook.luau", "Coins.spec.luau", "Plain.lua"]) {
+			fs.writeFileSync(path.join(src, file), "return nil");
+		}
+		fs.writeFileSync(path.join(src, "Rock.model.json"), '{ "className": "Folder" }');
+		fs.writeFileSync(path.join(src, "words.txt"), "hello");
+		fs.writeFileSync(path.join(dir, "default.project.json"), '{ "name": "entries", "tree": { "$path": "src" } }');
+		const run = spawnSync("rojo", ["sourcemap", "--include-non-scripts"], { cwd: dir, encoding: "utf8" });
+		assert.equal(run.status, 0, run.error?.message ?? run.stderr);
+		const held = (JSON.parse(run.stdout) as { children: { name: string }[] }).children.map((child) => child.name);
+		assert.equal(held.length, 8);
+		assert.deepEqual(folderEntries(src).sort(), held.sort());
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("worldDirs adds the shared world to a place of a multi-place game", () => {

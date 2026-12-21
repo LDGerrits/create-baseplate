@@ -4,6 +4,9 @@
 		"$className": "StarterGui",
 		"$path": "StarterGui",
 		"$properties": {
+			"InteractionMode": {
+				"Enum": 0
+			},
 			"ScreenOrientation": "Sensor"
 		}
 	}

@@ -48,7 +48,10 @@
 				"AvatarJointUpgrade": "Enabled",
 				"CameraMaxZoomDistance": 128,
 				"CharacterBreakJointsOnDeath": false,
-				"CharacterUseJumpPower": false
+				"CharacterUseJumpPower": false,
+				"UseImprovedCharacterEvents": {
+					"Enum": 0
+				}
 			},
 			"StarterPlayerScripts": {
 				"$className": "StarterPlayerScripts"

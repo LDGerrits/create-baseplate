@@ -4,8 +4,23 @@
 		"$className": "Workspace",
 		"$path": "Workspace",
 		"$properties": {
+			"InputSinkEnabled": {
+				"Enum": 0
+			},
+			"NextGenerationPhysicsSolver": {
+				"Enum": 0
+			},
+			"ParticlesUseDynamicWind": {
+				"Enum": 0
+			},
 			"PlayerCharacterDestroyBehavior": "Enabled",
 			"PlayerScriptsUseInputActionSystem": "Enabled",
+			"ReplicationFrequency": {
+				"Enum": 0
+			},
+			"ReplicationThroughput": {
+				"Enum": 0
+			},
 			"SignalBehavior": "Deferred",
 			"StreamingEnabled": true,
 			"StreamingIntegrityMode": "PauseOutsideLoadedArea",

@@ -28,13 +28,18 @@ export function mapPaths<T>(node: T, move: (path: string) => string): T {
 interface MergeOptions {
 	base?: string;
 	over?: string;
-	/** The names a `$path` folder holds as instances: each file's name without its extensions. */
+	/** The names a `$path` folder holds as instances. */
 	entries?: (folder: string) => string[];
 }
 
+/** What Rojo takes off a file's name for the instance's: `Game.storybook.luau` is `Game.storybook`. */
+const EXTENSION = /(\.(server|client|plugin)\.luau?|\.(model|project|meta)\.jsonc?|\.[^.]*)$/;
+
 export const folderEntries = (folder: string): string[] => {
 	try {
-		return fs.readdirSync(folder).map((name) => name.split(".")[0] ?? name);
+		return fs
+			.readdirSync(folder, { withFileTypes: true })
+			.map((entry) => (entry.isDirectory() ? entry.name : entry.name.replace(EXTENSION, "")));
 	} catch {
 		return [];
 	}

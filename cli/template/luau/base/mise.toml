@@ -1,7 +1,7 @@
 [tools]
 node = "24.22.1"
 pnpm = "12.18.0"
-"github:rojo-rbx/rojo" = "7.8.1"
+"github:rojo-rbx/rojo" = "7.7.1"
 "github:UpliftGames/wally" = "0.3.2"
 "github:JohnnyMorganz/wally-package-types" = "1.7.0"
 "github:JohnnyMorganz/luau-lsp" = "1.70.1"
