@@ -44,6 +44,18 @@ To set up a target:
 
 Never edit dev, stable or prod in Studio: the next publish replaces them with what's in git.
 
+## Passes and products
+
+Baseplate publishes the place, not what's for sale in it. With a few passes or products, make them on Creator Hub and keep their IDs in one module of your code.
+
+With many, or with separate dev and prod experiences that each need their own, [Bedrock](https://bedrock-livid.vercel.app/) can manage them from a config file in git and write a module with the IDs. Baseplate doesn't install it, because it's young and still changes its config between versions. To add it:
+
+```sh
+mise use github:christopher-buss/bedrock
+```
+
+Leave `filePath` out of the places in its config, so the only thing that publishes your place is still `mise run publish` or CI. Run `bedrock deploy` yourself: it changes the live experience, and the hook that stops agents from publishing doesn't cover it.
+
 ## Rolling back
 
 To put an earlier version live, tag its commit with a new version and approve it. If a release damaged player data, the snapshot taken before it lets you restore old values for 30 days, through Roblox's [data store versioning](https://create.roblox.com/docs/cloud/guides/data-store-api-handling).
