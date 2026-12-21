@@ -5,23 +5,12 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { ENGINE_NOISE } from "../lib/engine.ts";
+import { PROFILESTORE_NOISE } from "../lib/engine.ts";
 import { FLAGS, flagFor, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
-import { type LeftOut, leftOutIn, leftOutReport } from "../lib/left-out.ts";
-import {
-	ACTIONS,
-	type Action,
-	EVAL_DONE,
-	EVAL_RESULT,
-	findGui,
-	isKey,
-	parseAction,
-	startEval,
-	touchPart,
-} from "../lib/play-actions.ts";
+import { leftOutReport, type NotDrawn } from "../lib/left-out.ts";
+import { ACTIONS, type Action, findGui, isKey, parseAction, touchPart, writtenOut } from "../lib/play-actions.ts";
 import { foldPackageFrames, gameTrace, scriptsOf, sourceNamer } from "../lib/trace.ts";
-import { useStudioContent } from "./studio.ts";
 import { isWsl, type WindowsRInterface, windowsRInterface } from "./windows-r-interface.ts";
 
 const HELP = `mise run play                      start the game, wait 3 s, save a picture, report errors
@@ -36,13 +25,8 @@ ${ACTIONS}
 
   mise run play "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
 
-Walking into a part fires its Touched only on the client here; "touch <part>" fires the server's too.
-
 Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio installed there is no
 text in the pictures and the character can't walk, as Studio supplies both.`;
-
-// Engine messages about the offline engine itself, which say nothing about the game.
-const NOISE = [...ENGINE_NOISE, /^Roblox's default player scripts/, /^Failed to load animation/];
 
 let args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -81,10 +65,6 @@ if (flagged.asked) {
 	moment = path.join(FLAGS, name);
 }
 
-if (!useStudioContent() && process.platform === "linux") {
-	console.log("! no Roblox Studio found: the pictures have no text, and the character can't walk");
-}
-
 const project = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 
 /** r-interface's Windows build, where WSL can use it; otherwise says what will be worse for it. */
@@ -107,7 +87,7 @@ if (window) {
 	// The window prints the game's output as "<kind>: <message>".
 	const pass = (from: NodeJS.ReadableStream, to: NodeJS.WriteStream) =>
 		readline.createInterface({ input: from }).on("line", (line) => {
-			if (!NOISE.some((pattern) => pattern.test(line.replace(/^\w+: /, "")))) to.write(`${line}\n`);
+			if (!PROFILESTORE_NOISE.test(line)) to.write(`${line}\n`);
 		});
 	pass(playing.stdout, process.stdout);
 	pass(playing.stderr, process.stderr);
@@ -130,15 +110,22 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const withSources = sourceNamer(scriptsOf(project));
 
-interface Reply {
-	type?: string;
+interface Eval {
+	id?: number;
 	status?: string;
 	values?: unknown[];
 	message?: string;
+}
+
+interface Reply extends Eval {
+	type?: string;
 	error?: string;
+	/** The evals that yielded and ended in this step. */
+	evals?: Eval[];
 	time?: number;
 	same?: boolean;
-	output?: { lines: { kind: string; message: string; side?: string; trace?: string }[]; skipped?: number };
+	output?: { lines: { kind: string; message: string; side?: string; trace?: string }[] };
+	times?: { notDrawn?: NotDrawn } | null;
 }
 
 // Everything runs on Linux but the replay of a flag from a Windows window.
@@ -155,10 +142,7 @@ const player = spawn(windows?.exe ?? "r-interface", ["play", ...session, "--head
 	env: windows?.env ?? process.env,
 });
 let log = "";
-const leftOut: LeftOut[] = [];
 const aside = (line: string) => {
-	const missing = leftOutIn(line);
-	if (missing) leftOut.push(missing);
 	log = `${log}${line}\n`.slice(-4000);
 };
 readline.createInterface({ input: player.stderr }).on("line", aside);
@@ -190,15 +174,20 @@ readline.createInterface({ input: player.stdout }).on("line", (line) => {
 	else replies.push(reply);
 });
 
+const endedEvals = new Map<number, Eval>();
+// r-interface keeps only a reply's last 5000 lines, and doesn't say when it lost some.
+const REPLY_LINES = 5000;
+
 function report(reply: Reply) {
 	time = reply.time ?? time;
-	const lost = reply.output?.skipped ?? 0;
-	if (lost > 0) {
+	for (const ended of reply.evals ?? []) if (ended.id !== undefined) endedEvals.set(ended.id, ended);
+	const lines = reply.output?.lines ?? [];
+	if (lines.length >= REPLY_LINES) {
 		failed = true;
-		console.log(`✗ the game printed too much to show: ${lost} lines are lost, and an error may be among them`);
+		console.log("✗ the game printed too much to show it all, and an earlier error may be among what's lost");
 	}
-	for (const { kind, side, message, trace } of reply.output?.lines ?? []) {
-		if (NOISE.some((pattern) => pattern.test(message))) continue;
+	for (const { kind, side, message, trace } of lines) {
+		if (PROFILESTORE_NOISE.test(message)) continue;
 		if (kind === "error") errors++;
 		const label = kind === "print" || kind === "info" ? "" : `${kind === "missing" ? "not emulated offline" : kind}: `;
 		console.log(`  [${side}] ${label}${foldPackageFrames(withSources(message)).replaceAll("\n", "\n    ")}`);
@@ -207,7 +196,6 @@ function report(reply: Reply) {
 	}
 }
 
-const REPLY_LINES = 5000;
 // A loop that never yields stops r-interface from ever answering.
 let replyMs = 60_000;
 
@@ -236,7 +224,7 @@ function send(command: object): Promise<Reply> {
 	return read();
 }
 
-// In half seconds, as r-interface keeps only the last few thousand lines a step printed.
+// In half seconds, so that a game which prints a lot stays under REPLY_LINES.
 async function step(seconds: number, events: object[] = []) {
 	let frames = Math.max(1, Math.round(seconds * 60));
 	for (let first = true; frames > 0; first = false, frames -= 30) {
@@ -261,26 +249,26 @@ async function evaluate(side: "server" | "client", source: string): Promise<unkn
 const EVAL_SECONDS = 30;
 
 /**
- * Runs `source` in a thread, as an eval of its own that yields gets no values back, and lets the game
- * go on until it's done. Returns whether it succeeded and what it returned or raised, written out.
+ * Runs `source`, letting the game go on until it's done when it waits. Returns whether it succeeded and what
+ * it returned, written out, or raised.
  */
 async function finish(side: "server" | "client", source: string): Promise<[boolean, string] | undefined> {
-	const started = await evaluate(side, startEval(source));
-	if (started === undefined) return;
-	let done = started[0] === true;
-	for (const until = time + EVAL_SECONDS; !done && time < until; ) {
-		await step(0.1);
-		done = (await evaluate(side, EVAL_DONE))?.[0] === true;
+	let result: Eval | undefined = await send({ cmd: "eval", side, source: writtenOut(source) });
+	if (result.status === "yielded" && result.id !== undefined) {
+		const { id } = result;
+		for (const until = time + EVAL_SECONDS; !endedEvals.has(id) && time < until; ) await step(0.1);
+		result = endedEvals.get(id);
 	}
-	if (!done) {
+	if (result === undefined) {
 		failed = true;
 		console.log(`✗ ${side}: ${brief(source)}\n  still waiting after ${EVAL_SECONDS} s of the game`);
 		return;
 	}
 	// What the code printed comes with the next frame, and reads best above what it returned.
 	await step(1 / 60);
-	const result = await evaluate(side, EVAL_RESULT);
-	return result && [result[0] === true, String(result[1] ?? "")];
+	return result.status === "ok"
+		? [true, String(result.values?.[0] ?? "")]
+		: [false, result.message ?? JSON.stringify(result)];
 }
 
 // A whole script echoed back would bury what it printed.
@@ -302,8 +290,10 @@ async function touch(target: string) {
 	const [ok, text = ""] = (await finish("server", touchPart(target))) ?? [];
 	if (ok === undefined) return;
 	// What the code returned, written out: the part's path in quotes, or nil and why not.
-	if (ok && text.startsWith('"')) console.log(`● touched ${text.slice(1, -1).replace(/\\(.)/g, "$1")}`);
-	else {
+	if (ok && text.startsWith('"')) {
+		await step(0.5);
+		console.log(`● touched ${text.slice(1, -1).replace(/\\(.)/g, "$1")}`);
+	} else {
 		failed = true;
 		console.log(`✗ ${ok ? text.replace(/^nil, "([\s\S]*)"$/, "$1") : text}`);
 	}
@@ -375,12 +365,6 @@ if (moment === undefined) {
 	replyMs = 600_000;
 	const replayed = await read();
 	replyMs = 60_000;
-	// The replay answers with all its output at once, of which r-interface keeps only the last lines, and
-	// says nothing about the rest.
-	if ((replayed.output?.lines.length ?? 0) >= REPLY_LINES) {
-		failed = true;
-		console.log("✗ the game printed too much to show it all, and an earlier error may be among what's lost");
-	}
 	console.log(
 		replayed.same
 			? "● replayed to that moment: the screen is the same. After a fix, run this again to see it there."
@@ -395,10 +379,12 @@ for (const action of actions) {
 doing = "finishing";
 await step(0.2);
 if (actions.length > 0 && actions.at(-1)?.do !== "shot") await shoot("end");
+const { times } = await send({ cmd: "stats" });
 quitting = true;
 player.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
 
-for (const line of leftOutReport(leftOut, Boolean(process.env.ROBLOX_ASSET_DELIVERY_API_KEY))) console.log(line);
+for (const line of leftOutReport(times?.notDrawn, Boolean(process.env.ROBLOX_ASSET_DELIVERY_API_KEY)))
+	console.log(line);
 const seconds = time.toFixed(1);
 if (errors === 0 && !failed) console.log(`✓ played ${seconds} s without an error`);
 else if (errors > 0) console.log(`✗ played ${seconds} s with ${errors === 1 ? "an error" : `${errors} errors`}`);

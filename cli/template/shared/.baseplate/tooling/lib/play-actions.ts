@@ -61,23 +61,11 @@ export function parseAction(argument: string): Action | string {
 const luauString = (text: string) => `"${text.replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n")}"`;
 
 /**
- * Luau that starts `source` in a thread of its own, so it can wait as a script can, and returns
- * whether it already finished. `source` begins the first line, so its errors name its own lines.
+ * Luau that runs `source` and returns what it returned, or raises what it raised, written out. `source` begins
+ * the first line, so its errors name its own lines.
  */
-export const startEval = (source: string) => `local run = function() ${source}
-end
-local box = { done = false }
-shared.baseplatePlay = box
-task.spawn(function()
-	box.results = table.pack(pcall(run))
-	box.done = true
-end)
-return box.done`;
-
-export const EVAL_DONE = "return shared.baseplatePlay.done";
-
-/** Luau returning whether the code succeeded, and what it returned or raised, written out. */
-export const EVAL_RESULT = `
+export const writtenOut = (source: string) => `local results = table.pack(pcall(function() ${source}
+end))
 local function show(value, depth)
 	if typeof(value) == "string" then return (string.gsub(string.format("%q", value), "\\\\\\n", "\\\\n")) end
 	if typeof(value) == "Instance" then return value:GetFullName() end
@@ -96,22 +84,15 @@ local function show(value, depth)
 	end
 	return if #parts == 0 then "{}" else "{ " .. table.concat(parts, ", ") .. " }"
 end
-local results = shared.baseplatePlay.results
-if not results[1] then
-	return false, if type(results[2]) == "string" then results[2] else show(results[2], 1)
-end
+if not results[1] then error(if type(results[2]) == "string" then results[2] else show(results[2], 1), 0) end
 local written = {}
 for i = 2, results.n do table.insert(written, show(results[i], 1)) end
-return true, table.concat(written, ", ")`;
+return table.concat(written, ", ")`;
 
 /** Luau returning whether `key` names an Enum.KeyCode. */
 export const isKey = (key: string) => `return (pcall(function() return Enum.KeyCode[${luauString(key)}] end))`;
 
-/**
- * Server Luau that puts the player's character on `target`, returning the part's path, or nil and
- * why not. The server has to own the character for its Touched to fire offline: the engine doesn't
- * report the touches of a body the client moves.
- */
+/** Server Luau that puts the player's character on `target`, returning the part's path, or nil and why not. */
 export const touchPart = (target: string) => `
 local want = ${luauString(target)}
 local found: Instance? = workspace
@@ -123,16 +104,11 @@ if found and found:IsA("Model") then found = found.PrimaryPart or found:FindFirs
 if not found or not found:IsA("BasePart") then return nil, "no part or model in the Workspace is " .. want end
 local player = game:GetService("Players"):GetPlayers()[1]
 local character = player and player.Character
-local root = character and character:FindFirstChild("HumanoidRootPart")
-if not root then return nil, "the player has no character yet" end
-local path = found:GetFullName()
+if not (character and character:FindFirstChild("HumanoidRootPart")) then return nil, "the player has no character yet" end
 local at = found.Position
 if found.CanCollide then at += Vector3.new(0, found.Size.Y / 2 + 2.5, 0) end
-root:SetNetworkOwner(nil)
 character:PivotTo(CFrame.new(at))
-task.wait(0.5)
-pcall(function() root:SetNetworkOwner(player) end)
-return path`;
+return found:GetFullName()`;
 
 /** Client Luau returning where to click `target`, or nil and what there is to click. */
 export const findGui = (target: string) => `

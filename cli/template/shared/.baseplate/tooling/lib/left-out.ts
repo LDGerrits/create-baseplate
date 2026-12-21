@@ -1,37 +1,26 @@
-// What r-interface play left out of the pictures (a mesh or texture it couldn't get), which it prints apart from
-// the game's output, so a picture missing something says why.
+// What r-interface play left out of the pictures (a mesh, texture or GUI image it couldn't get), so a picture
+// missing something says why.
 
-export interface LeftOut {
-	what: string;
-	why: string;
+/** The `times.notDrawn` of a session's `stats`: what was left out, and why, the most often first. */
+export interface NotDrawn {
+	reasons?: { kind: string; count: number; reason: string }[];
 }
 
-const LINE = /asset left out of the world: (.+?): (.+)$/;
 const REFUSED = /HTTP (401|403)\b/;
 
-export function leftOutIn(line: string): LeftOut | undefined {
-	const match = LINE.exec(line);
-	return match?.[1] && match[2] ? { what: match[1], why: match[2] } : undefined;
-}
-
-/** The lines that tell what's missing, each once, and how to get the private assets drawn. */
-export function leftOutReport(all: readonly LeftOut[], keySet: boolean): string[] {
-	if (all.length === 0) return [];
-	const seen = new Set<string>();
-	const lines = ["! not drawn in the pictures (the game itself runs as before):"];
-	let refused = false;
-	for (const { what, why } of all) {
-		if (seen.has(`${what}\n${why}`)) continue;
-		seen.add(`${what}\n${why}`);
-		const asked = REFUSED.test(why);
-		refused ||= asked;
-		lines.push(`  ${what}: ${asked ? `Roblox won't send it without a key (${REFUSED.exec(why)?.[0]})` : why}`);
-	}
-	if (refused) {
+/** The lines that tell what's missing, and how to get the private assets drawn. */
+export function leftOutReport(notDrawn: NotDrawn | undefined, keySet: boolean): string[] {
+	const reasons = (notDrawn?.reasons ?? []).map(({ reason }) => reason);
+	if (reasons.length === 0) return [];
+	const lines = [
+		"! not drawn in the pictures (the game itself runs as before):",
+		...reasons.map((each) => `  ${each}`),
+	];
+	if (reasons.some((each) => REFUSED.test(each))) {
 		lines.push(
 			keySet
-				? "  ROBLOX_ASSET_DELIVERY_API_KEY is set, but its account can't read these assets"
-				: "  To draw private assets, set ROBLOX_ASSET_DELIVERY_API_KEY in .env (see .env.example)",
+				? "  ROBLOX_ASSET_DELIVERY_API_KEY is set, but its account can't read the assets refused with 401 or 403"
+				: "  To draw private assets (401 or 403), set ROBLOX_ASSET_DELIVERY_API_KEY in .env (see .env.example)",
 		);
 	}
 	return lines;

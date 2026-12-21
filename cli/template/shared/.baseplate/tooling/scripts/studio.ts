@@ -1,5 +1,5 @@
-// Roblox Studio on Windows, seen from WSL: the tools that need it (r-interface's fonts, jest-roblox, Studio's
-// MCP server) can't find it there by themselves.
+// Roblox Studio on Windows, seen from WSL: r-object, jest-roblox and Studio's MCP server can't find it there by
+// themselves.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -48,20 +48,8 @@ export function studioDefaults(): Record<string, string> {
 	const studio = windowsStudio();
 	if (studio === undefined) return {};
 	return {
-		R_INTERFACE_ROBLOX_CONTENT: path.join(studio, "content"),
+		R_OBJECT_ROBLOX_CONTENT: path.join(studio, "content"),
 		JEST_ROBLOX_STUDIO_PATH: path.join(studio, STUDIO),
 		JEST_ROBLOX_PLUGINS_DIR: path.join(studio, "..", "..", "Plugins"),
 	};
-}
-
-/**
- * Points r-interface, and the r-object it runs to draw the world, at Studio's content folder (fonts, player
- * scripts, built-in textures), which neither finds from WSL by itself. Returns whether one is set.
- */
-export function useStudioContent(env: NodeJS.ProcessEnv = process.env): boolean {
-	const content = env.R_INTERFACE_ROBLOX_CONTENT || studioDefaults().R_INTERFACE_ROBLOX_CONTENT;
-	if (!content) return false;
-	env.R_INTERFACE_ROBLOX_CONTENT = content;
-	env.R_OBJECT_ROBLOX_CONTENT ||= content;
-	return true;
 }

@@ -44,8 +44,9 @@ if (import.meta.main) {
 	const fresh = `${out}.new`;
 	const hadOne = fs.existsSync(path.join(out, "summary.json"));
 	fs.rmSync(fresh, { recursive: true, force: true });
-	// r-object draws Roblox's built-in textures (the spawn's decal, skies) from an installed Studio.
-	const content = process.env.R_OBJECT_ROBLOX_CONTENT ?? studioDefaults().R_INTERFACE_ROBLOX_CONTENT;
+	// r-object draws Roblox's built-in textures (the spawn's decal, skies) from an installed Studio, and run by
+	// itself doesn't find Windows' from WSL, as r-interface does.
+	const content = process.env.R_OBJECT_ROBLOX_CONTENT ?? studioDefaults().R_OBJECT_ROBLOX_CONTENT;
 	const env = content === undefined ? process.env : { ...process.env, R_OBJECT_ROBLOX_CONTENT: content };
 	const run = spawn.sync("r-object", renderArgs(place, fresh, target, hadOne ? out : undefined), {
 		encoding: "utf8",
