@@ -55,6 +55,7 @@ function checkWorld(world: string, place?: string) {
 		CameraMaxZoomDistance: 128,
 		CharacterBreakJointsOnDeath: false,
 		CharacterUseJumpPower: false,
+		UseImprovedCharacterEvents: { Enum: 0 },
 	});
 	// The place has StarterPlayerScripts before Rojo serves the code into it.
 	assert.deepEqual(project.tree.StarterPlayer.StarterPlayerScripts, { $className: "StarterPlayerScripts" });
