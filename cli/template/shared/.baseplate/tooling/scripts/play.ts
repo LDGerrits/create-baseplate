@@ -368,7 +368,7 @@ if (moment === undefined) {
 	console.log(
 		replayed.same
 			? "● replayed to that moment: the screen is the same. After a fix, run this again to see it there."
-			: `▣ ${shown(path.join(OUT, "replay.png"))}  the same moment with the code as it is now: open it, the screen differs`,
+			: `▣ ${shown(path.join(OUT, "replay.png"))}  the same moment with the code as it is now: open it, the screen differs.\n  The replay repeats your user's keys and clicks, not where they led: if your change alters movement or timing, check the fix with actions instead.`,
 	);
 }
 for (const action of actions) {
