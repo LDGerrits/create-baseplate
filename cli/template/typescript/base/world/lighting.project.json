@@ -12,9 +12,6 @@
 			"FogColor": [0.75294125, 0.75294125, 0.75294125],
 			"GeographicLatitude": 0,
 			"GlobalShadows": true,
-			"LightAttenuationMode": {
-				"Enum": 0
-			},
 			"OutdoorAmbient": [0.27450982, 0.27450982, 0.27450982],
 			"Outlines": false,
 			"PrioritizeLightingQuality": true,

@@ -4,7 +4,8 @@
 -- (Rojo serves it from src/) or a table of the children it names (its "$rest" says who owns the others). Prints one tab-separated line
 -- per unmapped instance: its full name, its class and how many instances it holds. It also prints
 -- "duplicate", a full name and a count for each name shared by children of the world's folders,
--- which syncback refuses, since each child is a file named after it.
+-- which syncback refuses, since each child is a file named after it. A service the map doesn't name
+-- prints "setting", the property and its value for each one that isn't Roblox's default.
 --
 -- Usage: lune run .baseplate/tooling/scripts/world-scan <place.rbxl> <map.json>
 
@@ -16,9 +17,10 @@ local serde = require("@lune/serde")
 type Instance = roblox.Instance
 type Node = "world" | "code" | { [string]: Node }
 
--- Services whose content people place by hand. The others hold what Roblox makes itself (Players,
--- TextChatService and its configurations) or nothing worth keeping.
+-- Services whose content people place by hand. The others hold what Roblox makes itself
+-- (TextChatService's configurations) or nothing worth keeping.
 local CONTENT_SERVICES = {
+	"LocalizationService",
 	"MaterialService",
 	"ReplicatedFirst",
 	"ReplicatedStorage",
@@ -42,6 +44,34 @@ local map = serde.decode("json", fs.readFile(mapPath)) :: { [string]: Node }
 
 local function report(instance: Instance)
 	print(`{instance:GetFullName()}\t{instance.ClassName}\t{#instance:GetDescendants()}`)
+end
+
+-- Differs in every place, and says nothing about the game.
+local OWN_PROPERTIES = { "HistoryId", "Name", "SourceAssetId", "UniqueId" }
+
+local database = roblox.getReflectionDatabase()
+
+local function settings(service: Instance)
+	local class = database:GetClass(service.ClassName)
+	if class == nil then
+		return
+	end
+	local changed: { string } = {}
+	for name, default in class.DefaultProperties do
+		if table.find(OWN_PROPERTIES, name) ~= nil then
+			continue
+		end
+		local read, value = pcall(function()
+			return (service :: any)[name]
+		end)
+		if read and value ~= nil and tostring(value) ~= tostring(default) then
+			table.insert(changed, `setting\t{service.ClassName}.{name}\t{value}`)
+		end
+	end
+	table.sort(changed)
+	for _, line in changed do
+		print(line)
+	end
 end
 
 local function duplicates(instance: Instance)
@@ -81,6 +111,8 @@ for _, service in game:GetChildren() do
 	local node = map[service.Name]
 	if node == "world" or (type(node) == "table" and node["$rest"] == "world") then
 		duplicates(service)
+	elseif node == nil then
+		settings(service)
 	end
 	if table.find(CONTENT_SERVICES, service.Name) == nil then
 		-- A project file may set such a service's properties; what it holds is still Roblox's.

@@ -11,7 +11,7 @@
 //   after-syncback   first after a syncback: puts a merged world back, since forge's own syncback
 //                 wrote Studio's older copy over it
 //   synced        after a syncback: records the new state
-//   report        prints what the last sync merged, once (`mise run save` runs it)
+//   report        prints what the last sync merged or couldn't keep, once (`mise run save` runs it)
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -44,7 +44,7 @@ interface Stamp {
 	syncing?: number;
 	/** This syncback merged a moved world/: the session keeps its base, so the next sync merges again. */
 	merging?: boolean;
-	/** What the last merge did, until `report` prints it. */
+	/** What the last sync merged or couldn't keep, until `report` prints it. */
 	report?: string;
 }
 
@@ -156,6 +156,17 @@ export function unmappedMessage(lines: string[], shared = false): string {
 		`The saved place holds content that neither world/ nor the code maps, so syncback would drop it:`,
 		...shown,
 		`Move it under a mapped folder in Studio (ReplicatedStorage.Assets, ServerStorage, StarterGui, ...), or map its service in ${shared ? "world/default.project.json (or ../common/world/default.project.json, for every place)" : "world/default.project.json"}, then sync again.`,
+	].join("\n");
+}
+
+/** Not a refusal: a Studio update can change a default that the scan doesn't know yet. */
+export function settingsMessage(lines: string[]): string {
+	const settings = lines.map((line) => line.split("\t").slice(1) as [string, string]);
+	const services = [...new Set(settings.map(([name]) => name.split(".")[0] as string))];
+	return [
+		"These settings aren't in world/, so the game is built without them:",
+		...settings.map(([name, value]) => `  ${name} = ${value}`),
+		`To keep them, add ${services.map((name) => `"${name}": { "$className": "${name}" }`).join(" and ")} to the tree in world/default.project.json, then sync again.`,
 	].join("\n");
 }
 
@@ -374,18 +385,22 @@ function beforeSyncback() {
 	const problem = staleness(stamp, hashWorlds());
 	if (problem !== undefined && problem !== "merge") release(problem);
 	if (!fs.existsSync(PLACE)) release(`${PLACE} doesn't exist: save the place in Studio first.`);
-	let lines: string[];
+	let found: string[];
 	try {
-		lines = unmapped();
+		found = unmapped();
 	} catch (error) {
 		return release((error as Error).message);
 	}
+	const settings = found.filter((line) => line.startsWith("setting\t"));
+	const lines = found.filter((line) => !settings.includes(line));
+	const dropped = settings.length > 0 ? settingsMessage(settings) : undefined;
+	if (dropped !== undefined) console.error(dropped);
 	const repeated = lines.filter((line) => line.startsWith("duplicate\t"));
 	if (repeated.length > 0) release(duplicateMessage(repeated));
 	if (lines.length > 0) release(unmappedMessage(lines, worldDirs().length > 1));
 	if (problem === undefined) {
 		const { merging: _, ...rest } = stamp;
-		write({ ...rest, syncing: savedAtStart });
+		write({ ...rest, syncing: savedAtStart, report: dropped });
 		return;
 	}
 	const merged = mergeOrFail(stamp, savedAtStart);
@@ -395,11 +410,12 @@ function beforeSyncback() {
 	setAside(worldDirs());
 	// A sync that found nothing new (Studio's save watcher merged first) keeps the report of the one that did.
 	const now = read();
+	const report = merged.empty && now.report ? now.report : merged.report;
 	write({
 		...now,
 		syncing: savedAtStart,
 		merging: true,
-		report: merged.empty && now.report ? now.report : merged.report,
+		report: dropped === undefined || report.includes(dropped) ? report : `${report}\n${dropped}`,
 	});
 	console.error(merged.report);
 }
@@ -417,7 +433,12 @@ function synced() {
 		return;
 	}
 	fs.rmSync(SETTLED, { recursive: true, force: true });
-	write({ world: hashWorlds(), base: snapshotWorld(worldDirs()), place: stamp.syncing ?? modified() });
+	write({
+		world: hashWorlds(),
+		base: snapshotWorld(worldDirs()),
+		place: stamp.syncing ?? modified(),
+		report: stamp.report,
+	});
 	unlockSharedWorld();
 }
 

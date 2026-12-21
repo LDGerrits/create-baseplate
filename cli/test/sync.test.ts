@@ -355,12 +355,14 @@ test("sync keeps Biome's new lock entry when it also moves a tool the tooling ru
 	const dir = createGame("--language", "luau", "--start", "empty");
 	fs.writeFileSync(path.join(dir, "biome.json"), "{}\n");
 	const mise = path.join(dir, "mise.toml");
-	fs.writeFileSync(mise, fs.readFileSync(mise, "utf8").replace(/^("github:rojo-rbx\/rojo" = )"[^"]+"$/m, '$1"7.0.0"'));
+	const rojo = /^"github:rojo-rbx\/rojo" = "[^"]+"$/m;
+	const pinned = rojo.exec(fs.readFileSync(mise, "utf8"))?.[0];
+	fs.writeFileSync(mise, fs.readFileSync(mise, "utf8").replace(rojo, '"github:rojo-rbx/rojo" = "7.0.0"'));
 	const run = sync(dir);
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	const lock = fs.readFileSync(path.join(dir, "mise.lock"), "utf8");
 	assert.match(lock, /^\[\[tools\."aqua:biomejs\/biome"\]\]$/m);
-	assert.match(fs.readFileSync(mise, "utf8"), /^"github:rojo-rbx\/rojo" = "7\.7\.1"$/m);
+	assert.equal(rojo.exec(fs.readFileSync(mise, "utf8"))?.[0], pinned);
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
 

@@ -13,13 +13,36 @@ This opens Studio on your game with the code synced in, and keeps it in sync as 
 
 ## The map in files
 
-By default the map and lighting live in `world/`, next to the code. You build in Studio as usual, and `mise run save` writes your edits back into `world/`. The game is always built from these files, so an edit you never saved back is lost on the next build.
+By default the map and lighting live in `world/`, next to the code. You build in Studio as usual, and `mise run save` writes your edits back into `world/` (so does Ctrl+S while `mise run dev` runs). The game is always built from these files, so an edit you never saved back is lost on the next build.
 
 Each model is a file. Git shows the changes to it as text and merges edits to different parts, so two people can work on the map at once. Build one `Model` per area or asset, so each is its own file. Terrain is the exception: one person edits it at a time.
 
 Code reaches parts of the map through generated types. `Workspace.SpawnLocation` only type-checks if that part exists, so a renamed part breaks the check, not the game.
 
-Some tips:
+### Working with a builder
+
+A builder works in Studio and needs three habits:
+
+1. Run `mise run dev`, and build in the Studio it opens, not in a copy of the place.
+2. Save with Ctrl+S. While `mise run dev` runs, each save is written into `world/`.
+3. Commit `world/` and push, like code. Pull before starting, then restart `mise run dev`.
+
+To build together live in one Team Create place, choose `--managed partial` instead.
+
+### What can go wrong
+
+Studio saves its own file format and updates itself about every week. Rojo, which turns that file into `world/` and back, is made by the community and follows later. So now and then something new in Studio doesn't make the trip. Baseplate guards the trip where it can:
+
+- A save stops when the place holds instances that `world/` doesn't map, and names each service setting it leaves out.
+- Every change is in git, so a bad save is a diff you can undo.
+- Each Baseplate release pins versions of Rojo and the other tools that were tested together, and `mise run upgrade` moves your game to them.
+
+Two things to know:
+
+- An attribute that refers to an instance points at the wrong one after a rebuild. Use an `ObjectValue`.
+- Studio 0.751 (December 2026) refuses the local address rbx-forge 2.4.1 uses. Studio opens without the code synced in, and `mise run save` fails. Saving with Ctrl+S still updates `world/`, and `mise run play` runs the game without Studio.
+
+### Tips
 
 - Put assets clients need in `ReplicatedStorage.Assets`, and server-only ones in `ServerStorage`.
 - For many copies of one asset, keep it once and place tagged markers where copies go. The `edit-world` skill shows how.
