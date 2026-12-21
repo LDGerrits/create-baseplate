@@ -33,8 +33,8 @@ What you remember of Luau's type system, this project's libraries and the Roblox
 
 Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
-- `write-tests`: a bug to fix, a spec, an end-to-end test or an engine spec, or a test that fails. <!-- when: starter=true -->
-- `write-tests`: a bug to fix, a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
+- `write-tests`: a spec, an end-to-end test or an engine spec, or a test that fails. <!-- when: starter=true -->
+- `write-tests`: a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong. <!-- when: starter=true -->
 - `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
 - `drive-studio`: what `mise run play` can't answer: playing in real Studio, its output, a screenshot.
