@@ -6,11 +6,13 @@ export interface TestArgs {
 	testNamePattern?: string;
 	/** Run the `*.engine.spec`s instead, each alone, to see which pass in r-engine now. */
 	engineSpecs?: boolean;
+	/** Run the end-to-end tests alone, and write where each one's script time went. */
+	profile?: boolean;
 }
 
 export function parseTestArgs(args: string[]): TestArgs {
 	let parsed: {
-		values: { testNamePattern?: string; testPathPattern?: string[]; "engine-specs"?: boolean };
+		values: { testNamePattern?: string; testPathPattern?: string[]; "engine-specs"?: boolean; profile?: boolean };
 		positionals: string[];
 	};
 	try {
@@ -21,13 +23,14 @@ export function parseTestArgs(args: string[]): TestArgs {
 				testNamePattern: { type: "string", short: "t" },
 				testPathPattern: { type: "string", multiple: true },
 				"engine-specs": { type: "boolean" },
+				profile: { type: "boolean" },
 			},
 		});
 	} catch (error) {
 		const option = /'((?:-\w, )?-[^' ]+)/.exec((error as Error).message)?.[1] ?? "";
 		throw new Error(
 			(error as { code?: string }).code === "ERR_PARSE_ARGS_UNKNOWN_OPTION"
-				? `Unknown option ${option}: use a path pattern, -t <name pattern>, --testPathPattern or --engine-specs`
+				? `Unknown option ${option}: use a path pattern, -t <name pattern>, --testPathPattern, --engine-specs or --profile`
 				: `${option} needs a value`,
 		);
 	}
@@ -39,6 +42,14 @@ export function parseTestArgs(args: string[]): TestArgs {
 	if (paths.length > 0) result.testPathPattern = paths.join("|");
 	if (values.testNamePattern !== undefined) result.testNamePattern = values.testNamePattern;
 	if (values["engine-specs"] === true) result.engineSpecs = true;
+	if (values.profile === true) {
+		if (result.engineSpecs === true || result.testNamePattern !== undefined) {
+			throw new Error(
+				"--profile runs end-to-end tests: pick one by its path, as in `mise run test --profile e2e/coins`",
+			);
+		}
+		result.profile = true;
+	}
 	return result;
 }
 

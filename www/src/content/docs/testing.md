@@ -17,6 +17,10 @@ End-to-end tests run on simulated time, so waiting a minute for a coin takes no 
 
 `mise run test:engine` runs every spec in real Roblox, through Studio or Open Cloud. Once you add a test key ([Keys](/keys/)), your game's CI does it on every push to main. When a test passes in Roblox but fails offline, r-engine is missing something, and the test becomes an engine spec.
 
+### Where the time goes
+
+`mise run test --profile e2e/<feature>` runs an end-to-end test and writes a profile of its client and one of its server: each function by the time it took, what ran every frame, and what used memory. The times are estimates for a desktop computer. The `improve-performance` skill tells your agent how to use them.
+
 ## Playing the game
 
 `mise run play` runs the whole game offline, its server and one player, without Studio. It saves a picture of the screen and reports every script error. Your agent uses it to see its change working:

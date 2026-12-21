@@ -1,6 +1,6 @@
 ---
 name: write-tests
-description: Write or run this game's tests. Use when adding a spec, an end-to-end test or an engine spec, when a test fails, or when choosing between r-engine and real Studio.
+description: Write or run this game's tests. Use when adding a spec, an end-to-end test or an engine spec, when fixing a bug, when a test fails, or when choosing between r-engine and real Studio.
 ---
 
 # Write tests
@@ -61,6 +61,11 @@ A module keeps its state between tests: to start each test fresh, call `jest.res
 - To test what the player sees, require the UI root and mount it yourself, as `Ui.client.luau` does, then read the instances under `Players.LocalPlayer.PlayerGui`. <!-- when: language=luau -->
 - Test a controller's logic in a spec, and the UI through its stories. <!-- when: language=typescript -->
 <!-- end -->
+
+## Fix a bug
+
+Write the test first: one that does what the user did and expects what should happen. Run it and see it fail for the bug's own reason, then fix the code until it passes. A test that passes before the fix tests something else, and a bug you can't make fail isn't understood yet. A bug r-engine doesn't show may show in an engine spec ([engine-specs.md](engine-specs.md)); one no test can show, such as how something looks, you check by playing. <!-- when: starter=true -->
+Write the test first: one that does what the user did and expects what should happen. Run it and see it fail for the bug's own reason, then fix the code until it passes. A test that passes before the fix tests something else, and a bug you can't make fail isn't understood yet. <!-- when: starter=false -->
 
 ## When a test fails
 

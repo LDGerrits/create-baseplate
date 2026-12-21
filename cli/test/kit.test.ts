@@ -126,6 +126,7 @@ for (const { value: language } of languages) {
 		assert.ok(!kitHas(kit, full, `${SCRIPTS}/dev.ts`));
 		assert.ok(!kitHas(kit, partial, PUBLISH));
 		assert.deepEqual(tasksLeftOut(kit, partial).sort(), [
+			"cost",
 			"publish",
 			"publish:build",
 			"render",

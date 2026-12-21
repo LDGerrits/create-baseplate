@@ -23,6 +23,12 @@ test("reads --engine-specs, with a path pattern to pick some", () => {
 	assert.deepEqual(parseTestArgs(["--engine-specs", "shop"]), { engineSpecs: true, testPathPattern: "shop" });
 });
 
+test("reads --profile, which only end-to-end tests take", () => {
+	assert.deepEqual(parseTestArgs(["--profile", "coins"]), { profile: true, testPathPattern: "coins" });
+	assert.throws(() => parseTestArgs(["--profile", "-t", "adds"]), /pick one by its path/);
+	assert.throws(() => parseTestArgs(["--profile", "--engine-specs"]), /pick one by its path/);
+});
+
 test("refuses an option it doesn't know, so a typo doesn't run everything", () => {
 	assert.throws(() => parseTestArgs(["--only", "shop"]), /Unknown option --only/);
 	assert.throws(() => parseTestArgs(["-t"]), /needs a value/);

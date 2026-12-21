@@ -10,7 +10,8 @@
 //                 file maps, which syncback would drop
 //   after-syncback   first after a syncback: puts a merged world back, since forge's own syncback
 //                 wrote Studio's older copy over it
-//   synced        after a syncback: records the new state
+//   synced        after a syncback: records the new state, then builds world/ again and says what of
+//                 Studio's place that build lacks (.baseplate/tooling/scripts/world-compare.luau)
 //   report        prints what the last sync merged or couldn't keep, once (`mise run save` runs it)
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -27,6 +28,7 @@ const STAMP = ".forge/world-stamp.json";
 const MAP = ".forge/world-map.json";
 const MERGED = ".forge/world-merged";
 const SETTLED = ".forge/world-settled";
+const REBUILT = ".forge/world-rebuilt.rbxl";
 const LOCK_MS = 120_000;
 
 interface Stamp {
@@ -44,7 +46,7 @@ interface Stamp {
 	syncing?: number;
 	/** This syncback merged a moved world/: the session keeps its base, so the next sync merges again. */
 	merging?: boolean;
-	/** What the last sync merged or couldn't keep, until `report` prints it. */
+	/** What the last sync merged, couldn't keep or lost, until `report` prints it. */
 	report?: string;
 }
 
@@ -176,10 +178,67 @@ export function duplicateMessage(lines: string[]): string {
 		return `  ${name} (${count} of them)`;
 	});
 	return [
-		"Syncback writes each of these as a file named after it, so names in a world folder must be unique, and these repeat:",
+		"Syncback writes each of these as a file named after it, so names in a world folder must be unique, also without regard to capitals, and these repeat:",
 		...names,
 		"Rename or delete the extras in Studio (a build script that ran twice makes a second copy), or group them in a Model, then sync again.",
 	].join("\n");
+}
+
+const LOST_SHOWN = 10;
+
+/** Not a refusal: the edits it doesn't name are in world/, and the rest are still in Studio's place. */
+export function lostMessage(lines: string[], place: string): string | undefined {
+	const unchecked = lines.find((line) => line.startsWith("unchecked\t"))?.split("\t");
+	const lost = lines
+		.filter((line) => !line.startsWith("unchecked\t"))
+		.map((line) => {
+			const [kind, name = "", first = "", second = ""] = line.split("\t");
+			if (kind === "lost") return `  ${name} (${first}${Number(second) > 0 ? `, ${second} inside` : ""}) is missing`;
+			if (kind === "extra") return `  ${name} (${first}) is still there, though Studio's place no longer has it`;
+			return `  ${name} is ${second}, not ${first}`;
+		});
+	const shown = lost.slice(0, LOST_SHOWN);
+	if (lost.length > shown.length) shown.push(`  and ${lost.length - shown.length} more`);
+	const message = [];
+	if (lost.length > 0) {
+		message.push(
+			"world/ doesn't hold everything Studio saved. In a place built from it:",
+			...shown,
+			`Studio's place (${place}) still has it all, until \`mise run studio:restart\` builds it again. Make each of these another way in Studio and save again, or tell the user what is lost.`,
+		);
+	}
+	if (unchecked !== undefined) {
+		message.push(
+			`The map is large, so the save compared the properties of ${unchecked[1]} of its ${unchecked[2]} instances with world/.`,
+		);
+	}
+	return message.length === 0 ? undefined : message.join("\n");
+}
+
+/** Builds world/ again and compares it with the place Studio saved. */
+function lostInSync(): string | undefined {
+	if (process.env.BASEPLATE_NO_WORLD_SCAN !== undefined || !fs.existsSync(MAP)) return undefined;
+	try {
+		const { rojo, project } = forgeConfig();
+		const build = spawn.sync(rojo, ["build", project, "--output", REBUILT], { encoding: "utf8" });
+		if (build.status !== 0) {
+			return `The save wrote world/, but it no longer builds, and neither does the game:\n${(build.stderr || build.error?.message || "").trim()}\nChange what it names in Studio and save again.`;
+		}
+		const compare = spawnSync(
+			"lune",
+			["run", path.join(import.meta.dirname, "world-compare"), PLACE, REBUILT, MAP, project],
+			{ encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+		);
+		if (compare.status !== 0) throw new Error(compare.error?.message ?? compare.stderr.trim());
+		return lostMessage(
+			compare.stdout.split("\n").filter((line) => line !== ""),
+			PLACE,
+		);
+	} catch (error) {
+		return `The save wrote world/, but couldn't compare it with Studio's place: ${(error as Error).message}`;
+	} finally {
+		fs.rmSync(REBUILT, { force: true });
+	}
 }
 
 export function compiledMounts(tree: Record<string, unknown>): string[] {
@@ -433,12 +492,15 @@ function synced() {
 		return;
 	}
 	fs.rmSync(SETTLED, { recursive: true, force: true });
-	write({
-		world: hashWorlds(),
-		base: snapshotWorld(worldDirs()),
-		place: stamp.syncing ?? modified(),
-		report: stamp.report,
-	});
+	const place = stamp.syncing ?? modified();
+	const now = { world: hashWorlds(), base: snapshotWorld(worldDirs()), place, report: stamp.report };
+	write(now);
+	// Studio may have saved again since, and that save gets a sync of its own.
+	const lost = place === modified() ? lostInSync() : undefined;
+	if (lost !== undefined) {
+		console.error(lost);
+		write({ ...now, report: [stamp.report, lost].filter((text) => text !== undefined).join("\n") });
+	}
 	unlockSharedWorld();
 }
 

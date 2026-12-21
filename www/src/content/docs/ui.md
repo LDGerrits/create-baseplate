@@ -18,6 +18,8 @@ mise run ui diff HEAD --story <path>                      # before and after you
 
 Your agent looks at these pictures to check what it built, on any screen size, without opening Studio. The check renders every story too.
 
+To see what a component costs, add `--profile work,alloc`: it writes where the script time went, from mounting the story to its picture.
+
 ## Sizes
 
 Sizes are in rem: `rem(3)` is three of them. One rem is 16 pixels on a 1080p screen and scales with the screen, so the same screen fits a phone and a monitor.

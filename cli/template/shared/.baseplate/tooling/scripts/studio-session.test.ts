@@ -237,6 +237,18 @@ test("sync says how to start a session when none is, and prints only what stoppe
 	assert.equal(refused.lines.join("\n"), "names must be unique:\n  Workspace.Tower");
 });
 
+test("sync takes what Studio itself last saved when Studio never connected, since forge can't make it save", () => {
+	const opening = () => {
+		const status = session("s1");
+		(status.data?.services?.studio as { status: string }).status = "opening";
+		return status;
+	};
+	const fine = fakeHost({ status: [opening()], syncback: [{ status: 0, ok: true }] });
+	assert.equal(sync(fine.host), 0);
+	assert.deepEqual(fine.calls, [["status"], ["syncback"]]);
+	assert.match(fine.lines.join("\n"), /what Studio itself last saved[\s\S]*save_place/);
+});
+
 test("in a game Studio keeps the world of, open names the user's places as where the map is", async () => {
 	const fake = fakeHost(
 		{ "up --studio": [session("s7", null, { started: true })] },

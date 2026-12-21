@@ -4,7 +4,7 @@
 -- (Rojo serves it from src/) or a table of the children it names (its "$rest" says who owns the others). Prints one tab-separated line
 -- per unmapped instance: its full name, its class and how many instances it holds. It also prints
 -- "duplicate", a full name and a count for each name shared by children of the world's folders,
--- which syncback refuses, since each child is a file named after it. A service the map doesn't name
+-- which syncback can't write, since each child is a file named after it. A service the map doesn't name
 -- prints "setting", the property and its value for each one that isn't Roblox's default.
 --
 -- Usage: lune run .baseplate/tooling/scripts/world-scan <place.rbxl> <map.json>
@@ -75,13 +75,22 @@ local function settings(service: Instance)
 end
 
 local function duplicates(instance: Instance)
-	local counts: { [string]: number } = {}
+	-- Rojo compares file names as Windows and macOS do: Rock and rock are one file.
+	local names: { [string]: { string } } = {}
 	for _, child in instance:GetChildren() do
-		counts[child.Name] = (counts[child.Name] or 0) + 1
+		local key = string.lower(child.Name)
+		names[key] = names[key] or {}
+		table.insert(names[key], child.Name)
 	end
-	for name, count in counts do
-		if count > 1 then
-			print(`duplicate\t{instance:GetFullName()}.{name}\t{count}`)
+	for _, same in names do
+		if #same > 1 then
+			local spellings: { string } = {}
+			for _, name in same do
+				if table.find(spellings, name) == nil then
+					table.insert(spellings, name)
+				end
+			end
+			print(`duplicate\t{instance:GetFullName()}.{table.concat(spellings, " and ")}\t{#same}`)
 		end
 	end
 	for _, child in instance:GetChildren() do

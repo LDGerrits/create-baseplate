@@ -87,9 +87,9 @@ run = 'node .baseplate/tooling/hooks/{{usage.hook}} {{usage.format | join(sep=" 
 
 [test]
 quiet = true
-description = "Run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now" # when: language=luau
+description = "Run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now; --profile runs the end-to-end tests alone and writes where each one's script time goes" # when: language=luau
 depends = ["generate"] # when: language=luau
-description = "Compile and run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now" # when: language=typescript
+description = "Compile and run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now; --profile runs the end-to-end tests alone and writes where each one's script time goes" # when: language=typescript
 depends = ["compile"] # when: language=typescript
 run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/test.ts" --'
 
@@ -150,6 +150,15 @@ arg "[place]" help="The place, in a multi-place game"
 flag "--focus <instance>" help="The instance to frame, such as Workspace.Town; the whole map without it" default=""
 '''
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/render.ts {{usage.focus}}"'
+
+[cost]
+description = "What the map costs a phone to draw, by r-object's estimate: the objects that cost most, and changes that would cut them; a later run compares. --try <number> shows what one of those changes saves and how it looks, without changing the game (a multi-place game names the place: mise run cost lobby)"
+depends = ["build"]
+usage = '''
+arg "[place]" help="The place, in a multi-place game"
+flag "--try <finding>" help="A finding of the last run by its number, or a file of r-object edits" default=""
+'''
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/cost.ts {{usage.try}}"'
 
 ["studio:show"]
 description = "Show the Studio an agent opened hidden, to watch it build or play (it stays in the agent's session)"

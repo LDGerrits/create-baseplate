@@ -181,8 +181,7 @@ function failure(result: Result): string {
 	return [error.message ?? `forge exited ${result.status}`, error.hint].filter(Boolean).join("\n");
 }
 
-const OWN_SAVE =
-	"Save in Studio itself (Ctrl+S, or `save_place` in the Studio MCP): the session writes each such save into world/.";
+const OWN_SAVE = "Save in Studio itself (Ctrl+S, or `save_place` in the Studio MCP), then run `mise run save`.";
 
 /**
  * The session `forge up` left running when Studio opened but never connected to it. Studio 0.751 and later refuse a
@@ -251,7 +250,7 @@ export async function open(host: Host): Promise<number> {
 	if ((await announce(host, file)) !== 0) return 1;
 	if (alone !== undefined) {
 		host.log(
-			`Studio opened but didn't connect to the session, so it has the world without the game's code, and \`mise run save\` can't reach it. ${OWN_SAVE} To try the code, use \`mise run play\`. Studio 0.751 and later refuse the address rbx-forge 2.4.1 uses (127.0.0.1); a newer rbx-forge may have fixed it.`,
+			`Studio opened but didn't connect to the session, so it has the world without the game's code, and \`mise run save\` can't make it save. ${OWN_SAVE} To try the code, use \`mise run play\`. Studio 0.751 and later refuse the address rbx-forge 2.4.1 uses (127.0.0.1); a newer rbx-forge may have fixed it.`,
 		);
 	} else if (host.hasWorld) host.log("Write Studio's edits into world/ with `mise run save`.");
 	return 0;
@@ -323,12 +322,19 @@ export function sync(host: Host): number {
 		);
 		return 1;
 	}
-	const saved = host.forge(["save"]);
-	if (!saved.ok) {
-		host.log(`Couldn't save Studio's place: ${failure(saved)}\n${OWN_SAVE}`);
-		return 1;
+	const alone = status.data?.services?.studio?.status === "opening";
+	if (alone) {
+		host.log(
+			"Studio isn't connected to the session, so this takes what Studio itself last saved. Changed something since? Save in Studio (Ctrl+S, or `save_place` in the Studio MCP) and run this again.",
+		);
+	} else {
+		const saved = host.forge(["save"]);
+		if (!saved.ok) {
+			host.log(`Couldn't save Studio's place: ${failure(saved)}\n${OWN_SAVE}`);
+			return 1;
+		}
 	}
-	const synced = host.forge(["sync"]);
+	const synced = host.forge([alone ? "syncback" : "sync"]);
 	if (synced.ok) return 0;
 	const hooks = synced.error?.details?.hooks?.filter((hook) => hook.ok === false) ?? [];
 	const said = hooks.flatMap((hook) => hook.outputTail ?? []);

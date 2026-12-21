@@ -6,6 +6,7 @@
 /*/base/.agents/skills/edit-world/SKILL.md
 /*/base/.agents/skills/edit-world/art.md
 /*/base/.agents/skills/edit-world/merges.md
+/*/base/.agents/skills/improve-performance/SKILL.md
 /*/base/.agents/skills/upgrade/SKILL.md
 /*/base/.agents/skills/write-tests/SKILL.md
 /*/base/.agents/skills/write-tests/server-state.md
@@ -75,6 +76,8 @@
 /*/base/.baseplate/tooling/scripts/boot.ts
 /*/base/.baseplate/tooling/scripts/check-pins.ts
 /*/base/.baseplate/tooling/scripts/check-world.luau
+/*/base/.baseplate/tooling/scripts/cost.test.ts
+/*/base/.baseplate/tooling/scripts/cost.ts
 /*/base/.baseplate/tooling/scripts/doc.ts
 /*/base/.baseplate/tooling/scripts/doctor.test.ts
 /*/base/.baseplate/tooling/scripts/doctor.ts
@@ -122,6 +125,7 @@
 /*/base/.baseplate/tooling/scripts/test-report.test.ts
 /*/base/.baseplate/tooling/scripts/test-report.ts
 /*/base/.baseplate/tooling/scripts/test.ts
+/*/base/.baseplate/tooling/scripts/test/server-half.luau
 /*/base/.baseplate/tooling/scripts/ui.test.ts
 /*/base/.baseplate/tooling/scripts/ui.ts
 /*/base/.baseplate/tooling/scripts/where.ts
@@ -132,6 +136,8 @@
 /*/base/.baseplate/tooling/scripts/worktree.ts
 /*/base/.baseplate/tooling/scripts/world-changes.test.ts
 /*/base/.baseplate/tooling/scripts/world-changes.ts
+/*/base/.baseplate/tooling/scripts/world-compare.luau
+/*/base/.baseplate/tooling/scripts/world-compare.test.ts
 /*/base/.baseplate/tooling/scripts/world-merge.test.ts
 /*/base/.baseplate/tooling/scripts/world-merge.ts
 /*/base/.baseplate/tooling/scripts/world-place.ts

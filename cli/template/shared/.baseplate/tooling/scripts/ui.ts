@@ -30,7 +30,8 @@ if (args.includes("--help") || args.includes("-h")) {
 mise run ui --filter <text>               only the stories whose file path contains it
 ${`mise run ui --story ${STORY}`.padEnd(45)}one story; add --controls '{"count":3}' to set its controls,
                                              --actions '[{"type":"click","node":"buy","t":0.2}]' to use it,
-                                             --time 0.2 to picture it that soon (1 s by default)
+                                             --time 0.2 to picture it that soon (1 s by default),
+                                             --profile work,alloc to see where its script time goes
 mise run ui diff <git ref> --story <path> that story before and after, and diff.png
 Any of them takes --viewport <width>x<height> (800x600 by default).`);
 	process.exit(0);
@@ -109,6 +110,8 @@ if (story !== -1) {
 		console.log(`[${line.time.toFixed(2)}s] ${line.kind === "print" ? "" : `${line.kind}: `}${message}`);
 	}
 	console.log(`Picture: ${shown(path.join(dir, "render.png"))}`);
+	const profile = path.join(dir, "profile", "summary.txt");
+	if (fs.existsSync(profile)) console.log(`Where its script time went: ${shown(profile)}`);
 	const failedAction = lines.some((line) => line.kind === "error" && line.message.includes("--actions"));
 	if (failedAction) {
 		// A node is named after its React key, or its Name; the story's own frames come first.

@@ -34,13 +34,24 @@ To build together live in one Team Create place, choose `--managed partial` inst
 Studio saves its own file format and updates itself about every week. Rojo, which turns that file into `world/` and back, is made by the community and follows later. So now and then something new in Studio doesn't make the trip. Baseplate guards the trip where it can:
 
 - A save stops when the place holds instances that `world/` doesn't map, and names each service setting it leaves out.
+- After each save, the map is built again from the files and compared with what Studio saved. Whatever is missing or different is named, while Studio's place still has it.
 - Every change is in git, so a bad save is a diff you can undo.
 - Each Baseplate release pins versions of Rojo and the other tools that were tested together, and `mise run upgrade` moves your game to them.
 
-Two things to know:
+Three things to know:
 
-- An attribute that refers to an instance points at the wrong one after a rebuild. Use an `ObjectValue`.
-- Studio 0.751 (December 2026) refuses the local address rbx-forge 2.4.1 uses. Studio opens without the code synced in, and `mise run save` fails. Saving with Ctrl+S still updates `world/`, and `mise run play` runs the game without Studio.
+- An attribute that refers to an instance makes the save fail. Use an `ObjectValue`.
+- Names next to each other must differ by more than capitals. `Rock` and `rock` would be one file.
+- Studio 0.751 (December 2026) refuses the local address rbx-forge 2.4.1 uses. Studio opens without the code synced in, and `mise run save` can't tell Studio to save. Press Ctrl+S first, then run it. Meanwhile `mise run play` runs the game without Studio.
+
+### What the map costs to draw
+
+```sh
+mise run cost                  # what costs a phone most, and what would cut it
+mise run cost --try 2          # what the second suggestion saves, with pictures
+```
+
+It looks at the map from its densest spots and estimates the time a phone needs for one frame. Run it again after a change, and it shows the last result next to the new one. The numbers are estimates from [r-object](https://github.com/Anime-Vanguards/r-object), good for finding the expensive parts, so check the result on a real phone.
 
 ### Tips
 

@@ -88,7 +88,11 @@ for (const language of ["luau", "typescript"] as const) {
 			for (const skill of fs.readdirSync(path.join(dir, ".agents", "skills"))) {
 				const text = read(`.agents/skills/${skill}/SKILL.md`);
 				const noted = /^# .+\n\n> This game has several places/m.test(text);
-				assert.equal(noted, ["build-ui", "write-tests", "edit-world"].includes(skill), `${skill}'s note on places`);
+				assert.equal(
+					noted,
+					["build-ui", "write-tests", "edit-world", "improve-performance"].includes(skill),
+					`${skill}'s note on places`,
+				);
 				assert.equal(text.includes("`projects/common/world/`"), skill === "edit-world" && managed === "full", skill);
 			}
 		});
