@@ -4,8 +4,11 @@ import path from "node:path";
 import { create, tempDir, test } from "./helpers.ts";
 
 const MAPPED = [
+	"HttpService",
 	"Lighting",
+	"LocalizationService",
 	"MaterialService",
+	"Players",
 	"ReplicatedStorage",
 	"ServerStorage",
 	"SoundService",
@@ -14,6 +17,7 @@ const MAPPED = [
 	"StarterPlayer",
 	"Teams",
 	"TextChatService",
+	"VoiceChatService",
 	"Workspace",
 ];
 
@@ -51,7 +55,6 @@ function checkWorld(world: string, place?: string) {
 		CameraMaxZoomDistance: 128,
 		CharacterBreakJointsOnDeath: false,
 		CharacterUseJumpPower: false,
-		UseImprovedCharacterEvents: { Enum: 0 },
 	});
 	// The place has StarterPlayerScripts before Rojo serves the code into it.
 	assert.deepEqual(project.tree.StarterPlayer.StarterPlayerScripts, { $className: "StarterPlayerScripts" });

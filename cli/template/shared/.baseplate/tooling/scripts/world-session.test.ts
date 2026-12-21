@@ -12,6 +12,7 @@ import {
 	hashDirectory,
 	hashWorlds,
 	ownersOf,
+	settingsMessage,
 	staleness,
 	unmappedMessage,
 } from "./world-session.ts";
@@ -221,6 +222,10 @@ if process.env.STRAY ~= nil then
 	put("ReplicatedStorage", "Folder", "Stray")
 	put("SoundService", "Sound", "Theme")
 end
+if process.env.SETTING ~= nil then
+	(game:GetService("Players") :: any).RespawnTime = 9;
+	(game:GetService("Workspace") :: any).Gravity = 100
+end
 fs.writeFile(process.env.PLACE, roblox.serializePlace(game))
 `;
 
@@ -348,6 +353,35 @@ test("a syncback refuses content nothing maps, in a mapped service's folders and
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("a sync says once which settings of a service nothing maps it leaves out, and still syncs", () => {
+	const dir = makeGame();
+	try {
+		build(dir, false, { SETTING: "1" });
+		const scanned = session(dir, "before-syncback");
+		assert.equal(scanned.status, 0, scanned.output);
+		assert.match(scanned.output, /Players\.RespawnTime = 9\n/);
+		assert.doesNotMatch(scanned.output, /Gravity|UniqueId/);
+		assert.equal(session(dir, "synced").status, 0);
+		assert.equal(session(dir, "report").output, scanned.output);
+		assert.equal(session(dir, "report").output, "");
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("settingsMessage gives the line that maps each service", () => {
+	const message = settingsMessage([
+		"setting\tPlayers.CharacterAutoLoads\tfalse",
+		"setting\tPlayers.RespawnTime\t9",
+		"setting\tHttpService.HttpEnabled\ttrue",
+	]);
+	assert.match(message, / {2}Players\.CharacterAutoLoads = false\n {2}Players\.RespawnTime = 9\n/);
+	assert.match(
+		message,
+		/add "Players": \{ "\$className": "Players" \} and "HttpService": \{ "\$className": "HttpService" \} to/,
+	);
 });
 
 test("a syncback refuses a script kept in Studio under a service the code's folder is mounted on, as in a Rojo-layout game", () => {

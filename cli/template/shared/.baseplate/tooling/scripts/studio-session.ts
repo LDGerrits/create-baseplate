@@ -12,6 +12,8 @@ import { realHost as machine, studioLauncher } from "./studio-mcp.ts";
 const RECORD = ".forge/studio-session.json";
 /** forge's exit code when what a killed session left can't be verified as gone yet. */
 const CLEANUP = 6;
+/** forge's error when Studio didn't report back in time, whether or not it opened. */
+const NOT_CONNECTED = "studio_launch_failed";
 /** forge's exit code when no session is running. */
 const NONE = 3;
 
@@ -179,6 +181,19 @@ function failure(result: Result): string {
 	return [error.message ?? `forge exited ${result.status}`, error.hint].filter(Boolean).join("\n");
 }
 
+const OWN_SAVE =
+	"Save in Studio itself (Ctrl+S, or `save_place` in the Studio MCP): the session writes each such save into world/.";
+
+/**
+ * The session `forge up` left running when Studio opened but never connected to it. Studio 0.751 and later refuse a
+ * plugin's requests to 127.0.0.1, where rbx-forge 2.4.1 has its plugins look for the session.
+ */
+function unconnected(host: Host, result: Result): Session | undefined {
+	if (result.error?.code !== NOT_CONNECTED || !host.hasWorld) return undefined;
+	const session = host.forge(["status"]).data;
+	return session?.services?.studio?.status === "opening" ? session : undefined;
+}
+
 async function announce(host: Host, file: string): Promise<number> {
 	const found = await host.findStudio(file);
 	const ids = found?.ids;
@@ -211,16 +226,18 @@ function mapNote(others: Studio[] | undefined): string {
 
 export async function open(host: Host): Promise<number> {
 	const result = withCleanup(host, ["up", "--studio", ...(host.hasWorld ? ["--syncback"] : [])]);
-	if (!result.ok || result.data === undefined) {
+	const alone = unconnected(host, result);
+	const session = result.ok ? result.data : alone;
+	if (session === undefined) {
 		host.log(`Couldn't open Studio: ${failure(result)}`);
 		return 1;
 	}
-	const session = result.data;
 	const studio = session.services?.studio ?? {};
 	const file = path.basename(studio.place ?? "");
 	const recorded = host.read();
-	const mine = session.started === true || recorded?.sessionId === session.sessionId;
-	if (session.started === true && session.sessionId !== undefined) host.write({ sessionId: session.sessionId });
+	const started = session.started === true || (alone !== undefined && !heldByTerminal(alone));
+	const mine = started || recorded?.sessionId === session.sessionId;
+	if (started && session.sessionId !== undefined) host.write({ sessionId: session.sessionId });
 	host.log(
 		mine
 			? `Studio is open on ${file}, in a session you started: end it with \`mise run studio:stop\`.`
@@ -232,7 +249,11 @@ export async function open(host: Host): Promise<number> {
 		);
 	}
 	if ((await announce(host, file)) !== 0) return 1;
-	if (host.hasWorld) host.log("Write Studio's edits into world/ with `mise run save`.");
+	if (alone !== undefined) {
+		host.log(
+			`Studio opened but didn't connect to the session, so it has the world without the game's code, and \`mise run save\` can't reach it. ${OWN_SAVE} To try the code, use \`mise run play\`. Studio 0.751 and later refuse the address rbx-forge 2.4.1 uses (127.0.0.1); a newer rbx-forge may have fixed it.`,
+		);
+	} else if (host.hasWorld) host.log("Write Studio's edits into world/ with `mise run save`.");
 	return 0;
 }
 
@@ -304,7 +325,7 @@ export function sync(host: Host): number {
 	}
 	const saved = host.forge(["save"]);
 	if (!saved.ok) {
-		host.log(`Couldn't save Studio's place: ${failure(saved)}`);
+		host.log(`Couldn't save Studio's place: ${failure(saved)}\n${OWN_SAVE}`);
 		return 1;
 	}
 	const synced = host.forge(["sync"]);

@@ -91,6 +91,29 @@ test("open clears a killed session's leftovers with --force, once", async () => 
 	assert.deepEqual(fake.calls.at(-1), ["up", "--studio", "--syncback", "--force"]);
 });
 
+test("open goes on with a Studio that opened but never connected, and says how its saves reach world/", async () => {
+	const failed = (): Result => ({
+		status: 1,
+		ok: false,
+		error: { code: "studio_launch_failed", message: "Roblox Studio did not open the place within 180 s." },
+	});
+	const opening = session("s5");
+	(opening.data?.services?.studio as { status: string }).status = "opening";
+	const fake = fakeHost({ "up --studio --syncback": [failed()], status: [opening] });
+	assert.equal(await open(fake.host), 0);
+	assert.deepEqual(fake.saved(), { sessionId: "s5" });
+	const text = fake.lines.join("\n");
+	assert.match(text, /studio_id "id-1"/);
+	assert.match(text, /without the game's code/);
+	assert.match(text, /save_place/);
+
+	const closed = session("s6");
+	(closed.data?.services?.studio as { status: string }).status = "closed";
+	const never = fakeHost({ "up --studio --syncback": [failed()], status: [closed] });
+	assert.equal(await open(never.host), 1);
+	assert.match(never.lines.join("\n"), /Couldn't open Studio: Roblox Studio did not open/);
+});
+
 test("open without a world doesn't sync back", async () => {
 	const fake = fakeHost({ "up --studio": [session("s4", null, { started: true })] });
 	fake.host.hasWorld = false;
@@ -187,6 +210,13 @@ test("sync says how to start a session when none is, and prints only what stoppe
 	const fine = fakeHost({ status: [session("s1")], save: [{ status: 0, ok: true }], sync: [{ status: 0, ok: true }] });
 	assert.equal(sync(fine.host), 0);
 	assert.deepEqual(fine.lines, []);
+
+	const unsaved = fakeHost({
+		status: [session("s1")],
+		save: [{ status: 1, ok: false, error: { message: "The operation was aborted." } }],
+	});
+	assert.equal(sync(unsaved.host), 1);
+	assert.match(unsaved.lines.join("\n"), /operation was aborted[\s\S]*Ctrl\+S/);
 
 	const refused = fakeHost({
 		status: [session("s1")],

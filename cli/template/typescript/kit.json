@@ -27,6 +27,7 @@
 				".baseplate/tooling/scripts/world-merge.ts",
 				".baseplate/tooling/scripts/world-tidy.ts",
 				".baseplate/tooling/scripts/world-tidy.test.ts",
+				".baseplate/tooling/scripts/world-round-trip.test.ts",
 				".baseplate/tooling/scripts/world-changes.ts",
 				".baseplate/tooling/scripts/world-changes.test.ts",
 				".baseplate/tooling/scripts/render.ts",
