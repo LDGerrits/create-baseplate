@@ -45,4 +45,8 @@ mise run play --window
 
 Play the game yourself. When something goes wrong, press F8, type a short note and press Enter. Then tell your agent "look at my flag". It sees your screen and note, replays the game to that exact moment, and after a fix replays it again to check the bug is gone.
 
+The replay repeats your keys and clicks. If the fix changes how you move or when things happen, they lead somewhere else, and your agent checks the fix by playing to it instead. A long session takes longer to replay: two minutes of play take a few seconds.
+
+Flags and the window are part of [r-interface](https://github.com/Anime-Vanguards/r-interface), as are its other keys. F9 opens Roblox's Developer Console there.
+
 Without Studio installed, pictures have no text. Your game's own images and meshes need a key to be drawn: set `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)).
