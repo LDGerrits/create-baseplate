@@ -8,7 +8,7 @@ import readline from "node:readline";
 import { PROFILESTORE_NOISE } from "../lib/engine.ts";
 import { FLAGS, flagFor, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
-import { type LeftOut, leftOutIn, leftOutReport } from "../lib/left-out.ts";
+import { leftOutReport, type NotDrawn } from "../lib/left-out.ts";
 import { ACTIONS, type Action, findGui, isKey, parseAction, touchPart, writtenOut } from "../lib/play-actions.ts";
 import { foldPackageFrames, gameTrace, scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { isWsl, type WindowsRInterface, windowsRInterface } from "./windows-r-interface.ts";
@@ -27,10 +27,6 @@ ${ACTIONS}
 
 Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio installed there is no
 text in the pictures and the character can't walk, as Studio supplies both.`;
-
-// What r-interface says once when it finds no Studio; it names only the player scripts that come from there.
-const NO_STUDIO = /^(\w+: )?Roblox's default player scripts/;
-const noStudio = () => console.log("! no Roblox Studio found: the pictures have no text, and the character can't walk");
 
 let args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -91,8 +87,7 @@ if (window) {
 	// The window prints the game's output as "<kind>: <message>".
 	const pass = (from: NodeJS.ReadableStream, to: NodeJS.WriteStream) =>
 		readline.createInterface({ input: from }).on("line", (line) => {
-			if (NO_STUDIO.test(line)) noStudio();
-			else if (!PROFILESTORE_NOISE.test(line)) to.write(`${line}\n`);
+			if (!PROFILESTORE_NOISE.test(line)) to.write(`${line}\n`);
 		});
 	pass(playing.stdout, process.stdout);
 	pass(playing.stderr, process.stderr);
@@ -129,7 +124,8 @@ interface Reply extends Eval {
 	evals?: Eval[];
 	time?: number;
 	same?: boolean;
-	output?: { lines: { kind: string; message: string; side?: string; trace?: string }[]; skipped?: number };
+	output?: { lines: { kind: string; message: string; side?: string; trace?: string }[] };
+	times?: { notDrawn?: NotDrawn } | null;
 }
 
 // Everything runs on Linux but the replay of a flag from a Windows window.
@@ -146,10 +142,7 @@ const player = spawn(windows?.exe ?? "r-interface", ["play", ...session, "--head
 	env: windows?.env ?? process.env,
 });
 let log = "";
-const leftOut: LeftOut[] = [];
 const aside = (line: string) => {
-	const missing = leftOutIn(line);
-	if (missing) leftOut.push(missing);
 	log = `${log}${line}\n`.slice(-4000);
 };
 readline.createInterface({ input: player.stderr }).on("line", aside);
@@ -182,20 +175,18 @@ readline.createInterface({ input: player.stdout }).on("line", (line) => {
 });
 
 const endedEvals = new Map<number, Eval>();
+// r-interface keeps only a reply's last 5000 lines, and doesn't say when it lost some.
+const REPLY_LINES = 5000;
 
 function report(reply: Reply) {
 	time = reply.time ?? time;
 	for (const ended of reply.evals ?? []) if (ended.id !== undefined) endedEvals.set(ended.id, ended);
-	const lost = reply.output?.skipped ?? 0;
-	if (lost > 0) {
+	const lines = reply.output?.lines ?? [];
+	if (lines.length >= REPLY_LINES) {
 		failed = true;
-		console.log(`✗ the game printed too much to show: ${lost} lines are lost, and an error may be among them`);
+		console.log("✗ the game printed too much to show it all, and an earlier error may be among what's lost");
 	}
-	for (const { kind, side, message, trace } of reply.output?.lines ?? []) {
-		if (NO_STUDIO.test(message)) {
-			noStudio();
-			continue;
-		}
+	for (const { kind, side, message, trace } of lines) {
 		if (PROFILESTORE_NOISE.test(message)) continue;
 		if (kind === "error") errors++;
 		const label = kind === "print" || kind === "info" ? "" : `${kind === "missing" ? "not emulated offline" : kind}: `;
@@ -205,7 +196,6 @@ function report(reply: Reply) {
 	}
 }
 
-const REPLY_LINES = 5000;
 // A loop that never yields stops r-interface from ever answering.
 let replyMs = 60_000;
 
@@ -234,7 +224,7 @@ function send(command: object): Promise<Reply> {
 	return read();
 }
 
-// In half seconds, as r-interface keeps only the last few thousand lines a step printed.
+// In half seconds, so that a game which prints a lot stays under REPLY_LINES.
 async function step(seconds: number, events: object[] = []) {
 	let frames = Math.max(1, Math.round(seconds * 60));
 	for (let first = true; frames > 0; first = false, frames -= 30) {
@@ -375,12 +365,6 @@ if (moment === undefined) {
 	replyMs = 600_000;
 	const replayed = await read();
 	replyMs = 60_000;
-	// The replay answers with all its output at once, of which r-interface keeps only the last lines, and
-	// says nothing about the rest.
-	if ((replayed.output?.lines.length ?? 0) >= REPLY_LINES) {
-		failed = true;
-		console.log("✗ the game printed too much to show it all, and an earlier error may be among what's lost");
-	}
 	console.log(
 		replayed.same
 			? "● replayed to that moment: the screen is the same. After a fix, run this again to see it there."
@@ -395,10 +379,12 @@ for (const action of actions) {
 doing = "finishing";
 await step(0.2);
 if (actions.length > 0 && actions.at(-1)?.do !== "shot") await shoot("end");
+const { times } = await send({ cmd: "stats" });
 quitting = true;
 player.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
 
-for (const line of leftOutReport(leftOut, Boolean(process.env.ROBLOX_ASSET_DELIVERY_API_KEY))) console.log(line);
+for (const line of leftOutReport(times?.notDrawn, Boolean(process.env.ROBLOX_ASSET_DELIVERY_API_KEY)))
+	console.log(line);
 const seconds = time.toFixed(1);
 if (errors === 0 && !failed) console.log(`✓ played ${seconds} s without an error`);
 else if (errors > 0) console.log(`✗ played ${seconds} s with ${errors === 1 ? "an error" : `${errors} errors`}`);

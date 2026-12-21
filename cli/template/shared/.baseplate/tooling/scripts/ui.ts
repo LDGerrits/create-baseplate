@@ -40,15 +40,13 @@ const viewport = args.some((arg) => arg === "--viewport" || arg.startsWith("--vi
 	: ["--viewport", "800x600"];
 const say = check ? () => {} : (line: string) => console.log(line);
 
-// Without Studio's fonts r-interface draws no text; `r-interface doctor` says when it can't find them. The
-// pictures still show layout, size and overlap, so render them anyway, as in a cloud session. The
-// check looks at no picture, so it doesn't ask.
-const doctor = check ? undefined : spawnSync("r-interface", ["doctor"], { encoding: "utf8" });
-const noStudio = doctor && `${doctor.stdout}${doctor.stderr}`.split("\n").find((line) => /^!\s*studio/.test(line));
-if (noStudio) {
-	console.log(`! r-interface can't draw text, so the pictures have none: ${noStudio.replace(/^!\s*studio\s*/, "")}`);
-	console.log("  Judge layout, size and overlap from them.");
-}
+// Roblox's own fonts come from an installed Studio, which a cloud session doesn't have. The pictures still show
+// layout, size and overlap, so a story missing one is no failure.
+const fromStudio = (font: string) => font.startsWith("rbxasset://");
+const sayNoText = (fonts: string[]) =>
+	console.log(
+		`! no text in ${[...new Set(fonts)].join(", ")} is drawn: Roblox's own fonts come from an installed Studio. Judge layout, size and overlap from the pictures.`,
+	);
 
 const story = args.indexOf("--story");
 if (story !== -1) {
@@ -93,12 +91,16 @@ if (story !== -1) {
 		process.exit(1);
 	}
 	const scene = JSON.parse(fs.readFileSync(path.join(dir, "scene.json"), "utf8")) as {
-		diagnostics: { output?: { kind: string; message: string; time: number }[] | Record<string, never> };
+		diagnostics: {
+			output?: { kind: string; message: string; time: number }[] | Record<string, never>;
+			unavailableFonts?: string[] | Record<string, never>;
+		};
 		nodes?: { class: string; name: string; path: string }[];
 	};
-	// r-interface writes an empty object, not an empty list, when the story printed nothing.
-	const output = scene.diagnostics.output;
+	// r-interface writes an empty list as an empty object.
+	const { output, unavailableFonts } = scene.diagnostics;
 	const lines = Array.isArray(output) ? output : [];
+	if (Array.isArray(unavailableFonts)) sayNoText(unavailableFonts);
 	for (const line of lines) {
 		// r-interface's hint names a tool of its own repo; the node list below says the same here.
 		const message = told(
@@ -170,7 +172,7 @@ if (report.records.length === 0) {
 
 // Without a GPU or a software renderer (Mesa's Vulkan driver on Linux), r-interface can't draw at all. In CI
 // that's a setup error; elsewhere, as in a cloud session, the check says so and goes on.
-const noAdapter = report.records.some((record) => /graphics adapter|WGPU adapter/i.test(record.failure ?? ""));
+const noAdapter = report.records.some((record) => /WGPU adapter/i.test(record.failure ?? ""));
 if (check && noAdapter) {
 	const message =
 		"r-interface found no graphics adapter, so no story was rendered. On Linux, install mesa-vulkan-drivers.";
@@ -189,9 +191,9 @@ for (const record of report.records) {
 		.replace(typescript ? /^(.*\/)?out\// : /^(.*\/)?src\//, "")
 		.replace(/\.story\.luau$/, "");
 	const picture = path.join(OUT, record.out, "render.png");
-	const missingFonts = check || noStudio ? [] : (record.missingFonts ?? []);
+	const missingFonts = check ? [] : (record.missingFonts ?? []).filter((font) => !fromStudio(font));
 	if (record.clean && missingFonts.length === 0) {
-		say(`✓ ${name}: ${shown(picture)}${noStudio ? " (no text)" : ""}`);
+		say(`✓ ${name}: ${shown(picture)}`);
 		continue;
 	}
 	failed++;
@@ -207,6 +209,8 @@ for (const record of report.records) {
 	}
 	if (fs.existsSync(picture)) console.log(`  picture: ${shown(picture)}`);
 }
+const undrawn = report.records.flatMap((record) => record.missingFonts ?? []).filter(fromStudio);
+if (!check && undrawn.length > 0) sayNoText(undrawn);
 if (check && failed > 0) console.log(`Render one story to see it: mise run ui --story ${STORY}`);
 if (!check || failed > 0) console.log(`Full report: ${shown(path.join(OUT, "summary.md"))}`);
 process.exit(failed > 0 ? 1 : 0);
