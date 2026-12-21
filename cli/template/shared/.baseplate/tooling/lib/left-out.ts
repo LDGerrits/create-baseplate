@@ -1,4 +1,4 @@
-// What r-interface play left out of the pictures (a mesh or texture it couldn't get), which it prints apart from
+// What r-interface play left out of the pictures (a mesh, texture or GUI image it couldn't get), which it prints apart from
 // the game's output, so a picture missing something says why.
 
 export interface LeftOut {
@@ -6,7 +6,7 @@ export interface LeftOut {
 	why: string;
 }
 
-const LINE = /asset left out of the world: (.+?): (.+)$/;
+const LINE = /(?:asset left out of the world|image left out of the GUI): (.+?): (.+)$/;
 const REFUSED = /HTTP (401|403)\b/;
 
 export function leftOutIn(line: string): LeftOut | undefined {

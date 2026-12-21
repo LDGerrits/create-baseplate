@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { stripVTControlCharacters as plain } from "node:util";
-import { ENGINE_NOISE, ENGINE_SECONDS, runEngine, stoppedEarly } from "../lib/engine.ts";
+import { ENGINE_SECONDS, PROFILESTORE_NOISE, runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
@@ -14,9 +14,6 @@ import { causeIn, type EngineLine, headline, JEST_FAILED, jestCounts, waitIn } f
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
 // test that never finishes. A timer longer than this is tested in a spec, with the time passed in.
 const E2E_SECONDS = 300;
-
-// r-engine reports this in every session whose place streams, whatever the game's code does, so it fails no run.
-const SESSION_MEMBERS = [/^Workspace\.StreamingEnabled\b/];
 
 interface Run {
 	name: string;
@@ -156,11 +153,9 @@ function execute(run: Run): Outcome | string {
 	const output = summary.output ?? [];
 	const neverDone =
 		run.needsDone === true && summary.status !== "error" && !output.some((line) => line.message === "@done");
-	const unemulated = (summary.unemulated ?? [])
-		.filter((member) => !SESSION_MEMBERS.some((pattern) => pattern.test(member.member)))
-		.map((u) =>
-			u.first === null ? u.member : `${u.member} at ${withSources(u.first.replace(/^\[string "(.+)"\]/, "$1"))}`,
-		);
+	const unemulated = (summary.unemulated ?? []).map((u) =>
+		u.first === null ? u.member : `${u.member} at ${withSources(u.first.replace(/^\[string "(.+)"\]/, "$1"))}`,
+	);
 	const problems = [
 		summary.status === "error" && (summary.failure ?? "the harness failed"),
 		summary.errors > 0 && (summary.errors === 1 ? "a script error" : `${summary.errors} script errors`),
@@ -251,7 +246,7 @@ for (const run of runs) {
 	console.log(`✗ ${run.name}: ${withSources(plain(headline(output, problems)))}`);
 	for (const line of output) {
 		if (line.message === "@done" || line.message.startsWith("@jest ") || line.message === JEST_FAILED) continue;
-		if (ENGINE_NOISE.some((pattern) => pattern.test(line.message))) continue;
+		if (PROFILESTORE_NOISE.test(line.message)) continue;
 		const side = line.side ? `[${line.side}] ` : "";
 		const kind = line.kind === "print" ? "" : `${line.kind}: `;
 		console.log(`  ${side}${kind}${withSources(ownLines(plain(line.message))).replaceAll("\n", "\n  ")}`);

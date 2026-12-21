@@ -6,6 +6,8 @@ const HEAD =
 	"r-interface play: asset left out of the world: Player.Head: https://assetdelivery.roblox.com/v1/asset/?id=123480233606534: HTTP 401, authentication required (not drawn)";
 const SPAWN =
 	"r-interface play: asset left out of the world: SpawnLocation: rbxasset://textures/SpawnLocation.png not found (its decal is not drawn)";
+const IMAGE =
+	"r-interface play: image left out of the GUI: Players.Player.PlayerGui.Shop.Icon: rbxassetid://1: asset 1 unavailable from asset delivery (404: Request asset was not found)";
 
 test("reads what was left out and why from r-interface's line, and nothing from other lines", () => {
 	assert.deepEqual(leftOutIn(SPAWN), {
@@ -13,6 +15,10 @@ test("reads what was left out and why from r-interface's line, and nothing from 
 		why: "rbxasset://textures/SpawnLocation.png not found (its decal is not drawn)",
 	});
 	assert.equal(leftOutIn(HEAD)?.what, "Player.Head");
+	assert.deepEqual(leftOutIn(IMAGE), {
+		what: "Players.Player.PlayerGui.Shop.Icon",
+		why: "rbxassetid://1: asset 1 unavailable from asset delivery (404: Request asset was not found)",
+	});
 	assert.equal(leftOutIn("r-interface play: the place started in 0.7 s"), undefined);
 });
 

@@ -11,7 +11,7 @@ description: Tests that run offline in seconds, the agent playing the game, and 
 | --- | --- | --- |
 | A rule or decision in your code | Spec | `<name>.spec.ts` or `<Name>.spec.luau`, next to the code |
 | A player's action through the real server and remotes | End-to-end test | `tests/e2e/<feature>.luau` |
-| Something r-engine doesn't emulate, such as pathfinding | Engine spec | `<name>.engine.spec.ts` or `<Name>.engine.spec.luau` |
+| Something r-engine can't answer, such as whether a product ID exists | Engine spec | `<name>.engine.spec.ts` or `<Name>.engine.spec.luau` |
 
 End-to-end tests run on simulated time, so waiting a minute for a coin takes no real time.
 

@@ -72,72 +72,72 @@ url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/3849249
 provenance = "github-attestations"
 
 [[tools."github:Anime-Vanguards/r-engine"]]
-version = "0.29.0"
+version = "0.35.0"
 backend = "github:Anime-Vanguards/r-engine"
-specifiers = ["0.29.0"]
+specifiers = ["0.35.0"]
 
 [tools."github:Anime-Vanguards/r-engine"."platforms.linux-x64"]
-checksum = "sha256:032d306d9bd8332e7787e5750c9c95c9d2a7d0c5b1ea7df7c4145a0769b5b177"
-url = "https://github.com/Anime-Vanguards/r-engine/releases/download/v0.29.0/r-engine-0.29.0-linux-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/r-engine/releases/assets/881181164"
+checksum = "sha256:b6c5ee39131d37ba3a9bb47457d058b0e2d5e116f4287136cde60d8b06504eaf"
+url = "https://github.com/Anime-Vanguards/r-engine/releases/download/v0.35.0/r-engine-0.35.0-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/r-engine/releases/assets/913383541"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/r-engine"."platforms.macos-arm64"]
-checksum = "sha256:f69247a55ce41619a387e41486033b0ce4ba088004c3763bbe8671f4bb1994a1"
-url = "https://github.com/Anime-Vanguards/r-engine/releases/download/v0.29.0/r-engine-0.29.0-macos-aarch64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/r-engine/releases/assets/881181169"
+checksum = "sha256:295955704b95f2249f0b66a7eb02795d6f6010798e2f041ea17a47f34e9da17b"
+url = "https://github.com/Anime-Vanguards/r-engine/releases/download/v0.35.0/r-engine-0.35.0-macos-aarch64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/r-engine/releases/assets/913383542"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/r-engine"."platforms.windows-x64"]
-checksum = "sha256:d5d9d6f0575bbe578ff71ccb34d395652037f6ec2fc9de6fe616847d01a1b106"
-url = "https://github.com/Anime-Vanguards/r-engine/releases/download/v0.29.0/r-engine-0.29.0-windows-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/r-engine/releases/assets/881181167"
+checksum = "sha256:5b8d5e10c8fec28a0eb9ff8b5457da403aee30a5e9739ab952d23bd24820825e"
+url = "https://github.com/Anime-Vanguards/r-engine/releases/download/v0.35.0/r-engine-0.35.0-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/r-engine/releases/assets/913383537"
 provenance = "github-attestations"
 
 [[tools."github:Anime-Vanguards/r-interface"]]
-version = "0.28.0"
+version = "0.32.0"
 backend = "github:Anime-Vanguards/r-interface"
-specifiers = ["0.28.0"]
+specifiers = ["0.32.0"]
 
 [tools."github:Anime-Vanguards/r-interface"."platforms.linux-x64"]
-checksum = "sha256:2679f9d08f49cb2be51f490aedf0024a35ea608d5ca098c82f1aaf3abdf76f0d"
-url = "https://github.com/Anime-Vanguards/r-interface/releases/download/v0.28.0/r-interface-0.28.0-linux-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/r-interface/releases/assets/883018487"
+checksum = "sha256:4a2bb933de6ec4fac0f801da79c388af6ef7167acacf7b3ac0ecea40375e655b"
+url = "https://github.com/Anime-Vanguards/r-interface/releases/download/v0.32.0/r-interface-0.32.0-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/r-interface/releases/assets/909937631"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/r-interface"."platforms.macos-arm64"]
-checksum = "sha256:57a02cb08f7845238cbec6663f16481b07a087ff6435f2672b7ffa4e2e036365"
-url = "https://github.com/Anime-Vanguards/r-interface/releases/download/v0.28.0/r-interface-0.28.0-macos-aarch64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/r-interface/releases/assets/883018501"
+checksum = "sha256:e1e25e715c146db472eb27ddb93983ea24f3b14658ef465401d68fd7e9aab46c"
+url = "https://github.com/Anime-Vanguards/r-interface/releases/download/v0.32.0/r-interface-0.32.0-macos-aarch64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/r-interface/releases/assets/909937628"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/r-interface"."platforms.windows-x64"]
-checksum = "sha256:7b023ff7348a1a1b75352c2f8e7f29aaa9ac36952abaa691e419155d402e3353"
-url = "https://github.com/Anime-Vanguards/r-interface/releases/download/v0.28.0/r-interface-0.28.0-windows-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/r-interface/releases/assets/883018495"
+checksum = "sha256:2f33a5b72e793c95c0531608464444398541b462e90a35bee984f016801faf16"
+url = "https://github.com/Anime-Vanguards/r-interface/releases/download/v0.32.0/r-interface-0.32.0-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/r-interface/releases/assets/909937630"
 provenance = "github-attestations"
 
 [[tools."github:Anime-Vanguards/r-object"]]
-version = "0.27.0"
+version = "0.32.0"
 backend = "github:Anime-Vanguards/r-object"
-specifiers = ["0.27.0"]
+specifiers = ["0.32.0"]
 
 [tools."github:Anime-Vanguards/r-object"."platforms.linux-x64"]
-checksum = "sha256:625b6666cb71c38c95eb7297452533ea8fe6ae02ec7ce5ef9634b11566b3cd73"
-url = "https://github.com/Anime-Vanguards/r-object/releases/download/v0.27.0/r-object-0.27.0-linux-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/r-object/releases/assets/881832884"
+checksum = "sha256:eab98d82f06f4941b77934156ea75a41aefeb41cd9c7a5b4daa9493d6784dd77"
+url = "https://github.com/Anime-Vanguards/r-object/releases/download/v0.32.0/r-object-0.32.0-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/r-object/releases/assets/913906711"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/r-object"."platforms.macos-arm64"]
-checksum = "sha256:32cb99100bfc77105107dbe0bec5c358d26fb1a7cfeaaa7593300c30f4baf03c"
-url = "https://github.com/Anime-Vanguards/r-object/releases/download/v0.27.0/r-object-0.27.0-macos-aarch64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/r-object/releases/assets/881832878"
+checksum = "sha256:62764fed2b1b9201f8785bbd45e6e07dadfd85a9e21596196591f26a5354b0d1"
+url = "https://github.com/Anime-Vanguards/r-object/releases/download/v0.32.0/r-object-0.32.0-macos-aarch64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/r-object/releases/assets/913906714"
 provenance = "github-attestations"
 
 [tools."github:Anime-Vanguards/r-object"."platforms.windows-x64"]
-checksum = "sha256:feb0c2ecd2abef173f802428385d632518fc55b2e4c4a72830995b2bc3d9af61"
-url = "https://github.com/Anime-Vanguards/r-object/releases/download/v0.27.0/r-object-0.27.0-windows-x86_64.zip"
-url_api = "https://api.github.com/repos/Anime-Vanguards/r-object/releases/assets/881832886"
+checksum = "sha256:7e35390f645caf77462584f5bd83fd0b4345581a1825627357730a48124ced5f"
+url = "https://github.com/Anime-Vanguards/r-object/releases/download/v0.32.0/r-object-0.32.0-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/Anime-Vanguards/r-object/releases/assets/913906715"
 provenance = "github-attestations"
 
 [[tools."github:JohnnyMorganz/StyLua"]]
