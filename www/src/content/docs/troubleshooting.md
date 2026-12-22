@@ -15,9 +15,10 @@ Each problem comes with the command that fixes it.
 ## Creating a game
 
 - **npm ignores the flags.** `npm create` takes them as its own. Run it as `npx create-baseplate my-game --yes`.
-- **"Please tell me who you are".** Set git's name and email: `git config --global user.name "…"` and `git config --global user.email "…"`, then commit.
+- **It was stopped, or a download failed.** `npx create-baseplate setup` in its folder finishes it.
+- **"git doesn't know your name and email".** The next steps it prints set them and make the commit.
 - **The first commit failed.** The game is created but not committed, because its check failed. Fix what it printed, then commit.
-- **"The game's own would replace README.md …".** Creating a game in a folder that already has files, such as a fresh clone, keeps them, except `README.md`, `.gitignore` and `.gitattributes`: the game's replace them, so git must have them as they are. Commit them first, or move them out.
+- **"The game's own would replace README.md …".** A game starts in an empty folder or a fresh clone, and replaces its `README.md`, `.gitignore` and `.gitattributes`, so git must have those as they are. Commit them first, or move them out.
 - **"The game is inside the git repo at …".** A folder above it is a git repository, so the game is part of that one and makes no commit of its own. To give it a repo of its own, create it somewhere else.
 
 ## Tools and packages

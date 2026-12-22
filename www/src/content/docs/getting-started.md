@@ -7,7 +7,7 @@ description: Create a game, open it with your agent, and start building.
 
 - **Node 22.12 or later, and git.** Set git's name and email (`git config --global user.name` and `user.email`) so the first commit can be made.
 - **[mise](https://mise.jdx.dev/getting-started.html)**, which installs every other tool. If you don't have it, the CLI offers to install it.
-- **Roblox Studio**, to play the game and edit the map. The checks and tests don't need it.
+- **Roblox Studio**, to edit the map and play the game as Roblox runs it. The checks and tests don't need it.
 
 Games run on Windows, macOS on Apple silicon, and Linux on x64, WSL included.
 
@@ -36,7 +36,7 @@ cd my-game
 mise run dev
 ```
 
-`mise run dev` opens Studio on your game with the code synced in. Then open the folder with your coding agent and ask for a feature. Its `AGENTS.md` tells it how the project works, and the hooks run the check for it.
+`mise run dev` opens Studio on your game with the code synced in; `mise run play --window` plays it without Studio. Then open the folder with your coding agent and ask for a feature. Its `AGENTS.md` tells it how the project works, and the hooks run the check for it.
 
 If the install didn't finish, or you cloned a game someone else made, `npx create-baseplate setup` in its folder finishes it.
 
