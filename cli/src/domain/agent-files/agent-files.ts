@@ -227,6 +227,12 @@ export interface SyncPlan {
 	base: Files;
 }
 
+/** A project that did without Baseplate's file has none of its lines; short ones, such as a heading, any file can have. */
+const leftOut = (ours: string, base: string) => {
+	const lines = base.split("\n").filter((line) => line.trim().length > 20);
+	return lines.length > 0 && !lines.some((line) => ours.includes(line.trim()));
+};
+
 /** `waiting` is what an earlier sync or adoption left beside a file, which later changes go into until it's gone. */
 export function planSync(
 	base: Files,
@@ -258,7 +264,7 @@ export function planSync(
 			if (b === undefined) plan.write[file] = t;
 		} else if (b === undefined) clash(file, t);
 		else if (o === b) plan.write[file] = t;
-		else if (t !== b) {
+		else if (t !== b && !leftOut(o, b)) {
 			const merged = merge(o, b, t);
 			if (merged.clash) clash(file, merged.text);
 			else if (merged.text !== o) plan.write[file] = merged.text;

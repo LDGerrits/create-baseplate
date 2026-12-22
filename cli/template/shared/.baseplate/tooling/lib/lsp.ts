@@ -53,8 +53,8 @@ const section = (settings: Record<string, unknown>, name: string | undefined): u
 					settings,
 				) ?? null);
 
-/** Runs `work` with a language server, and fails when the server stops first or `timeoutMs` pass. */
-async function whileUp<T>(child: ChildProcess, name: string, timeoutMs: number, work: () => Promise<T>): Promise<T> {
+/** Runs `work` with a language server, and fails when the server stops first or says nothing for `silentMs`. */
+async function whileUp<T>(child: ChildProcess, name: string, silentMs: number, work: () => Promise<T>): Promise<T> {
 	const down = new Promise<never>((_, reject) => {
 		// Writing to a server that stopped fails too, and says less than its exit.
 		child.stdin?.on("error", () => {});
@@ -62,10 +62,11 @@ async function whileUp<T>(child: ChildProcess, name: string, timeoutMs: number, 
 		child.once("exit", (code, signal) =>
 			reject(new Error(`${name} stopped before it finished (${signal ?? `exit ${code}`}).`)),
 		);
-		setTimeout(
-			() => reject(new Error(`${name} gave no diagnostics for some files in ${timeoutMs / 1000} s.`)),
-			timeoutMs,
+		const silent = setTimeout(
+			() => reject(new Error(`${name} said nothing for ${silentMs / 1000} s, with files left to read.`)),
+			silentMs,
 		).unref();
+		child.stdout?.on("data", () => silent.refresh());
 	});
 	try {
 		return await Promise.race([work(), down]);
@@ -82,7 +83,7 @@ export async function errorsIn(
 	server: Server,
 	files: string[],
 	languageOf: (file: string) => string,
-	timeoutMs = 120_000,
+	silentMs = 120_000,
 ) {
 	const child = spawn(server.command, server.args, {
 		cwd: server.cwd,
@@ -140,7 +141,7 @@ export async function errorsIn(
 		}
 	});
 	const root = pathToFileURL(server.cwd).href;
-	return whileUp(child, server.command, timeoutMs, async () => {
+	return whileUp(child, server.command, silentMs, async () => {
 		const init = await request("initialize", {
 			processId: process.pid,
 			rootUri: root,
@@ -211,7 +212,7 @@ function readMessages(child: ChildProcess, onMessage: (message: Message) => void
  * Opens `files` in TypeScript's own server, `tsserver.js` at `server`, as VS Code does, and returns the
  * errors it shows in them and in the tsconfig files they belong to.
  */
-export async function tsserverErrors(server: string, cwd: string, files: string[], timeoutMs = 120_000) {
+export async function tsserverErrors(server: string, cwd: string, files: string[], silentMs = 120_000) {
 	const child = spawn(process.execPath, [server, "--disableAutomaticTypingAcquisition"], {
 		cwd,
 		stdio: ["pipe", "pipe", "ignore"],
@@ -247,7 +248,7 @@ export async function tsserverErrors(server: string, cwd: string, files: string[
 	});
 	for (const file of files) send("open", { file, projectRootPath: cwd });
 	const last = send("geterr", { files, delay: 0 });
-	return whileUp(child, "tsserver", timeoutMs, async () => {
+	return whileUp(child, "tsserver", silentMs, async () => {
 		await new Promise<void>((resolve) => {
 			done = resolve;
 		});

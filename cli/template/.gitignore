@@ -10,6 +10,7 @@
 /*/base/.agents/skills/upgrade/SKILL.md
 /*/base/.agents/skills/write-tests/SKILL.md
 /*/base/.baseplate/tooling/hooks/agent-configs.test.ts
+/*/base/.baseplate/tooling/hooks/agent-hooks.test.ts
 /*/base/.baseplate/tooling/hooks/check.ts
 /*/base/.baseplate/tooling/hooks/commit-hook.test.ts
 /*/base/.baseplate/tooling/hooks/deps.test.ts
