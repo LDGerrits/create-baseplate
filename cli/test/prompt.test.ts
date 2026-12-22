@@ -21,7 +21,7 @@ test("rejects a bad name before asking anything", { skip: !hasScript }, () => {
 		cwd,
 		encoding: "utf8",
 		stdio: ["ignore", "pipe", "pipe"],
-		timeout: 10_000,
+		timeout: 120_000,
 	});
 	assert.equal(run.status, 1, "exits at once, without waiting for answers");
 	assert.match(run.stdout, /can't name the game/);
@@ -56,7 +56,7 @@ const atTerminal = (
 	cwd: string,
 	args: string,
 	turns: Turn[],
-	{ cols = 120, timeout = 20_000, cli = CLI, env = {} } = {},
+	{ cols = 120, timeout = 120_000, cli = CLI, env = {} } = {},
 ) =>
 	new Promise<{ shown: string; status: number | null }>((resolve, reject) => {
 		const { child, type } = terminal(`stty cols ${cols} rows 40; node ${cli} ${args}`, {

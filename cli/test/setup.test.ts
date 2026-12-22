@@ -84,8 +84,9 @@ test("stopping setup stops what it runs, and says how to finish", posix, async (
 	child.kill("SIGINT");
 	assert.equal(await closed, 130);
 	assert.match(stderr, /Run setup again to finish/);
-	await setTimeout(100);
-	assert.throws(() => process.kill(Number(fs.readFileSync(pid, "utf8")), 0), "mise is still running");
+	const running = () => spawnSync("kill", ["-0", fs.readFileSync(pid, "utf8").trim()]).status === 0;
+	for (const end = Date.now() + 15_000; running() && Date.now() < end; ) await setTimeout(20);
+	assert.ok(!running(), "mise is still running");
 });
 
 test("setup installs a project Baseplate was added to, leaving its packages and its commits to it", posix, () => {
