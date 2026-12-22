@@ -7,7 +7,7 @@ import { after, test as nodeTest } from "node:test";
 export const CLI = path.resolve(import.meta.dirname, "../dist/index.js");
 const temps: string[] = [];
 export const tempDir = () => {
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "create-baseplate-"));
+	const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-baseplate-")));
 	temps.push(dir);
 	return dir;
 };
