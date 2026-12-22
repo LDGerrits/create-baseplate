@@ -265,6 +265,28 @@ test("stops on a clash, leaving the merge to finish beside the game's file", () 
 	assert.match(check.stderr, /^✗ \S+SKILL\.md: you and Baseplate changed the same lines\..+\n$/);
 });
 
+test("merges into a checkout with CRLF by line, and keeps each file's line endings", () => {
+	const dir = createGame("--language", "luau");
+	const [skill, clash] = [".agents/skills/upgrade/SKILL.md", ".github/workflows/ci.yml"];
+	const base = readBase(dir);
+	const current = { ...base.files };
+	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+	const crlf = (text = "") => text.replaceAll("\n", "\r\n");
+	for (const file of [skill, "AGENTS.md", clash]) base.files[file] = `old\n${current[file]}`;
+	fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
+	const ours = { ...base.files, "AGENTS.md": `${base.files["AGENTS.md"]}mine\n`, [clash]: `mine\n${current[clash]}` };
+	for (const [file, text] of Object.entries(ours)) fs.writeFileSync(path.join(dir, file), crlf(text));
+	const tooling = ".baseplate/tooling/lib/updates.ts";
+	fs.writeFileSync(path.join(dir, tooling), crlf(read(tooling)));
+
+	const run = sync(dir);
+	assert.deepEqual(run.stdout.match(/^(updated|added|replaced) .+$/gm), [`updated ${skill}`, "updated AGENTS.md"]);
+	assert.ok(read(skill) === crlf(current[skill]));
+	assert.ok(read("AGENTS.md") === crlf(`${current["AGENTS.md"]}mine\n`));
+	assert.ok(read(`${clash}.baseplate-new`) === crlf(`${marked("mine\n", "old\n", "")}${current[clash]}`));
+	assert.deepEqual(readBase(dir).files, current);
+});
+
 test("the game's check names a clash in any file the kit writes, until the merge is moved into place", () => {
 	const dir = createGame("--language", "luau");
 	const files = [".github/workflows/ci.yml", ".github/instructions/upgrade.instructions.md", ".githooks/pre-commit"];

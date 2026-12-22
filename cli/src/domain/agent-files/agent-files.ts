@@ -15,13 +15,16 @@ export type Files = Record<string, string>;
 
 export const TOOLING_DIR = ".baseplate/tooling";
 
+/** A file as it is compared and merged: the kit's have LF, which a checkout may turn into CRLF. */
+const readText = (file: string) => fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+
 export function readTooling(dir: string): { files: Files; executable: Set<string> } {
 	const found = { files: {} as Files, executable: new Set<string>() };
 	const root = path.join(dir, TOOLING_DIR);
 	for (const file of fs.existsSync(root) ? filesUnder(root) : []) {
 		const at = path.join(root, file);
 		if (!fs.statSync(at).isFile()) continue;
-		found.files[`${TOOLING_DIR}/${file}`] = fs.readFileSync(at, "utf8");
+		found.files[`${TOOLING_DIR}/${file}`] = readText(at);
 		if ((fs.statSync(at).mode & 0o111) !== 0) found.executable.add(`${TOOLING_DIR}/${file}`);
 	}
 	return found;
@@ -115,9 +118,9 @@ export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): 
 		} else if (stat?.isFile()) {
 			const clashed = relative.endsWith(CLASH_SUFFIX) ? relative.slice(0, -CLASH_SUFFIX.length) : undefined;
 			if (clashed !== undefined) {
-				if (isSynced(kit, clashed)) found.clashes[clashed] = fs.readFileSync(at, "utf8");
+				if (isSynced(kit, clashed)) found.clashes[clashed] = readText(at);
 			} else if (isSynced(kit, relative)) {
-				found.files[relative] = fs.readFileSync(at, "utf8");
+				found.files[relative] = readText(at);
 				if ((stat.mode & 0o111) !== 0) found.executable.add(relative);
 			}
 		}
@@ -132,7 +135,7 @@ export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): 
 			!isLink(kit, file) &&
 			fs.lstatSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile()
 		) {
-			found.files[file] = fs.readFileSync(path.join(dir, file), "utf8");
+			found.files[file] = readText(path.join(dir, file));
 			if ((fs.statSync(path.join(dir, file)).mode & 0o111) !== 0) found.executable.add(file);
 		}
 	}
@@ -271,9 +274,12 @@ export const planChanges = (plan: SyncPlan, before: Files) =>
 
 export function applyPlan(dir: string, plan: SyncPlan, executable: Set<string>) {
 	for (const [file, text] of Object.entries(plan.write)) {
-		fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-		fs.writeFileSync(path.join(dir, file), text);
-		if (executable.has(file)) fs.chmodSync(path.join(dir, file), 0o755);
+		const at = path.join(dir, file);
+		const own = file.endsWith(CLASH_SUFFIX) ? at.slice(0, -CLASH_SUFFIX.length) : at;
+		const crlf = readIfThere(own)?.includes("\r\n") === true;
+		fs.mkdirSync(path.dirname(at), { recursive: true });
+		fs.writeFileSync(at, crlf ? text.replaceAll("\n", "\r\n") : text);
+		if (executable.has(file)) fs.chmodSync(at, 0o755);
 	}
 	for (const file of plan.remove) removeFile(dir, file);
 }
@@ -301,7 +307,7 @@ export function keepLinks(dir: string, kit: Kit, wanted: string[], before: Files
 		if (stat === undefined) makeLink(path.join(dir, link), target);
 		if (stat?.isDirectory() !== true) continue;
 		const source = path.posix.join(path.posix.dirname(link), target);
-		const read = (folder: string, file: string) => fs.readFileSync(path.join(dir, folder, file), "utf8");
+		const read = (folder: string, file: string) => readText(path.join(dir, folder, file));
 		const present = filesUnder(path.join(dir, link));
 		const copies = present.filter(
 			(file) =>
