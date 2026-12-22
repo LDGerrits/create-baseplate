@@ -105,15 +105,15 @@ export const checksAtOnce = (cores = os.availableParallelism(), memory = os.tota
  * whether it did. CI gives each job a machine of its own. What this process starts from here on is part of its turn.
  */
 export async function takeMachineTurn(): Promise<boolean> {
-	if (inTurn() || (process.env.CI ?? "") !== "") return false;
+	if (inTurn()) return false;
+	process.env[HELD] = "1";
+	if ((process.env.CI ?? "") !== "") return false;
 	const places = checksAtOnce();
 	const folder = path.join(os.homedir(), ".cache", "create-baseplate", "checks");
-	const waited = await takeTurn(folder, places, (others) => {
+	return takeTurn(folder, places, (others) => {
 		const ahead = others.length - places;
 		console.log(
 			`This machine runs ${places === 1 ? "another check" : `${places} other checks`}, as many as it has room for: waiting for a turn${ahead > 0 ? `, after ${ahead} more` : ""}.`,
 		);
 	});
-	process.env[HELD] = "1";
-	return waited;
 }

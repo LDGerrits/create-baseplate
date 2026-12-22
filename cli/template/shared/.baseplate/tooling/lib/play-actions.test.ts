@@ -15,7 +15,18 @@ test("each action is a word and what it acts on", () => {
 });
 
 test("what play can't do is said, not guessed", () => {
-	for (const wrong of ["wait", "wait soon", "key", "key W 1 2", "key W+", "click", "shot ../x", "server", "dance"]) {
+	for (const wrong of [
+		"wait",
+		"wait soon",
+		"key",
+		"key W 1 2",
+		"key W+",
+		"click",
+		"shot ../x",
+		"shot all",
+		"server",
+		"dance",
+	]) {
 		assert.equal(typeof parseAction(wrong), "string", wrong);
 	}
 	for (const wrong of ["drag", "drag 1,2", "drag 1,2 Bin"]) assert.equal(typeof parseAction(wrong), "string", wrong);

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { languageOf, placesOf, tsOption } from "./game.ts";
 
 const git = (cwd: string, args: string[], env: Record<string, string> = {}) =>
 	spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...env }, maxBuffer: 256 * 1024 * 1024 });
@@ -71,10 +72,37 @@ export function writeRecord(cwd: string, name: string, id: string): void {
 }
 
 export const CHECK_RECORD = "check-passed";
+const OUTPUTS_RECORD = "check-outputs-passed";
+
+/**
+ * The names of the files the compiler wrote, which a pass depends on too: one that is gone fails the built game,
+ * and nothing in the sources says so.
+ */
+export function outputsId(root: string): string {
+	const hash = createHash("sha256");
+	for (const { name, dir } of languageOf(root) === "typescript" ? placesOf(root) : []) {
+		const tsconfig = dir === "." ? "tsconfig.json" : `tsconfig.${name}.json`;
+		try {
+			const outDir = path.join(root, tsOption(root, tsconfig, "outDir", "out"));
+			for (const file of fs.readdirSync(outDir, { recursive: true, encoding: "utf8" }).sort()) {
+				if (file.endsWith(".luau")) hash.update(`${dir}/${file}\0`);
+			}
+		} catch {}
+	}
+	return hash.digest("hex");
+}
+
+/** Records that the check passed on this tree, with what is compiled now. */
+export function recordPass(cwd: string, tree: string): void {
+	writeRecord(cwd, CHECK_RECORD, tree);
+	writeRecord(cwd, OUTPUTS_RECORD, outputsId(cwd));
+}
+
+export const outputsPassed = (cwd: string) => outputsId(cwd) === readRecord(cwd, OUTPUTS_RECORD);
 
 export function alreadyPassed(cwd: string, source: "files" | "index"): boolean {
 	const id = stateId(cwd, source);
-	return id !== undefined && id === readRecord(cwd, CHECK_RECORD);
+	return id !== undefined && id === readRecord(cwd, CHECK_RECORD) && outputsPassed(cwd);
 }
 
 export const isMarkdown = (file: string) => /\.md$/i.test(file);

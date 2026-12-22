@@ -4,10 +4,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { type TestContext, test } from "node:test";
-import { writeRecord } from "./fingerprint.ts";
-import { leftInStash } from "./set-aside.ts";
+import { leftInStash, noteStash } from "./set-aside.ts";
 
 const GONE = 2 ** 22 + 1;
+const SET_ASIDE = ["stash", "push", "-q", "--keep-index", "--include-untracked", "--message"];
 
 /** A repository where a commit of `staged.txt` was killed after it set aside the other two files. */
 function killedCommit(t: TestContext) {
@@ -40,25 +40,18 @@ function killedCommit(t: TestContext) {
 	git("add", "-A");
 	write("half.txt", "new\n");
 	write("new.txt", "untracked\n");
-	const since = Date.now();
-	git(
-		"stash",
-		"push",
-		"-q",
-		"--keep-index",
-		"--include-untracked",
-		"--message",
-		"lint-staged automatic backup (killed)",
-	);
-	return { root, git, write, note: (pid = GONE) => writeRecord(root, "commit-sets-aside", `${pid} ${since}`) };
+	noteStash(root);
+	const file = path.join(root, ".git", "commit-sets-aside");
+	const noted = fs.readFileSync(file, "utf8");
+	git(...SET_ASIDE, "lint-staged automatic backup (killed)");
+	return { root, git, write, note: (pid = GONE) => fs.writeFileSync(file, noted.replace(/^\d+/, `${pid}`)) };
 }
 
 test("what a killed commit set aside is told once, with commands that put it back", (t) => {
 	const { root, git, note } = killedCommit(t);
-	assert.equal(leftInStash(root), undefined, "no commit here was killed");
-	note(process.pid);
 	assert.equal(leftInStash(root), undefined, "it still runs");
 	note();
+	git("switch", "-q", "-c", "other");
 	const said = leftInStash(root) ?? "";
 	assert.match(said, /work is safe in git's stash/);
 	assert.equal(fs.existsSync(path.join(root, "new.txt")), false);
@@ -72,12 +65,50 @@ test("what a killed commit set aside is told once, with commands that put it bac
 	assert.equal(git("stash", "list").split("\n").length, 2);
 });
 
-test("a stash that holds nothing the folder lacks is dropped, and no other", (t) => {
+test("work done since a killed commit isn't in the commands that overwrite", (t) => {
+	const { root, write, note } = killedCommit(t);
+	write("half.txt", "new, and more\n");
+	note();
+	const said = leftInStash(root) ?? "";
+	assert.match(said, /git restore --source=\w+\^3 -- ":\/new\.txt"/);
+	assert.doesNotMatch(said, /git restore .*half/);
+	assert.match(said, /compare.*\n {2}git show "\w+:half\.txt"/);
+});
+
+test("a killed commit's stash stays when all of it is in the folder", (t) => {
 	const { root, git, write, note } = killedCommit(t);
 	write("half.txt", "new\n");
 	write("new.txt", "untracked\n");
-	git("stash", "store", "-m", "On main: mine", git("stash", "create"));
+	note();
+	assert.match(leftInStash(root) ?? "", /All of it is in the folder too/);
+	assert.equal(git("stash", "list").split("\n").length, 2);
+});
+
+test("the backup of another worktree's commit is never taken for this one's", (t) => {
+	const { root, git, note } = killedCommit(t);
+	git("stash", "drop", "-q");
+	const other = path.join(root, "other");
+	git("worktree", "add", "-q", "--detach", other);
+	fs.writeFileSync(path.join(other, "theirs.txt"), "theirs\n");
+	git("-C", other, "add", "theirs.txt");
+	fs.writeFileSync(path.join(other, "half.txt"), "theirs\n");
+	git("-C", other, ...SET_ASIDE, "lint-staged automatic backup (theirs)");
 	note();
 	assert.equal(leftInStash(root), undefined);
-	assert.equal(git("stash", "list", "--format=%gs"), "On main: mine\nOn main: lint-staged automatic backup (before)");
+});
+
+test("a commit whose stash couldn't be put back keeps the note of it", (t) => {
+	const { root, git } = killedCommit(t);
+	const file = path.join(root, ".git", "commit-sets-aside");
+	git("reset", "-q", "--hard");
+	fs.writeFileSync(path.join(root, "staged.txt"), "again\n");
+	git("add", "-A");
+	fs.writeFileSync(path.join(root, "half.txt"), "new\n");
+	const gone = noteStash(root);
+	git(...SET_ASIDE, "lint-staged automatic backup (kept)");
+	gone();
+	assert.equal(fs.existsSync(file), true);
+	git("stash", "drop", "-q");
+	gone();
+	assert.equal(fs.existsSync(file), false);
 });

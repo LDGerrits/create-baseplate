@@ -24,7 +24,9 @@ test("a run that ends by itself wasn't stopped", () => {
 });
 
 test("a script is blamed for silence only on a machine that had time for it", () => {
-	assert.equal(silent("the story", 60, true).code, UNFINISHED);
-	assert.equal(silent("the story", 60, false).code, 1);
-	assert.match(silent("the story", 60, false).why, /loops without yielding/);
+	assert.equal(silent("the story", 60, "busy").code, UNFINISHED);
+	assert.equal(silent("the story", 60, "unknown").code, UNFINISHED);
+	assert.match(silent("the story", 60, "unknown").why, /each time, a script probably loops/);
+	assert.equal(silent("the story", 60, "calm").code, 1);
+	assert.match(silent("the story", 60, "calm").why, /loops without yielding/);
 });

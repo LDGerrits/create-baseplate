@@ -76,18 +76,24 @@ const format = (files: readonly string[]) =>
 
 if (import.meta.main) {
 	markScripts(process.cwd());
-	const left = leftInStash(process.cwd());
-	if (left !== undefined) console.error(`pre-commit: ${left}`);
+	const tellLeft = () => {
+		const left = leftInStash(process.cwd());
+		if (left !== undefined) console.error(`pre-commit: ${left}`);
+	};
 	const skipKnown = () => {
 		const skip = commitSkip(process.cwd(), stagedFiles(process.cwd()));
 		if (skip === undefined) return;
 		console.log(`pre-commit: check skipped: ${skip}.`);
 		process.exit(0);
 	};
+	tellLeft();
 	skipKnown();
 	// Before anything is set aside, which would change the files under another check here. That one may also have
-	// passed on what is staged.
-	if (await takeFolderTurn()) skipKnown();
+	// passed on what is staged, or be a commit that was killed since.
+	if (await takeFolderTurn()) {
+		tellLeft();
+		skipKnown();
+	}
 	await takeMachineTurn();
 
 	const staged = spawnSync("git", ["diff", "--cached", "--name-only", "--relative", "--diff-filter=D", "-z"], {

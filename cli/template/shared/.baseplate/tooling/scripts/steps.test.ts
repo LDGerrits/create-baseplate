@@ -10,7 +10,6 @@ import {
 	inputsId,
 	type Launched,
 	letKnownThrough,
-	outputsId,
 	runSteps,
 	runsHere,
 	type Status,
@@ -88,22 +87,6 @@ test("a step that ran out of time is neither passed nor failed, and blocks what 
 		{ launch: late },
 	);
 	assert.deepEqual(states(statuses), { boot: "unfinished", test: "blocked" });
-});
-
-test("what a TypeScript game compiled to is part of what a pass depends on", () => {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "outputs-"));
-	const model = { root, language: "typescript" as const, places: [{ name: "game", dir: ".", codeProject: undefined }] };
-	fs.mkdirSync(path.join(root, "out", "shared"), { recursive: true });
-	const module = path.join(root, "out", "shared", "slices.luau");
-	fs.writeFileSync(module, "");
-	const whole = outputsId(model);
-	fs.writeFileSync(module, "changed");
-	assert.equal(outputsId(model), whole, "only its name counts");
-	fs.rmSync(module);
-	assert.notEqual(outputsId(model), whole);
-	fs.rmSync(path.join(root, "out"), { recursive: true });
-	assert.notEqual(outputsId(model), whole);
-	fs.rmSync(root, { recursive: true });
 });
 
 test("a warm step starts after the steps it names, and reports after those it needs", async () => {

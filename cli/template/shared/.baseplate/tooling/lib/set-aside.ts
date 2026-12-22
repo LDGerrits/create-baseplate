@@ -3,15 +3,32 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { readRecord, recordFile, writeRecord } from "./fingerprint.ts";
+import { readRecord, recordFile, stateId, writeRecord } from "./fingerprint.ts";
 import { isRunning } from "./turns.ts";
 
 const RECORD = "commit-sets-aside";
 
-/** Notes that this process may leave a stash, until the returned function is called. */
-export function noteStash(root: string): () => void {
-	writeRecord(root, RECORD, `${process.pid} ${Date.now()}`);
-	return () => forget(root);
+const gitIn =
+	(cwd: string) =>
+	(...args: string[]) => {
+		const run = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+		return run.status === 0 ? run.stdout : "";
+	};
+
+/** The stash that the commit this folder has a record of made: on its commit, with what it had staged, since it began. */
+function recorded(root: string): string | undefined {
+	const [, since = "", head = "", index = ""] = (readRecord(root, RECORD) ?? "").split(" ");
+	if (index === "") return undefined;
+	const git = gitIn(root);
+	return git("stash", "list", "--format=%H%x09%ct%x09%gs")
+		.split("\n")
+		.map((line) => line.split("\t"))
+		.findLast(
+			([stash, made, said]) =>
+				Number(made) >= Math.floor(Number(since) / 1000) &&
+				said?.includes("lint-staged automatic backup") === true &&
+				git("rev-parse", `${stash}^1`, `${stash}^2^{tree}`).trim() === `${head}\n${index}`,
+		)?.[0];
 }
 
 function forget(root: string) {
@@ -19,49 +36,57 @@ function forget(root: string) {
 	if (file !== undefined) fs.rmSync(file, { force: true });
 }
 
+/** Notes what tells the stash this commit may make from others. Call the returned function once the stash should be gone. */
+export function noteStash(root: string): () => void {
+	const head = gitIn(root)("rev-parse", "HEAD").trim();
+	writeRecord(root, RECORD, `${process.pid} ${Date.now()} ${head} ${stateId(root, "index") ?? ""}`);
+	return () => {
+		if (recorded(root) === undefined) forget(root);
+	};
+}
+
 /**
- * What an earlier commit here that was killed left in the stash, to tell once. When all of it is in the folder
- * too, that entry is dropped instead; other entries are never touched.
+ * What an earlier commit in this folder that has ended left in the stash, to tell once. It changes nothing: a
+ * stash can hold the only copy of someone's work.
  */
 export function leftInStash(root: string): string | undefined {
-	const [pid = "", since = ""] = (readRecord(root, RECORD) ?? "").split(" ");
-	if (pid === "" || isRunning(Number(pid))) return undefined;
+	const [pid] = (readRecord(root, RECORD) ?? "").split(" ");
+	if (!pid || isRunning(Number(pid))) return undefined;
+	const stash = recorded(root);
 	forget(root);
-	const git = (...args: string[]) => {
-		const run = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
-		return run.status === 0 ? run.stdout : "";
-	};
-	const branch = git("symbolic-ref", "--quiet", "--short", "HEAD").trim() || "(no branch)";
-	const entries = git("stash", "list", "--format=%H%x09%ct%x09%gd%x09%gs").split("\n");
-	const own = entries
-		.map((line) => line.split("\t"))
-		.findLast(
-			([, made, , said]) =>
-				Number(made) >= Math.floor(Number(since) / 1000) &&
-				said?.startsWith(`On ${branch}: lint-staged automatic backup`),
-		);
-	const [stash = "", , entry = ""] = own ?? [];
-	if (stash === "") return undefined;
+	if (stash === undefined) return undefined;
 
+	const git = gitIn(root);
 	const top = git("rev-parse", "--show-toplevel").trim();
 	const paths = (listed: string) => listed.split("\0").filter((file) => file !== "");
-	const differs = (tree: string) => (file: string) =>
-		!fs.existsSync(path.join(top, file)) ||
-		git("rev-parse", `${tree}:${file}`) !== git("hash-object", "--", path.join(top, file));
-	const changed = paths(git("diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", `${stash}^2`, stash));
-	const untracked = paths(git("ls-tree", "-r", "--full-tree", "--name-only", "-z", `${stash}^3`));
-	const lost: [string, string[]][] = [
-		[stash, changed.filter(differs(stash))],
-		[`${stash}^3`, untracked.filter(differs(`${stash}^3`))],
-	];
-	if (lost.every(([, files]) => files.length === 0)) {
-		git("stash", "drop", "--quiet", entry);
-		return undefined;
-	}
-	const restore = lost.flatMap(([tree, files]) =>
-		files.length === 0
-			? []
-			: [`  git restore --source=${tree} -- ${files.map((file) => JSON.stringify(`:/${file}`)).join(" ")}`],
-	);
-	return `An earlier commit here was stopped while what it left out was set aside. That work is safe in git's stash; to put it back in the folder:\n${restore.join("\n")}\nThen drop the entry: find ${stash.slice(0, 8)} in \`git stash list --format="%h %gd"\`. The other entries aren't yours.`;
+	const blob = (tree: string, file: string) => git("rev-parse", "--verify", "--quiet", `${tree}:${file}`);
+	const restore: string[] = [];
+	const compare: string[] = [];
+	const sort = (tree: string, files: string[]) => {
+		const missing: string[] = [];
+		for (const file of files) {
+			const at = path.join(top, file);
+			const now = fs.existsSync(at) ? git("hash-object", "--", at) : undefined;
+			if (now === blob(tree, file)) continue;
+			// As the commit left it, or changed since, which putting it back would undo.
+			if (now === undefined || now === blob(`${stash}^2`, file)) missing.push(JSON.stringify(`:/${file}`));
+			else compare.push(`  git show ${JSON.stringify(`${tree}:${file}`)}`);
+		}
+		if (missing.length > 0) restore.push(`  git restore --source=${tree} -- ${missing.join(" ")}`);
+	};
+	sort(stash, paths(git("diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", `${stash}^2`, stash)));
+	sort(`${stash}^3`, paths(git("ls-tree", "-r", "--full-tree", "--name-only", "-z", `${stash}^3`)));
+
+	return [
+		"An earlier commit here was stopped while what it left out was set aside. That work is safe in git's stash.",
+		...(restore.length > 0 ? ["To put it back in the folder:", ...restore] : []),
+		...(compare.length > 0
+			? [
+					"These files changed since, so compare them with what was set aside before you take anything over:",
+					...compare,
+				]
+			: []),
+		...(restore.length + compare.length === 0 ? ["All of it is in the folder too."] : []),
+		`Then drop the entry: find ${stash.slice(0, 8)} in \`git stash list --format="%h %gd"\`. The other entries aren't yours.`,
+	].join("\n");
 }

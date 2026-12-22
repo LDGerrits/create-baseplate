@@ -58,6 +58,7 @@ export function parseAction(argument: string): Action | string {
 		case "type":
 			return rest === "" ? wrong("say what to type") : { do: "type", text: rest };
 		case "shot":
+			if (rest === "all") return wrong("all.png is the picture of every shot; take another name");
 			return /^[\w-]*$/.test(rest)
 				? { do: "shot", name: rest || "shot" }
 				: wrong("a picture's name is letters, digits, - and _");

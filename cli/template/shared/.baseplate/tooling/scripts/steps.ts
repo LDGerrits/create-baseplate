@@ -11,7 +11,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { forgetUnchecked } from "../hooks/unchecked.ts";
-import { CHECK_RECORD, partId, readRecord, recordFile, stateId, writeRecord } from "../lib/fingerprint.ts";
+import {
+	CHECK_RECORD,
+	outputsPassed,
+	partId,
+	readRecord,
+	recordFile,
+	recordPass,
+	stateId,
+	writeRecord,
+} from "../lib/fingerprint.ts";
 import { filesIn, type GameModel, gameModel, gameRoot, tsOption } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff, turnedOffSinceCommit } from "../lib/rules.ts";
 import { spawnSync, spawn as start } from "../lib/spawn.ts";
@@ -370,24 +379,6 @@ export function inputsId(
 	return hash.digest("hex");
 }
 
-/**
- * The names of the files the compiler wrote, which a pass depends on too: one that is gone fails the built game,
- * and nothing in the sources says so.
- */
-export function outputsId(model: Pick<GameModel, "root" | "language" | "places">): string {
-	const hash = createHash("sha256");
-	for (const { name, dir } of model.language === "typescript" ? model.places : []) {
-		const tsconfig = dir === "." ? "tsconfig.json" : `tsconfig.${name}.json`;
-		try {
-			const outDir = path.join(model.root, tsOption(model.root, tsconfig, "outDir", "out"));
-			for (const file of fs.readdirSync(outDir, { recursive: true, encoding: "utf8" }).sort()) {
-				if (file.endsWith(".luau")) hash.update(`${name}/${file}\0`);
-			}
-		} catch {}
-	}
-	return hash.digest("hex");
-}
-
 /** Runs this check anew, in the turn it has, and ends as that does. */
 async function runAgain(env: Record<string, string> = {}): Promise<never> {
 	const again = start(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, ...env } });
@@ -455,7 +446,8 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 		if (
 			tree !== undefined &&
 			tree === readRecord(ROOT, CHECK_RECORD) &&
-			`${inputsId(tree, inputHashes(model, before))} ${outputsId(model)}` === readRecord(ROOT, INPUTS_RECORD)
+			outputsPassed(ROOT) &&
+			inputsId(tree, inputHashes(model, before)) === readRecord(ROOT, INPUTS_RECORD)
 		) {
 			console.log("✓ check passed already on exactly these files (`mise run check --all` runs it again)");
 			process.exit(0);
@@ -583,10 +575,10 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 		process.exit(1);
 	}
 	if (files.state === "settled") {
-		writeRecord(ROOT, CHECK_RECORD, files.id);
+		recordPass(ROOT, files.id);
 		forgetUnchecked(ROOT);
 		if (formatted?.tooling !== undefined) writeRecord(ROOT, TOOLING_RECORD, formatted.tooling);
-		if (formatted?.inputs !== undefined) writeRecord(ROOT, INPUTS_RECORD, `${formatted.inputs} ${outputsId(model)}`);
+		if (formatted?.inputs !== undefined) writeRecord(ROOT, INPUTS_RECORD, formatted.inputs);
 	}
 	const skipped = list.filter((step) => statuses.get(step.name)?.state === "unchanged").map((step) => step.name);
 	const allowed = [...through.allowed];

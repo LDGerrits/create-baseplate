@@ -9,9 +9,11 @@ import {
 	CHECK_RECORD,
 	commitSkip,
 	markdownOnly,
+	outputsId,
 	partId,
 	readRecord,
 	recordFile,
+	recordPass,
 	stagedFiles,
 	stateId,
 	writeRecord,
@@ -86,14 +88,14 @@ test("what is staged is told from what is on disk, and the index is left alone",
 		const disk = stateId(dir, "files");
 		assert.notEqual(disk, staged);
 		assert.equal(stateId(dir, "index"), staged);
-		writeRecord(dir, CHECK_RECORD, disk ?? "");
+		recordPass(dir, disk ?? "");
 		assert.equal(alreadyPassed(dir, "files"), true);
 		assert.equal(alreadyPassed(dir, "index"), false);
 		assert.equal(git("diff", "--cached", "--name-only").trim(), "a.ts");
 		assert.equal(git("show", ":a.ts"), "2");
 		write(dir, "a.ts", "2");
 		write(dir, "c.ts", "x");
-		writeRecord(dir, CHECK_RECORD, stateId(dir, "files") ?? "");
+		recordPass(dir, stateId(dir, "files") ?? "");
 		assert.equal(alreadyPassed(dir, "index"), false);
 		git("add", "-A");
 		assert.equal(alreadyPassed(dir, "index"), true);
@@ -188,11 +190,28 @@ test("the commit hook skips a Markdown-only commit and a commit of the state tha
 		git("add", "-A");
 		assert.equal(commitSkip(dir, stagedFiles(dir)), undefined);
 		write(dir, "a.ts", "3");
-		writeRecord(dir, CHECK_RECORD, stateId(dir, "files") ?? "");
+		recordPass(dir, stateId(dir, "files") ?? "");
 		assert.equal(commitSkip(dir, stagedFiles(dir)), undefined);
 		git("add", "-A");
 		assert.match(commitSkip(dir, stagedFiles(dir)) ?? "", /already passed/);
 		git("rm", "-qf", "a.ts");
 		assert.equal(commitSkip(dir, stagedFiles(dir)), undefined);
+	});
+});
+
+test("a pass doesn't hold once a file a TypeScript game compiled to is gone", () => {
+	inRepo((dir) => {
+		write(dir, "tsconfig.json", "{}");
+		write(dir, "out/shared/slices.luau", "");
+		const module = path.join(dir, "out/shared/slices.luau");
+		const whole = outputsId(dir);
+		recordPass(dir, stateId(dir, "files") ?? "");
+		fs.writeFileSync(module, "changed");
+		assert.equal(outputsId(dir), whole, "only its name counts");
+		assert.equal(alreadyPassed(dir, "files"), true);
+		fs.rmSync(module);
+		assert.equal(alreadyPassed(dir, "files"), false);
+		fs.rmSync(path.join(dir, "out"), { recursive: true });
+		assert.equal(alreadyPassed(dir, "files"), false);
 	});
 });

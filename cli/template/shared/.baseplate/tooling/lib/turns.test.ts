@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -68,4 +68,16 @@ test("a machine does at least one check, and no more than its cores and memory a
 	assert.equal(checksAtOnce(2, 2 * gb), 1);
 	assert.equal(checksAtOnce(10, 24 * gb), 5);
 	assert.equal(checksAtOnce(32, 16 * gb), 4);
+});
+
+test("what a check starts in CI is part of its turn too", () => {
+	const code = `const { inTurn, takeMachineTurn } = await import(${JSON.stringify(new URL("./turns.ts", import.meta.url).href)});
+await takeMachineTurn();
+console.log(inTurn());`;
+	const { BASEPLATE_TURN: _, ...env } = process.env;
+	const run = spawnSync(process.execPath, ["--input-type=module", "-e", code], {
+		encoding: "utf8",
+		env: { ...env, CI: "true" },
+	});
+	assert.equal(run.stdout, "true\n", run.stderr);
 });

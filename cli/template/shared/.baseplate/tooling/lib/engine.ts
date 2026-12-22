@@ -2,7 +2,7 @@
 // engine's clock, so a limit on game time never comes. r-engine stops such a script itself, by the time it
 // had the processor, and says so. Every run also gets a limit on real time, which says how busy the machine was.
 import { type SpawnSyncReturns, spawnSync } from "node:child_process";
-import { isBusy, outOfTime, UNFINISHED } from "./unfinished.ts";
+import { howBusy, outOfTime, UNFINISHED } from "./unfinished.ts";
 
 export const ENGINE_SECONDS = 120;
 /** How r-engine ends when it stopped a script that ran on: `Script timeout: exhausted allowed execution time`. */
@@ -41,13 +41,18 @@ export function stoppedEarly(
  * What it means that r-interface, which doesn't stop a script that loops, was silent for `seconds` where it needs
  * one or two: on a machine with cores to spare, that a script loops.
  */
-export function silent(what: string, seconds: number, busy = isBusy()): Stopped {
-	return busy
-		? { why: outOfTime(what, seconds), code: UNFINISHED }
-		: {
-				why: `${what} was still running after ${seconds} s, on a machine that had time for it: a script probably loops without yielding (a \`while\` loop with no \`task.wait()\` in it)`,
-				code: 1,
-			};
+export function silent(what: string, seconds: number, load = howBusy()): Stopped {
+	const loops = "a script probably loops without yielding (a `while` loop with no `task.wait()` in it)";
+	if (load === "busy") return { why: outOfTime(what, seconds, load), code: UNFINISHED };
+	if (load === "unknown")
+		return {
+			why: `${what} was still running after ${seconds} s. Run it again: when it ends here each time, ${loops}. Otherwise the machine was busy, which says nothing about the code.`,
+			code: UNFINISHED,
+		};
+	return {
+		why: `${what} was still running after ${seconds} s, on a machine that had time for it: ${loops}`,
+		code: 1,
+	};
 }
 
 /** What ProfileStore prints in every offline run, where nothing is saved. */

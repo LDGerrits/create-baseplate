@@ -38,3 +38,13 @@ test("a script that never yields fails, with where it is", () => {
 	assert.match(run.stdout, /ran on without yielding/);
 	assert.match(run.stdout, /main\.server\.luau:2/);
 });
+
+test("an error before the limit on real time fails, whatever ran out of time after it", () => {
+	const source = 'task.spawn(function() error("the shop is broken") end)\ntask.wait(1)\nwhile true do end\n';
+	const run = boot(source, { BASEPLATE_BOOT_SECONDS: "3" });
+	assert.equal(run.status, 1, run.stdout + run.stderr);
+	assert.match(run.stdout, /the shop is broken/);
+	assert.doesNotMatch(run.stdout, /ran on without yielding/);
+	const limit = boot("task.wait(1)\nwhile true do end\n", { BASEPLATE_BOOT_SECONDS: "3" });
+	assert.equal(limit.status, 124, limit.stdout + limit.stderr);
+});

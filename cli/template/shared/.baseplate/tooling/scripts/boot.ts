@@ -7,11 +7,12 @@ import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { missingModule } from "../lib/stale-output.ts";
 import { foldPackageFrames, gameTrace, scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { outOfTime, UNFINISHED } from "../lib/unfinished.ts";
+import { beforeLimit } from "./test-report.ts";
 
 // A script that waits for a module says so after five.
 const SECONDS = 6;
 // It takes about a second, and r-engine stops a script that ran for a minute without yielding.
-const REAL_SECONDS = 120;
+const REAL_SECONDS = Number(process.env.BASEPLATE_BOOT_SECONDS) || 120;
 
 interface Line {
 	kind: string;
@@ -36,18 +37,21 @@ if (stopped !== undefined) {
 	console.log(`✗ ${stopped.why}`);
 	process.exit(stopped.code);
 }
-if (engine.status === UNFINISHED) {
+const capped = engine.status === UNFINISHED;
+const didNotFinish = () => {
 	console.log(outOfTime("the game's start", REAL_SECONDS));
 	process.exit(UNFINISHED);
-}
+};
 
 let output: Line[];
 try {
 	output = (JSON.parse(engine.stdout) as { output?: Line[] }).output ?? [];
 } catch {
+	if (capped) didNotFinish();
 	console.log(`✗ the game didn't start: ${engine.error?.message ?? engine.stderr.trim()}`);
 	process.exit(1);
 }
+if (capped) output = beforeLimit(output);
 const model = gameModel();
 const missing = [...new Set(output.flatMap(({ message }) => missingModule(message, model) ?? []))];
 if (missing.length > 0)
@@ -56,6 +60,7 @@ if (missing.length > 0)
 const errors = output.filter((line) => line.kind === "error" && !/script timeouts: the run stops/.test(line.message));
 if (errors.length === 0) {
 	if (missing.length > 0) process.exit(1);
+	if (capped) didNotFinish();
 	console.log(`✓ the game starts and runs ${SECONDS} s without an error`);
 	process.exit(0);
 }
