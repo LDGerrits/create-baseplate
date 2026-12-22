@@ -39,7 +39,20 @@ local SCRIPT_CLASSES = { Script = true, LocalScript = true, ModuleScript = true 
 local WHY =
 	"Code belongs in src/, where the type checker, linter and tests see it: move it there (a component bound to a tag does what a script on a part did), and keep the world to the map, lighting and models."
 
-local problems: { string } = {}
+-- A build script that ran twice makes a problem of every part: this many of one kind say enough.
+local SHOWN = 10
+
+local kinds: { { name: string, problems: { string } } } = {}
+
+local function report(name: string, problem: string)
+	for _, kind in kinds do
+		if kind.name == name then
+			table.insert(kind.problems, problem)
+			return
+		end
+	end
+	table.insert(kinds, { name = name, problems = { problem } })
+end
 
 local function inPackages(instance: Instance): boolean
 	local current: Instance? = instance
@@ -59,8 +72,8 @@ for _, descendant in game:GetDescendants() do
 	end
 	local source = (descendant :: any).Source :: string
 	if string.find(source, "%f[%w_]require%s*%(%s*%-?%d") then
-		table.insert(
-			problems,
+		report(
+			"scripts that require an asset by its ID",
 			`{descendant:GetFullName()} requires a Roblox asset by its ID, which runs code nobody here wrote or checked. Require a module in the game instead.`
 		)
 	end
@@ -88,13 +101,16 @@ local function scan(folder: string)
 		if fs.isDir(file) then
 			scan(file)
 		elseif string.match(name, "%.luau?$") then
-			table.insert(problems, `{file} is a script in the world. {WHY}`)
+			report("scripts in the world", `{file} is a script in the world. {WHY}`)
 		elseif string.match(name, "%.rbxmx?$") then
 			local ok, roots = pcall(function()
 				return roblox.deserializeModel(fs.readFile(file))
 			end)
 			if not ok then
-				table.insert(problems, `{file} can't be read as a model, so its scripts can't be checked: {roots}`)
+				report(
+					"models that can't be read",
+					`{file} can't be read as a model, so its scripts can't be checked: {roots}`
+				)
 				continue
 			end
 			for _, root in roots :: { Instance } do
@@ -102,7 +118,7 @@ local function scan(folder: string)
 				table.insert(candidates, root)
 				for _, candidate in candidates do
 					if candidate:IsA("LuaSourceContainer") then
-						table.insert(problems, `{file} holds the script {candidate:GetFullName()}. {WHY}`)
+						report("scripts in the world", `{file} holds the script {candidate:GetFullName()}. {WHY}`)
 					end
 				end
 			end
@@ -112,7 +128,7 @@ local function scan(folder: string)
 			end)
 			local class = if ok then scriptClassIn(decoded) else nil
 			if class ~= nil then
-				table.insert(problems, `{file} makes a {class} in the world. {WHY}`)
+				report("scripts in the world", `{file} makes a {class} in the world. {WHY}`)
 			end
 		end
 	end
@@ -178,8 +194,8 @@ local function findDuplicates(parent: Instance)
 		if key ~= nil then
 			local first = seen[key]
 			if first then
-				table.insert(
-					problems,
+				report(
+					"copies in the same place",
 					`{child:GetFullName()} is a copy of {first:GetFullName()} in the same place, as when a build script runs twice: delete one in Studio and run mise run save.`
 				)
 			else
@@ -254,8 +270,8 @@ for _, part in mapParts do
 		table.insert(loose[group], part)
 	end
 	if (part :: any).CFrame.Position.Y < fallen then
-		table.insert(
-			problems,
+		report(
+			"parts below Workspace.FallenPartsDestroyHeight",
 			`{part:GetFullName()} is below Workspace.FallenPartsDestroyHeight ({fallen}), so Roblox deletes it when the game starts: move it up in Studio and run mise run save.`
 		)
 	end
@@ -263,16 +279,21 @@ end
 for group, parts in loose do
 	if not anchored[group] then
 		local more = if #parts > 1 then ` and {#parts - 1} part(s) joined to it` else ""
-		table.insert(
-			problems,
+		report(
+			"parts that fall",
 			`{parts[1]:GetFullName()}{more} isn't anchored or joined to an anchored part, so it falls when the game starts: anchor it in Studio and run mise run save (or, if it should move by physics, set the attribute Physics = true on it or its model).`
 		)
 	end
 end
 
-if #problems > 0 then
-	for _, problem in problems do
-		print(`✗ {problem}`)
+for _, kind in kinds do
+	for index = 1, math.min(#kind.problems, SHOWN) do
+		print(`✗ {kind.problems[index]}`)
 	end
+	if #kind.problems > SHOWN then
+		print(`… {#kind.problems - SHOWN} more {kind.name}`)
+	end
+end
+if #kinds > 0 then
 	process.exit(1)
 end
