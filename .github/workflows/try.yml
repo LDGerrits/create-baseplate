@@ -21,33 +21,22 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.14
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-windows-luau-none
+          restore-keys: |
+            pnpm-${{ runner.os }}-windows-luau-
+            pnpm-${{ runner.os }}-
       - run: |
-          store=$(pnpm store path)
-          make() { mkdir -p "$1" && (cd "$1" && echo '{"name":"a","private":true,"dependencies":{"is-odd":"3.0.1"}}' > package.json && pnpm install 2>&1 | tail -3); }
-          make "$RUNNER_TEMP/Zoë's games/stay"; make "$RUNNER_TEMP/Zoë's games/gone"; rm -rf "$RUNNER_TEMP/Zoë's games/gone"
-          cmd //c dir //al "$(cygpath -w "$store/projects")"
-          echo "== with letters"; pnpm store prune; echo "exit $?"
-        continue-on-error: true
-      - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate build
-      - run: |
-          cmd //c dir //al "$(cygpath -w "$(pnpm store path)/projects")"
-          echo "== after the repo's install"; pnpm store prune; echo "exit $?"
-        continue-on-error: true
-      - run: node .github/scripts/run-games.ts check
-        env:
-          GAMES: '{"name":"luau","language":"luau","games":[""],"template":false}'
-          CLI: cli/dist/index.js
-          GAMES_DIR: ${{ runner.temp }}/games
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GIT_AUTHOR_NAME: CI
-          GIT_AUTHOR_EMAIL: ci@example.com
-          GIT_COMMITTER_NAME: CI
-          GIT_COMMITTER_EMAIL: ci@example.com
-      - run: |
-          cmd //c dir "$(cygpath -w "$(pnpm store path)/projects")"
-          echo "== after the games"; pnpm store prune; echo "exit $?"
+          cmd //c dir "$(cygpath -w "$(pnpm store path)/projects")"; ls -la "$(pnpm store path)/projects"
+          pnpm install --frozen-lockfile | tail -3
+          echo "== restored"; pnpm store prune; echo "exit $?"
         continue-on-error: true
       - run: |
-          ls -la "$(pnpm store path)/projects"
-          echo "== again"; pnpm store prune; echo "exit $?"
+          rm -rf "${{ steps.pnpm-store.outputs.path }}/projects"
+          pnpm install --frozen-lockfile | tail -3; ls -la "$(pnpm store path)/projects"
+          echo "== without the restored entries"; pnpm store prune; echo "exit $?"
         continue-on-error: true
