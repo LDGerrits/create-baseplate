@@ -11,6 +11,7 @@ import {
 	packageManagerOf,
 	readRecord,
 	wallyFolders,
+	worldTypesOf,
 } from "../lib/game.ts";
 import { knownSummary, readCheckKnown, readCheckOff } from "../lib/rules.ts";
 import { KIT_TOOLS_FIX, kitToolPinned, kitToolsDriftIn } from "../lib/tool-pins.ts";
@@ -187,15 +188,13 @@ function placeFolders(host: DoctorHost): string[] {
 export function generatedCheck(host: DoctorHost): Check {
 	const settings = gameSettings(host.root);
 	const typed = settings.managed === "full" && settings.compiler !== "none";
-	const missing = placeFolders(host).flatMap((place) =>
-		[
-			gameProjectOf(host.root, path.relative(host.root, place).replaceAll("\\", "/") || "."),
-			...(typed ? ["src/world.d.ts"] : []),
-		]
-			.map((file) => path.join(place, file))
-			.filter((file) => !host.exists(file))
-			.map((file) => path.relative(host.root, file).replaceAll("\\", "/")),
-	);
+	const missing = placeFolders(host)
+		.map((place) => path.relative(host.root, place).replaceAll("\\", "/") || ".")
+		.flatMap((dir) => [
+			path.posix.join(dir, gameProjectOf(host.root, dir)),
+			...(typed ? [worldTypesOf(host.root, dir)] : []),
+		])
+		.filter((file) => !host.exists(path.join(host.root, file)));
 	if (missing.length === 0) return ok("generated", "The generated files are there");
 	return fail("generated", `Generated files missing: ${missing.join(", ")}.`, "mise run generate");
 }

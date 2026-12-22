@@ -322,6 +322,12 @@ export function tsOption(root: string, file: string, name: string, fallback: str
 	return path.posix.normalize(new RegExp(`"${name}"\\s*:\\s*"([^"]+)"`).exec(text)?.[1] ?? fallback);
 }
 
+/** The generated types of a roblox-ts place's map, from the root: in the folder its tsconfig compiles. */
+export function worldTypesOf(root: string, dir: string): string {
+	const rootDir = tsOption(root, "tsconfig.json", "rootDir", "src");
+	return path.posix.join(dir, dir === "." && rootDir !== "." ? rootDir : "src", "world.d.ts");
+}
+
 interface Found {
 	instance: string[];
 	path: string;

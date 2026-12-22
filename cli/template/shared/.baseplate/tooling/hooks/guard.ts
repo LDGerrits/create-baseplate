@@ -67,7 +67,7 @@ function generatedFiles(settings: GameSettings): [RegExp, string][] {
 			? world
 				? ([
 						[
-							/^(projects\/[^/]+\/)?src\/world\.d\.ts$/,
+							/(^|\/)world\.d\.ts$/,
 							"`mise run generate` writes it from world/: change world/ and run `mise run check`",
 						],
 					] as [RegExp, string][])
