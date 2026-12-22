@@ -291,8 +291,8 @@
 				"starter": false
 			},
 			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": "- **rbx-forge, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand. After a sync, run `mise run install` and `mise run check`.",
-			"to": "- **rbx-forge** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `create-baseplate sync` replaces with each create-baseplate release: don't bump them by hand. After a sync, run `mise run install` and `mise run check`."
+			"from": "- **rbx-forge, jest-roblox** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `mise run upgrade` replaces: don't bump them by hand.",
+			"to": "- **rbx-forge** and the other npm packages the kit runs are in `.baseplate/tooling` (`package.json`, and `packages/*/package.json` for what only some projects use) and its lockfile, which `mise run upgrade` replaces: don't bump them by hand."
 		},
 		{
 			"when": {

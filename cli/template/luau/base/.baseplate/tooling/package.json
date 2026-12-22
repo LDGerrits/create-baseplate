@@ -2,7 +2,7 @@
 	"name": "baseplate-tooling",
 	"private": true,
 	"type": "module",
-	"description": "The Node packages every Baseplate project's tasks and hooks run; the ones only some projects use are in packages/. create-baseplate sync replaces this folder, package.json and lockfile included.",
+	"description": "The Node packages every Baseplate project's tasks and hooks run; the ones only some projects use are in packages/. `mise run upgrade` replaces this folder, package.json and lockfile included.",
 	"devDependencies": {
 		"@types/cross-spawn": "6.0.6",
 		"@types/node": "24.19.2",

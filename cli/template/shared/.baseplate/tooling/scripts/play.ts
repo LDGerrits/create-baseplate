@@ -115,7 +115,10 @@ if (window) {
 	process.exit(run.status ?? 1);
 }
 
-fs.rmSync(OUT, { recursive: true, force: true });
+// The pictures this run takes again; another run's stay, as someone may still look at them.
+const taken = actions.flatMap((action) => (action.do === "shot" ? [action.name] : []));
+for (const name of [...taken.map((name) => `${name}.png`), "end.png", "replay.png", "flag"])
+	fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const withSources = sourceNamer(scriptsOf(project));
 

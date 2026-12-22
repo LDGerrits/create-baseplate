@@ -1,4 +1,4 @@
-# Baseplate's tasks, which mise.toml includes (task_config). create-baseplate sync replaces this file
+# Baseplate's tasks, which mise.toml includes (task_config). `mise run upgrade` replaces this file
 # with each version; to change a task, define one of the same name in mise.toml, which takes precedence.
 
 [deps]
@@ -96,7 +96,7 @@ depends = ["compile"] # when: language=typescript
 run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/test.ts" --'
 
 ["test:engine"]
-description = "Run every Jest spec, *.engine.spec included, in Roblox Studio or Open Cloud through jest-roblox"
+description = "Run every Jest spec, *.engine.spec included, in Roblox Studio or Open Cloud through jest-roblox; --testPathPattern <regex> runs some of them"
 depends = ["generate"] # when: language=luau
 depends = ["compile"] # when: language=typescript
 run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROBLOX_UNIVERSE_ID,ROBLOX_PLACE_ID,JEST_ROBLOX_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/game-project.ts --test" "jest-roblox --passWithNoTests" --'
