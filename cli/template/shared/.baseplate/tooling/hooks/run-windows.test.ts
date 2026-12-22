@@ -87,6 +87,10 @@ for (const shell of shells) {
 		assert.ok(out.toString("utf8").endsWith("\n✓\n"), out.toString("utf8"));
 		const seen = JSON.parse(out.toString("utf8").split("\n")[0] ?? "") as { args: string[]; cwd: string; text: string };
 		assert.deepEqual(seen, { args: ["claude", "codex"], cwd: game.dir, text: payload });
+		for (const page of [65001, 437]) {
+			const there = hook(shell, game, `chcp ${page} > $null; .agents/hooks/run echo.ts claude codex`, payload);
+			assert.equal(there.toString("utf8"), out.toString("utf8"), `in a console at code page ${page}`);
+		}
 
 		const inside = hook(shell, game, `& '${game.dir}\\.agents\\hooks\\run.cmd' echo.ts gemini`, payload, {
 			cwd: path.join(game.dir, "src"),
