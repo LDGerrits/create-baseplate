@@ -36,6 +36,7 @@ test("names each skill once per session", () => {
 		assert.deepEqual(newSkills(root, ["src/b.spec.ts"], "s1"), []);
 		assert.deepEqual(newSkills(root, ["src/b.spec.ts"], "s2"), ["write-tests"]);
 		assert.deepEqual(newSkills(root, ["src/a.ts"], "s3"), []);
+		assert.deepEqual(newSkills(root, [".codex/.b/.c.spec.ts"], "s3"), ["write-tests"], "a folder with a dot");
 		assert.deepEqual(newSkills(root, ["src/a.spec.ts"], undefined), []);
 		forgetSkills(root, "s1");
 		assert.deepEqual(newSkills(root, ["src/a.spec.ts"], "abc.1/../x"), ["write-tests"]);

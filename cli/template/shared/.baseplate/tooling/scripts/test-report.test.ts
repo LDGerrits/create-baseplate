@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type EngineLine, followsFrom, headline, JEST_FAILED, withoutPassed } from "./test-report.ts";
+import { type EngineLine, followsFrom, headline, JEST_FAILED, lastSpec, withoutPassed } from "./test-report.ts";
 
 const error = (side: string, message: string): EngineLine => ({ kind: "error", side, message });
 
@@ -36,6 +36,20 @@ test("the run's time limit follows from a loop, and leads when nothing else says
 	assert.equal(headline([cap, loop], []), loop.message);
 	assert.equal(followsFrom(loop, cap), true);
 	assert.equal(headline([cap], []), cap.message);
+});
+
+test("a loop in a spec is placed in the test that ran last, which its error doesn't name", () => {
+	const print = (message: string) => ({ kind: "print", message });
+	const output = [
+		print("@spec ServerScriptService.a.spec\t"),
+		print("@spec ServerScriptService.a.spec\ta adds"),
+		print("@spec ServerScriptService.b.spec\t"),
+		error("server", "promise:299: Script timeout: exhausted allowed execution time"),
+	];
+	assert.deepEqual(lastSpec(output), { spec: "ServerScriptService.b.spec", test: "" });
+	assert.deepEqual(lastSpec(output.slice(0, 2)), { spec: "ServerScriptService.a.spec", test: "a adds" });
+	assert.equal(lastSpec([]), undefined);
+	assert.deepEqual(withoutPassed(output), output.slice(3));
 });
 
 test("the tests that passed don't bury the one that failed, nor does Jest's summary say it again", () => {

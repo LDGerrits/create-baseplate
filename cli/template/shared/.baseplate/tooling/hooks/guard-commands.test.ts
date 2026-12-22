@@ -172,17 +172,26 @@ test("turning a step of the check off is seen in each tool's edits", () => {
 	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "guard-record-")));
 	const file = ".baseplate/project.json";
 	fs.mkdirSync(path.join(root, ".baseplate"));
-	const on = '{ "language": "luau" }';
-	fs.writeFileSync(path.join(root, file), `${on}\n`);
-	const off = '{ "language": "luau", "check": { "off": { "place": "x" } } }';
-	const patch = (name: string) => `*** Begin Patch\n*** Update File: ${name}\n@@\n-${on}\n+${off}\n*** End Patch`;
+	const on = '"language": "luau"';
+	fs.writeFileSync(path.join(root, file), `{\n${on}\n}\n`);
+	const check = '"check": { "off": { "place": "x" } },';
+	const off = `${check} ${on}`;
+	const whole = `{ ${off} }`;
+	const codex = (changes: string): Payload => ({
+		tool_name: "apply_patch",
+		tool_input: { command: `*** Begin Patch\n${changes}\n*** End Patch` },
+	});
+	const update = (name: string) => codex(`*** Update File: ${name}\n@@\n-${on}\n+${off}`);
 	const edits: Payload[] = [
 		{ tool_name: "Edit", tool_input: { file_path: file, old_string: on, new_string: off } }, // Claude Code, Gemini CLI
-		{ tool_name: "Write", tool_input: { file_path: file, content: off } },
+		{ tool_name: "Write", tool_input: { file_path: file, content: whole } },
 		{ toolName: "edit", toolArgs: { path: file, old_str: on, new_str: off } }, // Copilot
-		{ toolName: "create", toolArgs: { path: file, file_text: off } },
-		{ tool_name: "apply_patch", tool_input: { command: patch(file) } }, // Codex
-		{ tool_name: "apply_patch", tool_input: { command: patch(path.join(root, file)) } },
+		{ toolName: "create", toolArgs: { path: file, file_text: whole } },
+		{ toolName: "str_replace_editor", toolArgs: { command: "insert", path: file, insert_line: 1, new_str: check } },
+		update(file),
+		update(path.join(root, file)),
+		codex(`*** Add File: ${file}\n+${whole}`),
+		codex(`*** Delete File: ${file}\n*** Add File: ${file}\n+${whole}\n*** Add File: a.json\n+{}`),
 	];
 	try {
 		for (const edit of edits) {

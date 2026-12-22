@@ -252,22 +252,28 @@ function configRemoved(commands: Placed[], root: string): string | undefined {
 const replaced = (text: string, old: string, now: string, all = false) =>
 	old === "" || !text.includes(old) ? text : all ? text.replaceAll(old, () => now) : text.replace(old, () => now);
 
-/** What a Codex patch replaces, and by what, in the files `picked` by their name in it. */
-function hunksOf(patch: string, picked: (name: string) => boolean): [string, string][] {
-	const hunks: { old: string[]; now: string[] }[] = [];
+/** `text` after a Codex patch's changes to the files `picked` by their name in it. */
+function patchedText(text: string, patch: string, picked: (name: string) => boolean): string {
+	const hunks: { added: boolean; old: string[]; now: string[] }[] = [];
 	let within = false;
 	for (const line of patch.split("\n")) {
 		if (line.startsWith("*** ")) {
 			const name = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/.exec(line)?.[1];
 			within = name !== undefined && picked(name.trim());
 		}
-		if (line.startsWith("*** ") || line.startsWith("@@")) hunks.push({ old: [], now: [] });
+		if (line.startsWith("*** ") || line.startsWith("@@"))
+			hunks.push({ added: within && line.startsWith("*** Add"), old: [], now: [] });
 		else if (within && /^[-+ ]/.test(line)) {
 			if (!line.startsWith("+")) hunks.at(-1)?.old.push(line.slice(1));
 			if (!line.startsWith("-")) hunks.at(-1)?.now.push(line.slice(1));
 		}
 	}
-	return hunks.map(({ old, now }) => [old.join("\n"), now.join("\n")]);
+	return hunks.reduce(
+		(before, { added, old, now }) =>
+			// Adding a file that is there overwrites it.
+			added ? now.join("\n") : replaced(before, old.join("\n"), now.join("\n")),
+		text,
+	);
 }
 
 /** The files a Codex patch deletes, and those it moves (the line `*** Move to:` follows its `*** Update File:`). */
@@ -283,9 +289,7 @@ function editOf(payload: Payload, file: string, names: (name: string) => boolean
 		before = fs.readFileSync(file, "utf8");
 	} catch {}
 	const patch = patchOf(payload);
-	if (patch !== undefined) {
-		return { before, after: hunksOf(patch, names).reduce((text, [old, now]) => replaced(text, old, now), before) };
-	}
+	if (patch !== undefined) return { before, after: patchedText(before, patch, names) };
 	const input = toolInput(payload);
 	const content = input.content ?? input.file_text;
 	if (typeof content === "string") return { before, after: content };
@@ -293,7 +297,10 @@ function editOf(payload: Payload, file: string, names: (name: string) => boolean
 	const after = edits.reduce((text, edit) => {
 		const now = edit.new_string ?? edit.new_str;
 		const old = String(edit.old_string ?? edit.old_str ?? "");
-		return typeof now === "string" ? replaced(text, old, now, edit.replace_all === true) : text;
+		if (typeof now !== "string") return text;
+		// Copilot's insert, after a line.
+		if (typeof edit.insert_line === "number") return text.split("\n").toSpliced(edit.insert_line, 0, now).join("\n");
+		return replaced(text, old, now, edit.replace_all === true);
 	}, before);
 	return { before, after };
 }
