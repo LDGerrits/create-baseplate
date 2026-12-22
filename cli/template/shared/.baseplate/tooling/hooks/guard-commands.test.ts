@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import { guardReason } from "./guard.ts";
+import type { Payload } from "./payload.ts";
 
 const settings = {
 	managed: "full",
@@ -162,6 +166,31 @@ test("a command starts in the folder the tool names for it", () => {
 		inFolder({ command: "rm hooks/guard.ts", working_directory: "/game/.baseplate/tooling" }) ?? "",
 		TOOLING,
 	);
+});
+
+test("turning a step of the check off is seen in each tool's edits", () => {
+	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "guard-record-")));
+	const file = ".baseplate/project.json";
+	fs.mkdirSync(path.join(root, ".baseplate"));
+	const on = '{ "language": "luau" }';
+	fs.writeFileSync(path.join(root, file), `${on}\n`);
+	const off = '{ "language": "luau", "check": { "off": { "place": "x" } } }';
+	const patch = (name: string) => `*** Begin Patch\n*** Update File: ${name}\n@@\n-${on}\n+${off}\n*** End Patch`;
+	const edits: Payload[] = [
+		{ tool_name: "Edit", tool_input: { file_path: file, old_string: on, new_string: off } }, // Claude Code, Gemini CLI
+		{ tool_name: "Write", tool_input: { file_path: file, content: off } },
+		{ toolName: "edit", toolArgs: { path: file, old_str: on, new_str: off } }, // Copilot
+		{ toolName: "create", toolArgs: { path: file, file_text: off } },
+		{ tool_name: "apply_patch", tool_input: { command: patch(file) } }, // Codex
+		{ tool_name: "apply_patch", tool_input: { command: patch(path.join(root, file)) } },
+	];
+	try {
+		for (const edit of edits) {
+			assert.match(guardReason(edit, root, root, settings) ?? "", /step `place`/, JSON.stringify(edit));
+		}
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
 });
 
 test("git's flags are read as git reads them", () => {

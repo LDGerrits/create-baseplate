@@ -6,18 +6,11 @@ import path from "node:path";
 import { test } from "node:test";
 import { gameSettings } from "../lib/game.ts";
 import { changedFiles, failureOutput, MAX_BLOCKS, readFailedStop, wantsCheck } from "./check.ts";
-import {
-	biomeProblems,
-	causesOf,
-	compilerProblems,
-	editedFiles,
-	editedOutput,
-	filesToCheck,
-	fixedNote,
-	othersNote,
-} from "./edited.ts";
-import { guardOutput, guardReason, type Payload } from "./guard.ts";
-import { isShell, movesFiles, runsCheck, writtenSince } from "./written.ts";
+import { biomeProblems, editedOutput, filesToCheck } from "./edit.ts";
+import { causesOf, compilerProblems, fixedNote, othersNote } from "./edited.ts";
+import { guardOutput, guardReason } from "./guard.ts";
+import { isShell, namedFiles, type Payload } from "./payload.ts";
+import { movesFiles, runsCheck, writtenSince } from "./written.ts";
 
 const root = "/game";
 const starterGame = {
@@ -190,7 +183,7 @@ test("finds the edited files in each tool's payload, and none where it names non
 		[{ tool_name: "apply_patch", tool_input: {} }, []],
 		[{}, []],
 	];
-	for (const [payload, files] of edits) assert.deepEqual(editedFiles(payload), files, JSON.stringify(payload));
+	for (const [payload, files] of edits) assert.deepEqual(namedFiles(payload), files, JSON.stringify(payload));
 });
 
 test("checks only the project's own files that Biome or StyLua formats, not generated ones", () => {
