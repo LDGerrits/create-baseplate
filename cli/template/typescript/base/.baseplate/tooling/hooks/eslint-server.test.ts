@@ -83,9 +83,41 @@ test("lints one request at a time, each with its own fixes", async () => {
 		await server.up;
 		await Promise.all([ask(root, ["src/a.ts"]), ask(root, ["src"], undefined, true)]);
 		assert.deepEqual(seen.toSorted(), [
-			["src", true],
 			["src/a.ts", false],
+			["src/a.ts", true],
 		]);
+		await server.stop();
+	});
+});
+
+test("an edit made while a check lints is answered before the check ends", async () => {
+	await inProject(async (root) => {
+		for (let at = 0; at < 40; at++) fs.writeFileSync(path.join(root, `src/f${at}.ts`), "1");
+		const linted: [number, boolean][] = [];
+		let checking = () => {};
+		const started = new Promise<void>((resolve) => {
+			checking = resolve;
+		});
+		const linter = async (files: string[], check: boolean) => {
+			checking();
+			await new Promise((wait) => setTimeout(wait, 100));
+			linted.push([files.length, check]);
+			// The check's fix of one of its files is no reason to call the edit's answer stale.
+			if (check) fs.appendFileSync(path.join(root, files[0] ?? ""), "fixed");
+			return { results: files.map(problem), fixed: check ? ["x/fixed"] : [] };
+		};
+		const server = start(root, { linter });
+		await server.up;
+		const check = ask(root, ["src"], undefined, true);
+		await started;
+		fs.writeFileSync(path.join(root, "src/f39.ts"), "changed, and longer");
+		assert.deepEqual(await ask(root, ["src/f39.ts"]), { results: [problem("src/f39.ts")], fixed: [] });
+		assert.ok(linted.length < 5, `the edit waited for ${linted.length - 1} of the check's 5 groups`);
+		const all = await check;
+		assert.ok(all !== undefined && "results" in all);
+		assert.equal(new Set(all.results.map(({ filePath }) => filePath)).size, 42);
+		assert.deepEqual(all.fixed, ["x/fixed"]);
+		assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}), "nothing the check covered is stale after it");
 		await server.stop();
 	});
 });
