@@ -6,10 +6,11 @@ if [ -d ~/create-baseplate/cli ]; then
 	cli=~/create-baseplate/cli/dist/index.js
 	export PATH="$HOME/.local/bin:$PATH"
 	cd ~/create-baseplate
+	mise trust --quiet
 	eval "$(mise env -s bash)"
 fi
 step() { echo "::group::$*"; "$@"; local code=$?; echo "::endgroup::"; echo "[$code] $*"; }
-root="$HOME/Ünï code games"
+root="${2:-$HOME/Ünï code games}"
 mkdir -p "$root"
 cd "$root"
 step node "$cli" "coin rush" --language "$language" --agents all --json
@@ -20,6 +21,18 @@ step mise run play
 step mise run play "wait 1" "key W 1" "server return #game.Players:GetPlayers()"
 ls -la build/play
 step mise run ui
+if [ "$language" = typescript ]; then ext=tsx; else ext=luau; fi
+story=$(find src -name "*.story.$ext" | head -1)
+echo "story: $story"
+if [ -n "$story" ]; then
+	step mise run ui --story "$story"
+	step mise run ui --story "./$story"
+	if command -v cygpath > /dev/null; then
+		step mise run ui --story "${story//\//\\}"
+		step mise run where "${story//\//\\}"
+	fi
+	step mise run where "$story"
+fi
 step mise run test
 step mise run render
 step mise run cost
