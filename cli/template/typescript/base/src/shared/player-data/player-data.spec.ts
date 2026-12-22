@@ -11,4 +11,8 @@ describe("PlayerData", () => {
 		}
 		expect(isPlayerData(data)).toBe(true);
 	});
+
+	it("accepts a field it doesn't know, which a newer server saved", () => {
+		expect(isPlayerData({ ...FIRST_SAVE, gems: 1 })).toBe(true);
+	});
 });
