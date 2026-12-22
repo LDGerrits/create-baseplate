@@ -168,7 +168,11 @@ export function plan({
 	changedFiles?: string[];
 }): Plan {
 	const pullRequest = event === "pull_request";
-	if (pullRequest && docsOnly(changedFiles)) return { create: [], windows: [], macos: [], wsl: [], engine: [] };
+	// The release's pull request only adds the version and the changelog to a main that passed, and
+	// main passes with them again before anything is published.
+	const release = headRef.startsWith("changeset-release/");
+	if (pullRequest && (release || docsOnly(changedFiles)))
+		return { create: [], windows: [], macos: [], wsl: [], engine: [] };
 	const extra = event === "schedule" || event === "workflow_dispatch";
 	const batches = (job: Exclude<Job, "engine">, template = false) =>
 		Object.entries(generators).flatMap(([language, generator]) =>

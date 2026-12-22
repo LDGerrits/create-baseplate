@@ -234,7 +234,7 @@ test("a pull request from Renovate skips the engine when it changes nothing a ga
 	}
 });
 
-test("a pull request that changes only the docs creates no game", () => {
+test("a pull request that changes only the docs, or the release's, creates no game", () => {
 	const changed = [
 		"www/src/content/docs/faq.md",
 		"README.md",
@@ -253,6 +253,12 @@ test("a pull request that changes only the docs creates no game", () => {
 	}
 	assert.equal(plan({ event: "pull_request", changedFiles: [...changed, "cli/src/main.ts"] }).create.length > 0, true);
 	assert.equal(plan({ event: "pull_request", changedFiles: [...changed, "cli/package.json"] }).create.length > 0, true);
+	const release = plan({
+		event: "pull_request",
+		headRef: "changeset-release/main",
+		changedFiles: [...changed, "cli/package.json"],
+	});
+	assert.deepEqual([...release.create, ...release.windows], [], "main runs them again before it publishes");
 	assert.equal(plan({ event: "push", changedFiles: changed }).create.length > 0, true);
 });
 
