@@ -8,8 +8,8 @@ test("reads StyLua's parse errors", () => {
 	const output =
 		"error: could not format file /game/src/A.luau: error parsing: \n - unexpected token `(` (1:11 to 1:12), expected an expression after `(`\n - unexpected token `=` (1:9 to 1:10), expected an expression\n";
 	assert.deepEqual(styluaProblems(output, root), [
-		"src/A.luau:1 stylua: unexpected token `(`",
-		"src/A.luau:1 stylua: unexpected token `=`",
+		"src/A.luau:1 stylua: unexpected token `(`, expected an expression after `(`",
+		"src/A.luau:1 stylua: unexpected token `=`, expected an expression",
 	]);
 	assert.deepEqual(styluaProblems("", root), []);
 });

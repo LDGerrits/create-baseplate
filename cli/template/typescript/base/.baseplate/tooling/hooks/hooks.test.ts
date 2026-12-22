@@ -8,6 +8,7 @@ import { gameSettings } from "../lib/game.ts";
 import { changedFiles, failureOutput, MAX_BLOCKS, readFailedStop, wantsCheck } from "./check.ts";
 import {
 	biomeProblems,
+	causesOf,
 	compilerProblems,
 	editedFiles,
 	editedOutput,
@@ -344,7 +345,6 @@ test("without mise, the guard still blocks Studio's live tools and publishing, a
 		const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
 		fs.symlinkSync(found, path.join(bin, tool));
 	}
-	const guard = (format: string, payload: Payload) =>
 	// Homebrew's mise is found whatever the PATH, so this copy looks for it in the empty home.
 	const run = path.join(home, ".agents/hooks/run");
 	fs.mkdirSync(path.dirname(run), { recursive: true });
@@ -355,6 +355,7 @@ test("without mise, the guard still blocks Studio's live tools and publishing, a
 			.readFileSync(path.join(import.meta.dirname, "../../../.agents/hooks/run"), "utf8")
 			.replaceAll("/opt/homebrew", `${home}/homebrew`),
 	);
+	const guard = (format: string, payload: Payload) =>
 		spawnSync(path.join(bin, "sh"), [run, "guard.ts", format], {
 			input: JSON.stringify(payload),
 			encoding: "utf8",
@@ -540,6 +541,33 @@ error[noForInStatement]: for-in loop statements are not supported!
 
       Failed ts-game in 296 ms  ·  1 error  ·  1 file
 [compile] ERROR task failed`;
+
+test("leaves out the problems another one causes", () => {
+	const syntax = "src/a.ts:3 TS1005: ')' expected.";
+	assert.deepEqual(
+		causesOf([syntax, syntax, "src/a.ts:9 TS2304: Cannot find name 'x'."], ["src/a.ts:3 error: Parsing error"]),
+		[syntax],
+	);
+	const missing = "src/b.ts:1 TS2307: Cannot find module './gone'.";
+	const own = "src/b.ts:4 @typescript-eslint/no-unsafe-assignment: Unsafe assignment of an any value.";
+	assert.deepEqual(
+		causesOf(
+			[missing],
+			["src/b.ts:3 @typescript-eslint/no-unsafe-call: Unsafe call of a type that could not be resolved.", own],
+		),
+		[missing, own],
+	);
+	assert.deepEqual(causesOf([], [own]), [own]);
+});
+
+test("leaves out TypeScript's advice to add JavaScript's own library", () => {
+	assert.deepEqual(
+		compilerProblems(
+			"error[TS2584]: Cannot find name 'console'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.\n  ╭▸ src/a.ts:3:1",
+		),
+		["src/a.ts:3 TS2584: Cannot find name 'console'."],
+	);
+});
 
 test("reads the compiler's errors as one line each", () => {
 	assert.deepEqual(compilerProblems(SLOPTOR_TYPES), [

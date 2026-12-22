@@ -79,7 +79,32 @@ export function editedOutput(format: Format, problems: string[], notes: string[]
 const relative = (file: string) => path.relative(process.cwd(), file).split(path.sep).join("/");
 
 function eslintProblems(result: Linted): string[] {
-	return result.messages.map((m) => `${relative(result.filePath)}:${m.line} ${m.ruleId ?? "error"}: ${m.message}`);
+	return result.messages
+		.filter((m) => !fixable(m.ruleId, true) || fixable(m.ruleId, false))
+		.map((m) => `${relative(result.filePath)}:${m.line} ${m.ruleId ?? "error"}: ${m.message}`);
+}
+
+/**
+ * The problems without those another one causes: past a syntax error the compiler and ESLint misread the rest of
+ * the file, and where a type is missing ESLint finds unsafe values.
+ */
+export function causesOf(compiler: string[], others: string[]): string[] {
+	const place = (problem: string) => problem.slice(0, problem.indexOf(" "));
+	const file = (problem: string) => place(problem).replace(/:\d+$/, "");
+	const syntax = compiler.filter((problem) => /^\S+ TS1\d{3}: /.test(problem));
+	const unread = new Set(syntax.map(file));
+	const untyped = new Set(compiler.map(place));
+	return [
+		...new Set([
+			...compiler.filter((problem) => syntax.includes(problem) || !unread.has(file(problem))),
+			...others.filter(
+				(problem) =>
+					!unread.has(file(problem)) &&
+					!(compiler.length > 0 && /error typed|type error|be resolved/.test(problem)) &&
+					!(untyped.has(place(problem)) && problem.includes("@typescript-eslint/strict-boolean-expressions")),
+			),
+		]),
+	];
 }
 
 export function biomeProblems(output: string, root: string): string[] {
@@ -148,7 +173,8 @@ export function fixedNote(rules: string[]): string[] {
 export function compilerProblems(output: string): string[] {
 	const lines = stripVTControlCharacters(output).split(/\r?\n/);
 	return lines.flatMap((line, index) => {
-		const error = /^error\[([^\]]+)\]: (.*)$/.exec(line);
+		// TypeScript suggests adding JavaScript's own names with `lib`, but Roblox has none of them.
+		const error = /^error\[([^\]]+)\]: (.*?)(?: Do you need to change your target library\?.*)?$/.exec(line);
 		if (error !== null) {
 			const at = /^\s*╭▸\s+(\S+?):(\d+):\d+/.exec(lines[index + 1] ?? "");
 			return [`${at === null ? "" : `${at[1]}:${at[2]} `}${error[1]}: ${error[2]}`];
@@ -334,7 +360,7 @@ if (import.meta.main) {
 		const found = compilerProblems(failed);
 		const own = found.filter((problem) => files.some((file) => problem.startsWith(`${file}:`)));
 		others = found.filter((problem) => !own.includes(problem));
-		problems.unshift(...own);
+		problems.splice(0, problems.length, ...causesOf(own, problems));
 		notes.push(...othersNote(others));
 		if (found.length === 0) notes.push(`\`mise run compile\` fails:\n${clipped(failed, 4000)}`);
 	}

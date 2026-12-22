@@ -8,8 +8,8 @@ export function styluaProblems(output: string, root: string): string[] {
 		/could not format file (.+?): error parsing:\s*\n((?:\s+- .*\n?)*)/g,
 	)) {
 		const name = path.relative(root, path.resolve(root, file)).split(path.sep).join("/");
-		for (const [, message = "", line = ""] of detail.matchAll(/- (.*?) \((\d+):\d+ to [^)]*\)(.*)/g)) {
-			problems.push(`${name}:${line} stylua: ${message.trim()}`);
+		for (const [, message = "", line = "", expected = ""] of detail.matchAll(/- (.*?) \((\d+):\d+ to [^)]*\)(.*)/g)) {
+			problems.push(`${name}:${line} stylua: ${message.trim()}${expected.trimEnd()}`);
 		}
 	}
 	return problems;
@@ -45,12 +45,11 @@ export function seleneProblems(output: string): string[] {
  */
 export function luauLspLines(output: string, files?: readonly string[]): string[] {
 	const read = luauLspProblems(output);
-	if (read === undefined) return output.split(/\r?\n/).filter((line) => line.trim() !== "" && !line.startsWith("──"));
-	return [
-		...new Set(
-			read.problems
-				.filter((problem) => files === undefined || files.includes(problem.file))
-				.map(({ file, text }) => text.replace(/^.+?(?: \[.*?\])?\((\d+),\d+\): /, `${file}:$1 `)),
-		),
-	];
+	const lines = output.split(/\r?\n/);
+	if (read === undefined) return lines.filter((line) => line.trim() !== "" && !line.startsWith("──"));
+	const problems = read.problems
+		.filter((problem) => files === undefined || files.includes(problem.file))
+		.map(({ file, text }) => text.replace(/^.+?(?: \[.*?\])?\((\d+),\d+\): /, `${file}:$1 `));
+	const hints = problems.length === 0 ? [] : lines.filter((line) => line.startsWith("Hint: "));
+	return [...new Set([...problems, ...hints])];
 }

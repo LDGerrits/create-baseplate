@@ -39,6 +39,16 @@ export function jestCounts(output: EngineLine[]): JestCounts | undefined {
 		: undefined;
 }
 
+/** Jest's report without the suites that passed and its totals, which can push what failed past what the check shows. */
+export function failuresIn(output: EngineLine[]): EngineLine[] {
+	let failed = true;
+	return output.filter(({ kind, message }) => {
+		const heading = /^\s*(PASS|FAIL|Test Suites:)\s/.exec(message)?.[1];
+		if (heading !== undefined) failed = heading === "FAIL";
+		return failed || kind !== "print";
+	});
+}
+
 /** The one line a failed run leads with, its first line only; `problems` say what failed when no line does. */
 export function headline(output: EngineLine[], problems: string[]): string {
 	const lead = causeIn(output) ?? waitIn(output);

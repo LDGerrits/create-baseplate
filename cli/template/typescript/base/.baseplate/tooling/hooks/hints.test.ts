@@ -14,6 +14,12 @@ test("names the fix for errors whose message doesn't say it, each once", () => {
 	assert.match(hints[1] ?? "", /WaitForChild/);
 });
 
+test("an import of the game's own code from the project's root is no package problem", () => {
+	const hints = hintsFor("error TS2307: Cannot find module 'server/coins' or its corresponding type declarations.");
+	assert.equal(hints.length, 1);
+	assert.match(hints[0] ?? "", /by its path from the file/);
+});
+
 test("a relative import that's missing is no package problem", () => {
 	assert.deepEqual(
 		hintsFor("error TS2307: Cannot find module './shop-service' or its corresponding type declarations."),

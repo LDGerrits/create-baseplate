@@ -10,7 +10,7 @@ import { ENGINE_SECONDS, PROFILESTORE_NOISE, runEngine, stoppedEarly } from "../
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
-import { causeIn, type EngineLine, headline, JEST_FAILED, jestCounts, waitIn } from "./test-report.ts";
+import { causeIn, type EngineLine, failuresIn, headline, JEST_FAILED, jestCounts, waitIn } from "./test-report.ts";
 
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
 // test that never finishes. A timer longer than this is tested in a spec, with the time passed in.
@@ -297,12 +297,13 @@ for (const run of runs) {
 
 	failed++;
 	console.log(`✗ ${run.name}: ${withSources(plain(headline(output, problems)))}`);
-	for (const line of output) {
+	const lines = output.map((line) => ({ ...line, message: plain(line.message) }));
+	for (const line of run.name === "jest" ? failuresIn(lines) : lines) {
 		if (line.message === "@done" || line.message.startsWith("@jest ") || line.message === JEST_FAILED) continue;
 		if (PROFILESTORE_NOISE.test(line.message)) continue;
 		const side = line.side ? `[${line.side}] ` : "";
 		const kind = line.kind === "print" ? "" : `${line.kind}: `;
-		console.log(`  ${side}${kind}${withSources(ownLines(plain(line.message))).replaceAll("\n", "\n  ")}`);
+		console.log(`  ${side}${kind}${withSources(ownLines(line.message)).replaceAll("\n", "\n  ")}`);
 		if (line.trace) console.log(`    ${withSources(ownLines(plain(line.trace)).trim()).replaceAll("\n", "\n    ")}`);
 	}
 	const waited = causeIn(output) === undefined && (waitIn(output) !== undefined || (summary.errors === 0 && neverDone));
