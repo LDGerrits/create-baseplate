@@ -85,6 +85,13 @@ export default defineConfig(
 			"react-x/set-state-in-effect": "off",
 			// Flags setters in an Event table, such as Activated, as if they ran during render.
 			"react-x/set-state-in-render": "off",
+			// Each of these repeats what another rule here says of the same line.
+			"react-x/exhaustive-deps": "off",
+			"react-x/rules-of-hooks": "off",
+			"react-x/no-leaked-conditional-rendering": "off",
+			"react-hooks/static-components": "off",
+			"react-hooks/use-memo": "off",
+			"react-hooks/void-use-memo": "off",
 			"no-restricted-globals": [
 				"error",
 				{ name: "console", message: "There's no console in Roblox: use print, warn or error." },
@@ -109,7 +116,11 @@ export default defineConfig(
 				{ name: "process", message: "There's no Node: the code runs in Roblox." },
 				{ name: "require", message: "Import with import; roblox-ts compiles it to a require." },
 			],
-			"@typescript-eslint/no-floating-promises": ["error", { checkThenables: true }],
+			// By default its message suggests `void`, which no-void refuses.
+			"@typescript-eslint/no-floating-promises": ["error", { checkThenables: true, ignoreVoid: false }],
+			// They ask for an Error, which roblox-ts doesn't have: a string is thrown.
+			"@typescript-eslint/only-throw-error": "off",
+			"@typescript-eslint/prefer-promise-reject-errors": "off",
 			"@typescript-eslint/no-unnecessary-condition": [
 				"error",
 				{ allowConstantLoopConditions: "only-allowed-literals" },
