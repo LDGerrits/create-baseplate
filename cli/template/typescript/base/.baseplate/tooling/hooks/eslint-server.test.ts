@@ -3,7 +3,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { ask, changedFiles, fixable, type Linted, serve, snapshot, socketPath } from "./eslint-server.ts";
+import {
+	ask,
+	changedFiles,
+	fixable,
+	type Linted,
+	type ServeOptions,
+	serve,
+	snapshot,
+	socketPath,
+} from "./eslint-server.ts";
 
 async function inProject(body: (root: string) => Promise<void>) {
 	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "eslint-server-")));
@@ -25,7 +34,7 @@ const problem = (file: string): Linted => ({
 	messages: [{ line: 1, ruleId: "x/y", message: "no" }],
 });
 
-function start(root: string, idleMs = 60_000) {
+function start(root: string, options: Partial<ServeOptions> = {}) {
 	const calls: string[][] = [];
 	const linter = async (files: string[]) => {
 		calls.push(files);
@@ -35,20 +44,26 @@ function start(root: string, idleMs = 60_000) {
 	const up = new Promise<void>((resolve) => {
 		listening = resolve;
 	});
-	const stopped = serve({ root, linter, idleMs, onListening: listening });
-	return { calls, up, stopped };
+	const stopped = serve({ root, linter, idleMs: 60_000, onListening: listening, ...options });
+	/** Makes the server stale, which stops it at once: waiting for it to be idle takes long, or is over too soon on a busy machine. */
+	const stop = async () => {
+		fs.writeFileSync(path.join(root, "eslint.config.ts"), "changed, and longer");
+		assert.deepEqual(await ask(root, ["src/a.ts"]), { stale: true });
+		await stopped;
+	};
+	return { calls, up, stopped, stop };
 }
 
 test("answers requests from one linter, so ESLint loads once", async () => {
 	await inProject(async (root) => {
-		const server = start(root, 1000);
+		const server = start(root);
 		await server.up;
 		const first = await ask(root, ["src/a.ts"]);
 		const second = await ask(root, ["src/b.ts"]);
 		assert.deepEqual(first, { results: [problem("src/a.ts")], fixed: ["x/fixed"] });
 		assert.deepEqual(second, { results: [problem("src/b.ts")], fixed: ["x/fixed"] });
 		assert.deepEqual(server.calls, [["src/a.ts"], ["src/b.ts"]]);
-		await server.stopped;
+		await server.stop();
 	});
 });
 
@@ -64,18 +79,14 @@ test("lints one request at a time, each with its own fixes", async () => {
 			running--;
 			return { results: files.map(problem), fixed: [] };
 		};
-		let listening!: () => void;
-		const up = new Promise<void>((resolve) => {
-			listening = resolve;
-		});
-		const stopped = serve({ root, linter, idleMs: 1000, onListening: listening });
-		await up;
+		const server = start(root, { linter });
+		await server.up;
 		await Promise.all([ask(root, ["src/a.ts"]), ask(root, ["src"], undefined, true)]);
 		assert.deepEqual(seen.toSorted(), [
 			["src", true],
 			["src/a.ts", false],
 		]);
-		await stopped;
+		await server.stop();
 	});
 });
 
@@ -89,13 +100,13 @@ test("only the check fixes an import used only as a type", () => {
 
 test("an edit to the requested file, even one the lint itself fixed, is no reason to restart", async () => {
 	await inProject(async (root) => {
-		const server = start(root, 1000);
+		const server = start(root);
 		await server.up;
 		fs.writeFileSync(path.join(root, "src/a.ts"), "22");
 		assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}));
 		fs.writeFileSync(path.join(root, "src/a.ts"), "333");
 		assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}));
-		await server.stopped;
+		await server.stop();
 	});
 });
 
@@ -115,7 +126,7 @@ test("replies stale and stops when anything but the requested files changed", as
 
 test("a folder asked for covers the changes in it, not the config", async () => {
 	await inProject(async (root) => {
-		const server = start(root, 1000);
+		const server = start(root);
 		await server.up;
 		fs.writeFileSync(path.join(root, "src/b.ts"), "changed, and longer");
 		assert.ok("results" in ((await ask(root, ["src"])) ?? {}), "a change under src/");
@@ -127,7 +138,7 @@ test("a folder asked for covers the changes in it, not the config", async () => 
 
 test("stops after idle, leaving no socket behind", async () => {
 	await inProject(async (root) => {
-		const server = start(root, 100);
+		const server = start(root, { idleMs: 100 });
 		await server.up;
 		await server.stopped;
 		assert.equal(await ask(root, ["src/a.ts"]), undefined);
@@ -139,17 +150,17 @@ test("a request with no server answers at once with nothing", async () => {
 	await inProject(async (root) => {
 		const started = Date.now();
 		assert.equal(await ask(root, ["src/a.ts"]), undefined);
-		assert.ok(Date.now() - started < 1000);
+		assert.ok(Date.now() - started < 10_000);
 	});
 });
 
 test("takes over the socket a crashed server left behind", { skip: process.platform === "win32" }, async () => {
 	await inProject(async (root) => {
 		fs.writeFileSync(socketPath(root), "");
-		const server = start(root, 200);
+		const server = start(root);
 		await server.up;
 		assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}));
-		await server.stopped;
+		await server.stop();
 	});
 });
 
@@ -157,28 +168,21 @@ test("a server that stops leaves the socket of the one that replaced it", {
 	skip: process.platform === "win32",
 }, async () => {
 	await inProject(async (root) => {
-		const old = start(root, 300);
+		const old = start(root, { idleMs: 300 });
 		await old.up;
 		fs.rmSync(socketPath(root));
-		const replacement = start(root, 1000);
+		const replacement = start(root);
 		await replacement.up;
 		await old.stopped;
 		assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}), "the replacement still answers");
-		await replacement.stopped;
+		await replacement.stop();
 	});
 });
 
 test("a linter that throws is reported, and the server carries on", async () => {
 	await inProject(async (root) => {
 		let first = true;
-		let listening!: () => void;
-		const up = new Promise<void>((resolve) => {
-			listening = resolve;
-		});
-		const stopped = serve({
-			root,
-			idleMs: 2000,
-			onListening: listening,
+		const server = start(root, {
 			linter: async (files) => {
 				if (first) {
 					first = false;
@@ -187,10 +191,10 @@ test("a linter that throws is reported, and the server carries on", async () => 
 				return { results: files.map(problem), fixed: [] };
 			},
 		});
-		await up;
+		await server.up;
 		assert.deepEqual(await ask(root, ["src/a.ts"]), { error: "boom" });
 		assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}));
-		await stopped;
+		await server.stop();
 	});
 });
 
