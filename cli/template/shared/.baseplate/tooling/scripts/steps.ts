@@ -219,7 +219,8 @@ function takeTurn() {
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code !== "EEXIST") return;
 		}
-		if (!isRunning(Number(readRecord(ROOT, "check-running"))) || Date.now() > until) {
+		const owner = readRecord(ROOT, "check-running");
+		if ((owner !== undefined && !isRunning(Number(owner))) || Date.now() > until) {
 			fs.rmSync(file, { force: true });
 			continue;
 		}
