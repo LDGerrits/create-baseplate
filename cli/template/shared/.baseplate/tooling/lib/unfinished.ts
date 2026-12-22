@@ -14,5 +14,5 @@ const load = () => {
 };
 
 /** What to tell of `what`, which was stopped after `seconds`. */
-export const outOfTime = (what: string, seconds: number) =>
-	`${what} didn't finish in ${seconds} s${load()}. That says nothing about the code: change nothing for it, and run it again when the machine is less busy.`;
+export const outOfTime = (what: string, seconds: number, busy = isBusy()) =>
+	`${what} didn't finish in ${seconds} s${load()}. That says nothing about the code: change nothing for it, and run it again${busy ? " when the machine is less busy" : ". When it ends here each time, it needs more than that limit allows: tell the user"}.`;

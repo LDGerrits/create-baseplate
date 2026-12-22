@@ -105,6 +105,7 @@ test("with no error to show, the problems are the headline", () => {
 test("a run that r-engine ended at the limit on real time failed only when a test did before", () => {
 	const cut = [
 		error("server", "Script timeout: exhausted allowed execution time"),
+		error("server", "Requested module experienced an error while loading"),
 		error("client", "after frame 60: reached wall-clock cap (340.0 s)"),
 	];
 	assert.equal(failedBefore(cut), false);

@@ -13,7 +13,7 @@ export interface EngineLine {
 }
 
 export const JEST_FAILED = "Jest: tests failed";
-const WAITED = /timed out|gave up after|reached wall-clock cap/i;
+const WAITED = /timed out|gave up after|reached (its )?wall-clock cap/i;
 /** r-engine's own line after a script that ran on, which the error before it says better. */
 const STOPPED = /script timeouts: the run stops/;
 
@@ -34,11 +34,13 @@ export function waitIn(output: EngineLine[]): EngineLine | undefined {
 
 /**
  * Whether something failed before r-engine reached the limit on real time. The script it stopped there gets the
- * error of one that ran on too, whatever it was doing.
+ * error of one that ran on too, whatever it was doing, and what comes after follows from that.
  */
-export const failedBefore = (output: EngineLine[]): boolean =>
-	errorsIn(output).some((line) => !WAITED.test(line.message) && !LOOPED.test(line.message)) ||
-	output.some((line) => /^\s*(FAIL\s|✕ )/m.test(plain(line.message)));
+export function failedBefore(output: EngineLine[]): boolean {
+	const cut = output.findIndex((line) => LOOPED.test(line.message));
+	const before = cut === -1 ? output : output.slice(0, cut);
+	return causeIn(before) !== undefined || before.some((line) => /^\s*(FAIL\s|✕ )/m.test(plain(line.message)));
+}
 
 const firstLine = (line: EngineLine) => line.message.split("\n")[0] ?? "";
 

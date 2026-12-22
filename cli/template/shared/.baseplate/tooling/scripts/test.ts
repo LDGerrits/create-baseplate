@@ -219,7 +219,8 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 			neverDone && `the test didn't end in its ${E2E_SECONDS} simulated seconds`,
 		].filter((problem): problem is string => typeof problem === "string");
 		if (code !== 0 && problems.length === 0) problems.push(`r-engine exited ${code}`);
-		const unfinished = code === UNFINISHED && !failedBefore(output) ? outOfTime(run.name, limitOf(run)) : undefined;
+		const capped = code === UNFINISHED || /reached its wall-clock cap/.test(`${error}${summary.failure}`);
+		const unfinished = capped && !failedBefore(output) ? outOfTime(run.name, limitOf(run)) : undefined;
 		return { run, output, summary, problems, unemulated, neverDone, seconds: wallSeconds.toFixed(2), unfinished };
 	});
 }
