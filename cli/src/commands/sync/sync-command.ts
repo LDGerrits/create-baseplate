@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { UPGRADE_COMMAND as UPGRADE } from "../../../template/shared/.baseplate/tooling/lib/updates.ts";
 import { cliCommand } from "../../base/cli-command.ts";
+import { filesUnder, readIfThere } from "../../base/files.ts";
 import { isLanguage, type Language } from "../../domain/add-ons/language.ts";
 import { settleChoices } from "../../domain/add-ons/questions.ts";
 import { type AdoptSpec, adoptionProblem, renderKit } from "../../domain/adopt/adopt.ts";
@@ -31,7 +32,8 @@ import { emptyFiles } from "../../domain/game/scaffold.ts";
 import type { GameSpec } from "../../domain/game/spec.ts";
 import { kitOf } from "../../domain/kit/kit.ts";
 import { targetMise } from "../../domain/kit/mise-sync.ts";
-import { movePins, PIN_FILES, readPinFiles, releasePins, relock } from "../../domain/kit/pins.ts";
+import { movePins, PIN_FILES, readPinFiles, releasePins } from "../../domain/kit/pins.ts";
+import { relock } from "../../domain/kit/project-files.ts";
 
 export const SYNC_HELP = `Usage: create-baseplate sync [--check]
 
@@ -50,14 +52,6 @@ type Tooling = ReturnType<typeof readTooling>;
 /** This version's agent files and tooling, and the files a game starts with that are its own, such as the starter's. */
 type Theirs = AgentFiles & { tooling: Tooling; ownFiles: Set<string> };
 
-const filesIn = (dir: string) =>
-	new Set(
-		fs
-			.readdirSync(dir, { recursive: true, withFileTypes: true })
-			.filter((entry) => entry.isFile())
-			.map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/")),
-	);
-
 const isPackageFile = (file: string) => file === `${TOOLING_DIR}/pnpm-lock.yaml` || /(^|\/)package\.json$/.test(file);
 
 function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): Theirs {
@@ -67,7 +61,7 @@ function templateAgentFiles(spec: GameSpec, keepToolingTests: boolean): Theirs {
 		const dir = path.join(temp, "game");
 		renderGame(dir, spec, { keepToolingTests });
 		const agentFiles = readAgentFiles(dir, kit);
-		const ownFiles = new Set([...filesIn(dir)].filter((file) => !(file in agentFiles.files)));
+		const ownFiles = new Set(filesUnder(dir).filter((file) => !(file in agentFiles.files)));
 		return { ...agentFiles, tooling: readTooling(dir), ownFiles };
 	} finally {
 		fs.rmSync(temp, { recursive: true, force: true });
@@ -151,7 +145,7 @@ function applySync(
 	const manifests = { ...readPinFiles(dir), ...(target.mise === undefined ? {} : { "mise.toml": target.mise }) };
 	const pins = ownPins ? undefined : movePins(base.pins ?? {}, manifests, releasePins(language));
 	const lockFile = path.join(dir, "mise.lock");
-	const lock = target.lock ?? (fs.existsSync(lockFile) ? fs.readFileSync(lockFile, "utf8") : undefined);
+	const lock = target.lock ?? readIfThere(lockFile);
 	const locked = lock === undefined ? undefined : relock(language, lock, pins?.tools ?? []);
 	const ours = readAgentFiles(dir, kitOf(language), Object.keys(base.files));
 	const plan = planSync(base.files, ours.files, theirs.files, mergeText, ours.clashes);

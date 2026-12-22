@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { cliCommand } from "../../base/cli-command.ts";
+import { jsonText } from "../../base/json-text.ts";
 
 const CODE_SERVICES = [
 	"ServerScriptService",
@@ -136,7 +137,7 @@ export function extractPlace(dir: string, place: string, tools: { rojo: Run; lun
 		keepEmptyFolders(path.join(dir, "src"));
 		fs.writeFileSync(
 			path.join(dir, "default.project.json"),
-			`${JSON.stringify({ name: path.basename(dir), tree: placeTree(kept) }, undefined, "\t")}\n`,
+			jsonText({ name: path.basename(dir), tree: placeTree(kept) }),
 		);
 		const map = tools.rojo(["sourcemap", "default.project.json"]);
 		const inModels = map.status === 0 ? scriptsInModels(parseSourcemap(map.output)) : [];

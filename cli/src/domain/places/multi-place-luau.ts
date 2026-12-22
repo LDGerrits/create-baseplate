@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { jsonText } from "../../base/json-text.ts";
 import { replaceExact, replaceSection } from "../../base/text-edit.ts";
 import { type AddOnChoices, type Managed, managedOf } from "../add-ons/questions.ts";
 import {
@@ -31,7 +32,6 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 	const read = (file: string) => fs.readFileSync(at(file), "utf8");
 	const replaceIn = (text: string, from: string, to: string) => replaceExact(text, from, to, "places: the template");
 	const extra = (file: string) => placesExtra("luau", managed, file);
-	const json = (value: unknown) => `${JSON.stringify(value, undefined, "\t")}\n`;
 
 	const common = at("projects", "common", "src");
 	fs.mkdirSync(common, { recursive: true });
@@ -57,7 +57,7 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 		const { name: projectName, tree } = JSON.parse(placeProject(base, name, place, "luau")) as Record<string, unknown>;
 		fs.writeFileSync(
 			path.join(placeDir, "default.project.json"),
-			json({
+			jsonText({
 				name: projectName,
 				...(place === SHARED_TESTS_PLACE ? {} : { globIgnorePaths: ["../common/src/**/*.spec.luau"] }),
 				tree,
@@ -96,7 +96,7 @@ export function makeMultiPlaceLuau(dir: string, name: string, choices: AddOnChoi
 	if (settings["luau-lsp.sourcemap.generatorCommand"] === undefined) {
 		throw new Error("places: the template's .vscode/settings.json no longer has luau-lsp.sourcemap.rojoProjectFile");
 	}
-	fs.writeFileSync(at(".vscode", "settings.json"), json(settings));
+	fs.writeFileSync(at(".vscode", "settings.json"), jsonText(settings));
 
 	let agents = read("AGENTS.md");
 	if (managed === "full") {

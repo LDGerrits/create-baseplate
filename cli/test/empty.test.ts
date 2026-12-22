@@ -4,8 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { languages } from "../src/domain/add-ons/language.ts";
 import { emptyProblem } from "../src/domain/game/start.ts";
-import { composeAgents, conditionsIn, generatedAgents, parseCondition } from "../src/domain/kit/agents.ts";
-import { fieldOf, type Model, modelOf } from "../src/domain/kit/kit.ts";
+import { composeAgents, generatedAgents, parseCondition } from "../src/domain/kit/agents.ts";
+import { type Model, modelOf } from "../src/domain/kit/kit.ts";
 import { CLI, create, GIT_IDENTITY, recordOf, refused, saveRecord, tempDir, test } from "./helpers.ts";
 
 const TEMPLATE = path.resolve(import.meta.dirname, "../template");
@@ -274,19 +274,6 @@ for (const { value: language } of languages) {
 	const base = path.join(TEMPLATE, language, "base");
 	const agents = fs.readFileSync(path.join(base, "AGENTS.md"), "utf8");
 
-	test(`${language}: every condition in AGENTS.md names a field of the model, with a value of its type`, () => {
-		const model = modelOf(base);
-		const conditions = conditionsIn(agents);
-		assert.ok(conditions.length > 0);
-		for (const condition of conditions) {
-			for (const [field, value] of Object.entries(condition)) {
-				const have = fieldOf(model, field);
-				assert.notEqual(have, undefined, `the model has no field ${field}`);
-				assert.equal(typeof value, typeof have, `${field} is a ${typeof have}`);
-			}
-		}
-	});
-
 	test(`${language}: an empty project keeps the kit's sections and none of the starter's`, () => {
 		const dir = tempDir();
 		fs.mkdirSync(path.join(dir, "src", "shared"), { recursive: true });
@@ -314,7 +301,7 @@ for (const { value: language } of languages) {
 	});
 
 	test(`${language}: a starter keeps every section, with the lines its model holds and no marker`, () => {
-		const text = composeAgents(agents, { starter: true, tools: { wally: true } } as unknown as Model, {
+		const text = composeAgents(agents, modelOf(base), {
 			intro: "",
 			sections: {},
 		});

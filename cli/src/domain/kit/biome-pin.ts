@@ -2,16 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
-import {
-	addTools,
-	lockedNames,
-	type MiseFiles,
-	readTools,
-	removeTool,
-	splitLock,
-	toolBlock,
-	withLockBlocks,
-} from "./mise-file.ts";
+import { addTools, lockedNames, type MiseFiles, readTools, removeTool, toolBlock } from "./mise-file.ts";
+import { relock } from "./project-files.ts";
 
 const BIOME_TOOL = "aqua:biomejs/biome";
 
@@ -35,15 +27,11 @@ export const withoutBiomePin = (mise: string) => removeTool(mise, BIOME_TOOL);
 /** The project's files with Biome pinned and locked, when it has a biome.json and no Biome of its own. */
 export function withBiomePin(dir: string, language: Language, files: MiseFiles): MiseFiles {
 	if (!hasBiomeConfig(dir) || ownsBiome(dir)) return files;
-	const base = templateBase(language);
-	const pin = toolBlock(fs.readFileSync(path.join(base, "mise.toml"), "utf8"), BIOME_TOOL);
+	const pin = toolBlock(fs.readFileSync(path.join(templateBase(language), "mise.toml"), "utf8"), BIOME_TOOL);
 	if (pin === undefined) return files;
-	const pinned = readTools(files.mise).some((tool) => tool.name.endsWith("biome"));
-	let lock = files.lock;
-	const lockFile = path.join(base, "mise.lock");
-	if (lock !== undefined && fs.existsSync(lockFile) && !lockedNames(lock).has(BIOME_TOOL)) {
-		const block = splitLock(fs.readFileSync(lockFile, "utf8")).blocks.find((one) => one.name === BIOME_TOOL);
-		if (block !== undefined) lock = withLockBlocks(lock, [block]);
-	}
-	return { mise: pinned ? files.mise : addTools(files.mise, pin), lock };
+	const { mise, lock } = files;
+	return {
+		mise: readTools(mise).some((tool) => tool.name.endsWith("biome")) ? mise : addTools(mise, pin),
+		lock: lock === undefined || lockedNames(lock).has(BIOME_TOOL) ? lock : relock(language, lock, [BIOME_TOOL]),
+	};
 }

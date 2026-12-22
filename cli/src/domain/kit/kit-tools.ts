@@ -8,7 +8,8 @@ import {
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import type { Kit } from "./kit.ts";
-import { type MiseFiles, setToolVersion, splitLock, withLockBlocks } from "./mise-file.ts";
+import { type MiseFiles, setToolVersion } from "./mise-file.ts";
+import { relock } from "./project-files.ts";
 
 export { KIT_TOOLS_FILE };
 
@@ -23,8 +24,6 @@ export function kitToolVersions(language: Language, kit: Kit): Record<string, st
 	return out;
 }
 
-export const kitToolsText = (versions: Record<string, string>) => `${JSON.stringify(versions, null, "\t")}\n`;
-
 /** The files with the tools the tooling runs set to the versions it was built for, and locked at them. */
 export function withKitTools(
 	language: Language,
@@ -34,23 +33,13 @@ export function withKitTools(
 	const drift = kitToolDrift(kitTools, files.mise);
 	let mise = files.mise;
 	for (const { name, built } of drift) mise = setToolVersion(mise, name, built);
-	let lock = files.lock;
-	const lockFile = path.join(templateBase(language), "mise.lock");
-	if (lock !== undefined && fs.existsSync(lockFile)) {
-		const have = new Map(splitLock(lock).blocks.map((block) => [block.name, block.text]));
-		const theirs = new Map(
-			splitLock(fs.readFileSync(lockFile, "utf8")).blocks.map((block) => [block.name, block.text]),
-		);
-		const pinned = miseVersions(mise);
-		const relock = Object.entries(kitTools).flatMap(([name, built]) => {
-			const text = theirs.get(name);
-			const current = have.get(name)?.startsWith(`[[tools."${name}"]]\nversion = "${built}"\n`);
-			return pinned.has(name) && !current && text !== undefined ? [{ name, text }] : [];
-		});
-		lock = withLockBlocks(lock, relock);
-	}
+	const pinned = miseVersions(mise);
+	const { lock } = files;
+	const stale = Object.entries(kitTools)
+		.filter(([name, built]) => pinned.has(name) && !lock?.includes(`[[tools."${name}"]]\nversion = "${built}"\n`))
+		.map(([name]) => name);
 	return {
-		files: { mise, lock },
+		files: { mise, lock: lock === undefined ? undefined : relock(language, lock, stale) },
 		moved: drift.map(({ name, pinned, built }) => `${name} ${pinned} → ${built}`),
 	};
 }

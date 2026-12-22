@@ -1,5 +1,8 @@
+/** JSON as the template writes it. */
+export const jsonText = (value: unknown) => `${JSON.stringify(value, undefined, "\t")}\n`;
+
 export function stringifyLike(value: unknown, original: string | undefined): string {
-	if (original === undefined) return `${JSON.stringify(value, undefined, "\t")}\n`;
+	if (original === undefined) return jsonText(value);
 	const eol = original.includes("\r\n") ? "\r\n" : "\n";
 	const body = original.replace(/\s+$/, "");
 	const indent = /^([ \t]+)"/m.exec(body)?.[1];

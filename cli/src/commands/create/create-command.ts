@@ -1,10 +1,11 @@
+import fs from "node:fs";
+import path from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { whenStopped } from "../../base/interrupt.ts";
 import { logger, logToStderr, printJsonError } from "../../base/logger.ts";
 import { progress } from "../../base/progress.ts";
 import type { Language } from "../../domain/add-ons/language.ts";
-import { isMultiPlace } from "../../domain/add-ons/questions.ts";
 import type { AdoptRequest } from "../../domain/adopt/adopt.ts";
 import { recordAgentFiles } from "../../domain/agent-files/agent-files.ts";
 import { hookApproval } from "../../domain/agent-files/agent-tools.ts";
@@ -14,18 +15,22 @@ import { commitAll, hasGitIdentity, initGit } from "../../domain/game/git.ts";
 import { installDependencies } from "../../domain/game/install-dependencies.ts";
 import { findMise, noMiseMessage } from "../../domain/game/mise.ts";
 import { offerMise } from "../../domain/game/offer-mise.ts";
-import { type Rendered, renderGame } from "../../domain/game/render.ts";
+import { startPlace } from "../../domain/game/play-command.ts";
+import { renderGame } from "../../domain/game/render.ts";
 import { intoFolder } from "../../domain/game/stage.ts";
-import { PLACES } from "../../domain/places/place-steps.ts";
 import { logNextSteps, nextSteps, setupCommand, showNextSteps } from "./next-steps.ts";
 import { runCli } from "./options.ts";
 import { type Commit, firstCommit, type Git, type Install } from "./outcome.ts";
 
 let json = false;
 
-export async function runCreate(version: string, keepToolingTests: boolean): Promise<AdoptRequest | undefined> {
+export async function runCreate(
+	version: string,
+	keepToolingTests: boolean,
+	otherCommands: string,
+): Promise<AdoptRequest | undefined> {
 	try {
-		return await create(version, keepToolingTests);
+		return await create(version, keepToolingTests, otherCommands);
 	} catch (error) {
 		if (json) printJsonError(error instanceof Error ? error.message : String(error));
 		logger.error(error instanceof Error ? (error.stack ?? error.message) : String(error));
@@ -33,9 +38,12 @@ export async function runCreate(version: string, keepToolingTests: boolean): Pro
 	}
 }
 
-async function create(version: string, keepToolingTests: boolean): Promise<AdoptRequest | undefined> {
-	const options = await runCli(version);
-	if (options === undefined) return;
+async function create(
+	version: string,
+	keepToolingTests: boolean,
+	otherCommands: string,
+): Promise<AdoptRequest | undefined> {
+	const options = await runCli(version, otherCommands);
 	if ("adoption" in options) return options;
 	json = options.json;
 	if (options.json) logToStderr();
@@ -50,7 +58,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	const slow = [windowsDriveProblem(realHost, options.dir) ?? []].flat();
 	for (const problem of slow) (framed ? p.log.warn : logger.warn)(problem);
 
-	let rendered: Rendered;
+	let replaced: string[];
 	try {
 		const spec = {
 			name: options.name,
@@ -60,14 +68,12 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 			agents: options.agents,
 			version,
 		};
-		const staged = intoFolder(options.dir, (staging) => renderGame(staging, spec, { keepToolingTests }));
-		rendered = { ...staged.built, replaced: staged.replaced };
+		replaced = intoFolder(options.dir, (staging) => renderGame(staging, spec, { keepToolingTests }));
 	} catch (error) {
 		return fail(error instanceof Error ? error.message : String(error));
 	}
-	const { replaced, stale } = rendered;
 	recordAgentFiles(options.dir, options.language, version);
-	const place = isMultiPlace(options.addOns) ? (PLACES[0] ?? "") : "";
+	const place = startPlace(options.addOns);
 	if (framed) p.log.success(`Created ${options.name} in ${options.dir}`);
 	else logger.success(`Created ${options.name} in ${options.dir}`);
 
@@ -84,7 +90,9 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	});
 	const git = makeRepo(options.dir, options.git);
 	const install = await installGame(options.dir, options);
-	const plan = firstCommit(git, install, stale, git.state !== "repo" || hasGitIdentity(options.dir));
+	const has = (file: string) => fs.existsSync(path.join(options.dir, file));
+	const hasLockfile = !has("package.json") || has("pnpm-lock.yaml");
+	const plan = firstCommit(git, install, hasLockfile, git.state !== "repo" || hasGitIdentity(options.dir));
 	const commit: Commit = plan.state === "now" ? await commitGame(options.dir, plan.checked, options.json) : plan;
 
 	const warnings = [
@@ -103,8 +111,10 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 					"Nothing is committed yet: git doesn't know your name and email, which every commit records. The next steps set them.",
 				]
 			: []),
-		...(commit.state === "waiting"
-			? [`Nothing is committed yet: ${commit.unlocked.join(", and ")}. The next steps bring them in and commit.`]
+		...(commit.state === "no-lockfile"
+			? [
+					"Nothing is committed yet: pnpm-lock.yaml doesn't list the packages until `pnpm install`. The next steps bring them in and commit.",
+				]
 			: []),
 		...[hookApproval(options.agents) ?? []].flat(),
 	];
@@ -119,7 +129,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	const steps = {
 		installed,
 		setup: setupCommand(version),
-		commit: commit.state === "waiting" || commit.state === "failed" || commit.state === "no-identity",
+		commit: commit.state === "no-lockfile" || commit.state === "failed" || commit.state === "no-identity",
 		identity: commit.state !== "no-identity",
 		place,
 	};
@@ -171,7 +181,7 @@ async function installGame(
 	if (!mise.found) return { state: "no-mise" };
 	const spinner = progress(options.json);
 	spinner.start("Installing the tools and packages with mise");
-	const error = await installDependencies(dir, false, options.language, (step) => spinner.message(step));
+	const error = await installDependencies(dir, options.language, { onStep: (step) => spinner.message(step) });
 	spinner.stop(error === undefined ? "Installed the tools and packages" : "Install failed");
 	if (error !== undefined) return { state: "failed", error };
 	return mise.addedToPath === undefined

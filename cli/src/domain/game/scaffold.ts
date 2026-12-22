@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { cliCommand, shellWord } from "../../base/cli-command.ts";
-import { templateEmpty } from "../../base/template.ts";
+import { templateBase, templateEmpty, templateFiles } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import { adoptionProblem } from "../adopt/adopt.ts";
 import { detectProject } from "../adopt/detect.ts";
-import { copyBaseFile, copyTemplateFile, makeLink } from "../kit/compose.ts";
-import { baseFiles, baseLinks, isKitFile, type Kit, kitOf } from "../kit/kit.ts";
+import { copyTemplateFile, makeLink } from "../kit/compose.ts";
+import { baseFiles, baseLinks, isKitFile, kitOf } from "../kit/kit.ts";
 import { hasNoCommits, isCommitted, isTracked } from "./git.ts";
 import { readOrigin, readRecord } from "./origin.ts";
 
@@ -82,39 +82,20 @@ export function folderProblem(dir: string): string | undefined {
 	return `${dir} already has files in it (${others.join(", ")}). A game starts in an empty folder, since its first commit holds every file in it.${replacing}`;
 }
 
-export function scaffoldProject(dir: string, language: Language, kit: Kit = kitOf(language)): string[] {
-	const problem = folderProblem(dir);
-	if (problem !== undefined) throw new Error(problem);
-	const replaced = replacedFiles(dir);
+/** The starter's own files; the kit is composed after them. */
+export function scaffoldStarter(dir: string, language: Language) {
+	const kit = kitOf(language);
 	const links = baseLinks(language);
 	for (const file of baseFiles(language)) {
 		if (isKitFile(kit, file)) continue;
 		const link = links[file];
-		if (link === undefined) copyBaseFile(language, dir, file);
+		if (link === undefined) copyTemplateFile(templateBase(language), dir, file);
 		else makeLink(path.join(dir, file), link);
 	}
-	return replaced;
 }
 
-export function emptyFiles(language: Language): string[] {
-	const empty = templateEmpty(language);
-	return fs
-		.readdirSync(empty, { recursive: true, withFileTypes: true })
-		.filter((entry) => !entry.isDirectory())
-		.map((entry) =>
-			path
-				.relative(empty, path.join(entry.parentPath, entry.name))
-				.split(path.sep)
-				.join("/")
-				.replace(/(^|\/)_gitignore$/, "$1.gitignore"),
-		)
-		.sort();
-}
+export const emptyFiles = (language: Language) => templateFiles(templateEmpty(language));
 
-export function scaffoldEmpty(dir: string, language: Language): string[] {
-	const problem = folderProblem(dir);
-	if (problem !== undefined) throw new Error(problem);
-	const replaced = replacedFiles(dir);
+export function scaffoldEmpty(dir: string, language: Language) {
 	for (const file of emptyFiles(language)) copyTemplateFile(templateEmpty(language), dir, file);
-	return replaced;
 }

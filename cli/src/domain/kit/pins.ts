@@ -3,7 +3,7 @@ import path from "node:path";
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import type { Files } from "../agent-files/agent-files.ts";
-import { readTools, setToolVersion, splitLock, withLockBlocks } from "./mise-file.ts";
+import { readTools, setToolVersion } from "./mise-file.ts";
 
 /** The versions a game's manifests pin, by file and by name: `{ "mise.toml": { "github:rojo-rbx/rojo": "7.7.1" } }`. */
 export type Pins = Record<string, Record<string, string>>;
@@ -102,14 +102,6 @@ export function readPinFiles(dir: string): Files {
 
 /** The versions this release pins: its template's, which an empty project takes a part of. */
 export const releasePins = (language: Language) => readPins(readPinFiles(templateBase(language)));
-
-/** The lock with the release's entries for the tools that moved, so `mise install` needs no `mise lock`. */
-export function relock(language: Language, lock: string, moved: string[]): string {
-	const file = path.join(templateBase(language), "mise.lock");
-	if (moved.length === 0 || !fs.existsSync(file)) return lock;
-	const theirs = splitLock(fs.readFileSync(file, "utf8")).blocks.filter((block) => moved.includes(block.name));
-	return withLockBlocks(lock, theirs);
-}
 
 export function readPins(files: Files): Pins {
 	const pins: Pins = {};
