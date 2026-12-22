@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { type TestContext, test } from "node:test";
+import { stampShell } from "./written.ts";
+
+const TOOLING = path.join(import.meta.dirname, "..");
+const skip = process.platform === "win32" && "mise and Biome are shell scripts here";
+
+/** A game with the hooks, in which every mise command fails, Biome is slow and the edit hook has no time. */
+function game(t: TestContext) {
+	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "edit-and-stop-")));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	const tooling = path.join(root, ".baseplate", "tooling");
+	for (const folder of ["hooks", "lib", "scripts"])
+		fs.cpSync(path.join(TOOLING, folder), path.join(tooling, folder), { recursive: true });
+	fs.mkdirSync(path.join(tooling, "node_modules"));
+	fs.writeFileSync(path.join(tooling, "node_modules", ".modules.yaml"), "");
+	fs.symlinkSync(path.join(TOOLING, "node_modules", "cross-spawn"), path.join(tooling, "node_modules", "cross-spawn"));
+	const bin = path.join(root, "bin");
+	fs.mkdirSync(bin);
+	fs.writeFileSync(path.join(bin, "mise"), "#!/bin/sh\necho boom\nexit 1\n", { mode: 0o755 });
+	fs.writeFileSync(path.join(bin, "biome"), "#!/bin/sh\nexec sleep 5\n", { mode: 0o755 });
+	fs.writeFileSync(path.join(root, "mise.toml"), "");
+	fs.writeFileSync(path.join(root, ".gitignore"), "node_modules\n");
+	fs.mkdirSync(path.join(root, "src"));
+	const env = { PATH: `${bin}:${process.env.PATH}`, HOME: root, BASEPLATE_EDIT_HOOK_MS: "1" };
+	spawnSync("git", ["init", "--quiet"], { cwd: root, env });
+	const run = (hook: string, format: string, payload: object) => {
+		const input = JSON.stringify({ cwd: root, ...payload });
+		return spawnSync(process.execPath, [path.join(tooling, "hooks", hook), format], {
+			cwd: root,
+			input,
+			encoding: "utf8",
+			env,
+		}).stdout;
+	};
+	return { root, run };
+}
+
+test("an edit hook that runs out of time says so, with what it has found", { skip }, (t) => {
+	const { root, run } = game(t);
+	const patch = "*** Begin Patch\n*** Update File: mise.toml\n*** Update File: src/a.json\n*** End Patch";
+	fs.writeFileSync(path.join(root, "src", "a.json"), "{}\n");
+	const said = (format: string) =>
+		JSON.parse(run("edited.ts", format, { tool_name: "apply_patch", tool_input: { command: patch } }));
+	const late = /isn't fully checked yet[\s\S]*`mise lock` failed/;
+	assert.match(said("claude").hookSpecificOutput.additionalContext, late);
+	assert.match(said("gemini").hookSpecificOutput.additionalContext, late);
+	assert.match(said("copilot").additionalContext, late);
+	assert.match(said("cursor").additional_context, late);
+});
+
+test("the stop hook sends back the session that wrote files, not one that only read", { skip }, (t) => {
+	const { root, run } = game(t);
+	const change = () => fs.appendFileSync(path.join(root, "src", "a.json"), "{}\n");
+	const write = (session: string) => {
+		change();
+		run("edited.ts", "claude", {
+			session_id: session,
+			tool_name: "Write",
+			tool_input: { file_path: path.join(root, "src", "a.json") },
+		});
+	};
+	const stop = (session?: string) => run("check.ts", "claude", { session_id: session });
+	const sentBack = /"decision":"block".*boom/;
+
+	write("writer");
+	assert.equal(stop("reader"), "");
+	assert.match(stop("writer"), sentBack);
+	change();
+	assert.equal(stop("writer"), "", "what another wrote after its stop");
+
+	stampShell(root);
+	change();
+	run("edited.ts", "cursor", { hook_event_name: "afterShellExecution", command: "echo {} >> src/a.json" });
+	assert.match(stop("reader"), sentBack, "a write that names no session");
+	change();
+	assert.match(stop(), sentBack, "a stop that names no session");
+});

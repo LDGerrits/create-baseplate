@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 import { type GameModel, mappedIn } from "../lib/game.ts";
-import { capped, enter, format, formatLuau, LUAU, lintLuau, readEdit, relativeTo, reply, under } from "./edit.ts";
+import { answerInTime, capped, enter, format, formatLuau, LUAU, lintLuau, readEdit, relativeTo, reply, under } from "./edit.ts";
 import { createLinter, fixable, type Lint, type Linted, lintViaServer } from "./eslint-server.ts";
 import { hintsFor } from "./hints.ts";
 import { luauLspLines } from "./luau-problems.ts";
@@ -111,6 +111,8 @@ if (import.meta.main) {
 	} else if (edit !== undefined) {
 		const { root, files, notes } = edit;
 		enter(root);
+		const found: string[] = [];
+		answerInTime(() => [...edit.problems, ...found], notes);
 		const model = modelWith(root, files);
 		const scripts = files.filter((file) => !LUAU.test(file));
 		const linted = scripts.filter((file) => under(model.roots, file) && /\.tsx?$/.test(file));
@@ -120,7 +122,6 @@ if (import.meta.main) {
 			model,
 		);
 		const formatted = format(scripts, root);
-		const found: string[] = [];
 		try {
 			const { results, fixed } = await lint(linted, root, formatted);
 			const unparsed = results
