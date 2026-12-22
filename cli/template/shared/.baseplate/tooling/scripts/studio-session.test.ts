@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import {
 	dev,
 	type Host,
+	onRojoCrash,
 	open,
 	parseResult,
 	type Result,
@@ -49,7 +53,7 @@ function fakeHost(
 			return next as Result<Data>;
 		},
 		sleep: async () => {},
-		attach: (args) => {
+		attach: async (args) => {
 			attached.push(args);
 			return attach.shift() ?? 0;
 		},
@@ -214,24 +218,41 @@ test("restart leaves a Studio a terminal holds to the user, and names the new on
 	assert.match(free.lines.join("\n"), /studio_id "id-1"/);
 });
 
-test("dev refuses a second terminal, joins an agent's session, and clears leftovers", () => {
+test("a crash Rojo writes to its log is told once, and one from an earlier session isn't", async (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rojo-crash-"));
+	const log = path.join(dir, "rojo.log");
+	fs.writeFileSync(log, "[ERROR rojo] Rojo crashed!\n");
+	let told = 0;
+	const crash = new Promise<void>((resolve) => {
+		const unwatch = onRojoCrash(log, () => resolve(void told++), 20);
+		t.after(() => {
+			unwatch();
+			fs.rmSync(dir, { recursive: true, force: true });
+		});
+	});
+	fs.appendFileSync(log, "[ERROR rojo] Rojo crashed!\n");
+	await crash;
+	assert.equal(told, 1);
+});
+
+test("dev refuses a second terminal, joins an agent's session, and clears leftovers", async () => {
 	const second = fakeHost({ status: [session("s1", "start")] });
-	assert.equal(dev(second.host), 1);
+	assert.equal(await dev(second.host), 1);
 	assert.deepEqual(second.attached, []);
 
 	const joins = fakeHost({ status: [session("s1")] });
-	assert.equal(dev(joins.host), 0);
+	assert.equal(await dev(joins.host), 0);
 	assert.deepEqual(joins.attached, [["start", "--syncback"]]);
 
 	const leftovers = fakeHost({ status: [{ status: 3, ok: false }] }, undefined, [6, 0]);
-	assert.equal(dev(leftovers.host), 0);
+	assert.equal(await dev(leftovers.host), 0);
 	assert.deepEqual(leftovers.attached, [
 		["start", "--syncback"],
 		["start", "--syncback", "--force"],
 	]);
 
 	const otherPlugin = fakeHost({}, undefined, [7]);
-	assert.equal(dev(otherPlugin.host), 7);
+	assert.equal(await dev(otherPlugin.host), 7);
 	assert.match(otherPlugin.lines.join("\n"), /mise run doctor/);
 });
 
