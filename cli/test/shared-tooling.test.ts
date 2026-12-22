@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { isRenovateManaged, sharedFiles, staleCopies } from "../../scripts/share.ts";
 import "./helpers.ts";
 
@@ -79,6 +80,20 @@ test("each base's copy of shared/ is up to date, and git ignores the copies", ()
 
 test("shared/ holds no file Renovate updates, which it updates in each base", () => {
 	assert.deepEqual(sharedFiles(TEMPLATE).filter(isRenovateManaged), []);
+});
+
+test("the tooling keeps what the root configs of games already made import from it, which no sync changes", async () => {
+	const imported = {
+		"game.ts": ["gameModel"],
+		"rojo-project.ts": ["pathsIn"],
+		"sides.ts": ["sideRestrictions", "sideZones"],
+	};
+	for (const [file, names] of Object.entries(imported)) {
+		const lib = (await import(
+			pathToFileURL(path.join(TEMPLATE, "typescript/base/.baseplate/tooling/lib", file)).href
+		)) as object;
+		for (const name of names) assert.ok(name in lib, `lib/${file} no longer has ${name}`);
+	}
 });
 
 test("a tooling file both templates have alike is in shared/, unless Renovate updates it", () => {
