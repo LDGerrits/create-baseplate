@@ -1,4 +1,3 @@
-import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { type GameModel, mappedIn } from "../lib/game.ts";
 import { capped, enter, format, formatLuau, LUAU, lintLuau, readEdit, relativeTo, reply, under } from "./edit.ts";
