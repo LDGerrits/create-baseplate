@@ -116,7 +116,9 @@ export interface Steps {
 	create(flags: string, dir: string): Promise<{ code: number | null; result?: Created }>;
 	mise(args: string[], dir: string): Promise<number | null>;
 	hooksPath(dir: string): Promise<string>;
-	probeEditHook?(dir: string): Promise<EditHookProbe>;
+	/** The places `mise run play` takes by name: none in a game with one place. */
+	places(dir: string): string[];
+	probeHooks?(dir: string, language: Batch["language"]): Promise<HookProbe>;
 	applyCorpus(dir: string, language: Batch["language"], overlay?: string): void;
 	intoOwnLayout(dir: string): void;
 	overlays(language: Batch["language"]): { name: string; flags: string[] }[];
@@ -124,20 +126,30 @@ export interface Steps {
 	pathsMisplaced(dir: string): string[];
 }
 
-export interface EditHookProbe {
-	first: string;
-	second: string;
-	listening: boolean;
+export interface HookProbe {
+	/** What the guard says to `mise run publish`, for each way an agent tool starts a hook. */
+	guard: string[];
+	/** What the edit hook says about a file with a problem. */
+	edits: string[];
+	/** What the stop hook says while that file is there. */
+	stop: string;
+	/** Whether the edit hook's ESLint server is up after its first call: a Luau game has none. */
+	listening?: boolean;
 }
 
-export const PROBE_RULE = "prefer-const";
+export const PROBLEM = { typescript: "prefer-const", luau: "TypeError" };
 
-export function editHookFailure({ first, second, listening }: EditHookProbe): string | undefined {
-	if (!first.includes(PROBE_RULE))
-		return `the edit hook didn't report the lint problem on the first call: ${first.trim() || "(no output)"}`;
-	if (!listening) return "the edit hook's ESLint server wasn't listening after the first call";
-	if (!second.includes(PROBE_RULE))
-		return `the edit hook didn't report the lint problem on the second call: ${second.trim() || "(no output)"}`;
+export function hookFailure(
+	{ guard, edits, stop, listening }: HookProbe,
+	language: Batch["language"],
+): string | undefined {
+	const said = (answer: string) => answer.trim() || "(no output)";
+	const allowed = guard.find((answer) => !answer.includes('"deny"') || answer.includes("could not run"));
+	if (allowed !== undefined) return `the guard didn't stop mise run publish: ${said(allowed)}`;
+	const missed = edits.find((answer) => !answer.includes(PROBLEM[language]));
+	if (missed !== undefined) return `the edit hook didn't report the problem in a file: ${said(missed)}`;
+	if (listening === false) return "the edit hook's ESLint server wasn't listening after the first call";
+	if (!stop.includes('"block"')) return `the stop hook didn't hand over the failing check: ${said(stop)}`;
 	return undefined;
 }
 
@@ -237,12 +249,10 @@ export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, tem
 			);
 		}
 	}
-	let probed = false;
 	for (const [index, flags] of batch.games.entries()) {
 		const name = flags === "" ? "(no add-ons)" : flags;
-		const dir = path.join(gamesDir, String(index), "coin-rush");
-		const probe = steps.probeEditHook !== undefined && !probed && batch.language === "typescript";
-		if (probe) probed = true;
+		// The first game gets a folder such as a person may have, and is used as they and their agent would.
+		const dir = path.join(gamesDir, index === 0 ? "Zoë's games" : String(index), "coin-rush");
 		rows.push(
 			await group(name, () =>
 				timed(name, async () => {
@@ -258,11 +268,20 @@ export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, tem
 							failure: `code examples its agent reads are in neither its code nor the corpus (cli/corpus): ${missing.join("; ")}`,
 						};
 					}
-					if (!probe) return checked;
-					const failure = editHookFailure(
-						(await steps.probeEditHook?.(dir)) ?? { first: "", second: "", listening: false },
-					);
-					return failure === undefined ? { note: `${checked.note}; edit hook ran` } : { failure };
+					if (index > 0 || steps.probeHooks === undefined) return checked;
+					for (const args of [
+						["run", "play", ...steps.places(dir).slice(0, 1)],
+						["run", "ui"],
+						["run", "doctor"],
+					]) {
+						const code = await steps.mise(args, dir);
+						if (code !== 0)
+							return {
+								failure: `mise ${args.join(" ")} failed${code === null ? "" : ` (exit ${code})`}; the output is above`,
+							};
+					}
+					const failure = hookFailure(await steps.probeHooks(dir, batch.language), batch.language);
+					return failure === undefined ? { note: `${checked.note}; played, hooks ran` } : { failure };
 				}),
 			),
 		);
@@ -330,42 +349,62 @@ export async function runEngine(
 	return report("Games in real Roblox", rows);
 }
 
-async function probeEditHook(dir: string): Promise<EditHookProbe> {
-	const folder = fs.existsSync(path.join(dir, "projects", "common", "src"))
-		? "projects/common/src/shared"
-		: "src/shared";
-	const file = `${folder}/probe.ts`;
-	const full = path.join(dir, file);
-	fs.mkdirSync(path.dirname(full), { recursive: true });
-	fs.writeFileSync(full, "export const value = 1;\nlet total = 2;\nexport const sum = total + value;\n");
-	const payload = JSON.stringify({ tool_name: "Write", tool_input: { file_path: file }, cwd: dir });
-	const call = () =>
-		spawnSync("mise", ["exec", "--", "node", ".baseplate/tooling/hooks/edited.ts", "claude"], {
-			cwd: dir,
-			input: payload,
-			encoding: "utf8",
-			timeout: 120_000,
-		}).stdout;
+function placesIn(dir: string): string[] {
+	const projects = path.join(dir, "projects");
+	return fs.existsSync(projects) ? fs.readdirSync(projects).filter((place) => place !== "common") : [];
+}
+
+async function probeHooks(dir: string, language: Batch["language"]): Promise<HookProbe> {
+	// Cursor and Copilot start hooks in PowerShell on Windows, Claude Code in Git Bash.
+	const shells = process.platform === "win32" ? ["sh", "powershell.exe"] : ["sh", "sh"];
+	const ask = (shell: string, hook: string, payload: object) => {
+		const command = `.agents/hooks/run ${hook} claude`;
+		const { stdout, stderr, error } = spawnSync(
+			shell,
+			shell === "sh" ? ["-c", command] : ["-NoProfile", "-Command", command],
+			{ cwd: dir, input: JSON.stringify({ ...payload, cwd: dir }), encoding: "utf8", timeout: 180_000 },
+		);
+		console.log(`${shell} ${command}\n${stdout}${stderr}${error?.message ?? ""}`);
+		return stdout ?? "";
+	};
+	const publish = { tool_name: "Bash", tool_input: { command: "mise run publish" } };
+	const src = fs.existsSync(path.join(dir, "projects", "common")) ? "projects/common/src" : "src";
+	const folder = path.join(dir, src, "shared", "probe");
+	const file = path.join(folder, language === "typescript" ? "probe.ts" : "Probe.luau");
+	const write = { tool_name: "Write", tool_input: { file_path: file } };
+	fs.mkdirSync(folder, { recursive: true });
+	fs.writeFileSync(
+		file,
+		language === "typescript"
+			? "let total = 2;\nexport const sum: string = total;\n"
+			: "--!strict\nlocal total: string = 2\nreturn total\n",
+	);
 	try {
-		const first = call();
-		const { socketPath } = (await import(
-			pathToFileURL(path.join(dir, ".baseplate", "tooling", "hooks", "eslint-server.ts")).href
-		)) as {
-			socketPath(root: string): string;
-		};
-		const listening = await new Promise<boolean>((resolve) => {
-			const connection = net.connect(socketPath(dir));
-			connection.setTimeout(3000, () => connection.destroy());
-			connection.on("connect", () => {
-				connection.destroy();
-				resolve(true);
-			});
-			connection.on("error", () => resolve(false));
-		});
-		return { first, second: call(), listening };
+		const guard = shells.map((shell) => ask(shell, "guard.ts", publish));
+		const [first = "sh", second = "sh"] = shells;
+		const edits = [ask(first, "edited.ts", write)];
+		const listening = language === "typescript" ? await eslintListening(dir) : undefined;
+		edits.push(ask(second, "edited.ts", write));
+		return { guard, edits, listening, stop: ask("sh", "check.ts", { hook_event_name: "Stop" }) };
 	} finally {
-		fs.rmSync(path.dirname(full), { recursive: true, force: true });
+		fs.rmSync(folder, { recursive: true, force: true });
 	}
+}
+
+async function eslintListening(dir: string): Promise<boolean> {
+	const { socketPath } = (await import(
+		pathToFileURL(path.join(dir, ".baseplate", "tooling", "hooks", "eslint-server.ts")).href
+	)) as { socketPath(root: string): string };
+	return new Promise((resolve) => {
+		const connection = net.connect(socketPath(dir));
+		connection.setTimeout(3000, () => connection.destroy());
+		connection.on("connect", () => {
+			connection.destroy();
+			resolve(true);
+		});
+		connection.on("close", () => resolve(false));
+		connection.on("error", () => resolve(false));
+	});
 }
 
 /**
@@ -416,7 +455,8 @@ if (import.meta.main) {
 		create,
 		mise: (args, dir) => retryingMise(() => run("mise", args, dir)),
 		hooksPath: async (dir) => (await run("git", ["config", "core.hooksPath"], dir, { quiet: true })).stdout.trim(),
-		probeEditHook,
+		places: placesIn,
+		probeHooks,
 		applyCorpus,
 		intoOwnLayout,
 		overlays: overlaysOf,

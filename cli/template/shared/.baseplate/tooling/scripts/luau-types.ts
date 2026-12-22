@@ -1,15 +1,14 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "../lib/spawn.ts";
 
 const CACHE = ".luau-lsp";
 export const ROBLOX_TYPES = path.join(CACHE, "globalTypes.d.luau");
 const ROBLOX_VERSION = path.join(CACHE, "version");
 const LUNE_TYPES = path.join(CACHE, "lune");
 
-const run = (command: string, args: string[], cwd?: string) =>
-	spawnSync(command, args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
+const run = (command: string, args: string[], cwd?: string) => spawnSync(command, args, { cwd, encoding: "utf8" });
 
 const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
 

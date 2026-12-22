@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { spawnSync } from "../lib/spawn.ts";
 
 const SCRIPTS = import.meta.dirname;
 
 function run(command: string, args: string[], cwd: string) {
-	const result = spawnSync(command, args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
+	const result = spawnSync(command, args, { cwd, encoding: "utf8" });
 	return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
 

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {
 	checkGame,
-	type EditHookProbe,
-	editHookFailure,
+	type HookProbe,
+	hookFailure,
 	isInfrastructureFailure,
 	lastJson,
 	type Outcome,
@@ -32,6 +32,7 @@ function fakeSteps(options: {
 	hooks?: string;
 	overlays?: { name: string; flags: string[] }[];
 	missing?: (dir: string) => string[];
+	places?: string[];
 }): Steps & { calls: string[] } {
 	const calls: string[] = [];
 	return {
@@ -54,6 +55,7 @@ function fakeSteps(options: {
 		overlays: () => options.overlays ?? [],
 		examplesMissing: (dir) => options.missing?.(dir) ?? [],
 		pathsMisplaced: () => [],
+		places: () => options.places ?? [],
 	};
 }
 
@@ -317,41 +319,56 @@ test("when Roblox fails twice, the run stops spending its quota on the games aft
 	assert.match(log, /not run: Roblox's side failed on the game before/);
 });
 
-const probed = {
-	first: "x.ts:2 prefer-const: never reassigned",
-	second: "x.ts:2 prefer-const: never reassigned",
+const probed: HookProbe = {
+	guard: ['{"permissionDecision":"deny"}', '{"permissionDecision":"deny"}'],
+	edits: ["x.ts:1 prefer-const: never reassigned", "x.ts:1 prefer-const: never reassigned"],
+	stop: '{"decision":"block"}',
 	listening: true,
 };
 
-test("the edit hook works when both calls report the lint problem and the server it started is up", () => {
-	assert.equal(editHookFailure(probed), undefined);
+test("the hooks work when each one answers through each way to start it", () => {
+	assert.equal(hookFailure(probed, "typescript"), undefined);
+	const luau = { ...probed, edits: ["x.luau:2 TypeError: Expected this to be 'string'"], listening: undefined };
+	assert.equal(hookFailure(luau, "luau"), undefined);
 });
 
-test("the edit hook fails when a call says nothing, or the server isn't there for the second call", () => {
-	assert.match(editHookFailure({ ...probed, first: "" }) ?? "", /first call/);
-	assert.match(editHookFailure({ ...probed, listening: false }) ?? "", /server wasn't listening/);
-	assert.match(editHookFailure({ ...probed, second: "" }) ?? "", /second call/);
+test("the hooks fail when one says nothing, can't run or has no server for its second call", () => {
+	const failure = (change: Partial<HookProbe>) => hookFailure({ ...probed, ...change }, "typescript") ?? "";
+	assert.match(failure({ guard: [probed.guard[0] ?? "", ""] }), /guard didn't stop mise run publish: \(no output\)/);
+	assert.match(failure({ guard: ['{"permissionDecision":"deny","reason":"The guard could not run"}'] }), /guard/);
+	assert.match(failure({ edits: [probed.edits[0] ?? "", ""] }), /edit hook didn't report/);
+	assert.match(failure({ listening: false }), /server wasn't listening/);
+	assert.match(failure({ stop: "" }), /stop hook/);
 });
 
-test("a TypeScript batch runs the edit hook for its first game only, and fails that game when it doesn't work", async () => {
+test("a batch plays its first game, renders its UI and runs its doctor and hooks, and fails that game when one does", async () => {
 	const probes: string[] = [];
-	const steps = (result: EditHookProbe): Steps => ({
-		...fakeSteps({}),
-		probeEditHook: async (dir) => {
-			probes.push(dir.split("/").slice(-2).join("/"));
+	const steps = (options: Parameters<typeof fakeSteps>[0], result = probed) => ({
+		...fakeSteps(options),
+		probeHooks: async (dir: string, language: string) => {
+			probes.push(`${language} ${dir.split("/").slice(-2).join("/")}`);
 			return result;
 		},
 	});
-	const luau = { ...batch(["", "--ui react"]), name: "luau 1/1", language: "luau" as const };
-	assert.equal((await quietly(() => runBatch(luau, "/g", steps(probed), "/t"))).result, 0);
-	assert.deepEqual(probes, [], "a Luau game has no ESLint server");
-	const ok = await quietly(() => runBatch(batch(["--language typescript", "--ui vide"]), "/g", steps(probed), "/t"));
+	const works = steps({ places: ["hub", "arena"] });
+	const ok = await quietly(() => runBatch(batch(["", "--managed partial"]), "/g", works, "/t"));
 	assert.equal(ok.result, 0);
-	assert.deepEqual(probes, ["0/coin-rush"]);
-	assert.match(ok.log, /edit hook ran/);
-	const bad = await quietly(() => runBatch(batch([""]), "/g", steps({ ...probed, first: "" }), "/t"));
-	assert.equal(bad.result, 1);
-	assert.match(bad.log, /first call/);
+	assert.deepEqual(works.calls, [
+		"create ",
+		"mise run play hub in g/Zoë's games/coin-rush",
+		"mise run ui in g/Zoë's games/coin-rush",
+		"mise run doctor in g/Zoë's games/coin-rush",
+		"create --managed partial",
+	]);
+	assert.deepEqual(probes, ["typescript Zoë's games/coin-rush"]);
+	assert.match(ok.log, /played, hooks ran/);
+	const silent = await quietly(() => runBatch(batch([""]), "/g", steps({}, { ...probed, stop: "" }), "/t"));
+	assert.equal(silent.result, 1);
+	assert.match(silent.log, /stop hook/);
+	const broken = steps({ exits: (args) => (args[1] === "play" ? 1 : 0) });
+	const unplayed = await quietly(() => runBatch(batch([""]), "/g", broken, "/t"));
+	assert.equal(unplayed.result, 1);
+	assert.match(unplayed.log, /mise run play failed \(exit 1\)/);
 });
 
 test("retryingMise runs mise again after a download fails its checksum, and stops at a real failure", async (t) => {

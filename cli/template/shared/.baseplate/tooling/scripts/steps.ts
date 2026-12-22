@@ -6,7 +6,6 @@
 // (the steps check.off turns off run too, and the problems check.known records fail), --baseline
 // (what the record turns off isn't compared with the last commit), --failed <file> (the failed steps,
 // their output and their problems counted by file, as JSON, for baseline.ts).
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -14,6 +13,7 @@ import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, recordFile, stateId, writeRecord } from "../lib/fingerprint.ts";
 import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff, turnedOffSinceCommit } from "../lib/rules.ts";
+import { spawnSync } from "../lib/spawn.ts";
 import { NEVER_OFF } from "./baseline.ts";
 import { countByFile, judge, type Reader } from "./known.ts";
 
@@ -236,7 +236,6 @@ export function prepare(): GameModel {
 	const generated = spawnSync("mise", ["run", "--quiet", "generate"], {
 		cwd: ROOT,
 		encoding: "utf8",
-		shell: process.platform === "win32",
 	});
 	if (generated.status !== 0) {
 		const seconds = ((performance.now() - generating) / 1000).toFixed(1);

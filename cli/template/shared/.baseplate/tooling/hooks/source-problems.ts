@@ -1,6 +1,6 @@
-import { spawnSync } from "node:child_process";
 import { type GameModel, gameModel, mappedIn } from "../lib/game.ts";
 import { placementErrors } from "../lib/side-folders.ts";
+import { spawnSync } from "../lib/spawn.ts";
 
 /** The lines of the source rules' output that are about one of these files (`file: message`, `file:line message`). */
 export function sourceProblems(output: string, files: readonly string[]): string[] {
@@ -35,7 +35,6 @@ export function modelWith(root: string, files: readonly string[]): GameModel {
 	spawnSync("mise", ["run", "--quiet", "--skip-deps", "generate"], {
 		cwd: root,
 		stdio: "ignore",
-		shell: process.platform === "win32",
 	});
 	return gameModel(root);
 }

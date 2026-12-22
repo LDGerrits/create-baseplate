@@ -1,9 +1,9 @@
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { type GameModel, mappedIn } from "../lib/game.ts";
+import { spawn } from "../lib/spawn.ts";
 import { seleneLibrary } from "../scripts/luau-types.ts";
 import { installPackages } from "./deps.ts";
 import { fixable, type Linted, lintViaServer } from "./eslint-server.ts";
@@ -94,7 +94,7 @@ function format(files: string[], root: string): Promise<string[]> {
 		const biome = spawn(
 			"biome",
 			["check", "--write", "--reporter=github", "--no-errors-on-unmatched", "--files-ignore-unknown=true", ...files],
-			{ shell: process.platform === "win32", stdio: ["ignore", "pipe", "ignore"] },
+			{ stdio: ["ignore", "pipe", "ignore"] },
 		);
 		let output = "";
 		biome.stdout.setEncoding("utf8").on("data", (chunk: string) => {
@@ -173,10 +173,7 @@ export function othersNote(problems: string[]): string[] {
 /** The compile's output when it fails. */
 function typeCheck(): Promise<string | undefined> {
 	return new Promise((resolve) => {
-		const child = spawn("mise", ["run", "--quiet", "compile"], {
-			shell: process.platform === "win32",
-			stdio: ["ignore", "pipe", "pipe"],
-		});
+		const child = spawn("mise", ["run", "--quiet", "compile"], { stdio: ["ignore", "pipe", "pipe"] });
 		let text = "";
 		child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
 			text += chunk;
@@ -191,7 +188,7 @@ function typeCheck(): Promise<string | undefined> {
 
 function output(command: string, args: string[], stream: "stdout" | "stderr" | "both"): Promise<string> {
 	return new Promise((resolve) => {
-		const child = spawn(command, args, { shell: process.platform === "win32", stdio: ["ignore", "pipe", "pipe"] });
+		const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
 		let text = "";
 		const take = (chunk: string) => {
 			text += chunk;

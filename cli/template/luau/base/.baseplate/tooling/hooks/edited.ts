@@ -1,8 +1,8 @@
-import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawn, spawnSync } from "../lib/spawn.ts";
 import { ROBLOX_TYPES } from "../scripts/luau-types.ts";
 import { installPackages } from "./deps.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
@@ -98,7 +98,6 @@ function regenerate(root: string) {
 				spawnSync("mise", ["run", "--quiet", "--skip-deps", "generate"], {
 					cwd: root,
 					stdio: "ignore",
-					shell: process.platform === "win32",
 				});
 			}
 		} finally {
@@ -141,7 +140,7 @@ export function biomeProblems(output: string, root: string): string[] {
 
 function output(command: string, args: string[], stream: "stdout" | "stderr" | "both"): Promise<string> {
 	return new Promise((resolve) => {
-		const child = spawn(command, args, { shell: process.platform === "win32", stdio: ["ignore", "pipe", "pipe"] });
+		const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
 		let text = "";
 		const take = (chunk: string) => {
 			text += chunk;

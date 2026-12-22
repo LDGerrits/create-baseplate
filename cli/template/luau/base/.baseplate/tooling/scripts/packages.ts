@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { wallyFolders } from "../lib/game.ts";
+import { spawnSync } from "../lib/spawn.ts";
 import { luneTypes, robloxTypes, seleneLibrary } from "./luau-types.ts";
 
 const FOLDERS = ["Packages", "ServerPackages", "DevPackages"];
@@ -32,7 +32,6 @@ const runQuiet = (command: string, args: string[]) => {
 	const result = spawnSync(command, args, {
 		encoding: "utf8",
 		stdio: ["ignore", "pipe", "inherit"],
-		shell: process.platform === "win32",
 		maxBuffer: 64 * 1024 * 1024,
 	});
 	if (result.error) {
@@ -126,11 +125,7 @@ function install() {
 	for (const file of ["wally.toml", "wally.lock"]) {
 		if (fs.existsSync(file)) fs.copyFileSync(file, path.join(staging, file));
 	}
-	const wally = spawnSync("wally", ["install"], {
-		cwd: staging,
-		stdio: "inherit",
-		shell: process.platform === "win32",
-	});
+	const wally = spawnSync("wally", ["install"], { cwd: staging, stdio: "inherit" });
 	if (wally.error || wally.status !== 0) {
 		fs.rmSync(staging, { recursive: true, force: true });
 		console.error(
@@ -185,7 +180,7 @@ if (!process.argv.includes("--types")) {
 		const command = settings["luau-lsp.sourcemap.generatorCommand"];
 		if (typeof command === "string") {
 			const [tool = "", ...args] = command.split(/\s+/).filter((arg) => arg !== "--watch");
-			const result = spawnSync(tool, args, { encoding: "utf8", shell: process.platform === "win32" });
+			const result = spawnSync(tool, args, { encoding: "utf8" });
 			if (result.status !== 0) {
 				console.error(`${command}: ${result.error?.message ?? `${result.stdout}${result.stderr}`.trim()}`);
 				process.exit(1);
