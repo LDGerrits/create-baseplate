@@ -27,6 +27,7 @@ local function startGame(side: Side)
 	if side == "Server" then
 		startScripts(game:GetService("ServerScriptService"), side)
 		startScripts(workspace, side)
+		startScripts(ReplicatedStorage, side)
 		return
 	end
 	startScripts(game:GetService("ReplicatedFirst"), side)
@@ -53,6 +54,14 @@ end
 -- A side that fails ends the run, so the other doesn't go on to report that it waited in vain.
 local function run(context: any, side: Side)
 	local test: { [string]: (any) -> () } = (require :: any)(ReplicatedStorage:WaitForChild(context.test))
+	if typeof(test) ~= "table" or next(test) == nil then
+		error("the test returns nothing to run: return the function Server, Client or both", 0)
+	end
+	for name, value in test do
+		if (name ~= "Server" and name ~= "Client") or typeof(value) ~= "function" then
+			error(`the test returns {typeof(value)} {name}: it can return the functions Server and Client`, 0)
+		end
+	end
 	if test[side] == nil then
 		return
 	end
