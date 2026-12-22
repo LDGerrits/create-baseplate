@@ -40,6 +40,13 @@ test("a side folder with its own mount is on that mount's side", () => {
 		mount("src/shop/server", "ServerScriptService", "shop"),
 	];
 	assert.deepEqual(errors(byFeature, "src/shop/prices.ts", "src/shop/server/shop-service.ts"), []);
+	const swapped = [
+		mount("src/shop/server", "ReplicatedStorage", "ShopServer"),
+		mount("src/shop/client", "ServerScriptService", "ShopClient"),
+	];
+	const [server = "", client = ""] = errors(swapped, "src/shop/server/save.ts", "src/shop/client/ui/shop.ts");
+	assert.match(server, /so src\/shop\/server\/ is sent to every client\. Mount it on another service/);
+	assert.match(client, /so src\/shop\/client\/ never leaves the server/);
 });
 
 test("a script and a module in one folder have different names", () => {

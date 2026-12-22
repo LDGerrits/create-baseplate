@@ -533,22 +533,32 @@ test("adopt locks with npm a roblox-ts project that names no package manager", (
 	assert.match(install, /"npm install /, "and installs them with npm from then on");
 });
 
-test("adopting again finishes an adoption whose install failed", () => {
-	const dir = rojoProject({ "AGENTS.md": undefined });
-	const failed = JSON.parse(adoptInstalling(dir, fakeMise("install --quiet").env).stdout) as { nextSteps: string[] };
-	assert.match(failed.nextSteps[0] ?? "", / adopt --agents claude$/);
-	const recorded = JSON.parse(read(dir, ".baseplate/agent-files.json")) as { files: Record<string, string> };
-	recorded.files["AGENTS.md"] = "As written before the baseline ran.";
-	fs.writeFileSync(path.join(dir, ".baseplate/agent-files.json"), JSON.stringify(recorded));
-	fs.writeFileSync(path.join(dir, "AGENTS.md"), recorded.files["AGENTS.md"]);
-	const mise = fakeMise();
-	const again = JSON.parse(adoptInstalling(dir, mise.env).stdout) as Record<string, unknown>;
-	assert.equal(again.ok, true);
-	assert.equal(again.installed, true);
-	assert.deepEqual(again.clashes, []);
-	assert.match(read(dir, "AGENTS.md"), /mise run check/);
-	assert.ok(mise.calls().includes("run install"), mise.calls().join("\n"));
-});
+for (const [what, command] of [
+	["install", "install --quiet"],
+	["first check", "scripts/baseline.ts"],
+] as const) {
+	test(`adopting again finishes an adoption whose ${what} failed`, () => {
+		const dir = rojoProject({ "AGENTS.md": undefined });
+		const failed = JSON.parse(adoptInstalling(dir, fakeMise(command).env).stdout) as { nextSteps: string[] };
+		assert.match(failed.nextSteps[0] ?? "", / adopt --agents claude$/);
+		const kit = path.join(dir, ".baseplate/tooling/node_modules");
+		fs.mkdirSync(kit, { recursive: true });
+		fs.writeFileSync(path.join(kit, ".modules.yaml"), "");
+		const recorded = JSON.parse(read(dir, ".baseplate/agent-files.json")) as { files: Record<string, string> };
+		recorded.files["AGENTS.md"] = "As written before the baseline ran.";
+		fs.writeFileSync(path.join(dir, ".baseplate/agent-files.json"), JSON.stringify(recorded));
+		fs.writeFileSync(path.join(dir, "AGENTS.md"), recorded.files["AGENTS.md"]);
+		const mise = fakeMise();
+		const again = JSON.parse(adoptInstalling(dir, mise.env).stdout) as Record<string, unknown>;
+		assert.equal(again.ok, true);
+		assert.equal(again.installed, true);
+		assert.deepEqual(again.clashes, []);
+		assert.match(read(dir, "AGENTS.md"), /mise run check/);
+		assert.ok(mise.calls().includes("exec -- node .baseplate/tooling/scripts/baseline.ts"), mise.calls().join("\n"));
+		const third = JSON.parse(adoptInstalling(dir, mise.env).stdout) as Record<string, unknown>;
+		assert.equal(third.alreadyAdopted, true, "a finished adoption stays as it is");
+	});
+}
 
 test("adopt points a game create-baseplate made to its own next step, not to moving its mise.toml", () => {
 	const dir = rojoProject({ "mise.toml": "" });
