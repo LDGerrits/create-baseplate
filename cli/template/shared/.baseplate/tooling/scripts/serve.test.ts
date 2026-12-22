@@ -8,6 +8,8 @@ import test, { type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 
 const SERVE = pathToFileURL(path.join(import.meta.dirname, "serve.ts")).href;
+// Its own for each process, so that two games' tests can run at once, and below the ports the system hands out.
+const PORT = 20_000 + (process.pid % 1000) * 10;
 
 async function hold(t: TestContext, port: number): Promise<number> {
 	// On Windows, a connection whose process ends is an error on this side.
@@ -56,7 +58,7 @@ ${rojo}`,
 }
 
 test("Rojo starts again on its port when it dies while it serves, and takes the next port when its own is taken", async (t) => {
-	const port = await hold(t, 0);
+	const port = await hold(t, PORT);
 	const { status, output, ports } = await serving(t, port, "listen(start === 1 ? 1 : 0);");
 	assert.equal(status, 0, output);
 	assert.equal(ports.length, 2, output);
@@ -71,7 +73,7 @@ test("Rojo that loses its port as it starts takes the next one, and one that cra
 }, async (t) => {
 	const { status, output, ports } = await serving(
 		t,
-		34872,
+		PORT,
 		'if (start === 1) { console.error("take " + port); loseThePort(); } else listen(1);',
 	);
 	assert.equal(status, 1, output);
@@ -84,12 +86,12 @@ test("Rojo that loses its port as it starts takes the next one, and one that cra
 // Its output stays open for as long as Rojo runs.
 const signals = { skip: process.platform === "win32" && "Windows ends a process without a signal", timeout: 20_000 };
 test("ended from outside, it ends Rojo too", signals, async (t) => {
-	const { status, output } = await serving(t, 34872, 'setInterval(() => {}, 1000); console.log("stop me");');
+	const { status, output } = await serving(t, PORT, 'setInterval(() => {}, 1000); console.log("stop me");');
 	assert.equal(status, 0, output);
 });
 
 test("Rojo that can't start ends it, with Rojo's exit code", async (t) => {
-	const { status, output, ports } = await serving(t, 34872, "process.exit(1);");
+	const { status, output, ports } = await serving(t, PORT, "process.exit(1);");
 	assert.equal(status, 1, output);
 	assert.equal(ports.length, 1, output);
 });

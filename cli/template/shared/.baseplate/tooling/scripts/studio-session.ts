@@ -94,12 +94,13 @@ const ROJO_CRASHED =
 export function onRojoCrash(log: string, tell: () => void, interval = 1000): () => void {
 	const crashes = () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("Rojo crashed!").length - 1 : 0);
 	let known = crashes();
-	fs.watchFile(log, { interval }, () => {
+	// fs.watchFile would miss a crash written before its own first look at the file.
+	const watch = setInterval(() => {
 		const found = crashes();
 		if (found > known) tell();
 		known = found;
-	});
-	return () => fs.unwatchFile(log);
+	}, interval);
+	return () => clearInterval(watch);
 }
 
 export function forge<Data = Session>(args: string[]): Result<Data> {
