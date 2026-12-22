@@ -183,6 +183,9 @@ jobs:
           restore-keys: |
             pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-
             pnpm-${{ runner.os }}-
+      # The store links to the projects that use it. Restored on Windows, those are links to files, not
+      # folders, which `pnpm store prune` fails to remove.
+      - run: rm -rf "$(pnpm store path)/projects"
       - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate pack --pack-destination "$RUNNER_TEMP"
       - run: npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/cli" "$RUNNER_TEMP"/create-baseplate-*.tgz
       - run: node .github/scripts/run-games.ts check
