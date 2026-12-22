@@ -113,7 +113,8 @@ export interface Created {
 }
 
 export interface Steps {
-	create(flags: string, dir: string): Promise<{ code: number | null; result?: Created }>;
+	/** Creates a game; with `toolingTests`, one that keeps the tests of its tooling, which its check then runs. */
+	create(flags: string, dir: string, toolingTests?: boolean): Promise<{ code: number | null; result?: Created }>;
 	mise(args: string[], dir: string): Promise<number | null>;
 	hooksPath(dir: string): Promise<string>;
 	/** The places `mise run play` takes by name: none in a game with one place. */
@@ -170,9 +171,9 @@ export async function checkGame(
 	flags: string,
 	dir: string,
 	steps: Pick<Steps, "create" | "mise" | "hooksPath">,
-	say: (line: string) => void = console.log,
+	{ toolingTests = false, say = console.log }: { toolingTests?: boolean; say?: (line: string) => void } = {},
 ): Promise<{ failure?: string; note?: string }> {
-	const created = await steps.create(flags, dir);
+	const created = await steps.create(flags, dir, toolingTests);
 	if (created.code !== 0) {
 		if (created.result?.created === true)
 			return { failure: "the first commit failed, so the game's check did; the report is above" };
@@ -257,7 +258,8 @@ export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, tem
 		rows.push(
 			await group(name, () =>
 				timed(name, async () => {
-					const checked = await checkGame(flags, dir, steps);
+					// The tooling is the same in every game, so one game of a batch runs its tests, unless the template did.
+					const checked = await checkGame(flags, dir, steps, { toolingTests: index === 0 && !batch.template });
 					if (checked.failure !== undefined) return checked;
 					const misplaced = steps.pathsMisplaced(dir);
 					if (misplaced.length > 0) {
@@ -439,12 +441,12 @@ if (import.meta.main) {
 	const gamesDir = path.resolve(need("GAMES_DIR"));
 	const templateDir = path.resolve(import.meta.dirname, "../../cli/template");
 	const cli = () => path.resolve(need("CLI"));
-	const create = async (flags: string, dir: string) => {
+	const create = async (flags: string, dir: string, toolingTests = false) => {
 		const { code, stdout } = await run(
 			process.env.CLI_NODE || process.execPath,
 			[cli(), dir, "--json", "--agents", "all", ...flags.split(" ").filter((flag) => flag !== "")],
 			process.cwd(),
-			{ quiet: true, env: { ...process.env, BASEPLATE_TOOLING_TESTS: "1" } },
+			{ quiet: true, env: { ...process.env, ...(toolingTests ? { BASEPLATE_TOOLING_TESTS: "1" } : {}) } },
 		);
 		const result = lastJson(stdout);
 		if (result === undefined) console.log(stdout);
