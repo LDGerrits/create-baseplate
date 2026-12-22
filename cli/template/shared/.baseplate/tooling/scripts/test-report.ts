@@ -12,7 +12,7 @@ export interface EngineLine {
 }
 
 export const JEST_FAILED = "Jest: tests failed";
-const WAITED = /timed out|gave up after/i;
+const WAITED = /timed out|gave up after|reached wall-clock cap/i;
 export const LOOPED = /Script timeout: exhausted/;
 
 const errorsIn = (output: EngineLine[]) =>
