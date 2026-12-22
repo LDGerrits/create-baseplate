@@ -33,8 +33,6 @@ It asks a few questions, in Luau or roblox-ts, installs every tool and makes the
 
 Already have a game? Run the same command in its folder. Your code stays as it is, and the check fails only on new problems.
 
-> Not published to npm yet.
-
 ## It checks its own work
 
 Each file your agent writes is checked at once, and before it finishes, `mise run check` runs lint, types, tests, UI pictures and a boot of the game in seconds. Hooks run it for the agent, so it can't skip it.
