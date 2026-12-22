@@ -20,13 +20,9 @@ const names = (list: KitName[] | undefined, model: Model) =>
 
 export function kitMise(language: Language, kit: Kit, model: Model): string {
 	const mise = fs.readFileSync(path.join(templateBase(language), "mise.toml"), "utf8");
-	const gone = new Set(
-		kit.entries
-			.filter((entry) => !holds(model, entry.when))
-			.flatMap((entry) => /^tooling-(.+)$/.exec(entry.name)?.[1] ?? []),
-	);
+	const gone = kit.entries.filter((entry) => !holds(model, entry.when)).flatMap((entry) => entry.paths ?? []);
 	return withoutPathEntries(onlyTools(mise, names(kit.tools, model)), (entry) =>
-		[...gone].some((group) => entry.endsWith(`/packages/${group}/node_modules/.bin`)),
+		gone.some((folder) => entry.includes(`/${folder}/`)),
 	);
 }
 
