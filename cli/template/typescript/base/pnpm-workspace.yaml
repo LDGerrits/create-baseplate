@@ -2,10 +2,10 @@ nodeLinker: hoisted
 
 # eslint-plugin-roblox-ts pins an older typescript-eslint that rejects TypeScript 6.
 overrides:
-  "@typescript-eslint/utils": "8.72.1"
-  "@typescript-eslint/type-utils": "8.72.1"
-  "@typescript-eslint/typescript-estree": "8.72.1"
-  "@typescript-eslint/parser": "8.72.1"
+  "@typescript-eslint/utils": "8.75.0"
+  "@typescript-eslint/type-utils": "8.75.0"
+  "@typescript-eslint/typescript-estree": "8.75.0"
+  "@typescript-eslint/parser": "8.75.0"
 
 minimumReleaseAge: 20160
 # `mise run upgrade` runs the latest create-baseplate, which pnpm dlx would otherwise refuse for two weeks

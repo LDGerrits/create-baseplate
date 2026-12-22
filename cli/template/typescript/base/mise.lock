@@ -3,49 +3,49 @@
 lockfile_version = 4
 
 [[tools."aqua:Kampfkarren/selene"]]
-version = "0.32.0"
+version = "0.33.0"
 backend = "aqua:Kampfkarren/selene"
-specifiers = ["0.32.0"]
+specifiers = ["0.33.0"]
 
 [tools."aqua:Kampfkarren/selene"."platforms.linux-x64"]
-checksum = "sha256:d3773393578580074386e69337d35b7acddfbaa9fc38964c07fa3e28436ade9b"
+checksum = "sha256:713a9c35758e51ca008a00f6fdc2bdfe36504a04212f06e63013fa5a6fe41168"
 checksum_source = "mise-versions"
-url = "https://github.com/Kampfkarren/selene/releases/download/0.32.0/selene-0.32.0-linux.zip"
-url_api = "https://api.github.com/repos/Kampfkarren/selene/releases/assets/604285118"
+url = "https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.33.0-linux.zip"
+url_api = "https://api.github.com/repos/Kampfkarren/selene/releases/assets/814219134"
 
 [tools."aqua:Kampfkarren/selene"."platforms.macos-arm64"]
-checksum = "sha256:d8aa4701530a81334836f9c5e3bf38b91f633d9ad88f4d15cf29f63fe8589dc0"
+checksum = "sha256:f320eede54718c3c64239c435aedbecf26bd76fc9841cd5fd5b77622057ac37d"
 checksum_source = "mise-versions"
-url = "https://github.com/Kampfkarren/selene/releases/download/0.32.0/selene-0.32.0-macos.zip"
-url_api = "https://api.github.com/repos/Kampfkarren/selene/releases/assets/604285189"
+url = "https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.33.0-macos.zip"
+url_api = "https://api.github.com/repos/Kampfkarren/selene/releases/assets/814219491"
 
 [tools."aqua:Kampfkarren/selene"."platforms.windows-x64"]
-checksum = "sha256:c8b693de81d0ddc11490d8e1170dd98d775c2b21431144bd8286f738ef416109"
+checksum = "sha256:6f8f04a0958bc2a68ba7c2498db38395f31621c871d9a39a34d3d864e6b12795"
 checksum_source = "mise-versions"
-url = "https://github.com/Kampfkarren/selene/releases/download/0.32.0/selene-0.32.0-windows.zip"
-url_api = "https://api.github.com/repos/Kampfkarren/selene/releases/assets/604285158"
+url = "https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.33.0-windows.zip"
+url_api = "https://api.github.com/repos/Kampfkarren/selene/releases/assets/814219348"
 
 [[tools."aqua:biomejs/biome"]]
-version = "2.6.6"
+version = "2.6.11"
 backend = "aqua:biomejs/biome"
-specifiers = ["2.6.6"]
+specifiers = ["2.6.11"]
 
 [tools."aqua:biomejs/biome"."platforms.linux-x64"]
-checksum = "sha256:69ca8e9ff548091b2bfbd178d6f73142b483a5257b07854de702c68fb7f8c06b"
-url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.6/biome-linux-x64"
-url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/717269715"
+checksum = "sha256:c94c3ec02725db5bbeef2904990238f0321e8ba7c6a9f98b94f294719b0d3173"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-linux-x64"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/870454254"
 provenance = "github-attestations"
 
 [tools."aqua:biomejs/biome"."platforms.macos-arm64"]
-checksum = "sha256:dec6124a5e3ea475e8625a7a85b5a2ec939c1077624f95b78cfc1cb96199fab1"
-url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.6/biome-darwin-arm64"
-url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/717269720"
+checksum = "sha256:d8242c51befc5685867cf6d103455e67a54a3de203f2287887806a95352f3f2b"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-darwin-arm64"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/870454261"
 provenance = "github-attestations"
 
 [tools."aqua:biomejs/biome"."platforms.windows-x64"]
-checksum = "sha256:d3aac0b55e1b52ce586892b7c64de6bd2fc3774fe5b71129426af92c8a3c0571"
-url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.6/biome-win32-x64.exe"
-url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/717269713"
+checksum = "sha256:e9d5bfdb7fbcad553b1b3633b2001c6bba7d0c231c59618aaca8e749d3b7eb07"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-win32-x64.exe"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/870454257"
 provenance = "github-attestations"
 
 [[tools."aqua:rhysd/actionlint"]]
@@ -141,73 +141,73 @@ url_api = "https://api.github.com/repos/Anime-Vanguards/r-object/releases/assets
 provenance = "github-attestations"
 
 [[tools."github:JohnnyMorganz/StyLua"]]
-version = "2.6.0"
+version = "2.7.0"
 backend = "github:JohnnyMorganz/StyLua"
-specifiers = ["2.6.0"]
+specifiers = ["v2.7.0"]
 
 [tools."github:JohnnyMorganz/StyLua"."platforms.linux-x64"]
-checksum = "sha256:a485f72bbfa22e4642e77a84b5edc2611a5cab7477b34e2e709dd8f78e919895"
-url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v2.6.0/stylua-linux-x86_64.zip"
-url_api = "https://api.github.com/repos/JohnnyMorganz/StyLua/releases/assets/628184704"
+checksum = "sha256:0614b17b21f02f8ac6f39723c5a2f1920c3421ecefa4e5a79e0e7a871d821849"
+url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v2.7.0/stylua-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/JohnnyMorganz/StyLua/releases/assets/875064630"
 provenance = "github-attestations"
 
 [tools."github:JohnnyMorganz/StyLua"."platforms.macos-arm64"]
-checksum = "sha256:dab9b66d340ca5ffc8225211f1dcf89b84783e09b8cbec8c518497eba81f3c42"
-url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v2.6.0/stylua-macos-aarch64.zip"
-url_api = "https://api.github.com/repos/JohnnyMorganz/StyLua/releases/assets/628185466"
+checksum = "sha256:34490cc709eecb943296cd4604580a723d875d456a61cf7403875bfd49e486dc"
+url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v2.7.0/stylua-macos-aarch64.zip"
+url_api = "https://api.github.com/repos/JohnnyMorganz/StyLua/releases/assets/875066832"
 provenance = "github-attestations"
 
 [tools."github:JohnnyMorganz/StyLua"."platforms.windows-x64"]
-checksum = "sha256:fd13b4014e3b779c244bbc03f2c282e357f15bc526de6a6fa5ecbc447538313c"
-url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v2.6.0/stylua-windows-x86_64.zip"
-url_api = "https://api.github.com/repos/JohnnyMorganz/StyLua/releases/assets/628186216"
+checksum = "sha256:137708771affeb81cafae6f16fdc34c8c180a9948f7fb1782379bc46edc43c50"
+url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v2.7.0/stylua-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/JohnnyMorganz/StyLua/releases/assets/875069788"
 provenance = "github-attestations"
 
 [[tools."github:JohnnyMorganz/luau-lsp"]]
-version = "1.70.1"
+version = "1.71.0"
 backend = "github:JohnnyMorganz/luau-lsp"
-specifiers = ["1.70.1"]
+specifiers = ["1.71.0"]
 
 [tools."github:JohnnyMorganz/luau-lsp"."platforms.linux-x64"]
-checksum = "sha256:1a2ea1ae4f98f8946cefd970a4b54853e11ab4775e6932faa7f60cf920346567"
-url = "https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.70.1/luau-lsp-linux-x86_64.zip"
-url_api = "https://api.github.com/repos/JohnnyMorganz/luau-lsp/releases/assets/593447145"
+checksum = "sha256:8da6ed202c577bca5907ba40d43eb8f50c8807f427a866622c8831fdc11418c2"
+url = "https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.71.0/luau-lsp-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/JohnnyMorganz/luau-lsp/releases/assets/876554766"
 provenance = "github-attestations"
 
 [tools."github:JohnnyMorganz/luau-lsp"."platforms.macos-arm64"]
-checksum = "sha256:7d3936e8dec6dc77547abd061d2e950da392562a5f94858b880f23dba50d84cd"
-url = "https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.70.1/luau-lsp-macos.zip"
-url_api = "https://api.github.com/repos/JohnnyMorganz/luau-lsp/releases/assets/593464311"
+checksum = "sha256:612629aebc90b80d5925409d42958bacbca4921879ed01474308af1324dea726"
+url = "https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.71.0/luau-lsp-macos.zip"
+url_api = "https://api.github.com/repos/JohnnyMorganz/luau-lsp/releases/assets/876618523"
 provenance = "github-attestations"
 
 [tools."github:JohnnyMorganz/luau-lsp"."platforms.windows-x64"]
-checksum = "sha256:64225b9738102a30de6ee09fb28e5a3827edc402ecf2a6364af570312468159f"
-url = "https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.70.1/luau-lsp-win64.zip"
-url_api = "https://api.github.com/repos/JohnnyMorganz/luau-lsp/releases/assets/593457539"
+checksum = "sha256:161e790671463b39b2f5060df1846c2e7cb1caa62bb579d0e49c695045cf1693"
+url = "https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.71.0/luau-lsp-win64.zip"
+url_api = "https://api.github.com/repos/JohnnyMorganz/luau-lsp/releases/assets/876564793"
 provenance = "github-attestations"
 
 [[tools."github:howmanyslop/sloptor"]]
-version = "3.0.0"
+version = "3.0.3"
 backend = "github:howmanyslop/sloptor"
-specifiers = ["3.0.0"]
+specifiers = ["v3.0.3"]
 
 [tools."github:howmanyslop/sloptor"."platforms.linux-x64"]
-checksum = "sha256:e18e125e23f15fab4494f312b5feb70a655c7fcd0156dfa4813e151a56227b3d"
+checksum = "sha256:169ce075fa0f04e4c63c75e29a3f56db73d8677f47304ebe7831003438b92f90"
 checksum_source = "mise-versions"
-url = "https://github.com/howmanyslop/sloptor/releases/download/v3.0.0/sloptor-v3.0.0-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/howmanyslop/sloptor/releases/assets/847729408"
+url = "https://github.com/howmanyslop/sloptor/releases/download/v3.0.3/sloptor-v3.0.3-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/howmanyslop/sloptor/releases/assets/906201508"
 
 [tools."github:howmanyslop/sloptor"."platforms.macos-arm64"]
-checksum = "sha256:bbe6f217ba23f9d8b08031ffa4ed908554eacc78c710f944bfcba05ceadbc933"
+checksum = "sha256:cc626107a4b82f4a74e18fdc0c70790acdae318fa934267d08c3dcf756027bc1"
 checksum_source = "mise-versions"
-url = "https://github.com/howmanyslop/sloptor/releases/download/v3.0.0/sloptor-v3.0.0-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/howmanyslop/sloptor/releases/assets/847729409"
+url = "https://github.com/howmanyslop/sloptor/releases/download/v3.0.3/sloptor-v3.0.3-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/howmanyslop/sloptor/releases/assets/906201511"
 
 [tools."github:howmanyslop/sloptor"."platforms.windows-x64"]
-checksum = "sha256:f78e7fa9119c25da105632f69b784dbfaa99c3134c5589bac7a72e2dd31e1d70"
+checksum = "sha256:6fceea3dbceac59a1829491f9e41ad3b9d8616688b8491427eae757ef9ac72c2"
 checksum_source = "mise-versions"
-url = "https://github.com/howmanyslop/sloptor/releases/download/v3.0.0/sloptor-v3.0.0-windows-amd64.zip"
-url_api = "https://api.github.com/repos/howmanyslop/sloptor/releases/assets/847729496"
+url = "https://github.com/howmanyslop/sloptor/releases/download/v3.0.3/sloptor-v3.0.3-windows-amd64.zip"
+url_api = "https://api.github.com/repos/howmanyslop/sloptor/releases/assets/906201600"
 
 [[tools."github:kennethloeffler/rbx-merge"]]
 version = "0.2.0"
@@ -233,27 +233,27 @@ url_api = "https://api.github.com/repos/kennethloeffler/rbx-merge/releases/asset
 provenance = "github-attestations"
 
 [[tools."github:lune-org/lune"]]
-version = "0.11.1"
+version = "0.11.2"
 backend = "github:lune-org/lune"
-specifiers = ["0.11.1"]
+specifiers = ["v0.11.2"]
 
 [tools."github:lune-org/lune"."platforms.linux-x64"]
-checksum = "sha256:39859282ce677fce19e6eb45c37596a90a25c324c95b4e7e02d428b6cae294a1"
+checksum = "sha256:319d7ffaca3a0c18ce3bea918f05a9c4d92baec66b9dde4b497d528bdead6b7e"
 checksum_source = "mise-versions"
-url = "https://github.com/lune-org/lune/releases/download/v0.11.1/lune-0.11.1-linux-x86_64.zip"
-url_api = "https://api.github.com/repos/lune-org/lune/releases/assets/662020558"
+url = "https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip"
+url_api = "https://api.github.com/repos/lune-org/lune/releases/assets/812301563"
 
 [tools."github:lune-org/lune"."platforms.macos-arm64"]
-checksum = "sha256:0592c9b37c06f208f7d90e5d750e76101b9ba6191cd693ef34667f4f1f1063d4"
+checksum = "sha256:36f4fddf552d1f18d33dfde431085a57a849f4f76b400dcaeca4d81a95557593"
 checksum_source = "mise-versions"
-url = "https://github.com/lune-org/lune/releases/download/v0.11.1/lune-0.11.1-macos-aarch64.zip"
-url_api = "https://api.github.com/repos/lune-org/lune/releases/assets/662020552"
+url = "https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-macos-aarch64.zip"
+url_api = "https://api.github.com/repos/lune-org/lune/releases/assets/812301560"
 
 [tools."github:lune-org/lune"."platforms.windows-x64"]
-checksum = "sha256:83f1dc29d9e35c494907521f2ca6561f6c204fdf6f1b06525d2e9fdd1e6b4301"
+checksum = "sha256:6d57c0becb358e5865abc60a5b8c442f4a48e3882439c6e7c39f24216b623790"
 checksum_source = "mise-versions"
-url = "https://github.com/lune-org/lune/releases/download/v0.11.1/lune-0.11.1-windows-x86_64.zip"
-url_api = "https://api.github.com/repos/lune-org/lune/releases/assets/662020551"
+url = "https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/lune-org/lune/releases/assets/812301557"
 
 [[tools."github:rojo-rbx/rojo"]]
 version = "7.7.1"
@@ -279,41 +279,41 @@ url_api = "https://api.github.com/repos/rojo-rbx/rojo/releases/assets/604959014"
 provenance = "github-attestations"
 
 [[tools.node]]
-version = "24.22.1"
+version = "24.24.0"
 backend = "core:node"
-specifiers = ["24.22.1"]
+specifiers = ["24.24.0"]
 
 [tools.node."platforms.linux-x64"]
-checksum = "sha256:eb6728e77c576a35162c122c45ccadf224d89ff00abc8dae46cc2897c6002d7c"
-url = "https://nodejs.org/dist/v24.22.1/node-v24.22.1-linux-x64.tar.gz"
+checksum = "sha256:dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937"
+url = "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.gz"
 
 [tools.node."platforms.macos-arm64"]
-checksum = "sha256:89c682593d76cd44233fa53b1563264e7de9cbb189cad169135c5b4fadfbc0a7"
-url = "https://nodejs.org/dist/v24.22.1/node-v24.22.1-darwin-arm64.tar.gz"
+checksum = "sha256:a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14"
+url = "https://nodejs.org/dist/v24.24.0/node-v24.24.0-darwin-arm64.tar.gz"
 
 [tools.node."platforms.windows-x64"]
-checksum = "sha256:d2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5"
-url = "https://nodejs.org/dist/v24.22.1/node-v24.22.1-win-x64.zip"
+checksum = "sha256:97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc"
+url = "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip"
 
 [[tools.pnpm]]
-version = "12.18.0"
+version = "12.28.0"
 backend = "aqua:pnpm/pnpm"
-specifiers = ["12.18.0"]
+specifiers = ["12.28.0"]
 
 [tools.pnpm."platforms.linux-x64"]
-checksum = "sha256:3726060e236c0db3e7124c0a5af123c840ba0cb76682149b63ea0baf290017c2"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.18.0/pnpm-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/711505542"
+checksum = "sha256:1ff4db79e0b3d029189e7c1ae8e23e7de1ea0136f180e7e87fcbb283af1e0ee4"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/847341906"
 provenance = "github-attestations"
 
 [tools.pnpm."platforms.macos-arm64"]
-checksum = "sha256:9b647f634d7e8f23162c9d3d1d0e0950d1152402ca0f4c331583ed7c75cd3706"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.18.0/pnpm-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/711505537"
+checksum = "sha256:225ea13d30ad851f9a73ef71afb5b99e23516d6ec53ba53f1766d370ef0f3e1c"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/847341901"
 provenance = "github-attestations"
 
 [tools.pnpm."platforms.windows-x64"]
-checksum = "sha256:dfe2123affd2ed4be280ba7ab4678c0fae130b4936fabefa9b1675b60514ef7c"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.18.0/pnpm-win32-x64.zip"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/711505547"
+checksum = "sha256:5082ff8539cf12b5a47e860c70e474659c9947c0ef73a57dcc8f4dd1ea85c61a"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-win32-x64.zip"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/847341893"
 provenance = "github-attestations"

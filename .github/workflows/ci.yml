@@ -34,9 +34,9 @@ jobs:
           # changeset compares with the base branch: the full history brings origin/<base> along,
           # since persist-credentials: false leaves no token for a later git fetch.
           fetch-depth: 0
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.8
+          version: 2026.12.14
       - run: node .github/scripts/check-mise-pins.ts
       - run: mise run ci
       - name: Check for a changeset
@@ -68,9 +68,9 @@ jobs:
           persist-credentials: false
           # A pull request's merge commit and both its parents, to list what the pull request changes.
           fetch-depth: 2
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.8
+          version: 2026.12.14
       - id: generate
         run: |
           if [ "$EVENT" = pull_request ]; then
@@ -102,9 +102,9 @@ jobs:
           path: ${{ runner.temp }}/mesa-debs
           key: ${{ steps.mesa.outputs.key }}
       - run: sh cli/template/shared/.baseplate/tooling/scripts/mesa.sh start
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.8
+          version: 2026.12.14
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
@@ -168,9 +168,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.8
+          version: 2026.12.14
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
@@ -213,9 +213,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.8
+          version: 2026.12.14
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
@@ -269,9 +269,9 @@ jobs:
           path: ${{ runner.temp }}/mesa-debs
           key: ${{ steps.mesa.outputs.key }}
       - run: sh cli/template/shared/.baseplate/tooling/scripts/mesa.sh start
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.11.8
+          version: 2026.12.14
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
