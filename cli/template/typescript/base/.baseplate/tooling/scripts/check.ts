@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { hintsFor } from "../hooks/hints.ts";
+import { hintsFor, ownProblems } from "../hooks/hints.ts";
 import { mappedIn } from "../lib/game.ts";
 import {
 	editorProblems,
@@ -176,4 +176,4 @@ const steps: Step[] = [
 	},
 ];
 
-await runCheck(model, steps, { hints: (output) => hintsFor(output, mappedIn(model)) });
+await runCheck(model, steps, { hints: (output) => hintsFor(output, mappedIn(model)), own: ownProblems });
