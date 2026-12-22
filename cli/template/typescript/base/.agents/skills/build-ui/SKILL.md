@@ -11,7 +11,6 @@ The UI is React, from `@rbxts/react`. After starting Flamework, `src/client/runt
 
 A story, `<component>.story.tsx` beside its component, renders it alone with `CreateReactStory` from `@rbxts/ui-labs`, and gives it what it shows through its controls. Copy one that's there. Give a component each state it shows (open, empty, a count) as a prop, so a story's controls reach it and its picture shows it.
 
-- A story renders inside a `Frame`, so a component whose root is a `ScreenGui` draws nothing there.
 - Put the providers the component reads around it. Without `<RemProvider>`, `useRem` gives the same sizes at every `--viewport`, so a phone's picture shows them too large.
 
 ## Look at it
