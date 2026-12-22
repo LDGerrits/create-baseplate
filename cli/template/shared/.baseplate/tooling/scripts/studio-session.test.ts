@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dev, type Host, open, parseResult, type Result, restart, stop, studiosIn, sync } from "./studio-session.ts";
+import {
+	dev,
+	type Host,
+	open,
+	parseResult,
+	type Result,
+	restart,
+	stop,
+	studiosIn,
+	sync,
+	warningsIn,
+} from "./studio-session.ts";
 
 const PLACE = "/home/me/my-game/build/my-game.world.rbxl";
 
@@ -20,7 +31,7 @@ const none = (): Result => ({ status: 3, ok: false, error: { code: "not_running"
 
 function fakeHost(
 	answers: Record<string, Result[]>,
-	record?: { sessionId: string },
+	record?: { sessionId?: string },
 	attach: number[] = [0],
 	studios: string[] | null = ["id-1"],
 	others: { id: string; name?: string }[] = [],
@@ -30,13 +41,14 @@ function fakeHost(
 	const attached: string[][] = [];
 	let saved = record;
 	const host: Host = {
-		forge: (args) => {
+		forge: <Data>(args: string[]) => {
 			calls.push(args);
 			const queue = answers[args.join(" ")];
 			const next = queue?.shift() ?? (args[0] === "status" ? none() : undefined);
 			if (next === undefined) throw new Error(`unexpected forge ${args.join(" ")}`);
-			return next;
+			return next as Result<Data>;
 		},
+		sleep: async () => {},
 		attach: (args) => {
 			attached.push(args);
 			return attach.shift() ?? 0;
@@ -46,6 +58,7 @@ function fakeHost(
 		write: (value) => {
 			saved = value;
 		},
+		warnings: () => [],
 		hasWorld: true,
 		log: (line) => lines.push(line),
 	};
@@ -93,32 +106,39 @@ test("open clears a killed session's leftovers with --force, once", async () => 
 	assert.deepEqual(fake.calls.at(-1), ["up", "--studio", "--syncback", "--force"]);
 });
 
-test("open goes on with a Studio that opened but never connected, and says how its saves reach world/", async () => {
-	const failed = (): Result => ({
-		status: 1,
-		ok: false,
-		error: { code: "studio_launch_failed", message: "Roblox Studio did not open the place within 180 s." },
-	});
-	const opening = session("s5");
-	(opening.data?.services?.studio as { status: string }).status = "opening";
-	const fake = fakeHost({ "up --studio --syncback": [failed()], status: [none(), opening] });
+test("open passes on what forge warns of, such as code that may not be in Studio", async () => {
+	const warning = '{"event":{"message":"Auto-connect is off.","type":"warning"},"type":"event"}';
+	const step = '{"event":{"name":"rojo build","status":"started","type":"step"},"type":"event"}';
+	const fake = fakeHost({ "up --studio --syncback": [session("s5", null, { started: true })] });
+	const { forge } = fake.host;
+	let log = `not JSON\n${warning.replace("Auto-connect is off.", "From an earlier session.")}\n`;
+	fake.host.warnings = () => warningsIn(log);
+	fake.host.forge = (args) => {
+		if (args[0] === "up") log += `${step}\n${warning}\n${warning}\n`;
+		return forge(args);
+	};
 	assert.equal(await open(fake.host), 0);
-	assert.deepEqual(fake.saved(), { sessionId: "s5" });
-	const text = fake.lines.join("\n");
-	assert.match(text, /studio_id "id-1"/);
-	assert.match(text, /without the game's code/);
-	assert.match(text, /save_place/);
+	assert.equal(fake.lines.filter((line) => line === "Auto-connect is off.").length, 1);
+	assert.ok(!fake.lines.includes("From an earlier session."));
+});
 
-	const closed = session("s6");
-	(closed.data?.services?.studio as { status: string }).status = "closed";
-	const never = fakeHost({
-		"up --studio --syncback": [failed()],
-		status: [none(), closed, closed],
-		down: [{ status: 0, ok: true }],
-	});
-	assert.equal(await open(never.host), 1);
-	assert.deepEqual(never.calls.at(-1), ["down"]);
-	assert.match(never.lines.join("\n"), /Couldn't open Studio: Roblox Studio did not open/);
+test("a session whose open was stopped halfway is still its own, unless a terminal holds it", async () => {
+	const halfway = fakeHost({ "up --studio --syncback": [] });
+	await assert.rejects(open(halfway.host), /unexpected forge up/);
+	assert.deepEqual(halfway.saved(), {});
+
+	const ended = fakeHost({ status: [session("s6")], down: [{ status: 0, ok: true }] }, {});
+	assert.equal(stop(ended.host), 0);
+	assert.deepEqual(ended.calls.at(-1), ["down"]);
+	assert.equal(ended.saved(), undefined);
+
+	const again = fakeHost({ status: [session("s6")], "up --studio --syncback": [session("s6")] }, {});
+	assert.equal(await open(again.host), 0);
+	assert.deepEqual(again.saved(), { sessionId: "s6" });
+
+	const held = fakeHost({ status: [session("s6", "start")] }, {});
+	assert.equal(stop(held.host), 0);
+	assert.ok(!held.calls.some((args) => args[0] === "down"));
 });
 
 test("open without a world doesn't sync back", async () => {
@@ -247,21 +267,28 @@ test("studiosIn picks the Studios that have the place open, and the others", () 
 	assert.deepEqual(studiosIn("not json", "x"), { ids: [], others: [] });
 });
 
-test("sync says how to start a session when none is, and prints only what stopped it", () => {
+test("sync says how to start a session when none is, and prints only what stopped it", async () => {
 	const none = fakeHost({ status: [{ status: 3, ok: false }] });
-	assert.equal(sync(none.host), 1);
+	assert.equal(await sync(none.host), 1);
 	assert.match(none.lines.join("\n"), /mise run studio/);
-
-	const fine = fakeHost({ status: [session("s1")], save: [{ status: 0, ok: true }], sync: [{ status: 0, ok: true }] });
-	assert.equal(sync(fine.host), 0);
-	assert.deepEqual(fine.lines, []);
 
 	const unsaved = fakeHost({
 		status: [session("s1")],
-		save: [{ status: 1, ok: false, error: { message: "The operation was aborted." } }],
+		save: [
+			{
+				status: 1,
+				ok: false,
+				error: {
+					message: "Could not assemble the captured place.",
+					hint: "Run it again.",
+					details: { message: "Workspace.Tower.Attributes cannot be decoded: invalid value type: 37" },
+				},
+			},
+		],
 	});
-	assert.equal(sync(unsaved.host), 1);
-	assert.match(unsaved.lines.join("\n"), /operation was aborted[\s\S]*Ctrl\+S/);
+	assert.equal(await sync(unsaved.host), 1);
+	assert.match(unsaved.lines.join("\n"), /Workspace\.Tower\.Attributes[\s\S]*ObjectValue[\s\S]*Ctrl\+S/);
+	assert.doesNotMatch(unsaved.lines.join("\n"), /Run it again/);
 
 	const refused = fakeHost({
 		status: [session("s1")],
@@ -278,20 +305,47 @@ test("sync says how to start a session when none is, and prints only what stoppe
 			},
 		],
 	});
-	assert.equal(sync(refused.host), 1);
+	assert.equal(await sync(refused.host), 1);
 	assert.equal(refused.lines.join("\n"), "names must be unique:\n  Workspace.Tower");
 });
 
-test("sync takes what Studio itself last saved when Studio never connected, since forge can't make it save", () => {
-	const opening = () => {
-		const status = session("s1");
-		(status.data?.services?.studio as { status: string }).status = "opening";
-		return status;
-	};
-	const fine = fakeHost({ status: [opening()], syncback: [{ status: 0, ok: true }] });
-	assert.equal(sync(fine.host), 0);
-	assert.deepEqual(fine.calls, [["status"], ["syncback"]]);
-	assert.match(fine.lines.join("\n"), /what Studio itself last saved[\s\S]*save_place/);
+test("sync waits for the session's own syncback of that save, and asks for one when it failed or never came", async () => {
+	const saved: Result = { status: 0, ok: true, data: { mtime: "2026-01-01T10:00:00.000Z" } as Result["data"] };
+	const syncback = (status: string, at: string, ok = true): Result => ({
+		status: 0,
+		ok: true,
+		data: { services: { syncback: { status, lastRun: { at, durationMs: 800, ok } } } },
+	});
+	const before = "2026-01-01T09:59:59.000Z";
+	const after = "2026-01-01T10:00:01.200Z";
+	const passed = fakeHost({
+		status: [session("s1"), syncback("watching", before), syncback("running", before), syncback("watching", after)],
+		save: [saved],
+	});
+	assert.equal(await sync(passed.host), 0);
+	assert.deepEqual(passed.lines, []);
+	assert.deepEqual(
+		passed.calls.map(([command]) => command),
+		["status", "save", "status", "status", "status"],
+	);
+
+	const failed = fakeHost({
+		status: [session("s1"), syncback("watching", after, false)],
+		save: [saved],
+		sync: [{ status: 1, ok: false, error: { message: "Rojo failed." } }],
+	});
+	assert.equal(await sync(failed.host), 1);
+	assert.deepEqual(failed.lines, ["Rojo failed."]);
+
+	const lost = { warnings: [{ service: "Workspace", property: "CollisionGroups" }] } as Result["data"];
+	const unwatched = fakeHost({
+		status: [session("s1")],
+		save: [{ status: 0, ok: true, data: lost }],
+		sync: [{ status: 0, ok: true }],
+	});
+	assert.equal(await sync(unwatched.host), 0);
+	assert.deepEqual(unwatched.calls.at(-1), ["sync"]);
+	assert.match(unwatched.lines.join("\n"), /can't read Workspace\.CollisionGroups[\s\S]*Ctrl\+S/);
 });
 
 test("in a game Studio keeps the world of, open names the user's places as where the map is", async () => {

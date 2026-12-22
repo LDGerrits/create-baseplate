@@ -1,6 +1,7 @@
 // A session belongs to whoever started it. `mise run studio` records the session it started in
-// .forge/studio-session.json, and `studio:stop` ends only that one, and only while no `mise run dev`
-// terminal has joined it (forge marks the parts such a terminal holds as owned by "start").
+// .forge/studio-session.json (without its id until Studio is open, so a run stopped halfway still owns
+// what it started), and `studio:stop` ends only that one, and only while no `mise run dev` terminal has
+// joined it (forge marks the parts such a terminal holds as owned by "start").
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,10 +11,9 @@ import { announceUpdate } from "../lib/updates.ts";
 import { realHost as machine, studioLauncher } from "./studio-mcp.ts";
 
 const RECORD = ".forge/studio-session.json";
+const LOG = ".forge/logs/supervisor.log";
 /** forge's exit code when what a killed session left can't be verified as gone yet. */
 const CLEANUP = 6;
-/** forge's error when Studio didn't report back in time, whether or not it opened. */
-const NOT_CONNECTED = "studio_launch_failed";
 /** forge's exit code when no session is running. */
 const NONE = 3;
 /** forge's exit code when the Rojo plugin in Studio can't talk to the game's Rojo. */
@@ -28,7 +28,13 @@ interface Part {
 interface Session {
 	sessionId?: string;
 	started?: boolean;
-	services?: { studio?: Part; rojo?: Part; compiler?: Part };
+	services?: { studio?: Part; rojo?: Part; compiler?: Part; syncback?: Part & { lastRun?: Run } };
+}
+/** One syncback: when it ended, and how long it took. */
+interface Run {
+	at: string;
+	durationMs: number;
+	ok: boolean;
 }
 export interface Result<Data = Session> {
 	status: number;
@@ -38,20 +44,26 @@ export interface Result<Data = Session> {
 		code?: string;
 		message?: string;
 		hint?: string;
-		details?: { hooks?: { ok?: boolean; outputTail?: string[] }[]; outputTail?: string[] };
+		details?: { hooks?: { ok?: boolean; outputTail?: string[] }[]; outputTail?: string[]; message?: string };
 	};
+}
+interface Owned {
+	sessionId?: string;
 }
 
 export interface Host {
-	forge: (args: string[]) => Result;
+	forge: <Data = Session>(args: string[]) => Result<Data>;
 	attach: (args: string[]) => number;
-	read: () => { sessionId: string } | undefined;
-	write: (record: { sessionId: string } | undefined) => void;
+	read: () => Owned | undefined;
+	write: (record: Owned | undefined) => void;
+	sleep: (ms: number) => Promise<void>;
 	/**
 	 * The ids of the Studios the Studio MCP lists with this place file, once one is listed ([] if none
 	 * in time), and the other Studios it lists: the user's own places.
 	 */
 	findStudio: (file: string) => Promise<{ ids: string[]; others: Studio[] } | undefined>;
+	/** What the sessions here have warned of, oldest first. */
+	warnings: () => string[];
 	hasWorld: boolean;
 	log: (line: string) => void;
 }
@@ -65,8 +77,13 @@ export function parseResult<Data = Session>(stdout: string, status: number, fall
 	if (line === undefined) {
 		return { status, ok: false, error: { message: stdout.trim() || fallback || `forge exited ${status}` } };
 	}
-	const result = JSON.parse(line) as Omit<Result<Data>, "status">;
-	return { ...result, status };
+	return { ...(JSON.parse(line) as Omit<Result<Data>, "status">), status };
+}
+
+/** The warnings in forge's log. `forge up` itself leaves out those from while Studio opens. */
+export function warningsIn(log: string): string[] {
+	const lines = log.split("\n").filter((line) => line.startsWith("{") && line.includes('"type":"warning"'));
+	return lines.map((line) => (JSON.parse(line) as { event: { message: string } }).event.message);
 }
 
 export function forge<Data = Session>(args: string[]): Result<Data> {
@@ -79,7 +96,7 @@ const realHost = (): Host => ({
 	attach: (args) => crossSpawn.sync("forge", args, { stdio: "inherit" }).status ?? 1,
 	read: () => {
 		try {
-			return JSON.parse(fs.readFileSync(RECORD, "utf8")) as { sessionId: string };
+			return JSON.parse(fs.readFileSync(RECORD, "utf8")) as Owned;
 		} catch {
 			return undefined;
 		}
@@ -91,12 +108,14 @@ const realHost = (): Host => ({
 			fs.writeFileSync(RECORD, `${JSON.stringify(record)}\n`);
 		}
 	},
+	sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 	findStudio,
+	warnings: () => (fs.existsSync(LOG) ? warningsIn(fs.readFileSync(LOG, "utf8")) : []),
 	hasWorld: fs.existsSync("world/default.project.json"),
 	log: (line) => console.log(line),
 });
 
-const ATTACH_MS = 120_000;
+const ATTACH_MS = 30_000;
 
 function findStudio(file: string): Promise<{ ids: string[]; others: Studio[] } | undefined> {
 	const launcher = studioLauncher(machine);
@@ -176,35 +195,46 @@ function retried<T>(host: Host, args: string[], run: (args: string[]) => T, stat
 	return run([...args, "--force"]);
 }
 
-const withCleanup = (host: Host, args: string[]): Result => retried(host, args, host.forge, (result) => result.status);
+function withCleanup(host: Host, args: string[]): Result {
+	const known = host.warnings().length;
+	const result = retried<Result>(host, args, host.forge, ({ status }) => status);
+	for (const warning of new Set(host.warnings().slice(known))) host.log(warning);
+	return result;
+}
 
 const PLUGIN_FIX =
 	"The Rojo plugin in Studio is from another version of Rojo: `mise run doctor` says how to replace it. Every project uses that plugin, so an agent asks the user first.";
 
-function failure(result: Result): string {
+const REFERENCE =
+	"An attribute there holds a reference to an instance, which can't be saved: use an ObjectValue instead.";
+
+function failure(result: Result<unknown>): string {
 	const error = result.error ?? {};
-	if (result.status === OTHER_PLUGIN) return [error.message, PLUGIN_FIX].filter(Boolean).join("\n");
-	return [error.message ?? `forge exited ${result.status}`, error.hint].filter(Boolean).join("\n");
+	const cause = error.details?.message;
+	const hint =
+		result.status === OTHER_PLUGIN
+			? PLUGIN_FIX
+			: cause?.includes("Attributes cannot be decoded")
+				? REFERENCE
+				: error.hint;
+	return [error.message ?? `forge exited ${result.status}`, cause, hint].filter(Boolean).join("\n");
 }
 
-const OWN_SAVE = "Save in Studio itself (Ctrl+S, or `save_place` in the Studio MCP), then run `mise run save`.";
+const isOwn = (record: Owned | undefined, session: Session | undefined) =>
+	record !== undefined &&
+	(record.sessionId === undefined ? !heldByTerminal(session) : record.sessionId === session?.sessionId);
 
-/**
- * The session `forge up` left running when Studio opened but never connected to it. Studio 0.751 and later refuse a
- * plugin's requests to 127.0.0.1, where rbx-forge 2.4.1 has its plugins look for the session.
- */
-function unconnected(host: Host, result: Result): Session | undefined {
-	if (result.error?.code !== NOT_CONNECTED || !host.hasWorld) return undefined;
-	const session = host.forge(["status"]).data;
-	return session?.services?.studio?.status === "opening" ? session : undefined;
-}
-
-/** Ends the session that opening Studio started before it failed: `stop` wouldn't know it as its own. */
+/** Ends the session that opening Studio started before it failed. */
 function endLeftover(host: Host, before: string | undefined): void {
 	const session = host.forge(["status"]).data;
-	if (session?.sessionId === undefined || session.sessionId === before || heldByTerminal(session)) return;
-	const down = withCleanup(host, ["down"]);
-	if (!down.ok) host.log(`Couldn't stop the session this started: ${failure(down)}`);
+	if (session?.sessionId !== undefined && session.sessionId !== before && !heldByTerminal(session)) {
+		const down = withCleanup(host, ["down"]);
+		if (!down.ok) {
+			host.log(`Couldn't stop the session this started: ${failure(down)}`);
+			return;
+		}
+	}
+	if (before === undefined) host.write(undefined);
 }
 
 async function announce(host: Host, file: string): Promise<number> {
@@ -216,7 +246,7 @@ async function announce(host: Host, file: string): Promise<number> {
 		);
 	} else if (ids.length === 0) {
 		host.log(
-			`Studio's MCP didn't list ${file} within two minutes. Check that Studio's MCP server is on (Assistant → … → Manage MCP Servers → Enable Studio as MCP server), then run \`mise run studio\` again.`,
+			`Studio's MCP didn't list ${file} within half a minute. Check that Studio's MCP server is on (Assistant → … → Manage MCP Servers → Enable Studio as MCP server), then run \`mise run studio\` again.`,
 		);
 		return 1;
 	} else {
@@ -239,20 +269,19 @@ function mapNote(others: Studio[] | undefined): string {
 
 export async function open(host: Host): Promise<number> {
 	const before = host.forge(["status"]).data?.sessionId;
+	if (before === undefined) host.write({});
+	host.log("Opening Studio: usually within half a minute, at most three.");
 	const result = withCleanup(host, ["up", "--studio", ...(host.hasWorld ? ["--syncback"] : [])]);
-	const alone = unconnected(host, result);
-	const session = result.ok ? result.data : alone;
-	if (session === undefined) {
+	const session = result.data;
+	if (!result.ok || session === undefined) {
 		host.log(`Couldn't open Studio: ${failure(result)}`);
 		endLeftover(host, before);
 		return 1;
 	}
 	const studio = session.services?.studio ?? {};
 	const file = path.basename(studio.place ?? "");
-	const recorded = host.read();
-	const started = session.started === true || (alone !== undefined && !heldByTerminal(alone));
-	const mine = started || recorded?.sessionId === session.sessionId;
-	if (started && session.sessionId !== undefined) host.write({ sessionId: session.sessionId });
+	const mine = session.started === true || isOwn(host.read(), session);
+	host.write(mine ? { sessionId: session.sessionId } : undefined);
 	host.log(
 		mine
 			? `Studio is open on ${file}, in a session you started: end it with \`mise run studio:stop\`.`
@@ -264,11 +293,7 @@ export async function open(host: Host): Promise<number> {
 		);
 	}
 	if ((await announce(host, file)) !== 0) return 1;
-	if (alone !== undefined) {
-		host.log(
-			`Studio opened but didn't connect to the session, so it has the world without the game's code, and \`mise run save\` can't make it save. ${OWN_SAVE} To try the code, use \`mise run play\`. Studio 0.751 and later refuse the address rbx-forge 2.4.1 uses (127.0.0.1); a newer rbx-forge may have fixed it.`,
-		);
-	} else if (host.hasWorld) host.log("Write Studio's edits into world/ with `mise run save`.");
+	if (host.hasWorld) host.log("Write Studio's edits into world/ with `mise run save`.");
 	return 0;
 }
 
@@ -282,7 +307,7 @@ export function stop(host: Host): number {
 		return 0;
 	}
 	const session = status.data;
-	if (recorded?.sessionId !== session?.sessionId) {
+	if (!isOwn(recorded, session)) {
 		host.log(
 			"This session wasn't started by `mise run studio` here (a `mise run dev` terminal or someone else did): left running.",
 		);
@@ -325,32 +350,59 @@ export async function restart(host: Host): Promise<number> {
 	return announce(host, path.basename(status.data?.services?.studio?.place ?? ""));
 }
 
+/** How long the session may take to notice a save (it looks twice a second) before a sync is asked for. */
+const NOTICE_MS = 5000;
+
+/**
+ * Waits for the syncback the session runs by itself after the save at `mtime`, and says whether it
+ * passed. Asking for one as well would leave the session's own rewriting world/ while the caller,
+ * and whatever it does next, reads it.
+ */
+async function syncedBySession(host: Host, mtime: string | undefined): Promise<boolean> {
+	if (mtime === undefined) return false;
+	for (let idle = 0; idle < NOTICE_MS; ) {
+		const { status, lastRun } = host.forge(["status"]).data?.services?.syncback ?? {};
+		// Both times are in whole milliseconds.
+		if (lastRun !== undefined && Date.parse(lastRun.at) - lastRun.durationMs + 5 >= Date.parse(mtime)) return lastRun.ok;
+		if (status !== "running") idle += 100;
+		await host.sleep(100);
+	}
+	return false;
+}
+
+/** `forge save`'s result, with what a plugin in Studio can't read, such as the collision groups. */
+interface Saved {
+	mtime?: string;
+	warnings?: { service: string; property: string }[];
+}
+
 /**
  * `mise run save`: saves Studio's place and syncs it into world/, printing only what went wrong, in
  * the words of the step that stopped it, rather than forge's JSON (whose hint to remove a failing
  * hook is wrong here: the hooks are what keep the sync from losing work).
  */
-export function sync(host: Host): number {
-	const status = host.forge(["status"]);
-	if (!status.ok) {
+export async function sync(host: Host): Promise<number> {
+	if (!host.forge(["status"]).ok) {
 		host.log(
 			"No forge session is running here, so there's no Studio to sync from: `mise run studio` opens one (agents), `mise run dev` (people).",
 		);
 		return 1;
 	}
-	const alone = status.data?.services?.studio?.status === "opening";
-	if (alone) {
+	const saved = host.forge<Saved>(["save"]);
+	if (!saved.ok) {
 		host.log(
-			"Studio isn't connected to the session, so this takes what Studio itself last saved. Changed something since? Save in Studio (Ctrl+S, or `save_place` in the Studio MCP) and run this again.",
+			`Couldn't save Studio's place: ${failure(saved)}\nWhat Studio saves itself (Ctrl+S, or \`save_place\` in the Studio MCP) also reaches world/.`,
 		);
-	} else {
-		const saved = host.forge(["save"]);
-		if (!saved.ok) {
-			host.log(`Couldn't save Studio's place: ${failure(saved)}\n${OWN_SAVE}`);
-			return 1;
-		}
+		return 1;
 	}
-	const synced = host.forge([alone ? "syncback" : "sync"]);
+	for (const { service, property } of saved.data?.warnings ?? []) {
+		host.log(
+			`This save can't read ${service}.${property}. If it changed, save in Studio itself too (Ctrl+S, or \`save_place\` in the Studio MCP): the session writes that save into world/ whole.`,
+		);
+	}
+	if (await syncedBySession(host, saved.data?.mtime)) return 0;
+	// Its result holds what the hooks and Rojo said, which a run of the session's own doesn't keep.
+	const synced = host.forge(["sync"]);
 	if (synced.ok) return 0;
 	const hooks = synced.error?.details?.hooks?.filter((hook) => hook.ok === false) ?? [];
 	const said = hooks.flatMap((hook) => hook.outputTail ?? []);
