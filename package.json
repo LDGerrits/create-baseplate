@@ -2,7 +2,7 @@
 	"name": "baseplate-monorepo",
 	"private": true,
 	"type": "module",
-	"packageManager": "pnpm@12.18.0",
+	"packageManager": "pnpm@12.30.1",
 	"scripts": {
 		"build": "turbo run build",
 		"check": "mise run check",
@@ -10,10 +10,10 @@
 		"release": "changeset publish"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.6",
-		"@changesets/cli": "3.0.3",
-		"@types/node": "24.19.2",
-		"turbo": "2.11.10",
+		"@biomejs/biome": "2.6.11",
+		"@changesets/cli": "3.2.0",
+		"@types/node": "24.19.5",
+		"turbo": "2.11.17",
 		"typescript": "6.0.3"
 	}
 }
