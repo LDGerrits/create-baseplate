@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
+import { contactSheet, readPng, writePng } from "../lib/contact-sheet.ts";
 import { PROFILESTORE_NOISE, silent } from "../lib/engine.ts";
 import { FLAGS, flagFor, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
@@ -118,7 +119,7 @@ if (window) {
 
 // The pictures this run takes again; another run's stay, as someone may still look at them.
 const taken = actions.flatMap((action) => (action.do === "shot" ? [action.name] : []));
-for (const name of [...taken.map((name) => `${name}.png`), "end.png", "replay.png", "flag"])
+for (const name of [...taken.map((name) => `${name}.png`), "end.png", "all.png", "replay.png", "flag"])
 	fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const withSources = sourceNamer(scriptsOf(project));
@@ -250,8 +251,11 @@ async function step(seconds: number, events: object[] = []) {
 	}
 }
 
+const pictures: string[] = [];
+
 async function shoot(name: string) {
 	const file = path.join(OUT, `${name}.png`);
+	pictures.push(file);
 	await send({ cmd: "screenshot", file: forInterface(file) });
 	console.log(`▣ ${shown(file)}  at ${time.toFixed(1)} s`);
 }
@@ -391,6 +395,13 @@ async function perform(action: Action) {
 	}
 }
 
+const FALLS = `local c = game:GetService("Players").LocalPlayer.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart")
+	local others = RaycastParams.new()
+	others.FilterDescendantsInstances = { c }
+	return root == nil or workspace:Raycast(root.Position, Vector3.new(0, -1000, 0), others) == nil`;
+let falls = false;
+
 if (moment === undefined) {
 	await read();
 	// A character spawns a moment after the player joins, and the first action may want it. A game
@@ -399,15 +410,7 @@ if (moment === undefined) {
 	const READY =
 		'local c = game:GetService("Players").LocalPlayer.Character return c ~= nil and c:FindFirstChild("HumanoidRootPart") ~= nil';
 	while (time < READY_SECONDS && (await evaluate("client", READY))?.[0] !== true) await step(0.25);
-	const FALLS = `local c = game:GetService("Players").LocalPlayer.Character
-		local root = c and c:FindFirstChild("HumanoidRootPart")
-		local others = RaycastParams.new()
-		others.FilterDescendantsInstances = { c }
-		return root ~= nil and workspace:Raycast(root.Position, Vector3.new(0, -1000, 0), others) == nil`;
-	if ((await evaluate("client", FALLS))?.[0] === true)
-		console.log(
-			"! the player falls, as nothing is under them: offline there is only what the game's files and code make, not a map kept in Studio",
-		);
+	falls = time < READY_SECONDS && (await evaluate("client", FALLS))?.[0] === true;
 } else {
 	console.log(`⚑ flagged: ${noteOf(moment) || "(no note)"}`);
 	console.log(`▣ ${shown(path.join(moment, "screenshot.png"))}  what was on screen`);
@@ -429,12 +432,27 @@ for (const action of actions) {
 doing = "finishing";
 await step(0.2);
 if (actions.length > 0 && actions.at(-1)?.do !== "shot") await shoot("end");
+// The game, or an action, may have made ground since.
+if (falls && (await evaluate("client", FALLS))?.[0] === true)
+	console.log(
+		"! the player falls, as nothing is under them: offline there is no terrain and no map kept in Studio, only the parts the game's files and code make",
+	);
 const { times } = await send({ cmd: "stats" });
 quitting = true;
 player.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
 
-for (const line of leftOutReport(times?.notDrawn, Boolean(process.env.ROBLOX_ASSET_DELIVERY_API_KEY)))
-	console.log(line);
+if (pictures.length > 1) {
+	const all = path.join(OUT, "all.png");
+	try {
+		fs.writeFileSync(all, writePng(contactSheet(pictures.map((file) => readPng(fs.readFileSync(file))))));
+		console.log(`▦ ${shown(all)}  these ${pictures.length} pictures in one, in rows`);
+	} catch {}
+}
+// What can't be drawn is the same run after run, so only a change is worth a line.
+const leftOut = leftOutReport(times?.notDrawn, Boolean(process.env.ROBLOX_ASSET_DELIVERY_API_KEY)).join("\n");
+const told = path.join(OUT, "left-out.txt");
+if (leftOut !== "" && (!fs.existsSync(told) || fs.readFileSync(told, "utf8") !== leftOut)) console.log(leftOut);
+fs.writeFileSync(told, leftOut);
 if (missing.size > 0) {
 	failed = true;
 	console.log(

@@ -93,9 +93,12 @@ export const inTurn = () => process.env[HELD] !== undefined;
 
 const GB = 1024 ** 3;
 
-/** How many checks a machine does at once: one keeps two to three cores busy, and up to 4 GB of memory. */
+/**
+ * How many checks a machine does at once: a big game's keeps three cores busy and takes up to 4 GB. More at once
+ * end no sooner together, and each of them later.
+ */
 export const checksAtOnce = (cores = os.availableParallelism(), memory = os.totalmem()) =>
-	Math.max(1, Math.floor(Math.min(cores / 2, memory / (4 * GB))));
+	Math.max(1, Math.floor(Math.min(cores / 3, memory / (4 * GB))));
 
 /**
  * Waits while this machine runs as many checks as it has room for, of whichever games and worktrees, and says
