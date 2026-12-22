@@ -206,10 +206,10 @@ export function workflowFiles(): string {
 }
 
 /** Waits for another check in this folder, which builds and renders into the same files, and keeps the next one waiting. */
-export async function takeFolderTurn() {
+export async function takeFolderTurn(): Promise<boolean> {
 	const folder = recordFile(ROOT, "check-turns");
-	if (folder === undefined || inTurn()) return;
-	await takeTurn(folder, 1, ([other]) =>
+	if (folder === undefined || inTurn()) return false;
+	return takeTurn(folder, 1, ([other]) =>
 		console.log(`Another check is running in this folder (process ${other}): waiting for it to end.`),
 	);
 }

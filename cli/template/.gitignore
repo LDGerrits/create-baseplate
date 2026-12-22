@@ -65,6 +65,8 @@
 /*/base/.baseplate/tooling/lib/rules.ts
 /*/base/.baseplate/tooling/lib/script-modes.test.ts
 /*/base/.baseplate/tooling/lib/script-modes.ts
+/*/base/.baseplate/tooling/lib/set-aside.test.ts
+/*/base/.baseplate/tooling/lib/set-aside.ts
 /*/base/.baseplate/tooling/lib/side-apis.ts
 /*/base/.baseplate/tooling/lib/side-folders.test.ts
 /*/base/.baseplate/tooling/lib/side-folders.ts

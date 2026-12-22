@@ -1,16 +1,22 @@
-// Lint-staged checks only what is staged by setting the rest aside with git's stash, which deletes a
-// file whose deletion is staged but that is still on disk, such as `.env` after `git rm --cached
-// .env`, and lint-staged drops the stash once the check passes. So copy those files first and put
-// back any that went missing.
+// Lint-staged checks only what is staged by setting the rest aside with git's stash. When everything is
+// staged there is nothing to set aside, so then it makes no stash: one takes staged files off the disk for a
+// moment, under whatever else reads them, and stays behind when the hook is killed.
+//
+// The stash also deletes a file whose deletion is staged but that is still on disk, such as `.env` after
+// `git rm --cached .env`, and lint-staged drops the stash once the check passes. So copy those files first and
+// put back any that went missing.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { commitSkip, stagedFiles } from "../lib/fingerprint.ts";
+import { commitSkip, stagedFiles, stateId } from "../lib/fingerprint.ts";
 import { type Tools, toolsOf } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff } from "../lib/rules.ts";
 import { markScripts } from "../lib/script-modes.ts";
+import { leftInStash, noteStash } from "../lib/set-aside.ts";
 import { checkCommands } from "../lib/the-check.ts";
+import { takeMachineTurn } from "../lib/turns.ts";
+import { takeFolderTurn } from "./steps.ts";
 
 const quoted = (files: string[]) => files.map((file) => JSON.stringify(file)).join(" ");
 
@@ -70,11 +76,19 @@ const format = (files: readonly string[]) =>
 
 if (import.meta.main) {
 	markScripts(process.cwd());
-	const skip = commitSkip(process.cwd(), stagedFiles(process.cwd()));
-	if (skip !== undefined) {
+	const left = leftInStash(process.cwd());
+	if (left !== undefined) console.error(`pre-commit: ${left}`);
+	const skipKnown = () => {
+		const skip = commitSkip(process.cwd(), stagedFiles(process.cwd()));
+		if (skip === undefined) return;
 		console.log(`pre-commit: check skipped: ${skip}.`);
 		process.exit(0);
-	}
+	};
+	skipKnown();
+	// Before anything is set aside, which would change the files under another check here. That one may also have
+	// passed on what is staged.
+	if (await takeFolderTurn()) skipKnown();
+	await takeMachineTurn();
 
 	const staged = spawnSync("git", ["diff", "--cached", "--name-only", "--relative", "--diff-filter=D", "-z"], {
 		encoding: "utf8",
@@ -93,17 +107,25 @@ if (import.meta.main) {
 			console.error(`pre-commit: couldn't load lint-staged (${error.message}). Run \`mise run install\` first.`);
 		},
 	);
+	const index = stateId(process.cwd(), "index");
+	const stash = index === undefined || index !== stateId(process.cwd(), "files");
+	const stashGone = stash ? noteStash(process.cwd()) : () => {};
+	// Lint-staged puts back what it set aside when it is interrupted, but knows only one signal for that.
+	for (const signal of ["SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.emit("SIGINT"));
 	const passed =
 		lintStaged !== undefined &&
 		(await lintStaged({
 			config: { "*": [format, () => checkCommands("ci").map((command) => command.join(" "))] },
-			hideAll: true,
+			stash,
+			hideAll: stash,
 			diffFilter: "ACMRD",
 			quiet: true,
 		}).catch((error: Error) => {
 			console.error("pre-commit: lint-staged couldn't run:", error);
 			return false;
 		}));
+
+	stashGone();
 
 	for (const file of kept) {
 		if (!fs.existsSync(file)) {
