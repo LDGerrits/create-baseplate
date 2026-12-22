@@ -48,6 +48,10 @@
 			"paths": [".agents/skills/drive-studio"]
 		},
 		{
+			"name": "improve-performance",
+			"paths": [".agents/skills/improve-performance"]
+		},
+		{
 			"name": "upgrade",
 			"paths": [
 				".agents/skills/upgrade",

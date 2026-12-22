@@ -43,6 +43,7 @@ Skills hold what only some tasks need. The agent loads one when it works on that
 | `build-ui` | Components and their stories, checked as pictures on any screen size |
 | `edit-world` | The map and lighting: looking at it, and changing it in Studio or in files |
 | `drive-studio` | Playtesting in real Studio |
+| `improve-performance` | Finding what is slow in the code, the UI or the map, and measuring the fix |
 | `upgrade` | Moving to a new version of Baseplate, and tool and package updates |
 
 ## Several agents at once

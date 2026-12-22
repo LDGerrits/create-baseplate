@@ -160,7 +160,7 @@ export function worldForgeConfig(config: string) {
 }
 
 /** The skills that name a single place's paths. */
-const SKILLS_WITH_PATHS = ["build-ui", "write-tests", "edit-world"];
+const SKILLS_WITH_PATHS = ["build-ui", "write-tests", "edit-world", "improve-performance"];
 
 const SHARED_WORLD_NOTE =
 	"> The world is the place's `world/` and the shared `projects/common/world/` (`ReplicatedStorage.Assets`, a library of assets; `ServerStorage`, props; `MaterialService`), merged into each place's; Workspace, Lighting and the other services are each place's own, since each has its own map. The two never claim one key: a service or folder is mapped in one of them, or each gives it its own children; `mise run generate` fails otherwise, and names the node. Studio opens a place built from both (`projects/<place>/world.project.json`, generated), and `mise run save <place>` writes an edit to the folder of the node it is in: what Studio puts directly under `Assets`, `ServerStorage` or `MaterialService` goes to the shared world, so put a place's own assets and props in its `Assets.<Place>` and `ServerStorage.<Place>` folders (`projects/<place>/world/ReplicatedStorage/Assets/<Place>/`, `.../ServerStorage/<Place>/`).";

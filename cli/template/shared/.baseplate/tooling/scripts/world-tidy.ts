@@ -3,7 +3,9 @@
 // this writes the shortest number that reads back as the same float. Rojo's ignoreProperties rule
 // leaves a service's own properties alone (SerializedOverrides came back in every project file):
 // this drops them there too. Studio saves Lighting's time as TimeOfDay, and syncback can keep a stale
-// ClockTime beside it: this keeps the time as ClockTime, from TimeOfDay when they differ. forge runs it
+// ClockTime beside it: this keeps the time as ClockTime, from TimeOfDay when they differ. JSON has no
+// infinity, so Rojo writes math.huge as null and then can't read the file: this drops that value, and
+// .baseplate/tooling/scripts/world-session.ts names it as lost. forge runs it
 // after each syncback (rbx-forge.config.ts), and .baseplate/tooling/scripts/world-merge.ts on Studio's side of a merge.
 import fs from "node:fs";
 import path from "node:path";
@@ -20,6 +22,10 @@ export function shortFloat(value: number): number {
 }
 
 const PROPERTY_KEYS = new Set(["$properties", "properties"]);
+const ATTRIBUTE_KEYS = new Set(["$attributes", "attributes"]);
+
+const holdsNull = (value: unknown): boolean =>
+	value === null || (typeof value === "object" && Object.values(value).some(holdsNull));
 
 function hours(timeOfDay: unknown): number | undefined {
 	if (typeof timeOfDay !== "string") return undefined;
@@ -39,7 +45,7 @@ export function tidyJson(value: unknown, ignored: ReadonlySet<string>): unknown 
 			const properties = child as Record<string, unknown>;
 			const kept: Record<string, unknown> = {};
 			for (const [name, property] of Object.entries(properties)) {
-				if (ignored.has(name)) continue;
+				if (ignored.has(name) || holdsNull(property)) continue;
 				if (name === "TimeOfDay" && "ClockTime" in properties) {
 					const time = hours(property);
 					const clock = properties.ClockTime;
@@ -51,6 +57,9 @@ export function tidyJson(value: unknown, ignored: ReadonlySet<string>): unknown 
 				kept[name] = tidyJson(property, ignored);
 			}
 			result[key] = kept;
+		} else if (ATTRIBUTE_KEYS.has(key) && typeof child === "object" && child !== null && !Array.isArray(child)) {
+			const kept = Object.entries(child).filter(([, attribute]) => !holdsNull(attribute));
+			result[key] = tidyJson(Object.fromEntries(kept), ignored);
 		} else {
 			result[key] = tidyJson(child, ignored);
 		}

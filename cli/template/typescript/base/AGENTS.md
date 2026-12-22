@@ -40,6 +40,7 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong. <!-- when: starter=true -->
 - `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
 - `drive-studio`: what `mise run play` can't answer: playing in real Studio, its output, a screenshot.
+- `improve-performance`: something slow: lag, dropped frames, a costly script, screen or map.
 - `upgrade`: a new create-baseplate, a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update. <!-- when: starter=true -->
 - `upgrade`: a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update. <!-- when: starter=false -->
 

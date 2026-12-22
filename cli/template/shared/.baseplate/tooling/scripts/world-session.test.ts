@@ -11,6 +11,7 @@ import {
 	duplicateMessage,
 	hashDirectory,
 	hashWorlds,
+	lostMessage,
 	ownersOf,
 	settingsMessage,
 	staleness,
@@ -222,6 +223,10 @@ if process.env.STRAY ~= nil then
 	put("ReplicatedStorage", "Folder", "Stray")
 	put("SoundService", "Sound", "Theme")
 end
+if process.env.TWINS ~= nil then
+	put("ReplicatedStorage.Assets", "Folder", "Rock")
+	put("ReplicatedStorage.Assets", "Folder", "rock")
+end
 if process.env.SETTING ~= nil then
 	(game:GetService("Players") :: any).RespawnTime = 9;
 	(game:GetService("Workspace") :: any).Gravity = 100
@@ -355,6 +360,18 @@ test("a syncback refuses content nothing maps, in a mapped service's folders and
 	}
 });
 
+test("a syncback refuses names that differ only in capitals, which are one file", () => {
+	const dir = makeGame();
+	try {
+		build(dir, false, { TWINS: "1" });
+		const refused = session(dir, "before-syncback");
+		assert.equal(refused.status, 1);
+		assert.match(refused.output, /ReplicatedStorage\.Assets\.Rock and rock \(2 of them\)/);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 test("a sync says once which settings of a service nothing maps it leaves out, and still syncs", () => {
 	const dir = makeGame();
 	try {
@@ -363,7 +380,7 @@ test("a sync says once which settings of a service nothing maps it leaves out, a
 		assert.equal(scanned.status, 0, scanned.output);
 		assert.match(scanned.output, /Players\.RespawnTime = 9\n/);
 		assert.doesNotMatch(scanned.output, /Gravity|UniqueId/);
-		assert.equal(session(dir, "synced").status, 0);
+		assert.equal(session(dir, "synced", { BASEPLATE_NO_WORLD_SCAN: "1" }).status, 0);
 		assert.equal(session(dir, "report").output, scanned.output);
 		assert.equal(session(dir, "report").output, "");
 	} finally {
@@ -645,4 +662,23 @@ test("duplicateMessage names each repeated name and how to sync", () => {
 	const message = duplicateMessage(["duplicate\tWorkspace.Tower\t2"]);
 	assert.match(message, /Workspace\.Tower \(2 of them\)/);
 	assert.match(message, /Rename or delete the extras in Studio/);
+});
+
+test("lostMessage names what a place built from world/ lacks, caps the list, and says nothing when all is there", () => {
+	assert.equal(lostMessage([], "build/world.rbxl"), undefined);
+	const message = lostMessage(
+		[
+			"lost\tWorkspace.Town\tModel\t2",
+			"extra\tWorkspace.Old\tPart",
+			"changed\tWorkspace.Hum's attribute Limit\tinf\tmissing",
+		],
+		"build/world.rbxl",
+	);
+	assert.match(message ?? "", /Workspace\.Town \(Model, 2 inside\) is missing/);
+	assert.match(message ?? "", /Workspace\.Old \(Part\) is still there/);
+	assert.match(message ?? "", /Hum's attribute Limit is missing, not inf/);
+	assert.match(message ?? "", /build\/world\.rbxl/);
+	const many = Array.from({ length: 14 }, (_, index) => `lost\tWorkspace.Part${index}\tPart\t0`);
+	assert.match(lostMessage(many, "p") ?? "", /Part9 \(Part\) is missing\n {2}and 4 more/);
+	assert.match(lostMessage(["unchecked\t500\t90000"], "p") ?? "", /properties of 500 of its 90000 instances/);
 });

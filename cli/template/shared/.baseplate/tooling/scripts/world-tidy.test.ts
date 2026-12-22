@@ -47,6 +47,18 @@ test("tidyJson drops ignored properties and a TimeOfDay that repeats ClockTime, 
 	});
 });
 
+test("tidyJson drops what Rojo wrote as null, an infinite number, since Rojo can't read it back", () => {
+	const none = new Set<string>();
+	assert.deepEqual(
+		tidyJson({ className: "Sound", properties: { Volume: 1, Attributes: { Limit: { Float64: null } } } }, none),
+		{ className: "Sound", properties: { Volume: 1 } },
+	);
+	assert.deepEqual(tidyJson({ attributes: { Limit: { Float64: null }, Speed: 4 } }, none), {
+		attributes: { Speed: 4 },
+	});
+	assert.deepEqual(tidyJson({ $attributes: { Limit: null } }, none), { $attributes: {} });
+});
+
 test("tidyWorld rewrites only the files that change, with the world's own ignore list", () => {
 	const world = fs.mkdtempSync(path.join(os.tmpdir(), "world-tidy-"));
 	try {

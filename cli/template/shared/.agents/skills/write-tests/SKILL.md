@@ -62,6 +62,10 @@ A module keeps its state between tests: to start each test fresh, call `jest.res
 - Test a controller's logic in a spec, and the UI through its stories. <!-- when: language=typescript -->
 <!-- end -->
 
+## After a bug
+
+See the bug happen before you fix it, and see it gone after, the quickest way: `mise run play`, or a throwaway test. Most bugs need no test of their own. Keep one when the bug broke a rule the game relies on, such as what a purchase costs or what gets saved, and it could come back unnoticed. Then add the case to the test that already covers that code, before writing a new one.
+
 ## When a test fails
 
 `mise run test` prints each failing run's output, with the spec and line: each frame of a trace in the game's code is followed by its file, `→ src/server/shop/ShopService.spec.luau:22`. Fix the code or the test until it passes, or tell the user why it stays failing. <!-- when: language=luau -->

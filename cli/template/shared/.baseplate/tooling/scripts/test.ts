@@ -1,7 +1,8 @@
 // A run fails on a non-zero exit, on any script error (r-engine counts errors from scripts other than the
 // harness without failing the run), on reaching an engine member r-engine doesn't emulate, and, for an
 // end-to-end test, when it never prints "@done". With --engine-specs it runs each *.engine.spec alone
-// instead, to say which pass in r-engine now, and fails none.
+// instead, to say which pass in r-engine now, and fails none. With --profile it runs the end-to-end tests
+// alone, and says where the profiles of each one's client and server are.
 import fs from "node:fs";
 import path from "node:path";
 import { stripVTControlCharacters as plain } from "node:util";
@@ -14,6 +15,9 @@ import { causeIn, type EngineLine, headline, JEST_FAILED, jestCounts, waitIn } f
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
 // test that never finishes. A timer longer than this is tested in a spec, with the time passed in.
 const E2E_SECONDS = 300;
+type Side = "client" | "server";
+const profileOf = (file: string, side: Side) => path.join("build", "profile", path.basename(file, ".luau"), side);
+const profiling = (file: string, side: Side) => ["--profile", "work,alloc", "--profile-out", profileOf(file, side)];
 
 interface Run {
 	name: string;
@@ -42,6 +46,7 @@ const project =
 	filter.project ?? gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
 const scripts = scriptsOf(project);
 const engineSpecs = filter.engineSpecs === true;
+const profile = filter.profile === true;
 const specFiles = [...scripts.values()]
 	.filter((file) => file.endsWith(".spec.luau") && file.endsWith(".engine.spec.luau") === engineSpecs)
 	.sort();
@@ -80,7 +85,7 @@ const jestRun = (name: string, context: TestArgs): Run => ({
 });
 
 const runs: Run[] = [
-	...(hasSpecs ? [jestRun("jest", filter)] : []),
+	...(hasSpecs && !profile ? [jestRun("jest", filter)] : []),
 	...(fs.existsSync("tests/e2e") ? fs.readdirSync("tests/e2e") : [])
 		.filter((file) => file.endsWith(".luau") && e2eSelected(`tests/e2e/${file}`, filter))
 		.sort()
@@ -98,6 +103,7 @@ const runs: Run[] = [
 				"on",
 				"--seconds",
 				String(E2E_SECONDS),
+				...(profile ? profiling(file, "client") : []),
 			],
 			needsDone: true,
 		})),
@@ -109,6 +115,7 @@ for (const run of runs) {
 }
 
 const withSources = sourceNamer(scripts);
+const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 
 const NOT_OURS = /rbxts_include|node_modules|_Index|DevPackages|\br-interface\.\w+:|RInterfaceFixtures\.jest\b/;
 const FRAME = /^\s*\S+:\d+(\s|$)/;
@@ -214,9 +221,54 @@ function tryEngineSpecs(): number {
 	return 0;
 }
 
+/**
+ * r-engine profiles only the client of a client and server pair (r-engine#161), so the test's server runs once
+ * more, alone. What a client asks of it is missing there, and a test that waits for that stops early.
+ */
+function profileServer(run: Run) {
+	const half = path.join("build", "profile", path.basename(run.harness, ".luau"), "server-half");
+	fs.mkdirSync(half, { recursive: true });
+	fs.copyFileSync(path.join(import.meta.dirname, "test/server-half.luau"), `${half}.luau`);
+	fs.copyFileSync(run.harness, path.join(half, path.basename(run.harness)));
+	const seconds = ["--seconds", String(E2E_SECONDS)];
+	const outcome = execute({
+		name: run.name,
+		harness: `${half}.luau`,
+		args: [
+			"--run-context",
+			"server",
+			"--mode",
+			"play",
+			"--physics",
+			"on",
+			...seconds,
+			...profiling(run.harness, "server"),
+		],
+		needsDone: true,
+	});
+	const summary = (side: Side) => shown(path.join(profileOf(run.harness, side), "summary.txt"));
+	console.log(`  Where the client's script time went: ${summary("client")}`);
+	if (typeof outcome === "string") {
+		console.log(`  Couldn't profile the server: ${outcome}`);
+		return;
+	}
+	console.log(`  Where the server's went, run again without the client: ${summary("server")}`);
+	if (outcome.neverDone || outcome.summary.errors > 0 || outcome.summary.status === "error") {
+		console.log(
+			"  The test's server waits for its client, so that profile covers a part of it. To measure the server, write a test whose server does the work by itself.",
+		);
+	}
+}
+
 if (engineSpecs) process.exit(tryEngineSpecs());
 
 const filtered = filter.testPathPattern !== undefined || filter.testNamePattern !== undefined;
+if (runs.length === 0 && profile && !model.multiPlace) {
+	console.log(
+		"✗ --profile profiles an end-to-end test, and none matches: write one that does what you want to measure, in tests/e2e/.",
+	);
+	process.exit(1);
+}
 if (runs.length === 0 && !model.multiPlace && !filtered) {
 	console.log("No specs or end-to-end tests yet: add a <name>.spec beside the code, or tests/e2e/<feature>.luau.");
 	process.exit(0);
@@ -239,6 +291,7 @@ for (const run of runs) {
 		// A filter that picked an end-to-end test leaves Jest nothing to run.
 		const nothing = filtered && counts !== undefined && counts.passed + counts.failed === 0;
 		if (!nothing) console.log(`✓ ${run.name}: ${counts?.detail ?? "passed"} (${seconds}s)`);
+		if (profile) profileServer(run);
 		continue;
 	}
 

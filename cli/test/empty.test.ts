@@ -122,7 +122,7 @@ for (const { value: language } of languages) {
 		const tasks = read(dir, ".baseplate/tooling/tasks.toml");
 		for (const kept of ["check", "dev", "studio", "where", "doctor", "install"])
 			assert.match(tasks, new RegExp(`^\\[${kept}\\]$`, "m"), kept);
-		for (const left of ["ui", "test:engine", "save", "render", "publish"]) {
+		for (const left of ["ui", "test:engine", "save", "render", "cost", "publish"]) {
 			assert.doesNotMatch(tasks, new RegExp(`^\\["?${left}"?\\]$`, "m"), left);
 		}
 	});
@@ -130,7 +130,7 @@ for (const { value: language } of languages) {
 	test(`${language}: an empty project's skills and AGENTS.md say nothing of the starter`, () => {
 		const { dir } = made();
 		const skills = fs.readdirSync(path.join(dir, ".agents", "skills")).sort();
-		assert.deepEqual(skills, ["drive-studio", "edit-world", "upgrade"]);
+		assert.deepEqual(skills, ["drive-studio", "edit-world", "improve-performance", "upgrade"]);
 		const docs = ["AGENTS.md", "README.md", ...skills.map((skill) => `.agents/skills/${skill}/SKILL.md`)];
 		for (const file of docs) {
 			const text = read(dir, file);
@@ -179,6 +179,7 @@ for (const { value: language } of languages) {
 			if (file === "AGENTS.md") text = text.replace(/^## (Tests|Packages)\n[\s\S]*?(?=^## |(?![\s\S]))/gm, "");
 			// Every project has the engine and the renderer, to start and play the game.
 			if (file === "mise.toml") text = text.replace(/^"github:Anime-Vanguards\/r-(engine|interface)".*\n/gm, "");
+			if (file.includes("improve-performance")) text = text.replaceAll("mise x -- r-engine profile try", "");
 			check(file, text);
 		}
 		const tasks = read(dir, ".baseplate/tooling/tasks.toml");
