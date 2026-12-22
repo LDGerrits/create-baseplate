@@ -5,9 +5,9 @@
 hide = true
 quiet = true
 description = "Make the tooling's node_modules match its pnpm-lock.yaml and the Wally packages match wally.toml; instant when they already do, so every task runs on the locked packages" # when: language=luau
-run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "node .baseplate/tooling/scripts/packages.ts", "node .baseplate/tooling/scripts/package-folders.ts"] # when: language=luau
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "node .baseplate/tooling/scripts/packages.ts"] # when: language=luau
 description = "Make the tooling's node_modules and the game's match their pnpm-lock.yaml; instant when they already do, so every task runs on the locked packages" # when: language=typescript
-run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "pnpm install --frozen-lockfile --silent", "node .baseplate/tooling/scripts/package-folders.ts"] # when: language=typescript
+run = ["pnpm install --dir .baseplate/tooling --frozen-lockfile --silent", "pnpm install --frozen-lockfile --silent"] # when: language=typescript
 
 [generate]
 quiet = true
@@ -16,6 +16,7 @@ description = "Run the game's own generate:before task, if mise.toml has one; th
 depends = ["deps"]
 run = [
 	"node .baseplate/tooling/scripts/own-task.ts generate:before",
+	"node .baseplate/tooling/scripts/package-folders.ts",
 	'node .baseplate/tooling/scripts/each-place.ts --quiet "node {root}/.baseplate/tooling/scripts/game-project.ts"', # when: language=luau
 	"node .baseplate/tooling/scripts/packages.ts --types", # when: language=luau
 	'node .baseplate/tooling/scripts/each-place.ts --quiet "node {root}/.baseplate/tooling/scripts/game-project.ts" "node {root}/.baseplate/tooling/scripts/world-types.ts"', # when: language=typescript

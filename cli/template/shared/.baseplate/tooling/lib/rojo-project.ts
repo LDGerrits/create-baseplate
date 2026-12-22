@@ -70,7 +70,9 @@ export function mergeTrees(
 		const folder = pathOf(over.$path);
 		const held = entries(folder);
 		for (const key of Object.keys(base).filter((name) => !name.startsWith("$") && held.includes(name))) {
-			throw new Error(`${at}.${key} is in ${baseName} and in ${folder}, which ${overName} maps ${at} to; rename one`);
+			throw new Error(
+				`${at}.${key} is in ${baseName} and in ${folder}, which ${overName} maps ${at} to; rename or remove one`,
+			);
 		}
 	}
 	for (const [key, node] of Object.entries(over)) {
