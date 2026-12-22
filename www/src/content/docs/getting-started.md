@@ -5,7 +5,7 @@ description: Create a game, open it with your agent, and start building.
 
 ## What you need
 
-- **Node 22.12 or later, and git.** Set git's name and email (`git config --global user.name` and `user.email`) so the first commit can be made. On Windows, take [Git for Windows](https://git-scm.com/download/win): the agent's hooks run in its Git Bash.
+- **Node 22.12 or later, and git.** Set git's name and email (`git config --global user.name` and `user.email`) so the first commit can be made. On Windows, take [Git for Windows](https://git-scm.com/download/win): Claude Code runs its hooks in its Git Bash.
 - **[mise](https://mise.jdx.dev/getting-started.html)**, which installs every other tool. If you don't have it, the CLI offers to install it.
 - **Roblox Studio**, to edit the map and play the game as Roblox runs it. The checks and tests don't need it. In WSL, the tools find the one on Windows.
 

@@ -33,7 +33,7 @@ mise run play "click Buy" "server return game.Players:GetPlayers()[1].Name"
 
 Each argument is one action: `wait`, `key`, `click`, `drag`, `touch`, `type`, `shot`, or `server` and `client` to run code on either side. Five minutes of play take about ten seconds.
 
-The check does a short version on its own: it starts the game and fails on any error in the first five seconds. With `--managed partial` it doesn't, as the files hold only the code and the map is in Studio.
+The check does a short version on its own: it starts the game and fails on any error in the first five seconds. With `--managed partial` it doesn't, as the files hold only the code and the map is in Studio, nor in a project you added Baseplate to.
 
 ### Who plays, and when
 

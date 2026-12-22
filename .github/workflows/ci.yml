@@ -18,8 +18,8 @@ env:
   GIT_COMMITTER_EMAIL: ci@example.com
 
 concurrency:
-  # The nightly run is on main's ref too; it must not cancel, or wait for, a push's run.
-  group: ci-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
+  # A nightly run or one by hand can be on main's ref too; it must not cancel, or wait for, a push's run.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

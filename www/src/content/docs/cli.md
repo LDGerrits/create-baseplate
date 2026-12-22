@@ -35,9 +35,9 @@ With `--json`, it prints its version, the game's folder, what it did, and the ne
 { "ok": true, "version": "1.2.3", "dir": "/path/to/my-game", "committed": true, "nextSteps": ["cd my-game", "mise run play --window", "mise run dev"] }
 ```
 
-`"installed": false` means the tools aren't there yet, as without mise or a network: `warnings` says why, and the next steps finish the game.
+`"installed": false` with `"ok": true` means the tools aren't there yet, because mise is missing (`warnings` says so) or you passed `--no-install`. The next steps finish the game.
 
-On failure it prints `{ "ok": false, "error": "..." }` and exits with 1. If the game's files are there by then, as after a failed first commit or a Ctrl-C, it adds `"created": true` and the next steps. Ctrl-C exits with 130.
+On failure it prints `{ "ok": false, "error": "..." }` and exits with 1. If the game's files are there by then, as after a failed install, a failed first commit or a Ctrl-C, it adds `"created": true` and the next steps. Ctrl-C exits with 130.
 
 ## Other commands
 
