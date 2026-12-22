@@ -69,6 +69,17 @@ test("doesn't bring back a file the game deleted", () => {
 	assert.deepEqual(result.base, { a: "new\n" }, "remembered, so the next update doesn't add it either");
 });
 
+test("leaves a file alone that has nothing of Baseplate's, whose version someone deleted instead of merging", () => {
+	const base = { a: "# Game\n\nRun `mise run check` before you finish.\n" };
+	const theirs = { a: "# Game\n\nRun `mise run check` before you stop.\n" };
+	const own = plan(base, { a: "# Game\n\nAsk before you add a package.\n" }, theirs);
+	assert.deepEqual(own.write, {});
+	assert.deepEqual(own.conflicts, []);
+	assert.deepEqual(own.base, theirs);
+	const merged = plan(base, { a: "# Mine\n\nRun `mise run check` before you finish. Ask me first.\n" }, theirs);
+	assert.deepEqual(merged.conflicts, ["a"], "a file with a line of Baseplate's follows it");
+});
+
 test("keeps a clash no one merged with what is settled in it, adds later changes to it, and drops it once the files agree", () => {
 	const rest = "two\nthree\nfour\n";
 	const base = { a: `new\n${rest}` };
