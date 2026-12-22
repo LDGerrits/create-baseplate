@@ -5,14 +5,14 @@
 # on their PATH. Without mise, or when the hook itself fails, it lets the agent carry on rather than
 # blocking every command, except the guard: it still blocks Studio's live tools and publishing,
 # which nothing else stops.
+# It uses .NET where a cmdlet would do: the first cmdlet from a module makes Windows PowerShell read every
+# module on the machine, which takes many seconds until it has cached them.
 $ErrorActionPreference = 'Stop'
-$hook = $args[0]
-$rest = @($args | Select-Object -Skip 1)
-$format = $rest | Select-Object -First 1
+$hook, $format, $null = $args
 
 # The payload's bytes as they came, which PowerShell's own pipe would re-encode (Windows PowerShell
 # 5.1 sends native commands ASCII, which turns every other character into ?).
-$buffer = New-Object System.IO.MemoryStream
+$buffer = [IO.MemoryStream]::new()
 [Console]::OpenStandardInput().CopyTo($buffer)
 $bytes = $buffer.ToArray()
 $text = [Text.Encoding]::UTF8.GetString($bytes)
@@ -32,17 +32,15 @@ function Failed {
 	exit 0
 }
 
-# Starts mise with the payload on its stdin, byte for byte, and its output going straight to the
+# Starts a program with the payload on its stdin, byte for byte, and its output going straight to the
 # tool; returns its exit code.
-function Mise([string]$arguments) {
-	$start = New-Object System.Diagnostics.ProcessStartInfo
-	$start.FileName = $mise
-	$start.Arguments = $arguments
+function Start-WithPayload([string]$program, [string]$arguments) {
+	$start = [Diagnostics.ProcessStartInfo]::new($program, $arguments)
 	$start.WorkingDirectory = $root
 	$start.UseShellExecute = $false
 	$start.RedirectStandardInput = $true
 	# In a UTF-8 console .NET starts what it sends with a byte-order mark, which JSON may not have.
-	if ([Console]::InputEncoding.CodePage -eq 65001) { [Console]::InputEncoding = New-Object Text.UTF8Encoding $false }
+	if ([Console]::InputEncoding.CodePage -eq 65001) { [Console]::InputEncoding = [Text.UTF8Encoding]::new($false) }
 	$process = [Diagnostics.Process]::Start($start)
 	$process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
 	$process.StandardInput.Close()
@@ -54,33 +52,39 @@ function Mise([string]$arguments) {
 $foreign = $format -eq 'claude' -and $text -match '"(cursor_version|loop_count|toolArgs|timestamp)" *:'
 
 try {
-	if ($hook -notmatch '^[\w.-]+$' -or ($rest | Where-Object { $_ -notmatch '^[\w.-]+$' })) { Failed }
-	$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-	$found = Get-Command mise -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-	if ($found) {
-		$mise = $found.Source
-	} else {
-		# mise's install script, WinGet, Scoop and Chocolatey.
-		$mise = @(
-			"$env:USERPROFILE\.local\bin\mise.exe",
-			"$env:LOCALAPPDATA\Microsoft\WinGet\Links\mise.exe",
-			"$(if ($env:SCOOP) { $env:SCOOP } else { "$env:USERPROFILE\scoop" })\shims\mise.exe",
-			"$env:ProgramData\chocolatey\bin\mise.exe"
-		) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-		if (-not $mise) { Failed }
-		# The hooks start mise's tools, and mise itself, by name.
-		$env:PATH = "$env:PATH;$(Split-Path $mise)"
-	}
+	if ("$args" -notmatch '^[\w. -]+$') { Failed }
+	$root = [IO.Path]::GetFullPath("$PSScriptRoot\..\..")
+	$dirs = @($env:PATH -split ';' -ne '')
+	# mise's install script, WinGet, Scoop and Chocolatey.
+	$installed = @(
+		"$env:USERPROFILE\.local\bin",
+		"$env:LOCALAPPDATA\Microsoft\WinGet\Links",
+		"$(if ($env:SCOOP) { $env:SCOOP } else { "$env:USERPROFILE\scoop" })\shims",
+		"$env:ProgramData\chocolatey\bin"
+	)
+	$mise = @($dirs + $installed | ForEach-Object { "$_\mise.exe", "$_\mise.cmd" } | Where-Object { [IO.File]::Exists($_) })[0]
+	# The hooks start mise's tools, and mise itself, by name.
+	if ($mise) { $dirs += [IO.Path]::GetDirectoryName($mise) }
 	# A Rokit, Aftman or Foreman shim answers for any tool name: see run.
-	$dirs = $env:PATH -split ';' | Where-Object { $_ }
-	$shims = $dirs | Where-Object { $_ -match '[\\/]\.(rokit|aftman|foreman)[\\/]bin[\\/]?$' }
-	$env:PATH = (@($dirs | Where-Object { $shims -notcontains $_ }) + @($shims)) -join ';'
+	$shims = '[\\/]\.(rokit|aftman|foreman)[\\/]bin[\\/]?$'
+	$env:PATH = (@($dirs -notmatch $shims) + @($dirs -match $shims)) -join ';'
 
-	if ($foreign) {
-		$check = "const p = JSON.parse(require('fs').readFileSync(0, 'utf8')); process.exit(['cursor_version', 'loop_count', 'toolArgs', 'timestamp'].some((k) => k in p) ? 0 : 1)"
-		if ((Mise "exec --quiet -- node -e `"$check`"") -eq 0) { exit 0 }
+	# The guard and the edit hook start the pinned Node themselves: see run.
+	if (-not $foreign -and $hook -match '^(guard|edited)\.ts$' -and [IO.File]::ReadAllText("$root\mise.toml") -match '(?m)^node = "(.+)"') {
+		$data = if ($env:MISE_DATA_DIR) { $env:MISE_DATA_DIR } else { "$env:LOCALAPPDATA\mise" }
+		$node = "$data\installs\node\$($Matches[1])\node.exe"
 	}
-	$code = Mise "exec --quiet -- node .baseplate/tooling/hooks/$hook $($rest -join ' ')"
+	if ($node -and [IO.File]::Exists($node)) {
+		$env:NODE_COMPILE_CACHE = '.baseplate/tooling/node_modules/.cache/node-compile-cache'
+		$code = Start-WithPayload $node ".baseplate/tooling/hooks/$args"
+	} else {
+		if (-not $mise) { Failed }
+		if ($foreign) {
+			$check = "const p = JSON.parse(require('fs').readFileSync(0, 'utf8')); process.exit(['cursor_version', 'loop_count', 'toolArgs', 'timestamp'].some((k) => k in p) ? 0 : 1)"
+			if ((Start-WithPayload $mise "exec --quiet -- node -e `"$check`"") -eq 0) { exit 0 }
+		}
+		$code = Start-WithPayload $mise "exec --quiet -- node .baseplate/tooling/hooks/$args"
+	}
 } catch {
 	Failed
 }

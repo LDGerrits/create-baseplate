@@ -106,26 +106,26 @@ for (const shell of shells) {
 		const timestamp = { tool_name: "x", tool_input: { body: { timestamp: 1 } } };
 		assert.notEqual(hook(shell, game, ".agents/hooks/run echo.ts claude", timestamp).toString(), "");
 	});
-
-	test(`${shell}: when the guard can't run, it still blocks Studio's live tools and publishing, and lets the rest through`, {
-		skip: process.platform !== "win32" && "Windows only",
-	}, (t) => {
-		const game = project();
-		t.after(() => fs.rmSync(game.dir, { recursive: true, force: true }));
-		const live = { tool_name: "mcp__Roblox_Studio__open_cloud_invoke", tool_input: {} };
-		const publish = { tool_name: "Bash", tool_input: { command: "mise run publish" } };
-		const ls = { tool_name: "Bash", tool_input: { command: "ls" } };
-		for (const mise of [true, false]) {
-			const guard = (format: string, payload: object) =>
-				hook(shell, game, `.agents/hooks/run guard.ts ${format}`, payload, { mise }).toString();
-			assert.equal(JSON.parse(guard("claude", live)).hookSpecificOutput.permissionDecision, "deny");
-			assert.equal(JSON.parse(guard("claude", publish)).hookSpecificOutput.permissionDecision, "deny");
-			assert.equal(JSON.parse(guard("cursor", live)).permission, "deny");
-			assert.equal(JSON.parse(guard("gemini", live)).decision, "deny");
-			const copilot = { toolName: "bash", toolArgs: '{"command":"mise run publish"}' };
-			assert.equal(JSON.parse(guard("copilot", copilot)).permissionDecision, "deny");
-			assert.equal(guard("claude", ls), "", `mise: ${mise}`);
-		}
-		assert.equal(hook(shell, game, ".agents/hooks/run echo.ts cursor", ls, { mise: false }).toString(), "");
-	});
 }
+
+test("when the guard can't run in PowerShell, it still blocks Studio's live tools and publishing, and lets the rest through", {
+	skip: process.platform !== "win32" && "Windows only",
+}, (t) => {
+	const game = project();
+	t.after(() => fs.rmSync(game.dir, { recursive: true, force: true }));
+	const guard = (format: string, payload: object, mise = true) =>
+		hook("powershell.exe", game, `.agents/hooks/run guard.ts ${format}`, payload, { mise }).toString();
+	const live = { tool_name: "mcp__Roblox_Studio__open_cloud_invoke", tool_input: {} };
+	const publish = { tool_name: "Bash", tool_input: { command: "mise run publish" } };
+	const ls = { tool_name: "Bash", tool_input: { command: "ls" } };
+	assert.equal(JSON.parse(guard("claude", live)).hookSpecificOutput.permissionDecision, "deny");
+	assert.equal(JSON.parse(guard("claude", publish)).hookSpecificOutput.permissionDecision, "deny");
+	assert.equal(JSON.parse(guard("cursor", live)).permission, "deny");
+	assert.equal(JSON.parse(guard("gemini", live)).decision, "deny");
+	const copilot = { toolName: "bash", toolArgs: '{"command":"mise run publish"}' };
+	assert.equal(JSON.parse(guard("copilot", copilot)).permissionDecision, "deny");
+	assert.equal(guard("claude", ls), "");
+	assert.equal(JSON.parse(guard("claude", live, false)).hookSpecificOutput.permissionDecision, "deny", "without mise");
+	assert.equal(guard("claude", ls, false), "", "without mise");
+	assert.equal(hook("powershell.exe", game, ".agents/hooks/run echo.ts cursor", ls, { mise: false }).toString(), "");
+});

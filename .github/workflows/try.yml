@@ -14,6 +14,15 @@ env:
   GIT_COMMITTER_EMAIL: ci@example.com
 
 jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node --version; node --test --test-reporter=spec cli/template/shared/.baseplate/tooling/hooks/run-windows.test.ts
+
   loop:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -39,11 +48,30 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  shells:
+  games:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: luau, language: luau, games: [""], template: false }
+          - { name: typescript, language: typescript, games: ["--language typescript"], template: false }
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: node .github/scripts/try.mjs shells
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+      - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate pack --pack-destination "$RUNNER_TEMP"
+      - run: npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/cli" "$RUNNER_TEMP"/create-baseplate-*.tgz
+      - run: node .github/scripts/run-games.ts check
+        env:
+          GAMES: ${{ toJSON(matrix) }}
+          CLI: ${{ runner.temp }}/cli/node_modules/create-baseplate/dist/index.js
+          GAMES_DIR: ${{ runner.temp }}/games
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
