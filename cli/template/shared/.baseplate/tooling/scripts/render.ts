@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
+import { worthTelling } from "../lib/left-out.ts";
 import { studioDefaults } from "./studio.ts";
 
 export const renderFolder = (target: string | undefined) =>
@@ -63,7 +64,7 @@ if (import.meta.main) {
 	fs.renameSync(fresh, out);
 	const pictures = picturesOf(fs.readdirSync(out)).map((file) => path.join(out, file));
 	console.log(`Pictures (open each one):\n${pictures.map((file) => `  ${file}`).join("\n")}`);
-	const missing = missingOf(run.stdout).slice(0, 5);
+	const missing = worthTelling(missingOf(run.stdout)).slice(0, 5);
 	if (missing.length > 0) {
 		console.log(
 			`Not drawn (r-object couldn't load these; Studio shows them):\n${missing.map((line) => `  ${line}`).join("\n")}`,

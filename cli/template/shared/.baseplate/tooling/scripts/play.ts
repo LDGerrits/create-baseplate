@@ -9,7 +9,16 @@ import { PROFILESTORE_NOISE } from "../lib/engine.ts";
 import { FLAGS, flagFor, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
 import { gameProjectOf, gameRoot } from "../lib/game.ts";
 import { leftOutReport, type NotDrawn } from "../lib/left-out.ts";
-import { ACTIONS, type Action, findGui, isKey, parseAction, touchPart, writtenOut } from "../lib/play-actions.ts";
+import {
+	ACTIONS,
+	type Action,
+	findGui,
+	isKey,
+	parseAction,
+	pointOf,
+	touchPart,
+	writtenOut,
+} from "../lib/play-actions.ts";
 import { foldPackageFrames, gameTrace, scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { isWsl, type WindowsRInterface, windowsRInterface } from "./windows-r-interface.ts";
 
@@ -299,43 +308,66 @@ async function touch(target: string) {
 	}
 }
 
+/** Where on the screen `target` is: a point, or the button or label with that name or text. */
+async function find(target: string): Promise<[number, number] | undefined> {
+	const point = pointOf(target);
+	if (point !== undefined) return point;
+	const found = await evaluate("client", findGui(target));
+	if (found === undefined) return undefined;
+	if (found[0] === true) return [Number(found[1]), Number(found[2])];
+	failed = true;
+	console.log(`✗ nothing on screen is named or says "${target}". Buttons: ${found[1] || "none"}`);
+	return undefined;
+}
+
+const DRAG_STEPS = 10;
+
 async function perform(action: Action) {
 	switch (action.do) {
 		case "wait":
 			await step(action.seconds);
 			break;
 		case "key": {
-			const known = await evaluate("client", isKey(action.key));
-			if (known?.[0] !== true) {
-				failed = true;
-				console.log(`✗ "${action.key}" is no Enum.KeyCode, as W, Space or LeftShift are`);
-				return;
+			for (const key of action.keys) {
+				const known = await evaluate("client", isKey(key));
+				if (known?.[0] !== true) {
+					failed = true;
+					console.log(`✗ "${key}" is no Enum.KeyCode, as W, Space or LeftShift are`);
+					return;
+				}
 			}
-			await step(action.seconds, [{ type: "key", key: action.key, down: true }]);
-			await step(0.1, [{ type: "key", key: action.key, down: false }]);
+			const all = (down: boolean) => action.keys.map((key) => ({ type: "key", key, down }));
+			await step(action.seconds, all(true));
+			await step(0.1, all(false));
 			break;
 		}
 		case "type":
 			await step(0.1, [{ type: "text", text: action.text }]);
 			break;
 		case "click": {
-			const point = /^(\d+)\s*,\s*(\d+)$/.exec(action.target);
-			let x = Number(point?.[1]);
-			let y = Number(point?.[2]);
-			if (!point) {
-				const found = await evaluate("client", findGui(action.target));
-				if (found === undefined) return;
-				if (found[0] !== true) {
-					failed = true;
-					console.log(`✗ nothing on screen is named or says "${action.target}". Buttons: ${found[1] || "none"}`);
-					return;
-				}
-				[x, y] = [Number(found[1]), Number(found[2])];
-			}
+			const at = await find(action.target);
+			if (at === undefined) return;
+			const [x, y] = at;
 			await step(0.1, [{ type: "move", x, y }]);
 			await step(0.1, [{ type: "down", button: 1, x, y }]);
 			await step(0.3, [{ type: "up", button: 1, x, y }]);
 			console.log(`● clicked ${action.target}`);
+			break;
+		}
+		case "drag": {
+			const from = await find(action.from);
+			const to = await find(action.to);
+			if (from === undefined || to === undefined) return;
+			const at = (part: number) => ({
+				x: Math.round(from[0] + (to[0] - from[0]) * part),
+				y: Math.round(from[1] + (to[1] - from[1]) * part),
+			});
+			await step(0.1, [{ type: "move", ...at(0) }]);
+			await step(0.1, [{ type: "down", button: 1, ...at(0) }]);
+			for (let i = 1; i <= DRAG_STEPS; i++) await step(1 / 30, [{ type: "move", ...at(i / DRAG_STEPS) }]);
+			await step(0.1);
+			await step(0.3, [{ type: "up", button: 1, ...at(1) }]);
+			console.log(`● dragged ${action.from} to ${action.to}`);
 			break;
 		}
 		case "touch":

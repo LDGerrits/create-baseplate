@@ -1,8 +1,9 @@
 // What `mise run play` can be told to do, one argument each.
 export type Action =
 	| { do: "wait"; seconds: number }
-	| { do: "key"; key: string; seconds: number }
+	| { do: "key"; keys: string[]; seconds: number }
 	| { do: "click"; target: string }
+	| { do: "drag"; from: string; to: string }
 	| { do: "touch"; target: string }
 	| { do: "type"; text: string }
 	| { do: "shot"; name: string }
@@ -10,8 +11,10 @@ export type Action =
 
 export const ACTIONS = `  "wait 2"              let 2 seconds of the game pass
   "key W 1.5"           hold a key (an Enum.KeyCode name) for 1.5 seconds; "key Space" taps it
+  "key W+Space 1.5"     hold both at once
   "click Buy"           click the button or label named Buy, or showing the text Buy
   "click 480,270"       click a point on the screen
+  "drag Knob 600,270"   press the mouse on Knob, or on a point, move it to 600,270 and let go
   "touch Coin"          put your character on a part or model in the Workspace, firing its Touched
   "type hello"          type into the focused text box
   "shot shop"           save a picture, as build/play/shop.png
@@ -34,14 +37,21 @@ export function parseAction(argument: string): Action | string {
 				: { do: "wait", seconds: time };
 		}
 		case "key": {
-			const [key, held = "0.1", ...more] = rest.split(/\s+/);
+			const [named = "", held = "0.1", ...more] = rest.split(/\s+/);
+			const keys = named.split("+");
 			const time = seconds(held);
-			return !key || time === undefined || more.length > 0
-				? wrong('a key and how long to hold it, as in "key W 1.5"')
-				: { do: "key", key, seconds: time };
+			return keys.includes("") || time === undefined || more.length > 0
+				? wrong('a key and how long to hold it, as in "key W 1.5" or "key W+Space 1.5"')
+				: { do: "key", keys, seconds: time };
 		}
 		case "click":
 			return rest === "" ? wrong("name what to click") : { do: "click", target: rest };
+		case "drag": {
+			const [, from, to] = /^(.+?)\s+(\d+\s*,\s*\d+)$/.exec(rest) ?? [];
+			return from === undefined || to === undefined
+				? wrong('say from where to where, as in "drag 480,270 600,270" or "drag Knob 600,270"')
+				: { do: "drag", from, to };
+		}
 		case "touch":
 			return rest === "" ? wrong("name the part to touch") : { do: "touch", target: rest };
 		case "type":
@@ -56,6 +66,12 @@ export function parseAction(argument: string): Action | string {
 		default:
 			return wrong(`not something play can do. It can:\n${ACTIONS}`);
 	}
+}
+
+/** The point `target` names, such as "480,270", if it is one. */
+export function pointOf(target: string): [number, number] | undefined {
+	const [, x, y] = /^(\d+)\s*,\s*(\d+)$/.exec(target) ?? [];
+	return x === undefined || y === undefined ? undefined : [Number(x), Number(y)];
 }
 
 const luauString = (text: string) => `"${text.replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n")}"`;
