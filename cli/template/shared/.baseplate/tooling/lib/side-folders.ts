@@ -58,3 +58,17 @@ export function sideFolderErrors(
 	}
 	return errors;
 }
+
+/** A script beside a module that gets the same name in the game, where `script.Parent.Shop` then finds either. */
+export function namesakeErrors(files: string[]): string[] {
+	const byName = new Map(files.map((file) => [file.replace(/\.\w+$/, ""), file]));
+	return files.flatMap((file) => {
+		const name = file.replace(/\.\w+$/, "");
+		const module = byName.get(name.replace(/\.(server|client)$/, ""));
+		if (module === undefined || module === file) return [];
+		const instance = path.posix.basename(module).replace(/\.\w+$/, "");
+		return [
+			`${file}: it and ${path.posix.basename(module)} are both named ${instance} in the game, so script.Parent.${instance} can be either one: rename one of them.`,
+		];
+	});
+}
