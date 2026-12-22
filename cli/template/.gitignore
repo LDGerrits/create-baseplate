@@ -14,12 +14,16 @@
 /*/base/.baseplate/tooling/hooks/commit-hook.test.ts
 /*/base/.baseplate/tooling/hooks/deps.test.ts
 /*/base/.baseplate/tooling/hooks/deps.ts
+/*/base/.baseplate/tooling/hooks/edit.ts
+/*/base/.baseplate/tooling/hooks/generated.ts
 /*/base/.baseplate/tooling/hooks/guard-commands.test.ts
 /*/base/.baseplate/tooling/hooks/guard.ts
 /*/base/.baseplate/tooling/hooks/language-server.test.ts
 /*/base/.baseplate/tooling/hooks/language-server.ts
 /*/base/.baseplate/tooling/hooks/luau-problems.test.ts
 /*/base/.baseplate/tooling/hooks/luau-problems.ts
+/*/base/.baseplate/tooling/hooks/output.ts
+/*/base/.baseplate/tooling/hooks/payload.ts
 /*/base/.baseplate/tooling/hooks/project.ts
 /*/base/.baseplate/tooling/hooks/run-windows.test.ts
 /*/base/.baseplate/tooling/hooks/secrets.ts

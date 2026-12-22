@@ -292,13 +292,11 @@ export const globRegExp = (glob: string) =>
 	);
 
 /**
- * Whether `command` runs the script named `file` (such as `baseline.ts`) under a JavaScript runtime: as
- * a word of the command, by its name or a glob that reaches it, in a command that starts a runtime
- * (also through `mise x --`, `sudo`, `sh -c "..."` or `eval`).
+ * Whether one of these commands runs the script named `file` (such as `baseline.ts`) under a JavaScript runtime:
+ * as a word of it, by its name or a glob that reaches it.
  */
-export function runsScript(command: string, file: string): boolean {
-	return commandsIn(command).some(({ words }) => {
-		const [first = "", ...rest] = commandWords(words);
+export function runsScript(commands: Placed[], file: string): boolean {
+	return commands.some(({ words: [first = "", ...rest] }) => {
 		if (!RUNTIMES.has(base(first))) return false;
 		return rest.some((word) => {
 			if (word.startsWith("-")) return false;

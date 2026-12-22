@@ -5,16 +5,9 @@ import path from "node:path";
 import { alreadyPassed, isMarkdown, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
 import { runWithin, spawnSync } from "../lib/spawn.ts";
 import { installPackages } from "./deps.ts";
-import { type Format, formatArg, projectRoot } from "./project.ts";
+import { type Payload, readPayload } from "./payload.ts";
+import { type Format, formatArg, GENERATED_FOLDERS, projectRoot } from "./project.ts";
 import { tookWrites } from "./written.ts";
-
-export interface StopPayload {
-	cwd?: string;
-	stop_hook_active?: boolean; // Claude Code, Codex, Copilot and Gemini CLI: this stop already continued once
-	status?: string; // Cursor: "completed", "aborted" (the user pressed Stop) or "error"
-	loop_count?: number; // Cursor: follow-ups so far
-	workspace_roots?: string[]; // Cursor
-}
 
 const CURSOR_FOLLOW_UPS = 3;
 // Every agent tool ends this hook after 180 s, without a word to the agent, and leaves the check running.
@@ -35,7 +28,7 @@ export function readFailedStop(record: string | undefined): FailedStop | undefin
 	return tree === "" ? undefined : { tree, blocks: Number(blocks) || 1 };
 }
 
-export function wantsCheck(format: Format, payload: StopPayload): boolean {
+export function wantsCheck(format: Format, payload: Payload): boolean {
 	if (format !== "cursor") return true;
 	// Only a finished turn: after Stop or an error, a follow-up would start the agent again.
 	return payload.status === "completed" && (payload.loop_count ?? 0) < CURSOR_FOLLOW_UPS;
@@ -82,22 +75,12 @@ const git = (...args: string[]) => {
 
 const lastRun = (root: string) =>
 	path.join(os.tmpdir(), `baseplate-check-${createHash("sha256").update(root).digest("hex").slice(0, 8)}`);
-const SKIPPED = new Set([
-	"node_modules",
-	"out",
-	"include",
-	"build",
-	"dist",
-	"Packages",
-	"ServerPackages",
-	"DevPackages",
-]);
 
 function changedSince(root: string, since: number): boolean {
 	for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
 		const at = path.join(root, entry.name);
 		if (entry.isDirectory()) {
-			if (!entry.name.startsWith(".") && !SKIPPED.has(entry.name) && changedSince(at, since)) return true;
+			if (!entry.name.startsWith(".") && !GENERATED_FOLDERS.has(entry.name) && changedSince(at, since)) return true;
 		} else if (!isMarkdown(entry.name) && fs.statSync(at).mtimeMs > since) {
 			return true;
 		}
@@ -123,10 +106,7 @@ const untracked = () =>
 		.filter((file) => file !== "");
 
 if (import.meta.main) {
-	let payload: StopPayload = {};
-	try {
-		payload = JSON.parse(fs.readFileSync(0, "utf8")) as StopPayload;
-	} catch {}
+	const payload = readPayload();
 	const format = formatArg(process.argv[2]);
 	if (!wantsCheck(format, payload)) process.exit(0);
 

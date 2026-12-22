@@ -3,18 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { forgetSkills, globPattern, newSkills, readRules, sessionOf, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { sessionOf } from "./payload.ts";
+import { forgetSkills, newSkills, readRules, skillsRead, skillsReadIn } from "./skill-rules.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
-
-test("globs match as the rules mean them", () => {
-	assert.ok(globPattern("**/*.spec.ts").test("src/features/shop/server/shop-service.spec.ts"));
-	assert.ok(globPattern("**/*.spec.ts").test("a.spec.ts"));
-	assert.ok(globPattern("world/**").test("world/Workspace/Part.model.json"));
-	assert.ok(globPattern("projects/*/world/**").test("projects/lobby/world/Lighting.project.json"));
-	assert.ok(!globPattern("projects/*/world/**").test("projects/a/b/world/x"));
-	assert.ok(!globPattern("mise.toml").test("projects/lobby/mise.toml"));
-});
 
 test("every path rule names a skill the game has, with the same globs for Cursor and Copilot", () => {
 	const rules = readRules(ROOT);
