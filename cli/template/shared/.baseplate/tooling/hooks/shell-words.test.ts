@@ -3,13 +3,29 @@ import { test } from "node:test";
 import { commandsIn, commandsOf, runsScript } from "./shell-words.ts";
 
 test("commandsOf reads the commands of a shell line, and a quoted string is one word", () => {
-	assert.deepEqual(commandsOf("cd a; node b.ts && echo 'x; y' | cat"), [
+	const words = (line: string) => commandsOf(line).map((command) => command.words);
+	assert.deepEqual(words("cd a; node b.ts && echo 'x; y' | cat"), [
 		["cd", "a"],
 		["node", "b.ts"],
 		["echo", "x; y"],
 		["cat"],
 	]);
-	assert.deepEqual(commandsOf('echo $(node a.ts) "it\'s"'), [["echo"], ["node", "a.ts"], ["it's"]]);
+	assert.deepEqual(words('echo $(node a.ts) "it\'s"'), [
+		["node", "a.ts"],
+		["echo", "$()", "it's"],
+	]);
+});
+
+test("commandsOf keeps redirections, here-documents and pipes apart from the words", () => {
+	const [cat, sh] = commandsOf("cat 2>&1 > a.md <<-'EOF' | sh -s < b\n\t`x` $(y)\n\tEOF\n");
+	assert.deepEqual([cat?.words, cat?.writes, cat?.input], [["cat"], ["a.md"], "\t`x` $(y)\n"]);
+	assert.equal(cat?.pipe, sh);
+	assert.deepEqual([sh?.words, sh?.reads], [["sh", "-s"], ["b"]]);
+	const expanded = commandsOf("cat <<EOF\n$(date) and `ls`\nEOF\npwd");
+	assert.deepEqual(
+		expanded.map((command) => command.words),
+		[["cat"], ["date"], ["ls"], ["pwd"]],
+	);
 });
 
 test("runsScript finds a script a runtime runs, however it is reached, and not one a command only names", () => {
@@ -48,11 +64,10 @@ test("runsScript finds a script a runtime runs, however it is reached, and not o
 });
 
 test("commandsIn lists the commands a line runs, shell bodies too, and no text that is only quoted", () => {
-	assert.deepEqual(commandsIn('echo "mise run publish" >> notes.txt'), [
-		["echo", "mise run publish", ">>", "notes.txt"],
-	]);
-	assert.deepEqual(commandsIn("a && bash -lc 'b; c'"), [["a"], ["bash", "-lc", "b; c"], ["b"], ["c"]]);
-	assert.deepEqual(commandsIn("eval 'x y'"), [
+	const words = (line: string) => commandsIn(line).map((command) => command.words);
+	assert.deepEqual(words('echo "mise run publish" >> notes.txt'), [["echo", "mise run publish"]]);
+	assert.deepEqual(words("a && bash -lc 'b; c'"), [["a"], ["bash", "-lc", "b; c"], ["b"], ["c"]]);
+	assert.deepEqual(words("eval 'x y'"), [
 		["eval", "x y"],
 		["x", "y"],
 	]);

@@ -12,6 +12,14 @@ export function installed(root: string): boolean {
 	);
 }
 
+/** Puts mise's tools on the PATH: `.agents/hooks/run` starts the edit hook without them. */
+export function useTools(root: string): void {
+	const { stdout } = spawnSync("mise", ["env", "--json"], { cwd: root, encoding: "utf8" });
+	try {
+		Object.assign(process.env, JSON.parse(stdout));
+	} catch {}
+}
+
 /** Installs the packages, as every task does first, when they aren't there: the hooks' scripts import them. */
 export function installPackages(root: string, timeout: number): void {
 	if (installed(root)) return;

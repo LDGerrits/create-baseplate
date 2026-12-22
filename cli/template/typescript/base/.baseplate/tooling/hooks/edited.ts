@@ -1,16 +1,16 @@
 import fs from "node:fs";
-import module from "node:module";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { type GameModel, mappedIn } from "../lib/game.ts";
 import { spawn } from "../lib/spawn.ts";
 import { seleneLibrary } from "../scripts/luau-types.ts";
-import { installPackages } from "./deps.ts";
+import { installPackages, useTools } from "./deps.ts";
 import { fixable, type Linted, lintViaServer } from "./eslint-server.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { hintsFor } from "./hints.ts";
+import { languageServerOn } from "./language-server.ts";
 import { luauLspLines, seleneProblems, styluaProblems } from "./luau-problems.ts";
-import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
+import { type Format, formatArg, projectRoot } from "./project.ts";
 import { newSkills, sessionOf, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
 import { modelWith, writtenSourceProblems } from "./source-problems.ts";
 import {
@@ -79,7 +79,32 @@ export function editedOutput(format: Format, problems: string[], notes: string[]
 const relative = (file: string) => path.relative(process.cwd(), file).split(path.sep).join("/");
 
 function eslintProblems(result: Linted): string[] {
-	return result.messages.map((m) => `${relative(result.filePath)}:${m.line} ${m.ruleId ?? "error"}: ${m.message}`);
+	return result.messages
+		.filter((m) => !fixable(m.ruleId, true) || fixable(m.ruleId, false))
+		.map((m) => `${relative(result.filePath)}:${m.line} ${m.ruleId ?? "error"}: ${m.message}`);
+}
+
+/**
+ * The problems without those another one causes: past a syntax error the compiler and ESLint misread the rest of
+ * the file, and where a type is missing ESLint finds unsafe values.
+ */
+export function causesOf(compiler: string[], others: string[]): string[] {
+	const place = (problem: string) => problem.slice(0, problem.indexOf(" "));
+	const file = (problem: string) => place(problem).replace(/:\d+$/, "");
+	const syntax = compiler.filter((problem) => /^\S+ TS1\d{3}: /.test(problem));
+	const unread = new Set(syntax.map(file));
+	const untyped = new Set(compiler.map(place));
+	return [
+		...new Set([
+			...compiler.filter((problem) => syntax.includes(problem) || !unread.has(file(problem))),
+			...others.filter(
+				(problem) =>
+					!unread.has(file(problem)) &&
+					!(compiler.length > 0 && /error typed|type error|be resolved/.test(problem)) &&
+					!(untyped.has(place(problem)) && problem.includes("@typescript-eslint/strict-boolean-expressions")),
+			),
+		]),
+	];
 }
 
 export function biomeProblems(output: string, root: string): string[] {
@@ -148,7 +173,8 @@ export function fixedNote(rules: string[]): string[] {
 export function compilerProblems(output: string): string[] {
 	const lines = stripVTControlCharacters(output).split(/\r?\n/);
 	return lines.flatMap((line, index) => {
-		const error = /^error\[([^\]]+)\]: (.*)$/.exec(line);
+		// TypeScript suggests adding JavaScript's own names with `lib`, but Roblox has none of them.
+		const error = /^error\[([^\]]+)\]: (.*?)(?: Do you need to change your target library\?.*)?$/.exec(line);
 		if (error !== null) {
 			const at = /^\s*╭▸\s+(\S+?):(\d+):\d+/.exec(lines[index + 1] ?? "");
 			return [`${at === null ? "" : `${at[1]}:${at[2]} `}${error[1]}: ${error[2]}`];
@@ -299,12 +325,10 @@ if (import.meta.main) {
 	}
 	process.chdir(root);
 	installPackages(root, 20_000);
+	useTools(root);
 	const model = modelWith(root, files);
 	const roots = model.roots;
 	const typeChecks = wantsTypes && (moved || files.some((file) => lints(file, roots)));
-	if (process.env.NODE_COMPILE_CACHE === undefined) {
-		module.enableCompileCache?.(path.join(root, ".baseplate/tooling/node_modules/.cache/node-compile-cache"));
-	}
 
 	const luau = files.filter((file) => LUAU.test(file));
 	const scripts = files.filter((file) => !LUAU.test(file));
@@ -322,16 +346,18 @@ if (import.meta.main) {
 	} catch {
 		problems.push(...(await formatted));
 	}
-	problems.push(...writtenSourceProblems(root, linted));
-	problems.push(...(await luauChecked));
-	// After the formatting and fixes, so its lines are the files' as they are now.
-	const failed = typeChecks ? await typeCheck() : undefined;
+	// After the formatting and fixes, so their lines are the files' as they are now.
+	const [sources, failed] = await Promise.all([
+		writtenSourceProblems(root, linted),
+		typeChecks ? typeCheck() : undefined,
+	]);
+	problems.push(...sources, ...(await luauChecked));
 	let others: string[] = [];
 	if (failed !== undefined) {
 		const found = compilerProblems(failed);
 		const own = found.filter((problem) => files.some((file) => problem.startsWith(`${file}:`)));
 		others = found.filter((problem) => !own.includes(problem));
-		problems.unshift(...own);
+		problems.splice(0, problems.length, ...causesOf(own, problems));
 		notes.push(...othersNote(others));
 		if (found.length === 0) notes.push(`\`mise run compile\` fails:\n${clipped(failed, 4000)}`);
 	}
