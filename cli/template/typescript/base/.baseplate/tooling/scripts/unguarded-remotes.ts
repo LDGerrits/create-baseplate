@@ -7,10 +7,11 @@ export function unguardedRemotes(sources: Map<string, string>): string[] {
 	const errors: string[] = [];
 	for (const [file, text] of sources) {
 		const code = typescriptCode(text);
-		for (const taken of code.matchAll(/\bOnServer(?:Event|Invoke)\b/g)) {
-			const line = code.slice(0, taken.index).split("\n").length;
+		for (const { index, 0: signal } of code.matchAll(/\bOnServer(?:Event|Invoke)\b/g)) {
+			const line = code.slice(0, index).split("\n").length;
+			if (TRUSTS.test(text.split("\n")[line - 2] ?? "")) continue;
 			errors.push(
-				`${file}:${line}: ${taken[0]} takes what clients send with no type check or middleware. Declare the remote with Flamework's Networking.createEvent or Networking.createFunction, in a module both sides import, and connect to it.`,
+				`${file}:${line}: ${signal} takes what clients send with no type check or middleware. Declare the remote with Flamework's Networking.createEvent or Networking.createFunction, in a module both sides import, and connect to it; or, if the handler checks all of it itself, put \`// trusts-client: <why>\` on the line above.`,
 			);
 		}
 		for (const call of code.matchAll(/(\w+|\))\s*\.\s*createServer\s*\(/g)) {
@@ -27,7 +28,7 @@ export function unguardedRemotes(sources: Map<string, string>): string[] {
 			const remotes = definition && clientToServer(sources.get(definition.file) ?? "", definition.type);
 			if (definition === undefined || remotes === undefined) {
 				errors.push(
-					`${file}: can't read which remotes ${network}.createServer takes from clients, so the check can't tell which need middleware. Create it as \`export const ShopNetwork = Networking.createEvent<ClientToServer, ServerToClient>()\` (or createFunction) in a shared module, with every remote in that file's ClientToServer interface, and import it by name.`,
+					`${file}: can't read which remotes ${network}.createServer takes from clients, so the check can't tell which need middleware. Create it as \`export const ShopNetwork = Networking.createEvent<ClientToServer, ServerToClient>()\` (or createFunction) in a shared module, with every remote in that file's ClientToServer interface, and import it by name; or put \`// trusts-client: <why>\` on the line above.`,
 				);
 				continue;
 			}
@@ -92,26 +93,30 @@ function middlewareKeys(config: string): string[] {
 		.flatMap((entry) => /^\s*["']?(\w+)/.exec(entry)?.[1] ?? []);
 }
 
+/** Where a file's `network` is created: in it, or in the game's one file, or the one its import names, that creates it. */
 function findNetwork(sources: Map<string, string>, file: string, text: string, network: string) {
-	const candidates = [{ file, name: network }];
-	for (const [, names, specifier] of text.matchAll(
+	const creates = (name: string) => `\\b${name}\\s*=\\s*`;
+	const own = created(file, text, creates(network));
+	if (own !== undefined) return own;
+	let name = network;
+	let from = "";
+	for (const [, names, specifier = ""] of text.matchAll(
 		/^\s*import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/gm,
 	)) {
-		if (specifier === undefined || !specifier.startsWith(".")) continue;
 		const imported = names
 			?.split(",")
-			.map((name) => name.trim().split(/\s+as\s+/))
+			.map((entry) => entry.trim().split(/\s+as\s+/))
 			.find((parts) => parts.at(-1) === network)?.[0];
 		if (imported === undefined) continue;
-		const base = path.posix.join(path.posix.dirname(file), specifier);
-		for (const at of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`])
-			candidates.push({ file: at, name: imported });
+		name = imported;
+		// Without the alias's sign, a path from tsconfig.json's baseUrl or paths ends as the file's own does.
+		from = specifier.startsWith(".")
+			? path.posix.join(path.posix.dirname(file), specifier)
+			: specifier.replace(/^[@~#]\/?/, "");
 	}
-	for (const candidate of candidates) {
-		const definition = created(candidate.file, sources.get(candidate.file) ?? "", `\\b${candidate.name}\\s*=\\s*`);
-		if (definition !== undefined) return definition;
-	}
-	return undefined;
+	const all = [...sources].flatMap(([at, source]) => created(at, source, creates(name)) ?? []);
+	const named = all.find((network) => `/${network.file.replace(/(?:\/index)?\.tsx?$/, "")}`.endsWith(`/${from}`));
+	return named ?? (all.length === 1 ? all[0] : undefined);
 }
 
 /** The last network `text` creates after `before`, and where its first type argument, what clients send, starts. */
