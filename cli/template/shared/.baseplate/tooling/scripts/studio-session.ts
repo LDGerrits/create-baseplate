@@ -82,7 +82,7 @@ export function parseResult<Data = Session>(stdout: string, status: number, fall
 
 /** The warnings in forge's log. `forge up` itself leaves out those from while Studio opens. */
 export function warningsIn(log: string): string[] {
-	const lines = log.split("\n").filter((line) => line.startsWith("{") && line.includes('"type":"warning"'));
+	const lines = log.split("\n").filter((line) => line.includes('"type":"warning"') && line.endsWith('"type":"event"}'));
 	return lines.map((line) => (JSON.parse(line) as { event: { message: string } }).event.message);
 }
 
@@ -350,8 +350,8 @@ export async function restart(host: Host): Promise<number> {
 	return announce(host, path.basename(status.data?.services?.studio?.place ?? ""));
 }
 
-/** How long the session may take to notice a save (it looks twice a second) before a sync is asked for. */
-const NOTICE_MS = 5000;
+/** How often to look, at half a second or more a look, for the session to notice a save: it looks twice a second. */
+const LOOKS = 10;
 
 /**
  * Waits for the syncback the session runs by itself after the save at `mtime`, and says whether it
@@ -360,12 +360,12 @@ const NOTICE_MS = 5000;
  */
 async function syncedBySession(host: Host, mtime: string | undefined): Promise<boolean> {
 	if (mtime === undefined) return false;
-	for (let idle = 0; idle < NOTICE_MS; ) {
+	for (let looks = 0; looks < LOOKS; ) {
 		const { status, lastRun } = host.forge(["status"]).data?.services?.syncback ?? {};
 		// Both times are in whole milliseconds.
 		if (lastRun !== undefined && Date.parse(lastRun.at) - lastRun.durationMs + 5 >= Date.parse(mtime))
 			return lastRun.ok;
-		if (status !== "running") idle += 100;
+		if (status !== "running") looks++;
 		await host.sleep(100);
 	}
 	return false;

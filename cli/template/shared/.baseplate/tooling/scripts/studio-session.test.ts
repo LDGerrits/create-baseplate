@@ -111,7 +111,7 @@ test("open passes on what forge warns of, such as code that may not be in Studio
 	const step = '{"event":{"name":"rojo build","status":"started","type":"step"},"type":"event"}';
 	const fake = fakeHost({ "up --studio --syncback": [session("s5", null, { started: true })] });
 	const { forge } = fake.host;
-	let log = `not JSON\n${warning.replace("Auto-connect is off.", "From an earlier session.")}\n`;
+	let log = `not JSON\n${warning.slice(0, -10)}\n${warning.replace("Auto-connect is off.", "From an earlier session.")}\n`;
 	fake.host.warnings = () => warningsIn(log);
 	fake.host.forge = (args) => {
 		if (args[0] === "up") log += `${step}\n${warning}\n${warning}\n`;
