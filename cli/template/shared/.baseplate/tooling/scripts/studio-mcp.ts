@@ -55,7 +55,7 @@ export const realHost: Host = {
 		}
 	},
 	run: (command, args, cwd) => {
-		const result = run(command, args, { cwd, encoding: "utf8" });
+		const result = run(command, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 		return { status: result.status, stdout: `${result.stdout ?? ""}${result.stderr ?? ""}` };
 	},
 	log: (line) => console.log(line),

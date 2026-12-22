@@ -50,7 +50,8 @@ function setup(replies: Replies = {}, over: Partial<DoctorHost> = {}) {
 		home,
 		root,
 		mainRoot: undefined,
-		exists: (file) => fs.existsSync(file),
+		// Not this machine's own Studio.
+		exists: (file) => !file.startsWith("/Applications/") && fs.existsSync(file),
 		readFile: (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined),
 		readDir: (folder) => (fs.existsSync(folder) ? fs.readdirSync(folder) : []),
 		isWsl: () => false,
@@ -383,6 +384,24 @@ test("Studio is found on Windows, macOS and under WSL, and its plugin by file na
 	assert.equal(plugin?.fix, "mise x -- rojo plugin install");
 	write(mac.home, "Documents/Roblox/Plugins/RojoManagedPlugin.rbxm");
 	assert.equal(studioChecks(installed)[1]?.status, "ok");
+
+	const read = `rbx-merge textconv ${path.join(mac.home, "Documents/Roblox/Plugins/RojoManagedPlugin.rbxm")}`;
+	const withPlugin = (version: string) => {
+		const replies: Replies = {
+			[read]: { stdout: `  Folder "Rojo"\n    StringValue "Version"\n      Value = "${version}"\n` },
+			"rojo --version": { stdout: "Rojo 7.7.1\n" },
+		};
+		const run: DoctorHost["run"] = (command, args) => {
+			const reply = replies[[command, ...args].join(" ")];
+			return { status: reply === undefined ? 1 : 0, stdout: reply?.stdout ?? "" };
+		};
+		return studioChecks({ ...installed, run })[1];
+	};
+	assert.equal(withPlugin("7.7.1")?.status, "ok");
+	const old = withPlugin("7.5.1");
+	assert.equal(old?.status, "warn");
+	assert.match(old?.message ?? "", /version 7\.5\.1 and this game's Rojo is 7\.7\.1/);
+	assert.equal(old?.fix, "mise x -- rojo plugin install, then restart Studio");
 
 	const linux = setup();
 	assert.equal(studioChecks(linux.host)[0]?.status, "ok");

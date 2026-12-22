@@ -16,6 +16,8 @@ function session(sessionId: string, owner: string | null = null, extra: Record<s
 	};
 }
 
+const none = (): Result => ({ status: 3, ok: false, error: { code: "not_running" } });
+
 function fakeHost(
 	answers: Record<string, Result[]>,
 	record?: { sessionId: string },
@@ -31,7 +33,7 @@ function fakeHost(
 		forge: (args) => {
 			calls.push(args);
 			const queue = answers[args.join(" ")];
-			const next = queue?.shift();
+			const next = queue?.shift() ?? (args[0] === "status" ? none() : undefined);
 			if (next === undefined) throw new Error(`unexpected forge ${args.join(" ")}`);
 			return next;
 		},
@@ -99,7 +101,7 @@ test("open goes on with a Studio that opened but never connected, and says how i
 	});
 	const opening = session("s5");
 	(opening.data?.services?.studio as { status: string }).status = "opening";
-	const fake = fakeHost({ "up --studio --syncback": [failed()], status: [opening] });
+	const fake = fakeHost({ "up --studio --syncback": [failed()], status: [none(), opening] });
 	assert.equal(await open(fake.host), 0);
 	assert.deepEqual(fake.saved(), { sessionId: "s5" });
 	const text = fake.lines.join("\n");
@@ -109,8 +111,13 @@ test("open goes on with a Studio that opened but never connected, and says how i
 
 	const closed = session("s6");
 	(closed.data?.services?.studio as { status: string }).status = "closed";
-	const never = fakeHost({ "up --studio --syncback": [failed()], status: [closed] });
+	const never = fakeHost({
+		"up --studio --syncback": [failed()],
+		status: [none(), closed, closed],
+		down: [{ status: 0, ok: true }],
+	});
 	assert.equal(await open(never.host), 1);
+	assert.deepEqual(never.calls.at(-1), ["down"]);
 	assert.match(never.lines.join("\n"), /Couldn't open Studio: Roblox Studio did not open/);
 });
 
@@ -119,6 +126,40 @@ test("open without a world doesn't sync back", async () => {
 	fake.host.hasWorld = false;
 	assert.equal(await open(fake.host), 0);
 	assert.doesNotMatch(fake.lines.join("\n"), /mise run save/);
+});
+
+test("open that fails ends the session it started, and no other", async () => {
+	const failed = (): Result => ({
+		status: 7,
+		ok: false,
+		error: {
+			code: "plugin_protocol_mismatch",
+			message: "Rojo plugin protocol 4 differs from server protocol 5.",
+			hint: "Restore the plugin with the project's rojo plugin install.",
+		},
+	});
+	const mine = fakeHost({
+		"up --studio --syncback": [failed()],
+		status: [none(), session("s7")],
+		down: [{ status: 0, ok: true }],
+	});
+	assert.equal(await open(mine.host), 1);
+	assert.deepEqual(mine.calls.at(-1), ["down"]);
+	assert.equal(mine.saved(), undefined);
+	const text = mine.lines.join("\n");
+	assert.match(text, /protocol 4 differs/);
+	assert.match(text, /mise run doctor/);
+	assert.doesNotMatch(text, /Restore the plugin/);
+
+	for (const status of [
+		[session("s8"), session("s8")],
+		[none(), session("s9", "start")],
+		[none(), none()],
+	]) {
+		const other = fakeHost({ "up --studio --syncback": [failed()], status });
+		assert.equal(await open(other.host), 1);
+		assert.ok(!other.calls.some((args) => args[0] === "down"));
+	}
 });
 
 test("stop ends only the session it started, and never one a terminal holds", () => {
@@ -168,6 +209,10 @@ test("dev refuses a second terminal, joins an agent's session, and clears leftov
 		["start", "--syncback"],
 		["start", "--syncback", "--force"],
 	]);
+
+	const otherPlugin = fakeHost({}, undefined, [7]);
+	assert.equal(dev(otherPlugin.host), 7);
+	assert.match(otherPlugin.lines.join("\n"), /mise run doctor/);
 });
 
 test("open falls back to naming the file when the MCP can't be asked, and fails when Studio never shows up", async () => {

@@ -16,6 +16,8 @@ const CLEANUP = 6;
 const NOT_CONNECTED = "studio_launch_failed";
 /** forge's exit code when no session is running. */
 const NONE = 3;
+/** forge's exit code when the Rojo plugin in Studio can't talk to the game's Rojo. */
+const OTHER_PLUGIN = 7;
 
 interface Part {
 	owner?: string | null;
@@ -176,8 +178,12 @@ function retried<T>(host: Host, args: string[], run: (args: string[]) => T, stat
 
 const withCleanup = (host: Host, args: string[]): Result => retried(host, args, host.forge, (result) => result.status);
 
+const PLUGIN_FIX =
+	"The Rojo plugin in Studio is from another version of Rojo: `mise run doctor` says how to replace it. Every project uses that plugin, so an agent asks the user first.";
+
 function failure(result: Result): string {
 	const error = result.error ?? {};
+	if (result.status === OTHER_PLUGIN) return [error.message, PLUGIN_FIX].filter(Boolean).join("\n");
 	return [error.message ?? `forge exited ${result.status}`, error.hint].filter(Boolean).join("\n");
 }
 
@@ -191,6 +197,14 @@ function unconnected(host: Host, result: Result): Session | undefined {
 	if (result.error?.code !== NOT_CONNECTED || !host.hasWorld) return undefined;
 	const session = host.forge(["status"]).data;
 	return session?.services?.studio?.status === "opening" ? session : undefined;
+}
+
+/** Ends the session that opening Studio started before it failed: `stop` wouldn't know it as its own. */
+function endLeftover(host: Host, before: string | undefined): void {
+	const session = host.forge(["status"]).data;
+	if (session?.sessionId === undefined || session.sessionId === before || heldByTerminal(session)) return;
+	const down = withCleanup(host, ["down"]);
+	if (!down.ok) host.log(`Couldn't stop the session this started: ${failure(down)}`);
 }
 
 async function announce(host: Host, file: string): Promise<number> {
@@ -224,11 +238,13 @@ function mapNote(others: Studio[] | undefined): string {
 }
 
 export async function open(host: Host): Promise<number> {
+	const before = host.forge(["status"]).data?.sessionId;
 	const result = withCleanup(host, ["up", "--studio", ...(host.hasWorld ? ["--syncback"] : [])]);
 	const alone = unconnected(host, result);
 	const session = result.ok ? result.data : alone;
 	if (session === undefined) {
 		host.log(`Couldn't open Studio: ${failure(result)}`);
+		endLeftover(host, before);
 		return 1;
 	}
 	const studio = session.services?.studio ?? {};
@@ -351,7 +367,9 @@ export function dev(host: Host): number {
 		);
 		return 1;
 	}
-	return retried(host, ["start", "--syncback"], host.attach, (code) => code);
+	const code = retried(host, ["start", "--syncback"], host.attach, (exit) => exit);
+	if (code === OTHER_PLUGIN) host.log(PLUGIN_FIX);
+	return code;
 }
 
 if (import.meta.main) {
