@@ -57,6 +57,8 @@ export async function serve(rojo: string, project: string, other: string[][] = [
 				served = await listens(port);
 			}
 		};
+		// Sent to this process alone, as each-place.ts passes them on; Ctrl+C reaches the commands through the terminal.
+		for (const signal of ["SIGTERM", "SIGHUP"]) process.once(signal, () => stop(null));
 		for (const command of other) start(command, stop);
 		void startRojo();
 	});

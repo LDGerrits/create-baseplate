@@ -26,7 +26,10 @@ ${rojo}`,
 	const driver = `import { serve } from ${JSON.stringify(SERVE)}; process.exit(await serve(process.execPath, "default.project.json"));`;
 	const child = spawn(process.execPath, ["--input-type=module", "-e", driver], { cwd: dir });
 	let output = "";
-	child.stdout.on("data", (chunk) => (output += chunk));
+	child.stdout.on("data", (chunk) => {
+		output += chunk;
+		if (output.includes("stop me")) child.kill("SIGTERM");
+	});
 	child.stderr.on("data", (chunk) => (output += chunk));
 	const status = await new Promise((resolve) => child.once("close", resolve));
 	return { status, output, ports: fs.readFileSync(path.join(dir, "starts"), "utf8").trim().split("\n").map(Number) };
@@ -45,6 +48,13 @@ test("Rojo starts again on its port when it dies while it serves, and takes the 
 	assert.ok((ports[0] ?? 0) > port);
 	assert.match(output, new RegExp(`Port ${port} is taken.*enter ${ports[0]}`));
 	assert.match(output, /starts again: press Connect/);
+});
+
+// Its output stays open for as long as Rojo runs.
+const signals = { skip: process.platform === "win32" && "Windows ends a process without a signal", timeout: 20_000 };
+test("ended from outside, it ends Rojo too", signals, async (t) => {
+	const { status, output } = await serving(t, 34872, 'setInterval(() => {}, 1000); console.log("stop me");');
+	assert.equal(status, 0, output);
 });
 
 test("Rojo that can't start ends it, with Rojo's exit code", async (t) => {
