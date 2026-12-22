@@ -172,6 +172,8 @@ let quitting = false;
 player.on("exit", (code) => {
 	if (!quitting) stopped(`r-interface exited with ${code}`);
 });
+// A command sent after it exited fails, which would hide why it exited.
+player.stdin.on("error", () => {});
 readline.createInterface({ input: player.stdout }).on("line", (line) => {
 	if (!line.startsWith("@@R-INTERFACE ")) {
 		aside(line);

@@ -46,6 +46,7 @@
 /*/base/.baseplate/tooling/lib/game.ts
 /*/base/.baseplate/tooling/lib/left-out.test.ts
 /*/base/.baseplate/tooling/lib/left-out.ts
+/*/base/.baseplate/tooling/lib/lsp.test.ts
 /*/base/.baseplate/tooling/lib/lsp.ts
 /*/base/.baseplate/tooling/lib/luau-lsp.test.ts
 /*/base/.baseplate/tooling/lib/luau-lsp.ts

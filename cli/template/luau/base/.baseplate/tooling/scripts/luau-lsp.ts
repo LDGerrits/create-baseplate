@@ -63,6 +63,7 @@ if (import.meta.main) {
 		process.exit(1);
 	});
 	server.on("exit", (code) => process.stdout.end(() => process.exit(code ?? 1)));
+	server.stdin.on("error", () => {});
 	const toServer = (message: Message) => server.stdin.write(frame(message));
 
 	let fromClient: Buffer = Buffer.alloc(0);

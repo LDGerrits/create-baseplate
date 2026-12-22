@@ -135,6 +135,7 @@ function findStudio(file: string): Promise<{ ids: string[]; others: Studio[] } |
 		const ask = () =>
 			send({ id: ++asked + 1, method: "tools/call", params: { name: "list_roblox_studios", arguments: {} } });
 		server.on("error", () => finish(undefined));
+		server.stdin.on("error", () => finish(undefined));
 		server.stdout.on("data", (chunk: Buffer) => {
 			pending += chunk.toString();
 			for (let end = pending.indexOf("\n"); end >= 0; end = pending.indexOf("\n")) {
