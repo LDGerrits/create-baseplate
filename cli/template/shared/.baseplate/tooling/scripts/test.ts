@@ -143,14 +143,18 @@ const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(),
 
 const NOT_OURS = /rbxts_include|node_modules|_Index|DevPackages|\br-interface\.\w+:|RInterfaceFixtures\.(jest|e2e)\b/;
 const FRAME = /^\s*\S+:\d+(\s|$)/;
-// Where r-engine loads an end-to-end test from says less than the file `withSources` puts after it.
-const FIXTURE = /\S*\bRInterfaceFixtures\.\S+:\d+ → /g;
+// Where an end-to-end test is mounted says less than the file `withSources` puts after it.
+const MOUNTED = /\S*(\bRInterfaceFixtures\.\S+|\.e2e):\d+ → /g;
 const PHYSICS = /touch|physics|velocity|impulse|gravity|PivotTo|MoveTo/i;
-const ownLines = (text: string) =>
+const ownFrames = (text: string) =>
 	text
 		.split("\n")
-		.filter((line, index) => index === 0 || !(FRAME.test(line) && NOT_OURS.test(line)))
+		.filter((line) => !(FRAME.test(line) && NOT_OURS.test(line)))
 		.join("\n");
+const ownLines = (text: string) => {
+	const [first = "", ...more] = text.split("\n");
+	return [first, ...(more.length > 0 ? [ownFrames(more.join("\n"))] : [])].join("\n");
+};
 
 interface Outcome {
 	output: EngineLine[];
@@ -304,14 +308,16 @@ for (const run of runs) {
 	}
 
 	failed++;
-	const told = (text: string) => withSources(ownLines(plain(text)).trimEnd()).replace(FIXTURE, "");
+	const named = (text: string) => withSources(text.trimEnd()).replace(MOUNTED, "");
+	const told = (text: string) => named(ownLines(plain(text)));
+	const frames = (text = "") => named(ownFrames(plain(text)).trimStart());
 	const lead = causeIn(output) ?? waitIn(output);
 	const side = (line: EngineLine) => (line.side ? `[${line.side}] ` : "");
 	console.log(`✗ ${run.name}: ${told(headline(output, problems))}`);
 	if (lead !== undefined) {
 		const [, ...more] = lead.message.split("\n");
-		for (const text of [more.join("\n"), lead.trace ?? ""])
-			if (text.trim() !== "") console.log(`  ${side(lead)}${told(text.trimStart()).replaceAll("\n", "\n    ")}`);
+		for (const text of [frames(more.join("\n")), frames(lead.trace)])
+			if (text !== "") console.log(`  ${side(lead)}${text.replaceAll("\n", "\n    ")}`);
 		if (LOOPED.test(lead.message))
 			console.log("  A script ran on without yielding: a loop needs a `task.wait()` in it, or an end it reaches.");
 	}
@@ -325,7 +331,8 @@ for (const run of runs) {
 		}
 		const kind = line.kind === "print" ? "" : `${line.kind}: `;
 		console.log(`  ${side(line)}${kind}${told(line.message).replaceAll("\n", "\n  ")}`);
-		if (line.trace) console.log(`    ${told(line.trace).replaceAll("\n", "\n    ")}`);
+		const trace = frames(line.trace);
+		if (trace !== "") console.log(`    ${trace.replaceAll("\n", "\n    ")}`);
 	}
 	const waited = causeIn(output) === undefined && (lead !== undefined || (summary.errors === 0 && neverDone));
 	if (run.test !== undefined && waited) {
