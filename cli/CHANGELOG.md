@@ -1,5 +1,12 @@
 # create-baseplate
 
+## 0.6.2
+
+### Patch Changes
+
+- d2c4089: A new game's check passes on macOS. One of the tooling's own tests failed there, which stopped the first commit.
+- 40824aa: Update tools and packages in the templates.
+
 ## 0.6.1
 
 ### Patch Changes
