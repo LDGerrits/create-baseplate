@@ -124,10 +124,14 @@ const e2eRun = (test: string, args: string[]): Run => ({
 	],
 });
 
+const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 const runs: Run[] = [
 	...(hasSpecs && !profile ? [jestRun("jest", specFilter)] : []),
 	...(fs.existsSync("tests/e2e") ? fs.readdirSync("tests/e2e") : [])
-		.filter((file) => file.endsWith(".luau") && e2eSelected(`tests/e2e/${file}`, filter))
+		.filter(
+			(file) =>
+				file.endsWith(".luau") && e2eSelected(shown(path.join("tests/e2e", file)).replaceAll("\\", "/"), filter),
+		)
 		.sort()
 		.map((file) => {
 			const args = ["--run-context", "loopback", "--player", "Tester"];
@@ -139,7 +143,6 @@ for (const { test } of runs) {
 }
 
 const withSources = sourceNamer(scripts);
-const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 
 const NOT_OURS = /rbxts_include|node_modules|_Index|DevPackages|\br-interface\.\w+:|RInterfaceFixtures\.(jest|e2e)\b/;
 const FRAME = /^\s*\S+:\d+(\s|$)/;
@@ -347,8 +350,12 @@ for (const run of runs) {
 	}
 }
 
-if (failed === 0 && ran === 0 && filtered && !model.multiPlace) {
-	console.log("✗ No spec or end-to-end test matches the filter; `mise run test` runs them all.");
-	process.exit(1);
+if (failed === 0 && ran === 0 && filtered) {
+	console.log(
+		model.multiPlace
+			? "No spec or end-to-end test here matches the filter."
+			: "✗ No spec or end-to-end test matches the filter; `mise run test` runs them all.",
+	);
+	process.exit(model.multiPlace ? 0 : 1);
 }
 process.exit(failed > 0 ? 1 : 0);

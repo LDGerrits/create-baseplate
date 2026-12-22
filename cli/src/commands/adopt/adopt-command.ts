@@ -34,9 +34,8 @@ import {
 	hookApproval,
 	parseAgentTools,
 } from "../../domain/agent-files/agent-tools.ts";
-import { isTracked } from "../../domain/game/git.ts";
 import { isMiseInstalled, noMiseMessage, runMise } from "../../domain/game/mise.ts";
-import { gameNextStep, hasBaseplate, isKitInstalled } from "../../domain/game/scaffold.ts";
+import { finishAdoption, gameNextStep, hasBaseplate, isAdoptionFinished } from "../../domain/game/scaffold.ts";
 import { modelOf } from "../../domain/kit/kit.ts";
 
 export async function runAdopt(version: string, argv: string[]): Promise<number> {
@@ -145,8 +144,8 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const problem = adoptionProblem(detected, options.place, options.dir);
 	if (problem !== undefined) return fail(`${options.dir} holds a Roblox project, but: ${problem}`);
 	const canInstall = options.install && isMiseInstalled();
-	// The install failed, or was left out: with nothing committed yet, adopting again finishes it.
-	const unfinished = canInstall && !isKitInstalled(options.dir) && !isTracked(options.dir, "mise.toml");
+	// The install or the first check failed, or was left out: with nothing committed yet, adopting again finishes it.
+	const unfinished = canInstall && !isAdoptionFinished(options.dir);
 	if (!unfinished && alreadyAdopted(options.dir, detected, options.adoption)) {
 		const nextSteps = [
 			"mise run install   (finishes the setup, if it isn't)",
@@ -328,8 +327,10 @@ async function addBaseplate(
 				["exec", "--", "node", ".baseplate/tooling/scripts/baseline.ts"],
 				dir,
 			);
-			if (ok) outcome.baseline = readBaseline(output);
-			else outcome.installError = `The first check failed to run:\n${output}`;
+			if (ok) {
+				outcome.baseline = readBaseline(output);
+				finishAdoption(dir);
+			} else outcome.installError = `The first check failed to run:\n${output}`;
 		}
 	}
 	if (hasProject) outcome.adopted = adoptAgents(dir, spec, outcome.adopted);
@@ -354,8 +355,8 @@ function lockChange(dir: string, file: string, change: string) {
 		isNew: before === undefined,
 		record(adopted: Adopted) {
 			if (readIfThere(path.join(dir, file)) === before) return;
-			if (before === undefined) adopted.added = [...adopted.added, file].sort();
-			else adopted.edited.push(`${file}: ${change}`);
+			if (before === undefined) adopted.added = [...new Set([...adopted.added, file])].sort();
+			else if (!adopted.edited.some((edit) => edit.startsWith(`${file}:`))) adopted.edited.push(`${file}: ${change}`);
 		},
 	};
 }
