@@ -138,6 +138,20 @@ export function changedFiles(before: Map<string, string>, after: Map<string, str
 	return [...new Set([...before.keys(), ...after.keys()])].filter((file) => before.get(file) !== after.get(file));
 }
 
+const GROUP = 10;
+
+/** Every source file in these folders, a few at a time; ESLint leaves out those its config ignores. */
+function groupsOf(root: string, folders: string[]): string[][] {
+	const files = folders.flatMap((folder) =>
+		fs
+			.readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" })
+			.filter((file) => SOURCE.test(file) && fs.statSync(path.join(root, folder, file)).isFile())
+			.map((file) => `${folder}/${file.split(path.sep).join("/")}`)
+			.sort(),
+	);
+	return Array.from({ length: Math.ceil(files.length / GROUP) }, (_, at) => files.slice(at * GROUP, (at + 1) * GROUP));
+}
+
 export interface ServeOptions {
 	root: string;
 	linter: Linter;
@@ -200,27 +214,49 @@ export async function serve({ root, linter, idleMs = IDLE_MS, onListening }: Ser
 	}, 30_000);
 	watch.unref();
 
-	async function respond(text: string, connection: net.Socket) {
-		const lint = async (): Promise<Reply> => {
-			try {
-				const request = JSON.parse(text) as Request;
-				const asked = new Set(request.files);
-				const covered = (file: string) => asked.has(file) || request.files.some((one) => file.startsWith(`${one}/`));
-				const now = snapshot(root);
-				if (changedFiles(seen, now).some((file) => !covered(file))) return { stale: true };
-				const { results, fixed } = await linter(request.files, request.check === true);
-				seen = snapshot(root);
-				return { results, fixed };
-			} catch (error) {
-				return { error: error instanceof Error ? error.message : String(error) };
+	const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+		const done = queue.then(work, work);
+		queue = done;
+		return done;
+	};
+
+	/** Takes its turn again for each group of a check's files, so an edit made meanwhile waits for one group, not for all. */
+	async function lint(text: string): Promise<Reply> {
+		try {
+			const { files, check = false } = JSON.parse(text) as Request;
+			const asked = new Set(files);
+			const covered = (file: string) => asked.has(file) || files.some((one) => file.startsWith(`${one}/`));
+			const lints: Lint[] = [];
+			for (const group of check ? groupsOf(root, files) : [files]) {
+				const stale = await inTurn(async () => {
+					const changed = changedFiles(seen, snapshot(root));
+					if (lints.length === 0 && changed.some((file) => !covered(file))) return true;
+					lints.push(await linter(group, check));
+					const now = snapshot(root);
+					// What else changed in a check's folders is still to be linted, except a file that is gone.
+					for (const file of [...group, ...changed.filter(covered)]) {
+						const at = now.get(file);
+						if (at === undefined) seen.delete(file);
+						else if (group.includes(file)) seen.set(file, at);
+					}
+					return false;
+				});
+				if (stale) return { stale: true };
 			}
-		};
+			return {
+				results: lints.flatMap(({ results }) => results),
+				fixed: [...new Set(lints.flatMap(({ fixed }) => fixed))],
+			};
+		} catch (error) {
+			return { error: error instanceof Error ? error.message : String(error) };
+		}
+	}
+
+	async function respond(text: string, connection: net.Socket) {
 		busy = true;
 		if (idle !== undefined) clearTimeout(idle);
 		const hung = setTimeout(() => process.exit(1), ANSWER_MS * 2 + 120_000);
-		const answering = queue.then(lint, lint);
-		queue = answering;
-		const answer = await answering;
+		const answer = await lint(text);
 		clearTimeout(hung);
 		busy = false;
 		if ("stale" in answer) {
