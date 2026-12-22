@@ -217,13 +217,13 @@ const instanceOf = (instance: string[]) => instance.join(".");
 
 function whereCodeGoes(dir: string, model: Model): string {
 	const typescript = model.language === "typescript";
-	const order = ["server", "client", "shared"];
-	const mounts = model.mounts
-		.filter((mount) => !mount.optional || fs.existsSync(path.join(dir, mount.path)))
-		.sort((a, b) => order.indexOf(a.side) - order.indexOf(b.side));
-	const list = mounts.map(
-		(mount) => `- \`${mount.path}/\`, \`${instanceOf(mount.instance)}\`: ${WHAT_SIDE[mount.side]}.`,
-	);
+	const mounts = model.mounts.filter((mount) => !mount.optional || fs.existsSync(path.join(dir, mount.path)));
+	const list = (["server", "client", "shared"] as const).flatMap((side) => {
+		const folders = mounts
+			.filter((mount) => mount.side === side)
+			.map((mount) => `\`${mount.path}/\`, \`${instanceOf(mount.instance)}\``);
+		return folders.length === 0 ? [] : [`- ${folders.join("; ")}: ${WHAT_SIDE[side]}.`];
+	});
 	const shared = mounts.find((mount) => mount.side === "shared");
 	const module = shared === undefined ? undefined : firstModule(path.join(dir, shared.path));
 	const requireLine = typescript
