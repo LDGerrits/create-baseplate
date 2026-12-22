@@ -3,7 +3,7 @@ title: Keys
 description: The keys and settings a game can use, what each one is for, and the secrets CI needs.
 ---
 
-You don't need any of these to build and test. Add a key when you use what it's for: copy `.env.example` to `.env` and fill it in. Git ignores `.env`, and each task only sees its own keys.
+You don't need any of these to build and test. Add a key when you use what it's for, as `NAME=value` in a file `.env` in the game's folder (a new game has a `.env.example` to copy). Git ignores `.env`, and each task only sees its own keys.
 
 ## On your machine
 

@@ -34,8 +34,8 @@ ${ACTIONS}
 
   mise run play "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
 
-Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio installed there is no
-text in the pictures and the character can't walk, as Studio supplies both.`;
+Takes --viewport <width>x<height> (960x540 by default). If the pictures show no text and the
+character can't walk, Roblox Studio isn't installed here: both use its files. It needn't be open.`;
 
 let args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -395,6 +395,15 @@ if (moment === undefined) {
 	const READY =
 		'local c = game:GetService("Players").LocalPlayer.Character return c ~= nil and c:FindFirstChild("HumanoidRootPart") ~= nil';
 	while (time < READY_SECONDS && (await evaluate("client", READY))?.[0] !== true) await step(0.25);
+	const FALLS = `local c = game:GetService("Players").LocalPlayer.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart")
+		local others = RaycastParams.new()
+		others.FilterDescendantsInstances = { c }
+		return root ~= nil and workspace:Raycast(root.Position, Vector3.new(0, -1000, 0), others) == nil`;
+	if ((await evaluate("client", FALLS))?.[0] === true)
+		console.log(
+			"! the player falls, as nothing is under them: offline there is only what the game's files and code make, not a map kept in Studio",
+		);
 } else {
 	console.log(`⚑ flagged: ${noteOf(moment) || "(no note)"}`);
 	console.log(`▣ ${shown(path.join(moment, "screenshot.png"))}  what was on screen`);

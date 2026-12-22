@@ -15,7 +15,7 @@ test("lists what was left out, and says how to get a refused asset drawn", () =>
 	assert.deepEqual(report([SWORD]), [
 		"! not drawn in the pictures (the game itself runs as before):",
 		`  ${SWORD}`,
-		"  To draw private assets (401 or 403), set ROBLOX_ASSET_DELIVERY_API_KEY in .env (see .env.example)",
+		"  To draw private assets (401 or 403), set ROBLOX_ASSET_DELIVERY_API_KEY in .env (mise run doc keys)",
 	]);
 	assert.match(report([SWORD], true).at(-1) ?? "", /is set, but its account can't read/);
 	assert.deepEqual(report([]), []);

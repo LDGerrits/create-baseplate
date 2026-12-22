@@ -54,7 +54,7 @@ A module keeps its state between tests: to start each test fresh, call `jest.res
 - `Context.StartGame()` starts the game's own scripts on the side that calls it, as Roblox does. Before it, `Server` can prepare the world.
 - `Context.WaitFor(what, check, seconds?)` polls `check` until it returns something and returns that, or fails naming `what` after 5 simulated seconds. Use it rather than a fixed `task.wait`.
 - The client is the player `Tester`. `Context.Join({ identity = { userId = 2, name = "Bob" } })` joins another player, without a client, and returns it. To test what is saved, `Context.Leave(player)`, wait until the server's state no longer holds the player's data, and join the same identity again.
-- The client finds a remote by name: Remo creates each as a `RemoteEvent` or `RemoteFunction` named `<namespace>.<name>` (`dailyReward.claim`) under `ReplicatedStorage`. <!-- when: language=luau -->
+- The client finds a remote by name: Remo creates each as a `RemoteEvent` or `RemoteFunction` named `<namespace>.<name>` inside its own package, so search for it: `ReplicatedStorage:FindFirstChild("dailyReward.claim", true)`. <!-- when: language=luau -->
 - The client finds a remote by name: Flamework creates a network file's remotes in a folder under `ReplicatedStorage` whose name ends in `/<file>@<Network>` (`/daily-reward-network@DailyRewardNetwork`), one child per event. <!-- when: language=typescript -->
 <!-- end -->
 
