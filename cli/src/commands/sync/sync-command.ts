@@ -178,6 +178,8 @@ function applySync(
 		return clashes.length > 0 ? "clash" : stale ? "failed" : "done";
 	}
 
+	// First, so that an upgrade a file stops halfway doesn't take what it wrote for the game's own edits when run again.
+	if (pinned !== version) pinVersion(dir, version);
 	applyPlan(dir, plan, theirs.executable);
 	const editedCopies = keepLinks(dir, kitOf(language), theirs.links, [base.files, ours.files]);
 	if (toolingStale) {
@@ -199,7 +201,6 @@ function applySync(
 	for (const moved of pins?.moved ?? []) console.log(`updated ${moved}`);
 	for (const kept of pins?.kept ?? []) console.log(`kept ${kept}`);
 	if (record) writeBase(dir, { version, files: plan.base, ...(pins === undefined ? {} : { pins: pins.pins }) });
-	if (pinned !== version) pinVersion(dir, version);
 	const written = Object.keys(plan.write).filter((file) => !file.endsWith(CLASH_SUFFIX));
 	for (const file of written) console.log(`${file in ours.files ? "updated" : "added"} ${file}`);
 	const approval = hookApproval(readOrigin(dir)?.agents ?? []);
