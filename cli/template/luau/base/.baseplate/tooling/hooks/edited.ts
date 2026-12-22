@@ -5,10 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { gameModel } from "../lib/game.ts";
 import { ROBLOX_TYPES } from "../scripts/luau-types.ts";
-import { installPackages } from "./deps.ts";
+import { installPackages, useTools } from "./deps.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
+import { languageServerOn } from "./language-server.ts";
 import { luauLspLines, seleneProblems, styluaProblems } from "./luau-problems.ts";
-import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
+import { type Format, formatArg, projectRoot } from "./project.ts";
 import { newSkills, sessionOf, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
 import { writtenSourceProblems } from "./source-problems.ts";
 import {
@@ -238,6 +239,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 	}
 	process.chdir(root);
 	installPackages(root, 20_000);
+	useTools(root);
 
 	const model = gameModel(root);
 	const luau = files.filter((file) => LUAU.test(file));
@@ -265,12 +267,11 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 	const linted = luau.filter(
 		(file) => lints(file, [...model.roots, ...model.tests]) && !unparsed.some((p) => p.startsWith(`${file}:`)),
 	);
-	if (linted.length > 0) {
-		problems.push(
-			...seleneProblems(await output("selene", ["--display-style=json2", "--no-summary", ...linted], "stdout")),
-		);
-	}
-	problems.push(...writtenSourceProblems(root, linted));
+	// Beside the type check, which takes longest.
+	const selene =
+		linted.length === 0 ? "" : output("selene", ["--display-style=json2", "--no-summary", ...linted], "stdout");
+	const sources = writtenSourceProblems(root, linted);
+	let analyzed = "";
 	const known = new Set<string>();
 	for (const from of [
 		".",
@@ -286,7 +287,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 		if (known.size === 0 || !fs.existsSync(ROBLOX_TYPES) || sourcemapStale(files, known, root, model.roots))
 			regenerate(root);
 		await regenerated(root);
-		const analyzed = await output(
+		analyzed = await output(
 			"node",
 			[
 				".baseplate/tooling/scripts/each-place.ts",
@@ -297,10 +298,11 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 			],
 			"both",
 		);
-		problems.unshift(...luauLspLines(analyzed));
 	} else if (sourcemapStale(files, known, root, model.roots)) {
 		spawn(process.execPath, [import.meta.filename, "--regenerate", root], { detached: true, stdio: "ignore" }).unref();
 	}
+	problems.unshift(...luauLspLines(analyzed));
+	problems.push(...seleneProblems(await selene), ...(await sources));
 	const reply = editedOutput(replyFormat, problems, notes);
 	if (reply !== undefined) console.log(JSON.stringify(reply));
 }

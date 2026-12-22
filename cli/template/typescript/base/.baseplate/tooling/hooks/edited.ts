@@ -1,16 +1,16 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
-import module from "node:module";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { type GameModel, gameModel, mappedIn } from "../lib/game.ts";
 import { seleneLibrary } from "../scripts/luau-types.ts";
-import { installPackages } from "./deps.ts";
+import { installPackages, useTools } from "./deps.ts";
 import { fixable, type Linted, lintViaServer } from "./eslint-server.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { hintsFor } from "./hints.ts";
+import { languageServerOn } from "./language-server.ts";
 import { luauLspLines, seleneProblems, styluaProblems } from "./luau-problems.ts";
-import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
+import { type Format, formatArg, projectRoot } from "./project.ts";
 import { newSkills, sessionOf, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
 import { writtenSourceProblems } from "./source-problems.ts";
 import {
@@ -305,9 +305,7 @@ if (import.meta.main) {
 	const typeChecks = wantsTypes && (moved || files.some((file) => lints(file, roots)));
 	process.chdir(root);
 	installPackages(root, 20_000);
-	if (process.env.NODE_COMPILE_CACHE === undefined) {
-		module.enableCompileCache?.(path.join(root, ".baseplate/tooling/node_modules/.cache/node-compile-cache"));
-	}
+	useTools(root);
 
 	const luau = files.filter((file) => LUAU.test(file));
 	const scripts = files.filter((file) => !LUAU.test(file));
@@ -325,10 +323,12 @@ if (import.meta.main) {
 	} catch {
 		problems.push(...(await formatted));
 	}
-	problems.push(...writtenSourceProblems(root, linted));
-	problems.push(...(await luauChecked));
-	// After the formatting and fixes, so its lines are the files' as they are now.
-	const failed = typeChecks ? await typeCheck() : undefined;
+	// After the formatting and fixes, so their lines are the files' as they are now.
+	const [sources, failed] = await Promise.all([
+		writtenSourceProblems(root, linted),
+		typeChecks ? typeCheck() : undefined,
+	]);
+	problems.push(...sources, ...(await luauChecked));
 	let others: string[] = [];
 	if (failed !== undefined) {
 		const found = compilerProblems(failed);
