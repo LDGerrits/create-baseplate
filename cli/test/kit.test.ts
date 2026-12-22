@@ -6,11 +6,10 @@ import { languages } from "../src/domain/add-ons/language.ts";
 import { isSynced, syncRoots } from "../src/domain/agent-files/agent-files.ts";
 import { composeKit } from "../src/domain/kit/compose.ts";
 import {
-	fieldOf,
 	holds,
 	isKitFile,
 	type Kit,
-	kitHas,
+	kitEntry,
 	kitOf,
 	type Model,
 	modelOf,
@@ -33,6 +32,7 @@ const STARTER = [
 	".gitignore",
 ];
 const SCRIPTS = ".baseplate/tooling/scripts";
+const has = (kit: Kit, model: Model, file: string) => kitEntry(kit, model, file) !== undefined;
 const PUBLISH = [".github", "workflows", "publish.yml"].join("/");
 
 for (const { value: language } of languages) {
@@ -62,19 +62,9 @@ for (const { value: language } of languages) {
 		}
 	});
 
-	test(`${language}: every condition names a field of the model, with a value of its type`, () => {
-		const conditions = [
-			...kit.entries.map((entry) => ({ what: entry.name, when: entry.when })),
-			...(kit.edits ?? []).map((edit) => ({ what: `edit of ${edit.file}`, when: edit.when })),
-		];
-		for (const { what, when } of conditions) {
-			for (const [field, wanted] of Object.entries(when ?? {})) {
-				const have = fieldOf(model, field);
-				assert.notEqual(have, undefined, `${what}: the model has no field ${field}`);
-				for (const value of Array.isArray(wanted) ? wanted : [wanted]) {
-					assert.equal(typeof value, typeof have, `${what}: ${field} is a ${typeof have}`);
-				}
-			}
+	test(`${language}: every condition of kit.json can be told from the model`, () => {
+		for (const { when } of [...kit.entries, ...(kit.edits ?? []), ...(kit.tools ?? []), ...(kit.packages ?? [])]) {
+			assert.equal(typeof holds(model, when), "boolean");
 		}
 	});
 
@@ -127,12 +117,12 @@ for (const { value: language } of languages) {
 	test(`${language}: the world's tooling is the kit's only where the world is in files`, () => {
 		const full = { ...model, managed: "full" } as Model;
 		const partial = { ...model, managed: "partial" } as Model;
-		assert.ok(kitHas(kit, full, `${SCRIPTS}/world-session.ts`));
-		assert.ok(!kitHas(kit, partial, `${SCRIPTS}/world-session.ts`));
-		assert.ok(kitHas(kit, partial, `${SCRIPTS}/studio-session.ts`), "the rest of the tooling stays");
-		assert.ok(kitHas(kit, partial, `${SCRIPTS}/dev.ts`));
-		assert.ok(!kitHas(kit, full, `${SCRIPTS}/dev.ts`));
-		assert.ok(!kitHas(kit, partial, PUBLISH));
+		assert.ok(has(kit, full, `${SCRIPTS}/world-session.ts`));
+		assert.ok(!has(kit, partial, `${SCRIPTS}/world-session.ts`));
+		assert.ok(has(kit, partial, `${SCRIPTS}/studio-session.ts`), "the rest of the tooling stays");
+		assert.ok(has(kit, partial, `${SCRIPTS}/dev.ts`));
+		assert.ok(!has(kit, full, `${SCRIPTS}/dev.ts`));
+		assert.ok(!has(kit, partial, PUBLISH));
 		assert.deepEqual(tasksLeftOut(kit, partial).sort(), [
 			"cost",
 			"publish",
@@ -194,7 +184,8 @@ test("a condition holds when every field it names has one of the values", () => 
 	assert.ok(holds(model, { managed: "partial", "tools.stylua": true }));
 	assert.ok(holds(model, { managed: ["full", "partial"] }));
 	assert.ok(!holds(model, { managed: "full" }));
-	assert.ok(!holds(model, { "tools.selene": true }), "a field the model lacks never holds");
+	assert.throws(() => holds(model, { "tools.selene": true }), /tools\.selene=true/, "a field the model lacks");
+	assert.throws(() => holds(model, { "tools.stylua": "true" }), /tools\.stylua=true/, "a value of another type");
 });
 
 test("the longest path covering a file decides whether the kit has it", () => {
@@ -205,8 +196,8 @@ test("the longest path covering a file decides whether the kit has it", () => {
 		],
 	};
 	assert.ok(isKitFile(kit, "x/z") && isKitFile(kit, "x/y/w") && !isKitFile(kit, "xy"));
-	assert.ok(kitHas(kit, { managed: "partial" } as Model, "x/z"));
-	assert.ok(!kitHas(kit, { managed: "partial" } as Model, "x/y/w"));
+	assert.ok(has(kit, { managed: "partial" } as Model, "x/z"));
+	assert.ok(!has(kit, { managed: "partial" } as Model, "x/y/w"));
 });
 
 test("sync takes its files from kit.json: the kit's paths and AGENTS.md, without the tooling", () => {

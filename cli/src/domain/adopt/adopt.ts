@@ -6,7 +6,7 @@ import { generatedProjects } from "../../../template/shared/.baseplate/tooling/l
 import { cliCommand } from "../../base/cli-command.ts";
 import { mergeJson, stringifyLike } from "../../base/json-text.ts";
 import { readJsonc } from "../../base/jsonc.ts";
-import { templateBase, templateEmpty } from "../../base/template.ts";
+import { templateBase, templateEmpty, templateFile } from "../../base/template.ts";
 import { CLASH_SUFFIX, type Files, readAgentFiles, readBase, writeBase } from "../agent-files/agent-files.ts";
 import { type AgentTool, removeAgentTools } from "../agent-files/agent-tools.ts";
 import { RECORD_FILE, readRecord, writeRecord } from "../game/origin.ts";
@@ -54,9 +54,7 @@ export function placeToAdopt(project: ExistingProject, named?: string): string |
 
 export function asAdopted(project: ExistingProject, named?: string): ExistingProject {
 	const place = placeToAdopt(project, named);
-	return place === undefined
-		? project
-		: { ...project, projectFile: "default.project.json", fromPlace: place };
+	return place === undefined ? project : { ...project, projectFile: "default.project.json", fromPlace: place };
 }
 
 export function templatePin(repo: string): string | undefined {
@@ -184,7 +182,7 @@ function miseToml(project: ExistingProject, model: Model, adoption: Adoption): s
 		const value = known?.value.startsWith("{")
 			? known.value.replace(/version\s*=\s*"[^"]*"/, `version = "${pin.version}"`)
 			: `"${pin.version}"`;
-		if (readTools(text).some((tool) => tool.name === name)) text = replaceToolValue(text, name, value);
+		if (readTools(text).some((tool) => tool.name === name)) text = replaceToolValue(text, name, () => value);
 		else added.push(`${key} = ${value}`);
 	}
 	if (added.length > 0) text = addTools(text, `${added.join("\n")}\n`);
@@ -197,8 +195,6 @@ function miseToml(project: ExistingProject, model: Model, adoption: Adoption): s
 	return `${imported}${body}${overrides === "" ? "" : `\n${overrides}`}`;
 }
 
-const TOOLS_ONLY = [/^\.baseplate\/tooling\//];
-
 export function renderKit(dir: string, spec: AdoptSpec, keepToolingTests = false): string {
 	const language = modelOf(dir).language;
 	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-adopt-"));
@@ -209,26 +205,20 @@ export function renderKit(dir: string, spec: AdoptSpec, keepToolingTests = false
 		if (spec.adoption === "agents") {
 			composeAgentsFile(dir, language, spec.name, temp);
 			removeAgentTools(temp, spec.agents);
-		} else keepOnly(temp, TOOLS_ONLY);
+		} else {
+			for (const [folder, only] of [
+				[temp, ".baseplate"],
+				[path.join(temp, ".baseplate"), "tooling"],
+			] as const) {
+				for (const entry of fs.readdirSync(folder)) {
+					if (entry !== only) fs.rmSync(path.join(folder, entry), { recursive: true });
+				}
+			}
+		}
 		return temp;
 	} catch (error) {
 		fs.rmSync(temp, { recursive: true, force: true });
 		throw error;
-	}
-}
-
-function keepOnly(dir: string, keep: RegExp[]) {
-	for (const file of fs.readdirSync(dir, { recursive: true, encoding: "utf8" })) {
-		const relative = file.split(path.sep).join("/");
-		const at = path.join(dir, file);
-		const stat = fs.lstatSync(at, { throwIfNoEntry: false });
-		if (stat !== undefined && !stat.isDirectory() && !keep.some((pattern) => pattern.test(relative))) {
-			fs.rmSync(at, { force: true });
-		}
-	}
-	for (const folder of fs.readdirSync(dir, { recursive: true, encoding: "utf8" }).sort((a, b) => b.length - a.length)) {
-		const at = path.join(dir, folder);
-		if (fs.existsSync(at) && fs.statSync(at).isDirectory() && fs.readdirSync(at).length === 0) fs.rmdirSync(at);
 	}
 }
 
@@ -330,16 +320,10 @@ function ensureEditorFiles(dir: string, language: string): string[] {
 	if (!fs.existsSync(path.join(dir, ".vscode", "settings.json"))) {
 		copyTemplateFile(templateEmpty(language), dir, ".vscode/settings.json");
 		const settings = path.join(dir, ".vscode", "settings.json");
-		fs.writeFileSync(
-			settings,
-			fs.readFileSync(settings, "utf8").replace('"default.project.json"', `"${generatedProjects(true).game}"`),
-		);
-		if (ownsBiome(dir)) {
-			fs.writeFileSync(
-				settings,
-				fs.readFileSync(settings, "utf8").replace(/\t"biome\.lsp\.bin": \{[\s\S]*?\n\t\},\n/, ""),
-			);
-		}
+		const text = fs
+			.readFileSync(settings, "utf8")
+			.replace('"default.project.json"', `"${generatedProjects(true).game}"`);
+		fs.writeFileSync(settings, ownsBiome(dir) ? text.replace(/\t"biome\.lsp\.bin": \{[\s\S]*?\n\t\},\n/, "") : text);
 		written.push(".vscode/settings.json");
 	}
 	if (!fs.existsSync(path.join(dir, ".luaurc"))) {
@@ -550,9 +534,7 @@ export function adoptAgents(dir: string, spec: AdoptSpec, result: Adopted): Adop
 }
 
 function ignoredByKit(language: string): string[] {
-	const folder = templateEmpty(language);
-	const file = [".gitignore", "_gitignore"].map((name) => path.join(folder, name)).find((at) => fs.existsSync(at));
-	const lines = file === undefined ? [] : fs.readFileSync(file, "utf8").split(/\r?\n/);
+	const lines = fs.readFileSync(templateFile(templateEmpty(language), ".gitignore"), "utf8").split(/\r?\n/);
 	const generated = generatedProjects(true);
 	return lines
 		.filter((line) => line.trim() !== "" && !line.startsWith("#") && !/^\/(Server|Dev)?Packages$/.test(line))

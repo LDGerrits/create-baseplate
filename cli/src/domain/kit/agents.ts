@@ -8,8 +8,7 @@ import type { Language } from "../add-ons/language.ts";
 import { manifestOf } from "../add-ons/manifest.ts";
 import { type Condition, holds, type Model, modelOf } from "./kit.ts";
 
-const SECTION_MARKER = /^<!-- kit(?: when: (.+?))? -->\s*$/;
-const LINE_MARKER = /\s*<!-- when: (.+?) -->\s*$/;
+const SECTION_MARKER = /^<!-- kit(?: when: (.+?))? -->\n/m;
 
 export function parseCondition(text: string): Condition {
 	return Object.fromEntries(
@@ -19,37 +18,6 @@ export function parseCondition(text: string): Condition {
 		}),
 	);
 }
-
-interface Block {
-	heading: string | undefined;
-	lines: string[];
-}
-
-function blocksOf(text: string): Block[] {
-	const blocks: Block[] = [{ heading: undefined, lines: [] }];
-	for (const line of text.replace(/\n+$/, "").split("\n")) {
-		const current = blocks.at(-1) as Block;
-		const heading = /^## (.+)$/.exec(line)?.[1];
-		if (heading !== undefined) blocks.push({ heading, lines: [line] });
-		else current.lines.push(line);
-	}
-	return blocks;
-}
-
-function markerOf(block: Block): { when: Condition | undefined } | undefined {
-	const at = block.lines.findIndex((line) => /^## /.test(line)) + 1;
-	const found = SECTION_MARKER.exec(block.lines[at] ?? "");
-	return found === null ? undefined : { when: found[1] === undefined ? undefined : parseCondition(found[1]) };
-}
-
-const linesOf = (block: Block, model: Model): string[] =>
-	block.lines
-		.filter((line) => !SECTION_MARKER.test(line))
-		.filter((line) => {
-			const when = LINE_MARKER.exec(line)?.[1];
-			return when === undefined || holds(model, parseCondition(when));
-		})
-		.map((line) => line.replace(LINE_MARKER, ""));
 
 export const hasMarkers = (text: string) => /<!-- when: .+? -->/.test(text);
 
@@ -62,27 +30,19 @@ export interface Generated {
 	sections: Record<string, string>;
 }
 
+/** A starter keeps every section, without the marks; another project the kit's, and what is generated for it. */
 export function composeAgents(text: string, model: Model, generated: Generated): string {
-	const out: string[] = [];
-	for (const block of blocksOf(text)) {
-		if (model.starter) {
-			out.push(linesOf(block, model).join("\n").replace(/\n+$/, ""));
-			continue;
-		}
-		if (block.heading === undefined) {
-			out.push(generated.intro.trim());
-			continue;
-		}
-		const own = generated.sections[block.heading];
-		if (own !== undefined) {
-			out.push(own.trim());
-			continue;
-		}
-		const marker = markerOf(block);
-		if (marker === undefined || !holds(model, marker.when)) continue;
-		out.push(linesOf(block, model).join("\n").replace(/\n+$/, ""));
-	}
-	return `${out.join("\n\n")}\n`;
+	const [intro = "", ...sections] = text.split(/\n(?=## )/);
+	const kept = sections.flatMap((section) => {
+		const own = generated.sections[/^## (.+)/.exec(section)?.[1] ?? ""];
+		if (own !== undefined) return own;
+		const marker = SECTION_MARKER.exec(section);
+		const when = marker?.[1] === undefined ? undefined : parseCondition(marker[1]);
+		return marker !== null && holds(model, when) ? section : [];
+	});
+	const blocks = model.starter ? [intro, ...sections] : [generated.intro, ...kept];
+	const joined = blocks.map((block) => block.replace(SECTION_MARKER, "").trim()).join("\n\n");
+	return `${composeMarked(joined, model)}\n`;
 }
 
 export function composeAgentsFile(dir: string, language: Language, name: string, into: string = dir) {
@@ -104,16 +64,6 @@ export function composeAgentsFile(dir: string, language: Language, name: string,
 		}
 	}
 	fs.writeFileSync(file, text);
-}
-
-export function conditionsIn(text: string): Condition[] {
-	const found: Condition[] = [];
-	for (const line of text.split("\n")) {
-		const section = SECTION_MARKER.exec(line)?.[1];
-		const inline = LINE_MARKER.exec(line)?.[1];
-		for (const when of [section, inline]) if (when !== undefined) found.push(parseCondition(when));
-	}
-	return found;
 }
 
 export function generatedAgents(dir: string, model: Model, name: string): Generated {

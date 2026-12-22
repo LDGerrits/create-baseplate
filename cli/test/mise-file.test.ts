@@ -4,7 +4,6 @@ import {
 	addTools,
 	lockedNames,
 	onlyTools,
-	pathEntries,
 	readTools,
 	removeTool,
 	setToolVersion,
@@ -64,7 +63,6 @@ test("keeps only the tools wanted, and the other tables as they were", () => {
 });
 
 test("adds entries to _.path, and leaves a list with comments to a person", () => {
-	assert.deepEqual(pathEntries(MISE), ["{{config_root}}/a"]);
 	assert.equal(withPathEntries(MISE, ["{{config_root}}/a"]), undefined, "already there");
 	assert.match(
 		withPathEntries(MISE, ["{{config_root}}/b"]) ?? "",
@@ -129,8 +127,7 @@ test("a tool's trailing comment is neither its version nor lost when the version
 
 test("_.path reads single-quoted entries, and is left as it is when it has every entry", () => {
 	const mise = "[env]\n_.path = ['{{config_root}}/a', \"{{config_root}}/b\"]\n";
-	assert.deepEqual(pathEntries(mise), ["{{config_root}}/a", "{{config_root}}/b"]);
-	assert.equal(withPathEntries(mise, ["{{config_root}}/a"]), undefined);
+	assert.equal(withPathEntries(mise, ["{{config_root}}/a", "{{config_root}}/b"]), undefined);
 	assert.equal(
 		withoutPathEntries(mise, () => false),
 		mise,

@@ -1,11 +1,10 @@
-import fs from "node:fs";
 import path from "node:path";
+import { readIfThere } from "../../base/files.ts";
 import type { Language } from "../add-ons/language.ts";
 import type { Files } from "../agent-files/agent-files.ts";
 import { withBiomePin } from "./biome-pin.ts";
 import { KIT_TOOLS_FILE, withKitTools } from "./kit-tools.ts";
-import type { MiseFiles } from "./mise-file.ts";
-import { groupsOf, withGroupPaths } from "./tooling-paths.ts";
+import { type MiseFiles, withPathEntries } from "./mise-file.ts";
 
 export interface MiseTarget {
 	/** The text mise.toml and mise.lock should have, where it differs from the game's. */
@@ -17,7 +16,11 @@ export interface MiseTarget {
 	changes: string[];
 }
 
-const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined);
+const GROUP_FILE = /^(\.baseplate\/tooling\/packages\/[^/]+)\/package\.json$/;
+const groupBins = (tooling: Files) =>
+	Object.keys(tooling)
+		.flatMap((file) => file.match(GROUP_FILE)?.[1] ?? [])
+		.map((group) => `{{config_root}}/${group}/node_modules/.bin`);
 
 /**
  * What the game's mise.toml and mise.lock become with this version's tooling: the binaries of the tooling's
@@ -26,12 +29,12 @@ const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf
  */
 export function targetMise(dir: string, language: Language, tooling: Files, keepsOwnPins: boolean): MiseTarget {
 	const target: MiseTarget = { problems: [], changes: [] };
-	const mise = read(path.join(dir, "mise.toml"));
+	const mise = readIfThere(path.join(dir, "mise.toml"));
 	if (mise === undefined) return target;
-	const original: MiseFiles = { mise, lock: read(path.join(dir, "mise.lock")) };
+	const original: MiseFiles = { mise, lock: readIfThere(path.join(dir, "mise.lock")) };
 	let files = original;
 
-	const pathed = withGroupPaths(files.mise, groupsOf(tooling));
+	const pathed = withPathEntries(files.mise, groupBins(tooling));
 	if (pathed !== undefined) {
 		files = { ...files, mise: pathed };
 		target.problems.push(

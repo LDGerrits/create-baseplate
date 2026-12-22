@@ -1,10 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
+import { readIfThere } from "../../base/files.ts";
 import { stringifyLike } from "../../base/json-text.ts";
 import { templateBase } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
 import { holds, type Kit, type KitName, type Model } from "./kit.ts";
-import { lockedNames, lockOnly, onlyTools, readTools, withoutPathEntries } from "./mise-file.ts";
+import {
+	lockedNames,
+	lockOnly,
+	onlyTools,
+	readTools,
+	splitLock,
+	withLockBlocks,
+	withoutPathEntries,
+} from "./mise-file.ts";
 
 const names = (list: KitName[] | undefined, model: Model) =>
 	new Set((list ?? []).filter((one) => holds(model, one.when)).map((one) => one.name));
@@ -21,11 +30,17 @@ export function kitMise(language: Language, kit: Kit, model: Model): string {
 	);
 }
 
-export function kitMiseLock(language: Language, mise: string): string | undefined {
-	const file = path.join(templateBase(language), "mise.lock");
-	if (!fs.existsSync(file)) return undefined;
-	return lockOnly(fs.readFileSync(file, "utf8"), new Set(readTools(mise).map((tool) => tool.name)));
-}
+const baseLock = (language: Language) => fs.readFileSync(path.join(templateBase(language), "mise.lock"), "utf8");
+
+export const kitMiseLock = (language: Language, mise: string) =>
+	lockOnly(baseLock(language), new Set(readTools(mise).map((tool) => tool.name)));
+
+/** The lock with base's entries for the named tools, so `mise install` needs no `mise lock`. */
+export const relock = (language: Language, lock: string, names: string[]) =>
+	withLockBlocks(
+		lock,
+		splitLock(baseLock(language)).blocks.filter((block) => names.includes(block.name)),
+	);
 
 export function hasUnlockedTools(mise: string, lock: string): boolean {
 	const locked = lockedNames(lock);
@@ -47,7 +62,7 @@ export function addKitPackages(
 		devDependencies?: Record<string, string>;
 	};
 	const file = path.join(dir, "package.json");
-	const original = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
+	const original = readIfThere(file);
 	const pkg = (
 		original === undefined
 			? { name: options.name ?? path.basename(dir), private: true, type: "module" }

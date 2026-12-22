@@ -32,8 +32,10 @@ test("a build that throws leaves an existing folder as it was, so a rerun isn't 
 		}),
 	);
 	assert.deepEqual(names(dir), [".git", "LICENSE"]);
-	const run = intoFolder(dir, (staging) => fs.writeFileSync(path.join(staging, "a.txt"), "a"));
-	assert.deepEqual(run.replaced, []);
+	assert.deepEqual(
+		intoFolder(dir, (staging) => fs.writeFileSync(path.join(staging, "a.txt"), "a")),
+		[],
+	);
 	assert.deepEqual(names(dir), [".git", "LICENSE", "a.txt"]);
 });
 
@@ -48,14 +50,12 @@ test("moves what was built into the folder, replaces the committed README, and n
 	const dir = tempDir();
 	fs.writeFileSync(path.join(dir, "README.md"), "old");
 	commitAll(dir);
-	const run = intoFolder(dir, (staging) => {
+	const replaced = intoFolder(dir, (staging) => {
 		fs.mkdirSync(path.join(staging, "src"));
 		fs.writeFileSync(path.join(staging, "src", "main.luau"), "m");
 		fs.writeFileSync(path.join(staging, "README.md"), "new");
-		return "built";
 	});
-	assert.equal(run.built, "built");
-	assert.deepEqual(run.replaced, ["README.md"]);
+	assert.deepEqual(replaced, ["README.md"]);
 	assert.equal(fs.readFileSync(path.join(dir, "README.md"), "utf8"), "new");
 	assert.deepEqual(names(dir), [".git", "README.md", "src"]);
 	assert.equal(fs.readFileSync(path.join(dir, "src", "main.luau"), "utf8"), "m");
@@ -69,7 +69,10 @@ test("refuses a folder with other files in it before building anything", () => {
 	const dir = tempDir();
 	fs.writeFileSync(path.join(dir, "notes.txt"), "mine");
 	let built = false;
-	assert.throws(() => intoFolder(dir, () => (built = true)), /already has files in it \(notes\.txt\)/);
+	const build = () => {
+		built = true;
+	};
+	assert.throws(() => intoFolder(dir, build), /already has files in it \(notes\.txt\)/);
 	assert.equal(built, false);
 });
 

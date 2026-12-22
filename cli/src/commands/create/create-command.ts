@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { whenStopped } from "../../base/interrupt.ts";
@@ -12,7 +14,7 @@ import { commitAll, hasGitIdentity, initGit } from "../../domain/game/git.ts";
 import { installDependencies } from "../../domain/game/install-dependencies.ts";
 import { findMise, noMiseMessage } from "../../domain/game/mise.ts";
 import { offerMise } from "../../domain/game/offer-mise.ts";
-import { type Rendered, renderGame } from "../../domain/game/render.ts";
+import { renderGame } from "../../domain/game/render.ts";
 import { intoFolder } from "../../domain/game/stage.ts";
 import { PLACES } from "../../domain/places/place-steps.ts";
 import { logNextSteps, nextSteps, setupCommand, showNextSteps } from "./next-steps.ts";
@@ -43,7 +45,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 		process.exit(1);
 	};
 
-	let rendered: Rendered;
+	let replaced: string[];
 	try {
 		const spec = {
 			name: options.name,
@@ -53,12 +55,10 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 			agents: options.agents,
 			version,
 		};
-		const staged = intoFolder(options.dir, (staging) => renderGame(staging, spec, { keepToolingTests }));
-		rendered = { ...staged.built, replaced: staged.replaced };
+		replaced = intoFolder(options.dir, (staging) => renderGame(staging, spec, { keepToolingTests }));
 	} catch (error) {
 		return fail(error instanceof Error ? error.message : String(error));
 	}
-	const { replaced, stale } = rendered;
 	recordAgentFiles(options.dir, options.language, version);
 	const place = isMultiPlace(options.addOns) ? (PLACES[0] ?? "") : "";
 	const framed = !options.json && process.stdout.isTTY === true;
@@ -78,7 +78,9 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	});
 	const git = makeRepo(options.dir, options.git);
 	const install = await installGame(options.dir, options);
-	const plan = firstCommit(git, install, stale, git.state !== "repo" || hasGitIdentity(options.dir));
+	const has = (file: string) => fs.existsSync(path.join(options.dir, file));
+	const hasLockfile = !has("package.json") || has("pnpm-lock.yaml");
+	const plan = firstCommit(git, install, hasLockfile, git.state !== "repo" || hasGitIdentity(options.dir));
 	const commit: Commit = plan.state === "now" ? await commitGame(options.dir, plan.checked, options.json) : plan;
 
 	const warnings = [
@@ -98,8 +100,10 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 					"Nothing is committed yet: git doesn't know your name and email, which every commit records. The next steps set them.",
 				]
 			: []),
-		...(commit.state === "waiting"
-			? [`Nothing is committed yet: ${commit.unlocked.join(", and ")}. The next steps bring them in and commit.`]
+		...(commit.state === "no-lockfile"
+			? [
+					"Nothing is committed yet: pnpm-lock.yaml doesn't list the packages until `pnpm install`. The next steps bring them in and commit.",
+				]
 			: []),
 		...[hookApproval(options.agents) ?? []].flat(),
 	];
@@ -112,7 +116,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	const steps = {
 		installed,
 		setup: setupCommand(version),
-		commit: commit.state === "waiting" || commit.state === "failed" || commit.state === "no-identity",
+		commit: commit.state === "no-lockfile" || commit.state === "failed" || commit.state === "no-identity",
 		identity: commit.state !== "no-identity",
 		place,
 	};

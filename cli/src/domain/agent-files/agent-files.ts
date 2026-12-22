@@ -2,8 +2,11 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { filesUnder, readIfThere } from "../../base/files.ts";
+import { jsonText } from "../../base/json-text.ts";
 import { DOCS_DIR } from "../../base/template.ts";
 import type { Language } from "../add-ons/language.ts";
+import { readOrigin } from "../game/origin.ts";
 import { makeLink } from "../kit/compose.ts";
 import { covers, type Kit, kitOf } from "../kit/kit.ts";
 import { type Pins, readPinFiles, readPins } from "../kit/pins.ts";
@@ -15,21 +18,12 @@ export const TOOLING_DIR = ".baseplate/tooling";
 export function readTooling(dir: string): { files: Files; executable: Set<string> } {
 	const found = { files: {} as Files, executable: new Set<string>() };
 	const root = path.join(dir, TOOLING_DIR);
-	if (!fs.existsSync(root)) return found;
-	const walk = (folder: string) => {
-		for (const entry of fs.readdirSync(path.join(root, folder), { withFileTypes: true })) {
-			const relative = folder === "" ? entry.name : `${folder}/${entry.name}`;
-			if (entry.isDirectory()) {
-				if (entry.name !== "node_modules") walk(relative);
-				continue;
-			}
-			const at = path.join(root, relative);
-			if (!fs.statSync(at).isFile()) continue;
-			found.files[`${TOOLING_DIR}/${relative}`] = fs.readFileSync(at, "utf8");
-			if ((fs.statSync(at).mode & 0o111) !== 0) found.executable.add(`${TOOLING_DIR}/${relative}`);
-		}
-	};
-	walk("");
+	for (const file of fs.existsSync(root) ? filesUnder(root) : []) {
+		const at = path.join(root, file);
+		if (!fs.statSync(at).isFile()) continue;
+		found.files[`${TOOLING_DIR}/${file}`] = fs.readFileSync(at, "utf8");
+		if ((fs.statSync(at).mode & 0o111) !== 0) found.executable.add(`${TOOLING_DIR}/${file}`);
+	}
 	return found;
 }
 
@@ -145,14 +139,14 @@ export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): 
 }
 
 export function readBase(dir: string): Base | undefined {
-	const file = path.join(dir, BASE_FILE);
-	return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as Base) : undefined;
+	const text = readIfThere(path.join(dir, BASE_FILE));
+	return text === undefined ? undefined : (JSON.parse(text) as Base);
 }
 
 export function writeBase(dir: string, base: Base) {
 	const sorted = Object.fromEntries(Object.entries(base.files).sort(([a], [b]) => (a < b ? -1 : 1)));
 	fs.mkdirSync(path.join(dir, path.dirname(BASE_FILE)), { recursive: true });
-	fs.writeFileSync(path.join(dir, BASE_FILE), `${JSON.stringify({ ...base, files: sorted }, undefined, "\t")}\n`);
+	fs.writeFileSync(path.join(dir, BASE_FILE), jsonText({ ...base, files: sorted }));
 	// ripgrep, and the agent tools built on it, skip what .ignore names.
 	fs.writeFileSync(
 		path.join(dir, path.dirname(BASE_FILE), ".ignore"),
@@ -161,18 +155,7 @@ export function writeBase(dir: string, base: Base) {
 	const docs = path.join(dir, path.dirname(BASE_FILE), "docs");
 	if (fs.existsSync(DOCS_DIR)) {
 		fs.rmSync(docs, { recursive: true, force: true });
-		copyDocs(DOCS_DIR, docs, languageOf(dir));
-	}
-}
-
-function languageOf(dir: string): string | undefined {
-	try {
-		const record = JSON.parse(fs.readFileSync(path.join(dir, path.dirname(BASE_FILE), "project.json"), "utf8")) as {
-			language?: unknown;
-		};
-		return typeof record.language === "string" ? record.language : undefined;
-	} catch {
-		return undefined;
+		copyDocs(DOCS_DIR, docs, readOrigin(dir)?.language);
 	}
 }
 
@@ -200,7 +183,7 @@ export function copyDocs(from: string, to: string, language: string | undefined)
 		fs.writeFileSync(path.join(to, `${topic}.md`), linked);
 	}
 	const topics = kept.map(({ languages: _languages, ...rest }) => rest);
-	fs.writeFileSync(path.join(to, "topics.json"), `${JSON.stringify({ ...index, topics }, undefined, "\t")}\n`);
+	fs.writeFileSync(path.join(to, "topics.json"), jsonText({ ...index, topics }));
 }
 
 export function mergeText(ours: string, base: string, theirs: string): string | undefined {
