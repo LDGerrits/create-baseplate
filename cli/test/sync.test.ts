@@ -44,6 +44,13 @@ test("leaves a clash to a person: the game's file stays, and a merge goes beside
 	assert.deepEqual(plan(result.base, { a: "merged\n" }, result.base).write, {});
 });
 
+test("leaves the template's whole file beside one git can't merge, such as one saved as UTF-16", () => {
+	const utf16 = Buffer.from("mine\n", "utf16le").toString();
+	const result = plan({ a: "old\n" }, { a: utf16 }, { a: "new\n" });
+	assert.deepEqual(result.write, { "a.baseplate-new": "new\n" });
+	assert.deepEqual(result.conflicts, ["a"]);
+});
+
 test("adds a file the template added, and keeps a game's file of the same name apart", () => {
 	assert.deepEqual(plan({}, {}, { a: "new\n" }).write, { a: "new\n" });
 	const clash = plan({}, { a: "mine\n" }, { a: "new\n" });

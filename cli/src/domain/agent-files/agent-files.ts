@@ -204,7 +204,8 @@ export function mergeText(ours: string, base: string, theirs: string): Merged {
 		const files = [write("ours", ours), write("base", base), write("theirs", theirs)];
 		const run = spawnSync("git", ["merge-file", "-p", "--diff3", ...labels, ...files], { encoding: "utf8" });
 		if (run.error !== undefined) throw run.error;
-		if (run.status === null || run.status > 127) throw new Error(`git merge-file failed: ${run.stderr.trim()}`);
+		// It merges no binary files, which one saved as UTF-16 is to it.
+		if (run.status === null || run.status > 127) return { text: theirs, clash: true };
 		return { text: run.stdout, clash: run.status > 0 };
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
