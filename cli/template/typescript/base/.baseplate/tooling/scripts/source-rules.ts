@@ -1,3 +1,4 @@
+import path from "node:path";
 import { typescriptCode } from "../lib/code.ts";
 
 const BARE_DISABLE = /(?:\/\/|\/\*)\s*eslint-disable(?:-next-line|-line)?\b(?![^\n]*\s--\s+\S)/;
@@ -60,27 +61,19 @@ export function duplicateErrors(lockfile: string): string[] {
 		);
 }
 
-const STARTED: Record<string, { file: RegExp; where: string }> = {
-	Service: {
-		file: /(?:^|\/)server\/(?:[^/]+\/)*[^/]+-service\.ts$/,
-		where: "a server/ file named <name>-service.ts",
-	},
-	Controller: {
-		file: /(?:^|\/)client\/(?:[^/]+\/)*[^/]+-controller\.tsx?$/,
-		where: "a client/ file named <name>-controller.ts (or .tsx)",
-	},
-	Component: {
-		file: /(?:^|\/)(server|client)\/(?:[^/]+\/)*[^/]+-component\.ts$/,
-		where: "a server/ or client/ file named <name>-component.ts",
-	},
-};
+/** What the game's `Flamework.addPathsGlob` and `addPaths` calls load, as globs. */
+export function loadedByFlamework(sources: Iterable<string>): string[] {
+	return [...sources].flatMap((source) =>
+		[...typescriptCode(source).matchAll(/\bFlamework\.addPaths(Glob)?\s*\(\s*["'`]([^"'`]+)["'`]/g)].map(
+			([, glob, at = ""]) => (glob === undefined ? `${at.replace(/\/$/, "")}/**` : at),
+		),
+	);
+}
 
-export function startErrors(file: string, source: string): string[] {
-	const code = typescriptCode(source);
-	const kind = /^\s*@(Service|Controller|Component)\s*\(/m.exec(code)?.[1];
-	const started = kind === undefined ? undefined : STARTED[kind];
-	if (started === undefined || started.file.test(file)) return [];
+export function startErrors(file: string, source: string, loaded: string[]): string[] {
+	const kind = /^\s*@(Service|Controller|Component)\s*\(/m.exec(typescriptCode(source))?.[1];
+	if (kind === undefined || loaded.some((glob) => path.matchesGlob(file, glob))) return [];
 	return [
-		`${file}: the entry scripts start each @${kind} in ${started.where}, so Flamework never starts this one. Move or rename the file.`,
+		`${file}: Flamework never starts this @${kind}: the entry scripts load only ${loaded.join(", ")}. Move or rename the file, or add its pattern to the entry script with Flamework.addPathsGlob.`,
 	];
 }
