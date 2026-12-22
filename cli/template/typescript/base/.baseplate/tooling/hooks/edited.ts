@@ -1,6 +1,18 @@
 import { stripVTControlCharacters } from "node:util";
 import { type GameModel, mappedIn } from "../lib/game.ts";
-import { answerInTime, capped, enter, format, formatLuau, LUAU, lintLuau, readEdit, relativeTo, reply, under } from "./edit.ts";
+import {
+	answerInTime,
+	capped,
+	enter,
+	format,
+	formatLuau,
+	LUAU,
+	lintLuau,
+	readEdit,
+	relativeTo,
+	reply,
+	under,
+} from "./edit.ts";
 import { createLinter, fixable, type Lint, type Linted, lintViaServer } from "./eslint-server.ts";
 import { hintsFor } from "./hints.ts";
 import { luauLspLines } from "./luau-problems.ts";
