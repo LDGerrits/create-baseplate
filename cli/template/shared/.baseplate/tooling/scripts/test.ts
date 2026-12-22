@@ -9,7 +9,7 @@ import { stripVTControlCharacters as plain } from "node:util";
 import { ENGINE_SECONDS, PROFILESTORE_NOISE, runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
-import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
+import { e2eSelected, jestPathPattern, parseTestArgs, type TestArgs } from "./test-filter.ts";
 import { causeIn, type EngineLine, headline, JEST_FAILED, jestCounts, waitIn } from "./test-report.ts";
 
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
@@ -47,9 +47,10 @@ const project =
 const scripts = scriptsOf(project);
 const engineSpecs = filter.engineSpecs === true;
 const profile = filter.profile === true;
-const specFiles = [...scripts.values()]
-	.filter((file) => file.endsWith(".spec.luau") && file.endsWith(".engine.spec.luau") === engineSpecs)
-	.sort();
+const specs = [...scripts].filter(
+	([, file]) => file.endsWith(".spec.luau") && file.endsWith(".engine.spec.luau") === engineSpecs,
+);
+const specFiles = specs.map(([, file]) => file).sort();
 const hasSpecs = specFiles.length > 0;
 
 if (engineSpecs && !hasSpecs) {
@@ -84,8 +85,16 @@ const jestRun = (name: string, context: TestArgs): Run => ({
 	],
 });
 
+const specFilter = { ...filter };
+if (filter.testPathPattern !== undefined) {
+	specFilter.testPathPattern = jestPathPattern(
+		filter.testPathPattern,
+		specs.map(([instance, file]) => [instance, sourceOf(file).replaceAll("\\", "/")]),
+	);
+}
+
 const runs: Run[] = [
-	...(hasSpecs && !profile ? [jestRun("jest", filter)] : []),
+	...(hasSpecs && !profile ? [jestRun("jest", specFilter)] : []),
 	...(fs.existsSync("tests/e2e") ? fs.readdirSync("tests/e2e") : [])
 		.filter((file) => file.endsWith(".luau") && e2eSelected(`tests/e2e/${file}`, filter))
 		.sort()
