@@ -63,6 +63,9 @@ test("sides come from the service a node sits under", () => {
 		assert.equal(sideOf([service, "x"]), "client");
 	assert.equal(sideOf(["ReplicatedStorage", "Shared"]), "shared");
 	assert.equal(sideOf(["Workspace"]), "shared");
+	assert.equal(sideOf(["ReplicatedStorage", "Client"]), "client");
+	assert.equal(sideOf(["ReplicatedStorage", "ClientData"]), "shared");
+	assert.equal(sideOf(["ServerStorage", "Client"]), "server");
 });
 
 test("a starter's project file: its mounts have the code's sides and no packages", () => {

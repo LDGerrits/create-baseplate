@@ -298,7 +298,9 @@ const CLIENT_NODES = new Set([
 
 export function sideOf(instance: string[]): Side {
 	if (instance.some((name) => CLIENT_NODES.has(name))) return "client";
-	return SERVER_SERVICES.has(instance[0] ?? "") ? "server" : "shared";
+	if (SERVER_SERVICES.has(instance[0] ?? "")) return "server";
+	// ReplicatedStorage.Client: the server can load it, but its name says whose it is.
+	return instance.some((name) => /^client$/i.test(name)) ? "client" : "shared";
 }
 
 const PACKAGE_FOLDERS = {
