@@ -249,12 +249,17 @@ test("upgrade won't mix with edits git doesn't have in the files it changes, and
 
 	fs.appendFileSync(path.join(dir, "AGENTS.md"), "not committed\n");
 	fs.appendFileSync(path.join(dir, "README.md"), "not committed\n");
+	const tooling = ".baseplate/tooling/lib/updates.ts";
+	fs.appendFileSync(path.join(dir, tooling), "// not committed\n");
 	const refused = upgrade();
 	assert.equal(refused.status, 1);
-	assert.match(refused.stderr, /aren't committed: AGENTS\.md\. Commit or stash them/);
+	assert.match(
+		refused.stderr,
+		/aren't committed: \.baseplate\/tooling\/lib\/updates\.ts, AGENTS\.md\. Commit or stash them/,
+	);
 	assert.equal(recordOf(dir).version, "0.0.1", "nothing was changed");
 
-	assert.equal(git("checkout", "--", "AGENTS.md").status, 0);
+	assert.equal(git("checkout", "--", "AGENTS.md", tooling).status, 0);
 	const fake = fakeMise();
 	const clashed = upgrade(fake.env);
 	assert.match(clashed.stderr, /AGENTS\.md\.baseplate-new is the two merged/);
