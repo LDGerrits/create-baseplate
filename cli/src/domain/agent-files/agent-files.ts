@@ -76,7 +76,8 @@ export interface Base {
 
 export interface AgentFiles {
 	files: Files;
-	clashes: string[];
+	/** What waits beside a file to be merged into it (`<file>.baseplate-new`), by file. */
+	clashes: Files;
 	executable: Set<string>;
 	/** The kit's links there, in whatever form. */
 	links: string[];
@@ -107,7 +108,7 @@ export function isSynced(kit: Kit, file: string): boolean {
 
 /** `recorded` are files an earlier version synced and may since have dropped from the kit, read for the removal. */
 export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): AgentFiles {
-	const found: AgentFiles = { files: {}, clashes: [], executable: new Set(), links: [] };
+	const found: AgentFiles = { files: {}, clashes: {}, executable: new Set(), links: [] };
 	for (const link of Object.keys(kit.links ?? {})) {
 		if (fs.lstatSync(path.join(dir, link), { throwIfNoEntry: false }) !== undefined) found.links.push(link);
 	}
@@ -120,7 +121,7 @@ export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): 
 		} else if (stat?.isFile()) {
 			const clashed = relative.endsWith(CLASH_SUFFIX) ? relative.slice(0, -CLASH_SUFFIX.length) : undefined;
 			if (clashed !== undefined) {
-				if (isSynced(kit, clashed)) found.clashes.push(clashed);
+				if (isSynced(kit, clashed)) found.clashes[clashed] = fs.readFileSync(at, "utf8");
 			} else if (isSynced(kit, relative)) {
 				found.files[relative] = fs.readFileSync(at, "utf8");
 				if ((stat.mode & 0o111) !== 0) found.executable.add(relative);
@@ -203,26 +204,32 @@ export function copyDocs(from: string, to: string, language: string | undefined)
 	fs.writeFileSync(path.join(to, "topics.json"), `${JSON.stringify({ ...index, topics }, undefined, "\t")}\n`);
 }
 
-export function mergeText(ours: string, base: string, theirs: string): string | undefined {
+interface Merged {
+	text: string;
+	/** Both changed the same lines, which conflict markers in the text hold. */
+	clash: boolean;
+}
+
+export function mergeText(ours: string, base: string, theirs: string): Merged {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-merge-"));
 	try {
 		const write = (name: string, text: string) => {
 			fs.writeFileSync(path.join(dir, name), text);
 			return path.join(dir, name);
 		};
-		const run = spawnSync(
-			"git",
-			["merge-file", "-p", write("ours", ours), write("base", base), write("theirs", theirs)],
-			{
-				encoding: "utf8",
-			},
-		);
+		const labels = ["yours", "Baseplate's before", "Baseplate's now"].flatMap((label) => ["-L", label]);
+		const files = [write("ours", ours), write("base", base), write("theirs", theirs)];
+		const run = spawnSync("git", ["merge-file", "-p", "--diff3", ...labels, ...files], { encoding: "utf8" });
 		if (run.error !== undefined) throw run.error;
-		return run.status === 0 ? run.stdout : undefined;
+		if (run.status === null || run.status > 127) throw new Error(`git merge-file failed: ${run.stderr.trim()}`);
+		return { text: run.stdout, clash: run.status > 0 };
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
 }
+
+/** With a clash all is written, and a person has files to merge. */
+export type Synced = "done" | "clash" | "failed";
 
 export interface SyncPlan {
 	write: Files;
@@ -233,59 +240,38 @@ export interface SyncPlan {
 	base: Files;
 }
 
+/** `waiting` is what an earlier sync or adoption left beside a file, which later changes go into until it's gone. */
 export function planSync(
 	base: Files,
 	ours: Files,
 	theirs: Files,
-	merge: (ours: string, base: string, theirs: string) => string | undefined,
-	unmerged: string[] = [],
+	merge: (ours: string, base: string, theirs: string) => Merged,
+	waiting: Files = {},
 ): SyncPlan {
 	const plan: SyncPlan = { write: {}, remove: [], kept: [], conflicts: [], base: {} };
-	const clash = (file: string, theirsText: string) => {
-		plan.write[file + CLASH_SUFFIX] = theirsText;
+	const clash = (file: string, text: string) => {
+		if (waiting[file] !== text) plan.write[file + CLASH_SUFFIX] = text;
 		plan.conflicts.push(file);
-		plan.base[file] = theirsText;
 	};
-	for (const file of [...new Set([...Object.keys(base), ...Object.keys(ours), ...Object.keys(theirs)])].sort()) {
-		const [b, o, t] = [base[file], ours[file], theirs[file]];
+	for (const file of [...new Set([base, ours, theirs, waiting].flatMap(Object.keys))].sort()) {
+		const [b, o, t, w] = [base[file], ours[file], theirs[file], waiting[file]];
+		if (w !== undefined && (t === undefined || o === t)) plan.remove.push(file + CLASH_SUFFIX);
 		if (t === undefined) {
 			if (o !== undefined && o === b) plan.remove.push(file);
 			else if (o !== undefined && b !== undefined) plan.kept.push(file);
 			continue;
 		}
-		if (o === undefined) {
+		plan.base[file] = t;
+		if (o === t) continue;
+		if (w !== undefined) clash(file, b === undefined ? t : merge(w, b, t).text);
+		else if (o === undefined) {
 			if (b === undefined) plan.write[file] = t;
-			plan.base[file] = t;
-			continue;
-		}
-		if (o === t || t === b) {
-			plan.base[file] = t;
-			continue;
-		}
-		if (b === undefined) {
-			clash(file, t);
-			continue;
-		}
-		if (o === b) {
-			plan.write[file] = t;
-			plan.base[file] = t;
-			continue;
-		}
-		const merged = merge(o, b, t);
-		if (merged === undefined) {
-			clash(file, t);
-		} else {
-			if (merged !== o) plan.write[file] = merged;
-			plan.base[file] = t;
-		}
-	}
-	for (const file of unmerged) {
-		if (plan.conflicts.includes(file)) continue;
-		const t = theirs[file];
-		if (t === undefined || ours[file] === t) plan.remove.push(file + CLASH_SUFFIX);
-		else {
-			plan.write[file + CLASH_SUFFIX] = t;
-			plan.conflicts.push(file);
+		} else if (b === undefined) clash(file, t);
+		else if (o === b) plan.write[file] = t;
+		else if (t !== b) {
+			const merged = merge(o, b, t);
+			if (merged.clash) clash(file, merged.text);
+			else if (merged.text !== o) plan.write[file] = merged.text;
 		}
 	}
 	return plan;

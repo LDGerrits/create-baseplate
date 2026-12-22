@@ -55,7 +55,8 @@ if (command !== undefined && flags !== undefined) {
 }
 if (command === "help") process.argv[2] = "--help";
 if (command === "setup") process.exit(await runSetup(process.cwd()));
-if (command === "sync") process.exit(runSync(process.cwd(), version, rest.includes("--check"), keepToolingTests));
+if (command === "sync")
+	process.exit(runSync(process.cwd(), version, rest.includes("--check"), keepToolingTests) === "done" ? 0 : 1);
 if (command === "upgrade") {
 	process.exit(
 		runUpgrade(

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { changesSince, isNewer, UPGRADE_COMMAND } from "../../../template/shared/.baseplate/tooling/lib/updates.ts";
 import { runShown } from "../../base/run.ts";
+import type { Synced } from "../../domain/agent-files/agent-files.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
 
 export const UPGRADE_HELP = `Usage: create-baseplate upgrade
@@ -12,7 +13,7 @@ Prints what changed in create-baseplate since the game's version, then does what
 installs the new tools and packages, runs the check, and says which engine specs now pass offline. Review
 what changed with git diff, then commit it.`;
 
-export function runUpgrade(dir: string, version: string, sync: () => number, changelog: string): number {
+export function runUpgrade(dir: string, version: string, sync: () => Synced, changelog: string): number {
 	const origin = readOrigin(dir);
 	if (origin === undefined) {
 		console.error("✗ No game here: run upgrade in the top folder of a game create-baseplate made or adopted.");
@@ -41,24 +42,15 @@ export function runUpgrade(dir: string, version: string, sync: () => number, cha
 		origin.adopted === undefined && fs.existsSync(path.join(dir, "package.json"))
 			? [["x", "--", "pnpm", "install", "--no-frozen-lockfile"]]
 			: [];
-	const steps = [["install"], ...relock, ["run", "install"], ["run", "check"]];
-	const shown = (from: number) =>
-		steps
-			.slice(from)
-			.map((args) => `mise ${args.join(" ")}`)
-			.join(", ");
-	const synced = sync();
-	if (synced !== 0) {
-		console.error(
-			`✗ The sync stopped: do what it says above (merge each *.baseplate-new file it names, then delete it), then run ${shown(0)}.`,
-		);
-		return synced;
-	}
-	for (const [at, args] of steps.entries()) {
+	if (sync() === "failed") return 1;
+	// A clash fails the check, which names it, when everything else is done.
+	for (const args of [["install"], ...relock, ["run", "install"], ["run", "check"]]) {
 		const step = runShown("mise", args, dir);
 		if (step.status !== 0) {
 			const why = step.error === undefined ? "" : `: ${step.error} (is mise installed? https://mise.jdx.dev)`;
-			console.error(`✗ mise ${args.join(" ")} failed${why}. Fix it, then run it and the steps after it: ${shown(at)}.`);
+			console.error(
+				`✗ mise ${args.join(" ")} failed${why}. Fix what it says, then run \`${UPGRADE_COMMAND}\` again: it goes on from here.`,
+			);
 			return 1;
 		}
 	}

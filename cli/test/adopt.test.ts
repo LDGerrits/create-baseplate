@@ -199,7 +199,7 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	assert.match(read(dir, ".gitignore"), /^sourcemap\.json$/m);
 
 	assert.equal(sync(dir, "--check").status, 1, "the AGENTS.md clash is still unmerged");
-	assert.match(sync(dir, "--check").stderr, /AGENTS\.md\.baseplate-new isn't merged yet/);
+	assert.match(sync(dir, "--check").stderr, /AGENTS\.md was there before Baseplate's, and stays as it is/);
 	fs.rmSync(path.join(dir, "AGENTS.md.baseplate-new"));
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
@@ -918,11 +918,11 @@ test("adopting a project with its own AGENTS.md and agent settings merges the ho
 	);
 	const script = spawnSync("node", [".baseplate/tooling/scripts/agent-files.ts"], { cwd: dir, encoding: "utf8" });
 	assert.equal(script.status, 0, script.stdout);
-	assert.match(
-		script.stdout,
-		/AGENTS\.md\.baseplate-new holds Baseplate's version of AGENTS\.md, which was there before Baseplate/,
-	);
-	assert.doesNotMatch(script.stdout, /template's update/);
+	assert.match(script.stdout, /^AGENTS\.md was there before Baseplate's, and stays as it is/m);
+	const upkeep = () => spawnSync("node", [".baseplate/tooling/scripts/agent-files.ts", "--check"], { cwd: dir });
+	assert.equal(upkeep().status, 0, "a project may keep its own");
+	fs.appendFileSync(path.join(dir, "AGENTS.md.baseplate-new"), "<<<<<<< yours\n");
+	assert.equal(upkeep().status, 1, "but an update of what it took is a merge to finish");
 	const again = adopt(dir, "--agents", "claude");
 	assert.equal(JSON.parse(again.stdout).alreadyAdopted, true, "a rerun is a no-op that points to sync");
 	assert.equal(read(dir, ".claude/settings.json"), read(dir, ".claude/settings.json"));

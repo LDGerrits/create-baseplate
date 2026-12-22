@@ -6,7 +6,7 @@ import { platformProblem } from "../src/base/platform.ts";
 import { oneTypoFrom } from "../src/base/typo.ts";
 import { detectAgentTools, parseAgentTools } from "../src/domain/agent-files/agent-tools.ts";
 import { changesSince } from "../template/shared/.baseplate/tooling/lib/updates.ts";
-import { CLI, create, needGames, recordOf, tempDir, test } from "./helpers.ts";
+import { CLI, create, needGames, recordOf, saveRecord, tempDir, test } from "./helpers.ts";
 
 test("oneTypoFrom counts one letter added, dropped, changed, or a swapped pair", () => {
 	for (const typo of ["adpot", "adop", "adoptt", "adapt"]) assert.ok(oneTypoFrom(typo, "adopt"), typo);
@@ -219,6 +219,30 @@ test("upgrade stops where the check or the install fails, and won't move a game 
 	assert.equal(recordOf(dir).version, "999.0.0");
 	assert.match(run(tempDir(), "upgrade").stderr, /No game here/);
 	assert.match(run(tempDir(), "upgrade", "--help").stdout, /^Usage: create-baseplate upgrade/);
+});
+
+test("upgrade finishes with a clash left to merge", {
+	skip: process.platform === "win32",
+}, () => {
+	const cwd = tempDir();
+	assert.equal(create(cwd, "game", "--no-git", "--language", "luau", "--agents", "claude").status, 0);
+	const dir = path.join(cwd, "game");
+	const setVersion = (version: string) => saveRecord(dir, { ...recordOf(dir), version });
+	const baseFile = path.join(dir, ".baseplate/agent-files.json");
+	const base = JSON.parse(fs.readFileSync(baseFile, "utf8")) as { files: Record<string, string> };
+	const agents = base.files["AGENTS.md"] ?? "";
+	fs.writeFileSync(baseFile, JSON.stringify({ ...base, files: { ...base.files, "AGENTS.md": `# Before\n${agents}` } }));
+	fs.writeFileSync(path.join(dir, "AGENTS.md"), `# Ours\n${agents}`);
+	const version = recordOf(dir).version as string;
+	setVersion("0.0.1");
+	const upgrade = (env = fakeMise().env) => spawnSync("node", [CLI, "upgrade"], { cwd: dir, encoding: "utf8", env });
+
+	const fake = fakeMise();
+	const clashed = upgrade(fake.env);
+	assert.match(clashed.stderr, /AGENTS\.md\.baseplate-new is the two merged/);
+	assert.deepEqual(fake.calls(), ["install", "run install", "run check", "run test --engine-specs"]);
+	assert.equal(recordOf(dir).version, version);
+	assert.equal(upgrade().status, 0);
 });
 
 test("upgrade prints the changelog's sections after the game's version, up to this one", () => {
