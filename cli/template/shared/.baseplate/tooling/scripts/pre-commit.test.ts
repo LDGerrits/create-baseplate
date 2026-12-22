@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { formatCommands } from "./pre-commit.ts";
 
 test("the commit hook formats what the check formats, and leaves alone the files and formatters it does", () => {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pre-commit-"));
+	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pre-commit-")));
 	const back = process.cwd();
 	try {
 		process.chdir(root);
