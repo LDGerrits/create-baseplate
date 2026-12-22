@@ -6,7 +6,7 @@ import { readOrigin } from "../../domain/game/origin.ts";
 
 export const UPGRADE_HELP = `Usage: create-baseplate upgrade
 
-Run in a game, with the create-baseplate to move it to: mise run upgrade, which runs pnpm dlx create-baseplate@latest upgrade.
+Run in a game, with the create-baseplate to move it to: mise run upgrade, which runs create-baseplate@latest upgrade.
 Brings the game to this version as create-baseplate sync does (its agent files, its tooling, and every
 tool and package version the game left as Baseplate pinned it, moved to this version's), then installs
 (mise install, pnpm install where the game has a package.json, mise run install) and runs the check
