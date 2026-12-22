@@ -21,7 +21,7 @@ export function leftOutReport(notDrawn: NotDrawn | undefined, keySet: boolean): 
 	const isHead = (reason: string) => !keySet && HEAD.test(reason) && REFUSED.test(reason);
 	const lines = reasons.some(isHead)
 		? [
-				"! the player has no head in the pictures: to draw it, set ROBLOX_ASSET_DELIVERY_API_KEY in .env (see .env.example)",
+				"! the player has no head in the pictures: to draw it, set ROBLOX_ASSET_DELIVERY_API_KEY in .env (mise run doc keys)",
 			]
 		: [];
 	const others = reasons.filter((each) => !isHead(each));
@@ -31,7 +31,7 @@ export function leftOutReport(notDrawn: NotDrawn | undefined, keySet: boolean): 
 		lines.push(
 			keySet
 				? "  ROBLOX_ASSET_DELIVERY_API_KEY is set, but its account can't read the assets refused with 401 or 403"
-				: "  To draw private assets (401 or 403), set ROBLOX_ASSET_DELIVERY_API_KEY in .env (see .env.example)",
+				: "  To draw private assets (401 or 403), set ROBLOX_ASSET_DELIVERY_API_KEY in .env (mise run doc keys)",
 		);
 	}
 	return lines;

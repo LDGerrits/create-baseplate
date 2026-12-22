@@ -34,8 +34,8 @@ ${ACTIONS}
 
   mise run play "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
 
-Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio installed there is no
-text in the pictures and the character can't walk, as Studio supplies both.`;
+Takes --viewport <width>x<height> (960x540 by default). If the pictures show no text and the
+character can't walk, Roblox Studio isn't installed here: both use its files. It needn't be open.`;
 
 let args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {

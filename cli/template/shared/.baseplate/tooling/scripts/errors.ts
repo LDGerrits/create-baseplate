@@ -210,7 +210,7 @@ if (import.meta.main) {
 		const key = process.env.ROBLOX_ERRORS_API_KEY ?? "";
 		const universe = process.env.ROBLOX_ERRORS_UNIVERSE_ID ?? "";
 		if (key === "" || universe === "") {
-			throw new Error("Set ROBLOX_ERRORS_API_KEY and ROBLOX_ERRORS_UNIVERSE_ID (in .env; see .env.example).");
+			throw new Error("Set ROBLOX_ERRORS_API_KEY and ROBLOX_ERRORS_UNIVERSE_ID in .env (mise run doc keys).");
 		}
 		const place = placeIdFor(
 			process.env.ROBLOX_ERRORS_PLACE_ID ?? "",
