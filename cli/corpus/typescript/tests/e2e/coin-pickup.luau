@@ -1,40 +1,17 @@
---!nolint DeprecatedApi
-
-local function bootServer(Context: { ReadSource: (LuaSourceContainer) -> string })
-	local runtime = game:GetService("ServerScriptService").runtime
-	local run = assert(loadstring(Context.ReadSource(runtime), "=" .. runtime:GetFullName()))
-	setfenv(run, setmetatable({ script = runtime }, { __index = getfenv(0) }) :: any)
-	task.spawn(run)
-end
-
-local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
-	local limit = seconds or 5
-	local deadline = os.clock() + limit
-	while os.clock() < deadline do
-		local value = check()
-		if value then
-			return value
-		end
-		task.wait()
-	end
-	error(`gave up after {limit} s waiting for {what}`)
-end
-
 return {
-	Server = function(Context)
-		bootServer(Context)
+	Server = function(Context: any)
+		Context.StartGame()
 		local coins = game:GetService("CollectionService"):GetTagged("Coin")
 		assert(#coins == 1, `expected one coin in the map, got {#coins}`)
 	end,
 
-	Client = function()
+	Client = function(Context: any)
+		Context.StartGame()
 		local player = game:GetService("Players").LocalPlayer
-		local counter = waitFor("the coin counter", function(): IntValue?
+		local counter = Context.WaitFor("the coin counter", function()
 			local leaderstats = player:FindFirstChild("leaderstats")
-			local coins = leaderstats and leaderstats:FindFirstChild("Coins")
-			return if coins and coins:IsA("IntValue") then coins else nil
+			return leaderstats and leaderstats:FindFirstChild("Coins")
 		end)
 		assert(counter.Value == 0, `expected 0, got {counter.Value}`)
-		print("@done")
 	end,
 }

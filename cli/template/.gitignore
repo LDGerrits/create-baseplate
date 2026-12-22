@@ -9,7 +9,6 @@
 /*/base/.agents/skills/improve-performance/SKILL.md
 /*/base/.agents/skills/upgrade/SKILL.md
 /*/base/.agents/skills/write-tests/SKILL.md
-/*/base/.agents/skills/write-tests/server-state.md
 /*/base/.baseplate/tooling/hooks/agent-configs.test.ts
 /*/base/.baseplate/tooling/hooks/check.ts
 /*/base/.baseplate/tooling/hooks/commit-hook.test.ts
@@ -125,7 +124,7 @@
 /*/base/.baseplate/tooling/scripts/test-report.test.ts
 /*/base/.baseplate/tooling/scripts/test-report.ts
 /*/base/.baseplate/tooling/scripts/test.ts
-/*/base/.baseplate/tooling/scripts/test/server-half.luau
+/*/base/.baseplate/tooling/scripts/test/e2e.luau
 /*/base/.baseplate/tooling/scripts/ui.test.ts
 /*/base/.baseplate/tooling/scripts/ui.ts
 /*/base/.baseplate/tooling/scripts/where.ts

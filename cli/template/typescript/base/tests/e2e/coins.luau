@@ -1,59 +1,31 @@
---!nolint DeprecatedApi
-type Context = {
-	ReadSource: (LuaSourceContainer) -> string,
-	Join: (profile: { identity: { userId: number, name: string } }) -> Player,
-}
-
--- r-engine doesn't run the game's scripts by itself: the test starts the server's.
-local function bootServer(Context: Context)
-	local scripts = game:GetService("ServerScriptService")
-	-- A multi-place game's entry script is its place's.
-	local place: Instance = scripts:FindFirstChild("Place") or scripts
-	local runtime = place:FindFirstChild("runtime") :: LuaSourceContainer
-	local run = assert(loadstring(Context.ReadSource(runtime), "=" .. runtime:GetFullName()))
-	setfenv(run, setmetatable({ script = runtime }, { __index = getfenv(0) }) :: any)
-	task.spawn(run)
-end
-
-local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T
-	local limit = seconds or 5
-	local deadline = os.clock() + limit
-	while os.clock() < deadline do
-		local value = check()
-		if value then
-			return value
-		end
-		task.wait()
-	end
-	error(`gave up after {limit} s waiting for {what}`)
-end
-
+-- A test runs on simulated time: a minute passes at once.
 return {
-	Server = function(Context: Context)
-		bootServer(Context)
+	Server = function(Context: any)
+		Context.StartGame()
 		-- The same module the game uses, so this is the server's live state.
 		local store = (require :: any)(game:GetService("ServerScriptService").store).store
-		local function coins(): number?
-			local data = store:getState().playerData.Bob
-			return data and data.coins
-		end
 
+		-- The client below is the player Tester. Bob has more coins, which Tester's screen shouldn't show.
 		Context.Join({ identity = { userId = 2, name = "Bob" } })
-		waitFor("Bob's data", coins)
-		assert(coins() == 0, `expected a new player to start with 0 coins, got {coins()}`)
-
-		-- The test runs on simulated time: a minute passes at once.
-		waitFor("the minute's coin", function()
-			return coins() == 1
-		end, 90)
-		game:GetService("ReplicatedStorage"):SetAttribute("Checked", true)
+		Context.WaitFor("Bob's data", function()
+			return store:getState().playerData.Bob
+		end)
+		store.addCoins("Bob", 100)
 	end,
 
-	Client = function()
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		waitFor("the server's checks", function()
-			return ReplicatedStorage:GetAttribute("Checked")
-		end, 120)
-		print("@done")
+	Client = function(Context: any)
+		Context.StartGame()
+		local screen = game:GetService("Players").LocalPlayer.PlayerGui
+		local function coins(): string?
+			local amount = screen:FindFirstChild("Amount", true) :: TextLabel?
+			return amount and amount.Text
+		end
+
+		Context.WaitFor("no coins on the screen", function()
+			return coins() == "0"
+		end)
+		Context.WaitFor("the minute's coin", function()
+			return coins() == "1"
+		end, 90)
 	end,
 }
