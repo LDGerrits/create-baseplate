@@ -10,7 +10,8 @@ import { pathToFileURL } from "node:url";
 const SERVE = pathToFileURL(path.join(import.meta.dirname, "serve.ts")).href;
 
 async function hold(t: TestContext, port: number): Promise<number> {
-	const server = net.createServer().listen(port, "127.0.0.1");
+	// On Windows, a connection whose process ends is an error on this side.
+	const server = net.createServer((socket) => socket.on("error", () => {})).listen(port, "127.0.0.1");
 	t.after(() => server.close());
 	await new Promise((resolve) => server.once("listening", resolve));
 	return (server.address() as net.AddressInfo).port;
@@ -49,7 +50,9 @@ ${rojo}`,
 		if (wanted !== undefined) void hold(t, Number(wanted));
 	});
 	const status = await new Promise((resolve) => child.once("close", resolve));
-	return { status, output, ports: fs.readFileSync(path.join(dir, "starts"), "utf8").trim().split("\n").map(Number) };
+	const starts = path.join(dir, "starts");
+	assert.ok(fs.existsSync(starts), output);
+	return { status, output, ports: fs.readFileSync(starts, "utf8").trim().split("\n").map(Number) };
 }
 
 test("Rojo starts again on its port when it dies while it serves, and takes the next port when its own is taken", async (t) => {

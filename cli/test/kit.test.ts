@@ -125,6 +125,15 @@ for (const { value: language } of languages) {
 		}
 	});
 
+	test(`${language}: a script only some games get takes its test along`, () => {
+		for (const { name, when, paths = [] } of kit.entries) {
+			for (const script of paths.filter((file) => when !== undefined && file.endsWith(".ts"))) {
+				const own = script.replace(/(?:\.test)?\.ts$/, ".test.ts");
+				if (fs.existsSync(path.join(base, own))) assert.ok(paths.includes(own), `${name} lists ${own}`);
+			}
+		}
+	});
+
 	test(`${language}: the world's tooling is the kit's only where the world is in files`, () => {
 		const full = { ...model, managed: "full" } as Model;
 		const partial = { ...model, managed: "partial" } as Model;
