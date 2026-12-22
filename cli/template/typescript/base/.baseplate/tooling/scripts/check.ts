@@ -106,12 +106,13 @@ const steps: Step[] = [
 		ownTooling: true,
 		ownTests: true,
 	},
-	// After the type-check: an error both show is luau-lsp's to report, and the editor writes the sourcemap
-	// luau-lsp reads.
+	// Reports after the type-checks: an error both show is theirs to report, and the editor writes the
+	// sourcemap luau-lsp reads.
 	{
 		name: "editor",
-		command: "node .baseplate/tooling/scripts/editor.ts",
-		needs: ["luau-lsp"],
+		command: "node .baseplate/tooling/scripts/editor.ts --wait",
+		needs: ["compile", "luau-lsp"],
+		warm: FORMATTED,
 		perFile: { read: editorProblems },
 	},
 	{
@@ -136,7 +137,7 @@ const steps: Step[] = [
 		fixCommand: "node .baseplate/tooling/scripts/lint.ts --wait --fix",
 		perFile: { read: lintProblems },
 		needs: FORMATTED,
-		warm: true,
+		warm: [],
 		off: model.tools.eslint
 			? undefined
 			: "no eslint.config, so the sides of imports weren't checked; check-place still covers the built place",

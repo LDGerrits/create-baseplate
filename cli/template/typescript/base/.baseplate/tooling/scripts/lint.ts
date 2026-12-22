@@ -5,6 +5,7 @@ import { ESLint } from "eslint";
 import { ask, fixable, socketPath } from "../hooks/eslint-server.ts";
 import { gameModel } from "../lib/game.ts";
 import { readCheckKnown } from "../lib/rules.ts";
+import { released } from "../lib/warm.ts";
 
 const fix = process.argv.includes("--fix");
 const root = process.cwd();
@@ -44,11 +45,7 @@ const eslint = viaServer
 await eslint?.calculateConfigForFile("src/index.ts");
 
 if (process.argv.includes("--wait")) {
-	await new Promise<void>((resolve) => {
-		process.stdin.once("data", () => resolve());
-		process.stdin.once("end", () => process.exit(0));
-	});
-	process.stdin.destroy();
+	await released();
 }
 
 const targets = [...new Set(["src", "projects", ...gameModel(root).roots])].filter((dir) => fs.existsSync(dir));

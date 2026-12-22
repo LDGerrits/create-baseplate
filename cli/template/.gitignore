@@ -68,6 +68,7 @@
 /*/base/.baseplate/tooling/lib/trace.ts
 /*/base/.baseplate/tooling/lib/updates.test.ts
 /*/base/.baseplate/tooling/lib/updates.ts
+/*/base/.baseplate/tooling/lib/warm.ts
 /*/base/.baseplate/tooling/scripts/.luaurc
 /*/base/.baseplate/tooling/scripts/agent-files.ts
 /*/base/.baseplate/tooling/scripts/baseline.test.ts

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { seleneProblems } from "./known.ts";
 import {
 	hasToolingTests,
+	inputsId,
 	type Launched,
 	letKnownThrough,
 	runSteps,
@@ -61,7 +62,7 @@ test("a step that fails blocks what needs it, all the way down, and a warm step 
 			{ name: "test", command: "", needs: ["compile"] },
 			{ name: "format", command: "", needs: [] },
 			{ name: "compile", command: "", needs: ["format"] },
-			{ name: "lint", command: "", needs: ["format"], warm: true },
+			{ name: "lint", command: "", needs: ["format"], warm: [] },
 		],
 		{ launch },
 	);
@@ -69,6 +70,34 @@ test("a step that fails blocks what needs it, all the way down, and a warm step 
 	assert.deepEqual(statuses.get("test"), { state: "blocked", by: "compile" });
 	assert.ok(log.includes("cancel lint"));
 	assert.ok(!log.some((line) => /run (compile|test|lint)/.test(line)));
+});
+
+test("a warm step starts after the steps it names, and reports after those it needs", async () => {
+	const { log, launch } = fakeLaunch();
+	const statuses = await runSteps(
+		[
+			{ name: "editor", command: "", needs: ["compile"], warm: ["format"] },
+			{ name: "format", command: "", needs: [] },
+			{ name: "compile", command: "", needs: ["format"] },
+		],
+		{ launch },
+	);
+	assert.deepEqual(states(statuses), { format: "passed", compile: "passed", editor: "passed" });
+	assert.deepEqual(log, ["launch format", "run format", "launch editor", "launch compile", "run compile", "run editor"]);
+});
+
+test("a pass stands for the files git ignores and the tools' versions too", () => {
+	const of = (tree: string, source: string, version: string) =>
+		inputsId(
+			tree,
+			new Map([["src/secret.ts", source]]),
+			["/usr/bin", `/home/me/.local/share/mise/installs/node/${version}/bin`].join(path.delimiter),
+		);
+	const pass = of("tree", "a", "24.1.0");
+	assert.equal(of("tree", "a", "24.1.0"), pass);
+	assert.notEqual(of("other", "a", "24.1.0"), pass);
+	assert.notEqual(of("tree", "b", "24.1.0"), pass);
+	assert.notEqual(of("tree", "a", "24.2.0"), pass);
 });
 
 test("a step with nothing new to check is unchanged, decided once formatting passed", async () => {
