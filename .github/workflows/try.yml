@@ -1,0 +1,37 @@
+name: Try
+
+on:
+  push:
+    branches: [steady/windows]
+
+permissions:
+  contents: read
+
+jobs:
+  prune:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+      - run: |
+          pnpm --version; store=$(pnpm store path); echo "$store"
+          make() { mkdir -p "$1" && (cd "$1" && echo '{"name":"a","private":true,"dependencies":{"is-odd":"3.0.1"}}' > package.json && pnpm install 2>&1 | tail -3); }
+          make "$RUNNER_TEMP/stay"
+          ls -la "$store/projects"
+          echo "== with nothing stale"; pnpm store prune; echo "exit $?" 
+        continue-on-error: true
+      - run: |
+          store=$(pnpm store path)
+          make() { mkdir -p "$1" && (cd "$1" && echo '{"name":"a","private":true,"dependencies":{"is-odd":"3.0.1"}}' > package.json && pnpm install 2>&1 | tail -3); }
+          make "$RUNNER_TEMP/gone"; rm -rf "$RUNNER_TEMP/gone"
+          ls -la "$store/projects"; cmd //c dir //al "$(cygpath -w "$store/projects")"
+          echo "== with a deleted project"; pnpm store prune; echo "exit $?"
+        continue-on-error: true
