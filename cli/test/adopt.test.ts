@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { adoptAgents, adoptKit, adoptTools, ignoreGenerated, limitTsconfig } from "../src/domain/adopt/adopt.ts";
-import { detectProject, eslintSetup } from "../src/domain/adopt/detect.ts";
+import { detectProject, eslintProblem } from "../src/domain/adopt/detect.ts";
 import {
 	extractPlace,
 	missingServices,
@@ -103,16 +103,6 @@ test("detects a Roblox project by its files, and nothing in a folder without one
 	assert.equal(project?.language, "luau");
 	assert.equal(project?.projectFile, "default.project.json");
 	assert.equal(project?.manager?.file, "rokit.toml");
-	assert.deepEqual(project?.sources, ["src"], "Packages is Wally's, not the project's code");
-	const files = rojoProject({
-		"default.project.json": JSON.stringify({
-			tree: { $className: "DataModel", ServerScriptService: { Main: { $path: "main.server.luau" } } },
-		}),
-		"main.server.luau": "",
-	});
-	assert.deepEqual(detectProject(files)?.sources, ["main.server.luau"], "a mapped Luau file is code too");
-	assert.equal(project?.stylua, "stylua.toml");
-
 	const ts = rojoProject({ "package.json": JSON.stringify({ devDependencies: { "roblox-ts": "3.0.0" } }) });
 	assert.equal(detectProject(ts)?.language, "typescript");
 });
@@ -581,25 +571,19 @@ test("detects a roblox-ts project's package manager and code", () => {
 	assert.deepEqual(packageManagerOf(empty, undefined), { manager: "yarn", version: undefined, lockfile: "yarn.lock" });
 	const project = detectProject(robloxTsProject());
 	assert.equal(project?.language, "typescript");
-	assert.deepEqual(project?.sources, ["src"], "the TypeScript, not out/ or include/");
 	assert.deepEqual(project?.node, {
 		manager: "pnpm",
 		managerVersion: "9.15.0",
-		eslint: true,
-		eslintMajor: 9,
 		eslintProblem: undefined,
-		prettier: true,
 		biome: false,
 	});
 });
 
 test("ESLint runs in the check only with a config its major reads", () => {
-	assert.deepEqual(eslintSetup("^9.0.0", ["eslint.config.mjs"]), { ok: true, problem: undefined, major: 9 });
-	assert.deepEqual(eslintSetup("^8.57.0", [".eslintrc.json"]), { ok: true, problem: undefined, major: 8 });
-	assert.equal(eslintSetup(undefined, ["eslint.config.js"]).ok, false, "no ESLint package");
-	const broken = eslintSetup("^10.16.0", [".eslintrc"]);
-	assert.equal(broken.ok, false);
-	assert.match(broken.problem ?? "", /ESLint 10 reads only eslint\.config\.\*/);
+	assert.equal(eslintProblem("^9.0.0", ["eslint.config.mjs"]), undefined);
+	assert.equal(eslintProblem("^8.57.0", [".eslintrc.json"]), undefined);
+	assert.equal(eslintProblem(undefined, [".eslintrc"]), undefined, "no ESLint package");
+	assert.match(eslintProblem("^10.16.0", [".eslintrc"]) ?? "", /ESLint 10 reads only eslint\.config\.\*/);
 });
 
 test("a place's project maps the code services, StarterPlayer's script folders inside StarterPlayer", () => {

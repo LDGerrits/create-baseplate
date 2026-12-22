@@ -56,7 +56,7 @@ export function asAdopted(project: ExistingProject, named?: string): ExistingPro
 	const place = placeToAdopt(project, named);
 	return place === undefined
 		? project
-		: { ...project, projectFile: "default.project.json", sources: ["src"], fromPlace: place };
+		: { ...project, projectFile: "default.project.json", fromPlace: place };
 }
 
 export function templatePin(repo: string): string | undefined {
