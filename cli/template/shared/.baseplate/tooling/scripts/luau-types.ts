@@ -17,22 +17,38 @@ function versionOf(tool: string): string {
 	return probe.error === undefined ? (/\d+\.\d+\.\d+/.exec(probe.stdout ?? "")?.[0] ?? "") : "";
 }
 
-/** Fetches Roblox's types for the installed luau-lsp, once per version; returns a problem, if any. */
+/**
+ * Fetches Roblox's types for the installed luau-lsp; returns a problem, if any. Once per version on this
+ * machine: the next game and each worktree copy them from the home folder, offline too.
+ */
 export async function robloxTypes(): Promise<string | undefined> {
 	const version = versionOf("luau-lsp");
 	if (version === "") return "luau-lsp isn't installed: run `mise install`.";
 	if (read(ROBLOX_VERSION) === version && fs.existsSync(ROBLOX_TYPES)) return undefined;
-	const url = `https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/${version}/scripts/globalTypes.None.d.luau`;
-	let response: Response;
-	try {
-		response = await fetch(url);
-	} catch (error) {
-		const cause = (error as Error).cause;
-		return `Couldn't fetch Roblox's types for luau-lsp ${version} (${cause instanceof Error ? cause.message : (error as Error).message}): it needs the network once per luau-lsp version.`;
+	const fetched = path.join(os.homedir(), ".cache", "create-baseplate", `globalTypes-${version}.d.luau`);
+	let types = read(fetched);
+	if (types === "") {
+		const url = `https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/${version}/scripts/globalTypes.None.d.luau`;
+		let response: Response;
+		try {
+			response = await fetch(url);
+		} catch (error) {
+			// Of a host with several addresses, the cause has no message, only a code.
+			const cause = (error as Error).cause as NodeJS.ErrnoException | undefined;
+			return `Couldn't fetch Roblox's types for luau-lsp ${version} (${cause?.message || cause?.code || (error as Error).message}): it needs the network once per luau-lsp version.`;
+		}
+		if (!response.ok) return `Couldn't fetch Roblox's types for luau-lsp ${version} (${response.status}): ${url}`;
+		types = await response.text();
+		try {
+			fs.mkdirSync(path.dirname(fetched), { recursive: true });
+			fs.writeFileSync(`${fetched}.${process.pid}`, types);
+			fs.renameSync(`${fetched}.${process.pid}`, fetched);
+		} catch {
+			// An agent's sandbox can keep the home folder closed.
+		}
 	}
-	if (!response.ok) return `Couldn't fetch Roblox's types for luau-lsp ${version} (${response.status}): ${url}`;
 	fs.mkdirSync(CACHE, { recursive: true });
-	fs.writeFileSync(ROBLOX_TYPES, await response.text());
+	fs.writeFileSync(ROBLOX_TYPES, types);
 	fs.writeFileSync(ROBLOX_VERSION, version);
 	return undefined;
 }
