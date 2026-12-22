@@ -462,23 +462,38 @@ test("sync moves the pins a game left at Baseplate's to this version's, and keep
 
 test("sync keeps .claude/skills as a Windows clone or checkout has it: a copy it refreshes, or git's file", () => {
 	const dir = createGame("--language", "luau");
-	const skills = path.join(dir, ".claude/skills");
+	const at = (...file: string[]) => path.join(dir, ...file);
+	const skills = at(".claude/skills");
 	const skill = "edit-world/SKILL.md";
+	const edited = "upgrade/SKILL.md";
+	const now = fs.readFileSync(at(".agents/skills", skill), "utf8");
 	fs.rmSync(skills);
-	fs.cpSync(path.join(dir, ".agents/skills"), skills, { recursive: true });
 	const base = readBase(dir);
-	base.files[`.claude/skills/${skill}`] = fs.readFileSync(path.join(skills, skill), "utf8");
-	fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
-	fs.writeFileSync(path.join(skills, skill), "old\n");
+	for (const file of [skill, "dropped/SKILL.md"]) {
+		base.files[`.agents/skills/${file}`] = "old\n";
+		fs.mkdirSync(path.dirname(at(".agents/skills", file)), { recursive: true });
+		fs.writeFileSync(at(".agents/skills", file), "old\n");
+	}
+	fs.writeFileSync(at(BASE), JSON.stringify(base));
+	fs.cpSync(at(".agents/skills"), skills, { recursive: true });
+	fs.mkdirSync(path.join(skills, "mine"));
+	fs.writeFileSync(path.join(skills, "mine/SKILL.md"), "mine\n");
+	fs.appendFileSync(path.join(skills, edited), "mine\n");
 	const copied = sync(dir);
 	assert.equal(copied.status, 0, copied.stdout + copied.stderr);
 	assert.ok(fs.lstatSync(skills).isDirectory(), "still a copy");
-	assert.equal(
-		fs.readFileSync(path.join(skills, skill), "utf8"),
-		fs.readFileSync(path.join(dir, ".agents/skills", skill), "utf8"),
-		"refreshed from .agents/skills",
-	);
+	assert.equal(fs.readFileSync(path.join(skills, skill), "utf8"), now, "refreshed from .agents/skills");
+	assert.ok(!fs.existsSync(path.join(skills, "dropped")), "gone with the one it copied");
+	assert.equal(fs.readFileSync(path.join(skills, "mine/SKILL.md"), "utf8"), "mine\n", "a skill of the user's own");
+	assert.match(fs.readFileSync(path.join(skills, edited), "utf8"), /mine\n$/, "and an edit of a copied one");
+	assert.match(copied.stdout, /^kept \.claude\/skills\/upgrade\/SKILL\.md/m);
 	assert.ok(!Object.keys(readBase(dir).files).some((file) => file.startsWith(".claude/skills/")));
+
+	fs.rmSync(skills, { recursive: true });
+	fs.mkdirSync(path.join(skills, "mine"), { recursive: true });
+	fs.writeFileSync(path.join(skills, "mine/SKILL.md"), "mine\n");
+	assert.equal(sync(dir).status, 0);
+	assert.deepEqual(fs.readdirSync(skills), ["mine"], "a folder with none of Baseplate's in it is the project's own");
 
 	fs.rmSync(skills, { recursive: true });
 	fs.writeFileSync(skills, "../.agents/skills");

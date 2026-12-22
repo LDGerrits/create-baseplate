@@ -271,31 +271,49 @@ export function applyPlan(dir: string, plan: SyncPlan, executable: Set<string>) 
 		fs.writeFileSync(path.join(dir, file), text);
 		if (executable.has(file)) fs.chmodSync(path.join(dir, file), 0o755);
 	}
-	for (const file of plan.remove) {
-		fs.rmSync(path.join(dir, file));
-		for (let folder = path.dirname(file); folder !== "."; folder = path.dirname(folder)) {
-			const at = path.join(dir, folder);
-			if (fs.readdirSync(at).length > 0) break;
-			fs.rmdirSync(at);
-		}
+	for (const file of plan.remove) removeFile(dir, file);
+}
+
+function removeFile(dir: string, file: string) {
+	fs.rmSync(path.join(dir, file));
+	for (let folder = path.dirname(file); folder !== "."; folder = path.dirname(folder)) {
+		const at = path.join(dir, folder);
+		if (fs.readdirSync(at).length > 0) break;
+		fs.rmdirSync(at);
 	}
 }
 
 /**
- * Puts back each of the kit's links that is gone, and refreshes one Windows made as a copy, without the right to
- * make links. A file in its place is git's, from a clone without links, which `mise run install` makes a link again.
+ * Puts back each of the kit's links that is gone. A file in its place is git's, from a clone without links, which
+ * `mise run install` makes a link again. A folder is the copy Windows made without the right to make links, or the
+ * project's own: only what is in it as `before` had it follows the file it copied. Gives the copies with edits.
  */
-export function keepLinks(dir: string, kit: Kit, wanted: string[]) {
+export function keepLinks(dir: string, kit: Kit, wanted: string[], before: Files[]): string[] {
+	const edited: string[] = [];
 	for (const link of wanted) {
 		const target = kit.links?.[link];
-		const at = path.join(dir, link);
-		const stat = fs.lstatSync(at, { throwIfNoEntry: false });
-		if (target === undefined || stat?.isSymbolicLink() === true || stat?.isFile() === true) continue;
-		if (stat?.isDirectory() === true) {
-			fs.rmSync(at, { recursive: true });
-			fs.cpSync(path.resolve(path.dirname(at), target), at, { recursive: true });
-		} else makeLink(at, target);
+		const stat = fs.lstatSync(path.join(dir, link), { throwIfNoEntry: false });
+		if (target === undefined) continue;
+		if (stat === undefined) makeLink(path.join(dir, link), target);
+		if (stat?.isDirectory() !== true) continue;
+		const source = path.posix.join(path.posix.dirname(link), target);
+		const read = (folder: string, file: string) => fs.readFileSync(path.join(dir, folder, file), "utf8");
+		const present = filesUnder(path.join(dir, link));
+		const copies = present.filter(
+			(file) =>
+				fs.lstatSync(path.join(dir, link, file)).isFile() &&
+				before.some((files) => files[`${source}/${file}`] === read(link, file)),
+		);
+		if (copies.length === 0) continue;
+		const sources = filesUnder(path.join(dir, source));
+		for (const file of sources) {
+			const at = path.join(dir, link, file);
+			if (copies.includes(file) || !fs.existsSync(at)) fs.cpSync(path.join(dir, source, file), at);
+			else if (read(link, file) !== read(source, file)) edited.push(`${link}/${file}`);
+		}
+		for (const file of copies) if (!sources.includes(file)) removeFile(dir, `${link}/${file}`);
 	}
+	return edited;
 }
 
 export function recordAgentFiles(dir: string, language: Language, version: string) {
