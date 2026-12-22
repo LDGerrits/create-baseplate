@@ -384,7 +384,7 @@ function mergedSettings(ours: string, theirs: string): { text: string; added: st
 	return { text: stringifyLike(merged, ours), added: parts.join("; ") };
 }
 
-/** What an adoption that didn't finish wrote for a file, and whether this version has handled that file before. */
+/** What an adoption that didn't finish wrote for a file, and whether the project has been given this text before. */
 interface Before {
 	text?: string | undefined;
 	handled: boolean;
@@ -476,7 +476,6 @@ const COMPOSED_LAST = "AGENTS.md";
 
 export function adoptKit(dir: string, spec: AdoptSpec, result: Adopted): Adopted {
 	const temp = renderKit(dir, spec);
-	const first = readBase(dir);
 	try {
 		const linked: string[] = [];
 		for (const file of fs.readdirSync(temp, { recursive: true, encoding: "utf8" }).sort()) {
@@ -516,7 +515,7 @@ export function adoptKit(dir: string, spec: AdoptSpec, result: Adopted): Adopted
 				},
 				(at) => fs.readFileSync(at, "utf8") === fs.readFileSync(from, "utf8"),
 				result,
-				beforeOf(first, relative, spec),
+				beforeOf(dir, relative, spec.version, from),
 			);
 			if (SETTINGS_FILES.includes(relative) && result.clashes.includes(relative))
 				result.notes.push(
@@ -530,7 +529,9 @@ export function adoptKit(dir: string, spec: AdoptSpec, result: Adopted): Adopted
 	const { language } = modelOf(dir);
 	const hadIgnore = fs.existsSync(path.join(dir, ".gitignore"));
 	const ignored = ignoreGenerated(dir, language);
-	tellEdit(dir, ".gitignore", (text) => withIgnored(dir, text, language).text, result);
+	// The first run may have generated the project files, which only make a line unneeded where they are the project's.
+	const own = (project: string) => committedText(dir, project) !== undefined;
+	tellEdit(dir, ".gitignore", (text) => withIgnored(text, language, own).text, result);
 	if (ignored.length > 0 && !hadIgnore) result.added.push(".gitignore");
 	else if (ignored.length > 0)
 		result.edited.push(`.gitignore: added ${ignored.join(", ")}, which the kit's tasks write`);
@@ -552,10 +553,15 @@ function placeLink(dir: string, relative: string, target: string, into: Adopted)
 	}
 }
 
-const beforeOf = (first: ReturnType<typeof readBase>, file: string, { version }: AdoptSpec): Before => ({
-	text: first?.files[file],
-	handled: first?.version === version && first.files[file] !== undefined,
-});
+/** What the first run recorded of a file; a later version's text, in `from`, is new to the project only where it changed. */
+function beforeOf(dir: string, file: string, version: string, from: string): Before {
+	const first = readBase(dir);
+	const text = first?.files[file];
+	return {
+		text,
+		handled: text !== undefined && (first?.version === version || text === fs.readFileSync(from, "utf8")),
+	};
+}
 
 const finished = (result: Adopted): Adopted => ({
 	...result,
@@ -574,7 +580,7 @@ export function adoptAgents(dir: string, spec: AdoptSpec, result: Adopted): Adop
 			(to) => fs.copyFileSync(from, to),
 			(to) => fs.readFileSync(to, "utf8") === fs.readFileSync(from, "utf8"),
 			result,
-			beforeOf(readBase(dir), COMPOSED_LAST, spec),
+			beforeOf(dir, COMPOSED_LAST, spec.version, from),
 		);
 		const kit = readAgentFiles(temp, kitOf(modelOf(dir).language)).files;
 		writeBase(dir, {
@@ -608,17 +614,16 @@ const normalized = (line: string) => {
 
 export function ignoreGenerated(dir: string, language: string): string[] {
 	const file = path.join(dir, ".gitignore");
-	const { text, missing } = withIgnored(dir, readIfThere(file) ?? "", language);
+	const own = (project: string) => fs.existsSync(path.join(dir, project));
+	const { text, missing } = withIgnored(readIfThere(file) ?? "", language, own);
 	if (missing.length > 0) fs.writeFileSync(file, text);
 	return missing;
 }
 
-function withIgnored(dir: string, text: string, language: string): { text: string; missing: string[] } {
+function withIgnored(text: string, language: string, own: (project: string) => boolean) {
 	const have = new Set(text.split(/\r?\n/).map(normalized));
 	const missing = ignoredByKit(language).filter(
-		(line) =>
-			!have.has(normalized(line)) &&
-			!(/\.project\.json$/.test(line) && fs.existsSync(path.join(dir, normalized(line)))),
+		(line) => !have.has(normalized(line)) && !(/\.project\.json$/.test(line) && own(normalized(line))),
 	);
 	if (missing.length === 0) return { text, missing };
 	const eol = text.includes("\r\n") ? "\r\n" : "\n";

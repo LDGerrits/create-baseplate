@@ -571,6 +571,7 @@ test("adopting again tells the project's own uncommitted work from what the firs
 	const failed = () => {
 		const dir = committed(rojoProject(project));
 		assert.equal(adoptInstalling(dir, fakeMise("install --quiet").env).status, 1);
+		fs.writeFileSync(path.join(dir, "baseplate.game.project.json"), "{}");
 		return dir;
 	};
 	type Result = { dirtyTree: boolean; nextSteps: string[]; warnings: string[] };
@@ -606,6 +607,8 @@ test("adopting again leaves what the project did with the first run's files", ()
 	fs.rmSync(path.join(dir, ".githooks/pre-commit.baseplate-new"));
 	fs.appendFileSync(path.join(dir, "mise.toml"), "# Mine.\n");
 	fs.writeFileSync(path.join(dir, ".baseplate/tooling/tasks.toml"), "# An older version's.\n");
+	const recorded = JSON.parse(read(dir, ".baseplate/agent-files.json")) as { version: string };
+	fs.writeFileSync(path.join(dir, ".baseplate/agent-files.json"), JSON.stringify({ ...recorded, version: "0.0.1" }));
 	const again = JSON.parse(adoptInstalling(dir, fakeMise().env).stdout) as { clashes: string[] };
 	assert.deepEqual(again.clashes, ["AGENTS.md"], "only what still waits to be merged");
 	assert.match(read(dir, ".baseplate/tooling/tasks.toml"), /^\[check\]$/m, "the tooling is Baseplate's to replace");
