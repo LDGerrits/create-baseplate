@@ -533,12 +533,22 @@ test("adopt locks with npm a roblox-ts project that names no package manager", (
 	assert.match(install, /"npm install /, "and installs them with npm from then on");
 });
 
+const committed = (dir: string) => {
+	for (const args of [
+		["init", "-q"],
+		["add", "-A"],
+		["commit", "-qm", "init"],
+	])
+		spawnSync("git", args, { cwd: dir, env: { ...process.env, ...GIT_IDENTITY } });
+	return dir;
+};
+
 for (const [what, command] of [
 	["install", "install --quiet"],
 	["first check", "scripts/baseline.ts"],
 ] as const) {
 	test(`adopting again finishes an adoption whose ${what} failed`, () => {
-		const dir = rojoProject({ "AGENTS.md": undefined });
+		const dir = committed(rojoProject({ "AGENTS.md": undefined }));
 		const failed = JSON.parse(adoptInstalling(dir, fakeMise(command).env).stdout) as { nextSteps: string[] };
 		assert.match(failed.nextSteps[0] ?? "", / adopt --agents claude$/);
 		const kit = path.join(dir, ".baseplate/tooling/node_modules");
@@ -553,6 +563,7 @@ for (const [what, command] of [
 		assert.equal(again.ok, true);
 		assert.equal(again.installed, true);
 		assert.deepEqual(again.clashes, []);
+		assert.equal(again.dirtyTree, false, "what isn't committed is Baseplate's own");
 		assert.match(read(dir, "AGENTS.md"), /mise run check/);
 		assert.ok(mise.calls().includes("exec -- node .baseplate/tooling/scripts/baseline.ts"), mise.calls().join("\n"));
 		const third = JSON.parse(adoptInstalling(dir, mise.env).stdout) as Record<string, unknown>;
@@ -1018,15 +1029,7 @@ test("limitTsconfig leaves a tsconfig alone that limits its files through extend
 });
 
 test("adopt says that git add -A would sweep in work that isn't committed, and names Baseplate's files instead", () => {
-	const repo = () => {
-		const dir = rojoProject({ "AGENTS.md": undefined });
-		const git = (...args: string[]) =>
-			spawnSync("git", args, { cwd: dir, encoding: "utf8", env: { ...process.env, ...GIT_IDENTITY } });
-		git("init", "-q");
-		git("add", "-A");
-		git("commit", "-qm", "init");
-		return dir;
-	};
+	const repo = () => committed(rojoProject({ "AGENTS.md": undefined }));
 	const clean = JSON.parse(adopt(repo()).stdout) as { dirtyTree: boolean; nextSteps: string[] };
 	assert.equal(clean.dirtyTree, false);
 	assert.ok(clean.nextSteps.some((step) => step.startsWith("git add -A")));
