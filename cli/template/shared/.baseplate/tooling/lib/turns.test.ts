@@ -66,6 +66,6 @@ test("a folder it can't make lets it go", async () => {
 test("a machine does at least one check, and no more than its cores and memory allow", () => {
 	const gb = 1024 ** 3;
 	assert.equal(checksAtOnce(2, 2 * gb), 1);
-	assert.equal(checksAtOnce(10, 24 * gb), 3);
+	assert.equal(checksAtOnce(10, 24 * gb), 5);
 	assert.equal(checksAtOnce(32, 16 * gb), 4);
 });
