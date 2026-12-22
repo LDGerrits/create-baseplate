@@ -254,6 +254,36 @@ test("stops on a clash, leaving the merge to finish beside the game's file", () 
 	assert.match(check.stderr, /^✗ \S+SKILL\.md: you and Baseplate changed the same lines\..+\n$/);
 });
 
+test("the game's check names a clash in any file the kit writes, until the merge is moved into place", () => {
+	const dir = createGame("--language", "luau");
+	const files = [".github/workflows/ci.yml", ".github/instructions/upgrade.instructions.md", ".githooks/pre-commit"];
+	const base = readBase(dir);
+	const settled: Files = {};
+	for (const file of files) {
+		const current = base.files[file] ?? "";
+		base.files[file] = `# old\n${current}`;
+		fs.writeFileSync(path.join(dir, file), `# ours\n${current}`);
+		settled[file] = `# both\n${current}`;
+	}
+	fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
+	assert.equal(sync(dir).status, 1);
+	const check = () => {
+		const script = [".baseplate/tooling/scripts/agent-files.ts", "--check"];
+		return spawnSync("node", script, { cwd: dir, encoding: "utf8" });
+	};
+	const named = () =>
+		[...check().stdout.matchAll(/^✗ (\S+): you and Baseplate changed the same lines/gm)].map((m) => m[1]);
+	assert.deepEqual(named().sort(), files.toSorted());
+	for (const [file, text] of Object.entries(settled)) fs.writeFileSync(path.join(dir, `${file}.baseplate-new`), text);
+	assert.deepEqual(named().sort(), files.toSorted(), "settled, but not in place yet");
+	assert.match(
+		sync(dir, "--check").stderr,
+		/^✗ \.github\/workflows\/ci\.yml: you and Baseplate changed the same lines/m,
+	);
+	for (const file of files) fs.renameSync(path.join(dir, `${file}.baseplate-new`), path.join(dir, file));
+	assert.equal(check().status, 0, check().stdout);
+});
+
 test("replaces the tooling whole, whatever was changed in it, and --check names it", () => {
 	const dir = createGame();
 	const check = path.join(dir, ".baseplate/tooling/scripts/check.ts");

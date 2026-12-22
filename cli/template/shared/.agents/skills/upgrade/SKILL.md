@@ -17,7 +17,7 @@ When the user asks to update Baseplate, or the session's notice says a newer cre
 
 ## Agent files (`.baseplate-new`)
 
-`AGENTS.md`, the skills, the hooks and the agent tools' settings follow the create-baseplate version in `.baseplate/project.json`'s `version`. `mise run install` runs `create-baseplate sync` when the pin moved. Where the game's edit and the template's change touch the same lines, the game's file stays, and `<file>.baseplate-new` is the two merged, with conflict markers around those lines: the game's, the template's before, and the template's now. The check fails until it's gone. One without markers is the template's whole file, where the game had its own: take what fits into the game's, and delete it.
+`AGENTS.md`, the skills, the hooks and the agent tools' settings follow the create-baseplate version in `.baseplate/project.json`'s `version`. `mise run install` runs `create-baseplate sync` when the pin moved. Where the game's edit and the template's change touch the same lines, the game's file stays, and `<file>.baseplate-new` is the two merged, with conflict markers around those lines: the game's, the template's before, and the template's now. The check fails until it's gone. Where the game had a file of its own by that name, it is the template's whole file: take what fits into the game's, and delete it.
 
 1. In each `*.baseplate-new`, settle the marked places: keep the game's own lines, and make in them the change between the template's two. When the two disagree about the same rule, the game's wins; when the template's text is plainly newer, such as a command or flag that was renamed, take it.
 2. Move it over `<file>`, then run `mise run check`. Don't edit `.baseplate/agent-files.json`: the sync records what the template wrote.

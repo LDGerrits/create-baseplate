@@ -171,7 +171,7 @@ function applySync(
 			problem(
 				ours.clashes[file] === undefined
 					? `${file}: the game and this version changed the same lines, which \`${UPGRADE}\` leaves to you, in ${file + CLASH_SUFFIX}.`
-					: clashAdvice(file, ours.clashes[file]),
+					: clashAdvice(file, ours.clashes[file] === plan.base[file]),
 			);
 		}
 		const stale = changed || toolingStale || target.problems.length > 0 || (pins?.moved.length ?? 0) > 0;
@@ -212,7 +212,9 @@ function applySync(
 	}
 	for (const file of editedCopies) console.log(`kept ${file}: it isn't the same as the file in .agents it copied.`);
 	for (const file of plan.conflicts) {
-		console.error(`✗ ${clashAdvice(file, plan.write[file + CLASH_SUFFIX] ?? ours.clashes[file] ?? "")}`);
+		console.error(
+			`✗ ${clashAdvice(file, (plan.write[file + CLASH_SUFFIX] ?? ours.clashes[file]) === plan.base[file])}`,
+		);
 	}
 	if (!record) console.log(`The tooling is create-baseplate ${version}'s.`);
 	else if (clashes.length === 0)

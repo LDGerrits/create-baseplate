@@ -192,13 +192,11 @@ export async function findUpdate(
 
 export const UPGRADE_COMMAND = "mise run upgrade";
 
-/** Whether a `<file>.baseplate-new` is a merge to finish; else it is Baseplate's whole file, where the game has its own. */
-export const isMerge = (waiting: string) => /^<{7} /m.test(waiting);
-
-export const clashAdvice = (file: string, waiting: string) =>
-	isMerge(waiting)
-		? `${file}: you and Baseplate changed the same lines. ${file}.baseplate-new is the two merged, with those lines between conflict markers: settle them there, then move it over ${file}.`
-		: `${file} was there before Baseplate's, and stays as it is: merge what you want of ${file}.baseplate-new into it, then delete ${file}.baseplate-new.`;
+/** `whole` when `<file>.baseplate-new` is Baseplate's whole file, which had nothing to merge with, and no merge to finish. */
+export const clashAdvice = (file: string, whole: boolean) =>
+	whole
+		? `${file} is yours, and stays as it is: merge what you want of Baseplate's, ${file}.baseplate-new, into it, then delete ${file}.baseplate-new.`
+		: `${file}: you and Baseplate changed the same lines. ${file}.baseplate-new is the two merged, with those lines between conflict markers: settle them there, then move it over ${file}.`;
 
 export const updateMessage = ({ latest, pinned }: Update) =>
 	`create-baseplate ${latest} is out, and this game is on ${pinned}: its tooling, agent files and the tools they run move with it`;
