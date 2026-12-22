@@ -58,7 +58,7 @@ Require by instance path, which is the file's path under its side folder: `requi
 
 ## Server and client
 
-The server takes what clients send only through Remo remotes ([Remo](https://github.com/littensy/remo); its API and types are in `Packages/_Index/littensy_remo@*/remo/src/types.luau`, as it has no README), and the check fails on a remote that takes it without validators and a throttle. Validators drop calls with the wrong arguments and the throttle drops floods; the server still checks each request (ownership, cost, cooldowns), since a client can send anything.
+The server takes what clients send only through Remo remotes ([Remo](https://github.com/littensy/remo); its API and types are in `Packages/_Index/littensy_remo@*/remo/src/types.luau`, as it has no README), and the check fails on a remote that takes it without validators and a throttle: `buy = Remo.remote(t.string).middleware(Remo.throttleMiddleware(1))`. Validators drop calls with the wrong arguments and the throttle drops floods; the server still checks each request (ownership, cost, cooldowns), since a client can send anything.
 
 ## Tests
 
