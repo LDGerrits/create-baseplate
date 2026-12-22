@@ -1,5 +1,18 @@
 # create-baseplate
 
+## 0.7.0
+
+### Minor Changes
+
+- 96c1673: `mise run play` can drag, from a point or from what a name or text points to (`"drag Knob 600,270"`), and hold several keys at once (`"key W+Space 1.5"`), so an agent can try a slider, a turn of the camera or a jump forward without writing code for it. It also says less in a new game: one line on why the player has no head, instead of four on Roblox's own head and spawn texture.
+
+### Patch Changes
+
+- 9b90279: The `write-tests` skill says how long `mise run test:engine` can take, that stopping it early can leave a hidden Studio running, and how to see what a passing spec prints. The notes on fonts no longer say that macOS needs a variable set for text in UI pictures.
+- 57caea3: Adding the first `.fbx`, `.blend` or other source art no longer leaves four untracked files in `.githooks/`: git ignores the hooks Git LFS writes there for each clone.
+- 9b90279: In a new roblox-ts game, a story's picture at a phone's size shows the sizes a phone does. The starter's story now sits in `<RemProvider>`, and the `build-ui` skill says to do so; before, everything sized in rem came out almost half again too large. ESLint also accepts `for (const _ of $range(1, 3))`, the way to repeat something in roblox-ts. In a game you already have, wrap your stories the same way and add `"@typescript-eslint/no-unused-vars": ["error", { varsIgnorePattern: "^_$" }]` to `eslint.config.ts`.
+- 59311ae: An outdated Rojo plugin in Studio is named for what it is. `mise run doctor` compares its version with the game's Rojo and gives the command that replaces it, where it used to say all was well, and `mise run studio` and `mise run dev` point there. When `mise run studio` fails, it ends what it had started; before, the session kept compiling in the background and `mise run studio:stop` refused to end it.
+
 ## 0.6.2
 
 ### Patch Changes
