@@ -82,6 +82,7 @@ if (import.meta.main) {
 	const turnedOff: string[] = [];
 	const recordedNow = new Set<string>();
 	let stuck: Failed[] = [];
+	let late: string[] = [];
 	let passed = false;
 	let last = "";
 	for (let round = 0; round < MOST_ROUNDS && !passed; round++) {
@@ -107,10 +108,11 @@ if (import.meta.main) {
 		passed = failed.length === 0 && result.status === 0;
 		if (passed) break;
 		const sorted = sortFailed(failed, readCheckKnown(root), recordedNow);
+		stuck = sorted.stuck;
 		// A step that ran out of time may pass, so it isn't turned off.
-		stuck = [...sorted.stuck, ...unfinished];
+		late = unfinished.map(({ name }) => name);
 		if (sorted.count.length + sorted.turnOff.length === 0) {
-			if (stuck.length > 0) break;
+			if (stuck.length + late.length > 0) break;
 			console.error(`The check still fails, on something that isn't a step:\n${last}`);
 			process.exit(1);
 		}
@@ -125,7 +127,7 @@ if (import.meta.main) {
 		turnedOff.push(...off);
 		fs.writeFileSync(recordFile, record);
 	}
-	if (!passed && stuck.length === 0) {
+	if (!passed && stuck.length + late.length === 0) {
 		console.error(`The check still fails after ${MOST_ROUNDS} rounds:\n${last}`);
 		process.exit(1);
 	}
@@ -134,6 +136,7 @@ if (import.meta.main) {
 			off: Object.keys(readCheckOff(root)),
 			turnedOff,
 			known: readCheckKnown(root),
+			...(passed || late.length === 0 ? {} : { unfinished: late }),
 			...(passed || stuck.length === 0
 				? {}
 				: { failing: stuck.map(({ name, output }) => ({ step: name, output: excerpt(output) })) }),
