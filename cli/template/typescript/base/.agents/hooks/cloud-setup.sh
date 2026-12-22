@@ -41,7 +41,7 @@ install_mise() {
 	chmod +x "$HOME/.local/bin/mise"
 }
 
-# r-interface renders the stories in the check through Vulkan; with no GPU it needs Mesa's software driver.
+# r-interface draws stories' pictures through Vulkan; with no GPU it needs Mesa's software driver.
 install_vulkan() {
 	grep -qs r-interface mise.toml || return 0
 	command -v apt-get >/dev/null || return 0

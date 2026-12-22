@@ -293,13 +293,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: mesa
-        run: sh cli/template/shared/.baseplate/tooling/scripts/mesa.sh key >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/mesa-debs
-          key: ${{ steps.mesa.outputs.key }}
-      - run: sh cli/template/shared/.baseplate/tooling/scripts/mesa.sh start
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.14
@@ -314,7 +307,6 @@ jobs:
             pnpm-${{ runner.os }}-${{ github.job }}-
             pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate build
-      - run: sh cli/template/shared/.baseplate/tooling/scripts/mesa.sh wait
       - run: node .github/scripts/run-games.ts prepare
         env:
           GAMES: ${{ needs.plan.outputs.engine }}
