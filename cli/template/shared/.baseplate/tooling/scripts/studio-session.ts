@@ -113,6 +113,7 @@ const realHost = (): Host => ({
 		const unwatch = onRojoCrash(ROJO_LOG, () => console.log(ROJO_CRASHED));
 		return new Promise<number>((resolve, reject) => {
 			const child = crossSpawn("forge", args, { stdio: "inherit" });
+			for (const signal of ["SIGTERM", "SIGHUP"] as const) process.once(signal, () => child.kill(signal));
 			child.once("error", reject);
 			child.once("exit", (status) => resolve(status ?? 1));
 		}).finally(unwatch);
