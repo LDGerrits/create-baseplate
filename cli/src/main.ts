@@ -135,7 +135,8 @@ const typoOf = (typed: string, name: string) =>
 	oneTypoFrom(typed, name) &&
 	(name.length >= 4 || typed === `${name}s` || [...typed].sort().join("") === [...name].sort().join(""));
 if (command === undefined && typed !== undefined && !/^-|[/\\.]/.test(typed) && !fs.existsSync(typed)) {
-	const meant = ELSEWHERE.get(typed) ?? names.find((name) => typoOf(typed.toLowerCase(), name));
+	const word = typed.toLowerCase();
+	const meant = ELSEWHERE.get(word) ?? names.find((name) => name === word || typoOf(word, name));
 	if (meant !== undefined) {
 		const instead = meant || rest.map((arg) => shellWord(arg)).join(" ") || "my-game";
 		refuse(
