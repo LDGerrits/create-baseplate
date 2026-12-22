@@ -1,7 +1,7 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { type GameModel, gameModel } from "../lib/game.ts";
+import { spawnSync } from "../lib/spawn.ts";
 import { GENERATED, type Payload } from "./guard.ts";
 import { base, commandsIn, commandWords } from "./shell-words.ts";
 
@@ -142,7 +142,6 @@ export function lockTools(root: string, written: string[]): string[] {
 	const run = spawnSync("mise", ["lock"], {
 		cwd: root,
 		encoding: "utf8",
-		shell: process.platform === "win32",
 		timeout: HALF_THE_EDIT_HOOKS_TIMEOUT_MS,
 	});
 	if (run.status === 0) {

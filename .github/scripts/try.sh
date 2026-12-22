@@ -13,7 +13,6 @@ step() { echo "::group::$*"; "$@"; local code=$?; echo "::endgroup::"; echo "[$c
 root="${2:-$HOME/Ünï code games}"
 mkdir -p "$root"
 cd "$root"
-step node "$cli" "coin rush" --language "$language" --agents all --json
 step node "$cli" "coin-rush" --language "$language" --agents all --json
 cd "coin-rush" || exit 1
 step mise run check
@@ -49,7 +48,7 @@ for file in publish ls; do
 	step sh .agents/hooks/run guard.ts claude < "$root/$file.json"
 	step mise run hook guard.ts claude < "$root/$file.json"
 	if command -v powershell.exe > /dev/null; then
-		step powershell.exe -NoProfile -Command ".agents/hooks/run guard.ts cursor" < "$root/$file.json"
+		cat "$root/$file.json" | step powershell.exe -NoProfile -Command ".agents/hooks/run guard.ts cursor"
 	fi
 done
 if [ "$language" = typescript ]; then

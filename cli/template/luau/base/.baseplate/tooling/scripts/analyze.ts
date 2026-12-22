@@ -3,9 +3,12 @@ import path from "node:path";
 // cross-spawn finds luau-lsp on Windows without a shell, which would split paths with spaces.
 import spawn from "cross-spawn";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
+import { analyzeFolder, fromRoot } from "../lib/luau-lsp.ts";
 import { ROBLOX_TYPES } from "./luau-types.ts";
 
-const ROOT = process.env.ROOT ?? process.cwd();
+const root = process.env.ROOT ?? process.cwd();
+const ROOT = analyzeFolder(root);
+process.chdir(path.join(ROOT, path.relative(root, process.cwd())));
 const definitions = path.join(ROOT, ROBLOX_TYPES);
 if (!fs.existsSync(definitions)) {
 	console.error("Roblox's types for luau-lsp are missing: run `mise run generate`.");
@@ -96,11 +99,7 @@ const problems = [
 		`${run.stdout}${run.stderr}`
 			.split(/\r?\n/)
 			.filter((line) => line.trim() !== "" && !/^\[(INFO|WARN)\]/.test(line))
-			// luau-lsp prints a file as it was given, absolute or from here (in a place's folder, src/...).
-			.map((line) =>
-				line.replace(/^(?![A-Za-z]:|[\\/])\S+?\.luau?(?=[\s(])/, (file) => path.relative(ROOT, path.resolve(file))),
-			)
-			.map((line) => line.replace(`${path.resolve(ROOT)}${path.sep}`, "")),
+			.map((line) => fromRoot(line, ROOT)),
 	),
 ];
 for (const problem of problems) console.log(problem);
