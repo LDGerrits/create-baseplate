@@ -40,7 +40,7 @@ test("prints a page without its frontmatter, with links to other pages as comman
 test("refuses an unknown topic and names the closest", () => {
 	const run = doc("testng", "--json");
 	assert.equal(run.status, 1);
-	assert.match((JSON.parse(run.stdout) as { error: string }).error, /create-baseplate doc testing/);
+	assert.match((JSON.parse(run.stdout) as { error: string }).error, /Did you mean node \S+ doc testing\?/);
 });
 
 test("finds the topic a name was meant to be", () => {

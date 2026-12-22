@@ -37,7 +37,7 @@ test("a command typed wrong creates nothing, and help lists the commands", () =>
 	assert.equal(sync.status, 1);
 	assert.match(sync.stderr, /No game here/);
 	assert.ok(!fs.existsSync(path.join(dir, "sync")), "sync outside a game doesn't create one");
-	assert.match(run(dir, "doc", "--help").stdout, /Read one with create-baseplate doc <topic>/);
+	assert.match(run(dir, "doc", "--help").stdout, /Read one with node \S+ doc <topic>/);
 });
 
 test("sync, upgrade and setup refuse a flag they don't take, before doing anything", () => {
