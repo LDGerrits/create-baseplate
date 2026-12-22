@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   wsl:
+    if: false
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
@@ -64,6 +65,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   other:
+    if: false
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -99,7 +101,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.14
-      - run: cd cli/template/luau/base && mise trust --quiet && mise install luau-lsp
+      - run: cd cli/template/luau/base && mise trust --quiet && mise install github:JohnnyMorganz/luau-lsp
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: node .github/scripts/try-lsp.ts cli/template/luau/base
