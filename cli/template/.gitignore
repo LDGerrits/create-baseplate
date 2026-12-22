@@ -60,6 +60,7 @@
 /*/base/.baseplate/tooling/lib/side-folders.ts
 /*/base/.baseplate/tooling/lib/sourcemap.test.ts
 /*/base/.baseplate/tooling/lib/sourcemap.ts
+/*/base/.baseplate/tooling/lib/spawn.test.ts
 /*/base/.baseplate/tooling/lib/spawn.ts
 /*/base/.baseplate/tooling/lib/test-rules.test.ts
 /*/base/.baseplate/tooling/lib/test-rules.ts

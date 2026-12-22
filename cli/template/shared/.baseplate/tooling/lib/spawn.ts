@@ -1,14 +1,11 @@
-// Node's spawn and spawnSync, for a tool that may be a .cmd file on Windows. Node starts one only through a
-// shell, which splits every argument at its spaces: cross-spawn quotes them.
+// Starts a program by name. On Windows Node finds only an .exe, and its shell option splits arguments
+// at spaces: cross-spawn does neither. The hooks also run in a new clone, before it is installed.
 import * as node from "node:child_process";
 import { createRequire } from "node:module";
 
-type CrossSpawn = typeof node.spawn & { sync: typeof node.spawnSync };
-
-// Looked up at each call: the hooks of a new clone run before its packages are installed, and install them.
-function crossSpawn(): CrossSpawn | undefined {
+function crossSpawn(): (typeof node.spawn & { sync: typeof node.spawnSync }) | undefined {
 	try {
-		return createRequire(import.meta.url)("cross-spawn") as CrossSpawn;
+		return createRequire(import.meta.url)("cross-spawn");
 	} catch {
 		return undefined;
 	}
@@ -17,5 +14,8 @@ function crossSpawn(): CrossSpawn | undefined {
 export const spawn = ((...args: Parameters<typeof node.spawn>) =>
 	(crossSpawn() ?? node.spawn)(...args)) as typeof node.spawn;
 
-export const spawnSync = ((...args: Parameters<typeof node.spawnSync>) =>
-	(crossSpawn()?.sync ?? node.spawnSync)(...args)) as typeof node.spawnSync;
+export const spawnSync = ((...args: Parameters<typeof node.spawnSync>) => {
+	const { error, ...ran } = (crossSpawn()?.sync ?? node.spawnSync)(...args);
+	// cross-spawn's error is null when there is none, where Node leaves it out.
+	return error ? { ...ran, error } : ran;
+}) as typeof node.spawnSync;

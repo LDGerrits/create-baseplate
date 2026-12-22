@@ -63,7 +63,7 @@ test("CI creates games of every language", () => {
 });
 
 test("every run besides the engine's creates an empty project of each language", () => {
-	for (const job of ["pull", "full", "windows", "macos"] as const) {
+	for (const job of ["pull", "full", "windows", "macos", "wsl"] as const) {
 		assert.ok(allMatrices[job].includes("--start empty"), job);
 		assert.ok(allMatrices[job].includes("--language typescript --start empty"), job);
 	}
@@ -167,14 +167,15 @@ test("a push to main, the nightly run and a run by hand create the full sets and
 	}
 });
 
-test("only the nightly run and a run by hand add the macOS games and the minimum Node", () => {
+test("only the nightly run and a run by hand add the macOS and WSL games and the minimum Node", () => {
 	const minimum = (
 		JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { engines: { node: string } }
 	).engines.node.replace(">=", "");
 	assert.match(MIN_NODE, /^\d+\.\d+\.\d+$/);
 	assert.ok(MIN_NODE.startsWith(minimum), "the minimum is what the CLI's engines say");
 	for (const event of ["schedule", "workflow_dispatch"] as const) {
-		const { create, macos } = plan({ event, headRef: "" });
+		const { create, macos, wsl } = plan({ event, headRef: "" });
+		assert.deepEqual(wsl, macos, event);
 		assert.deepEqual(
 			games(macos).sort(),
 			["", "--language typescript", "--language typescript --start empty", "--start empty"],
@@ -199,8 +200,8 @@ test("only the nightly run and a run by hand add the macOS games and the minimum
 		assert.deepEqual(games(create.filter((batch) => batch.node === undefined)).sort(), [...allMatrices.full].sort());
 	}
 	for (const event of ["push", "pull_request"] as const) {
-		const { create, macos } = plan({ event, headRef: "feature", changedFiles: ["cli/src/main.ts"] });
-		assert.deepEqual(macos, [], event);
+		const { create, macos, wsl } = plan({ event, headRef: "feature", changedFiles: ["cli/src/main.ts"] });
+		assert.deepEqual([...macos, ...wsl], [], event);
 		assert.ok(
 			create.every((batch) => batch.node === undefined),
 			event,
@@ -252,6 +253,7 @@ test("a pull request that changes only the docs creates no game", () => {
 			create: [],
 			windows: [],
 			macos: [],
+			wsl: [],
 			engine: [],
 		});
 	}
@@ -276,16 +278,17 @@ test("only the docs site and Markdown files outside the templates are docs", () 
 test("the plan's outputs say which jobs run, so a pull request of only docs still ends in CI passed", () => {
 	const none = outputsOf(plan({ event: "pull_request", changedFiles: ["README.md"] }));
 	assert.deepEqual(
-		[none["run-create"], none["run-windows"], none["run-macos"], none["run-engine"]],
-		["false", "false", "false", "false"],
+		[none["run-create"], none["run-windows"], none["run-macos"], none["run-wsl"], none["run-engine"]],
+		["false", "false", "false", "false", "false"],
 	);
 	assert.deepEqual(JSON.parse(none.create ?? ""), { include: [] });
 	const main = outputsOf(plan({ event: "push" }));
 	assert.deepEqual(
-		[main["run-create"], main["run-windows"], main["run-macos"], main["run-engine"]],
-		["true", "true", "false", "true"],
+		[main["run-create"], main["run-windows"], main["run-macos"], main["run-wsl"], main["run-engine"]],
+		["true", "true", "false", "false", "true"],
 	);
-	assert.equal(outputsOf(plan({ event: "schedule" }))["run-macos"], "true");
+	const nightly = outputsOf(plan({ event: "schedule" }));
+	assert.deepEqual([nightly["run-macos"], nightly["run-wsl"]], ["true", "true"]);
 	const batch = (
 		JSON.parse(main.create ?? "") as {
 			include: { name: string; language: string; games: string[]; template: boolean }[];
