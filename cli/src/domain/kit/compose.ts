@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { templateBase } from "../../base/template.ts";
-import { replaceExact } from "../../base/text-edit.ts";
+import { replaceExact, replaceThrough } from "../../base/text-edit.ts";
 import type { Language } from "../add-ons/language.ts";
 import { composeMarked, hasMarkers } from "./agents.ts";
 import {
@@ -91,7 +91,13 @@ export function composeKit(
 	for (const edit of kit.edits ?? []) {
 		if (!holds(model, edit.when)) continue;
 		const at = path.join(out, edit.file);
-		fs.writeFileSync(at, replaceExact(fs.readFileSync(at, "utf8"), edit.from, edit.to, `kit.json: ${edit.file}`));
+		const text = fs.readFileSync(at, "utf8");
+		const where = `kit.json: ${edit.file}`;
+		const edited =
+			edit.through === undefined
+				? replaceExact(text, edit.from, edit.to, where)
+				: replaceThrough(text, edit.from, edit.through, edit.to, where);
+		fs.writeFileSync(at, edited);
 	}
 	return written;
 }

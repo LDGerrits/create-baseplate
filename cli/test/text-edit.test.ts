@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { replaceExact, replaceSection } from "../src/base/text-edit.ts";
+import { replaceExact, replaceSection, replaceThrough } from "../src/base/text-edit.ts";
 
 test("replaceSection replaces a section up to the next heading", () => {
 	const text = "# Game\n\n## Layout\nold\nlines\n\n## Tests\nkept\n";
@@ -35,4 +35,15 @@ test("replaceExact replaces the text, and fails when it's gone", () => {
 
 test("replaceExact keeps a $ in the new text as it is", () => {
 	assert.equal(replaceExact("a = 1", "1", "$&$1", "x.luau"), "a = $&$1");
+});
+
+test("replaceThrough replaces from the start of one text to the end of the next, whatever is between", () => {
+	const text = "keep\nstart\n  uses: action@1\nend\nkeep\nend\n";
+	assert.equal(replaceThrough(text, "start\n", "end\n", "", "ci.yml"), "keep\nkeep\nend\n");
+	assert.throws(() => replaceThrough(text, "gone", "end\n", "", "ci.yml"), {
+		message: "ci.yml no longer has the text to replace: gone",
+	});
+	assert.throws(() => replaceThrough(text, "keep\nend\n", "start", "", "ci.yml"), {
+		message: "ci.yml no longer has the end of the text to replace: start",
+	});
 });
