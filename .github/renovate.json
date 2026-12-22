@@ -1,10 +1,13 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
-	"description": "Updates for the CLI, the docs site, the templates and their add-ons. CI creates games with every option on each update, so an update merges only when every option still works.",
+	"description": "Updates for the CLI, the docs site, the templates and their add-ons. CI creates games with every option on each update, so an update merges only when every option still works. Kept quiet: one pull request a week for everything that can merge itself, and a few for what can't.",
 	"extends": ["config:recommended", ":pinAllExceptPeerDependencies", "helpers:pinGitHubActionDigests"],
 	"minimumReleaseAge": "1 day",
 	"internalChecksFilter": "strict",
-	"schedule": ["before 9am on monday"],
+	"schedule": ["* * * * 1"],
+	"prHourlyLimit": 0,
+	"rebaseWhen": "conflicted",
+	"gitIgnoredAuthors": ["41898282+github-actions[bot]@users.noreply.github.com"],
 	"customManagers": [
 		{
 			"description": "TypeScript add-ons pin their npm packages in cli/template/typescript/extras/**/addon.json",
@@ -25,16 +28,11 @@
 			"versioningTemplate": "semver"
 		},
 		{
-			"description": "mise's own version: this repository's workflows' jdx/mise-action `version:` and the templates' cloud setup, which a game's workflows read. Grouped into one update; .github/scripts/check-mise-pins.ts then fails until cloud-setup.sh's SHA-256s match the new release.",
+			"description": "mise's own version in the templates' cloud setup, which a game's workflows read. Renovate finds the one in this repository's workflows itself; .github/scripts/check-mise-pins.ts fails when they differ.",
 			"customType": "regex",
-			"managerFilePatterns": ["/(^|/)\\.github/workflows/.+\\.ya?ml$/", "/cloud-setup\\.sh$/"],
-			"matchStrings": [
-				"jdx/mise-action@\\S+[^\\n]*\\n(?:\\s+[^\\n]*\\n)*?\\s+version: (?<currentValue>\\d[^\\s]*)",
-				"MISE_VERSION=\"(?<currentValue>[^\"]+)\""
-			],
-			"matchStringsStrategy": "any",
-			"depNameTemplate": "mise",
-			"packageNameTemplate": "jdx/mise",
+			"managerFilePatterns": ["/cloud-setup\\.sh$/"],
+			"matchStrings": ["MISE_VERSION=\"(?<currentValue>[^\"]+)\""],
+			"depNameTemplate": "jdx/mise",
 			"datasourceTemplate": "github-releases",
 			"extractVersionTemplate": "^v(?<version>.*)$"
 		}
@@ -64,39 +62,45 @@
 			"extractVersion": "^@biomejs/biome@(?<version>\\d.*)$"
 		},
 		{
-			"matchUpdateTypes": ["patch"],
-			"groupName": "patch updates"
-		},
-		{
-			"description": "Biome is pinned twice, from npm at the root and from its GitHub releases in the bases' mise.toml: one update moves both, so this repository formats and lints as a game does",
-			"matchPackageNames": ["@biomejs/biome", "biomejs/biome"],
-			"groupName": "Biome"
-		},
-		{
-			"description": "Patch and minor updates merge themselves once CI, with every created game, passes; majors wait for a person",
-			"matchUpdateTypes": ["patch", "minor", "digest"],
+			"description": "Everything but majors comes in one update a week, which merges itself once CI, with every created game, passes",
+			"matchUpdateTypes": ["patch", "minor", "digest", "pin", "pinDigest"],
+			"groupName": "tools and packages",
 			"automerge": true
 		},
 		{
-			"description": "Never merged without a person: the tools above come in on release day, before any wait could catch a hijacked release, and CI's engine job runs them with the Open Cloud key; and a Rojo update needs a check that CI can't make, that rbx-forge supports its Studio plugin",
-			"matchPackageNames": ["rbx-forge", "@rbx-forge/**", "rojo-rbx/rojo", "github:rojo-rbx/rojo"],
+			"description": "A major gets a pull request only when someone ticks it on the Dependency Dashboard",
+			"matchUpdateTypes": ["major"],
+			"dependencyDashboardApproval": true
+		},
+		{
+			"description": "jest-roblox 0.5.0 can't run the games' tests on r-engine yet (christopher-buss/jest-roblox-cli#22), so it waits for a tick on the Dependency Dashboard",
+			"matchPackageNames": ["@isentinel/jest-roblox"],
+			"groupName": "jest-roblox",
+			"dependencyDashboardApproval": true
+		},
+		{
+			"description": "Apart from the rest, and never merged without a person: they come in on release day, before any wait could catch a hijacked release, and CI's engine job runs them with the Open Cloud key",
+			"matchPackageNames": ["rbx-forge", "@rbx-forge/**"],
+			"groupName": "rbx-forge",
 			"automerge": false
 		},
 		{
-			"description": "mise's own version moves in one update, merged by a person once cloud-setup.sh's SHA-256s are updated",
-			"matchDepNames": ["mise"],
-			"groupName": "mise",
+			"description": "Rojo waits for a tick on the Dependency Dashboard, and for a person to merge it: rbx-forge has to support its Studio plugin first, which CI can't check",
+			"matchPackageNames": ["rojo-rbx/rojo", "github:rojo-rbx/rojo"],
+			"groupName": "Rojo",
+			"dependencyDashboardApproval": true,
 			"automerge": false
 		},
 		{
 			"description": "Wally's registry gives no release dates, so the one-day wait can't hold back a fresh release of a Roblox package: it shows up at once, and a person merges it",
 			"matchDatasources": ["custom.wally"],
+			"groupName": "Wally packages",
 			"minimumReleaseAge": null,
 			"automerge": false
 		},
 		{
-			"description": "r-engine, r-interface and r-object (Anime-Vanguards' engine emulator and renderers) release together and often: one update for the three, so the tests, the pictures and the renders move as one",
-			"matchPackageNames": ["/^Anime-Vanguards\\//"],
+			"description": "r-engine, r-interface and r-object (Anime-Vanguards' engine emulator and renderers) release together and often: one update for the three, so the tests, the pictures and the renders move as one, and apart from the rest, which it would hold up when it breaks a game",
+			"matchPackageNames": ["/^Anime-Vanguards\\//", "/^github:Anime-Vanguards\\//"],
 			"groupName": "r-engine, r-interface and r-object"
 		}
 	],
