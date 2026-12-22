@@ -522,6 +522,33 @@ test("adopt locks with npm a roblox-ts project that names no package manager", (
 	const result = adoptInstalling(dir, mise.env);
 	assert.equal(result.status, 0, result.stdout + result.stderr);
 	assert.ok(mise.calls().includes("exec -- npm install --no-audit --no-fund"), mise.calls().join("\n"));
+	const install = read(dir, "mise.toml").split("[tasks.install]")[1] ?? "";
+	assert.match(install, /"npm install /, "and installs them with npm from then on");
+});
+
+test("adopting again finishes an adoption whose install failed", () => {
+	const dir = rojoProject({ "AGENTS.md": undefined });
+	const failed = JSON.parse(adoptInstalling(dir, fakeMise("install --quiet").env).stdout) as { nextSteps: string[] };
+	assert.match(failed.nextSteps[0] ?? "", / adopt --agents claude$/);
+	const recorded = JSON.parse(read(dir, ".baseplate/agent-files.json")) as { files: Record<string, string> };
+	recorded.files["AGENTS.md"] = "As written before the baseline ran.";
+	fs.writeFileSync(path.join(dir, ".baseplate/agent-files.json"), JSON.stringify(recorded));
+	fs.writeFileSync(path.join(dir, "AGENTS.md"), recorded.files["AGENTS.md"]);
+	const mise = fakeMise();
+	const again = JSON.parse(adoptInstalling(dir, mise.env).stdout) as Record<string, unknown>;
+	assert.equal(again.ok, true);
+	assert.equal(again.installed, true);
+	assert.deepEqual(again.clashes, []);
+	assert.match(read(dir, "AGENTS.md"), /mise run check/);
+	assert.ok(mise.calls().includes("run install"), mise.calls().join("\n"));
+});
+
+test("adopt points a game create-baseplate made to its own next step, not to moving its mise.toml", () => {
+	const dir = rojoProject({ "mise.toml": "" });
+	fs.mkdirSync(path.join(dir, ".baseplate"));
+	saveRecord(dir, { name: "game", version: "1.2.3", language: "luau", start: "starter", agents: [] });
+	const { error } = JSON.parse(adoptNow(dir).stdout) as { error: string };
+	assert.match(error, /is a game create-baseplate made.* setup` in it\.$/);
 });
 
 test("adopt fails, with ok false, when the install fails", () => {
