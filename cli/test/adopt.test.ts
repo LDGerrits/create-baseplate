@@ -561,6 +561,60 @@ for (const [what, command] of [
 	});
 }
 
+test("adopting again tells the project's own uncommitted work from what the first run wrote", () => {
+	const project = {
+		"AGENTS.md": undefined,
+		".gitignore": "build/\n",
+		".claude/settings.json": '{ "model": "opus" }\n',
+		".github/workflows/lint.yml": "on: push\n",
+	};
+	const failed = () => {
+		const dir = committed(rojoProject(project));
+		assert.equal(adoptInstalling(dir, fakeMise("install --quiet").env).status, 1);
+		return dir;
+	};
+	type Result = { dirtyTree: boolean; nextSteps: string[]; warnings: string[] };
+	const again = (dir: string) => JSON.parse(adoptInstalling(dir, fakeMise().env).stdout) as Result;
+	assert.equal(again(failed()).dirtyTree, false, "its edits of the project's files are Baseplate's too");
+
+	const dir = failed();
+	fs.writeFileSync(path.join(dir, "src/init.server.luau"), "print('mine')\n");
+	fs.writeFileSync(path.join(dir, ".github/workflows/lint.yml"), "on: pull_request\n");
+	fs.appendFileSync(path.join(dir, "mise.toml"), "# Mine.\n");
+	fs.appendFileSync(path.join(dir, ".gitignore"), "mine/\n");
+	const { dirtyTree, nextSteps, warnings } = again(dir);
+	assert.equal(dirtyTree, true);
+	const warning = warnings.find((one) => one.includes("aren't committed")) ?? "";
+	const named = warning.split("`git add -A`")[0] ?? "";
+	for (const file of [".github/workflows/lint.yml", "src/init.server.luau"]) assert.ok(named.includes(file), warning);
+	assert.match(warning, /also commits what you changed in \.gitignore, mise\.toml,/);
+	assert.ok(!/settings\.json/.test(warning), "Baseplate's own edit isn't named");
+	const add = (nextSteps.find((step) => step.startsWith("git add ")) ?? "").split(" && ")[0]?.split(" ") ?? [];
+	for (const file of [".baseplate", ".claude", ".github/workflows/ci.yml", ".gitignore", "AGENTS.md", "mise.toml"]) {
+		assert.ok(add.includes(file), `${file} is added: ${add.join(" ")}`);
+	}
+	for (const file of ["-A", ".github", ".github/workflows", ".github/workflows/lint.yml", "src"]) {
+		assert.ok(!add.includes(file), `${file} isn't: ${add.join(" ")}`);
+	}
+});
+
+test("adopting again leaves what the project did with the first run's files", () => {
+	const dir = committed(rojoProject({ ".githooks/pre-commit": "mine\n" }));
+	const failed = JSON.parse(adoptInstalling(dir, fakeMise("install --quiet").env).stdout) as { clashes: string[] };
+	assert.deepEqual(failed.clashes, [".githooks/pre-commit", "AGENTS.md"]);
+	fs.writeFileSync(path.join(dir, "AGENTS.md.baseplate-new"), "Half merged.\n");
+	fs.rmSync(path.join(dir, ".githooks/pre-commit.baseplate-new"));
+	fs.appendFileSync(path.join(dir, "mise.toml"), "# Mine.\n");
+	fs.writeFileSync(path.join(dir, ".baseplate/tooling/tasks.toml"), "# An older version's.\n");
+	const again = JSON.parse(adoptInstalling(dir, fakeMise().env).stdout) as { clashes: string[] };
+	assert.deepEqual(again.clashes, ["AGENTS.md"], "only what still waits to be merged");
+	assert.match(read(dir, ".baseplate/tooling/tasks.toml"), /^\[check\]$/m, "the tooling is Baseplate's to replace");
+	assert.equal(read(dir, "AGENTS.md.baseplate-new"), "Half merged.\n");
+	assert.ok(!fs.existsSync(path.join(dir, ".githooks/pre-commit.baseplate-new")), "a merged one doesn't return");
+	assert.ok(!fs.existsSync(path.join(dir, "mise.toml.baseplate-new")));
+	assert.match(read(dir, "mise.toml"), /# Mine\.$/m);
+});
+
 test("adopt points a game create-baseplate made to its own next step, not to moving its mise.toml", () => {
 	const dir = rojoProject({ "mise.toml": "" });
 	fs.mkdirSync(path.join(dir, ".baseplate"));
@@ -982,6 +1036,8 @@ test("the skills are linked, as in a created game, unless the project has its ow
 	assert.ok(result.notes.some((note) => note.startsWith(".claude/skills is yours")));
 });
 
+const limited = (dir: string) => limitTsconfig(path.join(dir, "tsconfig.json"), read(dir, "tsconfig.json"));
+
 test("limitTsconfig leaves a tsconfig alone that limits its files through extends, and says when it can't tell", () => {
 	const inherited = tempDir();
 	fs.writeFileSync(
@@ -989,18 +1045,17 @@ test("limitTsconfig leaves a tsconfig alone that limits its files through extend
 		'{ "compilerOptions": { "rootDir": "src" }, "include": ["src", "tests"] }',
 	);
 	fs.writeFileSync(path.join(inherited, "tsconfig.json"), '{ "extends": "./tsconfig.base.json" }\n');
-	assert.deepEqual(limitTsconfig(inherited), { changed: false, missing: [] });
-	assert.equal(read(inherited, "tsconfig.json"), '{ "extends": "./tsconfig.base.json" }\n');
+	assert.deepEqual(limited(inherited), { text: read(inherited, "tsconfig.json"), missing: [] });
 
 	const packaged = tempDir();
 	fs.mkdirSync(path.join(packaged, "node_modules/@scope/config"), { recursive: true });
 	fs.writeFileSync(path.join(packaged, "node_modules/@scope/config/tsconfig.json"), '{ "files": ["src/index.ts"] }');
 	fs.writeFileSync(path.join(packaged, "tsconfig.json"), '{ "extends": ["@scope/config"] }');
-	assert.equal(limitTsconfig(packaged).changed, false, "an extended package's files stay");
+	assert.equal(limited(packaged).text, read(packaged, "tsconfig.json"), "an extended package's files stay");
 
 	const missing = tempDir();
 	fs.writeFileSync(path.join(missing, "tsconfig.json"), '{ "extends": "@not/installed" }');
-	assert.deepEqual(limitTsconfig(missing), { changed: false, missing: ["@not/installed"] });
+	assert.deepEqual(limited(missing), { text: read(missing, "tsconfig.json"), missing: ["@not/installed"] });
 
 	const plain = tempDir();
 	fs.writeFileSync(path.join(plain, "tsconfig.base.json"), '{ "compilerOptions": { "strict": true } }');
@@ -1008,8 +1063,7 @@ test("limitTsconfig leaves a tsconfig alone that limits its files through extend
 		path.join(plain, "tsconfig.json"),
 		'{ "extends": "./tsconfig.base.json", "compilerOptions": { "rootDir": "lib" } }',
 	);
-	assert.equal(limitTsconfig(plain).changed, true, "nothing inherited limits it");
-	assert.match(read(plain, "tsconfig.json"), /"include": \["lib"\]/);
+	assert.match(limited(plain).text, /"include": \["lib"\]/, "nothing inherited limits it");
 });
 
 test("adopt says that git add -A would sweep in work that isn't committed, and names Baseplate's files instead", () => {
