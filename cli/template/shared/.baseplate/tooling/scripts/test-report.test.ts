@@ -30,6 +30,14 @@ test("the wait that gave up first leads, and the longer ones follow from it", ()
 	assert.equal(followsFrom(short, error("server", "shop:2: attempt to index nil")), false);
 });
 
+test("the run's time limit follows from a loop, and leads when nothing else says why", () => {
+	const loop = error("server", "shop:4: Script timeout: exhausted allowed execution time");
+	const cap = error("client", "after frame 0: reached wall-clock cap (120.0 s)");
+	assert.equal(headline([cap, loop], []), loop.message);
+	assert.equal(followsFrom(loop, cap), true);
+	assert.equal(headline([cap], []), cap.message);
+});
+
 test("the tests that passed don't bury the one that failed, nor does Jest's summary say it again", () => {
 	const lines = [
 		"\u001b[7m\u001b[32m PASS \u001b[0m \u001b[2mshared/\u001b[22ma.spec ",

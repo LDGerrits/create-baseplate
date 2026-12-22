@@ -5,8 +5,13 @@ import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 export const ENGINE_SECONDS = 120;
 
 /** Runs an engine command to its end, or until `seconds` of real time pass. */
-export function runEngine(command: string, args: string[], seconds = ENGINE_SECONDS): SpawnSyncReturns<string> {
-	return spawnSync(command, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: seconds * 1000 });
+export function runEngine(
+	command: string,
+	args: string[],
+	seconds = ENGINE_SECONDS,
+	input?: string,
+): SpawnSyncReturns<string> {
+	return spawnSync(command, args, { encoding: "utf8", input, maxBuffer: 512 * 1024 * 1024, timeout: seconds * 1000 });
 }
 
 /** Why a run ended before it finished, if something stopped it. */
