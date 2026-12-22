@@ -2,6 +2,7 @@
 // up waiting for it, so the cause is the first error that isn't a wait; when every error is one, the
 // one that waited least, which gave up first. r-engine times every error of the harness at the end of
 // the run, so the order they happened in is lost.
+import { stripVTControlCharacters as plain } from "node:util";
 
 export interface EngineLine {
 	message: string;
@@ -58,7 +59,8 @@ export function jestCounts(output: EngineLine[]): JestCounts | undefined {
  */
 export function withoutPassed(output: EngineLine[]): EngineLine[] {
 	let block: "passed" | "summary" | undefined;
-	return output.filter(({ message }) => {
+	return output.filter((line) => {
+		const message = plain(line.message);
 		if (/^Summary of all failing tests/.test(message)) block = "summary";
 		else if (/^Test Suites:/.test(message)) block = undefined;
 		else if (block !== "summary" && /^\s*(PASS|FAIL)\s/.test(message))

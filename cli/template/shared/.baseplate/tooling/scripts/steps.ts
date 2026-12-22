@@ -2,10 +2,10 @@
 // the steps it needs have passed, then reports what failed and records a pass for the hooks.
 //
 // Flags: --ci (no fixes, full output; `mise run ci`), --quiet (the packages install silently),
-// --verbose (every step's output), --all (no step skipped for unchanged tooling), --include-off (the
-// steps check.off turns off run too, and the problems check.known records fail), --baseline (what the
-// record turns off isn't compared with the last commit), --failed <file> (the failed steps, their
-// output and their problems counted by file, as JSON, for baseline.ts).
+// --verbose (every step's output), --all (nothing skipped for having passed before), --include-off
+// (the steps check.off turns off run too, and the problems check.known records fail), --baseline
+// (what the record turns off isn't compared with the last commit), --failed <file> (the failed steps,
+// their output and their problems counted by file, as JSON, for baseline.ts).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";

@@ -32,9 +32,9 @@ test("the wait that gave up first leads, and the longer ones follow from it", ()
 
 test("the tests that passed don't bury the one that failed, nor does Jest's summary say it again", () => {
 	const lines = [
-		" PASS  shared/a.spec ",
+		"\u001b[7m\u001b[32m PASS \u001b[0m \u001b[2mshared/\u001b[22ma.spec ",
 		"  a",
-		"    ✓ works (0 ms)",
+		"    \u001b[32m✓\u001b[39m \u001b[2mworks (0 ms)\u001b[22m",
 		"printed by the code",
 		" FAIL  shared/b.spec ",
 		"  b",
