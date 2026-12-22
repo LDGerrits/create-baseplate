@@ -1,5 +1,57 @@
 # create-baseplate
 
+## 0.9.0
+
+### Minor Changes
+
+- 71f8d90: A folder the project file mounts as `ReplicatedStorage.Client` counts as client code: the check lets it use what only a client can, such as `UserInputService`, and refuses it what only the server has, and server code that imports it. It counted as shared, which was wrong both ways.
+- ed8359c: Creating a game whose install fails exits with 1, and with `--json` says `"ok": false`, `"created": true` and the error, as a failed first commit and `adopt` already did. It said `"ok": true` with the error among the warnings. The game is still there, and the next steps finish it.
+- e085895: The check no longer misses a remote that clients can send as often as they like because of how it is written. In roblox-ts it passed `Networking.createEvent<...>().createServer({})`, remotes typed in place or taken from another interface, and a `RemoteEvent` connected by hand; in Luau, a `createRemotes` not called as `Remo.createRemotes(...)`. Where it can't tell what clients send, it says how to write it, and a comment on the line above, `trusts-client: <why>`, lets one through that its handler checks itself.
+- 9bbc12e: `mise run test` runs the specs and each end-to-end test side by side instead of one after another, so a game with many of them waits for the slowest, not for the sum. The report keeps its order. A script that loops without yielding is now named once, by its line in an end-to-end test and by the spec and test it ran in otherwise; before, the run was stopped after two minutes without a place.
+- 00a2d43: `mise run upgrade` is easier to finish, and to undo:
+  
+  - Where you and Baseplate changed the same lines of a file such as `AGENTS.md`, `<file>.baseplate-new` is now the two merged, with conflict markers around only those lines. It was Baseplate's whole file, which left you to find what had changed.
+  - Such a file no longer stops the upgrade before it installs anything. It installs, checks, and says at the end what is left to merge. A project that kept its own `AGENTS.md` when it adopted Baseplate can upgrade: it stopped there every time.
+  - Whatever stops an upgrade, the way on is to run it again.
+  - It doesn't start while a file it changes has edits you haven't committed, which `git` couldn't have told apart from its own.
+
+### Patch Changes
+
+- 8272466: Running `create-baseplate adopt` again to finish an adoption tells the files it wrote the first time from uncommitted work of yours: it names yours, and the `git add` it suggests takes its own files and none of yours, or says which hold both. What you did with the first run's files stays: a `.baseplate-new` you are merging is left as it is, one you merged and deleted doesn't return, and your edits of `mise.toml` aren't taken for a file that was there before.
+- 9b8d163: In a project you adopt, `AGENTS.md` says once per side where its code runs, with the folders of that side, instead of once for each folder.
+- 0d731b7: A game can be named after a word JavaScript objects have, such as `constructor`: creating one no longer crashes.
+- b2ed75c: `mise run check` runs your UI stories without drawing them, which finds the same errors sooner: on a machine without a graphics card, drawing one story on Windows took ten seconds. `mise run ui` still makes the pictures.
+- 59930b3: A game's `ci.yml` no longer installs Mesa's Vulkan driver: the check runs the UI stories without drawing them, so it needs no graphics driver.
+- 64de21b: `create-baseplate create my-game`, `init`, `new` and `version` say which command you meant. They made games called `create`, `init`, `new` and `version`. A command typed with a capital, such as `Adopt`, does the same.
+- 8af8ee6: `mise run dev` says so when Rojo crashes, as Rojo 7.7 does when a folder it serves is deleted, or renamed in a roblox-ts game, and what to run. In a game whose map Studio keeps (`--managed partial`), Rojo starts again by itself on the same port and you press Connect again, and a second game's `mise run dev` takes the next free port and says which, instead of stopping. Stopping it from outside, as an agent does with a background task, no longer leaves Rojo and the compiler running.
+- a067ba0: In a big roblox-ts game, an edit made while a check runs no longer waits until the check has linted every file. In a game of 280 files, on a busy Mac, the edit's own problems came back in 3 to 5 seconds instead of 8 to 42.
+- 4fb949a: The `editor` steps of the check give up on a language server when it says nothing for two minutes, not when it needs more than two minutes, so a busy machine no longer fails them.
+- 35f35d7: The write-tests skill says how a Luau end-to-end test finds a remote: Remo keeps them inside its own package, not directly under `ReplicatedStorage`. And the starter's end-to-end test keeps working when you save a new field.
+- 18362d9: Turning off a step of the check, letting more problems through or moving a pinned tool is the user's call in GitHub Copilot too, and in a Codex patch that names the file by its full path or adds it anew: before, the guard read none of these.
+- 564c5b5: On a busy machine the hook that checks each edit answers before the agent's tool stops it after 30 seconds: it says what it found so far and that the rest isn't checked yet, where it used to say nothing, which an agent reads as no problems. ESLint keeps running for the next edit. And with several agents in one folder, one that only read is no longer sent back at its end for what another is still changing.
+- 8272466: On Windows, the hooks that agent tools start in PowerShell (Cursor, Gemini CLI and Copilot) start in half a second, where the first one on a machine could take over ten.
+- b50012e: `mise run ui --filter`, `mise run play` and the check keep the pictures of earlier runs: each removes only the ones it takes again. Before, rendering one story deleted the others' pictures while an agent was still going to look at them.
+- 4e37f8f: `mise run upgrade` works in a checkout where git made the line endings CRLF, as it can on Windows in a project that adopted Baseplate. Every file Baseplate had changed came out as a clash from its first line to its last. They now merge as anywhere else, and each file keeps its line endings.
+- 8a731ac: A new game's lint rules no longer contradict or repeat each other. In roblox-ts, a promise nobody waits for is no longer answered with `void`, which another rule refuses, and `throw "message"` and `reject("message")` pass: the rules against them asked for an `Error`, which roblox-ts doesn't have. A React mistake, and in Luau an undefined name, a shadowed local or a repeated condition, is reported once instead of two or three times.
+- d6ab68e: The map check names the first ten problems of each kind and counts the others, so a build script that ran twice no longer prints a line for every part.
+- de01b6c: A Luau game whose installed packages miss one that `wally.toml` lists gets it back with the next task. `mise run install` said the packages were fine, and `mise run doctor` that everything was ready, while the game didn't start. Requiring a package that `wally.toml` doesn't list says to add it there.
+- 1be70bf: Saving a new field no longer breaks the starter's own specs: they start from the default data, so a field you add is in it.
+- 7e56116: When a roblox-ts game doesn't compile, the check no longer lists the unsafe values ESLint finds wherever a type is missing: it shows what the compiler reports and how many more there are. The compiler's banner is left out too.
+- 99c8ed1: A project that kept its own `AGENTS.md` and deleted the `AGENTS.md.baseplate-new` beside it no longer gets a clash with each release that changes Baseplate's: a file with nothing of Baseplate's in it is left alone.
+- 7a964ab: `mise run upgrade` no longer deletes your own skills. Where `.claude/skills` is a folder, as on Windows without the right to make links or in a project that had its own before it adopted Baseplate, an upgrade replaced the whole folder. It now changes only the files in it that are Baseplate's and that you didn't edit.
+- 8e53132: `mise run play --help` no longer makes an agent think its pictures have no text because Studio isn't open: it says what a picture without text means. And where a picture lacks a private asset, or `mise run errors` a key, they name `mise run doc keys`, which every game has, instead of a `.env.example` an adopted one lacks.
+- 8e2f2f2: `mise run play` says when nothing is under the player, so they fall: in a game whose map is in Studio, an agent took what the player couldn't reach for something the offline engine can't do.
+- 75862a5: A new game's `README.md` no longer names a docs topic and editor snippets that don't exist, and in a game with several places it shows `mise run play` with the place's name.
+- 94712e8: A roblox-ts game saves what changed in a player's data in the frame they leave. The save missed it: a purchase or a coin from that moment was gone when they came back. In a game you already have, add `store.flush();` as the first line of `document.beforeClose` in `player-data-service.ts`.
+- 9a167f7: When luau-lsp, TypeScript's language server or r-interface stops halfway, the check and `mise run play` say so and how it ended, at once. They ended in `write EPIPE` with a stack trace, or waited two minutes first.
+- 05ed7ae: When `mise run check` takes longer than the three minutes an agent tool gives the hook that runs it as the agent stops, the hook now stops the check, with everything it started, and tells the agent. The tool used to end the hook without a word, so the agent finished as if the check had passed, while the check ran on in the background.
+- 4a577c1: `create-baseplate sync`, run on its own, says how to install the versions it moved. In a roblox-ts game it named only `mise run install`, which stopped on the lockfile that was still behind.
+- a30901b: An empty Luau project's `AGENTS.md` adds Wally by pinning it in `mise.toml` and running `mise lock`: `mise use`, which it named before, is refused in a game, whose tools are locked. The docs say the same for Bedrock and any other tool.
+- 5b72efe: Roblox's types for luau-lsp are fetched once on a machine instead of once in each game and worktree, so a roblox-ts game whose tools and packages are cached can be created without a network. Without one the first time, the message says why instead of `()`.
+- ba3686b: `AGENTS.md` and the skills name `mise run upgrade` as what replaces Baseplate's tooling, and say that the check fails on a union in the map, not that it warns. `build-ui` no longer says that a story whose root is a `ScreenGui` draws nothing: it draws.
+- 290390b: Two Luau games that install their Wally packages at once take turns. They failed on the index Wally shares between them, and the message blamed the network.
+- ed8359c: Creating a game under `/mnt/c` or another Windows drive from WSL warns, before the install, that everything in it will be many times slower than in WSL's own folders.
+
 ## 0.8.0
 
 ### Minor Changes
