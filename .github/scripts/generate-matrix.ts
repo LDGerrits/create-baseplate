@@ -36,6 +36,7 @@ export function generatorFor(language: Language) {
 		full: combinations,
 		windows: [recommended, everything],
 		macos: [recommended],
+		wsl: [recommended],
 		engine: [recommended, everything],
 	};
 
@@ -62,10 +63,10 @@ export const generators = Object.fromEntries(
 	languages.map((language) => [language.value, generatorFor(language.value)]),
 ) as Record<Language, ReturnType<typeof generatorFor>>;
 
-export type Job = "pull" | "full" | "windows" | "macos" | "engine";
+export type Job = "pull" | "full" | "windows" | "macos" | "wsl" | "engine";
 
 export const allMatrices = Object.fromEntries(
-	(["pull", "full", "windows", "macos", "engine"] as const).map((job) => [
+	(["pull", "full", "windows", "macos", "wsl", "engine"] as const).map((job) => [
 		job,
 		Object.values(generators).flatMap((generator) => [
 			...generator.matrices[job].map(generator.flagsOf),
@@ -155,6 +156,7 @@ export interface Plan {
 	create: Batch[];
 	windows: Batch[];
 	macos: Batch[];
+	wsl: Batch[];
 	engine: string[];
 }
 
@@ -168,10 +170,10 @@ export function plan({
 	changedFiles?: string[];
 }): Plan {
 	const pullRequest = event === "pull_request";
-	if (pullRequest && docsOnly(changedFiles)) return { create: [], windows: [], macos: [], engine: [] };
+	if (pullRequest && docsOnly(changedFiles)) return { create: [], windows: [], macos: [], wsl: [], engine: [] };
 	const extra = event === "schedule" || event === "workflow_dispatch";
 	const create = pullRequest ? "pull" : "full";
-	const batches = (job: "pull" | "full" | "windows" | "macos", template: boolean) => {
+	const batches = (job: Exclude<Job, "engine">, template: boolean) => {
 		const size = !pullRequest ? BATCH_SIZE : job === "windows" ? PULL_WINDOWS_BATCH_SIZE : PULL_LINUX_BATCH_SIZE;
 		return Object.entries(generators).flatMap(([language, generator]) =>
 			batchesOf(
@@ -202,6 +204,7 @@ export function plan({
 		create: [...batches(create, true), ...oldNode],
 		windows: batches("windows", false),
 		macos: extra ? batches("macos", false) : [],
+		wsl: extra ? batches("wsl", false) : [],
 		engine: !pullRequest || (headRef.startsWith("renovate/") && reachesGames(changedFiles)) ? allMatrices.engine : [],
 	};
 }
@@ -211,10 +214,12 @@ export function outputsOf(result: Plan): Record<string, string> {
 		create: JSON.stringify({ include: result.create }),
 		windows: JSON.stringify({ include: result.windows }),
 		macos: JSON.stringify({ include: result.macos }),
+		wsl: JSON.stringify({ include: result.wsl }),
 		engine: JSON.stringify(result.engine),
 		"run-create": String(result.create.length > 0),
 		"run-windows": String(result.windows.length > 0),
 		"run-macos": String(result.macos.length > 0),
+		"run-wsl": String(result.wsl.length > 0),
 		"run-engine": String(result.engine.length > 0),
 	};
 }
@@ -225,6 +230,7 @@ function describe(event: string, result: Plan): string {
 		["create", result.create],
 		["windows", result.windows],
 		["macos", result.macos],
+		["wsl", result.wsl],
 	] as const) {
 		const games = batches.reduce((sum, batch) => sum + batch.games.length, 0);
 		lines.push(`  ${job}: ${games} games in ${batches.length} jobs`);

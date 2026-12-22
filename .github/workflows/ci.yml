@@ -57,10 +57,12 @@ jobs:
       create: ${{ steps.generate.outputs.create }}
       windows: ${{ steps.generate.outputs.windows }}
       macos: ${{ steps.generate.outputs.macos }}
+      wsl: ${{ steps.generate.outputs.wsl }}
       engine: ${{ steps.generate.outputs.engine }}
       run-create: ${{ steps.generate.outputs.run-create }}
       run-windows: ${{ steps.generate.outputs.run-windows }}
       run-macos: ${{ steps.generate.outputs.run-macos }}
+      run-wsl: ${{ steps.generate.outputs.run-wsl }}
       run-engine: ${{ steps.generate.outputs.run-engine }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -245,6 +247,32 @@ jobs:
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-${{ runner.os }}-${{ github.job }}-${{ matrix.name }}-${{ hashFiles('pnpm-lock.yaml', 'cli/template/*/base/pnpm-lock.yaml', 'cli/template/*/base/.baseplate/tooling/pnpm-lock.yaml', 'cli/template/*/extras/**/addon.json') }}
+
+  wsl:
+    name: Games in WSL (${{ matrix.name }})
+    needs: plan
+    if: needs.plan.outputs.run-wsl == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.wsl) }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          wsl --install Ubuntu-24.04 --no-launch
+          wsl -d Ubuntu-24.04 -u root -- bash -c "useradd -m -s /bin/bash dev && echo 'dev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/dev"
+          wsl --manage Ubuntu-24.04 --set-default-user dev
+      - run: wsl -d Ubuntu-24.04 -- bash .github/scripts/wsl.sh
+        env:
+          GAMES: ${{ toJSON(matrix) }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WSLENV: CI:GITHUB_ACTIONS:GITHUB_TOKEN:GAMES:GITHUB_STEP_SUMMARY/p:GIT_AUTHOR_NAME:GIT_AUTHOR_EMAIL:GIT_COMMITTER_NAME:GIT_COMMITTER_EMAIL
 
   engine:
     # GitHub keeps one waiting job per concurrency group: a third run to ask replaces the second,
