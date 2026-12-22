@@ -255,20 +255,14 @@ test("Cursor's stop runs the check only after a finished turn, a few times", () 
 });
 
 test("a failing check sends the agent back while it changes the files, then tells the user", () => {
-	const once = { wrote: true, blocks: 1 };
-	assert.deepEqual(failureOutput("claude", "boom", once), { decision: "block", reason: expect("boom") });
-	assert.deepEqual(failureOutput("copilot", "boom", once), { decision: "block", reason: expect("boom") });
-	assert.deepEqual(failureOutput("gemini", "boom", once), { decision: "deny", reason: expect("boom") });
-	assert.deepEqual(failureOutput("cursor", "boom", once), { followup_message: expect("boom") });
-	const again = { wrote: true, blocks: MAX_BLOCKS };
-	assert.deepEqual(failureOutput("claude", "boom", again), { decision: "block", reason: expect("boom") });
-	const over = { wrote: true, blocks: MAX_BLOCKS + 1 };
-	assert.match(JSON.stringify(failureOutput("claude", "boom", over)), /systemMessage/);
-	assert.match(JSON.stringify(failureOutput("gemini", "boom", over)), /systemMessage/);
-	assert.equal(failureOutput("copilot", "boom", over), undefined);
-	const theirs = JSON.stringify(failureOutput("claude", "boom", { wrote: false, blocks: 1 }));
-	assert.match(theirs, /files you haven't changed since you last stopped/);
-	assert.doesNotMatch(theirs, /after your changes/);
+	assert.deepEqual(failureOutput("claude", "boom", 1), { decision: "block", reason: expect("boom") });
+	assert.deepEqual(failureOutput("copilot", "boom", 1), { decision: "block", reason: expect("boom") });
+	assert.deepEqual(failureOutput("gemini", "boom", 1), { decision: "deny", reason: expect("boom") });
+	assert.deepEqual(failureOutput("cursor", "boom", 1), { followup_message: expect("boom") });
+	assert.deepEqual(failureOutput("claude", "boom", MAX_BLOCKS), { decision: "block", reason: expect("boom") });
+	assert.match(JSON.stringify(failureOutput("claude", "boom", MAX_BLOCKS + 1)), /systemMessage/);
+	assert.match(JSON.stringify(failureOutput("gemini", "boom", MAX_BLOCKS + 1)), /systemMessage/);
+	assert.equal(failureOutput("copilot", "boom", MAX_BLOCKS + 1), undefined);
 	assert.deepEqual(readFailedStop("abc 3"), { tree: "abc", blocks: 3 });
 	assert.equal(readFailedStop(""), undefined);
 });

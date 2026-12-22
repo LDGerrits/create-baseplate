@@ -72,8 +72,8 @@ export async function createLinter() {
 }
 
 const IDLE_MS = 10 * 60 * 1000;
-const ANSWER_MS = 12_000;
-const START_MS = 8_000;
+// Longer than the edit hook lives: its own time limit ends the wait, and the server goes on for the next edit.
+const ANSWER_MS = 30_000;
 
 export function socketPath(root: string): string {
 	const id = createHash("sha256")
@@ -287,21 +287,22 @@ async function start(root: string): Promise<boolean> {
 		stdio: "ignore",
 		windowsHide: true,
 	});
-	child.on("error", () => {});
+	let ended = false;
+	for (const event of ["error", "exit"]) child.on(event, () => (ended = true));
 	child.unref();
-	const until = Date.now() + START_MS;
-	while (Date.now() < until) {
+	for (;;) {
+		const last = ended;
 		if (await answers(socketPath(root))) return true;
+		if (last) return false;
 		await new Promise((wait) => setTimeout(wait, 50));
 	}
-	return false;
 }
 
 export async function lintViaServer(root: string, files: string[]): Promise<Lint | undefined> {
-	let reply = await ask(root, files, ANSWER_MS);
+	let reply = await ask(root, files);
 	if (reply === undefined || "stale" in reply) {
 		if (!(await start(root))) return undefined;
-		reply = await ask(root, files, ANSWER_MS);
+		reply = await ask(root, files);
 	}
 	return reply !== undefined && "results" in reply ? reply : undefined;
 }

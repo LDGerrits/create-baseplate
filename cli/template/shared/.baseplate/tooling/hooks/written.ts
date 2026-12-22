@@ -18,19 +18,24 @@ export const stampShell = (root: string) => writeCache(stampFile(root));
 
 export const shellStarted = (root: string) => fs.statSync(stampFile(root), { throwIfNoEntry: false })?.mtimeMs;
 
-const writesFile = (root: string) => cacheFile(root, "baseplate-agent-wrote");
+/**
+ * A file that is there while a session has written files its stop hook hasn't checked. Each session has its own, since
+ * several agents can work in one folder: one that only read isn't sent back for what another is halfway through.
+ * Writes that name no session, as Cursor's don't, may be any session's.
+ */
+const writesFile = (root: string, session = "any") =>
+	cacheFile(root, path.join("baseplate-wrote", encodeURIComponent(session)));
 
-/** Notes that the agent wrote files, for the stop hook to tell its own changes from others'. */
-export const noteWrites = (root: string) => writeCache(writesFile(root));
+export function noteWrites(root: string, written: string[], session: string | undefined) {
+	const inGame = written.some((file) => !file.startsWith("../") && !path.isAbsolute(file));
+	if (inGame) writeCache(writesFile(root, session));
+}
 
-/** Whether the agent wrote files since the last stop, which this stop takes. */
-export function tookWrites(root: string): boolean {
-	try {
-		fs.rmSync(writesFile(root));
-		return true;
-	} catch {
-		return false;
-	}
+export const mayHaveWritten = (root: string, session: string | undefined) =>
+	session === undefined || fs.existsSync(writesFile(root, session)) || fs.existsSync(writesFile(root));
+
+export function forgetWrites(root: string, session: string | undefined) {
+	for (const file of [writesFile(root, session), writesFile(root)]) fs.rmSync(file, { force: true });
 }
 
 export const runsCheck = (command: string) =>

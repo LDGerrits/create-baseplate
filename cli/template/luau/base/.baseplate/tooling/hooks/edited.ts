@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "../lib/spawn.ts";
 import { ROBLOX_TYPES } from "../scripts/luau-types.ts";
-import { enter, format, formatLuau, LUAU, lintLuau, readEdit, reply, under } from "./edit.ts";
+import { answerInTime, enter, format, formatLuau, LUAU, lintLuau, readEdit, reply, under } from "./edit.ts";
 import { luauLspLines } from "./luau-problems.ts";
 import { outputOf } from "./output.ts";
 import { modelWith, writtenSourceProblems } from "./source-problems.ts";
@@ -87,7 +87,7 @@ const regenerateLater = (root: string) =>
 	spawn(process.execPath, [import.meta.filename, "--regenerate", root], { detached: true, stdio: "ignore" }).unref();
 
 async function typeProblems(files: string[], root: string, stale: boolean): Promise<string[]> {
-	if (stale) regenerate(root);
+	if (stale) await outputOf(process.execPath, [import.meta.filename, "--regenerate", root]);
 	await regenerated(root);
 	const places = [".baseplate/tooling/scripts/each-place.ts", "--parallel"];
 	const analyze = "node {root}/.baseplate/tooling/scripts/analyze.ts";
@@ -104,10 +104,13 @@ async function checkEdit() {
 		return;
 	}
 	enter(root);
+	const found = [...problems];
+	answerInTime(() => found, notes);
 	const model = modelWith(root, files);
 	const luau = files.filter((file) => LUAU.test(file));
 	const others = files.filter((file) => !LUAU.test(file));
 	const [{ unread, code }, formatted] = await Promise.all([formatLuau(luau, root, model), format(others, root)]);
+	found.push(...unread, ...formatted);
 	const known = mappedFiles();
 	const stale = sourcemapStale(files, known, root, model.roots);
 	// A new clone or worktree has neither the sourcemap nor Roblox's types until `generate` writes them.
