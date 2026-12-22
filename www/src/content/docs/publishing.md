@@ -60,6 +60,12 @@ Leave `filePath` out of the places in its config, so the only thing that publish
 
 To put an earlier version live, tag its commit with a new version and approve it. If a release damaged player data, the snapshot taken before it lets you restore old values for 30 days, through Roblox's [data store versioning](https://create.roblox.com/docs/cloud/guides/data-store-api-handling).
 
+## Old servers
+
+Roblox keeps servers on the old version running after you publish, so a player can leave a new server and join an old one. An update that only adds a saved field is safe: the old server loads the newer save and keeps the field. In a roblox-ts game, its migration has to be marked `backwardsCompatible: true` for that, or the old server kicks the player.
+
+After an update that removes or changes a saved field, restart the old servers: in the Creator Dashboard, under **Configurations > Server management**, with **Restart only servers with outdated versions**.
+
 ## Errors in a new version
 
 ```sh
