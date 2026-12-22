@@ -13,7 +13,7 @@ import {
 	recordIn,
 	sideOf,
 	sideOfFile,
-	wallyFolders,
+	wallyPackages,
 } from "./game.ts";
 
 function game(files: Record<string, unknown>, body: (root: string) => void) {
@@ -566,7 +566,7 @@ test("the record is .baseplate/project.json", () => {
 	});
 });
 
-test("reads the Wally folders a wally.toml needs, whichever quotes its values have", () => {
+test("reads the packages a wally.toml lists, whichever quotes its values have", () => {
 	const toml = `[dependencies]\nRemo = 'littensy/remo@=1.5.3'\n\n[server-dependencies]\n\n[dev-dependencies]\nJest = "jsdotlua/jest@=3.10.0"\n`;
-	assert.deepEqual(wallyFolders(toml), ["Packages", "DevPackages"]);
+	assert.deepEqual(wallyPackages(toml), ["Packages/Remo.lua", "DevPackages/Jest.lua"]);
 });

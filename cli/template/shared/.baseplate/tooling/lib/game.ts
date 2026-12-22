@@ -435,18 +435,15 @@ const WALLY_REALMS: Record<string, string> = {
 	"dev-dependencies": "DevPackages",
 };
 
-/** The folders `wally install` fills for a wally.toml: one for each realm that lists a package. */
-export function wallyFolders(toml: string): string[] {
-	const folders: string[] = [];
+/** The file `wally install` writes for each package a wally.toml lists, such as `Packages/Remo.lua`. */
+export function wallyPackages(toml: string): string[] {
 	let realm = "";
-	for (const line of toml.split(/\r?\n/)) {
+	return toml.split(/\r?\n/).flatMap((line) => {
 		realm = /^\s*\[([\w-]+)\]/.exec(line)?.[1] ?? realm;
 		const folder = WALLY_REALMS[realm];
-		if (folder !== undefined && /^\s*[\w-]+\s*=\s*["'][^"'\s]+\/[^"'\s]+@/.test(line) && !folders.includes(folder)) {
-			folders.push(folder);
-		}
-	}
-	return folders;
+		const name = /^\s*([\w-]+)\s*=\s*["'][^"'\s]+\/[^"'\s]+@/.exec(line)?.[1];
+		return folder === undefined || name === undefined ? [] : [`${folder}/${name}.lua`];
+	});
 }
 
 function jestPackage(root: string): boolean {

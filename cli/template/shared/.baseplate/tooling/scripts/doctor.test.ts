@@ -181,8 +181,10 @@ test("packages are missing when the tooling's node_modules is empty, and, in a L
 	assert.equal(wally.status, "fail");
 	assert.equal(wally.message, "Packages not installed: Packages, DevPackages.");
 	assert.equal(wally.fix, "mise run install");
-	write(game.root, "Packages/Signal.luau");
-	write(game.root, "DevPackages/Jest.luau");
+	write(game.root, "Packages/Signal.lua");
+	write(game.root, "DevPackages/_Index/.keep");
+	assert.equal(packagesCheck(game.host).message, "Packages not installed: DevPackages.", "a folder without its package");
+	write(game.root, "DevPackages/Jest.lua");
 	assert.equal(packagesCheck(game.host).status, "ok");
 	game.done();
 });
