@@ -38,11 +38,10 @@ Studio saves its own file format and updates itself about every week. Rojo, whic
 - Every change is in git, so a bad save is a diff you can undo.
 - Each Baseplate release pins versions of Rojo and the other tools that were tested together, and `mise run upgrade` moves your game to them.
 
-Three things to know:
+Two things to know:
 
 - An attribute that refers to an instance makes the save fail. Use an `ObjectValue`.
 - Names next to each other must differ by more than capitals. `Rock` and `rock` would be one file.
-- Studio 0.751 (December 2026) refuses the local address rbx-forge 2.4.1 uses. Studio opens without the code synced in, and `mise run save` can't tell Studio to save. Press Ctrl+S first, then run it. Meanwhile `mise run play` runs the game without Studio.
 
 ### What the map costs to draw
 
@@ -68,6 +67,6 @@ Code can't know what's in the map, so it finds parts with `WaitForChild` and che
 
 ## Agents in Studio
 
-Agents drive Studio through Roblox's Studio MCP server: they playtest, read the output, press keys and take screenshots. With it, an agent can build in your map too. To turn it on, enable **Studio as MCP server** under Assistant, Manage MCP Servers in Studio, then restart your agent. `mise run install` has already registered it with your agent tools.
+Agents drive Studio through Roblox's Studio MCP server: they playtest, read the output, press keys and take screenshots. With it, an agent can build in your map too. To turn it on, enable **Studio as MCP server** under Assistant, Manage MCP Servers in Studio. `mise run install` has already registered it with your agent tools. Claude Code has the tools at once; restart another agent if it doesn't.
 
 With your place in Studio (`--managed partial`), an agent finds it from Studio's Start Page and opens it itself when no place is open. It never closes or switches a place you have open, and it leaves saving to you.

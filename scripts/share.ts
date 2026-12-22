@@ -27,7 +27,7 @@ const filesIn = (dir: string): string[] => {
 };
 
 export const isRenovateManaged = (file: string): boolean =>
-	/(^|\/)(package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|cloud-setup\.sh)$/.test(file) ||
+	/(^|\/)(package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|patches\/.+|cloud-setup\.sh)$/.test(file) ||
 	file.startsWith(".github/workflows/");
 
 export const basesIn = (template: string): string[] =>

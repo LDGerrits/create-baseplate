@@ -420,6 +420,13 @@ test("the full kit's guard keeps edits out of rbxtsc's output and tools to the p
 	assert.equal(guard({ tool_name: "Bash", tool_input: { command: "rbxtsc" } }), "");
 });
 
+test("adopt pins the template's pnpm, which reads the tooling's lockfile, not the project's own older one", () => {
+	const dir = robloxTsProject();
+	assert.equal(adopt(dir).status, 0);
+	const pin = (file: string) => /^pnpm = .*$/m.exec(fs.readFileSync(file, "utf8"))?.[0];
+	assert.equal(pin(path.join(dir, "mise.toml")), pin(path.join(TEMPLATE, "typescript/base/mise.toml")));
+});
+
 test("sync of an empty project and an adopted one reads the project's own files", () => {
 	const dir = rojoProject({ "AGENTS.md": undefined });
 	assert.equal(adopt(dir).status, 0);

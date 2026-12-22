@@ -173,14 +173,8 @@ function miseToml(project: ExistingProject, model: Model, adoption: Adoption): s
 	const node = project.node;
 	// npm and yarn come with Node.
 	const manager = model.language === "typescript" ? model.packageManager : "pnpm";
-	if (node !== undefined || language === "typescript") {
-		const pnpm = /^pnpm = .*$/m;
-		if (manager === "pnpm") {
-			if (node?.managerVersion !== undefined) text = text.replace(pnpm, `pnpm = "${node.managerVersion}"`);
-		} else if (manager === "bun") {
-			text = text.replace(pnpm, `$&\nbun = "${node?.managerVersion ?? "latest"}"`);
-		}
-	}
+	// The pnpm in package.json's packageManager stays the project's: a newer pnpm runs that one there.
+	if (manager === "bun") text = text.replace(/^pnpm = .*$/m, `$&\nbun = "${node?.managerVersion ?? "latest"}"`);
 	const added: string[] = [];
 	for (const pin of project.manager?.pins ?? []) {
 		const repo = pin.repo.toLowerCase();
