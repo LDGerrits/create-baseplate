@@ -12,6 +12,7 @@ import { realHost as machine, studioLauncher } from "./studio-mcp.ts";
 
 const RECORD = ".forge/studio-session.json";
 const LOG = ".forge/logs/supervisor.log";
+const ROJO_LOG = ".forge/logs/rojo.log";
 /** forge's exit code when what a killed session left can't be verified as gone yet. */
 const CLEANUP = 6;
 /** forge's exit code when no session is running. */
@@ -53,7 +54,7 @@ interface Owned {
 
 export interface Host {
 	forge: <Data = Session>(args: string[]) => Result<Data>;
-	attach: (args: string[]) => number;
+	attach: (args: string[]) => Promise<number>;
 	read: () => Owned | undefined;
 	write: (record: Owned | undefined) => void;
 	sleep: (ms: number) => Promise<void>;
@@ -86,6 +87,21 @@ export function warningsIn(log: string): string[] {
 	return lines.map((line) => (JSON.parse(line) as { event: { message: string } }).event.message);
 }
 
+const ROJO_CRASHED =
+	"Rojo crashed, as it does when a folder it serves is deleted: your code no longer reaches Studio. Press Ctrl+C and run `mise run dev` again; Studio can stay open.";
+
+/** Calls `tell` when Rojo writes to forge's log of it that it crashed, until the function it returns is called. */
+export function onRojoCrash(log: string, tell: () => void, interval = 1000): () => void {
+	const crashes = () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("Rojo crashed!").length - 1 : 0);
+	let known = crashes();
+	fs.watchFile(log, { interval }, () => {
+		const found = crashes();
+		if (found > known) tell();
+		known = found;
+	});
+	return () => fs.unwatchFile(log);
+}
+
 export function forge<Data = Session>(args: string[]): Result<Data> {
 	const run = crossSpawn.sync("forge", [...args, "--json"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 	return parseResult<Data>(run.stdout ?? "", run.status ?? 1, run.stderr?.trim() || run.error?.message);
@@ -93,7 +109,14 @@ export function forge<Data = Session>(args: string[]): Result<Data> {
 
 const realHost = (): Host => ({
 	forge,
-	attach: (args) => crossSpawn.sync("forge", args, { stdio: "inherit" }).status ?? 1,
+	attach: (args) => {
+		const unwatch = onRojoCrash(ROJO_LOG, () => console.log(ROJO_CRASHED));
+		return new Promise<number>((resolve, reject) => {
+			const child = crossSpawn("forge", args, { stdio: "inherit" });
+			child.once("error", reject);
+			child.once("exit", (status) => resolve(status ?? 1));
+		}).finally(unwatch);
+	},
 	read: () => {
 		try {
 			return JSON.parse(fs.readFileSync(RECORD, "utf8")) as Owned;
@@ -189,16 +212,15 @@ export function studiosIn(answer: string | undefined, file: string): { ids: stri
 const heldByTerminal = (session: Session | undefined) =>
 	Object.values(session?.services ?? {}).some((part) => part?.owner === "start");
 
-function retried<T>(host: Host, args: string[], run: (args: string[]) => T, status: (result: T) => number): T {
-	const first = run(args);
-	if (status(first) !== CLEANUP) return first;
-	host.log("Clearing what an earlier session left behind (forge checks each process is that session's own).");
-	return run([...args, "--force"]);
-}
+const CLEARING = "Clearing what an earlier session left behind (forge checks each process is that session's own).";
 
 function withCleanup(host: Host, args: string[]): Result {
 	const known = host.warnings().length;
-	const result = retried<Result>(host, args, host.forge, ({ status }) => status);
+	let result = host.forge(args);
+	if (result.status === CLEANUP) {
+		host.log(CLEARING);
+		result = host.forge([...args, "--force"]);
+	}
 	for (const warning of new Set(host.warnings().slice(known))) host.log(warning);
 	return result;
 }
@@ -413,7 +435,7 @@ export async function sync(host: Host): Promise<number> {
 	return 1;
 }
 
-export function dev(host: Host): number {
+export async function dev(host: Host): Promise<number> {
 	const status = host.forge(["status"]);
 	if (status.ok && heldByTerminal(status.data)) {
 		host.log(
@@ -421,7 +443,11 @@ export function dev(host: Host): number {
 		);
 		return 1;
 	}
-	const code = retried(host, ["start", "--syncback"], host.attach, (exit) => exit);
+	let code = await host.attach(["start", "--syncback"]);
+	if (code === CLEANUP) {
+		host.log(CLEARING);
+		code = await host.attach(["start", "--syncback", "--force"]);
+	}
 	if (code === OTHER_PLUGIN) host.log(PLUGIN_FIX);
 	return code;
 }

@@ -117,6 +117,8 @@
 /*/base/.baseplate/tooling/scripts/render.ts
 /*/base/.baseplate/tooling/scripts/restore-link.test.ts
 /*/base/.baseplate/tooling/scripts/restore-link.ts
+/*/base/.baseplate/tooling/scripts/serve.test.ts
+/*/base/.baseplate/tooling/scripts/serve.ts
 /*/base/.baseplate/tooling/scripts/setup.ts
 /*/base/.baseplate/tooling/scripts/shared-world.test.ts
 /*/base/.baseplate/tooling/scripts/snapshot.ts
