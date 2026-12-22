@@ -11,8 +11,6 @@ The UI is Vide, from `ReplicatedStorage.Packages.Vide`: https://centau.github.io
 
 A story, `<Component>.story.luau` beside its component, renders it alone with `CreateVideStory` from `ReplicatedStorage.DevPackages.UILabs`, and gives it what it shows through its controls, which arrive as sources. Copy one that's there. Give a component each state it shows (open, empty, a count) as a prop, so a story's controls reach it.
 
-- A story renders inside a `Frame`, so a component whose root is a `ScreenGui` draws nothing.
-
 ## Look at it
 
 `mise run ui` renders every story offline and prints each picture's path; `mise run ui --filter <name>` renders the ones whose path matches. Open each picture you changed: text cut off, overlap, alignment, the empty state. A story that renders cleanly can still look wrong.
