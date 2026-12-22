@@ -140,9 +140,11 @@ const timeout = args.some((arg) => arg === "--timeout" || arg.startsWith("--time
 	? []
 	: ["--timeout", `${STORY_SECONDS}`];
 fs.rmSync(OUT, { recursive: true, force: true });
+// Drawing finds nothing that running a story doesn't, and takes ten seconds without a graphics card.
+const pictures = check ? ["--no-png"] : [];
 const sweep = spawnSync(
 	"r-interface",
-	["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...timeout, ...args],
+	["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...timeout, ...pictures, ...args],
 	{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 );
 

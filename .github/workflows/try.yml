@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: node --version; node --test --test-reporter=spec cli/template/shared/.baseplate/tooling/hooks/run-windows.test.ts
+      - run: node --version; node --test --test-reporter=spec cli/template/shared/.baseplate/tooling/hooks/run-windows.test.ts cli/template/shared/.baseplate/tooling/lib/spawn.test.ts
 
   loop:
     runs-on: ${{ matrix.os }}
@@ -38,40 +38,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: runner.os == 'Linux'
-        run: sh cli/template/shared/.baseplate/tooling/scripts/mesa.sh install
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.14
       - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate build
       - run: node .github/scripts/try.mjs loop ${{ matrix.language }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  games:
-    runs-on: windows-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: luau, language: luau, games: [""], template: false }
-          - { name: typescript, language: typescript, games: ["--language typescript"], template: false }
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-        with:
-          version: 2026.12.14
-      - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate pack --pack-destination "$RUNNER_TEMP"
-      - run: npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/cli" "$RUNNER_TEMP"/create-baseplate-*.tgz
-      - run: node .github/scripts/run-games.ts check
-        env:
-          GAMES: ${{ toJSON(matrix) }}
-          CLI: ${{ runner.temp }}/cli/node_modules/create-baseplate/dist/index.js
-          GAMES_DIR: ${{ runner.temp }}/games
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -44,23 +44,8 @@ const at = { cwd: dir };
 console.log(`cpus ${os.cpus().length}, ${os.cpus()[0]?.model}`);
 time("check --all", "mise", ["run", "check", "--all"], at, 2);
 time("ui", "mise", ["run", "ui"], at, 2);
-const exe = spawnSync("mise", ["which", "r-interface"], { ...at, encoding: "utf8" }).stdout.trim();
-time("r-interface --version", exe, ["--version"], at, 3);
-const sweep = (name, more = {}, args = []) => {
-	const ran = time(name, exe, ["sweep", "--rojo", "game.project.json", "--out", "build/try", "--viewport", "800x600", "--timeout", "60", ...args], { ...at, env: { ...env, ...more } }, 3);
-	return ran;
-};
-const said = sweep("sweep", { R_INTERFACE_ENGINE_TIMINGS: "1", R_INTERFACE_VERBOSE: "1" });
-console.log(said.stdout.slice(0, 3000), said.stderr.slice(0, 6000));
-console.log(fs.readFileSync(path.join(dir, "build/try/report.json"), "utf8").slice(0, 6000));
-sweep("sweep offline", {}, ["--offline"]);
-sweep("sweep no png", {}, ["--no-png"]);
-sweep("sweep vulkan", { WGPU_BACKEND: "vulkan" });
-sweep("sweep dx12", { WGPU_BACKEND: "dx12" });
-sweep("sweep gl", { WGPU_BACKEND: "gl" });
-sweep("sweep scale 1", {}, ["--scale", "1"]);
-sweep("sweep profile", {}, ["--profile"]);
-sweep("sweep 4 jobs", {}, ["--jobs", "4"]);
+const verbose = time("check --all --verbose", "mise", ["run", "check", "--all", "--verbose"], at);
+console.log(verbose.stdout.split("\n").filter((line) => /^[✓✗!]/.test(line)).join("\n"));
 
 const ask = (shell, hook, payload, options = {}) => {
 	const command = `.agents/hooks/run ${hook} claude`;
@@ -83,3 +68,15 @@ for (const shell of shells) {
 	ask(shell, "guard.ts", { tool_name: "Bash", tool_input: { command: "mise run publish" } }, { times: 4 });
 	ask(shell, "edited.ts", { tool_name: "Write", tool_input: { file_path: file } }, { times: 4 });
 }
+
+// The stop hook in a game whose own check never ends, on a file that passes.
+fs.writeFileSync(file, language === "typescript" ? "export const sum = 3;\n" : "--!strict\nreturn 3\n");
+const processes = () =>
+	win
+		? spawnSync("powershell.exe", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)\" }"], { encoding: "utf8" }).stdout.split(/\r?\n/)
+		: spawnSync("ps", ["-eo", "pid,ppid,args"], { encoding: "utf8" }).stdout.split("\n");
+fs.appendFileSync(path.join(dir, "mise.toml"), '\n[tasks.check]\nrun = "node -e \\"setInterval(() => {}, 717)\\""\n');
+spawnSync("mise", ["trust", "--quiet"], at);
+const stuck = ask("sh", "check.ts", { hook_event_name: "Stop" });
+console.log("STUCK", stuck.status, stuck.stdout.slice(0, 600));
+console.log(`LEFT ${processes().filter((line) => /717|coin-rush|baseplate.tooling/.test(line) && !/try\.mjs/.test(line)).map((line) => line.slice(0, 200)).join("\n")}`);
