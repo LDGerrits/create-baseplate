@@ -119,14 +119,28 @@ test("a multi-place game's place reaches the network in projects/common", () => 
 	assert.match(errors[0] ?? "", /projects\/common\/src\/features\/shop\/shared\/shop-network\.ts/);
 });
 
-test("a network the check can't find fails rather than passing unchecked", () => {
-	const errors = unguardedRemotes(
-		new Map([
-			[
-				"src/features/shop/server/shop-service.ts",
-				`import { ShopNetwork } from "@some/package";\nShopNetwork.createServer({});`,
-			],
-		]),
-	);
-	assert.match(errors[0] ?? "", /can't find where ShopNetwork is created/);
+test("a network created and served in one go, or with its remotes written in place, is checked too", () => {
+	const taken = (code: string) => remotes(unguardedRemotes(new Map([["src/server/shop.ts", code]])));
+	const inline = "Networking.createEvent<ClientToServer, {}>()\n\t.createServer({});";
+	assert.deepEqual(taken(`interface ClientToServer { buy(): void }\nexport const events = ${inline}`), ["buy"]);
+	const inPlace = "const Events = Networking.createEvent<{ buy(): void }, {}>();\nEvents.createServer({});";
+	assert.deepEqual(taken(inPlace), ["buy"]);
+});
+
+test("remotes the check can't read fail rather than pass unchecked", () => {
+	const create = "const Events = Networking.createEvent<ClientToServer, {}>();\nEvents.createServer({});";
+	for (const code of [
+		`import { ShopNetwork } from "@some/package";\nShopNetwork.createServer({});`,
+		`import { ClientToServer } from "../shared/types";\n${create}`,
+		`interface ClientToServer extends Shop {}\n${create}`,
+		`type ClientToServer = { buy(): void } & Shop;\n${create}`,
+	]) {
+		const errors = unguardedRemotes(new Map([["src/server/shop.ts", code]]));
+		assert.match(errors.join("\n"), /^src\/server\/shop\.ts: can't read which remotes \w+\.createServer takes/, code);
+	}
+});
+
+test("flags a remote taken by hand, which nothing checks", () => {
+	const errors = unguardedRemotes(new Map([["src/server/shop.ts", "// OnServerEvent\nbuy.OnServerEvent.Connect(f);"]]));
+	assert.match(errors.join("\n"), /^src\/server\/shop\.ts:2: OnServerEvent takes what clients send with no type check/);
 });
