@@ -211,7 +211,8 @@ function applySync(
 			`kept ${file}: this version no longer has it, but the game changed it, so it is the game's own now. Delete it if it isn't needed.`,
 		);
 	}
-	for (const file of editedCopies) console.log(`kept ${file}: it isn't the same as the file in .agents it copied.`);
+	for (const file of editedCopies)
+		console.log(`kept ${file}: it isn't as Baseplate made it. This version's is in .agents/skills.`);
 	for (const file of plan.conflicts) {
 		console.error(
 			`✗ ${clashAdvice(file, (plan.write[file + CLASH_SUFFIX] ?? ours.clashes[file]) === plan.base[file])}`,

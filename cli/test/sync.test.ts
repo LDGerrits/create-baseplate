@@ -542,6 +542,9 @@ test("sync keeps .claude/skills as a Windows clone or checkout has it: a copy it
 	fs.mkdirSync(path.join(skills, "mine"));
 	fs.writeFileSync(path.join(skills, "mine/SKILL.md"), "mine\n");
 	fs.appendFileSync(path.join(skills, edited), "mine\n");
+	if (process.platform !== "win32") {
+		for (const folder of [".agents/skills", ".claude/skills"]) fs.symlinkSync("../../src", at(folder, "linked"));
+	}
 	const copied = sync(dir);
 	assert.equal(copied.status, 0, copied.stdout + copied.stderr);
 	assert.ok(fs.lstatSync(skills).isDirectory(), "still a copy");

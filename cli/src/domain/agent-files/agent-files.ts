@@ -308,14 +308,13 @@ export function keepLinks(dir: string, kit: Kit, wanted: string[], before: Files
 		if (stat?.isDirectory() !== true) continue;
 		const source = path.posix.join(path.posix.dirname(link), target);
 		const read = (folder: string, file: string) => readText(path.join(dir, folder, file));
-		const present = filesUnder(path.join(dir, link));
-		const copies = present.filter(
-			(file) =>
-				fs.lstatSync(path.join(dir, link, file)).isFile() &&
-				before.some((files) => files[`${source}/${file}`] === read(link, file)),
+		const filesIn = (folder: string) =>
+			filesUnder(path.join(dir, folder)).filter((file) => fs.lstatSync(path.join(dir, folder, file)).isFile());
+		const copies = filesIn(link).filter((file) =>
+			before.some((files) => files[`${source}/${file}`] === read(link, file)),
 		);
 		if (copies.length === 0) continue;
-		const sources = filesUnder(path.join(dir, source));
+		const sources = filesIn(source);
 		for (const file of sources) {
 			const at = path.join(dir, link, file);
 			if (copies.includes(file) || !fs.existsSync(at)) fs.cpSync(path.join(dir, source, file), at);
