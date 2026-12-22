@@ -8,6 +8,8 @@ import { isMultiPlace } from "../../domain/add-ons/questions.ts";
 import type { AdoptRequest } from "../../domain/adopt/adopt.ts";
 import { recordAgentFiles } from "../../domain/agent-files/agent-files.ts";
 import { hookApproval } from "../../domain/agent-files/agent-tools.ts";
+import { realHost } from "../../domain/doctor/host.ts";
+import { windowsDriveProblem } from "../../domain/doctor/machine.ts";
 import { commitAll, hasGitIdentity, initGit } from "../../domain/game/git.ts";
 import { installDependencies } from "../../domain/game/install-dependencies.ts";
 import { findMise, noMiseMessage } from "../../domain/game/mise.ts";
@@ -43,6 +45,11 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 		process.exit(1);
 	};
 
+	const framed = !options.json && process.stdout.isTTY === true;
+	// Before the install, which is where the time goes.
+	const slow = [windowsDriveProblem(realHost, options.dir) ?? []].flat();
+	for (const problem of slow) (framed ? p.log.warn : logger.warn)(problem);
+
 	let rendered: Rendered;
 	try {
 		const spec = {
@@ -61,7 +68,6 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	const { replaced, stale } = rendered;
 	recordAgentFiles(options.dir, options.language, version);
 	const place = isMultiPlace(options.addOns) ? (PLACES[0] ?? "") : "";
-	const framed = !options.json && process.stdout.isTTY === true;
 	if (framed) p.log.success(`Created ${options.name} in ${options.dir}`);
 	else logger.success(`Created ${options.name} in ${options.dir}`);
 
@@ -86,7 +92,6 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 			? [`Replaced ${replaced.join(", ")} with the template's; git history still has the originals.`]
 			: []),
 		...(git.state === "skipped" ? [git.reason] : []),
-		...(install.state === "failed" ? [install.error] : []),
 		...(install.state === "no-mise" ? [noMiseMessage()] : []),
 		...(install.state === "installed" && install.addedToPath !== undefined
 			? [
@@ -107,7 +112,9 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	const failure =
 		commit.state === "failed"
 			? `The first commit failed, so the game is created in ${options.dir} but nothing is committed. Its commit hook runs the game's check; fix what this reports (\`mise run check\` in the folder shows it again), then commit:\n${commit.error}`
-			: undefined;
+			: install.state === "failed"
+				? `The install failed, so the game is created in ${options.dir} but can't run yet. The next steps finish it:\n${install.error}`
+				: undefined;
 	const installed = install.state === "installed";
 	const steps = {
 		installed,
@@ -132,7 +139,7 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 				start: options.start,
 				addOns: options.addOns,
 				agents: options.agents,
-				warnings,
+				warnings: [...slow, ...warnings],
 				nextSteps: nextSteps(options.dir, steps),
 			}),
 		);

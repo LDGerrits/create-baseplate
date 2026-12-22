@@ -47,6 +47,18 @@ const withMise = (bin: string) => ({ ...GIT_IDENTITY, PATH: `${bin}${path.delimi
 
 const commits = (dir: string) => spawnSync("git", ["log", "--oneline"], { cwd: dir, encoding: "utf8" }).stdout;
 
+test("a game whose install fails is created and committed, and fails with what finishes it", posix, () => {
+	const cwd = tempDir();
+	const args = [CLI, "game", "--start", "empty", "--language", "luau", "--json"];
+	const env = { ...process.env, ...withMise(fakeMise(1).bin) };
+	const run = spawnSync(process.execPath, args, { cwd, encoding: "utf8", env });
+	assert.equal(run.status, 1, run.stderr);
+	const result = JSON.parse(run.stdout) as Record<string, unknown>;
+	assert.deepEqual([result.ok, result.created, result.installed], [false, true, false]);
+	assert.match(String(result.error), /^The install failed.*\nmise trust --quiet \. failed/);
+	assert.match(String(result.nextSteps), /index\.js setup/);
+});
+
 test("setup installs the game, makes the first commit and says how to play it", posix, () => {
 	const dir = uninstalledGame();
 	const mise = fakeMise();
