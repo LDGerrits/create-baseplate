@@ -1,0 +1,79 @@
+name: Try
+
+on:
+  push:
+    branches: [refine/windows-wsl]
+
+permissions:
+  contents: read
+
+env:
+  GIT_AUTHOR_NAME: CI
+  GIT_AUTHOR_EMAIL: ci@example.com
+  GIT_COMMITTER_NAME: CI
+  GIT_COMMITTER_EMAIL: ci@example.com
+
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  wsl:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [typescript, luau]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: wsl --version; wsl --list --verbose || true
+      - name: Install Ubuntu
+        shell: pwsh
+        run: |
+          wsl --install Ubuntu-24.04 --no-launch
+          wsl -d Ubuntu-24.04 -u root -- bash -c "useradd -m -s /bin/bash -G sudo dev && echo 'dev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/dev"
+          wsl -d Ubuntu-24.04 -u dev -- bash -c 'uname -a; id; pwd; echo $PATH; command -v git node npm mise pnpm; df -h ~; nproc; free -g'
+          exit 0
+      - name: Games
+        shell: pwsh
+        run: wsl -d Ubuntu-24.04 -u dev -- bash .github/scripts/wsl.sh
+        env:
+          WSLENV: CI:GITHUB_ACTIONS:GITHUB_TOKEN:GAMES:GITHUB_STEP_SUMMARY/p:GIT_AUTHOR_NAME:GIT_AUTHOR_EMAIL:GIT_COMMITTER_NAME:GIT_COMMITTER_EMAIL
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GAMES: '{"name":"${{ matrix.language }}","language":"${{ matrix.language }}","template":false,"games":["--language ${{ matrix.language }}"]}'
+      - name: By hand
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: wsl -d Ubuntu-24.04 -u dev -- bash .github/scripts/try.sh ${{ matrix.language }}
+        env:
+          WSLENV: GITHUB_TOKEN:GIT_AUTHOR_NAME:GIT_AUTHOR_EMAIL:GIT_COMMITTER_NAME:GIT_COMMITTER_EMAIL
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  other:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        language: [typescript, luau]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+      - run: pnpm install --frozen-lockfile && pnpm --filter create-baseplate build
+      - run: bash .github/scripts/try.sh ${{ matrix.language }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
