@@ -376,6 +376,8 @@ export function inputsId(
 export interface CheckOptions {
 	/** What to tell the user about the failed steps' output, such as the fix for a known error. */
 	hints?: (output: string) => string[];
+	/** A failed step's output without what another failed step's problems cause. */
+	own?: (step: string, output: string, failed: string[]) => string;
 }
 
 export async function runCheck(model: GameModel, steps: Step[], options: CheckOptions = {}): Promise<never> {
@@ -501,6 +503,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	const seconds = ((performance.now() - started) / 1000).toFixed(1);
 	const failed: { name: string; command: string; output: string }[] = [];
 	const blocked: string[] = [];
+	const failing = [...statuses].filter(([, status]) => status.state === "failed").map(([name]) => name);
 	for (const step of list) {
 		const status = statuses.get(step.name);
 		if (status === undefined) continue;
@@ -516,7 +519,8 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 			console.log(
 				`${status.state === "passed" ? "✓" : "✗"} ${step.name} (${status.seconds.toFixed(1)}s): ${step.command}`,
 			);
-			const text = status.output.trim();
+			const own = status.state === "failed" && !verbose ? options.own : undefined;
+			const text = (own?.(step.name, status.output, failing) ?? status.output).trim();
 			const lines = text.split("\n");
 			const shown = ci || verbose || lines.length <= STEP_LINES ? text : lines.slice(0, STEP_LINES).join("\n");
 			if (text !== "") {
