@@ -20,7 +20,7 @@ pnpm create baseplate [dir] [flags]
 | `--start <kind>` | `starter` (default), the starter game, or `empty`, a project with only the agent setup. |
 | `--places <layout>` | `single` (default) or `multi`, a lobby and a game sharing code. |
 | `--managed <mode>` | `full` (default), the map in files, or `partial`, the map in Studio. Not asked. |
-| `--agents <list>` | The agents to set up for: `claude`, `codex`, `cursor`, `copilot`, `gemini` or `all`. By default, the ones installed. |
+| `--agents <list>` | The agents to set up for: `claude`, `codex`, `cursor`, `copilot`, `gemini` or `all`. By default, the ones installed, or all when none is. |
 | `-y, --yes` | Take the defaults instead of asking. |
 | `--json` | Print one JSON result, for agents and scripts. Implies `--yes`. |
 | `--name <name>` | The game's name, when the folder's name can't be it. |
@@ -32,7 +32,7 @@ An empty project takes neither `--places multi` nor `--managed full`.
 With `--json`, it prints its version, the game's folder, what it did, and the next steps:
 
 ```json
-{ "ok": true, "version": "0.5.0", "dir": "/path/to/my-game", "committed": true, "nextSteps": ["cd my-game", "mise run play --window", "mise run dev"] }
+{ "ok": true, "version": "1.2.3", "dir": "/path/to/my-game", "committed": true, "nextSteps": ["cd my-game", "mise run play --window", "mise run dev"] }
 ```
 
 `"installed": false` means the tools aren't there yet, as without mise or a network: `warnings` says why, and the next steps finish the game.
