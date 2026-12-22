@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { alreadyPassed, isMarkdown, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
-import { spawnSync } from "../lib/spawn.ts";
+import { runWithin, spawnSync } from "../lib/spawn.ts";
 import { installPackages } from "./deps.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { tookWrites } from "./written.ts";
@@ -17,6 +17,8 @@ export interface StopPayload {
 }
 
 const CURSOR_FOLLOW_UPS = 3;
+// Every agent tool ends this hook after 180 s, without a word to the agent, and leaves the check running.
+const LIMIT_SECONDS = 170;
 // Claude Code and Copilot end the turn after 8 blocks in a row; Codex and Gemini CLI name no limit.
 export const MAX_BLOCKS = 8;
 
@@ -148,15 +150,13 @@ if (import.meta.main) {
 	const { checkCommands } = await import("../lib/the-check.ts");
 	let failure: string | undefined;
 	for (const [command = "", ...args] of checkCommands("check")) {
-		const check = spawnSync(command, args, {
-			encoding: "utf8",
-			maxBuffer: 64 * 1024 * 1024,
-		});
-		if (check.error !== undefined) process.exit(0);
-		if (check.status !== 0) {
-			failure = `${check.stdout}${check.stderr}`.trim();
-			break;
-		}
+		const check = await runWithin(LIMIT_SECONDS - performance.now() / 1000, command, args).catch(() => process.exit(0));
+		if (check.status === 0) continue;
+		failure =
+			check.status === undefined
+				? `The check was still running after ${LIMIT_SECONDS} s, so it was stopped: \`mise run check --verbose\` shows which step takes so long.\n${check.output}`.trim()
+				: check.output.trim();
+		break;
 	}
 	fs.writeFileSync(lastRun(root), "");
 	if (failure === undefined) {
