@@ -44,7 +44,9 @@ export function sourceOf(file: string): string {
 const mounted = (instance: string) =>
 	instance
 		.replace(/^Players\.[^.]+\.PlayerScripts\./, "StarterPlayer.StarterPlayerScripts.")
-		.replace(/^Players\.[^.]+\.PlayerGui\./, "StarterGui.");
+		.replace(/^Players\.[^.]+\.PlayerGui\./, "StarterGui.")
+		.replace(/^Players\.[^.]+\.Backpack\./, "StarterPack.")
+		.replace(/^Workspace\.[^.]+\./, "StarterPlayer.StarterCharacterScripts.");
 
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 
@@ -75,7 +77,8 @@ export function sourceNamer(scripts: Map<string, string>): (text: string) => str
 	};
 	return (text) =>
 		text.replace(/[\w@-]+(?:\.[\w@-]+)+:(\d+)/g, (frame, line: string) => {
-			const file = scripts.get(mounted(frame.slice(0, frame.lastIndexOf(":"))));
+			const instance = frame.slice(0, frame.lastIndexOf(":"));
+			const file = scripts.get(instance) ?? scripts.get(mounted(instance));
 			const source = file === undefined ? undefined : origin(file, Number(line));
 			return source === undefined ? frame : `${frame} → ${source}`;
 		});

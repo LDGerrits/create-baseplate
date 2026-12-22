@@ -10,7 +10,7 @@ test("an error's script is named by its file, on the server and in a player's co
 	const before = process.cwd();
 	try {
 		process.chdir(dir);
-		for (const file of ["src/server/coins/Coins.server.luau", "src/client/Ui.client.luau"]) {
+		for (const file of ["src/server/coins/Coins.server.luau", "src/client/Ui.client.luau", "code/Run.client.luau"]) {
 			fs.mkdirSync(path.dirname(file), { recursive: true });
 			fs.writeFileSync(file, "");
 		}
@@ -19,7 +19,10 @@ test("an error's script is named by its file, on the server and in a player's co
 			JSON.stringify({
 				tree: {
 					ServerScriptService: { $path: "src/server" },
-					StarterPlayer: { StarterPlayerScripts: { $path: "src/client" } },
+					StarterPlayer: {
+						StarterPlayerScripts: { $path: "src/client" },
+						StarterCharacterScripts: { $path: "code" },
+					},
 				},
 			}),
 		);
@@ -33,6 +36,7 @@ test("an error's script is named by its file, on the server and in a player's co
 			named("Players.Tester.PlayerScripts.Ui:2"),
 			`Players.Tester.PlayerScripts.Ui:2 → ${shown("src/client/Ui.client.luau")}:2`,
 		);
+		assert.equal(named("Workspace.Tester.Run:3"), `Workspace.Tester.Run:3 → ${shown("code/Run.client.luau")}:3`);
 		assert.equal(named("ReplicatedStorage.Unknown:1"), "ReplicatedStorage.Unknown:1");
 	} finally {
 		process.chdir(before);
