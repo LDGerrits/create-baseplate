@@ -28,6 +28,15 @@ test("Roblox's types are fetched once per machine, and without the network a fir
 		fs.rmSync(path.join(dir, ".luau-lsp"), { recursive: true });
 		assert.equal(await robloxTypes(), undefined, "another game, offline");
 		assert.equal(fs.readFileSync(ROBLOX_TYPES, "utf8"), "declare game: DataModel");
+
+		const cache = path.join(dir, ".cache", "create-baseplate");
+		for (const file of fs.readdirSync(cache)) {
+			fs.rmSync(path.join(cache, file));
+			fs.mkdirSync(path.join(cache, file));
+		}
+		fs.rmSync(path.join(dir, ".luau-lsp"), { recursive: true });
+		network.mock.mockImplementation(() => Promise.resolve(new Response("declare game: DataModel")));
+		assert.equal(await robloxTypes(), undefined, "a copy that can't be read");
 	} finally {
 		process.chdir(cwd);
 		fs.rmSync(dir, { recursive: true, force: true });
