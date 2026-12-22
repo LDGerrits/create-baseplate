@@ -16,7 +16,7 @@ mise run ui --story <path> --actions '<json>'             # click or type into i
 mise run ui diff HEAD --story <path>                      # before and after your change
 ```
 
-Your agent looks at these pictures to check what it built, on any screen size, without opening Studio. The check renders every story too.
+Your agent looks at these pictures to check what it built, on any screen size, without opening Studio. The check runs every story too, without a picture.
 
 To see what a component costs, add `--profile work,alloc`: it writes where the script time went, from mounting the story to its picture.
 

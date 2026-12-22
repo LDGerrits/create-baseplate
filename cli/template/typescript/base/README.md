@@ -19,7 +19,7 @@ Install [mise](https://mise.jdx.dev/getting-started.html) once. Day to day:
 ```sh
 mise tasks         # the tasks, with what each does (--hidden adds those other tasks and CI run)
 mise run play      # play the game here, without Studio (--window to play it yourself; F8 flags a bug for your agent)
-mise run check     # formats, compiles, lints, tests and renders the UI; should pass
+mise run check     # formats, compiles, lints, and runs the tests and UI stories; should pass
 mise run dev       # compile on save, open Studio on the world, serve the code
 mise run save      # write Studio's world edits into world/
 mise run doctor    # something not working? says what is missing and how to fix it

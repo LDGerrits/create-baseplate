@@ -14,7 +14,7 @@ The starter has one library for each part of a game (the UI, client state, playe
 
 ## An add-on
 
-What a user picks is the game's shape, `--places` and `--managed`: questions whose choices change the files a game has. The questions are in `cli/src/domain/add-ons/questions.ts`, with their flag, choices and default. `--places multi` is code (`cli/src/domain/places/`), and any other choice that changes something is a folder, `cli/template/<language>/extras/<question>/<choice>/`:
+What a user picks is the game's shape, `--places` and `--managed`: questions whose choices change the files a game has. The questions are in `cli/src/domain/add-ons/questions.ts`, with their flag, choices and default. `--places multi` is code, in `cli/src/domain/places/`, with its files in `extras/places/multi/`, and any other choice that changes something is a folder, `cli/template/<language>/extras/<question>/<choice>/`:
 
 - `addon.json`: `removeFiles`, the base's files and folders it drops; `replaceAgentsSection`, the heading of the game's `AGENTS.md` section that its own replaces; and `replaceText`, exact edits to the game's files (`file`, `from`, `to`). A test or the creation of a game fails when a file or a text it names is gone from the base.
 - `AGENTS.md`: that section, starting with its `## ` heading.
