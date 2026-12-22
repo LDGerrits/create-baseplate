@@ -53,4 +53,4 @@ The replay repeats your keys and clicks. If the fix changes how you move or when
 
 Flags and the window are part of [r-interface](https://github.com/Anime-Vanguards/r-interface), as are its other keys. F9 opens Roblox's Developer Console there.
 
-Without Studio installed, pictures have no text. Your game's own images and meshes need a key to be drawn: set `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)).
+Without Studio installed, pictures have no text and the character can't walk. Your game's own images and meshes need a key to be drawn: set `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)).

@@ -5,7 +5,7 @@ description: npm and yarn, Rokit, Rogen, Studio, other libraries, and which agen
 
 ## Does it need Roblox Studio?
 
-Not to build and test: the check, the tests, the UI pictures and `mise run play` all run without it. You need Studio to edit the map, to play the game yourself in Studio, and for text in the pictures.
+Not to build and test: the check, the tests, the UI pictures and `mise run play` all run without it. You need Studio to edit the map and to play the game as Roblox runs it. The pictures' text and the walking character in `mise run play` also come from an installed Studio.
 
 ## Which agents does it work with?
 
