@@ -3,8 +3,18 @@ import path from "node:path";
 import { type GameSettings, gameProjectOf, gameRoot, gameSettings, languageOf, RECORD_FILE } from "../lib/game.ts";
 import { checkKnownRaised, checkOffAdded } from "../lib/rules.ts";
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
-import { type Format, formatArg, projectRoot } from "./project.ts";
-import { base, commandsIn, commandWords, runsScript } from "./shell-words.ts";
+import { type Format, formatArg, projectRoot, realPath } from "./project.ts";
+import { showsSecret } from "./secrets.ts";
+import {
+	base,
+	commandWords,
+	gitCommand,
+	globRegExp,
+	type Placed,
+	pastFlags,
+	placed,
+	runsScript,
+} from "./shell-words.ts";
 import { writesTooling } from "./tooling-writes.ts";
 import { isShell, stampShell } from "./written.ts";
 
@@ -85,17 +95,12 @@ const SETTINGS = gameSettings(gameRoot());
 
 export const GENERATED = generatedFiles(SETTINGS);
 
-const SECRET_IN_COMMAND = /(^|[\s/'"<=`(])\.env(\.(?!example\b)[\w.-]+)?(?=$|[\s'"`\\;|&)])/;
 // A glob counts too, as Gemini's read_many_files takes: `.env*` or `.env.*` reaches the keys.
 const isSecretFile = (file: string) => /(^|[/\\])\.env(\.(?!example$)[\w.*-]+|\*+)?$/.test(file);
 const SECRET =
 	".env holds secret keys: don't print it. .env.example lists the names it can hold; ask the user which are set.";
 
 const ADD = { pnpm: "pnpm add", npm: "npm install", yarn: "corepack yarn add", bun: "bun add" } as const;
-
-/** The commands of `command` as the words each one runs, past what only runs it (`sudo`, `mise x --`). */
-const commandsRun = (command: string, runners = true) =>
-	commandsIn(command).map((words) => commandWords(words, runners));
 
 /** Commands that only show or search text, so a flag or a name among their words is not run. */
 const SHOWS = new Set([
@@ -121,72 +126,64 @@ const SHOWS = new Set([
  * mise's own arguments count, not those after `--`, which go to the task. Only a command that runs
  * mise counts, not text that names it (a commit message, a pull request's body, an `echo`).
  */
-function publishes(command: string): boolean {
+function publishes(command: string, commands: Placed[]): boolean {
 	if (runsScript(command, "publish.ts")) return true;
-	for (const [first = "", ...rest] of commandsRun(command)) {
+	return commands.some(({ words: [first = "", ...rest] }) => {
 		const name = base(first);
-		if (name === "rojo" && rest.find((word) => !word.startsWith("-")) === "upload") return true;
-		if (name !== "mise") continue;
+		if (name === "rojo") return rest.find((word) => !word.startsWith("-")) === "upload";
+		if (name !== "mise") return false;
 		const dash = rest.indexOf("--");
 		const words = dash === -1 ? rest : rest.slice(0, dash);
-		const matches = (word: string) =>
-			new RegExp(
-				`^${word
-					.replace(/[.+^${}()|[\]\\]/g, "\\$&")
-					.replaceAll("*", ".*")
-					.replaceAll("?", ".")}$`,
-			).test("publish");
-		if (words.some((word) => word === "publish" || (/[*?]/.test(word) && matches(word)))) return true;
-	}
-	return false;
+		return words.some((word) => word === "publish" || (/[*?]/.test(word) && globRegExp(word).test("publish")));
+	});
 }
 
 const HOOKS = ".githooks";
 
 /** Whether a command turns the commit hook off: `--no-verify`, `HUSKY=0`, or a `core.hooksPath` other than ours. */
-function skipsCommitHook(command: string): "verify" | "hook" | undefined {
-	for (const raw of commandsIn(command)) {
-		const words = commandWords(raw);
+function skipsCommitHook(commands: Placed[]): "verify" | "hook" | undefined {
+	for (const { command, words } of commands) {
 		const [first = "", ...rest] = words;
 		const name = base(first);
-		const lead = raw.slice(0, raw.length - words.length);
+		const lead = command.words.slice(0, command.words.length - words.length);
 		if ([...lead, ...(name === "export" ? rest : [])].includes("HUSKY=0")) return "hook";
 		if (name !== "git") continue;
-		const at = rest.indexOf("commit");
-		if (
-			at !== -1 &&
-			rest.slice(at + 1).some((word) => /^--no-v[a-z-]*$/.test(word) || /^-[A-Za-z]*n[A-Za-z]*$/.test(word))
-		) {
-			return "verify";
-		}
+		const [verb, ...flags] = gitCommand(words).args;
+		// `-n` among short flags, before one that takes the rest as its value (`-m"note"`).
+		const own = flags.filter((_, i) => !/^(-[a-zA-Z]*[mF]|--message|--file)$/.test(flags[i - 1] ?? ""));
+		if (verb === "commit" && own.some((flag) => /^--no-v[a-z-]*$|^-[^-mFcCtuS\s]*n/.test(flag))) return "verify";
 		for (const [i, word] of rest.entries()) {
-			if (/^--unset(-all)?$/.test(word) && rest.slice(i + 1).includes("core.hooksPath")) return "hook";
-			const set = /^core\.hooksPath=(.*)$/.exec(word);
-			if (set !== null && set[1] !== HOOKS) return "hook";
-			if (
-				word === "core.hooksPath" &&
-				rest[i + 1] !== undefined &&
-				!rest[i + 1]?.startsWith("-") &&
-				rest[i + 1] !== HOOKS
-			) {
-				return "hook";
-			}
+			const [named, set] = /^core\.hookspath(?:=(.*))?$/is.exec(word) ?? [];
+			if (named === undefined) continue;
+			if (rest.slice(0, i).some((before) => /^(--unset(-all)?|unset)$/.test(before))) return "hook";
+			const value = set ?? (rest[i + 1]?.startsWith("-") ? undefined : rest[i + 1]);
+			if (value !== undefined && value !== HOOKS) return "hook";
 		}
 	}
 	return undefined;
 }
 
-function checkCommand(command: string, settings: GameSettings): string | undefined {
-	const skipped = skipsCommitHook(command);
-	if (skipped === "verify") {
-		return "The commit hook runs the check on what you commit; commit without --no-verify, and fix what it reports.";
-	}
-	if (publishes(command)) {
+function checkCommand(
+	command: string,
+	{ everywhere, here }: { everywhere: Placed[]; here: Placed[] },
+	root: string,
+	settings: GameSettings,
+): string | undefined {
+	if (publishes(command, everywhere)) {
 		return settings.managed === "full"
 			? "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready."
 			: "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready.";
 	}
-	const commands = commandsRun(command);
+	if (everywhere.some(showsSecret)) return SECRET;
+	if (!settings.template && everywhere.some((one) => writesTooling(one, root))) {
+		return ".baseplate/ is Baseplate's: its tooling, which `mise run upgrade` replaces whole, and its records. Leave it as it is; to change what the check does, ask the user.";
+	}
+	// The rest is about this project, not another one the agent works in.
+	const commands = here.map(({ words }) => words);
+	const skipped = skipsCommitHook(here);
+	if (skipped === "verify") {
+		return "The commit hook runs the check on what you commit; commit without --no-verify, and fix what it reports.";
+	}
 	if (
 		runsScript(command, "baseline.ts") ||
 		commands.some(([first = "", ...rest]) => !SHOWS.has(base(first)) && rest.includes("--baseline"))
@@ -208,15 +205,13 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 	) {
 		return "`.baseplate/project.json` records what the user chose, including the check's steps they turn off: only the user changes it.";
 	}
-	if (!settings.template && writesTooling(command)) {
-		return ".baseplate/ is Baseplate's: its tooling, which `mise run upgrade` replaces whole, and its records. Leave it as it is; to change what the check does, ask the user.";
-	}
 	const manager = settings.packageManager;
 	const others = ["pnpm", "npm", "yarn", "bun"].filter((name) => name !== manager);
 	if (
 		commands.some(
-			([first = "", change = ""]) =>
-				others.includes(base(first)) && /^(i|install|add|ci|remove|rm|uninstall|update|up)$/.test(change),
+			(words) =>
+				others.includes(base(words[0] ?? "")) &&
+				/^(i|install|add|ci|remove|rm|uninstall|update|up)$/.test(words[pastFlags(words, 1)] ?? ""),
 		)
 	) {
 		return TYPESCRIPT
@@ -227,13 +222,15 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 	}
 	const compiler = settings.compiler;
 	if (
-		commandsRun(command, false).some(([first = "", second]) => {
+		here.some(({ command: { words } }) => {
+			const [first = "", second = ""] = commandWords(words, false);
 			const name = base(first);
 			return (
 				name === "npx" ||
 				name === "bunx" ||
 				(TYPESCRIPT && compiler !== "rbxtsc" && name === "rbxtsc") ||
-				(name === "pnpm" && second === "dlx") ||
+				(name === "npm" && manager !== "npm" && (second === "exec" || second === "x")) ||
+				((name === "pnpm" || name === "yarn") && second === "dlx") ||
 				(name === "bun" && second === "x")
 			);
 		})
@@ -243,14 +240,16 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 			: "Run the project's tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
 	}
 	if (
-		commands.some((words) =>
-			words
-				.slice(0, 3)
-				.some(
-					(word, i) =>
-						["forge", "rbx-forge"].includes(base(word)) &&
-						/^(up|start|down|restart|stop|open)$/.test(words[i + 1] ?? ""),
-				),
+		commands.some(
+			(words) =>
+				!SHOWS.has(base(words[0] ?? "")) &&
+				words
+					.slice(0, 3)
+					.some(
+						(word, i) =>
+							["forge", "rbx-forge"].includes(base(word)) &&
+							/^(up|start|down|restart|stop|open)$/.test(words[i + 1] ?? ""),
+					),
 		)
 	) {
 		const studio =
@@ -267,9 +266,6 @@ function checkCommand(command: string, settings: GameSettings): string | undefin
 	) {
 		return "This project's tools are mise's: pin a tool in mise.toml, then `mise lock` and `mise install`.";
 	}
-	const plain = !/["'`$\\]|\b(python3?|node|bun|deno|ruby|perl|sh|bash|zsh|pwsh)(\s+-\w+)*\s+-[ce]\b/.test(command);
-	const parts = plain ? command.split(/;|&&|\|\||\n/) : [command];
-	if (parts.some((part) => SECRET_IN_COMMAND.test(part) && !leavesSecretUnread(part))) return SECRET;
 	return undefined;
 }
 
@@ -278,32 +274,6 @@ export const patched = (patch: string) =>
 	[...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$/gm)].map((m) =>
 		(m[1] ?? m[2] ?? "").trim(),
 	);
-
-function leavesSecretUnread(part: string): boolean {
-	const command = part.trim();
-	if (!/[$`|;&<()]/.test(command)) {
-		if (
-			!/['"]/.test(command) &&
-			/^(ls|test|\[|stat|touch|rm|git\s+(check-ignore|status|ls-files|rm))(?=\s|$)/.test(command)
-		) {
-			return true;
-		}
-		if (/^git\s+log(?=\s)/.test(command) && !/\s(-p|--patch|-u)(?=\s|$)/.test(command)) return true;
-		if (/^(echo|printf)(?=\s)/.test(command)) return true;
-		if (/^(grep|rg)(?=\s)/.test(command)) {
-			const args = command
-				.split(/\s+/)
-				.slice(1)
-				.filter((arg) => !arg.startsWith("-"))
-				.map((arg) => arg.replace(/^['"]|['"]$/g, ""));
-			if (args.length >= 2 && !args.slice(1).some((arg) => SECRET_IN_COMMAND.test(arg))) return true;
-		}
-	}
-	const written = command
-		.replace(/>>?\s*\S*\.env[\w.-]*/g, "")
-		.replace(/^((cp|mv)\b(\s+-\w+)*\s+(\S+\s+)+)\S*\.env[\w.-]*\s*$/, "$1");
-	return !SECRET_IN_COMMAND.test(written);
-}
 
 // Tools that only read: generated files are fine to read, `.env` isn't. Names across the tools:
 // Read, Grep and Glob (Claude Code, Cursor), view (Copilot), read_file (Gemini CLI).
@@ -367,32 +337,16 @@ const CONFIG_REASON =
 	"is a tool's config, and the check leaves that tool out without it: edit it, but don't delete or move it. Only the user changes which tools the game uses.";
 const removesFiles = /^(rm|mv|unlink|del|erase|rmdir|Remove-Item|Move-Item|ri|mi)$/i;
 
-function configRemoved(command: string, root: string, start: string): string | undefined {
-	for (const raw of commandsIn(command)) {
-		let [first = "", ...rest] = commandWords(raw);
-		if (base(first) === "git") [first = "", ...rest] = rest;
+function configRemoved(commands: Placed[], root: string): string | undefined {
+	for (const { words, at } of commands) {
+		const [first = "", ...rest] = base(words[0] ?? "") === "git" ? gitCommand(words).args : words;
 		if (!removesFiles.test(base(first))) continue;
 		for (const token of rest) {
 			if (token.startsWith("-") || token === "") continue;
-			const name = token.split(/[\\/]/).at(-1) ?? "";
-			let named = [name];
-			if (/[*?]/.test(name)) {
-				const glob = new RegExp(
-					`^${name
-						.replace(/[.+^${}()|[\]\\]/g, "\\$&")
-						.replaceAll("*", ".*")
-						.replaceAll("?", ".")}$`,
-				);
-				try {
-					named = fs.readdirSync(path.dirname(path.resolve(start, token))).filter((file) => glob.test(file));
-				} catch {
-					named = [];
-				}
-			}
-			for (const file of named) {
-				const at = path.resolve(start, path.dirname(token), file);
-				if (CONFIG_FILE.test(file) && path.dirname(at) === root && fs.existsSync(at)) return file;
-			}
+			const named = at(token);
+			if (named === undefined || realPath(path.dirname(named)) !== root) continue;
+			const file = fs.globSync(path.basename(named), { cwd: root }).find((one) => CONFIG_FILE.test(one));
+			if (file !== undefined) return file;
 		}
 	}
 	return undefined;
@@ -522,8 +476,10 @@ function kitToolNamed(word: string, kitTools: Record<string, string>): { name: s
 	return name === undefined ? undefined : { name, ...(version === undefined ? {} : { version }) };
 }
 
-function kitToolsCommandReason(command: string, kitTools: Record<string, string>): string | undefined {
-	for (const [first = "", verb = "", ...words] of commandsIn(command).map((one) => commandWords(one))) {
+function kitToolsCommandReason(commands: Placed[], kitTools: Record<string, string>): string | undefined {
+	for (const {
+		words: [first = "", verb = "", ...words],
+	} of commands) {
 		if (base(first) !== "mise" || !["use", "u", "upgrade", "up"].includes(verb)) continue;
 		const tools = words.filter((word) => !word.startsWith("-"));
 		const named = tools.map((word) => kitToolNamed(word, kitTools)).find((tool) => tool !== undefined);
@@ -544,12 +500,18 @@ function kitToolsCommandReason(command: string, kitTools: Record<string, string>
 
 export function guardReason(
 	payload: Payload,
-	root: string,
-	start: string,
-	settings: GameSettings = gameSettings(root),
+	project: string,
+	session: string,
+	settings: GameSettings = gameSettings(project),
 ): string | undefined {
+	// Links followed, so that a file named through one is found in the project too.
+	const root = realPath(project);
+	const start = realPath(session);
 	const checkFile = (file: string): string | undefined => {
-		const relative = path.relative(root, path.resolve(start, file)).split(path.sep).join("/");
+		const relative = path
+			.relative(root, realPath(path.resolve(start, file)))
+			.split(path.sep)
+			.join("/");
 		for (const [pattern, fix] of generatedFiles(settings)) {
 			if (pattern.test(relative)) return `${relative} is generated, so edits to it are overwritten; ${fix}.`;
 		}
@@ -558,7 +520,7 @@ export function guardReason(
 	const toolName = payload.tool_name ?? payload.toolName;
 	const input = toolInput(payload);
 	const configAt = (file: string) => {
-		const at = path.resolve(start, file);
+		const at = realPath(path.resolve(start, file));
 		return path.dirname(at) === root && CONFIG_FILE.test(path.basename(at)) && fs.existsSync(at)
 			? path.basename(at)
 			: undefined;
@@ -571,10 +533,16 @@ export function guardReason(
 	// Its `command` is the MCP server's launch command, not something the agent runs.
 	if (payload.hook_event_name === "beforeMCPExecution") return undefined;
 
-	if (command !== undefined) {
-		const config = configRemoved(command, root, start);
-		if (config !== undefined) return `${config} ${CONFIG_REASON}`;
-	}
+	// Cursor's and Gemini CLI's names for the folder a command starts in.
+	const folder = input.working_directory ?? input.dir_path;
+	const from = typeof folder === "string" ? realPath(path.resolve(start, folder)) : start;
+	const everywhere = command === undefined || toolName === "apply_patch" ? [] : placed(command, from);
+	const here = everywhere.filter(({ cwd }) => {
+		const relative = path.relative(root, realPath(cwd));
+		return !/^\.\.([/\\]|$)/.test(relative) && !path.isAbsolute(relative);
+	});
+	const removed = configRemoved(everywhere, root);
+	if (removed !== undefined) return `${removed} ${CONFIG_REASON}`;
 	if (toolName !== undefined && /delete|remove|move|rename/i.test(toolName) && !READS.test(toolName)) {
 		const config = files.map(configAt).find((file) => file !== undefined);
 		if (config !== undefined) return `${config} ${CONFIG_REASON}`;
@@ -627,7 +595,7 @@ export function guardReason(
 			if (reason !== undefined) return reason;
 		}
 		if (command !== undefined && toolName !== "apply_patch") {
-			const reason = kitToolsCommandReason(command, kitTools);
+			const reason = kitToolsCommandReason(here, kitTools);
 			if (reason !== undefined) return reason;
 		}
 	}
@@ -638,7 +606,7 @@ export function guardReason(
 	}
 	return (
 		files.map(checkFile).find((r) => r !== undefined) ??
-		(command === undefined ? undefined : checkCommand(command, settings))
+		(command === undefined ? undefined : checkCommand(command, { everywhere, here }, root, settings))
 	);
 }
 

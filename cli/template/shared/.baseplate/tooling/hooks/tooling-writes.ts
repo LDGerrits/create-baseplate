@@ -1,20 +1,33 @@
 // The guard refuses an edit of Baseplate's folder; this is the same for a shell command that writes
 // there. The game's record is judged by the check, and node_modules is only installed packages.
-const PROTECTED = /(^|\/)\.baseplate($|\/(?!project\.json$))/;
-const protects = (word: string) => PROTECTED.test(word) && !word.includes("node_modules");
+import path from "node:path";
+import { realPath } from "./project.ts";
+import { base, gitCommand, type Placed } from "./shell-words.ts";
 
-export function writesTooling(command: string): boolean {
-	// A quoted path still counts; quoted text with spaces is a message or a script.
-	const text = command.replace(/"([^"\s]*)"|'([^'\s]*)'/g, "$1$2").replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
-	return text.split(/;|&&|\|\||\||\n/).some((part) => {
-		if ([...part.matchAll(/>>?\s*([^\s>&]+)/g)].some(([, target = ""]) => protects(target))) return true;
-		const words = part.trim().split(/\s+/);
-		const [name, ...args] = words[0] === "sudo" ? words.slice(1) : words;
-		if (name === "rm" || name === "mv" || name === "tee" || name === "truncate" || name === "unlink") {
-			return args.some(protects);
-		}
-		if (name === "sed") return args.some((arg) => /^(-[a-zA-Z]*i|--in-place)/.test(arg)) && args.some(protects);
-		if (name === "cp" || name === "ln") return protects(args.at(-1) ?? "");
-		return false;
-	});
+const PROTECTED = /(^|\/)\.baseplate($|\/(?!project\.json$))/;
+const WRITES_ARGUMENTS =
+	/^(rm|mv|tee|truncate|unlink|del|erase|rd|rmdir|remove-item|move-item|set-content|add-content|out-file|new-item)$/;
+const WRITES_LAST = /^(cp|ln|install|rsync|copy|copy-item)$/;
+
+export function writesTooling({ command, words, at }: Placed, root: string): boolean {
+	const protects = (word: string) => {
+		const file = at(word);
+		// Where a variable leads is unknown, so the rest of the path decides.
+		const named = file === undefined ? word : path.relative(root, realPath(file)).split(path.sep).join("/");
+		return (
+			PROTECTED.test(named) && !/^\.\.(\/|$)/.test(named) && !path.isAbsolute(named) && !named.includes("node_modules")
+		);
+	};
+	if (command.writes.some(protects)) return true;
+	const [first = "", ...args] = words;
+	const name = base(first).toLowerCase();
+	if (name === "git") {
+		const [verb = "", ...files] = gitCommand(words).args;
+		return /^(rm|mv)$/.test(verb) && files.some(protects);
+	}
+	if (WRITES_ARGUMENTS.test(name)) return args.some(protects);
+	if (name === "sed" || name === "perl") {
+		return args.some((arg) => /^(-[a-zA-Z]*i|--in-place)/.test(arg)) && args.some(protects);
+	}
+	return WRITES_LAST.test(name) && protects(args.at(-1) ?? "");
 }

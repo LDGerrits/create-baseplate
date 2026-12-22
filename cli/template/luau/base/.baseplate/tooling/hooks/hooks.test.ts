@@ -743,7 +743,7 @@ test("an agent can't delete or move a tool's config, which would leave the tool 
 		"rm selene.toml",
 		"git rm eslint.config.ts",
 		"rm -f ./stylua.toml",
-		"cd x && git rm --cached biome.json",
+		"cd src && git rm --cached ../biome.json",
 		"mv selene.toml selene.old",
 		"git mv biome.json elsewhere/biome.json",
 		"rm *.toml",
