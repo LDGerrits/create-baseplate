@@ -1,20 +1,15 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { spawnSync } from "../lib/spawn.ts";
 import { gitEnv } from "./world-merge.ts";
 
 const SCRIPTS = import.meta.dirname;
 
 function run(command: string, args: string[], cwd: string) {
-	const result = spawnSync(command, args, {
-		cwd,
-		encoding: "utf8",
-		shell: process.platform === "win32",
-		env: gitEnv(),
-	});
+	const result = spawnSync(command, args, { cwd, encoding: "utf8", env: gitEnv() });
 	assert.equal(result.status, 0, `${command} ${args.join(" ")}\n${result.stdout}${result.stderr}`);
 	return result.stdout;
 }
