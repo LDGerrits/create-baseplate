@@ -1,3 +1,5 @@
+import path from "node:path";
+
 export const SIDES = ["server", "client", "shared"];
 
 const SIDE_ROOT = /\/(server|client|shared)$/;
@@ -9,17 +11,37 @@ export function rootOf(file: string, roots: string[]): string | undefined {
 export const sideOfRoot = (root: string): string | undefined => SIDE_ROOT.exec(root)?.[1];
 
 /**
- * In Rojo's layout, a source outside the side folders, which nothing mounts, and a side folder inside
- * another, which runs where its outer one does.
+ * Whether the project file mounts side folders inside other folders (`src/shop/server`), as a generator
+ * such as Rogen writes it for a game that keeps each feature in one folder.
  */
-export function sideFolderErrors(files: string[], sourceRoots: string[], sideRoots: string[]): string[] {
+export const mountsByFeature = (mountPaths: string[], sideRoots: string[]): boolean =>
+	mountPaths.some((mounted) => rootOf(`${mounted}/`, sideRoots) === undefined && outermostSide(mounted) !== undefined);
+
+function outermostSide(file: string): string | undefined {
+	const parts = file.split("/");
+	const side = parts.findIndex((part) => SIDES.includes(part));
+	return side === -1 ? undefined : parts.slice(0, side + 1).join("/");
+}
+
+/**
+ * A source outside the side folders, which nothing mounts, and a side folder inside another, which runs
+ * where its outer one does. With `byFeature`, a side folder may be at any depth.
+ */
+export function sideFolderErrors(
+	files: string[],
+	sourceRoots: string[],
+	sideRoots: string[],
+	byFeature = false,
+): string[] {
 	const errors: string[] = [];
 	const reported = new Set<string>();
 	for (const file of files) {
-		const root = rootOf(file, sideRoots);
+		const root = byFeature ? outermostSide(path.posix.dirname(file)) : rootOf(file, sideRoots);
 		if (root === undefined) {
 			errors.push(
-				`${file}: ${sourceRoots.join(", ")} holds three folders, server/, client/ and shared/, and nothing else: code goes in the one that runs it.`,
+				byFeature
+					? `${file}: it's in no server/, client/ or shared/ folder, so nothing says where it runs: put it in one, inside its feature's folder.`
+					: `${file}: ${sourceRoots.join(", ")} holds three folders, server/, client/ and shared/, and nothing else: code goes in the one that runs it.`,
 			);
 			continue;
 		}
