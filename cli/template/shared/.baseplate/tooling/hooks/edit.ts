@@ -69,6 +69,20 @@ export function reply(problems: string[], notes: string[]) {
 }
 
 /**
+ * Replies with what is found so far before the agent's tool ends this hook, after 30 seconds: that says nothing, which
+ * reads as "no problems", and also ends the ESLint server the hook started, so the next edit would wait as long again.
+ */
+export function answerInTime(found: () => string[], notes: string[]) {
+	const limit = Number(process.env.BASEPLATE_EDIT_HOOK_MS) || 25_000;
+	const late =
+		"What you just wrote isn't fully checked yet: that took longer than this hook has. `mise run check` tells what is left.";
+	setTimeout(() => {
+		reply(found(), [...notes, late]);
+		process.exit(0);
+	}, limit - performance.now()).unref();
+}
+
+/**
  * The skills to name for these written files. Claude Code, Cursor and Copilot load the path rules in
  * .claude/rules (and their copies) themselves, but only when their own tools touch a file: a file a
  * shell command wrote (`cat > file <<EOF`) loads none, and Codex and Gemini CLI have no such rules.
@@ -113,7 +127,7 @@ export function readEdit(): Edit | undefined {
 		: namedFiles(payload).map((file) => relativeTo(root, path.resolve(start, file)));
 	// What a checkout, pull or merge brings in is someone else's work.
 	if (changesTree(command)) return undefined;
-	if (wrote.length > 0) noteWrites(root);
+	noteWrites(root, wrote, sessionOf(payload));
 	const files = filesToCheck(wrote, root, root).filter((file) => fs.existsSync(path.join(root, file)));
 	const notes = skillNotes(root, wrote, payload);
 	if (runsCheck(command)) {

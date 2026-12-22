@@ -5,9 +5,9 @@ import path from "node:path";
 import { alreadyPassed, isMarkdown, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
 import { runWithin, spawnSync } from "../lib/spawn.ts";
 import { installPackages } from "./deps.ts";
-import { type Payload, readPayload } from "./payload.ts";
+import { type Payload, readPayload, sessionOf } from "./payload.ts";
 import { type Format, formatArg, GENERATED_FOLDERS, projectRoot } from "./project.ts";
-import { tookWrites } from "./written.ts";
+import { forgetWrites, mayHaveWritten } from "./written.ts";
 
 const CURSOR_FOLLOW_UPS = 3;
 // Every agent tool ends this hook after 180 s, without a word to the agent, and leaves the check running.
@@ -45,19 +45,13 @@ function clip(output: string, max: number): string {
  * files between stops (a stop on the same files as a failed one is let through before the check runs),
  * up to `MAX_BLOCKS` stops in a row.
  */
-export function failureOutput(
-	format: Format,
-	output: string,
-	{ wrote, blocks }: { wrote: boolean; blocks: number },
-): object | undefined {
+export function failureOutput(format: Format, output: string, blocks: number): object | undefined {
 	if (format !== "cursor" && blocks > MAX_BLOCKS) {
 		// Copilot has no message for the user; the agent's own reply has to say it.
 		if (format === "copilot") return undefined;
 		return { systemMessage: `The agent stopped, but \`mise run check\` still fails:\n${clip(output, 2000)}` };
 	}
-	const message = wrote
-		? `\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${clip(output, 6000)}`
-		: `\`mise run check\` fails, on files you haven't changed since you last stopped. Tell the user what fails, or fix it if they asked you to:\n${clip(output, 6000)}`;
+	const message = `\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${clip(output, 6000)}`;
 	switch (format) {
 		case "cursor":
 			return { followup_message: message };
@@ -115,11 +109,13 @@ if (import.meta.main) {
 	const root = projectRoot(start);
 	if (root === undefined) process.exit(0);
 	process.chdir(root);
-	const wrote = tookWrites(root);
+	const session = sessionOf(payload);
+	if (!mayHaveWritten(root, session)) process.exit(0);
 
-	if (changedFiles().length === 0) process.exit(0);
-	if (alreadyPassed(root, "files")) {
-		console.error("check: passed already on exactly these files; skipped");
+	const changed = changedFiles().length > 0;
+	if (!changed || alreadyPassed(root, "files")) {
+		if (changed) console.error("check: passed already on exactly these files; skipped");
+		forgetWrites(root, session);
 		process.exit(0);
 	}
 	const last = readFailedStop(readRecord(root, STOP_RECORD));
@@ -139,6 +135,7 @@ if (import.meta.main) {
 		break;
 	}
 	fs.writeFileSync(lastRun(root), "");
+	forgetWrites(root, session);
 	if (failure === undefined) {
 		if (last !== undefined) writeRecord(root, STOP_RECORD, "");
 		process.exit(0);
@@ -147,6 +144,6 @@ if (import.meta.main) {
 	const failed = stateId(root, "files") ?? tree;
 	const blocks = format !== "cursor" && payload.stop_hook_active === true ? (last?.blocks ?? 0) + 1 : 1;
 	if (failed !== undefined) writeRecord(root, STOP_RECORD, `${failed} ${blocks}`);
-	const output = failureOutput(format, failure, { wrote, blocks });
+	const output = failureOutput(format, failure, blocks);
 	if (output !== undefined) console.log(JSON.stringify(output));
 }

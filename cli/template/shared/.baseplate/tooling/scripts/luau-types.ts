@@ -10,7 +10,14 @@ const LUNE_TYPES = path.join(CACHE, "lune");
 
 const run = (command: string, args: string[], cwd?: string) => spawnSync(command, args, { cwd, encoding: "utf8" });
 
-const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+/** What a file holds; nothing when it isn't there or can't be read, so it is fetched again. */
+function read(file: string): string {
+	try {
+		return fs.readFileSync(file, "utf8");
+	} catch {
+		return "";
+	}
+}
 
 function versionOf(tool: string): string {
 	const probe = run(tool, ["--version"]);

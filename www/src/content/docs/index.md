@@ -22,7 +22,7 @@ npm create baseplate
 
 Baseplate sets the game up for coding agents such as Claude Code, Codex, Cursor, Copilot and Gemini CLI:
 
-- **One check.** `mise run check` lints, type-checks, runs the tests, renders the UI and starts the game, in seconds.
+- **One check.** `mise run check` lints, type-checks, runs the tests and the UI stories, and starts the game, in seconds.
 - **No Studio needed to test.** Tests run in an emulated engine, and UI renders to pictures offline.
 - **The agent plays the game.** `mise run play` runs it offline and reports every error. Press F8 while you play, and the agent replays that moment.
 - **Hooks keep it on track.** They run the check before the agent finishes, and stop it from publishing or touching live data.

@@ -14,6 +14,7 @@
 /*/base/.baseplate/tooling/hooks/commit-hook.test.ts
 /*/base/.baseplate/tooling/hooks/deps.test.ts
 /*/base/.baseplate/tooling/hooks/deps.ts
+/*/base/.baseplate/tooling/hooks/edit-and-stop.test.ts
 /*/base/.baseplate/tooling/hooks/edit.ts
 /*/base/.baseplate/tooling/hooks/generated.ts
 /*/base/.baseplate/tooling/hooks/guard-commands.test.ts
