@@ -31,7 +31,7 @@ Each problem comes with the command that fixes it.
 
 - **Pictures have no text.** Text is drawn with Studio's fonts. Install Studio, or on macOS and Linux set `R_INTERFACE_ROBLOX_CONTENT` to its `content` folder.
 - **Your own images and meshes are missing.** Set `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)).
-- **"r-interface found no graphics adapter".** On Linux without a GPU, install Mesa: `sudo apt-get install mesa-vulkan-drivers`.
+- **"No native GPU or software WGPU adapter is available".** On Linux without a GPU, install Mesa: `sudo apt-get install mesa-vulkan-drivers`.
 - **`mise run dev` asks for a place.** A game with several places needs one named: `mise run dev lobby`.
 
 ## Windows and WSL

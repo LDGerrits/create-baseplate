@@ -140,9 +140,11 @@ const timeout = args.some((arg) => arg === "--timeout" || arg.startsWith("--time
 	? []
 	: ["--timeout", `${STORY_SECONDS}`];
 fs.rmSync(OUT, { recursive: true, force: true });
+// Drawing finds nothing that running a story doesn't, and takes ten seconds without a graphics card.
+const pictures = check ? ["--no-png"] : [];
 const sweep = spawnSync(
 	"r-interface",
-	["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...timeout, ...args],
+	["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...timeout, ...pictures, ...args],
 	{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 );
 
@@ -174,20 +176,6 @@ if (report.records.length === 0) {
 	say(
 		`No stories found. Add a \`${typescript ? "<component>.story.tsx" : "<Component>.story.luau"}\` beside a component (see .agents/skills/build-ui/SKILL.md).`,
 	);
-	process.exit(0);
-}
-
-// Without a GPU or a software renderer (Mesa's Vulkan driver on Linux), r-interface can't draw at all. In CI
-// that's a setup error; elsewhere, as in a cloud session, the check says so and goes on.
-const noAdapter = report.records.some((record) => /WGPU adapter/i.test(record.failure ?? ""));
-if (check && noAdapter) {
-	const message =
-		"r-interface found no graphics adapter, so no story was rendered. On Linux, install mesa-vulkan-drivers.";
-	if (process.env.CI) {
-		console.log(`✗ ${message}`);
-		process.exit(1);
-	}
-	console.log(`! ${message}`);
 	process.exit(0);
 }
 
