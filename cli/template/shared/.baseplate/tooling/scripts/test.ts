@@ -18,6 +18,7 @@ import {
 	JEST_FAILED,
 	jestCounts,
 	LOOPED,
+	lastSpec,
 	waitIn,
 	withoutPassed,
 } from "./test-report.ts";
@@ -160,6 +161,7 @@ const ownLines = (text: string) => {
 };
 
 interface Outcome {
+	run: Run;
 	output: EngineLine[];
 	summary: EngineSummary;
 	problems: string[];
@@ -168,44 +170,50 @@ interface Outcome {
 	seconds: string;
 }
 
-/** Runs one harness in r-engine; a string says why r-engine gave no summary. */
-function execute(run: Run): Outcome | string {
-	const started = performance.now();
+/** Runs each harness in an engine of its own, side by side in one r-engine; the outcomes keep the runs' order. */
+function execute(runs: Run[], workers?: number): Outcome[] {
 	// The specs run together in one engine, so a long suite gets longer.
-	const limit = run.test !== undefined ? ENGINE_SECONDS : ENGINE_SECONDS + 5 * specFiles.length;
-	const engine = runEngine(
-		"r-engine",
-		["run", "--rojo", project, "--load-string", "--harness", run.harness, ...run.args],
-		limit,
-	);
-	const seconds = ((performance.now() - started) / 1000).toFixed(2);
-	const stopped = stoppedEarly(engine, "r-engine", limit);
-	if (stopped !== undefined) return stopped;
-
-	let summary: EngineSummary;
+	const limitOf = (run: Run) => (run.test !== undefined ? ENGINE_SECONDS : ENGINE_SECONDS + 5 * specFiles.length);
+	const jobs = runs.map((run) => ({
+		id: run.name,
+		args: [
+			...["--rojo", project, "--load-string", "--harness", run.harness],
+			...["--max-wall-seconds", `${limitOf(run)}`, ...run.args],
+		],
+	}));
+	const limit = runs.reduce((sum, run) => sum + limitOf(run), 0);
+	const engine = runEngine("r-engine", ["run", "--batch", "-"], limit, JSON.stringify({ workers, jobs }));
+	let results: { code: number; wallSeconds?: number; error?: string; summary?: EngineSummary }[];
 	try {
-		summary = JSON.parse(engine.stdout);
+		results = JSON.parse(engine.stdout).results;
 	} catch {
-		return engine.error === undefined
-			? `r-engine printed no summary (exit ${engine.status})\n${engine.stderr.trim()}`
-			: `couldn't start r-engine (${engine.error.message}); run the tests through mise: \`mise run test\``;
+		const why =
+			stoppedEarly(engine, "r-engine", limit) ??
+			(engine.error === undefined
+				? `r-engine printed no summary (exit ${engine.status})\n${engine.stderr.trim()}`
+				: `couldn't start r-engine (${engine.error.message}); run the tests through mise: \`mise run test\``);
+		console.log(`✗ ${why}`);
+		process.exit(1);
 	}
-
-	const output = summary.output ?? [];
-	const neverDone =
-		run.test !== undefined && summary.status !== "error" && !output.some((line) => line.message === "@done");
-	const unemulated = (summary.unemulated ?? []).map((u) =>
-		u.first === null ? u.member : `${u.member} at ${withSources(u.first.replace(/^\[string "(.+)"\]/, "$1"))}`,
-	);
-	const problems = [
-		summary.status === "error" && (summary.failure ?? "the harness failed"),
-		summary.errors > 0 && (summary.errors === 1 ? "a script error" : `${summary.errors} script errors`),
-		unemulated.length > 0 &&
-			`reached what r-engine doesn't emulate (${unemulated.join(", ")}); test that in a *.engine.spec`,
-		neverDone && `the test didn't end in its ${E2E_SECONDS} simulated seconds`,
-	].filter((problem): problem is string => typeof problem === "string");
-	if (engine.status !== 0 && problems.length === 0) problems.push(`r-engine exited ${engine.status}`);
-	return { output, summary, problems, unemulated, neverDone, seconds };
+	return runs.map((run, index) => {
+		const { code = 1, wallSeconds = 0, error, summary: given } = results[index] ?? {};
+		const summary = given ?? { status: "error", failure: error ?? "r-engine gave no summary", errors: 0 };
+		const output = summary.output ?? [];
+		const neverDone =
+			run.test !== undefined && summary.status !== "error" && !output.some((line) => line.message === "@done");
+		const unemulated = (summary.unemulated ?? []).map((u) =>
+			u.first === null ? u.member : `${u.member} at ${withSources(u.first.replace(/^\[string "(.+)"\]/, "$1"))}`,
+		);
+		const problems = [
+			summary.status === "error" && (summary.failure ?? "the harness failed"),
+			summary.errors > 0 && (summary.errors === 1 ? "a script error" : `${summary.errors} script errors`),
+			unemulated.length > 0 &&
+				`reached what r-engine doesn't emulate (${unemulated.join(", ")}); test that in a *.engine.spec`,
+			neverDone && `the test didn't end in its ${E2E_SECONDS} simulated seconds`,
+		].filter((problem): problem is string => typeof problem === "string");
+		if (code !== 0 && problems.length === 0) problems.push(`r-engine exited ${code}`);
+		return { run, output, summary, problems, unemulated, neverDone, seconds: wallSeconds.toFixed(2) };
+	});
 }
 
 /**
@@ -217,36 +225,30 @@ function tryEngineSpecs(): number {
 		(file) => filter.testPathPattern === undefined || new RegExp(filter.testPathPattern).test(sourceOf(file)),
 	);
 	const passing: string[] = [];
-	for (const file of picked) {
-		const name = path.basename(file, ".luau");
-		const shown = sourceOf(file);
-		const outcome = execute(
-			jestRun(shown, {
+	const outcomes = execute(
+		picked.map((file) =>
+			jestRun(sourceOf(file), {
 				engineSpecs: true,
-				testPathPattern: `[/.]${name.replaceAll(".", "\\.")}$`,
+				testPathPattern: `[/.]${path.basename(file, ".luau").replaceAll(".", "\\.")}$`,
 				...(filter.testNamePattern === undefined ? {} : { testNamePattern: filter.testNamePattern }),
 			}),
-		);
-		if (typeof outcome === "string") {
-			console.log(`✗ ${shown}: ${outcome}`);
+		),
+	);
+	for (const { run, output, problems, unemulated, seconds } of outcomes) {
+		const counts = jestCounts(output);
+		if (problems.length === 0 && counts !== undefined && counts.passed > 0) {
+			passing.push(run.name);
+			console.log(`✓ ${run.name}: ${counts.detail} in r-engine (${seconds}s)`);
 			continue;
 		}
-		const counts = jestCounts(outcome.output);
-		if (outcome.problems.length === 0 && counts !== undefined && counts.passed > 0) {
-			passing.push(shown);
-			console.log(`✓ ${shown}: ${counts.detail} in r-engine (${outcome.seconds}s)`);
-			continue;
-		}
-		const cause = causeIn(outcome.output);
+		const cause = causeIn(output);
 		const why =
-			outcome.unemulated.length > 0
-				? `reaches what r-engine doesn't emulate: ${outcome.unemulated.join(", ")}`
+			unemulated.length > 0
+				? `reaches what r-engine doesn't emulate: ${unemulated.join(", ")}`
 				: cause !== undefined
 					? withSources(plain(cause.message).split("\n")[0] ?? "")
-					: counts === undefined || counts.passed + counts.failed === 0
-						? "Jest found no test in it"
-						: outcome.problems.join("; ");
-		console.log(`· ${shown}: still needs Roblox (${why})`);
+					: problems.join("; ") || "Jest found no test in it";
+		console.log(`· ${run.name}: still needs Roblox (${why})`);
 	}
 	if (passing.length > 0)
 		console.log(
@@ -260,15 +262,11 @@ function tryEngineSpecs(): number {
  * more, alone. What a client asks of it is missing there, and a test that waits for that stops early.
  */
 function profileServer(test: string) {
-	const outcome = execute(e2eRun(test, ["--run-context", "server", ...profiling(test, "server")]));
+	const [outcome] = execute([e2eRun(test, ["--run-context", "server", ...profiling(test, "server")])]);
 	const summary = (side: Side) => shown(path.join(profileOf(test, side), "summary.txt"));
 	console.log(`  Where the client's script time went: ${summary("client")}`);
-	if (typeof outcome === "string") {
-		console.log(`  Couldn't profile the server: ${outcome}`);
-		return;
-	}
 	console.log(`  Where the server's went, run again without the client: ${summary("server")}`);
-	if (outcome.neverDone || outcome.summary.errors > 0 || outcome.summary.status === "error") {
+	if (outcome === undefined || outcome.neverDone || outcome.summary.errors > 0 || outcome.summary.status === "error") {
 		console.log(
 			"  The test's server waits for its client, so that profile covers a part of it. To measure the server, write a test whose server does the work by itself.",
 		);
@@ -290,15 +288,8 @@ if (runs.length === 0 && !model.multiPlace && !filtered) {
 }
 let failed = 0;
 let ran = 0;
-for (const run of runs) {
-	const outcome = execute(run);
-	if (typeof outcome === "string") {
-		failed++;
-		console.log(`✗ ${run.name}: ${outcome}`);
-		continue;
-	}
-	const { output, summary, problems, neverDone, seconds } = outcome;
-
+// A profile times its test, so nothing runs beside it.
+for (const { run, output, summary, problems, neverDone, seconds } of execute(runs, profile ? 1 : undefined)) {
 	const counts = jestCounts(output);
 	// Tests a name filter leaves out count as skipped in the total, so count what ran.
 	ran += counts ? counts.passed + counts.failed : 1;
@@ -321,15 +312,26 @@ for (const run of runs) {
 		const [, ...more] = lead.message.split("\n");
 		for (const text of [frames(more.join("\n")), frames(lead.trace)])
 			if (text !== "") console.log(`  ${side(lead)}${text.replaceAll("\n", "\n    ")}`);
-		if (LOOPED.test(lead.message))
+		if (LOOPED.test(lead.message)) {
 			console.log("  A script ran on without yielding: a loop needs a `task.wait()` in it, or an end it reaches.");
+			const last = lastSpec(output);
+			if (last !== undefined && NOT_OURS.test(lead.message)) {
+				const during = last.test === "" ? "as it loaded" : `in the test "${last.test}"`;
+				console.log(
+					`  It ran in ${sourceOf(scripts.get(last.spec) ?? last.spec)}, ${during}; the tests after it didn't run.`,
+				);
+			}
+		}
 	}
+	const followed = new Set([lead?.message]);
 	for (const line of withoutPassed(output)) {
 		if (line === lead || line.message === "@done" || line.message.startsWith("@jest ") || line.message === JEST_FAILED)
 			continue;
 		if (PROFILESTORE_NOISE.test(line.message)) continue;
 		if (followsFrom(lead, line)) {
-			if (line.message !== lead?.message) console.log(`  ${side(line)}then ${told(line.message.split("\n")[0] ?? "")}`);
+			// A script that loops on after it was stopped raises the same error again and again.
+			if (!followed.has(line.message)) console.log(`  ${side(line)}then ${told(line.message.split("\n")[0] ?? "")}`);
+			followed.add(line.message);
 			continue;
 		}
 		const kind = line.kind === "print" ? "" : `${line.kind}: `;

@@ -2,55 +2,40 @@ import fs from "node:fs";
 import path from "node:path";
 import { type GameModel, gameModel } from "../lib/game.ts";
 import { spawnSync } from "../lib/spawn.ts";
-import { GENERATED, type Payload } from "./guard.ts";
+import { GENERATED } from "./generated.ts";
+import { cacheFile, GENERATED_FOLDERS, writeCache } from "./project.ts";
 import { base, commandsIn, commandWords, gitCommand } from "./shell-words.ts";
 
 const HALF_THE_EDIT_HOOKS_TIMEOUT_MS = 15_000;
-
-// Each agent tool's shell tool: Claude Code's Bash and PowerShell (Windows), Codex's Bash, Gemini
-// CLI's run_shell_command, Copilot's bash and powershell, Cursor's Shell and its afterShellExecution hook.
-export const SHELL_TOOLS = /^(Bash|bash|PowerShell|powershell|run_shell_command|Shell|shell)$/;
-
-export const isShell = (payload: Payload) =>
-	SHELL_TOOLS.test(payload.tool_name ?? payload.toolName ?? "") ||
-	// Cursor's own hook for shell commands names no tool.
-	/ShellExecution$/.test(payload.hook_event_name ?? "");
 
 /**
  * Where the time before this project's last shell command is kept: inside the game, so its time and
  * the written files' come from the same filesystem's clock (a game under /mnt/c on WSL has another).
  */
-const stampFile = (root: string) =>
-	path.join(root, ".baseplate", "tooling", "node_modules", ".cache", "baseplate-shell-started");
+const stampFile = (root: string) => cacheFile(root, "baseplate-shell-started");
 
-export function stampShell(root: string) {
-	try {
-		fs.mkdirSync(path.dirname(stampFile(root)), { recursive: true });
-		fs.writeFileSync(stampFile(root), "");
-	} catch {}
-}
+export const stampShell = (root: string) => writeCache(stampFile(root));
 
 export const shellStarted = (root: string) => fs.statSync(stampFile(root), { throwIfNoEntry: false })?.mtimeMs;
 
-const writesFile = (root: string) =>
-	path.join(root, ".baseplate", "tooling", "node_modules", ".cache", "baseplate-agent-wrote");
+/**
+ * A file that is there while a session has written files its stop hook hasn't checked. Each session has its own, since
+ * several agents can work in one folder: one that only read isn't sent back for what another is halfway through.
+ * Writes that name no session, as Cursor's don't, may be any session's.
+ */
+const writesFile = (root: string, session = "any") =>
+	cacheFile(root, path.join("baseplate-wrote", encodeURIComponent(session)));
 
-/** Notes that the agent wrote files, for the stop hook to tell its own changes from others'. */
-export function noteWrites(root: string) {
-	try {
-		fs.mkdirSync(path.dirname(writesFile(root)), { recursive: true });
-		fs.writeFileSync(writesFile(root), "");
-	} catch {}
+export function noteWrites(root: string, written: string[], session: string | undefined) {
+	const inGame = written.some((file) => !file.startsWith("../") && !path.isAbsolute(file));
+	if (inGame) writeCache(writesFile(root, session));
 }
 
-/** Whether the agent wrote files since the last stop, which this stop takes. */
-export function tookWrites(root: string): boolean {
-	try {
-		fs.rmSync(writesFile(root));
-		return true;
-	} catch {
-		return false;
-	}
+export const mayHaveWritten = (root: string, session: string | undefined) =>
+	session === undefined || fs.existsSync(writesFile(root, session)) || fs.existsSync(writesFile(root));
+
+export function forgetWrites(root: string, session: string | undefined) {
+	for (const file of [writesFile(root, session), writesFile(root)]) fs.rmSync(file, { force: true });
 }
 
 export const runsCheck = (command: string) =>
@@ -80,16 +65,6 @@ export function changesTree(command: string): boolean {
 
 export const movesFiles = (command: string) => /(^|[;&|(]|\n)\s*(git\s+)?(mv|rm)\s/.test(command);
 const SOURCES = ["src", "tests", "world", "projects", "scripts", ".agents"];
-const SKIPPED = new Set([
-	"node_modules",
-	"out",
-	"include",
-	"build",
-	"dist",
-	"Packages",
-	"ServerPackages",
-	"DevPackages",
-]);
 
 const ROOT_FILES_ONLY = "";
 
@@ -110,7 +85,7 @@ export function writtenSince(
 		for (const entry of entries) {
 			const relative = dir === ROOT_FILES_ONLY ? entry.name : `${dir}/${entry.name}`;
 			if (entry.isDirectory()) {
-				if (dir !== ROOT_FILES_ONLY && !SKIPPED.has(entry.name)) walk(relative);
+				if (dir !== ROOT_FILES_ONLY && !GENERATED_FOLDERS.has(entry.name)) walk(relative);
 			} else if (
 				entry.isFile() &&
 				(fs.statSync(path.join(root, relative), { throwIfNoEntry: false })?.mtimeMs ?? 0) >= since
@@ -127,7 +102,7 @@ export function writtenSince(
 
 export function lockTools(root: string, written: string[]): string[] {
 	if (!written.includes("mise.toml")) return [];
-	const stamp = path.join(root, ".baseplate", "tooling", "node_modules", ".cache", "baseplate-mise-toml");
+	const stamp = cacheFile(root, "baseplate-mise-toml");
 	let text = "";
 	try {
 		text = fs.readFileSync(path.join(root, "mise.toml"), "utf8");
@@ -139,10 +114,7 @@ export function lockTools(root: string, written: string[]): string[] {
 		timeout: HALF_THE_EDIT_HOOKS_TIMEOUT_MS,
 	});
 	if (run.status === 0) {
-		try {
-			fs.mkdirSync(path.dirname(stamp), { recursive: true });
-			fs.writeFileSync(stamp, text);
-		} catch {}
+		writeCache(stamp, text);
 		return [];
 	}
 	const said = `${run.stdout ?? ""}${run.stderr ?? ""}`

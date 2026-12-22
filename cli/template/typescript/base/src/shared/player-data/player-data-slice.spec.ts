@@ -8,7 +8,7 @@ describe("playerDataSlice", () => {
 		slice.loadPlayerData("a", DEFAULT_PLAYER_DATA);
 		slice.addCoins("a", 3);
 		slice.addCoins("b", 3);
-		expect(slice.getState()).toEqual({ a: { coins: 3 } });
+		expect(slice.getState()).toEqual({ a: { ...DEFAULT_PLAYER_DATA, coins: 3 } });
 	});
 
 	it("sends a player only the changes to their own data", () => {
@@ -24,7 +24,9 @@ describe("playerDataSlice", () => {
 	});
 
 	it("hydrates a player with only their own data", () => {
-		expect(ownPlayerData("a", { a: { coins: 1 }, b: { coins: 2 } })).toEqual({ a: { coins: 1 } });
-		expect(ownPlayerData("c", { a: { coins: 1 } })).toEqual({});
+		const a = { ...DEFAULT_PLAYER_DATA, coins: 1 };
+		const b = { ...DEFAULT_PLAYER_DATA, coins: 2 };
+		expect(ownPlayerData("a", { a, b })).toEqual({ a });
+		expect(ownPlayerData("c", { a })).toEqual({});
 	});
 });

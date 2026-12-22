@@ -30,3 +30,24 @@ export function hintsFor(output: string, mountedIn = "default.project.json"): st
 		.filter(([pattern]) => pattern.test(output))
 		.map(([, hint]) => `Hint: ${hint}`);
 }
+
+const UNTYPED = /error typed|type error|be resolved|of type `any`|any value in/;
+
+/**
+ * A failed step's output without the task's own lines, and lint's without the unsafe values ESLint finds
+ * wherever a type is missing, which go once the code compiles.
+ */
+export function ownProblems(step: string, output: string, failed: string[]): string {
+	if (step === "compile") {
+		const errors = output.replace(/^( *sloptor v.*| *Failed .* {2}· .*|\[compile\] ERROR task failed)$/gm, "").trim();
+		return errors === "" ? output : errors;
+	}
+	if (step !== "lint" || !failed.includes("compile")) return output;
+	const lines = output.split("\n");
+	const own = lines.filter((line) => !UNTYPED.test(line));
+	if (own.length === lines.length) return output;
+	const kept = own.filter((line) => line !== "" && !line.startsWith("✖ "));
+	return [...kept, `${lines.length - own.length} more where a type is missing: fix what compile reports first.`].join(
+		"\n",
+	);
+}

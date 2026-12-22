@@ -24,22 +24,12 @@ jobs:
           persist-credentials: false
           # A pull request's checkout is a merge commit; its two parents are the base and the branch.
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
-      # r-interface renders the stories in the check; GitHub's Linux machines have no GPU, so it needs Mesa's software
-      # Vulkan driver. It installs while the rest sets up; `wait` blocks until it is done.
-      - id: mesa
-        run: sh .baseplate/tooling/scripts/mesa.sh key >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/mesa-debs
-          key: ${{ steps.mesa.outputs.key }}
-      - run: sh .baseplate/tooling/scripts/mesa.sh start
       - id: mise
         run: bash .agents/hooks/cloud-setup.sh --pin >> "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: ${{ steps.mise.outputs.version }}
       - run: mise run install
-      - run: sh .baseplate/tooling/scripts/mesa.sh wait
       - run: mise run ci
       # GitHub can't show the world's .rbxm files, so a reviewer reads them here, as rbx-merge's text.
       - name: Summarise world changes

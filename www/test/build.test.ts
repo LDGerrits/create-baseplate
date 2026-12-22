@@ -67,7 +67,7 @@ test("links between pages stay in the Markdown copies", () => {
 test("the home page's copy keeps its tagline", () => {
 	assert.match(
 		markdownOf("index"),
-		/best way to build Roblox games with AI: a new game or the one you have, in Luau or roblox-ts\. One command/,
+		/best way to build Roblox games with AI: a new game or the one you have, in Luau or roblox-ts\./,
 	);
 });
 

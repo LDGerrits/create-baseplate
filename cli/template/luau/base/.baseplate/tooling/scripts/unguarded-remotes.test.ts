@@ -30,6 +30,13 @@ test("isn't fooled by indexing, spacing or strings holding --", () => {
 	}
 });
 
+test("trusts-client marks a handler that checks what it gets itself", () => {
+	const connect = "remote.OnServerEvent:Connect(handler)";
+	const of = (code: string) => unguardedRemotes(new Map([["src/features/shop/server/ShopService.luau", code]]));
+	assert.deepEqual(of(`-- trusts-client: the handler checks the item and its price\n${connect}`), []);
+	assert.equal(of(`-- trusts-client:\n${connect}`).length, 1);
+});
+
 test("ignores remotes named in comments", () => {
 	const code = "-- never use remote.OnServerEvent directly\n--[[ OnServerInvoke ]]\nlocal x = 1";
 	assert.deepEqual(unguardedRemotes(new Map([["src/features/shop/server/ShopService.luau", code]])), []);
@@ -97,6 +104,16 @@ test("lets a Remo remote through when the line above says why it trusts the clie
 	assert.deepEqual(remoProblems(trusted), []);
 });
 
+test("flags a createRemotes it can't read rather than passing it unchecked", () => {
+	for (const code of [
+		"local remotes: Remotes = Remo.createRemotes{ buy = Remo.remote(t.integer) }",
+		"local createRemotes = Remo.createRemotes\nlocal remotes: Remotes = createRemotes({})",
+		"local remotes: Remotes = remo.createRemotes({})",
+	]) {
+		assert.match(remoProblems(code).join("\n"), /:1: the check only reads .* written `Remo\.createRemotes/, code);
+	}
+});
+
 test("flags Remo.createRemotes with no Remotes type", () => {
 	const untyped = "local remotes = Remo.createRemotes({\n\tbuy = Remo.remote(t.integer),\n})";
 	assert.match(remoProblems(untyped)[0] ?? "", /:1: Remo\.createRemotes has no Remotes type/);
@@ -153,4 +170,18 @@ test("flags a remote clients send that createRemotes doesn't declare where the c
 local remotes: Remotes = Remo.createRemotes({ shop = makeShop() })
 `;
 	assert.match(remoProblems(code)[0] ?? "", /can't find where the remote "shop\.buy"/);
+});
+
+test("reads every set of remotes a file creates", () => {
+	const set = (name: string, buy: string) =>
+		`type ${name} = { ${name}Buy: Remo.ClientToServer<number> }
+local ${name}: ${name} = Remo.createRemotes({ ${name}Buy = ${buy} })
+`;
+	const guarded = "Remo.remote(t.number).middleware(Remo.throttleMiddleware(1))";
+	assert.deepEqual(remoProblems(set("Shop", guarded) + set("Pets", guarded)), []);
+	const second = remoProblems(set("Shop", guarded) + set("Pets", "Remo.remote(t.number)"));
+	assert.equal(second.length, 1);
+	assert.match(second[0] ?? "", /:4: the remote "PetsBuy" .* no throttle/);
+	const hidden = remoProblems(`${set("Shop", guarded)}local create = Remo.createRemotes\nlocal pets = create({})\n`);
+	assert.match(hidden.join("\n"), /:3: the check only reads/);
 });

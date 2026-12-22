@@ -132,8 +132,8 @@ export interface HookProbe {
 	guard: string[];
 	/** What the edit hook says about a file with a problem. */
 	edits: string[];
-	/** What the stop hook says while that file is there: not asked on Windows. */
-	stop?: string;
+	/** What the stop hook says while that file is there. */
+	stop: string;
 	/** Whether the edit hook's ESLint server is up after its first call: a Luau game has none. */
 	listening?: boolean;
 }
@@ -150,8 +150,7 @@ export function hookFailure(
 	const missed = edits.find((answer) => !answer.includes(PROBLEM[language]));
 	if (missed !== undefined) return `the edit hook didn't report the problem in a file: ${said(missed)}`;
 	if (listening === false) return "the edit hook's ESLint server wasn't listening after the first call";
-	if (stop !== undefined && !stop.includes('"block"'))
-		return `the stop hook didn't hand over the failing check: ${said(stop)}`;
+	if (!stop.includes('"block"')) return `the stop hook didn't hand over the failing check: ${said(stop)}`;
 	return undefined;
 }
 
@@ -360,12 +359,14 @@ function placesIn(dir: string): string[] {
 async function probeHooks(dir: string, language: Batch["language"]): Promise<HookProbe> {
 	// Cursor and Copilot start hooks in PowerShell on Windows, Claude Code in Git Bash.
 	const shells = process.platform === "win32" ? ["sh", "powershell.exe"] : ["sh", "sh"];
+	// As on someone's own machine: with CI set, the stop hook's check would also repeat the tooling's own tests.
+	const env = { ...process.env, CI: undefined };
 	const ask = (shell: string, hook: string, payload: object) => {
 		const command = `.agents/hooks/run ${hook} claude`;
 		const { stdout, stderr, error } = spawnSync(
 			shell,
 			shell === "sh" ? ["-c", command] : ["-NoProfile", "-Command", command],
-			{ cwd: dir, input: JSON.stringify({ ...payload, cwd: dir }), encoding: "utf8", timeout: 180_000 },
+			{ cwd: dir, env, input: JSON.stringify({ ...payload, cwd: dir }), encoding: "utf8", timeout: 180_000 },
 		);
 		console.log(`${shell} ${command}\n${stdout}${stderr}${error?.message ?? ""}`);
 		return stdout ?? "";
@@ -388,8 +389,7 @@ async function probeHooks(dir: string, language: Batch["language"]): Promise<Hoo
 		const edits = [ask(first, "edited.ts", write)];
 		const listening = language === "typescript" ? await eslintListening(dir) : undefined;
 		edits.push(ask(second, "edited.ts", write));
-		// On a Windows runner the check this starts didn't end within eight minutes, for a reason not found yet.
-		const stop = process.platform === "win32" ? undefined : ask("sh", "check.ts", { hook_event_name: "Stop" });
+		const stop = ask("sh", "check.ts", { hook_event_name: "Stop" });
 		return { guard, edits, listening, stop };
 	} finally {
 		fs.rmSync(folder, { recursive: true, force: true });

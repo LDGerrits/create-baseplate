@@ -2,5 +2,8 @@ std = "roblox"
 exclude = ["Packages/**", "ServerPackages/**", "DevPackages/**", "**/node_modules/**"]
 
 [lints]
-# luau-lsp's LocalUnused reports an unused local too, in the check and the editor.
+# luau-lsp reports these too, in the check and the editor.
+ifs_same_cond = "allow"
+shadowing = "allow"
+undefined_variable = "allow"
 unused_variable = "allow"

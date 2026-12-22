@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { jsonText } from "../../base/json-text.ts";
 import { replaceExact, replaceSection } from "../../base/text-edit.ts";
 import { type AddOnChoices, type Managed, managedOf } from "../add-ons/questions.ts";
 import {
@@ -82,10 +83,9 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 		);
 		fs.writeFileSync(path.join(placeDir, "rbx-forge.config.ts"), managed === "full" ? worldForgeConfig(forge) : forge);
 		fs.writeFileSync(path.join(placeDir, "default.project.json"), placeProject(base, name, place, "typescript"));
-		const json = (value: unknown) => `${JSON.stringify(value, undefined, "\t")}\n`;
 		fs.writeFileSync(
 			at(`tsconfig.${place}.json`),
-			json({
+			jsonText({
 				extends: "./tsconfig.json",
 				compilerOptions: {
 					rootDir: "projects",
@@ -101,7 +101,7 @@ export function makeMultiPlaceTypeScript(dir: string, name: string, choices: Add
 		);
 		fs.writeFileSync(
 			path.join(placeDir, "tsconfig.json"),
-			json({ extends: `../../tsconfig.${place}.json`, references: [{ path: "../../.baseplate/tooling" }] }),
+			jsonText({ extends: `../../tsconfig.${place}.json`, references: [{ path: "../../.baseplate/tooling" }] }),
 		);
 	}
 

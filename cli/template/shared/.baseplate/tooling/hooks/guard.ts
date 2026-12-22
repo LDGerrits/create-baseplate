@@ -1,8 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
-import { type GameSettings, gameProjectOf, gameRoot, gameSettings, languageOf, RECORD_FILE } from "../lib/game.ts";
+import { type GameSettings, gameSettings, RECORD_FILE } from "../lib/game.ts";
 import { checkKnownRaised, checkOffAdded } from "../lib/rules.ts";
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
+import { generatedFiles, TYPESCRIPT } from "./generated.ts";
+import {
+	commandOf,
+	isShell,
+	namedFiles,
+	type Payload,
+	patchOf,
+	readPayload,
+	startOf,
+	toolInput,
+	toolOf,
+} from "./payload.ts";
 import { type Format, formatArg, projectRoot, realPath } from "./project.ts";
 import { showsSecret } from "./secrets.ts";
 import {
@@ -16,84 +28,7 @@ import {
 	runsScript,
 } from "./shell-words.ts";
 import { writesTooling } from "./tooling-writes.ts";
-import { isShell, stampShell } from "./written.ts";
-
-export interface Payload {
-	cwd?: string;
-	session_id?: string; // Claude Code, Codex and Gemini CLI
-	sessionId?: string; // Copilot
-	transcript_path?: string; // Claude Code, Codex and Gemini CLI: the session so far, as JSON lines
-	hook_event_name?: string;
-	tool_name?: string; // Claude Code, Codex, Cursor and Gemini CLI
-	tool_input?: Record<string, unknown>;
-	toolName?: string; // Copilot
-	toolArgs?: unknown; // Copilot: the arguments, as an object or a JSON string
-	command?: string; // Cursor's beforeShellExecution
-	file_path?: string; // Cursor's beforeReadFile
-	workspace_roots?: string[]; // Cursor
-}
-
-const TYPESCRIPT = languageOf(gameRoot()) === "typescript";
-
-function generatedFiles(settings: GameSettings): [RegExp, string][] {
-	const world = settings.managed === "full";
-	return [
-		[/^(projects\/[^/]+\/)?build\//, "builds write it: run `mise run build` or `mise run check`"],
-		...(TYPESCRIPT
-			? ([[/^(out|include)\//, "the compiler writes it: edit its TypeScript source and run `mise run check`"]] as [
-					RegExp,
-					string,
-				][])
-			: []),
-		TYPESCRIPT
-			? [/^node_modules\//, "pnpm writes it: `pnpm add <package>`, or a patch with `pnpm patch`"]
-			: [/^node_modules\//, "the project's package manager writes it from its package.json: run `mise run install`"],
-		...(TYPESCRIPT
-			? []
-			: ([
-					[
-						/^(Packages|ServerPackages|DevPackages)\//,
-						"Wally installs it from wally.toml: add or change the package there and run `mise run install`",
-					],
-					[/^wally\.lock$/, "Wally writes it: change wally.toml and run `mise run install`"],
-					[
-						/^\.luau-lsp\//,
-						".baseplate/tooling/scripts/packages.ts fetches it for the pinned luau-lsp: run `mise run generate`",
-					],
-				] as [RegExp, string][])),
-		[
-			settings.template ? /^\.baseplate\/(?!tooling\/|project\.json$)/ : /^\.baseplate\/(?!project\.json$)/,
-			"it is Baseplate's: its tooling, which `mise run upgrade` replaces whole, and its records. To change what the check does, ask the user: the game's settings are in .baseplate/project.json and the game's own tasks in mise.toml, which take precedence over Baseplate's",
-		],
-		[
-			settings.adopted
-				? /^baseplate\.(game|test)\.project\.json$/
-				: world
-					? /^((projects\/[^/]+\/)?(game|test|world)|test\.[^/]+)\.project\.json$/
-					: /^((projects\/[^/]+\/)?(game|test)|test\.[^/]+)\.project\.json$/,
-			`.baseplate/tooling/scripts/game-project.ts writes it from ${TYPESCRIPT ? (settings.adopted ? "the project's own project file" : "default.project.json") : "the code's project file"}${world ? " and world/" : ""}: run \`mise run check\``,
-		],
-		...(TYPESCRIPT
-			? world
-				? ([
-						[
-							/(^|\/)world\.d\.ts$/,
-							"`mise run generate` writes it from world/: change world/ and run `mise run check`",
-						],
-					] as [RegExp, string][])
-				: []
-			: ([
-					[
-						/^(projects\/[^/]+\/)?sourcemap\.json$/,
-						`Rojo writes it from ${gameProjectOf(gameRoot())} for luau-lsp: change the code${world ? " or world/" : ""} and run \`mise run generate\``,
-					],
-				] as [RegExp, string][])),
-	];
-}
-
-const SETTINGS = gameSettings(gameRoot());
-
-export const GENERATED = generatedFiles(SETTINGS);
+import { stampShell } from "./written.ts";
 
 // A glob counts too, as Gemini's read_many_files takes: `.env*` or `.env.*` reaches the keys.
 const isSecretFile = (file: string) => /(^|[/\\])\.env(\.(?!example$)[\w.*-]+|\*+)?$/.test(file);
@@ -126,8 +61,8 @@ const SHOWS = new Set([
  * mise's own arguments count, not those after `--`, which go to the task. Only a command that runs
  * mise counts, not text that names it (a commit message, a pull request's body, an `echo`).
  */
-function publishes(command: string, commands: Placed[]): boolean {
-	if (runsScript(command, "publish.ts")) return true;
+function publishes(commands: Placed[]): boolean {
+	if (runsScript(commands, "publish.ts")) return true;
 	return commands.some(({ words: [first = "", ...rest] }) => {
 		const name = base(first);
 		if (name === "rojo") return rest.find((word) => !word.startsWith("-")) === "upload";
@@ -164,12 +99,11 @@ function skipsCommitHook(commands: Placed[]): "verify" | "hook" | undefined {
 }
 
 function checkCommand(
-	command: string,
 	{ everywhere, here }: { everywhere: Placed[]; here: Placed[] },
 	root: string,
 	settings: GameSettings,
 ): string | undefined {
-	if (publishes(command, everywhere)) {
+	if (publishes(everywhere)) {
 		return settings.managed === "full"
 			? "Publishing replaces the game players join. Only a person publishes, with `mise run publish` or a tag (see `mise run doc publishing`): tell the user it's ready."
 			: "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready.";
@@ -180,17 +114,15 @@ function checkCommand(
 	}
 	// The rest is about this project, not another one the agent works in.
 	const commands = here.map(({ words }) => words);
+	const acting = commands.filter(([first = ""]) => !SHOWS.has(base(first)));
 	const skipped = skipsCommitHook(here);
 	if (skipped === "verify") {
 		return "The commit hook runs the check on what you commit; commit without --no-verify, and fix what it reports.";
 	}
-	if (
-		runsScript(command, "baseline.ts") ||
-		commands.some(([first = "", ...rest]) => !SHOWS.has(base(first)) && rest.includes("--baseline"))
-	) {
+	if (runsScript(everywhere, "baseline.ts") || acting.some((words) => words.includes("--baseline"))) {
 		return ".baseplate/tooling/scripts/baseline.ts makes the check let through what fails now, which is the user's call: fix what the check reports, or ask the user.";
 	}
-	if (runsScript(command, "with-env.ts")) {
+	if (runsScript(everywhere, "with-env.ts")) {
 		return ".baseplate/tooling/scripts/with-env.ts hands .env's keys to the command after it; only mise's tasks run it. Run the task that needs them (`mise run test:engine`, `ui`, `errors`), or ask the user.";
 	}
 	if (skipped === "hook") return "Leave the commit hook on; commit normally and fix what it reports.";
@@ -240,16 +172,14 @@ function checkCommand(
 			: "Run the project's tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
 	}
 	if (
-		commands.some(
-			(words) =>
-				!SHOWS.has(base(words[0] ?? "")) &&
-				words
-					.slice(0, 3)
-					.some(
-						(word, i) =>
-							["forge", "rbx-forge"].includes(base(word)) &&
-							/^(up|start|down|restart|stop|open)$/.test(words[i + 1] ?? ""),
-					),
+		acting.some((words) =>
+			words
+				.slice(0, 3)
+				.some(
+					(word, i) =>
+						["forge", "rbx-forge"].includes(base(word)) &&
+						/^(up|start|down|restart|stop|open)$/.test(words[i + 1] ?? ""),
+				),
 		)
 	) {
 		const studio =
@@ -269,42 +199,9 @@ function checkCommand(
 	return undefined;
 }
 
-// Codex reports file edits as an apply_patch command; its file names follow these markers.
-export const patched = (patch: string) =>
-	[...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$/gm)].map((m) =>
-		(m[1] ?? m[2] ?? "").trim(),
-	);
-
 // Tools that only read: generated files are fine to read, `.env` isn't. Names across the tools:
 // Read, Grep and Glob (Claude Code, Cursor), view (Copilot), read_file (Gemini CLI).
 const READS = /read|grep|glob|search|list|^ls$|view|fetch/i;
-// The argument that names the file, across the tools' edit and read tools: file_path (Claude Code,
-// Gemini CLI), path (Copilot), notebook_path (Claude Code), target_file (Cursor's own tools).
-const PATH_KEYS = new Set(["file_path", "path", "paths", "include", "notebook_path", "target_file", "filePath"]);
-
-export function toolInput(payload: Payload): Record<string, unknown> {
-	let input = payload.tool_input ?? payload.toolArgs;
-	if (typeof input === "string") {
-		try {
-			input = JSON.parse(input);
-		} catch {
-			input = { command: input };
-		}
-	}
-	return typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
-}
-
-export function namedFiles(payload: Payload, input = toolInput(payload)): string[] {
-	return [
-		payload.file_path,
-		// Gemini's read_many_files takes a list.
-		...Object.entries(input)
-			.filter(([key]) => PATH_KEYS.has(key))
-			.flatMap(([, value]) => (Array.isArray(value) ? value : [value]))
-			.filter((value): value is string => typeof value === "string"),
-	].filter((file): file is string => file !== undefined && file !== "");
-}
-
 // Roblox Studio's MCP server reaches the live game. Each agent tool names its tools its own way
 // (mcp__Roblox_Studio__execute_luau, Roblox_Studio-execute_luau, execute_luau): the tool is the end.
 const STUDIO_TOOL = /(?:^|[_\-:/.])(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)$/;
@@ -355,90 +252,65 @@ function configRemoved(commands: Placed[], root: string): string | undefined {
 const replaced = (text: string, old: string, now: string, all = false) =>
 	old === "" || !text.includes(old) ? text : all ? text.replaceAll(old, () => now) : text.replace(old, () => now);
 
-function hunksOf(patch: string, file: string): [string, string][] {
-	const hunks: [string, string][] = [];
-	let inFile = false;
-	let old: string[] = [];
-	let now: string[] = [];
-	let open = false;
-	const close = () => {
-		if (open) hunks.push([old.join("\n"), now.join("\n")]);
-		old = [];
-		now = [];
-		open = false;
-	};
+/** `text` after a Codex patch's changes to the files `picked` by their name in it. */
+function patchedText(text: string, patch: string, picked: (name: string) => boolean): string {
+	const hunks: { added: boolean; old: string[]; now: string[] }[] = [];
+	let within = false;
 	for (const line of patch.split("\n")) {
-		const header = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/.exec(line);
-		if (header !== null || line.startsWith("*** ")) {
-			close();
-			inFile = header !== null && header[1]?.trim() === file;
-			continue;
+		if (line.startsWith("*** ")) {
+			const name = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/.exec(line)?.[1];
+			within = name !== undefined && picked(name.trim());
 		}
-		if (!inFile) continue;
-		if (line.startsWith("@@")) close();
-		else if (line.startsWith("-")) {
-			open = true;
-			old.push(line.slice(1));
-		} else if (line.startsWith("+")) {
-			open = true;
-			now.push(line.slice(1));
-		} else if (line.startsWith(" ")) {
-			open = true;
-			old.push(line.slice(1));
-			now.push(line.slice(1));
+		if (line.startsWith("*** ") || line.startsWith("@@"))
+			hunks.push({ added: within && line.startsWith("*** Add"), old: [], now: [] });
+		else if (within && /^[-+ ]/.test(line)) {
+			if (!line.startsWith("+")) hunks.at(-1)?.old.push(line.slice(1));
+			if (!line.startsWith("-")) hunks.at(-1)?.now.push(line.slice(1));
 		}
 	}
-	close();
-	return hunks;
+	return hunks.reduce(
+		(before, { added, old, now }) =>
+			// Adding a file that is there overwrites it.
+			added ? now.join("\n") : replaced(before, old.join("\n"), now.join("\n")),
+		text,
+	);
 }
 
-function aftersOf(
-	payload: Payload,
-	input: Record<string, unknown>,
-	file: string,
-	named: string,
-): { current: string; afters: string[] } {
-	let current = "";
+/** The files a Codex patch deletes, and those it moves (the line `*** Move to:` follows its `*** Update File:`). */
+const goneIn = (patch: string) =>
+	[...patch.matchAll(/^\*\*\* Delete File: (.+)$|^\*\*\* Update File: (.+)\n\*\*\* Move to:/gm)].map(
+		([, deleted, moved = ""]) => (deleted ?? moved).trim(),
+	);
+
+/** What `file` holds, and what it would hold after the edit. */
+function editOf(payload: Payload, file: string, names: (name: string) => boolean): { before: string; after: string } {
+	let before = "";
 	try {
-		current = fs.readFileSync(file, "utf8");
+		before = fs.readFileSync(file, "utf8");
 	} catch {}
-	const afters: string[] = [];
-	if (typeof input.content === "string") afters.push(input.content);
-	if (typeof input.new_string === "string") {
-		afters.push(replaced(current, String(input.old_string ?? ""), input.new_string, input.replace_all === true));
-	}
-	if (Array.isArray(input.edits)) {
-		let text = current;
-		for (const edit of input.edits as { old_string?: unknown; new_string?: unknown; replace_all?: unknown }[]) {
-			if (typeof edit.new_string === "string") {
-				text = replaced(text, String(edit.old_string ?? ""), edit.new_string, edit.replace_all === true);
-			}
-		}
-		afters.push(text);
-	}
-	const command = payload.command ?? (typeof input.command === "string" ? input.command : undefined);
-	if ((payload.tool_name ?? payload.toolName) === "apply_patch" && command !== undefined) {
-		let text = current;
-		for (const [old, now] of hunksOf(command, named)) {
-			text = replaced(text, old, now);
-		}
-		afters.push(text);
-	}
-	return { current, afters };
+	const patch = patchOf(payload);
+	if (patch !== undefined) return { before, after: patchedText(before, patch, names) };
+	const input = toolInput(payload);
+	const content = input.content ?? input.file_text;
+	if (typeof content === "string") return { before, after: content };
+	const edits = (Array.isArray(input.edits) ? input.edits : [input]) as Record<string, unknown>[];
+	const after = edits.reduce((text, edit) => {
+		const now = edit.new_string ?? edit.new_str;
+		const old = String(edit.old_string ?? edit.old_str ?? "");
+		if (typeof now !== "string") return text;
+		// Copilot's insert, after a line.
+		if (typeof edit.insert_line === "number") return text.split("\n").toSpliced(edit.insert_line, 0, now).join("\n");
+		return replaced(text, old, now, edit.replace_all === true);
+	}, before);
+	return { before, after };
 }
 
-function rulesReason(
-	payload: Payload,
-	input: Record<string, unknown>,
-	file: string,
-	named: string,
-): string | undefined {
-	const { current, afters } = aftersOf(payload, input, file, named);
-	const stepsOff = [...new Set(afters.flatMap((after) => checkOffAdded(current, after)))];
+function rulesReason({ before, after }: { before: string; after: string }): string | undefined {
+	const stepsOff = checkOffAdded(before, after);
 	if (stepsOff.length > 0) {
 		return `Turning off the check's step ${stepsOff.map((step) => `\`${step}\``).join(", ")} is the user's call: fix what it reports, or ask the user whether this project should skip it (\`check.off\` in .baseplate/project.json). Taking a step out of that list, to turn it back on, is fine.`;
 	}
-	const raised = [...new Set(afters.flatMap((after) => checkKnownRaised(current, after)))];
+	const raised = checkKnownRaised(before, after);
 	if (raised.length > 0) {
 		return `Recording more problems for the check to let through (${raised.join(", ")}) is the user's call: fix what it reports, or ask the user (\`check.known\` in .baseplate/project.json). Lowering a count or removing an entry, once problems are fixed, is fine.`;
 	}
@@ -448,23 +320,14 @@ function rulesReason(
 const kitToolReason = (name: string, built: string) =>
 	`${name} is a tool Baseplate's tooling runs, at ${built}, the version it was built for, and may not work with another: leave its pin. ${KIT_TOOLS_MOVE}, which is the user's call.`;
 
-function kitToolsReason(
-	payload: Payload,
-	input: Record<string, unknown>,
-	file: string,
-	named: string,
-	kitTools: Record<string, string>,
-): string | undefined {
-	const { current, afters } = aftersOf(payload, input, file, named);
-	const before = miseVersions(current);
-	for (const after of afters) {
-		const now = miseVersions(after);
-		for (const [name, built] of Object.entries(kitTools)) {
-			const pinned = now.get(name);
-			if (pinned !== undefined && pinned !== before.get(name) && pinned !== built) return kitToolReason(name, built);
-		}
-	}
-	return undefined;
+function kitToolsReason(edit: { before: string; after: string }, kitTools: Record<string, string>): string | undefined {
+	const before = miseVersions(edit.before);
+	const after = miseVersions(edit.after);
+	const moved = Object.entries(kitTools).find(([name, built]) => {
+		const pinned = after.get(name);
+		return pinned !== undefined && pinned !== before.get(name) && pinned !== built;
+	});
+	return moved === undefined ? undefined : kitToolReason(...moved);
 }
 
 function kitToolNamed(word: string, kitTools: Record<string, string>): { name: string; version?: string } | undefined {
@@ -507,107 +370,64 @@ export function guardReason(
 	// Links followed, so that a file named through one is found in the project too.
 	const root = realPath(project);
 	const start = realPath(session);
-	const checkFile = (file: string): string | undefined => {
-		const relative = path
-			.relative(root, realPath(path.resolve(start, file)))
-			.split(path.sep)
-			.join("/");
-		for (const [pattern, fix] of generatedFiles(settings)) {
-			if (pattern.test(relative)) return `${relative} is generated, so edits to it are overwritten; ${fix}.`;
-		}
-		return undefined;
-	};
-	const toolName = payload.tool_name ?? payload.toolName;
+	const tool = toolOf(payload) ?? "";
 	const input = toolInput(payload);
-	const configAt = (file: string) => {
-		const at = realPath(path.resolve(start, file));
-		return path.dirname(at) === root && CONFIG_FILE.test(path.basename(at)) && fs.existsSync(at)
-			? path.basename(at)
-			: undefined;
-	};
-	const command = payload.command ?? (typeof input.command === "string" ? input.command : undefined);
-	const files = namedFiles(payload, input);
-	const studioTool = toolName === undefined ? undefined : STUDIO_TOOL.exec(toolName)?.[1];
 
-	if (studioTool !== undefined) return checkStudioTool(studioTool, toolName ?? "", input);
+	const studioTool = STUDIO_TOOL.exec(tool)?.[1];
+	if (studioTool !== undefined) return checkStudioTool(studioTool, tool, input);
 	// Its `command` is the MCP server's launch command, not something the agent runs.
 	if (payload.hook_event_name === "beforeMCPExecution") return undefined;
 
+	const files = namedFiles(payload);
+	const patch = patchOf(payload);
+	const command = commandOf(payload);
 	// Cursor's and Gemini CLI's names for the folder a command starts in.
 	const folder = input.working_directory ?? input.dir_path;
 	const from = typeof folder === "string" ? realPath(path.resolve(start, folder)) : start;
-	const everywhere = command === undefined || toolName === "apply_patch" ? [] : placed(command, from);
+	const everywhere = command === undefined ? [] : placed(command, from);
 	const here = everywhere.filter(({ cwd }) => {
 		const relative = path.relative(root, realPath(cwd));
 		return !/^\.\.([/\\]|$)/.test(relative) && !path.isAbsolute(relative);
 	});
-	const removed = configRemoved(everywhere, root);
-	if (removed !== undefined) return `${removed} ${CONFIG_REASON}`;
-	if (toolName !== undefined && /delete|remove|move|rename/i.test(toolName) && !READS.test(toolName)) {
-		const config = files.map(configAt).find((file) => file !== undefined);
-		if (config !== undefined) return `${config} ${CONFIG_REASON}`;
-	}
-	if (toolName === "apply_patch" && command !== undefined) {
-		// A file the patch deletes, or the one it moves (the line `*** Move to:` follows its `*** Update File:`).
-		let current = "";
-		const gone = command
-			.split("\n")
-			.flatMap((line) => {
-				const header = /^\*\*\* (Add|Update|Delete) File: (.+)$/.exec(line);
-				if (header !== null) {
-					current = (header[2] ?? "").trim();
-					return header[1] === "Delete" ? [current] : [];
-				}
-				return line.startsWith("*** Move to:") ? [current] : [];
-			})
-			.map(configAt)
-			.find((file) => file !== undefined);
-		if (gone !== undefined) return `${gone} ${CONFIG_REASON}`;
-	}
 
-	if (payload.hook_event_name === "beforeReadFile" || (toolName !== undefined && READS.test(toolName))) {
-		return files.some(isSecretFile) ? SECRET : undefined;
-	}
-	const record = path.join(root, RECORD_FILE);
-	const patchesRecord =
-		toolName === "apply_patch" &&
-		command !== undefined &&
-		patched(command).some((file) => path.resolve(start, file).toLowerCase() === record.toLowerCase());
-	if (patchesRecord || files.some((file) => path.resolve(start, file).toLowerCase() === record.toLowerCase())) {
-		const reason = rulesReason(payload, input, record, path.relative(start, record).split(path.sep).join("/"));
-		if (reason !== undefined) return reason;
-	}
+	const reads = payload.hook_event_name === "beforeReadFile" || READS.test(tool);
+	const removes = !reads && /delete|remove|move|rename/i.test(tool);
+	const gone = patch === undefined ? (removes ? files : []) : goneIn(patch);
+	const config =
+		configRemoved(everywhere, root) ??
+		gone
+			.map((file) => realPath(path.resolve(start, file)))
+			.filter((file) => path.dirname(file) === root && fs.existsSync(file))
+			.map((file) => path.basename(file))
+			.find((file) => CONFIG_FILE.test(file));
+	if (config !== undefined) return `${config} ${CONFIG_REASON}`;
+	if (reads) return files.some(isSecretFile) ? SECRET : undefined;
+
+	/** The edit of one of the project's files, when the call makes one. */
+	const edited = (name: string) => {
+		const file = path.join(root, name);
+		const names = (named: string) => path.resolve(start, named).toLowerCase() === file.toLowerCase();
+		return files.some(names) ? editOf(payload, file, names) : undefined;
+	};
+	const record = edited(RECORD_FILE);
+	const turnedOff = record === undefined ? undefined : rulesReason(record);
+	if (turnedOff !== undefined) return turnedOff;
 	const kitTools = kitToolsOf(root);
 	if (kitTools !== undefined) {
-		const mise = path.join(root, "mise.toml");
-		const patchesMise =
-			toolName === "apply_patch" &&
-			command !== undefined &&
-			patched(command).some((file) => path.resolve(start, file).toLowerCase() === mise.toLowerCase());
-		if (patchesMise || files.some((file) => path.resolve(start, file).toLowerCase() === mise.toLowerCase())) {
-			const reason = kitToolsReason(
-				payload,
-				input,
-				mise,
-				path.relative(start, mise).split(path.sep).join("/"),
-				kitTools,
-			);
-			if (reason !== undefined) return reason;
-		}
-		if (command !== undefined && toolName !== "apply_patch") {
-			const reason = kitToolsCommandReason(here, kitTools);
-			if (reason !== undefined) return reason;
-		}
+		const mise = edited("mise.toml");
+		const reason =
+			(mise === undefined ? undefined : kitToolsReason(mise, kitTools)) ?? kitToolsCommandReason(here, kitTools);
+		if (reason !== undefined) return reason;
 	}
-	if (toolName === "apply_patch" && command !== undefined) {
-		return patched(command)
-			.map(checkFile)
-			.find((r) => r !== undefined);
+	for (const file of files) {
+		const relative = path
+			.relative(root, realPath(path.resolve(start, file)))
+			.split(path.sep)
+			.join("/");
+		const fix = generatedFiles(settings).find(([pattern]) => pattern.test(relative))?.[1];
+		if (fix !== undefined) return `${relative} is generated, so edits to it are overwritten; ${fix}.`;
 	}
-	return (
-		files.map(checkFile).find((r) => r !== undefined) ??
-		(command === undefined ? undefined : checkCommand(command, { everywhere, here }, root, settings))
-	);
+	return checkCommand({ everywhere, here }, root, settings);
 }
 
 export function guardOutput(format: Format, reason: string | undefined): object | undefined {
@@ -635,17 +455,9 @@ export function guardOutput(format: Format, reason: string | undefined): object 
 	}
 }
 
-function readPayload(): Payload {
-	try {
-		return JSON.parse(fs.readFileSync(0, "utf8")) as Payload;
-	} catch {
-		return {};
-	}
-}
-
 if (import.meta.main) {
 	const payload = readPayload();
-	const start = payload.cwd ?? payload.workspace_roots?.[0] ?? process.cwd();
+	const start = startOf(payload);
 	const root = projectRoot(start) ?? start;
 	const reason = guardReason(payload, root, start);
 	if (reason === undefined && isShell(payload)) stampShell(root);

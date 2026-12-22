@@ -8,10 +8,6 @@ export interface ExistingProject {
 	language: "luau" | "typescript";
 	projectFile: string | undefined;
 	manager: ({ file: string } & Pins) | undefined;
-	wally: boolean;
-	stylua: string | undefined;
-	selene: boolean;
-	sources: string[];
 	fromPlace: string | undefined;
 	name: string | undefined;
 	adopted: "agents" | "tools" | undefined;
@@ -25,60 +21,17 @@ export interface ExistingProject {
 interface NodeSide {
 	manager: PackageManager;
 	managerVersion: string | undefined;
-	eslint: boolean;
-	eslintMajor: number | undefined;
 	eslintProblem: string | undefined;
-	prettier: boolean;
 	biome: boolean;
 }
 
 /** ESLint 9 and later read only eslint.config.*, and earlier ones .eslintrc* (create-roblox-ts writes an .eslintrc beside ESLint 10). */
-export function eslintSetup(
-	range: string | undefined,
-	files: string[],
-): { ok: boolean; problem: string | undefined; major: number | undefined } {
-	if (range === undefined) return { ok: false, problem: undefined, major: undefined };
+export function eslintProblem(range: string | undefined, files: string[]): string | undefined {
+	const major = Number(/\d+/.exec(range ?? "")?.[0] ?? "0");
 	const flat = files.some((file) => /^eslint\.config\.[cm]?[jt]s$/.test(file));
 	const legacy = files.some((file) => /^\.eslintrc(\.(c?js|json|ya?ml))?$/.test(file));
-	const major = Number(/\d+/.exec(range)?.[0] ?? "0");
-	if (major >= 9 ? flat : legacy || flat) return { ok: true, problem: undefined, major };
-	if (major >= 9 && legacy) {
-		return {
-			ok: false,
-			major,
-			problem: `ESLint ${major} reads only eslint.config.*, and the project has an .eslintrc, so ESLint fails as it is set up. Migrate it (\`npx @eslint/migrate-config <its .eslintrc>\`), and the check lints with it.`,
-		};
-	}
-	return { ok: false, problem: undefined, major };
-}
-
-const PACKAGES = new Set(["Packages", "ServerPackages", "DevPackages", "node_modules", "include", "out", "build"]);
-
-const readJson = (file: string): unknown => {
-	try {
-		return JSON.parse(fs.readFileSync(file, "utf8"));
-	} catch {
-		return undefined;
-	}
-};
-
-function mappedSources(project: unknown, dir: string): string[] {
-	const found = new Set<string>();
-	const visit = (node: unknown) => {
-		if (typeof node !== "object" || node === null) return;
-		for (const [key, value] of Object.entries(node)) {
-			if (key === "$path" && typeof value === "string") {
-				const top = value.replace(/^\.\//, "").split(/[/\\]/)[0] ?? "";
-				const stat = fs.statSync(path.join(dir, top), { throwIfNoEntry: false });
-				const code = stat?.isDirectory() === true || (stat?.isFile() === true && /\.luau?$/.test(top));
-				if (top !== "" && top !== ".." && !PACKAGES.has(top) && code) {
-					found.add(top);
-				}
-			} else visit(value);
-		}
-	};
-	visit(project);
-	return [...found].sort();
+	if (major < 9 || flat || !legacy) return undefined;
+	return `ESLint ${major} reads only eslint.config.*, and the project has an .eslintrc, so ESLint fails as it is set up. Migrate it (\`npx @eslint/migrate-config <its .eslintrc>\`), and the check lints with it.`;
 }
 
 export function detectProject(dir: string): ExistingProject | undefined {
@@ -110,39 +63,26 @@ export function detectProject(dir: string): ExistingProject | undefined {
 	const deps = Object.keys({ ...pkg?.dependencies, ...pkg?.devDependencies });
 	const typescript = deps.some((name) => name === "roblox-ts" || name.startsWith("@rbxts/"));
 	const places = files.filter((file) => /\.rbxlx?$/.test(file));
-	const wally = files.includes("wally.toml");
-	if (projectFile === undefined && manager === undefined && !wally && !typescript && places.length === 0) {
-		return undefined;
-	}
-	const project = projectFile === undefined ? undefined : readJson(path.join(dir, projectFile));
+	const marks = projectFile !== undefined || manager !== undefined || files.includes("wally.toml") || typescript;
+	if (!marks && places.length === 0) return undefined;
 	const detected = packageManagerOf(dir, pkg?.packageManager);
 	const managerVersion = detected.version;
 	// Nothing names a manager: npm, as `npm install` is what such a project's owner runs. Adopt's first
 	// install then writes npm's lockfile, which the tooling reads from then on.
 	const packageManager = detected.lockfile === undefined && managerVersion === undefined ? "npm" : detected.manager;
-	const eslint = eslintSetup({ ...pkg?.dependencies, ...pkg?.devDependencies }.eslint, files);
 	const node: NodeSide | undefined =
 		pkg === undefined
 			? undefined
 			: {
 					manager: packageManager,
 					managerVersion,
-					eslint: eslint.ok,
-					eslintMajor: eslint.major,
-					eslintProblem: eslint.problem,
-					prettier: deps.includes("prettier"),
+					eslintProblem: eslintProblem({ ...pkg.dependencies, ...pkg.devDependencies }.eslint, files),
 					biome: deps.includes("@biomejs/biome"),
 				};
-	// roblox-ts compiles src/ into out/, which the project file maps.
-	const tsSources = fs.existsSync(path.join(dir, "src")) ? ["src"] : [];
 	return {
 		language: typescript ? "typescript" : "luau",
 		projectFile,
 		manager,
-		wally,
-		stylua: ["stylua.toml", ".stylua.toml"].find((file) => files.includes(file)),
-		selene: files.includes("selene.toml"),
-		sources: typescript ? tsSources : mappedSources(project, dir),
 		name: typeof pkg?.name === "string" && pkg.name !== "" ? pkg.name : undefined,
 		adopted: adopted === "agents" || adopted === "tools" ? adopted : undefined,
 		fromPlace: typeof record?.place === "string" ? record.place : undefined,

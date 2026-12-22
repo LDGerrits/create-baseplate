@@ -1,5 +1,3 @@
-import type { Rendered } from "../../domain/game/render.ts";
-
 export type Git = { state: "off" } | { state: "skipped"; reason: string } | { state: "repo" };
 
 export type Install =
@@ -10,26 +8,20 @@ export type Install =
 
 export type Commit =
 	| { state: "no-repo" }
-	| { state: "waiting"; unlocked: string[] }
+	| { state: "no-lockfile" }
 	| { state: "no-identity" }
 	| { state: "committed"; checked: boolean }
 	| { state: "failed"; error: string };
 
+/** Whether the first commit can be made now, and whether its hook can check it, or why there is none. */
 export function firstCommit(
 	git: Git,
 	install: Install,
-	stale: Rendered["stale"],
+	hasLockfile: boolean,
 	identity = true,
-):
-	| { state: "no-repo" }
-	| { state: "no-identity" }
-	| { state: "waiting"; unlocked: string[] }
-	| { state: "now"; checked: boolean } {
+): { state: "no-repo" | "no-identity" | "no-lockfile" } | { state: "now"; checked: boolean } {
 	if (git.state !== "repo") return { state: "no-repo" };
 	if (!identity) return { state: "no-identity" };
-	const installed = install.state === "installed";
-	const unlocked = installed
-		? []
-		: [...(stale.packages ? ["pnpm-lock.yaml doesn't list the packages until `pnpm install`"] : [])];
-	return unlocked.length > 0 ? { state: "waiting", unlocked } : { state: "now", checked: installed };
+	const checked = install.state === "installed";
+	return checked || hasLockfile ? { state: "now", checked } : { state: "no-lockfile" };
 }

@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { cliCommand } from "./base/cli-command.ts";
+import { cliCommand, shellWord } from "./base/cli-command.ts";
 import { printJsonError } from "./base/logger.ts";
 import { DOCS_DIR } from "./base/template.ts";
 import { oneTypoFrom } from "./base/typo.ts";
@@ -20,27 +20,102 @@ const { version, engines } = createRequire(import.meta.url)("../package.json") a
 	engines: { node: string };
 };
 const keepToolingTests = process.env.BASEPLATE_TOOLING_TESTS === "1";
+const here = process.cwd();
 
-const COMMANDS = ["setup", "adopt", "sync", "upgrade", "doc", "doctor", "help"];
+/** What other tools' commands are here: creating a game takes none. */
+const ELSEWHERE = new Map([
+	["update", "upgrade"],
+	["version", "--version"],
+	["create", ""],
+	["init", ""],
+	["new", ""],
+]);
 
-const [command, ...rest] = process.argv.slice(2);
-const json = rest.includes("--json") || command === "--json";
+interface CliCommand {
+	/** Its arguments, as `--help` lists them. */
+	args?: string;
+	about: string;
+	/** For a command that takes these flags alone; one without them reads its arguments itself. */
+	flags?: string[];
+	usage?: string;
+	/** The exit code, or nothing for a process that ends by itself. */
+	run(args: string[]): number | undefined | Promise<number | undefined>;
+}
+
+const COMMANDS: Record<string, CliCommand> = {
+	setup: {
+		about: "in a game whose tools aren't installed, install them and make the first commit",
+		flags: [],
+		usage: SETUP_HELP,
+		run: () => runSetup(here),
+	},
+	adopt: {
+		args: " [dir]",
+		about: "add Baseplate to a Roblox project you already have (adopt --help)",
+		run: (args) => runAdopt(version, args),
+	},
+	sync: {
+		about: "in a game, bring its agent files up to this version (sync --help)",
+		flags: ["--check"],
+		usage: SYNC_HELP,
+		run: (args) =>
+			runSync(here, version, args.includes("--check") ? "check" : "sync", keepToolingTests) === "done" ? 0 : 1,
+	},
+	upgrade: {
+		about: "in a game, move it to this version, then install and check; mise run upgrade there runs the latest",
+		flags: [],
+		usage: UPGRADE_HELP,
+		run: () => {
+			const changelog = fileURLToPath(new URL("../CHANGELOG.md", import.meta.url));
+			return runUpgrade(here, version, () => runSync(here, version, "upgrade", keepToolingTests), changelog);
+		},
+	},
+	doc: {
+		args: " [topic]",
+		about: "print a page of the docs, offline; without a topic, list them",
+		run: (args) => runDoc(DOCS_DIR, args),
+	},
+	doctor: {
+		about: "check this machine, and a game, and say how to fix what's wrong (doctor --help)",
+		run: (args) => runDoctor(engines.node, args),
+	},
+	help: {
+		about: "print this",
+		run: () => {
+			process.argv[2] = "--help";
+			return create();
+		},
+	},
+};
+const names = Object.keys(COMMANDS);
+
+async function create(): Promise<number | undefined> {
+	const folders = names.map((name) => `./${name}`);
+	const otherCommands = `Other commands:
+${Object.entries(COMMANDS)
+	.map(([name, { args = "", about }]) => `  ${(name + args).padEnd(14)}${about}`)
+	.join("\n")}
+
+To create a game in a folder named like a command, write ${folders.slice(0, -1).join(", ")} or ${folders.at(-1)}.`;
+	const handoff = await runCreate(version, keepToolingTests, otherCommands);
+	return handoff === undefined ? undefined : adopt(version, handoff);
+}
+
+const [typed, ...rest] = process.argv.slice(2);
+const command = typed !== undefined && names.includes(typed) ? COMMANDS[typed] : undefined;
 
 const refuse = (message: string, code: number): never => {
-	if (json) printJsonError(message);
+	if (rest.includes("--json") || typed === "--json") printJsonError(message);
 	else console.error(message);
 	process.exit(code);
 };
 
 // doctor says what is wrong with Node itself.
-const tooOld = command === "doctor" ? undefined : nodeProblem(process.versions.node, engines.node);
+const tooOld = typed === "doctor" ? undefined : nodeProblem(process.versions.node, engines.node);
 if (tooOld !== undefined) refuse(`${tooOld} ${NODE_FIX}.`, 1);
 
-/** The flags of the commands without options of their own beyond these, which refuse any other. */
-const FLAGS: Record<string, string[]> = { setup: [], sync: ["--check"], upgrade: [] };
-const flags = command === undefined ? undefined : FLAGS[command];
-if (command !== undefined && flags !== undefined) {
-	const usage = { setup: SETUP_HELP, sync: SYNC_HELP, upgrade: UPGRADE_HELP }[command];
+if (command?.flags !== undefined) {
+	const { usage, flags } = command;
 	if (rest.includes("--help") || rest.includes("-h")) {
 		console.log(usage);
 		process.exit(0);
@@ -48,23 +123,10 @@ if (command !== undefined && flags !== undefined) {
 	const unknown = rest.filter((arg) => !flags.includes(arg));
 	if (unknown.length > 0) {
 		refuse(
-			`${command} takes ${flags.length === 0 ? "no arguments" : `only ${flags.join(", ")}`}, not ${unknown.join(" ")}.`,
+			`${typed} takes ${flags.length === 0 ? "no arguments" : `only ${flags.join(", ")}`}, not ${unknown.join(" ")}.`,
 			1,
 		);
 	}
-}
-if (command === "help") process.argv[2] = "--help";
-if (command === "setup") process.exit(await runSetup(process.cwd()));
-if (command === "sync") process.exit(runSync(process.cwd(), version, rest.includes("--check"), keepToolingTests));
-if (command === "upgrade") {
-	process.exit(
-		runUpgrade(
-			process.cwd(),
-			version,
-			() => runSync(process.cwd(), version, false, keepToolingTests),
-			fileURLToPath(new URL("../CHANGELOG.md", import.meta.url)),
-		),
-	);
 }
 
 /** One letter off a command, or for a short one, its letters in another order or one more or fewer: `dco`, `docs`. */
@@ -73,20 +135,16 @@ if (command === "upgrade") {
 const typoOf = (typed: string, name: string) =>
 	oneTypoFrom(typed, name) &&
 	(name.length >= 4 || typed === `${name}s` || [...typed].sort().join("") === [...name].sort().join(""));
-const meant =
-	command === undefined || command.startsWith("-") || /[/\\.]/.test(command) || fs.existsSync(command)
-		? undefined
-		: command === "update"
-			? "upgrade"
-			: COMMANDS.find((name) => typoOf(command.toLowerCase(), name));
-if (meant !== undefined) {
-	refuse(
-		`There's no command "${command}": did you mean ${cliCommand(meant)}? To create a game in a folder named ${command}, write ./${command}.`,
-		2,
-	);
+if (command === undefined && typed !== undefined && !/^-|[/\\.]/.test(typed) && !fs.existsSync(typed)) {
+	const word = typed.toLowerCase();
+	const meant = ELSEWHERE.get(word) ?? names.find((name) => name === word || typoOf(word, name));
+	if (meant !== undefined) {
+		const instead = meant || rest.map((arg) => shellWord(arg)).join(" ") || "my-game";
+		refuse(
+			`There's no command "${typed}": did you mean ${cliCommand(instead)}? To create a game in a folder named ${typed}, write ./${typed}.`,
+			2,
+		);
+	}
 }
-if (command === "doc") process.exit(runDoc(DOCS_DIR, rest));
-if (command === "doctor") process.exit(runDoctor(engines.node, rest));
-if (command === "adopt") process.exit(await runAdopt(version, rest));
-const handoff = await runCreate(version, keepToolingTests);
-if (handoff !== undefined) process.exit(await adopt(version, handoff));
+const code = await (command === undefined ? create() : command.run(rest));
+if (code !== undefined) process.exit(code);

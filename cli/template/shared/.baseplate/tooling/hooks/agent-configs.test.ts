@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { SHELL_TOOLS } from "./written.ts";
+import { SHELL_TOOLS } from "./payload.ts";
 
 const CLAUDE = path.join(import.meta.dirname, "../../../.claude/settings.json");
 const CODEX = path.join(import.meta.dirname, "../../../.codex/hooks.json");

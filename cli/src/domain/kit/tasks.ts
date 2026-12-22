@@ -1,7 +1,3 @@
-export const TASK_CONFIG = `[task_config]
-includes = [".baseplate/tooling/tasks.toml"]
-`;
-
 interface Table {
 	name: string | undefined;
 	text: string;

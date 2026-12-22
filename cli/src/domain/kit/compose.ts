@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { templateBase } from "../../base/template.ts";
+import { jsonText } from "../../base/json-text.ts";
+import { templateFile } from "../../base/template.ts";
 import { replaceExact, replaceThrough } from "../../base/text-edit.ts";
 import type { Language } from "../add-ons/language.ts";
 import { composeMarked, hasMarkers } from "./agents.ts";
@@ -18,7 +19,7 @@ import {
 	tasksLeftOut,
 	variantFiles,
 } from "./kit.ts";
-import { KIT_TOOLS_FILE, kitToolsText, kitToolVersions } from "./kit-tools.ts";
+import { KIT_TOOLS_FILE, kitToolVersions } from "./kit-tools.ts";
 import { addKitPackages, kitMise, kitMiseLock } from "./project-files.ts";
 import { removeTasks } from "./tasks.ts";
 
@@ -33,15 +34,9 @@ export function makeLink(at: string, target: string) {
 }
 
 export function copyTemplateFile(from: string, dir: string, file: string) {
-	// npm drops .gitignore files from packages, so a built template holds them as _gitignore.
-	const packed = path.join(from, file.replace(/(^|\/)\.gitignore$/, "$1_gitignore"));
-	const source = fs.existsSync(packed) ? packed : path.join(from, file);
 	fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-	fs.cpSync(source, path.join(dir, file));
+	fs.cpSync(templateFile(from, file), path.join(dir, file));
 }
-
-export const copyBaseFile = (language: Language, dir: string, file: string) =>
-	copyTemplateFile(templateBase(language), dir, file);
 
 export interface ComposeOptions {
 	model?: Model;
@@ -59,9 +54,9 @@ export function composeKit(
 	const out = options.into ?? dir;
 	const links = baseLinks(language);
 	const written: string[] = [];
-	for (const file of [...new Set([...baseFiles(language), ...variantFiles(language, kit)])].sort()) {
+	for (const file of new Set([...baseFiles(language), ...variantFiles(language, kit)])) {
 		const entry = kitEntry(kit, model, file);
-		if (entry === undefined || !holds(model, entry.when)) continue;
+		if (entry === undefined) continue;
 		const link = entry.from === undefined ? links[file] : undefined;
 		if (link === undefined) {
 			copyTemplateFile(kitSource(language, entry), out, file);
@@ -70,17 +65,14 @@ export function composeKit(
 		written.push(file);
 	}
 	if (fs.existsSync(path.dirname(path.join(out, KIT_TOOLS_FILE)))) {
-		fs.writeFileSync(path.join(out, KIT_TOOLS_FILE), kitToolsText(kitToolVersions(language, kit)));
+		fs.writeFileSync(path.join(out, KIT_TOOLS_FILE), jsonText(kitToolVersions(language, kit)));
 		written.push(KIT_TOOLS_FILE);
 	}
 	if (options.into === undefined) {
 		const mise = path.join(dir, "mise.toml");
 		if (!fs.existsSync(mise)) fs.writeFileSync(mise, kitMise(language, kit, model));
 		const lock = path.join(dir, "mise.lock");
-		if (!fs.existsSync(lock)) {
-			const locked = kitMiseLock(language, fs.readFileSync(mise, "utf8"));
-			if (locked !== undefined) fs.writeFileSync(lock, locked);
-		}
+		if (!fs.existsSync(lock)) fs.writeFileSync(lock, kitMiseLock(language, fs.readFileSync(mise, "utf8")));
 		addKitPackages(dir, language, kit, model, options.name === undefined ? {} : { name: options.name });
 	}
 	const left = tasksLeftOut(kit, model);

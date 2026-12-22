@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import { markScripts } from "../../../template/shared/.baseplate/tooling/lib/script-modes.ts";
 import { run } from "../../base/run.ts";
 
@@ -30,6 +31,27 @@ export const isTracked = (dir: string, file: string) => git(dir, "ls-files", "--
 /** Whether git has the file as it is now, so replacing it loses nothing. */
 export const isCommitted = (dir: string, file: string) =>
 	isTracked(dir, file) && git(dir, "status", "--porcelain", "--", file).stdout === "";
+
+/** The file as the last commit has it. */
+export function committedText(dir: string, file: string): string | undefined {
+	const show = git(dir, "show", `HEAD:./${file}`);
+	return show.status === 0 ? show.stdout : undefined;
+}
+
+/** Every file that differs from the last commit, those git doesn't know included; none in a folder that isn't a repo's top. */
+export function uncommittedFiles(dir: string): string[] {
+	if (!fs.existsSync(path.join(dir, ".git"))) return [];
+	const args = ["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"];
+	const status = spawnSync("git", args, { cwd: dir, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+	return status.status === 0 ? status.stdout.split("\0").flatMap((entry) => entry.slice(3) || []) : [];
+}
+
+/** Which of these paths differ from the last commit; none where there is no commit to go back to. */
+export function changedFiles(dir: string, paths: string[]): string[] {
+	if (paths.length === 0) return [];
+	const diff = git(dir, "diff", "--name-only", "--relative", "HEAD", "--", ...paths);
+	return diff.status === 0 ? diff.stdout.split("\n").filter(Boolean) : [];
+}
 
 /** Without a name and an email git refuses the commit, or makes up an identity from the machine's user and host names. */
 export function hasGitIdentity(dir: string, env = process.env): boolean {

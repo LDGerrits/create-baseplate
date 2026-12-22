@@ -3,20 +3,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { languages } from "../src/domain/add-ons/language.ts";
+import { addOns, valuesOf } from "../src/domain/add-ons/questions.ts";
 import { isSynced, syncRoots } from "../src/domain/agent-files/agent-files.ts";
 import { composeKit } from "../src/domain/kit/compose.ts";
 import {
-	fieldOf,
 	holds,
 	isKitFile,
 	type Kit,
-	kitHas,
+	kitEntry,
 	kitOf,
 	type Model,
 	modelOf,
 	TASKS_FILE,
 	tasksLeftOut,
 } from "../src/domain/kit/kit.ts";
+import { readTools } from "../src/domain/kit/mise-file.ts";
 import { removeTasks } from "../src/domain/kit/tasks.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -33,6 +34,7 @@ const STARTER = [
 	".gitignore",
 ];
 const SCRIPTS = ".baseplate/tooling/scripts";
+const has = (kit: Kit, model: Model, file: string) => kitEntry(kit, model, file) !== undefined;
 const PUBLISH = [".github", "workflows", "publish.yml"].join("/");
 
 for (const { value: language } of languages) {
@@ -62,20 +64,19 @@ for (const { value: language } of languages) {
 		}
 	});
 
-	test(`${language}: every condition names a field of the model, with a value of its type`, () => {
-		const conditions = [
-			...kit.entries.map((entry) => ({ what: entry.name, when: entry.when })),
-			...(kit.edits ?? []).map((edit) => ({ what: `edit of ${edit.file}`, when: edit.when })),
-		];
-		for (const { what, when } of conditions) {
-			for (const [field, wanted] of Object.entries(when ?? {})) {
-				const have = fieldOf(model, field);
-				assert.notEqual(have, undefined, `${what}: the model has no field ${field}`);
-				for (const value of Array.isArray(wanted) ? wanted : [wanted]) {
-					assert.equal(typeof value, typeof have, `${what}: ${field} is a ${typeof have}`);
-				}
-			}
+	test(`${language}: every condition of kit.json can be told from the model`, () => {
+		for (const { when } of [...kit.entries, ...(kit.edits ?? []), ...(kit.tools ?? []), ...(kit.packages ?? [])]) {
+			assert.equal(typeof holds(model, when), "boolean");
 		}
+	});
+
+	test(`${language}: the tools and packages kit.json names are base's`, () => {
+		const text = fs.readFileSync(path.join(base, "mise.toml"), "utf8");
+		const pinned = readTools(text).map((tool) => tool.name);
+		for (const { name } of kit.tools ?? []) assert.ok(pinned.includes(name), `mise.toml pins ${name}`);
+		if (kit.packages?.length === 0) return;
+		const { devDependencies } = JSON.parse(fs.readFileSync(path.join(base, "package.json"), "utf8"));
+		for (const { name } of kit.packages ?? []) assert.ok(name in devDependencies, `package.json has ${name}`);
 	});
 
 	test(`${language}: the tasks and edits kit.json names are in the task file and the kit's files`, () => {
@@ -124,15 +125,24 @@ for (const { value: language } of languages) {
 		}
 	});
 
+	test(`${language}: a script only some games get takes its test along`, () => {
+		for (const { name, when, paths = [] } of kit.entries) {
+			for (const script of paths.filter((file) => when !== undefined && file.endsWith(".ts"))) {
+				const own = script.replace(/(?:\.test)?\.ts$/, ".test.ts");
+				if (fs.existsSync(path.join(base, own))) assert.ok(paths.includes(own), `${name} lists ${own}`);
+			}
+		}
+	});
+
 	test(`${language}: the world's tooling is the kit's only where the world is in files`, () => {
 		const full = { ...model, managed: "full" } as Model;
 		const partial = { ...model, managed: "partial" } as Model;
-		assert.ok(kitHas(kit, full, `${SCRIPTS}/world-session.ts`));
-		assert.ok(!kitHas(kit, partial, `${SCRIPTS}/world-session.ts`));
-		assert.ok(kitHas(kit, partial, `${SCRIPTS}/studio-session.ts`), "the rest of the tooling stays");
-		assert.ok(kitHas(kit, partial, `${SCRIPTS}/dev.ts`));
-		assert.ok(!kitHas(kit, full, `${SCRIPTS}/dev.ts`));
-		assert.ok(!kitHas(kit, partial, PUBLISH));
+		assert.ok(has(kit, full, `${SCRIPTS}/world-session.ts`));
+		assert.ok(!has(kit, partial, `${SCRIPTS}/world-session.ts`));
+		assert.ok(has(kit, partial, `${SCRIPTS}/studio-session.ts`), "the rest of the tooling stays");
+		assert.ok(has(kit, partial, `${SCRIPTS}/dev.ts`));
+		assert.ok(!has(kit, full, `${SCRIPTS}/dev.ts`));
+		assert.ok(!has(kit, partial, PUBLISH));
 		assert.deepEqual(tasksLeftOut(kit, partial).sort(), [
 			"cost",
 			"publish",
@@ -167,6 +177,59 @@ for (const { value: language } of languages) {
 	});
 }
 
+type Json = Record<string, unknown>;
+const readJson = (...file: string[]) => JSON.parse(fs.readFileSync(path.join(TEMPLATE, ...file), "utf8")) as Json;
+
+/** A misspelt field would be left unread: an entry without its `when` goes to every project. */
+function onlyFields(what: string, item: Json, fields: string[]) {
+	assert.deepEqual(
+		Object.keys(item).filter((key) => !fields.includes(key)),
+		[],
+		`${what} has only the fields the CLI reads: ${fields.join(", ")}`,
+	);
+}
+
+test("kit.json has no field the CLI doesn't read", () => {
+	const lists = {
+		entries: ["name", "when", "paths", "tasks", "from"],
+		edits: ["when", "file", "from", "through", "to"],
+		tools: ["name", "when"],
+		packages: ["name", "when"],
+	};
+	for (const folder of ["", ...languages.map((language) => language.value)]) {
+		const kit = readJson(folder, "kit.json");
+		onlyFields(`${folder}/kit.json`, kit, [...Object.keys(lists), "ownedTools"]);
+		for (const [list, fields] of Object.entries(lists)) {
+			for (const item of (kit[list] ?? []) as Json[]) {
+				onlyFields(`${folder}/kit.json: ${item.name ?? item.file}`, item, fields);
+			}
+		}
+	}
+});
+
+test("each folder of extras/ is a choice of a question, and its addon.json names what the base and the CLI have", () => {
+	const choices = addOns.flatMap((addOn) => valuesOf(addOn).map((value) => path.join(addOn.name, value)));
+	for (const { value: language } of languages) {
+		const extras = path.join(TEMPLATE, language, "extras");
+		for (const question of fs.readdirSync(extras)) {
+			for (const choice of fs.readdirSync(path.join(extras, question))) {
+				const folder = path.join(question, choice);
+				assert.ok(choices.includes(folder), `extras/${folder} is one of ${choices.join(", ")}`);
+				if (!fs.existsSync(path.join(extras, folder, "addon.json"))) continue;
+				const manifest = readJson(language, "extras", folder, "addon.json");
+				onlyFields(folder, manifest, ["removeFiles", "replaceAgentsSection", "replaceText"]);
+				for (const edit of (manifest.replaceText ?? []) as Json[]) onlyFields(folder, edit, ["file", "from", "to"]);
+				for (const file of (manifest.removeFiles ?? []) as string[]) {
+					assert.ok(
+						fs.existsSync(path.join(TEMPLATE, language, "base", file)),
+						`${folder} removes ${file}, which is in base`,
+					);
+				}
+			}
+		}
+	}
+});
+
 const TASKS = `# Baseplate's tasks.
 
 [deps]
@@ -194,7 +257,8 @@ test("a condition holds when every field it names has one of the values", () => 
 	assert.ok(holds(model, { managed: "partial", "tools.stylua": true }));
 	assert.ok(holds(model, { managed: ["full", "partial"] }));
 	assert.ok(!holds(model, { managed: "full" }));
-	assert.ok(!holds(model, { "tools.selene": true }), "a field the model lacks never holds");
+	assert.throws(() => holds(model, { "tools.selene": true }), /tools\.selene=true/, "a field the model lacks");
+	assert.throws(() => holds(model, { "tools.stylua": "true" }), /tools\.stylua=true/, "a value of another type");
 });
 
 test("the longest path covering a file decides whether the kit has it", () => {
@@ -205,8 +269,8 @@ test("the longest path covering a file decides whether the kit has it", () => {
 		],
 	};
 	assert.ok(isKitFile(kit, "x/z") && isKitFile(kit, "x/y/w") && !isKitFile(kit, "xy"));
-	assert.ok(kitHas(kit, { managed: "partial" } as Model, "x/z"));
-	assert.ok(!kitHas(kit, { managed: "partial" } as Model, "x/y/w"));
+	assert.ok(has(kit, { managed: "partial" } as Model, "x/z"));
+	assert.ok(!has(kit, { managed: "partial" } as Model, "x/y/w"));
 });
 
 test("sync takes its files from kit.json: the kit's paths and AGENTS.md, without the tooling", () => {

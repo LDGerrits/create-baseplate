@@ -35,7 +35,7 @@ Already have a game? Run the same command in its folder. Your code stays as it i
 
 ## It checks its own work
 
-Each file your agent writes is checked at once, and before it finishes, `mise run check` runs lint, types, tests, UI pictures and a boot of the game in seconds. Hooks run it for the agent, so it can't skip it.
+Each file your agent writes is checked at once, and before it finishes, `mise run check` runs lint, types, tests, UI stories and a boot of the game in seconds. Hooks run it for the agent, so it can't skip it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/check-dark.webp">
@@ -59,7 +59,7 @@ It works with Claude Code, Codex, Cursor, Copilot and Gemini CLI.
 
 ## Learn more
 
-The [docs](https://create-baseplate.vercel.app/getting-started/) cover testing, the UI, the world, publishing and updating. The CLI's flags are in [`cli/README.md`](cli/README.md). To work on Baseplate itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
+The [docs](https://create-baseplate.vercel.app/getting-started/) cover testing, the UI, the world, publishing and updating. Every command and flag is in [the CLI](https://create-baseplate.vercel.app/cli/). To work on Baseplate itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

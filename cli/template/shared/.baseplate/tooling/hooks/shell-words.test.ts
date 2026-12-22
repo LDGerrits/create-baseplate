@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { commandsIn, commandsOf, runsScript } from "./shell-words.ts";
+import { commandsIn, commandsOf, placed, runsScript } from "./shell-words.ts";
 
 test("commandsOf reads the commands of a shell line, and a quoted string is one word", () => {
 	const words = (line: string) => commandsOf(line).map((command) => command.words);
@@ -29,7 +29,7 @@ test("commandsOf keeps redirections, here-documents and pipes apart from the wor
 });
 
 test("runsScript finds a script a runtime runs, however it is reached, and not one a command only names", () => {
-	const runs = (command: string) => runsScript(command, "baseline.ts");
+	const runs = (command: string) => runsScript(placed(command, "/game"), "baseline.ts");
 	for (const command of [
 		"node .baseplate/tooling/scripts/baseline.ts",
 		"node baselin?.ts",

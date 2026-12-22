@@ -27,6 +27,12 @@ export function platformCheck(host: Host): Check {
 	return fail("platform", problem, "Use Linux (or WSL) on x64, macOS on Apple silicon, or Windows on x64.");
 }
 
+/** Why `dir` is a slow place for a game: WSL reaches a Windows drive over a network protocol. */
+export function windowsDriveProblem(host: Pick<Host, "isWsl">, dir: string): string | undefined {
+	if (!/^\/mnt\/[a-z](\/|$)/.test(dir) || !host.isWsl()) return undefined;
+	return `${dir} is on a Windows drive, where everything a game runs takes many times as long from WSL. Create it in one of WSL's own folders instead, such as ~/games.`;
+}
+
 function gitChecks(host: Host, dir: string): Check[] {
 	const version = host.run("git", ["--version"]);
 	if (version.status !== 0) {

@@ -16,9 +16,15 @@ export interface Linted {
 	messages: { line: number; ruleId: string | null; message: string; fatal?: boolean }[];
 }
 
-export type Reply = { results: Linted[]; fixed?: string[] } | { stale: true } | { error: string };
+/** What ESLint found, and the rules whose fixes it applied. */
+export interface Lint {
+	results: Linted[];
+	fixed: string[];
+}
 
-type Linter = (files: string[], check: boolean) => Promise<{ results: Linted[]; fixed: string[] }>;
+export type Reply = Lint | { stale: true } | { error: string };
+
+type Linter = (files: string[], check: boolean) => Promise<Lint>;
 
 const UNFIXED_ON_EDIT = new Set([
 	"@typescript-eslint/no-unused-vars",
@@ -36,9 +42,38 @@ const UNFIXED_BY_CHECK = new Set(
 export const fixable = (ruleId: string | null, check: boolean) =>
 	ruleId === null || !(check ? UNFIXED_BY_CHECK : UNFIXED_ON_EDIT).has(ruleId);
 
+/** ESLint in this process: `lint` applies the fixes that an edit, or the check, may make. */
+export async function createLinter() {
+	const { ESLint } = await import("eslint");
+	let byCheck = false;
+	let fixed = new Set<string>();
+	const eslint = new ESLint({
+		fix: ({ ruleId }) => {
+			const apply = fixable(ruleId, byCheck);
+			if (apply && ruleId !== null) fixed.add(ruleId);
+			return apply;
+		},
+		warnIgnored: false,
+	});
+	const lint: Linter = async (files, check) => {
+		byCheck = check;
+		fixed = new Set();
+		const results = await eslint.lintFiles(files);
+		await ESLint.outputFixes(results);
+		return {
+			results: results.map(({ filePath, messages }) => ({
+				filePath,
+				messages: messages.map(({ line, ruleId, message, fatal }) => ({ line, ruleId, message, fatal })),
+			})),
+			fixed: [...fixed],
+		};
+	};
+	return { lint, load: (file: string): Promise<unknown> => eslint.calculateConfigForFile(file) };
+}
+
 const IDLE_MS = 10 * 60 * 1000;
-const ANSWER_MS = 12_000;
-const START_MS = 8_000;
+// Longer than the edit hook lives: its own time limit ends the wait, and the server goes on for the next edit.
+const ANSWER_MS = 30_000;
 
 export function socketPath(root: string): string {
 	const id = createHash("sha256")
@@ -50,6 +85,17 @@ export function socketPath(root: string): string {
 		? `\\\\.\\pipe\\baseplate-eslint-${id}`
 		: path.join(os.tmpdir(), `baseplate-eslint-${id}.sock`);
 }
+
+/** Whether a server listens there. */
+const answers = (where: string) =>
+	new Promise<boolean>((resolve) => {
+		const probe = net.connect(where);
+		probe.on("connect", () => {
+			probe.destroy();
+			resolve(true);
+		});
+		probe.on("error", () => resolve(false));
+	});
 
 const SKIPPED_FOLDERS = new Set(["node_modules", "out", "build", "include", ".git", "world"]);
 const SOURCE = /\.(?:[cm]?[jt]sx?|json5?|jsonc?)$/;
@@ -90,6 +136,20 @@ export function snapshot(root: string): Map<string, string> {
 
 export function changedFiles(before: Map<string, string>, after: Map<string, string>): string[] {
 	return [...new Set([...before.keys(), ...after.keys()])].filter((file) => before.get(file) !== after.get(file));
+}
+
+const GROUP = 10;
+
+/** Every source file in these folders, a few at a time; ESLint leaves out those its config ignores. */
+function groupsOf(root: string, folders: string[]): string[][] {
+	const files = folders.flatMap((folder) =>
+		fs
+			.readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" })
+			.filter((file) => SOURCE.test(file) && fs.statSync(path.join(root, folder, file)).isFile())
+			.map((file) => `${folder}/${file.split(path.sep).join("/")}`)
+			.sort(),
+	);
+	return Array.from({ length: Math.ceil(files.length / GROUP) }, (_, at) => files.slice(at * GROUP, (at + 1) * GROUP));
 }
 
 export interface ServeOptions {
@@ -154,27 +214,49 @@ export async function serve({ root, linter, idleMs = IDLE_MS, onListening }: Ser
 	}, 30_000);
 	watch.unref();
 
-	async function respond(text: string, connection: net.Socket) {
-		const lint = async (): Promise<Reply> => {
-			try {
-				const request = JSON.parse(text) as Request;
-				const asked = new Set(request.files);
-				const covered = (file: string) => asked.has(file) || request.files.some((one) => file.startsWith(`${one}/`));
-				const now = snapshot(root);
-				if (changedFiles(seen, now).some((file) => !covered(file))) return { stale: true };
-				const { results, fixed } = await linter(request.files, request.check === true);
-				seen = snapshot(root);
-				return { results, fixed };
-			} catch (error) {
-				return { error: error instanceof Error ? error.message : String(error) };
+	const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+		const done = queue.then(work, work);
+		queue = done;
+		return done;
+	};
+
+	/** Takes its turn again for each group of a check's files, so an edit made meanwhile waits for one group, not for all. */
+	async function lint(text: string): Promise<Reply> {
+		try {
+			const { files, check = false } = JSON.parse(text) as Request;
+			const asked = new Set(files);
+			const covered = (file: string) => asked.has(file) || files.some((one) => file.startsWith(`${one}/`));
+			const lints: Lint[] = [];
+			for (const group of check ? groupsOf(root, files) : [files]) {
+				const stale = await inTurn(async () => {
+					const changed = changedFiles(seen, snapshot(root));
+					if (lints.length === 0 && changed.some((file) => !covered(file))) return true;
+					lints.push(await linter(group, check));
+					const now = snapshot(root);
+					// What else changed in a check's folders is still to be linted, except a file that is gone.
+					for (const file of [...group, ...changed.filter(covered)]) {
+						const at = now.get(file);
+						if (at === undefined) seen.delete(file);
+						else if (group.includes(file)) seen.set(file, at);
+					}
+					return false;
+				});
+				if (stale) return { stale: true };
 			}
-		};
+			return {
+				results: lints.flatMap(({ results }) => results),
+				fixed: [...new Set(lints.flatMap(({ fixed }) => fixed))],
+			};
+		} catch (error) {
+			return { error: error instanceof Error ? error.message : String(error) };
+		}
+	}
+
+	async function respond(text: string, connection: net.Socket) {
 		busy = true;
 		if (idle !== undefined) clearTimeout(idle);
 		const hung = setTimeout(() => process.exit(1), ANSWER_MS * 2 + 120_000);
-		const answering = queue.then(lint, lint);
-		queue = answering;
-		const answer = await answering;
+		const answer = await lint(text);
 		clearTimeout(hung);
 		busy = false;
 		if ("stale" in answer) {
@@ -189,15 +271,7 @@ export async function serve({ root, linter, idleMs = IDLE_MS, onListening }: Ser
 		const listen = () => {
 			server.once("error", async (error: NodeJS.ErrnoException) => {
 				if (error.code !== "EADDRINUSE") return reject(error);
-				const alive = await new Promise<boolean>((done) => {
-					const probe = net.connect(where);
-					probe.on("connect", () => {
-						probe.destroy();
-						done(true);
-					});
-					probe.on("error", () => done(false));
-				});
-				if (alive) return resolve();
+				if (await answers(where)) return resolve();
 				if (process.platform !== "win32") fs.rmSync(where, { force: true });
 				listen();
 			});
@@ -249,70 +323,37 @@ async function start(root: string): Promise<boolean> {
 		stdio: "ignore",
 		windowsHide: true,
 	});
-	child.on("error", () => {});
+	let ended = false;
+	for (const event of ["error", "exit"]) child.on(event, () => (ended = true));
 	child.unref();
-	const until = Date.now() + START_MS;
-	while (Date.now() < until) {
-		const up = await new Promise<boolean>((done) => {
-			const probe = net.connect(socketPath(root));
-			probe.on("connect", () => {
-				probe.destroy();
-				done(true);
-			});
-			probe.on("error", () => done(false));
-		});
-		if (up) return true;
+	for (;;) {
+		const last = ended;
+		if (await answers(socketPath(root))) return true;
+		if (last) return false;
 		await new Promise((wait) => setTimeout(wait, 50));
 	}
-	return false;
 }
 
-export async function lintViaServer(
-	root: string,
-	files: string[],
-): Promise<{ results: Linted[]; fixed: string[] } | undefined> {
-	let reply = await ask(root, files, ANSWER_MS);
+export async function lintViaServer(root: string, files: string[]): Promise<Lint | undefined> {
+	let reply = await ask(root, files);
 	if (reply === undefined || "stale" in reply) {
 		if (!(await start(root))) return undefined;
-		reply = await ask(root, files, ANSWER_MS);
+		reply = await ask(root, files);
 	}
-	return reply !== undefined && "results" in reply ? { results: reply.results, fixed: reply.fixed ?? [] } : undefined;
+	return reply !== undefined && "results" in reply ? reply : undefined;
 }
 
 if (import.meta.main) {
 	const root = process.argv[2];
 	if (root === undefined) process.exit(1);
 	process.chdir(root);
-	const { ESLint } = await import("eslint");
-	let check = false;
-	let fixed = new Set<string>();
-	const eslint = new ESLint({
-		fix: (message) => {
-			const apply = fixable(message.ruleId, check);
-			if (apply && message.ruleId !== null) fixed.add(message.ruleId);
-			return apply;
-		},
-		warnIgnored: false,
-	});
-	const linter: Linter = async (files, forCheck) => {
-		check = forCheck;
-		fixed = new Set();
-		const results = await eslint.lintFiles(files);
-		await ESLint.outputFixes(results);
-		return {
-			results: results.map(({ filePath, messages }) => ({
-				filePath,
-				messages: messages.map(({ line, ruleId, message, fatal }) => ({ line, ruleId, message, fatal })),
-			})),
-			fixed: [...fixed],
-		};
-	};
+	const linter = await createLinter();
 	await serve({
 		root,
-		linter,
+		linter: linter.lint,
 		idleMs: Number(process.env.BASEPLATE_ESLINT_IDLE_MS) || IDLE_MS,
 		onListening: () => {
-			void eslint.calculateConfigForFile(path.join(root, "package.json")).catch(() => {});
+			void linter.load(path.join(root, "package.json")).catch(() => {});
 		},
 	});
 	process.exit(0);

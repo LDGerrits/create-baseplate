@@ -12,7 +12,7 @@ export interface EngineLine {
 }
 
 export const JEST_FAILED = "Jest: tests failed";
-const WAITED = /timed out|gave up after/i;
+const WAITED = /timed out|gave up after|reached wall-clock cap/i;
 export const LOOPED = /Script timeout: exhausted/;
 
 const errorsIn = (output: EngineLine[]) =>
@@ -53,6 +53,13 @@ export function jestCounts(output: EngineLine[]): JestCounts | undefined {
 		: undefined;
 }
 
+/** The spec that ran last, by its path in the game, and the test in it: "" while the spec was still loading. */
+export function lastSpec(output: EngineLine[]): { spec: string; test: string } | undefined {
+	const said = output.findLast((line) => line.message.startsWith("@spec "))?.message.slice("@spec ".length);
+	const [spec = "", test = ""] = said?.split("\t") ?? [];
+	return said === undefined ? undefined : { spec, test };
+}
+
 /**
  * The lines without what Jest prints of the tests that passed, which would bury the ones that failed, and
  * without its summary, which says those again. Jest indents its lines; what the code prints stays.
@@ -65,7 +72,7 @@ export function withoutPassed(output: EngineLine[]): EngineLine[] {
 		else if (/^Test Suites:/.test(message)) block = undefined;
 		else if (block !== "summary" && /^\s*(PASS|FAIL)\s/.test(message))
 			block = /^\s*PASS\s/.test(message) ? "passed" : undefined;
-		if (/^\s*✓ /.test(message)) return false;
+		if (/^\s*✓ |^@spec /.test(message)) return false;
 		return block === undefined || (block === "passed" && /^\S/.test(message));
 	});
 }

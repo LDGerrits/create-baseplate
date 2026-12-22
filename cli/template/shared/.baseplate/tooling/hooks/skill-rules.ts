@@ -4,24 +4,8 @@
 // for them the edit hook names the skill the first time in a session the agent writes such a file.
 import fs from "node:fs";
 import path from "node:path";
-import type { Payload } from "./guard.ts";
-import { projectRoot } from "./project.ts";
-
-export function globPattern(glob: string): RegExp {
-	let pattern = "";
-	for (let i = 0; i < glob.length; i++) {
-		const char = glob[i] ?? "";
-		if (glob.startsWith("**/", i)) {
-			pattern += "(?:.*/)?";
-			i += 2;
-		} else if (glob.startsWith("**", i)) {
-			pattern += ".*";
-			i += 1;
-		} else if (char === "*") pattern += "[^/]*";
-		else pattern += char.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
-	}
-	return new RegExp(`^${pattern}$`);
-}
+import { readPayload, sessionOf, startOf } from "./payload.ts";
+import { cacheFile, projectRoot, writeCache } from "./project.ts";
 
 export function readRules(root: string): { skill: string; globs: string[] }[] {
 	const dir = path.join(root, ".claude", "rules");
@@ -38,15 +22,7 @@ export function readRules(root: string): { skill: string; globs: string[] }[] {
 }
 
 const recordOf = (root: string, session: string) =>
-	path.join(
-		root,
-		".baseplate",
-		"tooling",
-		"node_modules",
-		".cache",
-		"baseplate-skills",
-		`${encodeURIComponent(session)}.json`,
-	);
+	cacheFile(root, path.join("baseplate-skills", `${encodeURIComponent(session)}.json`));
 
 export const skillsRead = (command: string): string[] =>
 	[...command.matchAll(/(?:\.agents|\.claude)\/skills\/([\w-]+)\/SKILL\.md/g)].map(([, skill = ""]) => skill);
@@ -69,13 +45,19 @@ export function skillsReadIn(transcript: string | undefined): string[] {
 	return [...new Set([...text.matchAll(pattern)].map(([, skill = ""]) => skill))];
 }
 
+/** Whether a rule's glob covers the file. In `matchesGlob` a `*` leaves out names that start with a dot, so drop those. */
+function covers(glob: string, file: string): boolean {
+	const undotted = (text: string) => text.replace(/(^|\/)\.(?=[^./])/g, "$1");
+	return path.posix.matchesGlob(undotted(file), undotted(glob));
+}
+
 /** The skills to name for these files, once a session; a skill the agent just read counts as named. */
 export function newSkills(root: string, files: string[], session: string | undefined, read: string[] = []): string[] {
 	if (session === undefined || session === "") return [];
 	const skills = [
 		...read,
 		...readRules(root)
-			.filter(({ globs }) => files.some((file) => globs.some((glob) => globPattern(glob).test(file))))
+			.filter(({ globs }) => files.some((file) => globs.some((glob) => covers(glob, file))))
 			.map(({ skill }) => skill),
 	];
 	if (skills.length === 0) return [];
@@ -85,19 +67,12 @@ export function newSkills(root: string, files: string[], session: string | undef
 		named = JSON.parse(fs.readFileSync(record, "utf8")) as string[];
 	} catch {}
 	const fresh = [...new Set(skills)].filter((skill) => !named.includes(skill));
-	if (fresh.length > 0) {
-		try {
-			fs.mkdirSync(path.dirname(record), { recursive: true });
-			fs.writeFileSync(record, JSON.stringify([...named, ...fresh]));
-		} catch {}
-	}
+	if (fresh.length > 0) writeCache(record, JSON.stringify([...named, ...fresh]));
 	return fresh.filter((skill) => !read.includes(skill));
 }
 
 export const skillNote = (skill: string) =>
 	`If you haven't read it in this session, read .agents/skills/${skill}/SKILL.md before you go on: it covers the kind of file you just wrote.`;
-
-export const sessionOf = (payload: Payload) => payload.session_id ?? payload.sessionId;
 
 export function forgetSkills(root: string, session: string | undefined) {
 	if (session !== undefined && session !== "") fs.rmSync(recordOf(root, session), { force: true });
@@ -106,10 +81,7 @@ export function forgetSkills(root: string, session: string | undefined) {
 // When the conversation is compacted, what the skills said is summarized away; Claude Code loads its
 // own path rules again then, so the skills this hook named are named again too.
 if (import.meta.main) {
-	let payload: Payload = {};
-	try {
-		payload = JSON.parse(fs.readFileSync(0, "utf8")) as Payload;
-	} catch {}
-	const root = projectRoot(payload.cwd ?? process.cwd());
+	const payload = readPayload();
+	const root = projectRoot(startOf(payload));
 	if (root !== undefined) forgetSkills(root, sessionOf(payload));
 }

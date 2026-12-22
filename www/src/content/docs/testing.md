@@ -33,7 +33,7 @@ mise run play "click Buy" "server return game.Players:GetPlayers()[1].Name"
 
 Each argument is one action: `wait`, `key`, `click`, `drag`, `touch`, `type`, `shot`, or `server` and `client` to run code on either side. Five minutes of play take about ten seconds.
 
-The check does a short version on its own: it starts the game and fails on any error in the first five seconds.
+The check does a short version on its own: it starts the game and fails on any error in the first five seconds. With `--managed partial` it doesn't, as the files hold only the code and the map is in Studio, nor in a project you added Baseplate to.
 
 ### Who plays, and when
 
@@ -53,4 +53,4 @@ The replay repeats your keys and clicks. If the fix changes how you move or when
 
 Flags and the window are part of [r-interface](https://github.com/Anime-Vanguards/r-interface), as are its other keys. F9 opens Roblox's Developer Console there.
 
-Without Studio installed, pictures have no text. Your game's own images and meshes need a key to be drawn: set `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)).
+Without Studio installed, pictures have no text and the character can't walk. Your game's own images and meshes need a key to be drawn: set `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)).

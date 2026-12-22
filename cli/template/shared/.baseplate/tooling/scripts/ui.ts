@@ -13,8 +13,6 @@ const STORY = typescript ? "<path>.story.tsx" : "<path>.story.luau";
 
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 
-const OUT = "build/ui";
-
 let named: ((text: string) => string) | undefined;
 const withSources = (text: string) => {
 	named ??= sourceNamer(scriptsOf(GAME_PROJECT));
@@ -25,6 +23,8 @@ const told = (message: string) => foldPackageFrames(withSources(message));
 
 const check = process.argv.includes("--check");
 const args = process.argv.slice(2).filter((arg) => arg !== "--check");
+// The check draws no pictures, and leaves the ones someone rendered where they are.
+const OUT = check ? "build/ui-check" : "build/ui";
 if (args.includes("--help") || args.includes("-h")) {
 	console.log(`mise run ui                                  render every story and list each picture
 mise run ui --filter <text>               only the stories whose file path contains it
@@ -139,10 +139,14 @@ const STORY_SECONDS = 60;
 const timeout = args.some((arg) => arg === "--timeout" || arg.startsWith("--timeout="))
 	? []
 	: ["--timeout", `${STORY_SECONDS}`];
-fs.rmSync(OUT, { recursive: true, force: true });
+const filtered = args.some((arg) => arg === "--filter" || arg.startsWith("--filter="));
+// r-interface clears the folder of each story it renders.
+fs.rmSync(filtered ? path.join(OUT, "report.json") : OUT, { recursive: true, force: true });
+// Drawing finds nothing that running a story doesn't, and takes ten seconds without a graphics card.
+const pictures = check ? ["--no-png"] : [];
 const sweep = spawnSync(
 	"r-interface",
-	["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...timeout, ...args],
+	["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...timeout, ...pictures, ...args],
 	{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 );
 
@@ -166,7 +170,6 @@ try {
 }
 
 if (report.records.length === 0) {
-	const filtered = args.some((arg) => arg === "--filter" || arg.startsWith("--filter="));
 	if (filtered && !settings.multiPlace) {
 		say("No story matches the filter; `mise run ui` renders them all.");
 		process.exit(1);
@@ -174,20 +177,6 @@ if (report.records.length === 0) {
 	say(
 		`No stories found. Add a \`${typescript ? "<component>.story.tsx" : "<Component>.story.luau"}\` beside a component (see .agents/skills/build-ui/SKILL.md).`,
 	);
-	process.exit(0);
-}
-
-// Without a GPU or a software renderer (Mesa's Vulkan driver on Linux), r-interface can't draw at all. In CI
-// that's a setup error; elsewhere, as in a cloud session, the check says so and goes on.
-const noAdapter = report.records.some((record) => /WGPU adapter/i.test(record.failure ?? ""));
-if (check && noAdapter) {
-	const message =
-		"r-interface found no graphics adapter, so no story was rendered. On Linux, install mesa-vulkan-drivers.";
-	if (process.env.CI) {
-		console.log(`✗ ${message}`);
-		process.exit(1);
-	}
-	console.log(`! ${message}`);
 	process.exit(0);
 }
 

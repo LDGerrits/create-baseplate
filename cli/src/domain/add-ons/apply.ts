@@ -14,7 +14,7 @@ export function installAddOns(dir: string, language: Language, chosen: AddOnChoi
 		if (manifest === undefined) continue;
 		const from = path.join(templateExtras(language), name, value);
 
-		for (const file of manifest.removeFiles ?? []) fs.rmSync(path.join(dir, file), { force: true, recursive: true });
+		for (const file of manifest.removeFiles ?? []) fs.rmSync(path.join(dir, file), { recursive: true });
 		const files = path.join(from, "files");
 		if (fs.existsSync(files)) fs.cpSync(files, dir, { recursive: true });
 		const heading = manifest.replaceAgentsSection;

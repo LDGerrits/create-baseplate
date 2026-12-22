@@ -51,3 +51,33 @@ export type Format = "claude" | "cursor" | "copilot" | "gemini";
 export function formatArg(arg: string | undefined): Format {
 	return arg === "cursor" || arg === "copilot" || arg === "gemini" ? arg : "claude";
 }
+
+/** The reply that adds text to what the agent reads. */
+export function contextOutput(format: Format, hookEventName: string, additionalContext: string): object {
+	if (format === "copilot") return { additionalContext };
+	if (format === "cursor") return { additional_context: additionalContext };
+	return { hookSpecificOutput: { hookEventName, additionalContext } };
+}
+
+/** What the hooks remember between runs: a file in a folder git ignores and an install leaves alone. */
+export const cacheFile = (root: string, name: string) =>
+	path.join(root, ".baseplate", "tooling", "node_modules", ".cache", name);
+
+export function writeCache(file: string, text = "") {
+	try {
+		fs.mkdirSync(path.dirname(file), { recursive: true });
+		fs.writeFileSync(file, text);
+	} catch {}
+}
+
+/** Folders that hold no file someone wrote by hand. */
+export const GENERATED_FOLDERS = new Set([
+	"node_modules",
+	"out",
+	"include",
+	"build",
+	"dist",
+	"Packages",
+	"ServerPackages",
+	"DevPackages",
+]);

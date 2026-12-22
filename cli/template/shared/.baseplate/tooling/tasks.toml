@@ -1,4 +1,4 @@
-# Baseplate's tasks, which mise.toml includes (task_config). create-baseplate sync replaces this file
+# Baseplate's tasks, which mise.toml includes (task_config). `mise run upgrade` replaces this file
 # with each version; to change a task, define one of the same name in mise.toml, which takes precedence.
 
 [deps]
@@ -89,14 +89,14 @@ run = 'node .baseplate/tooling/hooks/{{usage.hook}} {{usage.format | join(sep=" 
 
 [test]
 quiet = true
-description = "Run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now; --profile runs the end-to-end tests alone and writes where each one's script time goes" # when: language=luau
+description = "Run the tests offline in r-engine: Jest specs, except *.engine.spec, and tests/e2e, side by side. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now; --profile runs the end-to-end tests alone and writes where each one's script time goes" # when: language=luau
 depends = ["generate"] # when: language=luau
-description = "Compile and run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now; --profile runs the end-to-end tests alone and writes where each one's script time goes" # when: language=typescript
+description = "Compile and run the tests offline in r-engine: Jest specs, except *.engine.spec, and tests/e2e, side by side. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now; --profile runs the end-to-end tests alone and writes where each one's script time goes" # when: language=typescript
 depends = ["compile"] # when: language=typescript
 run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/test.ts" --'
 
 ["test:engine"]
-description = "Run every Jest spec, *.engine.spec included, in Roblox Studio or Open Cloud through jest-roblox"
+description = "Run every Jest spec, *.engine.spec included, in Roblox Studio or Open Cloud through jest-roblox; --testPathPattern <regex> runs some of them"
 depends = ["generate"] # when: language=luau
 depends = ["compile"] # when: language=typescript
 run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROBLOX_UNIVERSE_ID,ROBLOX_PLACE_ID,JEST_ROBLOX_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/game-project.ts --test" "jest-roblox --passWithNoTests" --'
@@ -187,6 +187,6 @@ depends = ["publish:build"]
 run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_PUBLISH_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/publish.ts build/release.rbxl"'
 
 [errors]
-description = "Read-only: the errors first seen in a place version, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors 42, or mise run errors --hours 6"
+description = "Read-only: the errors first seen in a place version or later, with stack traces, from Open Cloud's Error Reporting API (the key, ROBLOX_ERRORS_API_KEY, in .env.example): mise run errors 42, or mise run errors --hours 6"
 run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_ERRORS_* -- node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/errors.ts" --'
 

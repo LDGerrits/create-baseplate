@@ -1,11 +1,5 @@
 /** Reading and editing a mise.toml's `[tools]` and `_.path` and a mise.lock, by text, so comments and layout stay. */
-import {
-	type ToolEntry,
-	toolEntry,
-	withoutComment,
-} from "../../../template/shared/.baseplate/tooling/lib/tool-pins.ts";
-
-export type MiseTool = ToolEntry;
+import { type ToolEntry, toolEntry } from "../../../template/shared/.baseplate/tooling/lib/tool-pins.ts";
 
 const TABLE = /^\s*\[.*\]\s*$/;
 
@@ -17,9 +11,10 @@ function toolsBody(lines: string[]): { from: number; to: number } | undefined {
 	return { from: header + 1, to: next < 0 ? lines.length : next };
 }
 
-const toolAt = (line: string): MiseTool | undefined => (line.trimStart().startsWith("#") ? undefined : toolEntry(line));
+const toolAt = (line: string): ToolEntry | undefined =>
+	line.trimStart().startsWith("#") ? undefined : toolEntry(line);
 
-export function readTools(mise: string): MiseTool[] {
+export function readTools(mise: string): ToolEntry[] {
 	const lines = mise.split("\n");
 	const body = toolsBody(lines);
 	if (body === undefined) return [];
@@ -32,27 +27,21 @@ function editTools(mise: string, edit: (lines: string[], body: { from: number; t
 	return body === undefined ? mise : edit(lines, body).join("\n");
 }
 
-/** Sets the version of a pinned tool, in `"1.2.3"` or in a table's `version = "1.2.3"`. */
-export function setToolVersion(mise: string, name: string, version: string): string {
+/** Replaces what follows a tool's `=`, up to a comment. */
+export function replaceToolValue(mise: string, name: string, edit: (tool: ToolEntry) => string): string {
 	return editTools(mise, (lines, body) =>
 		lines.map((line, i) => {
 			const tool = i >= body.from && i < body.to ? toolAt(line) : undefined;
-			if (tool?.name !== name || tool.version === undefined) return line;
-			const value = tool.value.replace(/("|\bversion\s*=\s*")[^"]*"/, `$1${version}"`);
-			return line.slice(0, line.indexOf(tool.value)) + value + line.slice(line.indexOf(tool.value) + tool.value.length);
+			return tool?.name === name ? line.replace(tool.value, () => edit(tool)) : line;
 		}),
 	);
 }
 
-/** Replaces what follows a tool's `=`. */
-export function replaceToolValue(mise: string, name: string, value: string): string {
-	return editTools(mise, (lines, body) =>
-		lines.map((line, i) => {
-			const tool = i >= body.from && i < body.to ? toolAt(line) : undefined;
-			return tool?.name === name ? `${tool.key} = ${value}${line.slice(withoutComment(line).length)}` : line;
-		}),
+/** Sets the version of a pinned tool, in `"1.2.3"` or in a table's `version = "1.2.3"`. */
+export const setToolVersion = (mise: string, name: string, version: string) =>
+	replaceToolValue(mise, name, ({ value, version: old }) =>
+		old === undefined ? value : value.replace(/("|\bversion\s*=\s*")[^"]*"/, `$1${version}"`),
 	);
-}
 
 /** Adds lines (each ending in a newline, comments above a tool included) after the last of `[tools]`'s. */
 export function addTools(mise: string, text: string): string {
@@ -63,14 +52,19 @@ export function addTools(mise: string, text: string): string {
 	});
 }
 
+/** A tool's line with the comment lines directly above it. */
+function linesOf(name: string, lines: string[], body: { from: number; to: number }) {
+	const at = lines.findIndex((line, i) => i >= body.from && i < body.to && toolAt(line)?.name === name);
+	let from = at;
+	while (from > body.from && (lines[from - 1] ?? "").trimStart().startsWith("#")) from--;
+	return at < 0 ? undefined : { from, to: at + 1 };
+}
+
 /** Takes a tool out, with the comment lines directly above it. */
 export function removeTool(mise: string, name: string): string {
 	return editTools(mise, (lines, body) => {
-		const at = lines.findIndex((line, i) => i >= body.from && i < body.to && toolAt(line)?.name === name);
-		if (at < 0) return lines;
-		let from = at;
-		while (from > body.from && (lines[from - 1] ?? "").trimStart().startsWith("#")) from--;
-		return [...lines.slice(0, from), ...lines.slice(at + 1)];
+		const own = linesOf(name, lines, body);
+		return own === undefined ? lines : lines.toSpliced(own.from, own.to - own.from);
 	});
 }
 
@@ -78,12 +72,8 @@ export function removeTool(mise: string, name: string): string {
 export function toolBlock(mise: string, name: string): string | undefined {
 	const lines = mise.split("\n");
 	const body = toolsBody(lines);
-	if (body === undefined) return undefined;
-	const at = lines.findIndex((line, i) => i >= body.from && i < body.to && toolAt(line)?.name === name);
-	if (at < 0) return undefined;
-	let from = at;
-	while (from > body.from && (lines[from - 1] ?? "").trimStart().startsWith("#")) from--;
-	return `${lines.slice(from, at + 1).join("\n")}\n`;
+	const own = body === undefined ? undefined : linesOf(name, lines, body);
+	return own === undefined ? undefined : `${lines.slice(own.from, own.to).join("\n")}\n`;
 }
 
 /** The same file with only the wanted tools in `[tools]`, and neither comments nor blank lines among them. */
@@ -116,8 +106,6 @@ function pathList(mise: string) {
 		mise.replace(list[0], `${list[1]}[\n${kept.map((entry) => `\t${entry.text},\n`).join("")}]`);
 	return { entries, comments: list[2].includes("#"), write };
 }
-
-export const pathEntries = (mise: string): string[] | undefined => pathList(mise)?.entries.map((entry) => entry.value);
 
 /** `_.path` with the entries it lacks added; undefined when it has them all, isn't a list, or has comments to keep. */
 export function withPathEntries(mise: string, wanted: string[]): string | undefined {

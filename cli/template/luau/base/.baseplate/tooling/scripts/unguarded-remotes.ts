@@ -3,14 +3,16 @@ import { luauCode } from "../lib/code.ts";
 export function unguardedRemotes(files: Map<string, string>): string[] {
 	const problems: string[] = [];
 	for (const [file, code] of files) {
-		const lines = luauCode(code).split("\n");
-		lines.forEach((line, index) => {
-			const taken = /\bOnServer(Event|Invoke)\b/.exec(line)?.[0];
-			if (taken === undefined) return;
-			problems.push(
-				`${file}:${index + 1}: ${taken} takes what clients send with no validators or throttle. Declare the remote with Remo, in a module both sides require, with a \`t\` validator for each argument and throttleMiddleware, and connect to it.`,
-			);
-		});
+		const lines = code.split("\n");
+		luauCode(code)
+			.split("\n")
+			.forEach((line, index) => {
+				const taken = /\bOnServer(Event|Invoke)\b/.exec(line)?.[0];
+				if (taken === undefined || TRUSTS.test(lines[index - 1] ?? "")) return;
+				problems.push(
+					`${file}:${index + 1}: ${taken} takes what clients send with no validators or throttle. Declare the remote with Remo, in a module both sides require, with a \`t\` validator for each argument and throttleMiddleware, and connect to it; or, if the handler checks all of it itself, put \`-- trusts-client: <why>\` on the line above.`,
+				);
+			});
 	}
 	return [...problems, ...unthrottledRemotes(files)];
 }
@@ -80,9 +82,16 @@ function unthrottledRemotes(files: Map<string, string>): string[] {
 	const problems: string[] = [];
 	for (const [file, original] of files) {
 		const code = luauCode(original);
-		const create = /\bRemo\.createRemotes\s*\(/.exec(code);
-		if (create === null) continue;
+		const creates = [...code.matchAll(/\bRemo\.createRemotes\s*\(/g)];
 		const lineOf = (at: number) => code.slice(0, at).split("\n").length;
+		for (const { index } of code.matchAll(/\.\s*createRemotes\b/g)) {
+			if (creates.some((create) => create.index + "Remo".length === index)) continue;
+			problems.push(
+				`${file}:${lineOf(index)}: the check only reads which remotes are throttled from a call written \`Remo.createRemotes({ ... })\`, with \`local Remo = require(...)\`. Write this one so.`,
+			);
+		}
+		const [create] = creates;
+		if (create === undefined) continue;
 		const lines = original.split("\n");
 		const trusted = (at: number) =>
 			TRUSTS.test(lines[lineOf(at) - 2] ?? "") || TRUSTS.test(lines[lineOf(at) - 1] ?? "");
@@ -113,51 +122,57 @@ function unthrottledRemotes(files: Map<string, string>): string[] {
 			continue;
 		}
 
-		const body = balanced(code, create.index + create[0].length - 1);
-		const declared = new Map<string, { at: number; text: string }>();
-		for (const match of body.matchAll(/\b(\w+)\s*=\s*(?!Remo\.namespace\b)(\S)/g)) {
-			const at = create.index + create[0].length - 1 + (match.index ?? 0);
+		const declared = new Map<string, { at: number; text: string }[]>();
+		const assigned = creates.flatMap(({ index, 0: call }) => {
+			const open = index + call.length - 1;
+			const matches = [...balanced(code, open).matchAll(/\b(\w+)\s*=\s*(?!Remo\.namespace\b)(\S)/g)];
+			return matches.map((match) => ({ match, at: open + match.index }));
+		});
+		for (const { match, at } of assigned) {
 			const value = at + match[0].length - 1;
 			const key = [...pathAt(code, at), match[1] ?? ""].join(".");
 			const local = /^\w+$/.exec(declaration(code, value).trim())?.[0];
 			const named = local === undefined ? undefined : new RegExp(`\\blocal\\s+${local}\\s*=\\s*`).exec(code);
 			const start = named === null || named === undefined ? value : (named.index ?? 0) + named[0].length;
-			declared.set(key, { at: named ? (named.index ?? 0) : at, text: declaration(code, start) });
+			const found = { at: named ? (named.index ?? 0) : at, text: declaration(code, start) };
+			declared.set(key, [...(declared.get(key) ?? []), found]);
 		}
 
 		for (const [key, args] of sent) {
 			const name = key.split(".").at(-1) ?? key;
-			const found = declared.get(key);
-			if (found === undefined) {
+			const remotes = declared.get(key) ?? [];
+			if (remotes.length === 0) {
 				problems.push(
 					`${file}:${lineOf(create.index)}: can't find where the remote "${key}" that clients send is declared in Remo.createRemotes, so the check can't tell whether it's throttled. Declare it there, \`${name} = Remo.remote(...)\`.`,
 				);
 				continue;
 			}
-			if (trusted(found.at)) continue;
-			const line = lineOf(found.at);
-			if (!/^Remo\.remote\s*\(/.test(found.text.trim())) {
-				problems.push(
-					`${file}:${line}: the remote "${key}" that clients send isn't declared with Remo.remote(...), so the check can't tell whether it's throttled. Declare it with Remo.remote, its validators and throttleMiddleware.`,
-				);
-				continue;
-			}
-			const text = found.text.trim();
-			const validators = topLevel(balanced(text, text.indexOf("(")).slice(1, -1));
-			if (/\bthrottleMiddleware\s*\(\s*(?:0+(?:\.0*)?|\.0+)\s*[,)]/.test(text)) {
-				problems.push(
-					`${file}:${line}: the remote "${key}" is throttled to once in 0 seconds, which is no throttle. Give throttleMiddleware an interval that fits the action.`,
-				);
-			}
-			if (!/\bthrottleMiddleware\b/.test(text)) {
-				problems.push(
-					`${file}:${line}: the remote "${key}" takes what clients send with no throttle, so a client can send it as often as it likes. Add \`.middleware(Remo.throttleMiddleware(<seconds>))\` at a rate that fits the action, or, if any client may send it freely, put \`-- trusts-client: <why>\` on the line above.`,
-				);
-			}
-			if (validators.length < args.length) {
-				problems.push(
-					`${file}:${line}: the remote "${key}" takes ${args.length} argument${args.length === 1 ? "" : "s"} from clients (${args.join(", ")}) but has ${validators.length} validator${validators.length === 1 ? "" : "s"}, so a client can send it anything. Give Remo.remote a \`t\` validator for each argument, such as \`Remo.remote(t.integer)\`.`,
-				);
+			for (const found of remotes) {
+				if (trusted(found.at)) continue;
+				const line = lineOf(found.at);
+				if (!/^Remo\.remote\s*\(/.test(found.text.trim())) {
+					problems.push(
+						`${file}:${line}: the remote "${key}" that clients send isn't declared with Remo.remote(...), so the check can't tell whether it's throttled. Declare it with Remo.remote, its validators and throttleMiddleware.`,
+					);
+					continue;
+				}
+				const text = found.text.trim();
+				const validators = topLevel(balanced(text, text.indexOf("(")).slice(1, -1));
+				if (/\bthrottleMiddleware\s*\(\s*(?:0+(?:\.0*)?|\.0+)\s*[,)]/.test(text)) {
+					problems.push(
+						`${file}:${line}: the remote "${key}" is throttled to once in 0 seconds, which is no throttle. Give throttleMiddleware an interval that fits the action.`,
+					);
+				}
+				if (!/\bthrottleMiddleware\b/.test(text)) {
+					problems.push(
+						`${file}:${line}: the remote "${key}" takes what clients send with no throttle, so a client can send it as often as it likes. Add \`.middleware(Remo.throttleMiddleware(<seconds>))\` at a rate that fits the action, or, if any client may send it freely, put \`-- trusts-client: <why>\` on the line above.`,
+					);
+				}
+				if (validators.length < args.length) {
+					problems.push(
+						`${file}:${line}: the remote "${key}" takes ${args.length} argument${args.length === 1 ? "" : "s"} from clients (${args.join(", ")}) but has ${validators.length} validator${validators.length === 1 ? "" : "s"}, so a client can send it anything. Give Remo.remote a \`t\` validator for each argument, such as \`Remo.remote(t.integer)\`.`,
+					);
+				}
 			}
 		}
 	}

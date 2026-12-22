@@ -19,7 +19,7 @@ Install [mise](https://mise.jdx.dev/getting-started.html) once. Day to day:
 ```sh
 mise tasks         # the tasks, with what each does (--hidden adds those other tasks and CI run)
 mise run play      # play the game here, without Studio (--window to play it yourself; F8 flags a bug for your agent)
-mise run check     # formats, compiles, lints, tests and renders the UI; should pass
+mise run check     # formats, compiles, lints, and runs the tests and UI stories; should pass
 mise run dev       # compile on save, open Studio on the world, serve the code
 mise run save      # write Studio's world edits into world/
 mise run doctor    # something not working? says what is missing and how to fix it
@@ -32,7 +32,7 @@ mise install       # Node, pnpm, Rojo, Sloptor, Lune, r-engine, r-interface, r-o
 mise run install   # packages, generated files, the commit hook, git diff and merge of the world (rbx-merge), Claude Code's language server, Studio's MCP server for the agent tools
 ```
 
-Platforms: r-engine, r-object and rbx-merge ship builds only for linux-x64, macos-arm64 and windows-x64, so an Intel Mac, Linux on ARM and Windows on ARM can't use them: the tests, `mise run ui` and the world's text diff and merge need them. mise.lock is locked, so `mise install` doesn't skip them there: it fails with `No lockfile URL found for <tool> on platform <platform> (--locked mode)`. Work on an x64 Linux machine, Windows x64 or an Apple-silicon Mac instead.
+Platforms: the pinned tools have builds for linux-x64, macos-arm64 and windows-x64. On an Intel Mac, or Windows or Linux on ARM, `mise install` fails with `No lockfile URL found for <tool> on platform <platform> (--locked mode)`.
 
 Keys and local paths go in `.env`: copy `.env.example`, which lists each one.
 
@@ -53,18 +53,11 @@ world/                 the map and lighting, edited in Studio and synced back
 - **Editor:** open the folder in VS Code and install the recommended extensions. The mise extension gives VS Code the pinned Node and tools; Biome formats on save and ESLint fixes what it can; the roblox-ts extension shows compile errors as you type.
 - **Other editors:** `.editorconfig` sets tabs and line endings, and any TypeScript language server works with `tsconfig.json`. Run `mise run check` to format.
 - **The commit hook** formats the staged files and runs `mise run ci` on exactly what you commit: lint-staged sets unstaged changes and untracked files aside first, so `git add -p` works. It takes a few seconds, and none when the check just passed on exactly what you commit, or when only Markdown is staged. To commit work in progress anyway, `git commit --no-verify`.
-- **Tooling in TypeScript:** scripts, hooks and configs are `.ts`. Node runs them directly, ESLint loads its config through jiti, and `.baseplate/tooling/tsconfig.json` type-checks them in `mise run check`. The packages they run are in `.baseplate/tooling` (`package.json`, and `packages/` for what only some projects use), which `create-baseplate sync` replaces; the game's own packages are in `package.json`.
-- **Snippets:** in VS Code, type `service` or `controller` in a new file for a Flamework skeleton named after the file.
+- **Tooling in TypeScript:** scripts, hooks and configs are `.ts`, which Node runs directly. The packages they use are in `.baseplate/tooling`, which `mise run upgrade` replaces; the game's own are in `package.json`.
 
 ## More
 
-The docs for this game's create-baseplate version are offline, in `mise run doc <topic>` (`mise run doc` lists them):
-
-- `world-and-studio`: building the map in Studio, syncing it back into `world/`, and merging it in git.
-- `publishing`: publishing to dev, stable and prod, and rolling back.
-- `agents`: what the hooks, the guard and the skills do for a coding agent, and keeping them up to date.
-- `environment`: the keys a game reads and the CI secrets.
-- `faq` and `troubleshooting`: updates, other package managers, and what goes wrong.
+`mise run doc` lists the docs for this game's create-baseplate version, which are offline, and `mise run doc <topic>` prints one: the map and Studio, publishing, updating, keys, and what to do when something goes wrong.
 
 ## Stack
 

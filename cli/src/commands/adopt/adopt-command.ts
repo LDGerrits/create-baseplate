@@ -3,16 +3,19 @@ import path from "node:path";
 import { Command, CommanderError } from "commander";
 import spawn from "cross-spawn";
 import pc from "picocolors";
+import type { PackageManager } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { type Known, knownSummary } from "../../../template/shared/.baseplate/tooling/lib/rules.ts";
 import { cliCommand, shellWord } from "../../base/cli-command.ts";
-import { endWithCli, whenStopped } from "../../base/interrupt.ts";
+import { readIfThere } from "../../base/files.ts";
+import { whenStopped } from "../../base/interrupt.ts";
 import { logger, logToStderr, printJsonError } from "../../base/logger.ts";
 import { progress } from "../../base/progress.ts";
-import { run } from "../../base/run.ts";
+import { capture } from "../../base/run.ts";
 import {
 	type Adopted,
 	type Adoption,
 	type AdoptRequest,
+	type AdoptSpec,
 	adoptAgents,
 	adoptionProblem,
 	adoptKit,
@@ -22,8 +25,9 @@ import {
 	placeToAdopt,
 	templatePin,
 } from "../../domain/adopt/adopt.ts";
-import { detectProject } from "../../domain/adopt/detect.ts";
+import { detectProject, type ExistingProject } from "../../domain/adopt/detect.ts";
 import { type Extracted, extractPlace, type Run } from "../../domain/adopt/place.ts";
+import { CLASH_SUFFIX } from "../../domain/agent-files/agent-files.ts";
 import {
 	type AgentTool,
 	ALL_AGENT_TOOLS,
@@ -31,6 +35,7 @@ import {
 	hookApproval,
 	parseAgentTools,
 } from "../../domain/agent-files/agent-tools.ts";
+import { isTracked, uncommittedFiles } from "../../domain/game/git.ts";
 import { isMiseInstalled, noMiseMessage, runMise } from "../../domain/game/mise.ts";
 import { finishAdoption, gameNextStep, hasBaseplate, isAdoptionFinished } from "../../domain/game/scaffold.ts";
 import { modelOf } from "../../domain/kit/kit.ts";
@@ -179,142 +184,41 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const detectedAgents = detectAgentTools();
 	const agents: AgentTool[] = options.agents ?? (detectedAgents.length > 0 ? detectedAgents : ALL_AGENT_TOOLS);
 	const spec = { name, adoption: options.adoption, agents, version };
-	const dirty = dirtyTree(options.dir);
-	const miseLock = path.join(options.dir, "mise.lock");
-	const hadMiseLock = fs.existsSync(miseLock);
-	const miseLockBefore = readIfThere(miseLock);
-	let adopted: Adopted;
+	const uncommitted = uncommittedFiles(options.dir);
+	const started = unfinished && detected.adopted !== undefined;
+	const lockfiles = started ? ["mise.lock", ...newLockfiles(options.dir)] : [];
+	whenStopped(() => fail("Stopped before Baseplate was all there. Run adopt again to finish."));
+	let outcome: Outcome;
 	try {
-		adopted = adoptTools(options.dir, project, spec);
+		outcome = await addBaseplate(options, project, spec, place, canInstall);
 	} catch (error) {
 		return fail(error instanceof Error ? error.message : String(error));
 	}
-
-	let installError: string | undefined;
-	let installed = false;
-	let extracted: Extracted | undefined;
-	let extractError: string | undefined;
-	let baseline: Baseline | undefined;
-	const manager = project.node?.manager ?? modelOf(options.dir).packageManager;
-	const spinner = progress(options.json);
-	whenStopped(() => fail("Stopped before Baseplate was all there. Run adopt again to finish."));
-	const step = async (message: string, command: string, args: string[]) => {
-		if (installError !== undefined) return;
-		spinner.message(message);
-		const error = command === "mise" ? await runMise(args, options.dir) : await run(command, args, options.dir);
-		if (error !== undefined) installError = `${command} ${args.join(" ")} failed:\n${error}`;
-	};
-	if (canInstall) {
-		spinner.start("Installing the tools with mise");
-		for (const [message, args] of INSTALL_STEPS) await step(message, "mise", args);
-		if (place !== undefined && installError === undefined) {
-			spinner.message(`Writing ${place}'s scripts into src/`);
-			try {
-				extracted = extractPlace(options.dir, place, {
-					rojo: miseTool(options.dir, "rojo", "rojo"),
-					lune: miseTool(options.dir, `github:lune-org/lune@${templatePin("lune-org/lune") ?? "latest"}`, "lune"),
-				});
-			} catch (error) {
-				extractError = error instanceof Error ? error.message : String(error);
-			}
-		}
-	}
-	if (place === undefined || extracted !== undefined || !canInstall) adopted = adoptKit(options.dir, spec, adopted);
-	const lockfile = LOCKFILES[manager];
-	const lockBefore = lockfile === undefined ? undefined : readIfThere(path.join(options.dir, lockfile));
-	if (canInstall && extractError === undefined) {
-		// The kit's install takes the project's packages from its lockfile, which it must have first.
-		if (project.language === "typescript" && lockBefore === undefined) {
-			await step("Locking the project's packages", "mise", ["exec", "--", ...INSTALL[manager].fresh.split(" ")]);
-		}
-		await step("Setting up", "mise", ["run", "install"]);
-		if (installError === undefined) {
-			spinner.message("Running the check once, to see which steps the project's code already fails");
-			const output = await runCapturing(
-				"mise",
-				["exec", "--", "node", ".baseplate/tooling/scripts/baseline.ts"],
-				options.dir,
-			);
-			baseline = output.ok ? readBaseline(output.text) : undefined;
-			if (output.ok) finishAdoption(options.dir);
-			else installError = `The first check failed to run:\n${output.text}`;
-		}
-	}
-	if (place === undefined || extracted !== undefined || !canInstall) adopted = adoptAgents(options.dir, spec, adopted);
-	if (!hadMiseLock && fs.existsSync(miseLock) && !adopted.added.includes("mise.lock"))
-		adopted.added = [...adopted.added, "mise.lock"].sort();
-	else if (
-		hadMiseLock &&
-		readIfThere(miseLock) !== miseLockBefore &&
-		!adopted.edited.some((e) => e.startsWith("mise.lock:"))
-	)
-		adopted.edited.push("mise.lock: locked the tools Baseplate added");
-	if (lockfile !== undefined && readIfThere(path.join(options.dir, lockfile)) !== lockBefore) {
-		if (lockBefore === undefined) adopted.added = [...adopted.added, lockfile].sort();
-		else adopted.edited.push(`${lockfile}: changed by ${manager} install`);
-	}
-	if (canInstall) {
-		installed = installError === undefined && extractError === undefined;
-		spinner.stop(installed ? "Installed the tools" : "Install failed");
-	}
-	if (place !== undefined && extracted === undefined && canInstall) {
+	const { adopted, installError, extracted, extractError, baseline } = outcome;
+	if (place !== undefined && extracted === undefined) {
 		return fail(
 			`Baseplate's files are in ${options.dir}, but making the Rojo project from ${place} failed, so the project has no project file yet. ${extractError ?? installError ?? ""}\nFix that, then run ${cliCommand(`adopt ${shellWord(options.dir)}`)} again.`,
 		);
 	}
-	if (place !== undefined && !canInstall) {
-		return fail(`Making a Rojo project from ${place} needs the tools installed: run adopt without --no-install.`);
-	}
 
-	const kitDirs = [
-		...new Set(
-			[
-				...adopted.added,
-				...adopted.edited.map((change) => change.split(":")[0] ?? ""),
-				...adopted.clashes.map((file) => `${file}.baseplate-new`),
-			].map(topOf),
-		),
-	].sort();
+	const installed = canInstall && installError === undefined;
+	const { theirs, add } = toCommit(uncommitted, adopted, lockfiles);
+	const dirty = theirs.length > 0;
+	const both = theirs.filter((file) => add.includes(file));
 	const warnings = [
-		...adopted.edited.map((change) => `Changed ${change}.`),
-		...adopted.clashes.map((file) =>
-			file === "AGENTS.md" || file === "CLAUDE.md"
-				? `${file} was already there, so yours stays and Baseplate's is beside it as ${file}.baseplate-new. Baseplate's tells an agent how to work here: the check, the tasks, the skills. To use it, merge what you want of it into ${file} (or ask your agent to), then delete ${file}.baseplate-new. The hooks, guard and skills work without it.`
-				: `${file} was already there, so Baseplate's version is beside it as ${file}.baseplate-new: merge what you want of it, then delete it.`,
-		),
-		...adopted.notes,
-		...(project.language !== "typescript" || project.node?.eslintProblem === undefined
-			? []
-			: [project.node.eslintProblem]),
-		...(project.manager?.skipped.map(
-			(skipped) => `${project.manager?.file} pins ${skipped}, so mise.toml doesn't: pin it there by hand.`,
-		) ?? []),
-		...placeWarnings(place, extracted),
+		...addedWarnings(adopted),
+		...projectWarnings(project),
+		...(extracted === undefined ? [] : placeWarnings(place ?? "", extracted)),
 		...(installError === undefined ? [] : [installError]),
-		...(baseline === undefined || Object.keys(baseline.known).length === 0
-			? []
-			: [
-					`The project's code already has problems, which are recorded by file in .baseplate/project.json's check.known and let through: ${knownSummary(baseline.known)}. These steps stay on, so a new problem fails the check. \`mise run check --include-off\` shows the recorded ones; as you fix them, lower or delete their counts.`,
-				]),
-		...(baseline === undefined || baseline.off.length === 0
-			? []
-			: [
-					`These steps of the check fail on the project's code as it is, in a way that can't be counted by file, so ${baselineVerb(baseline)} turned off in .baseplate/project.json's check.off: ${baseline.off.join(", ")}. Nothing they cover is checked. The check says so each time it passes, and \`mise run doctor\` lists them. To turn one on, run \`mise run check --include-off\` to see what it reports, fix that, and delete its line from the list.`,
-				]),
-		...(baseline?.failing ?? []).map(({ step, output }) =>
-			step in (baseline?.known ?? {})
-				? `The ${step} step fails with more than check.known records for it, so \`mise run check\` fails until that is fixed. What it reports:\n${output}`
-				: `The ${step} step fails on the project's code, and it can't be turned off: the steps after it (the place, the tests, the type-check) work on what it makes, so \`mise run check\` fails until it passes. What it reports:\n${output}`,
-		),
+		...(baseline === undefined ? [] : baselineWarnings(baseline)),
 		...(options.install && !isMiseInstalled() ? [noMiseMessage()] : []),
 		...[(options.adoption === "agents" ? hookApproval(agents) : undefined) ?? []].flat(),
 		...(dirty
 			? [
-					"The project's git tree has changes that aren't committed. `git add -A` would commit them with Baseplate's files: commit your own work first, or add Baseplate's files by name (the second command under Next).",
+					`The project's git tree has changes that aren't committed: ${someOf(theirs)}. \`git add -A\` would commit them with Baseplate's files: commit your own work first, or add Baseplate's files by name (the second command under Next).${both.length === 0 ? "" : ` That command also commits what you changed in ${someOf(both)}, which Baseplate wrote or edited.`}`,
 				]
 			: []),
 	];
-	const addByName = `git add ${kitDirs.map((entry) => (/^[\w./-]+$/.test(entry) ? entry : JSON.stringify(entry))).join(" ")}`;
 	const again = [
 		...(options.adoption === "tools" ? ["--tools-only"] : []),
 		...(options.agents === undefined ? [] : ["--agents", options.agents.join(",")]),
@@ -323,7 +227,10 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		...(installed ? [] : [cliCommand(["adopt", ...again].join(" "))]),
 		"mise run check",
 		...(dirty
-			? ["git status   (commit your own changes first, then:)", `${addByName} && git commit -m "Add Baseplate"`]
+			? [
+					"git status   (commit your own changes first, then:)",
+					`${addByName(add, theirs)} && git commit -m "Add Baseplate"`,
+				]
 			: ['git add -A && git commit -m "Add Baseplate"']),
 	];
 	const failing = baseline?.failing?.map(({ step }) => step) ?? [];
@@ -367,32 +274,173 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	return failure === undefined ? 0 : 1;
 }
 
-const LOCKFILES: Record<string, string> = {
+interface Outcome {
+	adopted: Adopted;
+	/** What the first step that failed said; the steps after it didn't run. */
+	installError?: string | undefined;
+	/** Undefined for a project that had its project file, or where making one from the place failed. */
+	extracted?: Extracted | undefined;
+	extractError?: string | undefined;
+	baseline?: Baseline | undefined;
+}
+
+/** Writes Baseplate's files and installs, in the order each needs the one before: the tools, the place's scripts, the kit, the packages, the check's baseline, AGENTS.md. */
+async function addBaseplate(
+	{ dir, json }: AdoptRequest,
+	project: ExistingProject,
+	spec: AdoptSpec,
+	place: string | undefined,
+	canInstall: boolean,
+): Promise<Outcome> {
+	const miseLock = lockChange(dir, "mise.lock", "locked the tools Baseplate added");
+	const outcome: Outcome = { adopted: adoptTools(dir, project, spec) };
+	const manager = project.node?.manager ?? modelOf(dir).packageManager;
+	const lockfile = lockChange(dir, LOCKFILES[manager], `changed by ${manager} install`);
+	const spinner = progress(json);
+	const step = async (message: string, args: string[]) => {
+		if (outcome.installError !== undefined) return;
+		spinner.message(message);
+		const error = await runMise(args, dir);
+		if (error !== undefined) outcome.installError = `mise ${args.join(" ")} failed:\n${error}`;
+	};
+	if (canInstall) {
+		spinner.start("Installing the tools with mise");
+		for (const [message, args] of INSTALL_STEPS) await step(message, args);
+		if (place !== undefined && outcome.installError === undefined) {
+			spinner.message(`Writing ${place}'s scripts into src/`);
+			try {
+				outcome.extracted = extractPlace(dir, place, {
+					rojo: miseTool(dir, "rojo", "rojo"),
+					lune: miseTool(dir, `github:lune-org/lune@${templatePin("lune-org/lune") ?? "latest"}`, "lune"),
+				});
+			} catch (error) {
+				outcome.extractError = error instanceof Error ? error.message : String(error);
+			}
+		}
+	}
+	// The kit is composed from the project file, which a place that couldn't be read leaves missing.
+	const hasProject = place === undefined || outcome.extracted !== undefined;
+	if (hasProject) outcome.adopted = adoptKit(dir, spec, outcome.adopted);
+	if (canInstall && outcome.extractError === undefined) {
+		// The kit's install takes the project's packages from its lockfile, which it must have first.
+		if (project.language === "typescript" && lockfile.isNew) {
+			await step("Locking the project's packages", ["exec", "--", ...INSTALL[manager].fresh.split(" ")]);
+		}
+		await step("Setting up", ["run", "install"]);
+		if (outcome.installError === undefined) {
+			spinner.message("Running the check once, to see which steps the project's code already fails");
+			const { ok, output } = await capture(
+				"mise",
+				["exec", "--", "node", ".baseplate/tooling/scripts/baseline.ts"],
+				dir,
+			);
+			if (ok) {
+				outcome.baseline = readBaseline(output);
+				finishAdoption(dir);
+			} else outcome.installError = `The first check failed to run:\n${output}`;
+		}
+	}
+	if (hasProject) outcome.adopted = adoptAgents(dir, spec, outcome.adopted);
+	miseLock.record(outcome.adopted);
+	lockfile.record(outcome.adopted);
+	const installed = outcome.installError === undefined && outcome.extractError === undefined;
+	if (canInstall) spinner.stop(installed ? "Installed the tools" : "Install failed");
+	return outcome;
+}
+
+const LOCKFILES: Record<PackageManager, string> = {
 	pnpm: "pnpm-lock.yaml",
 	npm: "package-lock.json",
 	yarn: "yarn.lock",
 	bun: "bun.lock",
 };
 
-const readIfThere = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined);
-
-const topOf = (file: string) => file.split("/")[0] ?? file;
-
-function dirtyTree(dir: string): boolean {
-	if (!fs.existsSync(path.join(dir, ".git"))) return false;
-	const status = spawn.sync("git", ["status", "--porcelain"], { cwd: dir, encoding: "utf8" });
-	return status.status === 0 && status.stdout.trim() !== "";
+/** Looks at a lockfile now, to record later what the install did to it. */
+function lockChange(dir: string, file: string, change: string) {
+	const before = readIfThere(path.join(dir, file));
+	return {
+		isNew: before === undefined,
+		record(adopted: Adopted) {
+			if (readIfThere(path.join(dir, file)) === before) return;
+			if (before === undefined) adopted.added = [...new Set([...adopted.added, file])].sort();
+			else if (!adopted.edited.some((edit) => edit.startsWith(`${file}:`))) adopted.edited.push(`${file}: ${change}`);
+		},
+	};
 }
 
-function alreadyAdopted(dir: string, project: NonNullable<ReturnType<typeof detectProject>>, wanted: Adoption) {
+const addedWarnings = ({ edited, clashes, notes }: Adopted) => [
+	...edited.map((change) => `Changed ${change}.`),
+	...clashes.map((file) =>
+		file === "AGENTS.md" || file === "CLAUDE.md"
+			? `${file} was already there, so yours stays and Baseplate's is beside it as ${file}.baseplate-new. Baseplate's tells an agent how to work here: the check, the tasks, the skills. To use it, merge what you want of it into ${file} (or ask your agent to), then delete ${file}.baseplate-new. The hooks, guard and skills work without it.`
+			: `${file} was already there, so Baseplate's version is beside it as ${file}.baseplate-new: merge what you want of it, then delete it.`,
+	),
+	...notes,
+];
+
+const projectWarnings = ({ language, node, manager }: ExistingProject) => [
+	...(language !== "typescript" || node?.eslintProblem === undefined ? [] : [node.eslintProblem]),
+	...(manager?.skipped.map(
+		(skipped) => `${manager.file} pins ${skipped}, so mise.toml doesn't: pin it there by hand.`,
+	) ?? []),
+];
+
+const baselineWarnings = ({ known, off, failing = [] }: Baseline) => [
+	...(Object.keys(known).length === 0
+		? []
+		: [
+				`The project's code already has problems, which are recorded by file in .baseplate/project.json's check.known and let through: ${knownSummary(known)}. These steps stay on, so a new problem fails the check. \`mise run check --include-off\` shows the recorded ones; as you fix them, lower or delete their counts.`,
+			]),
+	...(off.length === 0
+		? []
+		: [
+				`These steps of the check fail on the project's code as it is, in a way that can't be counted by file, so ${off.length === 1 ? "it is" : "they are"} turned off in .baseplate/project.json's check.off: ${off.join(", ")}. Nothing they cover is checked. The check says so each time it passes, and \`mise run doctor\` lists them. To turn one on, run \`mise run check --include-off\` to see what it reports, fix that, and delete its line from the list.`,
+			]),
+	...failing.map(({ step, output }) =>
+		step in known
+			? `The ${step} step fails with more than check.known records for it, so \`mise run check\` fails until that is fixed. What it reports:\n${output}`
+			: `The ${step} step fails on the project's code, and it can't be turned off: the steps after it (the place, the tests, the type-check) work on what it makes, so \`mise run check\` fails until it passes. What it reports:\n${output}`,
+	),
+];
+
+/** The lockfiles the packages have and git doesn't: the install made them. */
+const newLockfiles = (dir: string) => Object.values(LOCKFILES).filter((file) => !isTracked(dir, file));
+
+/** Which uncommitted files are the project's own, wholly or in part, and which files hold what Baseplate did. */
+function toCommit(uncommitted: string[], adopted: Adopted, lockfiles: string[]) {
+	const ours = new Set([...adopted.kept, ...lockfiles]);
+	const isOurs = (file: string) => file.startsWith(".baseplate/") || ours.has(file);
+	const add = [
+		...adopted.added,
+		...adopted.edited.map((change) => change.split(":")[0] ?? ""),
+		...adopted.clashes.map((file) => `${file}${CLASH_SUFFIX}`),
+		...uncommitted.filter((file) => isOurs(file) || adopted.mixed.includes(file)),
+	];
+	return { theirs: uncommitted.filter((file) => !isOurs(file)), add: [...new Set(add)] };
+}
+
+const someOf = (files: string[]) =>
+	files.length > 5 ? `${files.slice(0, 5).join(", ")} and ${files.length - 5} more` : files.join(", ");
+
+/** Adds Baseplate's files alone, each by the top folder that holds nothing uncommitted of the project's. */
+function addByName(add: string[], theirs: string[]): string {
+	const named = add.map((file) => {
+		const parts = file.split("/");
+		const folders = parts.map((_, depth) => parts.slice(0, depth + 1).join("/"));
+		return folders.find((folder) => !theirs.some((one) => one === folder || one.startsWith(`${folder}/`))) ?? file;
+	});
+	const words = [...new Set(named)].sort();
+	return `git add ${words.map((entry) => (/^[\w./-]+$/.test(entry) ? entry : JSON.stringify(entry))).join(" ")}`;
+}
+
+function alreadyAdopted(dir: string, project: ExistingProject, wanted: Adoption) {
 	if (project.adopted === undefined || project.projectFile === undefined) return false;
 	if (project.adopted === "tools" && wanted === "agents") return false;
 	const has = fs.existsSync(path.join(dir, ".baseplate", "tooling", "tasks.toml"));
 	return has && (project.adopted === "tools" || fs.existsSync(path.join(dir, ".baseplate", "agent-files.json")));
 }
 
-function placeWarnings(place: string | undefined, extracted: Extracted | undefined): string[] {
-	if (place === undefined || extracted === undefined) return [];
+function placeWarnings(place: string, extracted: Extracted): string[] {
 	const mapped = extracted.services.join(", ");
 	return [
 		...(extracted.outside === undefined
@@ -408,18 +456,4 @@ function placeWarnings(place: string | undefined, extracted: Extracted | undefin
 					`These scripts are inside models Rojo keeps whole, as binary .rbxm files, because the models' children share names: ${extracted.inModels.join(", ")}. Give those children different names in Studio, save the place, and run \`mise exec -- rojo syncback default.project.json --input ${place}\` to have them as files.`,
 				]),
 	];
-}
-
-const baselineVerb = (baseline: Baseline) => (baseline.off.length === 1 ? "it is" : "they are");
-
-function runCapturing(command: string, args: string[], cwd: string): Promise<{ ok: boolean; text: string }> {
-	return new Promise((resolve) => {
-		const child = spawn(command, args, { cwd });
-		endWithCli(child);
-		let text = "";
-		child.stdout?.on("data", (chunk: Buffer) => (text += chunk.toString()));
-		child.stderr?.on("data", (chunk: Buffer) => (text += chunk.toString()));
-		child.on("error", (error) => resolve({ ok: false, text: error.message }));
-		child.on("close", (code) => resolve({ ok: code === 0, text }));
-	});
 }

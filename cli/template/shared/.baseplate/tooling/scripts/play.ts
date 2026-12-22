@@ -34,8 +34,8 @@ ${ACTIONS}
 
   mise run play "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
 
-Takes --viewport <width>x<height> (960x540 by default). Without Roblox Studio installed there is no
-text in the pictures and the character can't walk, as Studio supplies both.`;
+Takes --viewport <width>x<height> (960x540 by default). If the pictures show no text and the
+character can't walk, Roblox Studio isn't installed here: both use its files. It needn't be open.`;
 
 let args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -115,7 +115,10 @@ if (window) {
 	process.exit(run.status ?? 1);
 }
 
-fs.rmSync(OUT, { recursive: true, force: true });
+// The pictures this run takes again; another run's stay, as someone may still look at them.
+const taken = actions.flatMap((action) => (action.do === "shot" ? [action.name] : []));
+for (const name of [...taken.map((name) => `${name}.png`), "end.png", "replay.png", "flag"])
+	fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const withSources = sourceNamer(scriptsOf(project));
 
@@ -172,6 +175,8 @@ let quitting = false;
 player.on("exit", (code) => {
 	if (!quitting) stopped(`r-interface exited with ${code}`);
 });
+// A command sent after it exited fails, which would hide why it exited.
+player.stdin.on("error", () => {});
 readline.createInterface({ input: player.stdout }).on("line", (line) => {
 	if (!line.startsWith("@@R-INTERFACE ")) {
 		aside(line);
@@ -390,6 +395,15 @@ if (moment === undefined) {
 	const READY =
 		'local c = game:GetService("Players").LocalPlayer.Character return c ~= nil and c:FindFirstChild("HumanoidRootPart") ~= nil';
 	while (time < READY_SECONDS && (await evaluate("client", READY))?.[0] !== true) await step(0.25);
+	const FALLS = `local c = game:GetService("Players").LocalPlayer.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart")
+		local others = RaycastParams.new()
+		others.FilterDescendantsInstances = { c }
+		return root ~= nil and workspace:Raycast(root.Position, Vector3.new(0, -1000, 0), others) == nil`;
+	if ((await evaluate("client", FALLS))?.[0] === true)
+		console.log(
+			"! the player falls, as nothing is under them: offline there is only what the game's files and code make, not a map kept in Studio",
+		);
 } else {
 	console.log(`⚑ flagged: ${noteOf(moment) || "(no note)"}`);
 	console.log(`▣ ${shown(path.join(moment, "screenshot.png"))}  what was on screen`);

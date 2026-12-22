@@ -152,7 +152,7 @@
 				"starter": false
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "Compile and run the tests offline in r-engine: Jest specs, except *.engine.spec, then tests/e2e. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now; --profile runs the end-to-end tests alone and writes where each one's script time goes",
+			"from": "Compile and run the tests offline in r-engine: Jest specs, except *.engine.spec, and tests/e2e, side by side. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now; --profile runs the end-to-end tests alone and writes where each one's script time goes",
 			"to": "Compile, then run the project's tests, when it has any: none yet, and no test framework (AGENTS.md says how to add one)"
 		}
 	],

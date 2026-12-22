@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { filesUnder } from "../../base/files.ts";
+import { jsonText } from "../../base/json-text.ts";
 import { templateExtras } from "../../base/template.ts";
 import { replaceExact, replaceSection } from "../../base/text-edit.ts";
 import type { Language } from "../add-ons/language.ts";
@@ -70,14 +72,12 @@ export function placeProject(base: { tree: Node }, name: string, place: string, 
 		node.$path = { optional: common };
 		node.Place = { $path: has ? own : { optional: own } };
 	}
-	return `${JSON.stringify({ name: `${name}-${place}`, tree }, undefined, "\t")}\n`;
+	return jsonText({ name: `${name}-${place}`, tree });
 }
 
 export function moveSharedCode(dir: string, language: Language, keep: string[] = []) {
 	const own = new Set([...PLACE_FILES[language], ...keep]);
-	for (const entry of fs.readdirSync(path.join(dir, "src"), { recursive: true, withFileTypes: true })) {
-		if (!entry.isFile()) continue;
-		const file = path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/");
+	for (const file of filesUnder(path.join(dir, "src")).map((inside) => `src/${inside}`)) {
 		if (own.has(file)) continue;
 		const to = path.join(dir, "projects", "common", file);
 		fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -101,6 +101,7 @@ export function copyPlaceTests(dir: string, placeDir: string, place: string) {
 export function multiPlaceReadme(readme: string, layout: string, managed: Managed) {
 	const replaceIn = (text: string, from: string, to: string) => replaceExact(text, from, to, "places: README.md");
 	let text = replaceSection(readme, "Layout", layout, "places: README.md");
+	text = replaceIn(text, "mise run play      #", "mise run play lobby #");
 	text = replaceIn(text, "mise run dev       #", "mise run dev lobby #");
 	if (managed === "full") text = replaceIn(text, "mise run save      #", "mise run save lobby #");
 	return text;
@@ -120,7 +121,7 @@ export function makeSharedWorld(dir: string) {
 	fs.mkdirSync(world, { recursive: true });
 	fs.writeFileSync(
 		path.join(world, "default.project.json"),
-		`${JSON.stringify({ name: "shared-world", tree: { $className: "DataModel", ...tree } }, undefined, "\t")}\n`,
+		jsonText({ name: "shared-world", tree: { $className: "DataModel", ...tree } }),
 	);
 	fs.cpSync(path.join(from, "material-service.project.json"), path.join(world, "material-service.project.json"));
 	for (const folder of ["MaterialService", "ReplicatedStorage/Assets", "ServerStorage"]) {
@@ -148,7 +149,7 @@ export function makePlaceWorld(dir: string, placeDir: string, place: string) {
 		Assets: { $className: "Folder", [folder]: { $path: `ReplicatedStorage/Assets/${folder}` } },
 	};
 	project.tree.ServerStorage = { [folder]: { $path: `ServerStorage/${folder}` } };
-	fs.writeFileSync(file, `${JSON.stringify(project, undefined, "\t")}\n`);
+	fs.writeFileSync(file, jsonText(project));
 }
 
 export function worldForgeConfig(config: string) {

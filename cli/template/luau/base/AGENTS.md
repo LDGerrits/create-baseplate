@@ -17,14 +17,14 @@ What you remember of Luau's type system, this project's libraries and the Roblox
 ## Checking your work
 <!-- kit -->
 
-`mise run check` is the check: it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, starts the game and fails on an error in its first seconds, and runs the tests and renders the UI stories the project has, in a few seconds, and prints only what failed. Hooks run it for you: after each file you write, from an edit tool or the shell, they hand you the problems left in that file, and say nothing when it has none, and when you stop, and on each commit, they run the whole check and hand you what failed. In a tool without hooks, run it yourself before you finish. <!-- when: starter=true -->
-`mise run check` is the check: it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, starts the game and fails on an error in its first seconds, and runs the tests the project has, in a few seconds, and prints only what failed. Hooks run it for you: after each file you write, from an edit tool or the shell, they hand you the problems left in that file, and say nothing when it has none, and when you stop, and on each commit, they run the whole check and hand you what failed. In a tool without hooks, run it yourself before you finish. <!-- when: starter=false -->
+`mise run check` is the check: it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, starts the game and fails on an error in its first seconds, and runs the tests and UI stories the project has, in a few seconds, and prints only what failed. Hooks run it for you. After each file you write, from an edit tool or the shell, they hand you the problems left in it, and say nothing when it has none. When you stop, and on each commit, they run the whole check and hand you what failed. In a tool without hooks, run it yourself before you finish. <!-- when: starter=true -->
+`mise run check` is the check: it formats (StyLua), type-checks (luau-lsp), lints (Selene), builds the place, starts the game and fails on an error in its first seconds, and runs the tests the project has, in a few seconds, and prints only what failed. Hooks run it for you. After each file you write, from an edit tool or the shell, they hand you the problems left in it, and say nothing when it has none. When you stop, and on each commit, they run the whole check and hand you what failed. In a tool without hooks, run it yourself before you finish. <!-- when: starter=false -->
 
 - **Play what you changed before you say it works.** `mise run play` runs the game offline in seconds, its server and one player, and saves a picture of the screen: look at it. Give it actions to walk, click, touch a part and run code (`mise run play -- --help` lists them; a game with several places takes the place's name first). When the user flagged a moment while playing ("look at my flag"), `mise run play --flag` puts you back there.
 - For one question, narrower commands answer sooner: `mise run analyze` for type errors, `mise run test shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui --filter <name>` for one story's picture. <!-- when: starter=true -->
 - For one question, `mise run analyze` answers sooner: type errors only. <!-- when: starter=false -->
 - If a tool isn't found, run it as `mise x -- <tool>`. When a task won't start or the setup looks broken, run `mise run doctor` first: it prints the command that fixes each problem.
-- The tasks run Baseplate's tooling, in `.baseplate/tooling/`: read it when a check's message isn't enough, but don't change it (a hook stops edits there, and `create-baseplate sync` replaces it whole). To change what the game checks, ask the user: a task can be overridden in `mise.toml`.
+- The tasks run Baseplate's tooling, in `.baseplate/tooling/`: read it when a check's message isn't enough, but don't change it (a hook stops edits there, and `mise run upgrade` replaces it whole). To change what the game checks, ask the user: a task can be overridden in `mise.toml`.
 - `mise run dev` opens the user's Studio on the world and syncs the code into it. <!-- when: managed=full -->
 - `mise run dev` serves the code to Studio, where the user connects Rojo's plugin. <!-- when: managed=partial -->
 
@@ -67,8 +67,6 @@ The server takes what clients send only through Remo remotes ([Remo](https://git
 - A module's logic: a spec, `<Name>.spec.luau` beside the code, with Jest from `ReplicatedStorage.DevPackages.JestGlobals`.
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
 - What r-engine doesn't emulate (it names the member, or a wait never ends) or real DataStore limits: an engine spec, `<Name>.engine.spec.luau`, run in real Roblox by `mise run test:engine`.
-
-A failing test's trace names the instance and the file: `ServerScriptService.shop.ShopService.spec:22 → src/server/shop/ShopService.spec.luau:22`.
 
 ## UI
 
@@ -114,11 +112,9 @@ A spec can't require a module that loads Charm: Jest refuses the string requires
 <!-- kit -->
 
 The game's Roblox packages come from Wally: add one to `wally.toml` under `[dependencies]` (shared), `[server-dependencies]` (server only, in `ServerScriptService.ServerPackages`) or `[dev-dependencies]` (tests and stories, in `ReplicatedStorage.DevPackages`), pinned exactly (`Name = "scope/name@=1.2.3"`), then run `mise run install`; its types come with it. Find a package and its versions at https://wally.run. <!-- when: tools.wally=true -->
-This project has no Roblox packages yet. They come from Wally, which adds tools and a mount, so propose it to the user first. Then add the tools (`mise use github:UpliftGames/wally github:JohnnyMorganz/wally-package-types`), a `wally.toml` with the packages under `[dependencies]` pinned exactly (`Name = "scope/name@=1.2.3"`), and `Packages` to `default.project.json` as `ReplicatedStorage.Packages` (`{ "$path": "Packages" }`), then run `mise run install`; its types come with it. Find a package and its versions at https://wally.run. <!-- when: tools.wally=false -->
+This project has no Roblox packages yet. They come from Wally, which adds tools and a mount, so propose it to the user first. Then pin the tools `github:UpliftGames/wally` and `github:JohnnyMorganz/wally-package-types` in `mise.toml` (`mise latest <tool>` prints the version), run `mise lock` and `mise install`, and add a `wally.toml` with the packages under `[dependencies]` pinned exactly (`Name = "scope/name@=1.2.3"`), and `Packages` to `default.project.json` as `ReplicatedStorage.Packages` (`{ "$path": "Packages" }`), then run `mise run install`; its types come with it. Find a package and its versions at https://wally.run. <!-- when: tools.wally=false -->
 
-The tools written for Node (rbx-forge, jest-roblox) are Baseplate's own, in `.baseplate/tooling` (`package.json`, and `packages/` for what only some projects use), which `create-baseplate sync` replaces with each release; the game has no `package.json`. <!-- when: starter=true -->
-The tools written for Node (rbx-forge and the rest) are Baseplate's own, in `.baseplate/tooling` (`package.json`, and `packages/` for what only some projects use), which `create-baseplate sync` replaces with each release; the project has no `package.json` of its own for them. <!-- when: starter=false, adopted=false -->
-The tools written for Node (rbx-forge and the rest) are Baseplate's own, in `.baseplate/tooling` (`package.json`, and `packages/` for what only some projects use), installed by `mise run install` with pnpm and replaced by `create-baseplate sync` with each release; the project's own package files are not touched. <!-- when: starter=false, adopted=true -->
+The tools written for Node (rbx-forge and the rest) are Baseplate's own, in `.baseplate/tooling`, which `mise run upgrade` replaces.
 
 ## Releases and updates
 <!-- kit -->

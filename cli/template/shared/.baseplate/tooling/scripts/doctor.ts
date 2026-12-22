@@ -10,7 +10,7 @@ import {
 	type PackageManager,
 	packageManagerOf,
 	readRecord,
-	wallyFolders,
+	wallyPackages,
 	worldTypesOf,
 } from "../lib/game.ts";
 import { knownSummary, readCheckKnown, readCheckOff } from "../lib/rules.ts";
@@ -151,7 +151,6 @@ const INSTALLED: Partial<Record<PackageManager, string>> = { pnpm: ".modules.yam
 
 export function packagesCheck(host: DoctorHost): Check {
 	const at = (...parts: string[]) => path.join(host.root, ...parts);
-	const empty = (folder: string) => host.readDir(at(folder)).length === 0;
 	const missing = [] as string[];
 	if (!host.exists(at(".baseplate/tooling/node_modules", ".modules.yaml")))
 		missing.push(".baseplate/tooling/node_modules");
@@ -170,7 +169,8 @@ export function packagesCheck(host: DoctorHost): Check {
 		if (!installed) missing.push("node_modules");
 	}
 	const wally = host.readFile(at("wally.toml"));
-	if (wally !== undefined) missing.push(...wallyFolders(wally).filter(empty));
+	const gone = wallyPackages(wally ?? "").filter((file) => !host.exists(at(file)));
+	missing.push(...new Set(gone.map((file) => path.dirname(file))));
 	if (missing.length === 0) return ok("packages", "Packages are installed");
 	return fail("packages", `Packages not installed: ${missing.join(", ")}.`, "mise run install");
 }

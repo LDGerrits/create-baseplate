@@ -119,14 +119,57 @@ test("a multi-place game's place reaches the network in projects/common", () => 
 	assert.match(errors[0] ?? "", /projects\/common\/src\/features\/shop\/shared\/shop-network\.ts/);
 });
 
-test("a network the check can't find fails rather than passing unchecked", () => {
-	const errors = unguardedRemotes(
+test("finds the network an import names through tsconfig's baseUrl or paths, or through an index file", () => {
+	const guarded = "createServer({ middleware: { click: [limit], buy: [limit], shop: { open: [limit] } } });";
+	const other = NETWORK.replace("click(): void;", "jump(): void;");
+	const serve = (specifier: string, call: string) =>
+		unguardedRemotes(
+			new Map([
+				["src/shared/shop/network.ts", NETWORK],
+				["src/shared/pets/network.ts", other],
+				["src/server/shop.ts", `import { ShopNetwork } from "${specifier}";\nShopNetwork.${call}`],
+			]),
+		);
+	for (const specifier of ["shared/shop/network", "@/shared/shop/network", "@shared/shop/network"]) {
+		assert.deepEqual(serve(specifier, guarded), [], specifier);
+		assert.deepEqual(remotes(serve(specifier, "createServer({});")), ["click", "buy", "shop"], specifier);
+	}
+	assert.deepEqual(remotes(serve("shared/pets/network", guarded)), ["jump"]);
+
+	const exported = unguardedRemotes(
 		new Map([
-			[
-				"src/features/shop/server/shop-service.ts",
-				`import { ShopNetwork } from "@some/package";\nShopNetwork.createServer({});`,
-			],
+			["src/shared/shop/network.ts", NETWORK],
+			["src/shared/index.ts", `export * from "./shop/network";`],
+			["src/server/shop.ts", `import { ShopNetwork } from "../shared";\nShopNetwork.${guarded}`],
 		]),
 	);
-	assert.match(errors[0] ?? "", /can't find where ShopNetwork is created/);
+	assert.deepEqual(exported, []);
+});
+
+test("a network created and served in one go, or with its remotes written in place, is checked too", () => {
+	const taken = (code: string) => remotes(unguardedRemotes(new Map([["src/server/shop.ts", code]])));
+	const inline = "Networking.createEvent<ClientToServer, {}>()\n\t.createServer({});";
+	assert.deepEqual(taken(`interface ClientToServer { buy(): void }\nexport const events = ${inline}`), ["buy"]);
+	const inPlace = "const Events = Networking.createEvent<{ buy(): void }, {}>();\nEvents.createServer({});";
+	assert.deepEqual(taken(inPlace), ["buy"]);
+});
+
+test("remotes the check can't read fail rather than pass unchecked", () => {
+	const create = "const Events = Networking.createEvent<ClientToServer, {}>();\nEvents.createServer({});";
+	for (const code of [
+		`import { ShopNetwork } from "@some/package";\nShopNetwork.createServer({});`,
+		`import { ClientToServer } from "../shared/types";\n${create}`,
+		`interface ClientToServer extends Shop {}\n${create}`,
+		`type ClientToServer = { buy(): void } & Shop;\n${create}`,
+	]) {
+		const errors = unguardedRemotes(new Map([["src/server/shop.ts", code]]));
+		assert.match(errors.join("\n"), /^src\/server\/shop\.ts: can't read which remotes \w+\.createServer takes/, code);
+	}
+});
+
+test("flags a remote taken by hand, which nothing checks", () => {
+	const errors = unguardedRemotes(new Map([["src/server/shop.ts", "// OnServerEvent\nbuy.OnServerEvent.Connect(f);"]]));
+	assert.match(errors.join("\n"), /^src\/server\/shop\.ts:2: OnServerEvent takes what clients send with no type check/);
+	const trusted = "// trusts-client: the handler checks the item\nbuy.OnServerEvent.Connect(f);";
+	assert.deepEqual(unguardedRemotes(new Map([["src/server/shop.ts", trusted]])), []);
 });

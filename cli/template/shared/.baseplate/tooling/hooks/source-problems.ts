@@ -1,6 +1,7 @@
 import { type GameModel, gameModel, mappedIn } from "../lib/game.ts";
 import { placementErrors } from "../lib/side-folders.ts";
-import { spawn, spawnSync } from "../lib/spawn.ts";
+import { spawnSync } from "../lib/spawn.ts";
+import { outputOf } from "./output.ts";
 
 /** The lines of the source rules' output that are about one of these files (`file: message`, `file:line message`). */
 export function sourceProblems(output: string, files: readonly string[]): string[] {
@@ -12,20 +13,10 @@ export function sourceProblems(output: string, files: readonly string[]): string
 }
 
 /** The source rules (`scripts/check-sources.ts`, the check's own step) run over the game, narrowed to these written files. */
-export async function writtenSourceProblems(root: string, files: readonly string[]): Promise<string[]> {
+export async function writtenSourceProblems(files: readonly string[]): Promise<string[]> {
 	if (files.length === 0) return [];
-	return new Promise((resolve) => {
-		const rules = spawn(process.execPath, [".baseplate/tooling/scripts/check-sources.ts"], {
-			cwd: root,
-			stdio: ["ignore", "ignore", "pipe"],
-		});
-		let said = "";
-		rules.stderr.setEncoding("utf8").on("data", (chunk: string) => {
-			said += chunk;
-		});
-		rules.on("error", () => resolve([]));
-		rules.on("close", () => resolve(sourceProblems(said, files)));
-	});
+	const rules = [".baseplate/tooling/scripts/check-sources.ts"];
+	return sourceProblems((await outputOf(process.execPath, rules, ["stderr"])).text, files);
 }
 
 /**

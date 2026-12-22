@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { hintsFor } from "../hooks/hints.ts";
+import { hintsFor, ownProblems } from "../hooks/hints.ts";
 import { mappedIn } from "../lib/game.ts";
 import {
 	editorProblems,
@@ -79,7 +79,7 @@ const steps: Step[] = [
 	{
 		name: "tooling-tests",
 		command:
-			'node --test --test-reporter=dot ".baseplate/tooling/hooks/*.test.ts" ".baseplate/tooling/lib/*.test.ts" ".baseplate/tooling/scripts/*.test.ts"',
+			'node --test --test-timeout=120000 --test-force-exit --test-reporter=dot ".baseplate/tooling/hooks/*.test.ts" ".baseplate/tooling/lib/*.test.ts" ".baseplate/tooling/scripts/*.test.ts"',
 		needs: FORMATTED,
 		tooling: true,
 		ownTooling: true,
@@ -176,4 +176,4 @@ const steps: Step[] = [
 	},
 ];
 
-await runCheck(model, steps, { hints: (output) => hintsFor(output, mappedIn(model)) });
+await runCheck(model, steps, { hints: (output) => hintsFor(output, mappedIn(model)), own: ownProblems });

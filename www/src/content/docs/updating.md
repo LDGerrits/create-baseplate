@@ -17,7 +17,9 @@ It says what changed, then:
 
 Or ask your agent to update Baseplate, and its `upgrade` skill does it for you.
 
-Where you and Baseplate changed the same lines, your file stays and Baseplate's goes beside it as `<file>.baseplate-new`. The check fails until you merge it and delete that file.
+Where you and Baseplate changed the same lines, your file stays, and `<file>.baseplate-new` beside it is the two merged, with those lines between conflict markers. Settle them and move it over your file; the check fails until you do.
+
+When an upgrade stops, on a problem or a Ctrl-C, run it again and it goes on from there. To undo one you haven't committed, `git stash -u` puts it aside, and `mise run install` installs the old packages again.
 
 To update a tool or package sooner, change its version yourself: from then on it's yours, and an upgrade keeps it. The exception is the tools Baseplate's tooling runs, such as Rojo and Lune: it was built against their versions, so they always move with Baseplate.
 

@@ -43,30 +43,21 @@ export type Managed = "full" | "partial";
 export const managedOf = (chosen: Partial<AddOnChoices>): Managed =>
 	chosen.managed === "partial" ? "partial" : "full";
 
-export const isMultiPlace = (chosen: AddOnChoices) => chosen.places === "multi";
+export const isMultiPlace = (chosen: Partial<AddOnChoices>) => chosen.places === "multi";
 
 export function flagHelp(addOn: AddOn): string {
 	const values = valuesOf(addOn).map((value) => (value === addOn.defaultValue ? `${value} (default)` : value));
 	return `${addOn.topic}: ${values.join(", ")}`;
 }
 
-function choicesFor(given: Partial<AddOnChoices>): AddOnChoices {
-	return Object.fromEntries(addOns.map((addOn) => [addOn.name, given[addOn.name] ?? addOn.defaultValue]));
-}
-
-export function flagProblem(given: Partial<AddOnChoices>): string | undefined {
+export function settleChoices(given: Partial<AddOnChoices>): { choices: AddOnChoices } | { problem: string } {
 	for (const [name, value] of Object.entries(given)) {
 		if (value === undefined) continue;
 		const addOn = addOns.find((candidate) => candidate.name === name);
 		const values = addOn === undefined ? [] : valuesOf(addOn);
 		if (values.includes(value)) continue;
 		const takes = values.length === 0 ? "isn't a question" : `takes ${values.join(", ")}`;
-		return `--${name} ${value} isn't a choice: --${name} ${takes}.`;
+		return { problem: `--${name} ${value} isn't a choice: --${name} ${takes}.` };
 	}
-	return undefined;
-}
-
-export function settleChoices(given: Partial<AddOnChoices>): { choices: AddOnChoices } | { problem: string } {
-	const problem = flagProblem(given);
-	return problem === undefined ? { choices: choicesFor(given) } : { problem };
+	return { choices: Object.fromEntries(addOns.map(({ name, defaultValue }) => [name, given[name] ?? defaultValue])) };
 }

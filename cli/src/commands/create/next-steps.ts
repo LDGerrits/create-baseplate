@@ -3,7 +3,7 @@ import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { cliCommand, shellWord } from "../../base/cli-command.ts";
 import { logger } from "../../base/logger.ts";
-import { playCommand } from "../../domain/game/play-command.ts";
+import { devCommand, playCommand } from "../../domain/game/play-command.ts";
 
 export interface NextStepsState {
 	installed: boolean;
@@ -35,7 +35,6 @@ export function nextSteps(dir: string, state: NextStepsState): string[] {
 		state.identity === false
 			? ['git config --global user.name "Your Name"', "git config --global user.email you@example.com"]
 			: [];
-	const dev = state.place === "" ? "mise run dev" : `mise run dev ${state.place}`;
 	return [
 		...(relative === "" ? [] : [`cd ${shellWord(relative)}`]),
 		...identity,
@@ -48,7 +47,7 @@ export function nextSteps(dir: string, state: NextStepsState): string[] {
 					playCommand(state.place),
 				]
 			: [state.setup]),
-		dev,
+		devCommand(state.place),
 	];
 }
 

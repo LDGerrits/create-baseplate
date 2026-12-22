@@ -298,7 +298,9 @@ const CLIENT_NODES = new Set([
 
 export function sideOf(instance: string[]): Side {
 	if (instance.some((name) => CLIENT_NODES.has(name))) return "client";
-	return SERVER_SERVICES.has(instance[0] ?? "") ? "server" : "shared";
+	if (SERVER_SERVICES.has(instance[0] ?? "")) return "server";
+	// ReplicatedStorage.Client: the server can load it, but its name says whose it is.
+	return instance.some((name) => /^client$/i.test(name)) ? "client" : "shared";
 }
 
 const PACKAGE_FOLDERS = {
@@ -435,18 +437,15 @@ const WALLY_REALMS: Record<string, string> = {
 	"dev-dependencies": "DevPackages",
 };
 
-/** The folders `wally install` fills for a wally.toml: one for each realm that lists a package. */
-export function wallyFolders(toml: string): string[] {
-	const folders: string[] = [];
+/** The file `wally install` writes for each package a wally.toml lists, such as `Packages/Remo.lua`. */
+export function wallyPackages(toml: string): string[] {
 	let realm = "";
-	for (const line of toml.split(/\r?\n/)) {
+	return toml.split(/\r?\n/).flatMap((line) => {
 		realm = /^\s*\[([\w-]+)\]/.exec(line)?.[1] ?? realm;
 		const folder = WALLY_REALMS[realm];
-		if (folder !== undefined && /^\s*[\w-]+\s*=\s*["'][^"'\s]+\/[^"'\s]+@/.test(line) && !folders.includes(folder)) {
-			folders.push(folder);
-		}
-	}
-	return folders;
+		const name = /^\s*([\w-]+)\s*=\s*["'][^"'\s]+\/[^"'\s]+@/.exec(line)?.[1];
+		return folder === undefined || name === undefined ? [] : [`${folder}/${name}.lua`];
+	});
 }
 
 function jestPackage(root: string): boolean {

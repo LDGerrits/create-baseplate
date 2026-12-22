@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { wallyFolders } from "../lib/game.ts";
+import { wallyPackages } from "../lib/game.ts";
 import { spawnSync } from "../lib/spawn.ts";
 import { luneTypes, robloxTypes, seleneLibrary } from "./luau-types.ts";
 
@@ -74,9 +75,6 @@ function fixJestSuccess() {
 const manifestHash = () =>
 	createHash("sha256").update(read("wally.toml")).update("\0").update(read("wally.lock")).digest("hex");
 
-// wally-package-types can't type a folder twice.
-const LOCK = path.join(CACHE, "packages.lock");
-const OWNER = path.join(LOCK, "pid");
 const alive = (pid: number) => {
 	try {
 		process.kill(pid, 0);
@@ -85,31 +83,36 @@ const alive = (pid: number) => {
 		return (error as NodeJS.ErrnoException).code === "EPERM";
 	}
 };
-fs.mkdirSync(CACHE, { recursive: true });
-for (const started = Date.now(); ; ) {
-	try {
-		fs.mkdirSync(LOCK);
-		fs.writeFileSync(OWNER, String(process.pid));
-		break;
-	} catch {
-		const owner = Number(read(OWNER));
-		const age = Date.now() - (fs.statSync(LOCK, { throwIfNoEntry: false })?.mtimeMs ?? 0);
-		if ((owner > 0 && !alive(owner)) || (!(owner > 0) && age > 10_000)) {
-			const aside = `${LOCK}.stale-${process.pid}`;
-			try {
-				fs.renameSync(LOCK, aside);
-				fs.rmSync(aside, { recursive: true, force: true });
-			} catch {}
-		} else if (Date.now() - started > 5 * 60_000) {
-			console.error(`Another install holds ${LOCK} (process ${owner}); if none is running, delete it.`);
-			process.exit(1);
-		} else await new Promise((resolve) => setTimeout(resolve, 200));
+/** Waits until no other install has `lock`, and has it until this process ends. */
+async function take(lock: string) {
+	const pid = path.join(lock, "pid");
+	for (const started = Date.now(); ; ) {
+		try {
+			fs.mkdirSync(lock);
+			fs.writeFileSync(pid, String(process.pid));
+			break;
+		} catch {
+			const owner = Number(read(pid));
+			const age = Date.now() - (fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? 0);
+			if ((owner > 0 && !alive(owner)) || (!(owner > 0) && age > 10_000)) {
+				const aside = `${lock}.stale-${process.pid}`;
+				try {
+					fs.renameSync(lock, aside);
+					fs.rmSync(aside, { recursive: true, force: true });
+				} catch {}
+			} else if (Date.now() - started > 5 * 60_000) {
+				console.error(`Another install holds ${lock} (process ${owner}); if none is running, delete it.`);
+				process.exit(1);
+			} else await new Promise((resolve) => setTimeout(resolve, 200));
+		}
 	}
+	process.on("exit", () => {
+		if (read(pid) === String(process.pid)) fs.rmSync(lock, { recursive: true, force: true });
+	});
 }
-const release = () => {
-	if (read(OWNER) === String(process.pid)) fs.rmSync(LOCK, { recursive: true, force: true });
-};
-process.on("exit", release);
+// wally-package-types can't type a folder twice.
+fs.mkdirSync(CACHE, { recursive: true });
+await take(path.join(CACHE, "packages.lock"));
 for (const [signal, code] of [
 	["SIGINT", 130],
 	["SIGTERM", 143],
@@ -118,18 +121,20 @@ for (const [signal, code] of [
 	process.on(signal, () => process.exit(code));
 }
 
-function install() {
+async function install() {
 	const staging = path.join(CACHE, "install");
 	fs.rmSync(staging, { recursive: true, force: true });
 	fs.mkdirSync(staging, { recursive: true });
 	for (const file of ["wally.toml", "wally.lock"]) {
 		if (fs.existsSync(file)) fs.copyFileSync(file, path.join(staging, file));
 	}
+	// Every game on the machine shares Wally's index, and two installs at once fail on it.
+	await take(path.join(os.tmpdir(), "baseplate-wally.lock"));
 	const wally = spawnSync("wally", ["install"], { cwd: staging, stdio: "inherit" });
 	if (wally.error || wally.status !== 0) {
 		fs.rmSync(staging, { recursive: true, force: true });
 		console.error(
-			`Couldn't install the Wally packages${wally.error ? ` (${wally.error.message})` : ""}: Wally needs the network for packages it hasn't fetched. The packages the game had are kept.`,
+			`Couldn't install the Wally packages${wally.error ? ` (${wally.error.message})` : ", for the reason above"}. Wally needs the network for packages it hasn't fetched, and fails while another \`wally install\` runs. The packages the game had are kept.`,
 		);
 		process.exit(1);
 	}
@@ -164,9 +169,9 @@ if (!process.argv.includes("--types")) {
 		fs.existsSync("wally.toml") &&
 		(packages?.hash !== manifestHash() ||
 			packages.state === "typing" ||
-			wallyFolders(read("wally.toml")).some((folder) => !fs.existsSync(folder)))
+			wallyPackages(read("wally.toml")).some((file) => !fs.existsSync(file)))
 	) {
-		install();
+		await install();
 		writePackages({ hash: manifestHash(), state: "installed" });
 	}
 	fixJestSuccess();

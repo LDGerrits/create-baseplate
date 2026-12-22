@@ -24,16 +24,17 @@ Each problem comes with the command that fixes it.
 ## Tools and packages
 
 - **A command isn't found, such as `forge`.** Run it as `mise x -- forge …`, or turn on mise's activation in your shell.
-- **"… is not in the lockfile".** Run `mise lock`, and commit `mise.lock`.
+- **"… is not in the lockfile".** `mise use` can't add a tool to a game. Write it under `[tools]` in `mise.toml`, then run `mise lock` and `mise install`, and commit both files.
 - **pnpm refuses a version.** It only installs versions at least two weeks old. Pick an older one.
 
 ## Pictures and Studio
 
-- **Pictures have no text.** Text is drawn with Studio's fonts. Install Studio, or on macOS and Linux set `R_INTERFACE_ROBLOX_CONTENT` to its `content` folder.
+- **Pictures have no text, or the character can't walk.** Both come from Studio's files, so install Studio. For the text alone, a copy of its `content` folder is enough: set `R_INTERFACE_ROBLOX_CONTENT` to it.
 - **Your own images and meshes are missing.** Set `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)).
-- **"r-interface found no graphics adapter".** On Linux without a GPU, install Mesa: `sudo apt-get install mesa-vulkan-drivers`.
+- **"No native GPU or software WGPU adapter is available".** On Linux without a GPU, install Mesa: `sudo apt-get install mesa-vulkan-drivers`.
 - **`mise run dev` asks for a place.** A game with several places needs one named: `mise run dev lobby`.
 
 ## Windows and WSL
 
-On Windows, install mise with `winget install jdx.mise` and git with [Git for Windows](https://git-scm.com/download/win). Claude Code runs the hooks in the Git Bash that Git for Windows brings; without it they fail, its guard blocks the agent's commands and edits, and `mise run doctor` warns. In WSL, the game runs in WSL and Studio on Windows; the tools find Studio by themselves. Keep the game in WSL's own folders, such as `~/games`: under `/mnt/c` each task and hook takes several times as long.
+- **Claude Code's commands and edits are all blocked on Windows.** Its hooks run in Git Bash, which comes with [Git for Windows](https://git-scm.com/download/win). Install that.
+- **Each task and hook is slow in WSL.** The game is under `/mnt/c`. Move it to WSL's own folders, such as `~/games`.

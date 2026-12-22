@@ -13,7 +13,7 @@ This opens Studio on your game with the code synced in, and keeps it in sync as 
 
 ## The map in files
 
-By default the map and lighting live in `world/`, next to the code. You build in Studio as usual, and `mise run save` writes your edits back into `world/` (so does Ctrl+S while `mise run dev` runs). The game is always built from these files, so an edit you never saved back is lost on the next build.
+By default the map and lighting live in `world/`, next to the code. You build in Studio as usual, and `mise run save` writes your edits back into `world/` (so does saving in Studio while `mise run dev` runs). The game is always built from these files, so an edit you never saved back is lost on the next build.
 
 Each model is a file. Git shows the changes to it as text and merges edits to different parts, so two people can work on the map at once. Build one `Model` per area or asset, so each is its own file. Terrain is the exception: one person edits it at a time.
 
@@ -24,7 +24,7 @@ Code reaches parts of the map through generated types. `Workspace.SpawnLocation`
 A builder works in Studio and needs three habits:
 
 1. Run `mise run dev`, and build in the Studio it opens, not in a copy of the place.
-2. Save with Ctrl+S. While `mise run dev` runs, each save is written into `world/`.
+2. Save with Ctrl+S, or Cmd+S on a Mac. While `mise run dev` runs, each save is written into `world/`.
 3. Commit `world/` and push, like code. Pull before starting. Studio shows the map as it was when it opened: after a later pull, press Ctrl+C in `mise run dev`, close Studio and start again.
 
 To build together live in one Team Create place, choose `--managed partial` instead.
@@ -55,13 +55,13 @@ It looks at the map from its densest spots and estimates the time a phone needs 
 ### Tips
 
 - Put assets clients need in `ReplicatedStorage.Assets`, and server-only ones in `ServerStorage`.
-- For many copies of one asset, keep it once and place tagged markers where copies go. The `edit-world` skill shows how.
+- For many copies of one asset, keep it once, place tagged parts where copies go, and have the server put a copy at each.
 - Roblox can't publish unions from the command line, so the check fails on one: export it from Studio and import it as a `MeshPart`.
 - Source art files (`.fbx`, `.blend`, `.psd`) go in Git LFS. Run `git lfs install` once per machine.
 
 ## The map in Studio
 
-With `--managed partial`, Studio keeps the place and its map, and the files hold only the code. `mise run dev` serves the code: open your place in Studio and press **Connect** in the Rojo plugin. You save and publish from Studio.
+With `--managed partial`, Studio keeps the place and its map, and the files hold only the code. `mise run dev` serves the code: open your place in Studio and press **Connect** in the Rojo plugin (`mise run doctor` says how to install it). You save and publish from Studio.
 
 Code can't know what's in the map, so it finds parts with `WaitForChild` and checks what it gets. Tests run in a place made from the code alone, so a test makes the parts it needs.
 

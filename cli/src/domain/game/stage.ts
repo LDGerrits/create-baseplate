@@ -17,9 +17,9 @@ function stagingFolder(target: string): string {
  * Builds into a folder beside the target and moves the result in, so a build that fails leaves the target as
  * it was, and the same command can run again. The target may be the current folder, which holds a `.git` or a
  * LICENSE: those stay, and the README, .gitignore and .gitattributes the build writes replace the folder's, where
- * git has them.
+ * git has them. Returns the names of those it replaced.
  */
-export function intoFolder<T>(dir: string, build: (staging: string) => T): { built: T; replaced: string[] } {
+export function intoFolder(dir: string, build: (staging: string) => void): string[] {
 	const target = path.resolve(dir);
 	const problem = folderProblem(target);
 	if (problem !== undefined) throw new Error(problem);
@@ -27,13 +27,13 @@ export function intoFolder<T>(dir: string, build: (staging: string) => T): { bui
 	fs.mkdirSync(path.dirname(target), { recursive: true });
 	const staging = stagingFolder(target);
 	try {
-		const built = build(staging);
+		build(staging);
 		fs.mkdirSync(target, { recursive: true });
 		for (const entry of fs.readdirSync(staging)) {
 			fs.rmSync(path.join(target, entry), { recursive: true, force: true });
 			fs.renameSync(path.join(staging, entry), path.join(target, entry));
 		}
-		return { built, replaced };
+		return replaced;
 	} finally {
 		fs.rmSync(staging, { recursive: true, force: true });
 	}

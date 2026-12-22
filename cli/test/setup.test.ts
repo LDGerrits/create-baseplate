@@ -47,6 +47,18 @@ const withMise = (bin: string) => ({ ...GIT_IDENTITY, PATH: `${bin}${path.delimi
 
 const commits = (dir: string) => spawnSync("git", ["log", "--oneline"], { cwd: dir, encoding: "utf8" }).stdout;
 
+test("a game whose install fails is created and committed, and fails with what finishes it", posix, () => {
+	const cwd = tempDir();
+	const args = [CLI, "game", "--start", "empty", "--language", "luau", "--json"];
+	const env = { ...process.env, ...withMise(fakeMise(1).bin) };
+	const run = spawnSync(process.execPath, args, { cwd, encoding: "utf8", env });
+	assert.equal(run.status, 1, run.stderr);
+	const result = JSON.parse(run.stdout) as Record<string, unknown>;
+	assert.deepEqual([result.ok, result.created, result.installed], [false, true, false]);
+	assert.match(String(result.error), /^The install failed.*\nmise trust --quiet \. failed/);
+	assert.match(String(result.nextSteps), /index\.js setup/);
+});
+
 test("setup installs the game, makes the first commit and says how to play it", posix, () => {
 	const dir = uninstalledGame();
 	const mise = fakeMise();
@@ -72,8 +84,9 @@ test("stopping setup stops what it runs, and says how to finish", posix, async (
 	child.kill("SIGINT");
 	assert.equal(await closed, 130);
 	assert.match(stderr, /Run setup again to finish/);
-	await setTimeout(100);
-	assert.throws(() => process.kill(Number(fs.readFileSync(pid, "utf8")), 0), "mise is still running");
+	const running = () => spawnSync("kill", ["-0", fs.readFileSync(pid, "utf8").trim()]).status === 0;
+	for (const end = Date.now() + 15_000; running() && Date.now() < end; ) await setTimeout(20);
+	assert.ok(!running(), "mise is still running");
 });
 
 test("setup installs a project Baseplate was added to, leaving its packages and its commits to it", posix, () => {

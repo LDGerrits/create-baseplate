@@ -6,20 +6,30 @@ const TRUSTS = /\/\/\s*trusts-client:\s*\S/;
 export function unguardedRemotes(sources: Map<string, string>): string[] {
 	const errors: string[] = [];
 	for (const [file, text] of sources) {
-		for (const call of text.matchAll(/\b(\w+)\.createServer\s*\(/g)) {
-			const network = call[1] ?? "";
+		const code = typescriptCode(text);
+		for (const { index, 0: signal } of code.matchAll(/\bOnServer(?:Event|Invoke)\b/g)) {
+			const line = code.slice(0, index).split("\n").length;
+			if (TRUSTS.test(text.split("\n")[line - 2] ?? "")) continue;
+			errors.push(
+				`${file}:${line}: ${signal} takes what clients send with no type check or middleware. Declare the remote with Flamework's Networking.createEvent or Networking.createFunction, in a module both sides import, and connect to it; or, if the handler checks all of it itself, put \`// trusts-client: <why>\` on the line above.`,
+			);
+		}
+		for (const call of code.matchAll(/(\w+|\))\s*\.\s*createServer\s*\(/g)) {
+			const inline = call[1] === ")";
+			const network = inline ? "Networking.createEvent<…>()" : (call[1] ?? "");
 			const open = (call.index ?? 0) + call[0].length - 1;
 			const config = text.slice(open, closing(text, open) + 1);
 			const lineBefore = text.slice(0, call.index).split("\n").at(-2) ?? "";
 			if (TRUSTS.test(config) || TRUSTS.test(lineBefore)) continue;
 
-			const definition = findNetwork(sources, file, text, network);
-			if (definition === undefined) {
-				if (network.endsWith("Network")) {
-					errors.push(
-						`${file}: can't find where ${network} is created, so the check can't tell which of its remotes need middleware. Import it by name from the shared <feature>-network.ts that calls Networking.createEvent or Networking.createFunction.`,
-					);
-				}
+			const definition = inline
+				? created(file, code.slice(0, call.index), "")
+				: findNetwork(sources, file, text, network);
+			const remotes = definition && clientToServer(sources.get(definition.file) ?? "", definition.type);
+			if (definition === undefined || remotes === undefined) {
+				errors.push(
+					`${file}: can't read which remotes ${network}.createServer takes from clients, so the check can't tell which need middleware. Create it as \`export const ShopNetwork = Networking.createEvent<ClientToServer, ServerToClient>()\` (or createFunction) in a shared module, with every remote in that file's ClientToServer interface, and import it by name; or put \`// trusts-client: <why>\` on the line above.`,
+				);
 				continue;
 			}
 			if (/\brateLimit\s*\(\s*(?:0+(?:\.0*)?|\.0+)\s*[,)]/.test(config)) {
@@ -28,7 +38,7 @@ export function unguardedRemotes(sources: Map<string, string>): string[] {
 				);
 			}
 			const guarded = new Set(middlewareKeys(config));
-			for (const remote of clientToServer(definition.text, definition.interfaceName)) {
+			for (const remote of remotes) {
 				if (guarded.has(remote) || trustedHandler(text, remote)) continue;
 				errors.push(
 					`${file}: ${network}.createServer takes "${remote}" from clients (${definition.file}) with no middleware, so a client can send it as often as it likes. Give it middleware that rate-limits it, \`middleware: { ${remote}: [<a rate limiter>] }\` (a \`Networking.EventMiddleware\` that drops a player's calls that come too soon after the last), and validate the request in the service; or, if any client may send it freely, put \`// trusts-client: <why>\` on the line above its handler.`,
@@ -83,39 +93,51 @@ function middlewareKeys(config: string): string[] {
 		.flatMap((entry) => /^\s*["']?(\w+)/.exec(entry)?.[1] ?? []);
 }
 
+/** Where a file's `network` is created: in it, or in the game's one file, or the one its import names, that creates it. */
 function findNetwork(sources: Map<string, string>, file: string, text: string, network: string) {
-	const candidates = [{ file, name: network }];
-	for (const [, names, specifier] of text.matchAll(
+	const creates = (name: string) => `\\b${name}\\s*=\\s*`;
+	const own = created(file, text, creates(network));
+	if (own !== undefined) return own;
+	let name = network;
+	let from = "";
+	for (const [, names, specifier = ""] of text.matchAll(
 		/^\s*import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/gm,
 	)) {
-		if (specifier === undefined || !specifier.startsWith(".")) continue;
 		const imported = names
 			?.split(",")
-			.map((name) => name.trim().split(/\s+as\s+/))
+			.map((entry) => entry.trim().split(/\s+as\s+/))
 			.find((parts) => parts.at(-1) === network)?.[0];
 		if (imported === undefined) continue;
-		const base = path.posix.join(path.posix.dirname(file), specifier);
-		for (const at of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`])
-			candidates.push({ file: at, name: imported });
+		name = imported;
+		// Without the alias's sign, a path from tsconfig.json's baseUrl or paths ends as the file's own does.
+		from = specifier.startsWith(".")
+			? path.posix.join(path.posix.dirname(file), specifier)
+			: specifier.replace(/^[@~#]\/?/, "");
 	}
-	for (const candidate of candidates) {
-		const definition = sources.get(candidate.file);
-		if (definition === undefined) continue;
-		const created = new RegExp(
-			`\\b${candidate.name}\\s*=\\s*Networking\\.create(?:Event|Function)\\s*<\\s*(\\w+)`,
-		).exec(definition);
-		if (created?.[1] !== undefined) {
-			return { file: candidate.file, text: definition, interfaceName: created[1] };
-		}
-	}
-	return undefined;
+	const all = [...sources].flatMap(([at, source]) => created(at, source, creates(name)) ?? []);
+	const named = all.find((network) => `/${network.file.replace(/(?:\/index)?\.tsx?$/, "")}`.endsWith(`/${from}`));
+	return named ?? (all.length === 1 ? all[0] : undefined);
 }
 
-function clientToServer(text: string, name: string): string[] {
-	const start = new RegExp(`\\b(?:interface\\s+${name}\\b[^{]*|type\\s+${name}\\s*=\\s*)\\{`).exec(text);
-	if (start === null) return [];
-	const open = start.index + start[0].length - 1;
-	const body = flatten(text.slice(open + 1, closing(text, open)));
+/** The last network `text` creates after `before`, and where its first type argument, what clients send, starts. */
+function created(file: string, text: string, before: string) {
+	const last = [
+		...text.matchAll(new RegExp(`${before}Networking\\s*\\.\\s*create(?:Event|Function)\\s*<\\s*`, "g")),
+	].at(-1);
+	return last && { file, type: last.index + last[0].length };
+}
+
+/** The remotes the type at `type` lists itself, or undefined when it takes some from another type. */
+function clientToServer(text: string, type: number): string[] | undefined {
+	const name = /^\w+(?=\s*[,>])/.exec(text.slice(type))?.[0];
+	const start =
+		name === undefined
+			? undefined
+			: new RegExp(`\\b(?:interface\\s+${name}\\s*|type\\s+${name}\\s*=\\s*)\\{`).exec(text);
+	const open = start ? start.index + start[0].length - 1 : type;
+	const end = closing(text, open);
+	if (text[open] !== "{" || /^\s*&/.test(text.slice(end + 1))) return undefined;
+	const body = flatten(text.slice(open + 1, end));
 	return body
 		.split(/[;,\n]/)
 		.flatMap((member) => /^\s*(?:readonly\s+)?["']?(\w+)["']?\??\s*[(<:]/.exec(member)?.[1] ?? []);

@@ -7,10 +7,11 @@ return {
 
 		-- The client below is the player Tester. Bob has more coins, which Tester's screen shouldn't show.
 		Context.Join({ identity = { userId = 2, name = "Bob" } })
-		Context.WaitFor("Bob's data", function()
+		local data = table.clone(Context.WaitFor("Bob's data", function()
 			return PlayerDataState.get("Bob")
-		end)
-		PlayerDataState.set("Bob", { coins = 100 })
+		end))
+		data.coins = 100
+		PlayerDataState.set("Bob", data)
 	end,
 
 	Client = function(Context: any)

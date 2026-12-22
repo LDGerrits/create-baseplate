@@ -11,7 +11,7 @@ Every game has an `AGENTS.md`, which every one of those tools reads. It holds wh
 
 ## The check
 
-`mise run check` formats, type-checks, lints, builds the place, starts the game, runs the tests and renders the UI to pictures, in seconds. Each failure comes with what to do about it.
+`mise run check` formats, type-checks, lints, builds the place, starts the game, and runs the tests and the UI stories, in seconds. Each failure comes with what to do about it.
 
 It also catches the mistakes agents tend to make in Roblox games:
 

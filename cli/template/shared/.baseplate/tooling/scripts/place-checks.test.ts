@@ -208,6 +208,18 @@ test("check-world fails on a part or model built twice, a loose part and a part 
 	assert.match(result.output, /Workspace\.Pit is below Workspace\.FallenPartsDestroyHeight/);
 });
 
+test("check-world names ten problems of a kind and counts the others", () => {
+	const floors = Object.fromEntries(
+		Array.from({ length: 14 }, (_, index) => [`Floor${index}`, part({ Anchored: true, ...at(20, 0, 0) })]),
+	);
+	const root = game({}, { Workspace: { $className: "Workspace", ...floors, Crate: part({ ...at(40, 2, 0) }) } });
+	const result = run("lune", ["run", luneScript("check-world"), build(root)], root);
+	assert.equal(result.status, 1, result.output);
+	assert.equal(result.output.match(/is a copy of/g)?.length, 10);
+	assert.match(result.output, /^… 3 more copies in the same place$/m);
+	assert.match(result.output, /Workspace\.Crate isn't anchored/);
+});
+
 test("check-world accepts a part welded to an anchored one, a Physics part and a character", () => {
 	const root = game(
 		{},

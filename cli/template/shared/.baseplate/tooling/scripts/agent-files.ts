@@ -1,6 +1,6 @@
 import fs from "node:fs";
-import path from "node:path";
 import { readRecord } from "../lib/game.ts";
+import { clashAdvice } from "../lib/updates.ts";
 import { fetchProblem, runCreateBaseplate } from "./pinned-cli.ts";
 
 const BASE = ".baseplate/agent-files.json";
@@ -10,43 +10,12 @@ if (!fs.existsSync(BASE)) process.exit(0);
 const baseplate = readRecord() as { version?: string; adopted?: unknown } | undefined;
 const pin = baseplate?.version;
 const adopted = baseplate?.adopted !== undefined;
-const { version } = JSON.parse(fs.readFileSync(BASE, "utf8")) as { version: string };
-
-// Clashes sit beside agent files: in the root and the agent tools' folders, not in an agent's
-// worktree under .claude/worktrees, which is a checkout of its own.
-const FOLDERS = [
-	".",
-	".agents",
-	".claude",
-	".codex",
-	".cursor",
-	".gemini",
-	path.join(".github", "hooks"),
-	".devcontainer",
-];
-const clashes: string[] = [];
-const walk = (folder: string, deep: boolean) => {
-	if (!fs.existsSync(folder)) return;
-	for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
-		const at = path.join(folder, entry.name);
-		if (entry.isFile() && entry.name.endsWith(".baseplate-new")) clashes.push(at);
-		else if (
-			deep &&
-			entry.isDirectory() &&
-			!fs.existsSync(path.join(at, ".git")) &&
-			at !== path.join(".claude", "worktrees")
-		)
-			walk(at, true);
-	}
-};
-const findClashes = () => {
-	clashes.length = 0;
-	for (const folder of FOLDERS) walk(folder, folder !== ".");
-};
-findClashes();
+const recorded = () => JSON.parse(fs.readFileSync(BASE, "utf8")) as { version: string; files: Record<string, string> };
+const { version } = recorded();
+const findClashes = () => Object.entries(recorded().files).filter(([file]) => fs.existsSync(`${file}.baseplate-new`));
+let clashes = findClashes();
 
 let failed = false;
-let synced = false;
 if (pin !== undefined && pin !== version) {
 	if (check || process.env.CI) {
 		console.log(
@@ -55,9 +24,8 @@ if (pin !== undefined && pin !== version) {
 		failed = true;
 	} else {
 		console.log(`Updating the agent files from create-baseplate ${version} to ${pin}`);
-		synced = true;
 		const sync = runCreateBaseplate(pin, ["sync"]);
-		findClashes();
+		clashes = findClashes();
 		if (sync.error !== undefined || (sync.status !== 0 && clashes.length === 0)) {
 			const problem = sync.error ? `Couldn't run create-baseplate@${pin}: ${sync.error.message}` : fetchProblem(pin);
 			if (problem !== undefined) console.log(`✗ ${problem}`);
@@ -65,17 +33,12 @@ if (pin !== undefined && pin !== version) {
 		}
 	}
 }
-for (const clash of clashes) {
-	const file = clash.slice(0, -".baseplate-new".length);
-	if (adopted && !synced) {
-		console.log(
-			`${clash} holds Baseplate's version of ${file}, which was there before Baseplate and stays as it is: merge what you want of it into ${file}, then delete ${clash}.`,
-		);
-		continue;
-	}
-	console.log(
-		`✗ ${clash} holds the template's update to ${file}, which clashed with this game's edits: merge what you want of it into ${file}, then delete it.`,
-	);
-	failed = true;
+for (const [file, text] of clashes) {
+	const whole = fs.readFileSync(`${file}.baseplate-new`, "utf8").replaceAll("\r\n", "\n") === text;
+	const advice = clashAdvice(file, whole);
+	// A project may keep the file it had before Baseplate as it is.
+	const settled = adopted && whole;
+	console.log(settled ? advice : `✗ ${advice}`);
+	if (check && !settled) failed = true;
 }
 process.exit(failed ? 1 : 0);
