@@ -71,10 +71,6 @@ for (const shell of shells) {
 
 // The stop hook in a game whose own check never ends, on a file that passes.
 fs.writeFileSync(file, language === "typescript" ? "export const sum = 3;\n" : "--!strict\nreturn 3\n");
-const processes = () =>
-	win
-		? spawnSync("powershell.exe", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)\" }"], { encoding: "utf8" }).stdout.split(/\r?\n/)
-		: spawnSync("ps", ["-eo", "pid,ppid,args"], { encoding: "utf8" }).stdout.split("\n");
 fs.appendFileSync(path.join(dir, "mise.toml"), '\n[tasks.check]\nrun = "node -e \\"setInterval(() => {}, 717)\\""\n');
 spawnSync("mise", ["trust", "--quiet"], at);
 const stuck = ask("sh", "check.ts", { hook_event_name: "Stop" });
