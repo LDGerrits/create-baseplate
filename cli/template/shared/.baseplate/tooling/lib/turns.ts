@@ -13,7 +13,7 @@ const BEAT_MS = 20_000;
 const FORGOTTEN_MS = 30 * 60_000;
 const LOOK_MS = 200;
 
-const isRunning = (pid: number) => {
+export const isRunning = (pid: number) => {
 	try {
 		return process.kill(pid, 0);
 	} catch (error) {

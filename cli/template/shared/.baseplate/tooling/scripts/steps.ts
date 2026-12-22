@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { forgetUnchecked } from "../hooks/unchecked.ts";
 import { CHECK_RECORD, partId, readRecord, recordFile, stateId, writeRecord } from "../lib/fingerprint.ts";
 import { filesIn, type GameModel, gameModel, gameRoot, tsOption } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff, turnedOffSinceCommit } from "../lib/rules.ts";
@@ -583,6 +584,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	}
 	if (files.state === "settled") {
 		writeRecord(ROOT, CHECK_RECORD, files.id);
+		forgetUnchecked(ROOT);
 		if (formatted?.tooling !== undefined) writeRecord(ROOT, TOOLING_RECORD, formatted.tooling);
 		if (formatted?.inputs !== undefined) writeRecord(ROOT, INPUTS_RECORD, `${formatted.inputs} ${outputsId(model)}`);
 	}

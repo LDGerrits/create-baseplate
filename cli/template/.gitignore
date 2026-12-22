@@ -37,6 +37,7 @@
 /*/base/.baseplate/tooling/hooks/source-problems.ts
 /*/base/.baseplate/tooling/hooks/tooling-writes.test.ts
 /*/base/.baseplate/tooling/hooks/tooling-writes.ts
+/*/base/.baseplate/tooling/hooks/unchecked.ts
 /*/base/.baseplate/tooling/hooks/update-notice.ts
 /*/base/.baseplate/tooling/hooks/written.test.ts
 /*/base/.baseplate/tooling/hooks/written.ts

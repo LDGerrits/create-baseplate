@@ -12,6 +12,7 @@ import { outputOf } from "./output.ts";
 import { commandOf, isShell, namedFiles, type Payload, patchOf, readPayload, sessionOf, startOf } from "./payload.ts";
 import { contextOutput, type Format, formatArg, projectRoot } from "./project.ts";
 import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { keepUnchecked, takeUnchecked } from "./unchecked.ts";
 import {
 	changesTree,
 	generatedWrites,
@@ -59,13 +60,24 @@ export function editedOutput(format: Format, problems: string[], notes: string[]
 	const isHint = (problem: string) => problem.startsWith("Hint: ");
 	const shown = [...capped(problems.filter((problem) => !isHint(problem))), ...problems.filter(isHint)];
 	const done = TYPESCRIPT ? "its formatting and safe fixes are applied" : "its formatting is fixed already";
-	const found = shown.length === 0 ? [] : [`Problems left in what you just wrote (${done}):\n${shown.join("\n")}`];
+	const found = shown.length === 0 ? [] : [`Problems left in what you wrote (${done}):\n${shown.join("\n")}`];
 	return contextOutput(format, format === "gemini" ? "AfterTool" : "PostToolUse", [...notes, ...found].join("\n\n"));
 }
 
-export function reply(problems: string[], notes: string[]) {
+/** The files of earlier edits this hook checks too, and what to do once it did. */
+let late: string[] = [];
+let checked = () => {};
+
+const say = (problems: string[], notes: string[]) => {
 	const output = editedOutput(FORMAT, problems, notes);
 	if (output !== undefined) console.log(JSON.stringify(output));
+};
+
+/** Replies with all there is to say of the files `readEdit` gave. */
+export function reply(problems: string[], notes: string[]) {
+	checked();
+	const more = late.length === 0 ? [] : [`This also checked what an earlier hook had no time for: ${late.join(", ")}.`];
+	say(problems, [...notes, ...more]);
 }
 
 /**
@@ -74,10 +86,10 @@ export function reply(problems: string[], notes: string[]) {
  */
 export function answerInTime(found: () => string[], notes: string[]) {
 	const limit = Number(process.env.BASEPLATE_EDIT_HOOK_MS) || 25_000;
-	const late =
-		"What you just wrote isn't fully checked yet: that took longer than this hook has. `mise run check` tells what is left.";
+	const unfinished =
+		"What you just wrote isn't fully checked yet: that took longer than this hook has. The hook of your next edit checks it too, and `mise run check` checks everything.";
 	setTimeout(() => {
-		reply(found(), [...notes, late]);
+		say(found(), [...notes, unfinished]);
 		process.exit(0);
 	}, limit - performance.now()).unref();
 }
@@ -99,7 +111,7 @@ function skillNotes(root: string, files: string[], payload: Payload): string[] {
 
 export interface Edit {
 	root: string;
-	/** The files it wrote that are to be formatted and checked. */
+	/** The files to format and check: those it wrote, and those an earlier hook had no time for. */
 	files: string[];
 	/** A shell command moved or removed files. */
 	moved: boolean;
@@ -118,6 +130,7 @@ export function readEdit(): Edit | undefined {
 	const start = startOf(payload);
 	const root = projectRoot(start);
 	if (root === undefined) return undefined;
+	const session = sessionOf(payload);
 	const shell = isShell(payload);
 	const command = shell ? (commandOf(payload) ?? "") : "";
 	const since = shell ? shellStarted(root) : 0;
@@ -127,12 +140,12 @@ export function readEdit(): Edit | undefined {
 		: namedFiles(payload).map((file) => relativeTo(root, path.resolve(start, file)));
 	// What a checkout, pull or merge brings in is someone else's work.
 	if (changesTree(command)) return undefined;
-	noteWrites(root, wrote, sessionOf(payload));
-	const files = filesToCheck(wrote, root, root).filter((file) => fs.existsSync(path.join(root, file)));
+	noteWrites(root, wrote, session);
+	const own = filesToCheck(wrote, root, root).filter((file) => fs.existsSync(path.join(root, file)));
 	const notes = skillNotes(root, wrote, payload);
 	if (runsCheck(command)) {
-		const [those, them] = files.length === 1 ? ["file", "it"] : [`${files.length} files`, "them"];
-		if (files.length > 0) {
+		const [those, them] = own.length === 1 ? ["file", "it"] : [`${own.length} files`, "them"];
+		if (own.length > 0) {
 			notes.push(
 				`This command ran the check, which covers the ${those} it wrote, so the edit hook left ${them} to it.`,
 			);
@@ -140,11 +153,20 @@ export function readEdit(): Edit | undefined {
 		reply([], notes);
 		return undefined;
 	}
+	let files = own;
+	let wantsTypes = shell || FORMAT !== "claude" || patchOf(payload) !== undefined || CODEX || !languageServerOn(root);
+	if (own.length > 0) {
+		const left = takeUnchecked(root, session);
+		late = left.files.filter((file) => !own.includes(file));
+		files = [...own, ...late];
+		wantsTypes ||= left.types;
+		checked = keepUnchecked(root, session, { files, types: wantsTypes });
+	}
 	return {
 		root,
 		files,
 		moved: movesFiles(command),
-		wantsTypes: shell || FORMAT !== "claude" || patchOf(payload) !== undefined || CODEX || !languageServerOn(root),
+		wantsTypes,
 		problems: [...(shell ? generatedWrites(command, wrote) : []), ...lockTools(root, wrote)],
 		notes,
 	};
