@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@rbxts/jest-globals";
-import { isPlayerData, PLAYER_DATA_COLLECTION } from "./player-data";
+import { DEFAULT_PLAYER_DATA, isPlayerData, PLAYER_DATA_COLLECTION } from "./player-data";
 
 const FIRST_SAVE = { coins: 5 };
 
@@ -13,6 +13,6 @@ describe("PlayerData", () => {
 	});
 
 	it("accepts a field it doesn't know, which a newer server saved", () => {
-		expect(isPlayerData({ ...FIRST_SAVE, gems: 1 })).toBe(true);
+		expect(isPlayerData({ ...DEFAULT_PLAYER_DATA, gems: 1 })).toBe(true);
 	});
 });
