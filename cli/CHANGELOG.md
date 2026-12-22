@@ -1,5 +1,52 @@
 # create-baseplate
 
+## 0.8.0
+
+### Minor Changes
+
+- b06b6b8: `create-baseplate adopt` works for a roblox-ts project without a lockfile: it installed the packages with npm and then failed, looking for pnpm's lockfile. When an adoption's install fails, running `adopt` again now finishes it, in place of four commands to run by hand, and the error is printed once.
+- fe87a65: `mise run check` is faster. On files it already passed on, it says so in half a second instead of running again; `mise run check --all` runs it all the same. A pass covers every file git tracks or would, the source and world files it ignores, the packages you have and the versions of the tools. When something did change, the step that opens your code as the editor does works while the type-check runs instead of after it: a new game's check went from 3.2 to 2.1 seconds in roblox-ts, and from 2.0 to 1.4 in Luau. Two checks in one folder take turns; before, one could fail on a place file the other was still writing.
+- 7f7553e: An end-to-end test starts the whole game with `Context.StartGame()` and waits with `Context.WaitFor("the coins", check)`, and ends when its `Server` and `Client` have returned. A test no longer carries thirty lines that start scripts from their source, and its client runs the game's own client scripts, so it can check what the player's screen shows. Tests that start the scripts themselves and print `@done` keep working.
+- 5ee43bc: A failure says what broke first, and says it once:
+  
+  - A failing spec is no longer cut off by the ones that passed. In a game with a few dozen specs, `mise run check` used to show only passing tests and leave the failure out.
+  - An end-to-end test leads with the error that came first and where it is; what the other side gave up waiting for because of it is one line. The hint about physics shows only when the test touches or moves something.
+  - A story that raises an error in React names the component's file and line.
+  - A script that loops without yielding when the game starts is named by file and line, and the check stops there. It used to run the tests against the same loop too, for minutes.
+  - A broken `*.project.json` or `.rbxm` is named, without a stack trace of the tooling.
+- a54bfc6: The guard reads an agent's shell command as the shell does. Text a command writes or shows is no longer taken for a command, so a commit message, a heredoc or a `grep` may mention `.env` or `mise run publish`, and work in another repository's `.baseplate/` goes through. It now also sees what it missed: a command inside `bash -c`, `$(…)`, `xargs` or `find -exec`, a script piped to a shell, a file reached after `cd` or through a link, and hooks turned off with `git -c core.hooksPath`. It uses the folder Cursor and Gemini CLI name for a command, and in Copilot the hooks also run for the edit tools other models use (`apply_patch` and `str_replace_editor`).
+- c75f826: Lay out your code as you like: every task now follows the project file, so a folder per feature, layers, or folders with names of your own (`code/ServerCode` on `ServerScriptService`) work without changing a setting. The check used to ask for `server/`, `client/` and `shared/`. It now fails on a file no mount holds, and on a `server/` folder that would be sent to clients or a `client/` folder that never leaves the server. A roblox-ts game's code can also sit outside `src/`, in whatever `rootDir` its `tsconfig.json` names.
+- f20b5e5: Creating a game that is stopped halfway no longer leaves you guessing. Ctrl-C now also stops the install it started, which used to go on in the background, exits with 130 instead of 0, and prints the commands that finish the game. Creating or adopting in that folder again, and `create-baseplate doctor` in a fresh clone, name the command that finishes the setup; they said to run `mise run upgrade` or `mise trust`, or to move `mise.toml` out of the way.
+- 23f108c: Studio 0.751 connects again. It refuses the local address rbx-forge 2.4.1 uses, so `mise run dev` and `mise run studio` opened a Studio without the game's code in it, after three minutes of waiting, and `mise run save` couldn't tell it to save. The tooling now patches rbx-forge to use the name `localhost`, which Studio allows, until a release of rbx-forge does so itself; `mise run studio` usually takes about ten seconds. `create-baseplate sync` brings it to a game you already have, followed by `mise run install`. The first `mise run dev` or `mise run studio` after it updates forge's plugins in Studio, which every project uses: bring your other games up to date too.
+  
+  A project that `create-baseplate adopt` set up keeps the pnpm in its `package.json` for its own packages, and `mise.toml` pins the one that installs Baseplate's tooling. If yours pins pnpm 10 or older there, set `pnpm = "12.28.0"` in `mise.toml` and run `mise lock` before `mise run install`, or the tooling won't install (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`).
+
+### Patch Changes
+
+- 83afd34: `mise run play "click Claim"` also clicks a button that shows "Claim 25 coins", when it is the only one with that in its text.
+- 40044c0: The guard and the edit hook, which run around every command and edit an agent makes, start in about half the time on macOS and Linux: they run the game's own Node directly instead of through `mise exec`, and start no git processes.
+- b3f89f2: A tool that writes your project file, such as Rogen, works better with Baseplate. A feature folder you delete or move no longer comes back empty. After your agent writes the first file of a new folder, the edit hook sees where it runs, and says at once when it uses the wrong side's API. In roblox-ts, a file the project file mounts by itself gets its side's rules too. The FAQ says how to set Rogen up.
+- c5656d3: What the hooks tell an agent names the cause and leaves out what follows from it. A syntax error is one line instead of nine, a missing import no longer brings a list of unsafe values, importing the game's own code by a path from the project's root says how to write it, and a failing spec shows only the suites that failed. In a Luau game, StyLua's syntax errors say what was expected, and the type checker's hints come along.
+- 8c45f44: Claude Code reads what's in a model (`rbx-merge textconv`, which `AGENTS.md` tells it to use) without asking first, and a Luau game's `AGENTS.md` shows the one line that gives a remote its validators and throttle.
+- f20b5e5: Creating a game without a network says so in two lines after 20 seconds, instead of printing 200 lines of mise's log after 70.
+- 8e6e9b5: On Windows, the check no longer fails with `EEXIST: file already exists, symlink` in a new game whose folder has letters outside ASCII, when two of its steps linked to the folder at the same moment.
+- e551ac7: The check names a script and a module that get the same name in the game, such as `Shop.server.luau` beside `Shop.luau`: before, luau-lsp called it a cyclic dependency, and in a roblox-ts game nothing said a word.
+- 1966159: Creating a game installs its npm and Wally packages at the same time instead of one after the other.
+- 3926781: `create-baseplate update` asks whether you meant `upgrade` instead of creating a game named `update`. The help is shorter, and what `create-baseplate doc` tells you to run can be run as printed.
+- 1cbfcad: In a roblox-ts game, the check reads the `Flamework.addPathsGlob` and `addPaths` calls in your entry scripts to find a service or controller that never starts, instead of assuming the starter's file names. It now catches one those patterns miss, such as a controller in a `.tsx` file.
+- c3a53d4: In a roblox-ts game, `mise run ui --story` takes the story's path however you write it: from `./`, in full, or with Windows' backslashes.
+- b8dfbc9: `mise run studio`, `mise run save` and `mise run studio:stop` say more of what happens:
+  
+  - `mise run studio` says how long opening takes, and passes on what rbx-forge warns of, such as a Studio it can't sync code into; before, it reported that all was well.
+  - When you interrupt `mise run studio`, `mise run studio:stop` ends what it had started, instead of leaving it running as someone else's.
+  - `mise run save` waits for the one sync a save causes, where it ran a second beside it and could list changes that weren't there. When it can't save, it names the instance and property that stopped it, and what to use instead of an attribute that refers to an instance.
+  - A save names a setting it can't read, such as the collision groups, and how to keep it; before, it was lost without a word.
+  - Saving in Studio no longer adds an empty `SlimNormalizationData` to `world/`, and the first save in a new game no longer rewrites the numbers in `world/workspace.project.json`.
+  - The skills say that Claude Code has Studio's tools as soon as you switch its MCP server on, without a restart.
+- d94f721: `mise run test` also takes a spec's file or folder (`mise run test src/server/coins/Payout.spec.luau`), which matched nothing before. And an error in a script under `StarterCharacterScripts` or `StarterPack` names its source file.
+- 7f9a9f1: In a game with several places, `mise run test projects/<place>/tests/e2e/<name>.luau` runs that test. Before, it ran nothing and passed.
+- c03225f: On Windows, a game can sit in a folder whose path has letters such as é or ü (`C:\Users\Jürgen`): before, its first check failed because luau-lsp couldn't read the folder. The hooks that agent tools start in PowerShell (Cursor, Gemini CLI and Copilot) work in a UTF-8 console, where the guard let everything through and the edit and stop hooks said nothing. In a Luau game the edit hook reports type errors, and the tasks no longer print Node's `DEP0190` warning.
+
 ## 0.7.0
 
 ### Minor Changes
