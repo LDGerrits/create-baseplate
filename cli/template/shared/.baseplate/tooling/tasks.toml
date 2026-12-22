@@ -57,8 +57,8 @@ run = 'node .baseplate/tooling/scripts/doctor.ts {% if usage.json %}--json{% end
 
 [upgrade]
 description = "Move the game to the latest create-baseplate: say what changed, merge the new agent files and tooling with the game's own edits, install, and run the check"
-# pnpm skips a release until it is a day old, and `latest` then runs the one before.
-run = "pnpm --config.minimumReleaseAgeExclude=create-baseplate dlx create-baseplate@latest upgrade"
+# By default pnpm skips a release until it is a day old, and runs the `latest` it fetched before for another day.
+run = "pnpm --config.minimumReleaseAgeExclude=create-baseplate --config.dlxCacheMaxAge=0 dlx create-baseplate@latest upgrade"
 
 [where]
 description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/Greeting.luau" # when: language=luau
