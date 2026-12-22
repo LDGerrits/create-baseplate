@@ -60,9 +60,7 @@ if (story !== -1) {
 	if (multi && !["common", place].includes(inProjects.split(path.sep)[0] ?? "")) process.exit(0);
 	const inSrc = path.relative(path.join(root, "src"), path.resolve(root, given));
 	const compiled = typescript
-		? path
-				.join(root, "out", ...(multi ? [place, inProjects] : [inSrc]))
-				.replace(/\.story\.tsx$/, ".story.luau")
+		? path.join(root, "out", ...(multi ? [place, inProjects] : [inSrc])).replace(/\.story\.tsx$/, ".story.luau")
 		: path.resolve(root, given);
 	const rest = args.filter((_, i) => i !== story && i !== story + 1);
 	const at = rest.indexOf("diff");

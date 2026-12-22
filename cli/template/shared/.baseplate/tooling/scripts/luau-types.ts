@@ -8,8 +8,7 @@ export const ROBLOX_TYPES = path.join(CACHE, "globalTypes.d.luau");
 const ROBLOX_VERSION = path.join(CACHE, "version");
 const LUNE_TYPES = path.join(CACHE, "lune");
 
-const run = (command: string, args: string[], cwd?: string) =>
-	spawnSync(command, args, { cwd, encoding: "utf8" });
+const run = (command: string, args: string[], cwd?: string) => spawnSync(command, args, { cwd, encoding: "utf8" });
 
 const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
 
