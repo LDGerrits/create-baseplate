@@ -3,7 +3,7 @@ import path from "node:path";
 import spawn from "cross-spawn";
 import { gameModel } from "../lib/game.ts";
 import { analyzeFolder, fromRoot } from "../lib/luau-lsp.ts";
-import { luneTypes,ROBLOX_TYPES, robloxTypes, seleneLibrary } from "./luau-types.ts";
+import { luneTypes, ROBLOX_TYPES, robloxTypes, seleneLibrary } from "./luau-types.ts";
 import { placeDirs, writeSourcemap } from "./sourcemap.ts";
 
 export function luauFolders(files: string[], folders: string[]): string[] {
