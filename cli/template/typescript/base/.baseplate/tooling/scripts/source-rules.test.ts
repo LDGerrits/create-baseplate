@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { disableErrors, duplicateErrors, mountedScopes, packageErrors, startErrors } from "./source-rules.ts";
+import {
+	disableErrors,
+	duplicateErrors,
+	loadedByFlamework,
+	mountedScopes,
+	packageErrors,
+	startErrors,
+} from "./source-rules.ts";
 
 test("an eslint-disable comment says why", () => {
 	const source = [
@@ -58,17 +65,17 @@ test("a package whose state the game shares, in two versions, is an error; a sta
 	);
 });
 
-test("a Flamework class is anywhere in the folder of its side", () => {
-	const service = "@Service()\nexport class ShopService {}\n";
-	const controller = "@Controller()\nexport class ShopController {}\n";
-	assert.deepEqual(startErrors("src/server/features/shop/shop-service.ts", service), []);
-	assert.deepEqual(startErrors("src/server/features/shop/internal/shop-service.ts", service), []);
-	assert.deepEqual(startErrors("src/client/app/ui-controller.tsx", controller), []);
-	assert.deepEqual(
-		startErrors("src/server/features/spinner/spinner-component.ts", '@Component({ tag: "Spinner" })\n'),
-		[],
-	);
-	assert.match(startErrors("src/server/features/shop/shop.ts", service)[0] ?? "", /never starts/);
-	assert.match(startErrors("src/shared/features/shop/shop-service.ts", service)[0] ?? "", /never starts/);
-	assert.match(startErrors("src/client/features/shop/shop-service.ts", service)[0] ?? "", /never starts/);
+test("a Flamework class is in a file the entry scripts load", () => {
+	const loaded = loadedByFlamework([
+		'Flamework.addPathsGlob("src/**/server/**/*-service.ts");\nFlamework.ignite();',
+		'Flamework.addPaths("src/client/controllers");\n// Flamework.addPaths("src/shared");',
+	]);
+	assert.deepEqual(loaded, ["src/**/server/**/*-service.ts", "src/client/controllers/**"]);
+	const errors = (file: string, kind: string) => startErrors(file, `@${kind}()\nexport class Shop {}\n`, loaded);
+	assert.deepEqual(errors("src/server/shop/internal/shop-service.ts", "Service"), []);
+	assert.deepEqual(errors("src/shop/server/shop-service.ts", "Service"), []);
+	assert.deepEqual(errors("src/client/controllers/ui/ui.ts", "Controller"), []);
+	assert.match(errors("src/shop/server/shop.ts", "Service")[0] ?? "", /never starts/);
+	assert.match(errors("src/shop/shared/shop-service.ts", "Service")[0] ?? "", /never starts/);
+	assert.match(errors("src/shop/client/ui-controller.ts", "Controller")[0] ?? "", /never starts/);
 });

@@ -89,25 +89,37 @@ test("a starter's project file: its mounts have the code's sides and no packages
 	});
 });
 
-test("a project's code sits in the side folders, starter or not", () => {
-	const files = {
-		"default.project.json": {
-			name: "plain",
-			tree: {
-				$className: "DataModel",
-				ServerScriptService: { $path: { optional: "src/server" }, $ignoreUnknownInstances: true },
+test("a compiled file mounted by itself is its TypeScript source", () => {
+	game(
+		{
+			".baseplate/project.json": { language: "typescript", start: "starter", addOns: {} },
+			"tsconfig.json": '{ "compilerOptions": { "rootDir": "src", "outDir": "out" } }',
+			"default.project.json": {
+				tree: {
+					$className: "DataModel",
+					ReplicatedStorage: {
+						shop: { $path: { optional: "out/shop/shared/init.luau" } },
+						Maths: { $path: { optional: "out/shared/Maths.luau" } },
+					},
+					ServerScriptService: { runtime: { $path: { optional: "out/server/runtime.server.luau" } } },
+					StarterPlayer: { StarterPlayerScripts: { app: { $path: { optional: "out/client/app.luau" } } } },
+				},
 			},
+			"src/shop/shared/index.ts": "",
+			"src/shared/Maths.luau": "",
+			"src/server/runtime.server.ts": "",
+			"src/client/app.tsx": "",
 		},
-		"src/server/app/Main.server.luau": "",
-	};
-	for (const baseplate of [
-		{ start: "empty", rules: { naming: true } },
-		{ start: "starter", addOns: {} },
-	]) {
-		game({ ...files, ".baseplate/project.json": { language: "luau", ...baseplate } }, (root) => {
-			assert.deepEqual(gameModel(root).sideRoots, ["src/server", "src/client", "src/shared"]);
-		});
-	}
+		(root) => {
+			const { mounts } = gameModel(root);
+			assert.deepEqual(
+				mounts.map(({ path: mounted }) => mounted),
+				["src/shop/shared/index.ts", "src/shared/Maths.luau", "src/server/runtime.server.ts", "src/client/app.tsx"],
+			);
+			assert.equal(sideOfFile(mounts, "src/client/app.tsx"), "client");
+			assert.deepEqual(mountOfFile(mounts, "src/shop/shared/index.ts")?.instance, ["ReplicatedStorage", "shop"]);
+		},
+	);
 });
 
 test("a hand-written project file's mounts say where the code is", () => {

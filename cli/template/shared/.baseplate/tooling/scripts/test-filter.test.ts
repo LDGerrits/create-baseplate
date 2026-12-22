@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { e2eSelected, parseTestArgs } from "./test-filter.ts";
+import { e2eSelected, jestPathPattern, parseTestArgs } from "./test-filter.ts";
+
+test("a spec's file path finds it where the project file puts it", () => {
+	const specs: [string, string][] = [
+		["ServerScriptService.shop.Payout.spec", "src/shop/server/Payout.spec.luau"],
+		["ReplicatedStorage.shop.price-of.spec", "src/shop/shared/price-of.spec.ts"],
+	];
+	const finds = (pattern: string, at: string) => new RegExp(jestPathPattern(pattern, specs)).test(at);
+	assert.equal(finds("src/shop/server/Payout.spec.luau", "ServerScriptService/shop/Payout.spec"), true);
+	assert.equal(finds("src/shop/server", "ReplicatedStorage/shop/price-of.spec"), false);
+	assert.equal(finds("src/shop", "shop/price-of.spec"), true);
+	assert.equal(jestPathPattern("quests", specs), "quests");
+});
 
 test("takes no filter when given nothing", () => {
 	assert.deepEqual(parseTestArgs([]), {});

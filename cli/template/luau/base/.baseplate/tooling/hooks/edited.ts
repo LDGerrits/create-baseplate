@@ -3,14 +3,13 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { gameModel } from "../lib/game.ts";
 import { ROBLOX_TYPES } from "../scripts/luau-types.ts";
 import { installPackages } from "./deps.ts";
 import { GENERATED, namedFiles, type Payload, patched, toolInput } from "./guard.ts";
 import { luauLspLines, seleneProblems, styluaProblems } from "./luau-problems.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
 import { newSkills, sessionOf, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
-import { writtenSourceProblems } from "./source-problems.ts";
+import { modelWith, writtenSourceProblems } from "./source-problems.ts";
 import {
 	changesTree,
 	generatedWrites,
@@ -239,7 +238,7 @@ if (import.meta.main && process.argv[2] === "--regenerate") {
 	process.chdir(root);
 	installPackages(root, 20_000);
 
-	const model = gameModel(root);
+	const model = modelWith(root, files);
 	const luau = files.filter((file) => LUAU.test(file));
 	const other = files.filter((file) => BIOME.test(file));
 	const problems: string[] = [...locked];

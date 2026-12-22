@@ -53,6 +53,20 @@ export function parseTestArgs(args: string[]): TestArgs {
 	return result;
 }
 
+/**
+ * The path pattern for Jest, which knows a spec by its place in the game alone: the specs whose file
+ * matches are added by that, without the service, which Jest leaves out for ReplicatedStorage.
+ * `specs` gives each spec's file by its instance path.
+ */
+export function jestPathPattern(pattern: string, specs: Iterable<[instance: string, file: string]>): string {
+	const wanted = new RegExp(pattern);
+	const byFile = [...specs]
+		.filter(([, file]) => wanted.test(file))
+		.map(([instance]) => instance.slice(instance.indexOf(".") + 1).replace(/[$()*+?[\\\]^{|}]/g, "\\$&"))
+		.map((below) => `${below.replaceAll(".", "[/.]")}$`);
+	return [pattern, ...byFile].join("|");
+}
+
 export function e2eSelected(file: string, filter: TestArgs): boolean {
 	if (filter.testNamePattern !== undefined) return false;
 	return filter.testPathPattern === undefined || new RegExp(filter.testPathPattern).test(file);

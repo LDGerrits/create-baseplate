@@ -52,7 +52,7 @@ Code in `src/` sits in three folders, one for the side it runs on, and Rojo moun
 
 `default.project.json` is written by hand and maps these folders and the packages; Rojo leaves alone the scripts you keep in Studio's `ServerScriptService` and `StarterPlayerScripts`, but where the map is in `world/`, syncing Studio's edits back stops on one, since syncback would drop it: move it into `src/server/` or `src/client/`. `src/client/App.luau` is the UI root, which `Ui.client.luau` mounts.
 
-A `.server.luau` file is a Script and a `.client.luau` file a LocalScript: Roblox runs each when the game starts, so nothing lists them. Any other `.luau` file is a ModuleScript, which runs when something requires it. A `server`, `client` or `shared` folder inside a side folder is refused.
+A `.server.luau` file is a Script and a `.client.luau` file a LocalScript: Roblox runs each when the game starts, so nothing lists them. Any other `.luau` file is a ModuleScript, which runs when something requires it.
 
 Require by instance path, which is the file's path under its side folder: `require(ReplicatedStorage.Shared.playerdata.PlayerData)` is `src/shared/playerdata/PlayerData.luau`.
 

@@ -1,7 +1,7 @@
 import fs from "node:fs";
-import { filesIn, gameModel, sideOfFile } from "../lib/game.ts";
+import { filesIn, gameModel, mappedIn, sideOfFile } from "../lib/game.ts";
 import { dataLibraryOf, stackRuleOn } from "../lib/rules.ts";
-import { mountsByFeature, namesakeErrors, sideFolderErrors } from "../lib/side-folders.ts";
+import { namesakeErrors, placementErrors } from "../lib/side-folders.ts";
 import { sideErrors } from "../lib/sides.ts";
 import { emptyTestErrors, strayTestErrors } from "../lib/test-rules.ts";
 import {
@@ -40,11 +40,7 @@ for (const file of filesIn(model.root, ["."])) {
 	}
 }
 
-const byFeature = mountsByFeature(
-	model.mounts.map((mount) => mount.path),
-	model.sideRoots,
-);
-errors.push(...sideFolderErrors(sources, sourceRoots, model.sideRoots, byFeature), ...namesakeErrors(sources));
+errors.push(...placementErrors(sources, model.mounts, mappedIn(model)), ...namesakeErrors(sources));
 
 for (const file of sources) {
 	const side = sideOfFile(model.mounts, file);

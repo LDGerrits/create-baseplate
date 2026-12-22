@@ -50,6 +50,7 @@ function fakeSteps(options: {
 			void calls.push(
 				`corpus ${language}${overlay === undefined ? "" : ` ${overlay}`} in ${dir.split("/").slice(-3).join("/")}`,
 			),
+		intoOwnLayout: (dir) => void calls.push(`own layout in ${dir.split("/").slice(-3).join("/")}`),
 		overlays: () => options.overlays ?? [],
 		examplesMissing: (dir) => options.missing?.(dir) ?? [],
 		pathsMisplaced: () => [],
@@ -136,6 +137,8 @@ test("a batch of passing games passes, and the first batch checks its template f
 		"create --language typescript --managed full",
 		"corpus typescript in corpus/base/coin-rush",
 		"mise run ci in corpus/base/coin-rush",
+		"own layout in corpus/base/coin-rush",
+		"mise run ci in corpus/base/coin-rush",
 		"create ",
 		"create --ui vide",
 	]);
@@ -177,6 +180,17 @@ test("a corpus the check rejects fails the batch, and says so", async () => {
 	assert.equal(result, 1);
 	assert.match(log, /::error title=corpus typescript base::mise run ci failed on the corpus/);
 	assert.match(log, /Games in typescript 1\/1: 2 of 3 passed/);
+});
+
+test("the corpus is checked again in a layout of its own, and a failure there says so", async () => {
+	let moved = false;
+	const steps = fakeSteps({ exits: (_, dir) => (moved && dir.includes("corpus") ? 1 : 0) });
+	steps.intoOwnLayout = () => {
+		moved = true;
+	};
+	const { result, log } = await quietly(() => runBatch(batch([], true), "/g", steps, "/t"));
+	assert.equal(result, 1);
+	assert.match(log, /::error title=corpus typescript base::mise run ci failed on the corpus in a layout of its own/);
 });
 
 test("the summary names each game, and marks failures", () => {

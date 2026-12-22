@@ -5,7 +5,14 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { retryDownloads } from "../../cli/src/domain/game/mise.ts";
-import { applyCorpus, corpusFlags, examplesMissing, overlaysOf, pathsMisplaced } from "../../scripts/corpus.ts";
+import {
+	applyCorpus,
+	corpusFlags,
+	examplesMissing,
+	intoOwnLayout,
+	overlaysOf,
+	pathsMisplaced,
+} from "../../scripts/corpus.ts";
 import { type Outcome, run as runCommand } from "../../scripts/run.ts";
 import type { Batch } from "./generate-matrix.ts";
 
@@ -111,6 +118,7 @@ export interface Steps {
 	hooksPath(dir: string): Promise<string>;
 	probeEditHook?(dir: string): Promise<EditHookProbe>;
 	applyCorpus(dir: string, language: Batch["language"], overlay?: string): void;
+	intoOwnLayout(dir: string): void;
 	overlays(language: Batch["language"]): { name: string; flags: string[] }[];
 	examplesMissing(dir: string, language: Batch["language"]): string[];
 	pathsMisplaced(dir: string): string[];
@@ -214,10 +222,16 @@ export async function runBatch(batch: Batch, gamesDir: string, steps: Steps, tem
 						const created = await steps.create(corpus.flags.join(" "), dir);
 						if (created.code !== 0) return "creating the corpus's game failed; the output is above";
 						steps.applyCorpus(dir, batch.language, "overlay" in corpus ? corpus.overlay : undefined);
-						const code = await steps.mise(["run", "ci"], dir);
-						return code === 0
-							? undefined
-							: `mise run ci failed on the corpus${code === null ? "" : ` (exit ${code})`}; the output is above`;
+						const ci = async (code: string) => {
+							const exit = await steps.mise(["run", "ci"], dir);
+							return exit === 0
+								? undefined
+								: `mise run ci failed on ${code}${exit === null ? "" : ` (exit ${exit})`}; the output is above`;
+						};
+						const failure = await ci("the corpus");
+						if (failure !== undefined || "overlay" in corpus) return failure;
+						steps.intoOwnLayout(dir);
+						return ci("the corpus in a layout of its own");
 					}),
 				),
 			);
@@ -404,6 +418,7 @@ if (import.meta.main) {
 		hooksPath: async (dir) => (await run("git", ["config", "core.hooksPath"], dir, { quiet: true })).stdout.trim(),
 		probeEditHook,
 		applyCorpus,
+		intoOwnLayout,
 		overlays: overlaysOf,
 		examplesMissing: (dir, language) => examplesMissing(dir, language),
 		pathsMisplaced,

@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { type GameModel, gameModel, mappedIn } from "../lib/game.ts";
+import { placementErrors } from "../lib/side-folders.ts";
 
 /** The lines of the source rules' output that are about one of these files (`file: message`, `file:line message`). */
 export function sourceProblems(output: string, files: readonly string[]): string[] {
@@ -18,4 +20,22 @@ export function writtenSourceProblems(root: string, files: readonly string[]): s
 		stdio: ["ignore", "ignore", "pipe"],
 	});
 	return sourceProblems(ran.stderr ?? "", files);
+}
+
+/**
+ * The game, with its project file written again first when that doesn't place these files: a game's own
+ * generator mounts a new folder only then.
+ */
+export function modelWith(root: string, files: readonly string[]): GameModel {
+	const model = gameModel(root);
+	const sources = files.filter(
+		(file) => /(?<!\.d)\.(luau?|tsx?)$/.test(file) && model.roots.some((folder) => file.startsWith(`${folder}/`)),
+	);
+	if (placementErrors(sources, model.mounts, mappedIn(model)).length === 0) return model;
+	spawnSync("mise", ["run", "--quiet", "--skip-deps", "generate"], {
+		cwd: root,
+		stdio: "ignore",
+		shell: process.platform === "win32",
+	});
+	return gameModel(root);
 }
