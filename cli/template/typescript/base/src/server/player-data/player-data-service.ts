@@ -36,6 +36,8 @@ export class PlayerDataService implements OnStart {
 			if (data) document.write(data);
 		});
 		document.beforeClose(() => {
+			// The store tells its subscribers of a change a frame later.
+			store.flush();
 			unsubscribe();
 			store.closePlayerData(player.Name);
 			this.documents.delete(player);
