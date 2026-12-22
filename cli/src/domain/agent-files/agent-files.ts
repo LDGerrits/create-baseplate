@@ -247,7 +247,10 @@ export function planSync(
 		}
 		plan.base[file] = t;
 		if (o === t) continue;
-		if (w !== undefined) clash(file, b === undefined ? t : merge(w, b, t).text);
+		if (w !== undefined && b !== undefined) {
+			// Git undoes an upgrade but leaves its untracked merge, which then has this version's changes already.
+			clash(file, w === merge(o ?? "", b, t).text ? w : merge(w, b, t).text);
+		} else if (w !== undefined) clash(file, t);
 		else if (o === undefined) {
 			if (b === undefined) plan.write[file] = t;
 		} else if (b === undefined) clash(file, t);

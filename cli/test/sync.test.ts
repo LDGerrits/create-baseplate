@@ -86,6 +86,10 @@ test("keeps a clash no one merged with what is settled in it, adds later changes
 	const later = planSync(base, { a: "mine\n" }, { a: `new\n${rest}five\n` }, mergeText, waiting);
 	assert.deepEqual(later.write, { "a.baseplate-new": `half settled\n${rest}five\n` });
 	assert.deepEqual(later.conflicts, ["a"]);
+	const left = { a: plan({ a: "old\n" }, { a: "mine\n" }, { a: "new\n" }).write["a.baseplate-new"] ?? "" };
+	const undone = planSync({ a: "old\n" }, { a: "mine\n" }, { a: "new\n" }, mergeText, left);
+	assert.deepEqual(undone.write, {}, "git put back all but the merge, and the upgrade makes the same one");
+	assert.deepEqual(undone.conflicts, ["a"]);
 	const settled = planSync({ a: "t1\n" }, { a: "t2\n" }, { a: "t2\n" }, mergeText, { a: "t2\n" });
 	assert.deepEqual(settled.remove, ["a.baseplate-new"]);
 	assert.deepEqual(settled.conflicts, []);
