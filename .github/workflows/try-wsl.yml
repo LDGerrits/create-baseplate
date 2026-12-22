@@ -97,5 +97,12 @@ jobs:
           version: 2026.12.14
       - run: mise trust --quiet && mise install node && bash ../../../../.github/scripts/try-ps.sh
         working-directory: cli/template/luau/base
+      - run: node --test .baseplate/tooling/hooks/run-windows.test.ts
+        working-directory: cli/template/luau/base
+      - run: |
+          git fetch -q --unshallow
+          git show 9b90279c:cli/template/shared/.agents/hooks/run-windows.ps1 > .agents/hooks/run-windows.ps1
+          node --test .baseplate/tooling/hooks/run-windows.test.ts || true
+        working-directory: cli/template/luau/base
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
