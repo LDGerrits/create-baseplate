@@ -28,6 +28,8 @@ describe("MarketplaceService, which Roblox's servers answer", function()
 end)
 ```
 
+Give the command six minutes, or run it in the background: it gives up on a Studio that hangs after about five, and killed sooner it can leave that Studio running, hidden. It doesn't show what passing specs print; this writes it to a file: `mise run test:engine --gameOutput build/engine.log`.
+
 jest-roblox uses Roblox Studio when it finds it, and Open Cloud otherwise. From WSL, `mise run test:engine` points it at the newest Windows Studio; `JEST_ROBLOX_STUDIO_PATH` and `JEST_ROBLOX_PLUGINS_DIR` in `.env` pick another. Open Cloud needs the `ROBLOX_*` values there. `.baseplate/tooling/packages/starter/node_modules/@isentinel/jest-roblox/README.md` covers both.
 
 r-engine emulates more with each release, and `create-baseplate upgrade` brings the new one. `mise run test --engine-specs` then runs each engine spec offline and says which pass there now, or what each still reaches; when one passes and still tests what it did in Roblox, rename it to `.spec`, so every check runs it.
