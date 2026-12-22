@@ -171,15 +171,17 @@ function applySync(
 			problem(
 				ours.clashes[file] === undefined
 					? `${file}: the game and this version changed the same lines, which \`${UPGRADE}\` leaves to you, in ${file + CLASH_SUFFIX}.`
-					: clashAdvice(file, ours.clashes[file]),
+					: clashAdvice(file, ours.clashes[file] === plan.base[file]),
 			);
 		}
 		const stale = changed || toolingStale || target.problems.length > 0 || (pins?.moved.length ?? 0) > 0;
 		return clashes.length > 0 ? "clash" : stale ? "failed" : "done";
 	}
 
+	// First, so that an upgrade a file stops halfway doesn't take what it wrote for the game's own edits when run again.
+	if (pinned !== version) pinVersion(dir, version);
 	applyPlan(dir, plan, theirs.executable);
-	keepLinks(dir, kitOf(language), theirs.links);
+	const editedCopies = keepLinks(dir, kitOf(language), theirs.links, [base.files, ours.files]);
 	if (toolingStale) {
 		const installed = readTooling(dir).files;
 		const packagesChanged = [...new Set([...Object.keys(installed), ...Object.keys(tooling.files)])].some(
@@ -199,7 +201,6 @@ function applySync(
 	for (const moved of pins?.moved ?? []) console.log(`updated ${moved}`);
 	for (const kept of pins?.kept ?? []) console.log(`kept ${kept}`);
 	if (record) writeBase(dir, { version, files: plan.base, ...(pins === undefined ? {} : { pins: pins.pins }) });
-	if (pinned !== version) pinVersion(dir, version);
 	const written = Object.keys(plan.write).filter((file) => !file.endsWith(CLASH_SUFFIX));
 	for (const file of written) console.log(`${file in ours.files ? "updated" : "added"} ${file}`);
 	const approval = hookApproval(readOrigin(dir)?.agents ?? []);
@@ -210,8 +211,12 @@ function applySync(
 			`kept ${file}: this version no longer has it, but the game changed it, so it is the game's own now. Delete it if it isn't needed.`,
 		);
 	}
+	for (const file of editedCopies)
+		console.log(`kept ${file}: it isn't as Baseplate made it. This version's is in .agents/skills.`);
 	for (const file of plan.conflicts) {
-		console.error(`✗ ${clashAdvice(file, plan.write[file + CLASH_SUFFIX] ?? ours.clashes[file] ?? "")}`);
+		console.error(
+			`✗ ${clashAdvice(file, (plan.write[file + CLASH_SUFFIX] ?? ours.clashes[file]) === plan.base[file])}`,
+		);
 	}
 	if (!record) console.log(`The tooling is create-baseplate ${version}'s.`);
 	else if (clashes.length === 0)

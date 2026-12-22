@@ -249,18 +249,60 @@ test("upgrade won't mix with edits git doesn't have in the files it changes, and
 
 	fs.appendFileSync(path.join(dir, "AGENTS.md"), "not committed\n");
 	fs.appendFileSync(path.join(dir, "README.md"), "not committed\n");
+	const tooling = ".baseplate/tooling/lib/updates.ts";
+	fs.appendFileSync(path.join(dir, tooling), "// not committed\n");
 	const refused = upgrade();
 	assert.equal(refused.status, 1);
-	assert.match(refused.stderr, /aren't committed: AGENTS\.md\. Commit or stash them/);
+	assert.match(
+		refused.stderr,
+		/aren't committed: \.baseplate\/tooling\/lib\/updates\.ts, AGENTS\.md\. Commit or stash them/,
+	);
 	assert.equal(recordOf(dir).version, "0.0.1", "nothing was changed");
 
-	assert.equal(git("checkout", "--", "AGENTS.md").status, 0);
+	assert.equal(git("checkout", "--", "AGENTS.md", tooling).status, 0);
 	const fake = fakeMise();
 	const clashed = upgrade(fake.env);
 	assert.match(clashed.stderr, /AGENTS\.md\.baseplate-new is the two merged/);
 	assert.deepEqual(fake.calls(), ["install", "run install", "run check", "run test --engine-specs"]);
 	assert.equal(recordOf(dir).version, version);
 	assert.equal(upgrade().status, 0, "the upgrade's own uncommitted changes don't stop the run that finishes it");
+});
+
+test("an upgrade that couldn't write a file, once it can, goes on where it was", {
+	skip: process.platform === "win32",
+}, () => {
+	const cwd = tempDir();
+	assert.equal(create(cwd, "game", "--no-git", "--language", "luau", "--agents", "claude").status, 0);
+	const dir = path.join(cwd, "game");
+	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+	const base = JSON.parse(read(".baseplate/agent-files.json")) as { files: Record<string, string> };
+	const current = { ...base.files };
+	const locked = "rbx-forge.config.ts";
+	for (const file of [".agents/skills/upgrade/SKILL.md", locked, "AGENTS.md"]) {
+		base.files[file] = `// Before\n${current[file]}`;
+		fs.writeFileSync(path.join(dir, file), file === "AGENTS.md" ? `# Ours\n${current[file]}` : base.files[file]);
+	}
+	fs.writeFileSync(path.join(dir, ".baseplate/agent-files.json"), JSON.stringify(base));
+	saveRecord(dir, { ...recordOf(dir), version: "0.0.1" });
+	for (const args of [
+		["init", "--quiet"],
+		["add", "-A"],
+		["commit", "--quiet", "-m", "Before"],
+	])
+		assert.equal(spawnSync("git", args, { cwd: dir, env: { ...process.env, ...GIT_IDENTITY } }).status, 0);
+	const upgrade = () => spawnSync("node", [CLI, "upgrade"], { cwd: dir, encoding: "utf8", env: fakeMise().env });
+	fs.chmodSync(path.join(dir, locked), 0o444);
+	const stopped = upgrade();
+	assert.equal(stopped.status, 1);
+	assert.match(stopped.stderr, /rbx-forge\.config\.ts/);
+	assert.equal(read(".agents/skills/upgrade/SKILL.md"), current[".agents/skills/upgrade/SKILL.md"], "partly written");
+	const merge = read("AGENTS.md.baseplate-new");
+	fs.chmodSync(path.join(dir, locked), 0o644);
+	const finished = upgrade();
+	assert.equal(finished.status, 0, finished.stdout + finished.stderr);
+	assert.equal(read(locked), current[locked]);
+	assert.ok(read("AGENTS.md.baseplate-new") === merge, "the merge it left, not one merged again");
+	assert.equal(JSON.parse(read(".baseplate/agent-files.json")).version, recordOf(dir).version);
 });
 
 test("upgrade prints the changelog's sections after the game's version, up to this one", () => {

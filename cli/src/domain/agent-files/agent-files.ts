@@ -15,13 +15,16 @@ export type Files = Record<string, string>;
 
 export const TOOLING_DIR = ".baseplate/tooling";
 
+/** A file as it is compared and merged: the kit's have LF, which a checkout may turn into CRLF. */
+const readText = (file: string) => fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+
 export function readTooling(dir: string): { files: Files; executable: Set<string> } {
 	const found = { files: {} as Files, executable: new Set<string>() };
 	const root = path.join(dir, TOOLING_DIR);
 	for (const file of fs.existsSync(root) ? filesUnder(root) : []) {
 		const at = path.join(root, file);
 		if (!fs.statSync(at).isFile()) continue;
-		found.files[`${TOOLING_DIR}/${file}`] = fs.readFileSync(at, "utf8");
+		found.files[`${TOOLING_DIR}/${file}`] = readText(at);
 		if ((fs.statSync(at).mode & 0o111) !== 0) found.executable.add(`${TOOLING_DIR}/${file}`);
 	}
 	return found;
@@ -115,9 +118,9 @@ export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): 
 		} else if (stat?.isFile()) {
 			const clashed = relative.endsWith(CLASH_SUFFIX) ? relative.slice(0, -CLASH_SUFFIX.length) : undefined;
 			if (clashed !== undefined) {
-				if (isSynced(kit, clashed)) found.clashes[clashed] = fs.readFileSync(at, "utf8");
+				if (isSynced(kit, clashed)) found.clashes[clashed] = readText(at);
 			} else if (isSynced(kit, relative)) {
-				found.files[relative] = fs.readFileSync(at, "utf8");
+				found.files[relative] = readText(at);
 				if ((stat.mode & 0o111) !== 0) found.executable.add(relative);
 			}
 		}
@@ -132,7 +135,7 @@ export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): 
 			!isLink(kit, file) &&
 			fs.lstatSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile()
 		) {
-			found.files[file] = fs.readFileSync(path.join(dir, file), "utf8");
+			found.files[file] = readText(path.join(dir, file));
 			if ((fs.statSync(path.join(dir, file)).mode & 0o111) !== 0) found.executable.add(file);
 		}
 	}
@@ -204,7 +207,8 @@ export function mergeText(ours: string, base: string, theirs: string): Merged {
 		const files = [write("ours", ours), write("base", base), write("theirs", theirs)];
 		const run = spawnSync("git", ["merge-file", "-p", "--diff3", ...labels, ...files], { encoding: "utf8" });
 		if (run.error !== undefined) throw run.error;
-		if (run.status === null || run.status > 127) throw new Error(`git merge-file failed: ${run.stderr.trim()}`);
+		// It merges no binary files, which one saved as UTF-16 is to it.
+		if (run.status === null || run.status > 127) return { text: theirs, clash: true };
 		return { text: run.stdout, clash: run.status > 0 };
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
@@ -246,7 +250,10 @@ export function planSync(
 		}
 		plan.base[file] = t;
 		if (o === t) continue;
-		if (w !== undefined) clash(file, b === undefined ? t : merge(w, b, t).text);
+		if (w !== undefined && b !== undefined) {
+			// Git undoes an upgrade but leaves its untracked merge, which then has this version's changes already.
+			clash(file, w === merge(o ?? "", b, t).text ? w : merge(w, b, t).text);
+		} else if (w !== undefined) clash(file, t);
 		else if (o === undefined) {
 			if (b === undefined) plan.write[file] = t;
 		} else if (b === undefined) clash(file, t);
@@ -267,35 +274,55 @@ export const planChanges = (plan: SyncPlan, before: Files) =>
 
 export function applyPlan(dir: string, plan: SyncPlan, executable: Set<string>) {
 	for (const [file, text] of Object.entries(plan.write)) {
-		fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-		fs.writeFileSync(path.join(dir, file), text);
-		if (executable.has(file)) fs.chmodSync(path.join(dir, file), 0o755);
+		const at = path.join(dir, file);
+		const own = file.endsWith(CLASH_SUFFIX) ? at.slice(0, -CLASH_SUFFIX.length) : at;
+		const crlf = readIfThere(own)?.includes("\r\n") === true;
+		fs.mkdirSync(path.dirname(at), { recursive: true });
+		fs.writeFileSync(at, crlf ? text.replaceAll("\n", "\r\n") : text);
+		if (executable.has(file)) fs.chmodSync(at, 0o755);
 	}
-	for (const file of plan.remove) {
-		fs.rmSync(path.join(dir, file));
-		for (let folder = path.dirname(file); folder !== "."; folder = path.dirname(folder)) {
-			const at = path.join(dir, folder);
-			if (fs.readdirSync(at).length > 0) break;
-			fs.rmdirSync(at);
-		}
+	for (const file of plan.remove) removeFile(dir, file);
+}
+
+function removeFile(dir: string, file: string) {
+	fs.rmSync(path.join(dir, file));
+	for (let folder = path.dirname(file); folder !== "."; folder = path.dirname(folder)) {
+		const at = path.join(dir, folder);
+		if (fs.readdirSync(at).length > 0) break;
+		fs.rmdirSync(at);
 	}
 }
 
 /**
- * Puts back each of the kit's links that is gone, and refreshes one Windows made as a copy, without the right to
- * make links. A file in its place is git's, from a clone without links, which `mise run install` makes a link again.
+ * Puts back each of the kit's links that is gone. A file in its place is git's, from a clone without links, which
+ * `mise run install` makes a link again. A folder is the copy Windows made without the right to make links, or the
+ * project's own: only what is in it as `before` had it follows the file it copied. Gives the copies with edits.
  */
-export function keepLinks(dir: string, kit: Kit, wanted: string[]) {
+export function keepLinks(dir: string, kit: Kit, wanted: string[], before: Files[]): string[] {
+	const edited: string[] = [];
 	for (const link of wanted) {
 		const target = kit.links?.[link];
-		const at = path.join(dir, link);
-		const stat = fs.lstatSync(at, { throwIfNoEntry: false });
-		if (target === undefined || stat?.isSymbolicLink() === true || stat?.isFile() === true) continue;
-		if (stat?.isDirectory() === true) {
-			fs.rmSync(at, { recursive: true });
-			fs.cpSync(path.resolve(path.dirname(at), target), at, { recursive: true });
-		} else makeLink(at, target);
+		const stat = fs.lstatSync(path.join(dir, link), { throwIfNoEntry: false });
+		if (target === undefined) continue;
+		if (stat === undefined) makeLink(path.join(dir, link), target);
+		if (stat?.isDirectory() !== true) continue;
+		const source = path.posix.join(path.posix.dirname(link), target);
+		const read = (folder: string, file: string) => readText(path.join(dir, folder, file));
+		const filesIn = (folder: string) =>
+			filesUnder(path.join(dir, folder)).filter((file) => fs.lstatSync(path.join(dir, folder, file)).isFile());
+		const copies = filesIn(link).filter((file) =>
+			before.some((files) => files[`${source}/${file}`] === read(link, file)),
+		);
+		if (copies.length === 0) continue;
+		const sources = filesIn(source);
+		for (const file of sources) {
+			const at = path.join(dir, link, file);
+			if (copies.includes(file) || !fs.existsSync(at)) fs.cpSync(path.join(dir, source, file), at);
+			else if (read(link, file) !== read(source, file)) edited.push(`${link}/${file}`);
+		}
+		for (const file of copies) if (!sources.includes(file)) removeFile(dir, `${link}/${file}`);
 	}
+	return edited;
 }
 
 export function recordAgentFiles(dir: string, language: Language, version: string) {

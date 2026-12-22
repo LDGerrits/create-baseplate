@@ -44,6 +44,13 @@ test("leaves a clash to a person: the game's file stays, and a merge goes beside
 	assert.deepEqual(plan(result.base, { a: "merged\n" }, result.base).write, {});
 });
 
+test("leaves the template's whole file beside one git can't merge, such as one saved as UTF-16", () => {
+	const utf16 = Buffer.from("mine\n", "utf16le").toString();
+	const result = plan({ a: "old\n" }, { a: utf16 }, { a: "new\n" });
+	assert.deepEqual(result.write, { "a.baseplate-new": "new\n" });
+	assert.deepEqual(result.conflicts, ["a"]);
+});
+
 test("adds a file the template added, and keeps a game's file of the same name apart", () => {
 	assert.deepEqual(plan({}, {}, { a: "new\n" }).write, { a: "new\n" });
 	const clash = plan({}, { a: "mine\n" }, { a: "new\n" });
@@ -79,6 +86,10 @@ test("keeps a clash no one merged with what is settled in it, adds later changes
 	const later = planSync(base, { a: "mine\n" }, { a: `new\n${rest}five\n` }, mergeText, waiting);
 	assert.deepEqual(later.write, { "a.baseplate-new": `half settled\n${rest}five\n` });
 	assert.deepEqual(later.conflicts, ["a"]);
+	const left = { a: plan({ a: "old\n" }, { a: "mine\n" }, { a: "new\n" }).write["a.baseplate-new"] ?? "" };
+	const undone = planSync({ a: "old\n" }, { a: "mine\n" }, { a: "new\n" }, mergeText, left);
+	assert.deepEqual(undone.write, {}, "git put back all but the merge, and the upgrade makes the same one");
+	assert.deepEqual(undone.conflicts, ["a"]);
 	const settled = planSync({ a: "t1\n" }, { a: "t2\n" }, { a: "t2\n" }, mergeText, { a: "t2\n" });
 	assert.deepEqual(settled.remove, ["a.baseplate-new"]);
 	assert.deepEqual(settled.conflicts, []);
@@ -252,6 +263,58 @@ test("stops on a clash, leaving the merge to finish beside the game's file", () 
 	const check = sync(dir, "--check");
 	assert.equal(check.status, 1, "the clash stays until a person settles it");
 	assert.match(check.stderr, /^✗ \S+SKILL\.md: you and Baseplate changed the same lines\..+\n$/);
+});
+
+test("merges into a checkout with CRLF by line, and keeps each file's line endings", () => {
+	const dir = createGame("--language", "luau");
+	const [skill, clash] = [".agents/skills/upgrade/SKILL.md", ".github/workflows/ci.yml"];
+	const base = readBase(dir);
+	const current = { ...base.files };
+	const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+	const crlf = (text = "") => text.replaceAll("\n", "\r\n");
+	for (const file of [skill, "AGENTS.md", clash]) base.files[file] = `old\n${current[file]}`;
+	fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
+	const ours = { ...base.files, "AGENTS.md": `${base.files["AGENTS.md"]}mine\n`, [clash]: `mine\n${current[clash]}` };
+	for (const [file, text] of Object.entries(ours)) fs.writeFileSync(path.join(dir, file), crlf(text));
+	const tooling = ".baseplate/tooling/lib/updates.ts";
+	fs.writeFileSync(path.join(dir, tooling), crlf(read(tooling)));
+
+	const run = sync(dir);
+	assert.deepEqual(run.stdout.match(/^(updated|added|replaced) .+$/gm), [`updated ${skill}`, "updated AGENTS.md"]);
+	assert.ok(read(skill) === crlf(current[skill]));
+	assert.ok(read("AGENTS.md") === crlf(`${current["AGENTS.md"]}mine\n`));
+	assert.ok(read(`${clash}.baseplate-new`) === crlf(`${marked("mine\n", "old\n", "")}${current[clash]}`));
+	assert.deepEqual(readBase(dir).files, current);
+});
+
+test("the game's check names a clash in any file the kit writes, until the merge is moved into place", () => {
+	const dir = createGame("--language", "luau");
+	const files = [".github/workflows/ci.yml", ".github/instructions/upgrade.instructions.md", ".githooks/pre-commit"];
+	const base = readBase(dir);
+	const settled: Files = {};
+	for (const file of files) {
+		const current = base.files[file] ?? "";
+		base.files[file] = `# old\n${current}`;
+		fs.writeFileSync(path.join(dir, file), `# ours\n${current}`);
+		settled[file] = `# both\n${current}`;
+	}
+	fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
+	assert.equal(sync(dir).status, 1);
+	const check = () => {
+		const script = [".baseplate/tooling/scripts/agent-files.ts", "--check"];
+		return spawnSync("node", script, { cwd: dir, encoding: "utf8" });
+	};
+	const named = () =>
+		[...check().stdout.matchAll(/^✗ (\S+): you and Baseplate changed the same lines/gm)].map((m) => m[1]);
+	assert.deepEqual(named().sort(), files.toSorted());
+	for (const [file, text] of Object.entries(settled)) fs.writeFileSync(path.join(dir, `${file}.baseplate-new`), text);
+	assert.deepEqual(named().sort(), files.toSorted(), "settled, but not in place yet");
+	assert.match(
+		sync(dir, "--check").stderr,
+		/^✗ \.github\/workflows\/ci\.yml: you and Baseplate changed the same lines/m,
+	);
+	for (const file of files) fs.renameSync(path.join(dir, `${file}.baseplate-new`), path.join(dir, file));
+	assert.equal(check().status, 0, check().stdout);
 });
 
 test("replaces the tooling whole, whatever was changed in it, and --check names it", () => {
@@ -462,23 +525,41 @@ test("sync moves the pins a game left at Baseplate's to this version's, and keep
 
 test("sync keeps .claude/skills as a Windows clone or checkout has it: a copy it refreshes, or git's file", () => {
 	const dir = createGame("--language", "luau");
-	const skills = path.join(dir, ".claude/skills");
+	const at = (...file: string[]) => path.join(dir, ...file);
+	const skills = at(".claude/skills");
 	const skill = "edit-world/SKILL.md";
+	const edited = "upgrade/SKILL.md";
+	const now = fs.readFileSync(at(".agents/skills", skill), "utf8");
 	fs.rmSync(skills);
-	fs.cpSync(path.join(dir, ".agents/skills"), skills, { recursive: true });
 	const base = readBase(dir);
-	base.files[`.claude/skills/${skill}`] = fs.readFileSync(path.join(skills, skill), "utf8");
-	fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
-	fs.writeFileSync(path.join(skills, skill), "old\n");
+	for (const file of [skill, "dropped/SKILL.md"]) {
+		base.files[`.agents/skills/${file}`] = "old\n";
+		fs.mkdirSync(path.dirname(at(".agents/skills", file)), { recursive: true });
+		fs.writeFileSync(at(".agents/skills", file), "old\n");
+	}
+	fs.writeFileSync(at(BASE), JSON.stringify(base));
+	fs.cpSync(at(".agents/skills"), skills, { recursive: true });
+	fs.mkdirSync(path.join(skills, "mine"));
+	fs.writeFileSync(path.join(skills, "mine/SKILL.md"), "mine\n");
+	fs.appendFileSync(path.join(skills, edited), "mine\n");
+	if (process.platform !== "win32") {
+		for (const folder of [".agents/skills", ".claude/skills"]) fs.symlinkSync("../../src", at(folder, "linked"));
+	}
 	const copied = sync(dir);
 	assert.equal(copied.status, 0, copied.stdout + copied.stderr);
 	assert.ok(fs.lstatSync(skills).isDirectory(), "still a copy");
-	assert.equal(
-		fs.readFileSync(path.join(skills, skill), "utf8"),
-		fs.readFileSync(path.join(dir, ".agents/skills", skill), "utf8"),
-		"refreshed from .agents/skills",
-	);
+	assert.equal(fs.readFileSync(path.join(skills, skill), "utf8"), now, "refreshed from .agents/skills");
+	assert.ok(!fs.existsSync(path.join(skills, "dropped")), "gone with the one it copied");
+	assert.equal(fs.readFileSync(path.join(skills, "mine/SKILL.md"), "utf8"), "mine\n", "a skill of the user's own");
+	assert.match(fs.readFileSync(path.join(skills, edited), "utf8"), /mine\n$/, "and an edit of a copied one");
+	assert.match(copied.stdout, /^kept \.claude\/skills\/upgrade\/SKILL\.md/m);
 	assert.ok(!Object.keys(readBase(dir).files).some((file) => file.startsWith(".claude/skills/")));
+
+	fs.rmSync(skills, { recursive: true });
+	fs.mkdirSync(path.join(skills, "mine"), { recursive: true });
+	fs.writeFileSync(path.join(skills, "mine/SKILL.md"), "mine\n");
+	assert.equal(sync(dir).status, 0);
+	assert.deepEqual(fs.readdirSync(skills), ["mine"], "a folder with none of Baseplate's in it is the project's own");
 
 	fs.rmSync(skills, { recursive: true });
 	fs.writeFileSync(skills, "../.agents/skills");

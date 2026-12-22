@@ -3,7 +3,7 @@ import path from "node:path";
 import { changesSince, isNewer, UPGRADE_COMMAND } from "../../../template/shared/.baseplate/tooling/lib/updates.ts";
 import { runShown } from "../../base/run.ts";
 import { isLanguage } from "../../domain/add-ons/language.ts";
-import { type Synced, syncRoots } from "../../domain/agent-files/agent-files.ts";
+import { type Synced, syncRoots, TOOLING_DIR } from "../../domain/agent-files/agent-files.ts";
 import { changedFiles } from "../../domain/game/git.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
 import { kitOf } from "../../domain/kit/kit.ts";
@@ -19,7 +19,7 @@ what changed with git diff, then commit it.`;
 
 const upgradedFiles = (language: string) =>
 	isLanguage(language)
-		? [...syncRoots(kitOf(language)), ...PIN_FILES, "mise.lock", "wally.lock", "pnpm-lock.yaml"]
+		? [...syncRoots(kitOf(language)), TOOLING_DIR, ...PIN_FILES, "mise.lock", "wally.lock", "pnpm-lock.yaml"]
 		: [];
 
 export function runUpgrade(dir: string, version: string, sync: () => Synced, changelog: string): number {
