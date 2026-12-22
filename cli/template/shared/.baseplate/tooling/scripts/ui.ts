@@ -179,20 +179,6 @@ if (report.records.length === 0) {
 	process.exit(0);
 }
 
-// Without a GPU or a software renderer (Mesa's Vulkan driver on Linux), r-interface can't draw at all. In CI
-// that's a setup error; elsewhere, as in a cloud session, the check says so and goes on.
-const noAdapter = report.records.some((record) => /WGPU adapter/i.test(record.failure ?? ""));
-if (check && noAdapter) {
-	const message =
-		"r-interface found no graphics adapter, so no story was rendered. On Linux, install mesa-vulkan-drivers.";
-	if (process.env.CI) {
-		console.log(`✗ ${message}`);
-		process.exit(1);
-	}
-	console.log(`! ${message}`);
-	process.exit(0);
-}
-
 /** What the story's code raised and warned of, errors first: the picture's scene has the traces the report leaves out. */
 function raisedIn(record: SweepRecord): string[] {
 	let errors = (record.errors ?? []).map(String);
