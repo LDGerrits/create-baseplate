@@ -1,0 +1,134 @@
+diff --git a/dist/node-seams-GY_gF0aL.mjs b/dist/node-seams-GY_gF0aL.mjs
+index d9c03da..c9564f6 100644
+--- a/dist/node-seams-GY_gF0aL.mjs
++++ b/dist/node-seams-GY_gF0aL.mjs
+@@ -4953,8 +4953,21 @@ function withStudioPath(environment, cwd, platform, flags) {
+ }
+ //#endregion
+ //#region src/studio/forge-plugin.ts
++/**
++* The host in every URL Studio requests. Studio refuses `127.0.0.1` from a
++* plugin as a private address; the listeners themselves stay on it.
++*/
++const STUDIO_LOOPBACK = "localhost";
+ /** The installed forge Studio plugin's file name. */
+ const FORGE_PLUGIN_FILE = "ForgePlugin.rbxm";
++/** Make the bundled plugin, which only takes a `127.0.0.1` URL, take a `localhost` one. */
++function useStudioLoopback(native, model) {
++	const script = ["ForgePlugin", "plugin", "capture"];
++	const [source] = native.readModelScriptSources(model, [script]);
++	const patched = source.replace("^http://127%.0%.0%.1:", `^http://${STUDIO_LOOPBACK}:`);
++	assert(patched !== source);
++	native.writeModelScriptSources(model, [{ path: script, source: patched }]);
++}
+ /**
+ * Install the bundled forge Studio plugin before a direct Studio launch. A
+ * byte-equal copy is left alone: a write reloads it in an open Studio.
+@@ -4969,11 +4982,11 @@ async function installForgePluginAsync(context) {
+ 	const target = path.join(folder, FORGE_PLUGIN_FILE);
+ 	const temporary = `${target}.${host.pid}.tmp`;
+ 	try {
+-		const bundled = context.seams.readForgePlugin();
+-		if (fileSystem.existsSync(target) && fileSystem.readFileSync(target).equals(bundled)) return;
+ 		fileSystem.mkdirSync(folder, { recursive: true });
+-		fileSystem.writeFileSync(temporary, bundled);
+-		fileSystem.renameSync(temporary, target);
++		fileSystem.writeFileSync(temporary, context.seams.readForgePlugin());
++		useStudioLoopback(context.seams.native(), temporary);
++		if (fileSystem.existsSync(target) && fileSystem.readFileSync(target).equals(fileSystem.readFileSync(temporary))) fileSystem.rmSync(temporary);
++		else fileSystem.renameSync(temporary, target);
+ 	} catch (err) {
+ 		if (fileSystem.existsSync(temporary)) fileSystem.rmSync(temporary);
+ 		throw new ForgeError("forge_plugin_write_failed", `Could not install the forge Studio plugin: ${toForgeError(err).message}`, {
+@@ -5609,7 +5622,8 @@ const PATCHES = [{
+ 		2: "6f2c0bc5ca581f2d0dd62da344fee033821a44ead7d55d800247f071f113bae9",
+ 		3: "4000a9940ca1584d58cb9c748cec7084e818e2d5b17e99ebe11bd34584898c9f",
+ 		4: "4000a9940ca1584d58cb9c748cec7084e818e2d5b17e99ebe11bd34584898c9f",
+-		5: "4000a9940ca1584d58cb9c748cec7084e818e2d5b17e99ebe11bd34584898c9f"
++		5: "4000a9940ca1584d58cb9c748cec7084e818e2d5b17e99ebe11bd34584898c9f",
++		6: "fdecaabe4b43aef354c25a15caae23a043aeb24fa3b42564d2d81d66dd8598cc"
+ 	}
+ }, {
+ 	name: "ServeSession",
+@@ -5618,7 +5632,8 @@ const PATCHES = [{
+ 		2: "0ae6058c41a198e5a5cee72918809e9f67733669732895e3fee208dd0f6e1318",
+ 		3: "2ed6224bb7fc40c4daff5f4b06adf0c22e2b9e0314b5341a1d00e464a5cf2592",
+ 		4: "0c20c88433f3eed71733e932634a1eb65918f885d0d0e6a03046cb4f27652c54",
+-		5: "5d4dc9019f23575822b813746456d7b199a4440fb9a7f8c9c8e3352198fc8be6"
++		5: "5d4dc9019f23575822b813746456d7b199a4440fb9a7f8c9c8e3352198fc8be6",
++		6: "5d4dc9019f23575822b813746456d7b199a4440fb9a7f8c9c8e3352198fc8be6"
+ 	}
+ }];
+ //#endregion
+@@ -5680,7 +5695,7 @@ function publishModel(context, model, target) {
+ //#endregion
+ //#region src/studio/rojo-plugin.ts
+ const SOURCES = {
+-	App: App_default,
++	App: App_default.replace('host ~= "127.0.0.1"', `host ~= "${STUDIO_LOOPBACK}"`).replace("^http://127%.0%.0%.1:", `^http://${STUDIO_LOOPBACK}:`),
+ 	ServeSession: ServeSession_default
+ };
+ /** Script bodies and provenance for the source distribution. */
+@@ -5775,7 +5790,7 @@ function recognizes({ hash, legacyHashes, source: original }, source) {
+ 	const body = source.slice(mark[0].length);
+ 	const version = Number(mark[1]);
+ 	const legacyHash = legacyHashes[version] ?? hash;
+-	const isKnownBody = version === 6 ? body === original : createHash("sha256").update(body).digest("hex") === legacyHash;
++	const isKnownBody = version === 7 ? body === original : createHash("sha256").update(body).digest("hex") === legacyHash;
+ 	return mark[2] === hash && isKnownBody;
+ }
+ function upstream(context) {
+@@ -5803,7 +5818,7 @@ function unrecognizedReason(context, model, serverVersion) {
+ }
+ function hasNewerPatch(context, sources) {
+ 	const newer = Math.max(...sources.map((source) => Number(MARK.exec(source)?.[1] ?? 0)));
+-	if (newer <= 6) return false;
++	if (newer <= 7) return false;
+ 	manual(context, `The managed Rojo plugin has a newer rbx-forge patch (${newer}). Update rbx-forge in this project.`);
+ 	return true;
+ }
+@@ -5820,7 +5835,7 @@ function decide(context, model, sources, { protocolVersion: serverProtocol, serv
+ 		assert(source !== void 0);
+ 		return recognizes(script, source);
+ 	})) return manual(context, `${unrecognizedReason(context, model, serverVersion)} Restore it with the project's rojo plugin install, then restart Studio.`);
+-	return [app, session].every((source) => Number(MARK.exec(source)?.[1]) === 6) ? FORGE : "patch";
++	return [app, session].every((source) => Number(MARK.exec(source)?.[1]) === 7) ? FORGE : "patch";
+ }
+ function writeSources(context, model) {
+ 	try {
+@@ -5831,7 +5846,7 @@ function writeSources(context, model) {
+ 					"Plugin",
+ 					name
+ 				],
+-				source: `-- rbx-forge patch 6 stock ${hash}\n${source}`
++				source: `-- rbx-forge patch 7 stock ${hash}\n${source}`
+ 			};
+ 		}));
+ 	} catch (err) {
+@@ -5892,7 +5907,7 @@ function luaString(value) {
+ }
+ function markerScript(info, port, readyUrl) {
+ 	const attributes = {
+-		Host: "127.0.0.1",
++		Host: STUDIO_LOOPBACK,
+ 		Port: String(port),
+ 		ProjectName: info.projectName,
+ 		ReadyUrl: readyUrl,
+@@ -10003,7 +10018,7 @@ var CaptureEndpoint = class {
+ 	boundUrl() {
+ 		const { port } = this.server.address();
+ 		const query = new URLSearchParams(this.identity);
+-		return `http://127.0.0.1:${port}${this.route}?${query.toString()}`;
++		return `http://${STUDIO_LOOPBACK}:${port}${this.route}?${query.toString()}`;
+ 	}
+ 	dispatch() {
+ 		if (this.pending === void 0 || this.isDispatched) return;
+@@ -10253,7 +10268,7 @@ async function listenStudioReadyAsync(backend, identity, signal) {
+ 	return {
+ 		close,
+ 		ready: ready.promise,
+-		url: `http://127.0.0.1:${port}${route}`
++		url: `http://${STUDIO_LOOPBACK}:${port}${route}`
+ 	};
+ }
+ const nodeNetwork = createNodeNetwork({

@@ -47,6 +47,13 @@ test("tidyJson drops ignored properties and a TimeOfDay that repeats ClockTime, 
 	});
 });
 
+test("tidyJson drops an empty shared string, which Studio's own save writes and forge's doesn't", () => {
+	assert.deepEqual(
+		tidyJson({ $properties: { Gravity: 196, SlimNormalizationData: { SharedString: "" } } }, new Set()),
+		{ $properties: { Gravity: 196 } },
+	);
+});
+
 test("tidyJson drops what Rojo wrote as null, an infinite number, since Rojo can't read it back", () => {
 	const none = new Set<string>();
 	assert.deepEqual(

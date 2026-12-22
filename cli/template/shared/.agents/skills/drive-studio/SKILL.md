@@ -16,7 +16,7 @@ Studio is for what `mise run play` can't do: what the offline engine doesn't emu
 
 ## Drive it with the Studio MCP
 
-Roblox's Studio MCP drives Studio. `mise run install` registers its server, named `Roblox_Studio`, with the agent tools on the user's machine, and Studio must have **Assistant → … → Manage MCP Servers → Enable Studio as MCP server** switched on. If its tools aren't available to you, ask the user to switch that on and restart the agent; if that doesn't help, ask them to run `mise run install` again, or to turn on their agent under **Quick connect** in the same menu (Claude Code, Codex CLI, Cursor, Gemini CLI and VS Code are listed).
+Roblox's Studio MCP drives Studio. `mise run install` registers its server, named `Roblox_Studio`, with the agent tools on the user's machine, and Studio must have **Assistant → … → Manage MCP Servers → Enable Studio as MCP server** switched on. If its tools aren't available to you, ask the user to open Studio and switch that on: Claude Code then has them at once, another agent may need a restart. If that doesn't help, ask them to run `mise run install` again and restart the agent, or to turn on their agent under **Quick connect** in the same menu (Claude Code, Codex CLI, Cursor, Gemini CLI and VS Code are listed).
 
 The MCP can change the place in ways this project doesn't keep, so leave these alone:
 
