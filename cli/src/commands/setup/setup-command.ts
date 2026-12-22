@@ -1,5 +1,5 @@
-import fs from "node:fs";
 import path from "node:path";
+import { readIfThere } from "../../base/files.ts";
 import { whenStopped } from "../../base/interrupt.ts";
 import { logger } from "../../base/logger.ts";
 import { progress } from "../../base/progress.ts";
@@ -9,9 +9,8 @@ import { installDependencies } from "../../domain/game/install-dependencies.ts";
 import { findMise, miseInstallCommand } from "../../domain/game/mise.ts";
 import { offerMise } from "../../domain/game/offer-mise.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
-import { playCommand } from "../../domain/game/play-command.ts";
+import { devCommand, playCommand, startPlace } from "../../domain/game/play-command.ts";
 import { hasUnlockedTools } from "../../domain/kit/project-files.ts";
-import { PLACES } from "../../domain/places/place-steps.ts";
 
 export const SETUP_HELP = `Usage: create-baseplate setup
 
@@ -38,20 +37,15 @@ export async function runSetup(dir: string): Promise<number> {
 		);
 
 	whenStopped(() => fail("Stopped before it was done. Run setup again to finish."));
-	const read = (file: string) => {
-		const at = path.join(dir, file);
-		return fs.existsSync(at) ? fs.readFileSync(at, "utf8") : "";
-	};
+	const read = (file: string) => readIfThere(path.join(dir, file)) ?? "";
 	const spinner = progress(false);
 	spinner.start("Installing the tools and packages with mise");
-	const error = await installDependencies(
-		dir,
-		hasUnlockedTools(read("mise.toml"), read("mise.lock")),
-		origin.language,
-		(step) => spinner.message(step),
-		isTracked(dir, "mise.toml"),
+	const error = await installDependencies(dir, origin.language, {
+		lock: hasUnlockedTools(read("mise.toml"), read("mise.lock")),
+		committed: isTracked(dir, "mise.toml"),
 		adopted,
-	);
+		onStep: (step) => spinner.message(step),
+	});
 	spinner.stop(error === undefined ? "Installed the tools and packages" : "Install failed");
 	if (error !== undefined) return fail(`${error}\nFix it, then run setup again.`);
 
@@ -77,9 +71,8 @@ export async function runSetup(dir: string): Promise<number> {
 		logger.success("Ready. Check it with: mise run check.");
 		return 0;
 	}
-	const place = origin.addOns.places === "multi" ? (PLACES[0] ?? "") : "";
+	const place = startPlace(origin.addOns);
 	const unchecked = commits ? "" : "Check it with: mise run check. ";
-	const dev = place === "" ? "mise run dev" : `mise run dev ${place}`;
-	logger.success(`Ready. ${unchecked}Play it with: ${playCommand(place)}, or in Studio with: ${dev}`);
+	logger.success(`Ready. ${unchecked}Play it with: ${playCommand(place)}, or in Studio with: ${devCommand(place)}`);
 	return 0;
 }

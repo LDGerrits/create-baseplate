@@ -10,21 +10,26 @@ const TOOLS: Record<Language, string> = {
 	typescript: "Node, pnpm, Rojo, Sloptor, r-engine…",
 };
 
+interface Install {
+	/** mise.lock lacks a tool that mise.toml pins. */
+	lock?: boolean;
+	/** The game is committed, so its files and lockfiles are the user's to change. */
+	committed?: boolean;
+	/** A project that existed before Baseplate, whose `mise run install` installs its packages with its own package manager. */
+	adopted?: boolean;
+	onStep: (step: string) => void;
+}
+
 export async function installDependencies(
 	dir: string,
-	lock: boolean,
 	language: Language,
-	onStep: (step: string) => void = () => {},
-	/** The game is committed, so its files and lockfiles are the user's to change. */
-	committed = false,
-	/** A project that existed before Baseplate, whose `mise run install` installs its packages with its own package manager. */
-	adopted = false,
+	{ lock = false, committed = false, adopted = false, onStep }: Install,
 ): Promise<string | undefined> {
 	const frozen = committed || fs.existsSync(path.join(dir, "pnpm-lock.yaml"));
 	const has = (file: string) => !adopted && fs.existsSync(path.join(dir, file));
-	const steps: [string, ...string[][]][] = [
-		["Trusting the project's mise.toml", ["trust", "--quiet", "."]],
-		...(lock ? ([["Locking the tools", ["lock"]]] as [string, string[]][]) : []),
+	const steps: [string, ...string[][]][] = [["Trusting the project's mise.toml", ["trust", "--quiet", "."]]];
+	if (lock) steps.push(["Locking the tools", ["lock"]]);
+	steps.push(
 		[`Installing the tools (${TOOLS[language]})`, ["install", "--quiet"]],
 		[
 			"Installing the packages",
@@ -36,14 +41,10 @@ export async function installDependencies(
 			...(has("wally.toml") ? [["exec", "--", "node", ".baseplate/tooling/scripts/packages.ts"]] : []),
 		],
 		["Generating files and setting up the hooks", ["run", "install"]],
-		// An adopted project's files are its owner's, formatted or not as they keep them.
-		...(!committed && has("biome.json")
-			? ([["Formatting", ["exec", "--", "biome", "check", "--write", "--no-errors-on-unmatched", "."]]] as [
-					string,
-					string[],
-				][])
-			: []),
-	];
+	);
+	// An adopted project's files are its owner's, formatted or not as they keep them.
+	if (!committed && has("biome.json"))
+		steps.push(["Formatting", ["exec", "--", "biome", "check", "--write", "--no-errors-on-unmatched", "."]]);
 	for (const [step, ...commands] of steps) {
 		onStep(step);
 		const errors = await Promise.all(commands.map((args) => runMise(args, dir)));

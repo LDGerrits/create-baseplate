@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { jsonText } from "../../base/json-text.ts";
-import { templateBase, templateFile } from "../../base/template.ts";
+import { templateFile } from "../../base/template.ts";
 import { replaceExact, replaceThrough } from "../../base/text-edit.ts";
 import type { Language } from "../add-ons/language.ts";
 import { composeMarked, hasMarkers } from "./agents.ts";
