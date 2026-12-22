@@ -3,6 +3,7 @@
 // one that waited least, which gave up first. r-engine times every error of the harness at the end of
 // the run, so the order they happened in is lost.
 import { stripVTControlCharacters as plain } from "node:util";
+import { LOOPED } from "../lib/engine.ts";
 
 export interface EngineLine {
 	message: string;
@@ -13,7 +14,8 @@ export interface EngineLine {
 
 export const JEST_FAILED = "Jest: tests failed";
 const WAITED = /timed out|gave up after|reached wall-clock cap/i;
-export const LOOPED = /Script timeout: exhausted/;
+/** r-engine's own line after a script that ran on, which the error before it says better. */
+const STOPPED = /script timeouts: the run stops/;
 
 const errorsIn = (output: EngineLine[]) =>
 	output.filter((line) => line.kind === "error" && line.message !== JEST_FAILED);
@@ -29,6 +31,14 @@ export function waitIn(output: EngineLine[]): EngineLine | undefined {
 		.filter((line) => WAITED.test(line.message))
 		.sort((a, b) => (seconds(a) === seconds(b) ? late(a) - late(b) : seconds(a) - seconds(b)))[0];
 }
+
+/**
+ * Whether something failed before r-engine reached the limit on real time. The script it stopped there gets the
+ * error of one that ran on too, whatever it was doing.
+ */
+export const failedBefore = (output: EngineLine[]): boolean =>
+	errorsIn(output).some((line) => !WAITED.test(line.message) && !LOOPED.test(line.message)) ||
+	output.some((line) => /^\s*(FAIL\s|✕ )/m.test(plain(line.message)));
 
 const firstLine = (line: EngineLine) => line.message.split("\n")[0] ?? "";
 
@@ -72,7 +82,7 @@ export function withoutPassed(output: EngineLine[]): EngineLine[] {
 		else if (/^Test Suites:/.test(message)) block = undefined;
 		else if (block !== "summary" && /^\s*(PASS|FAIL)\s/.test(message))
 			block = /^\s*PASS\s/.test(message) ? "passed" : undefined;
-		if (/^\s*✓ |^@spec /.test(message)) return false;
+		if (/^\s*✓ |^@spec /.test(message) || STOPPED.test(message)) return false;
 		return block === undefined || (block === "passed" && /^\S/.test(message));
 	});
 }

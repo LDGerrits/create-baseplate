@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
 import { gameProjectOf, gameRoot, placesOf } from "../lib/game.ts";
+import { UNFINISHED } from "../lib/unfinished.ts";
 
 const ROOT = gameRoot();
 const found = placesOf(ROOT);
@@ -142,8 +143,11 @@ if (parallel && targets.length > 1) {
 		}),
 	);
 	for (const { code, text } of outputs) if (!quiet || code !== 0) process.stdout.write(text);
-	// The highest code, so a place whose tool crashed isn't hidden behind one that only found problems.
-	const worst = Math.max(...outputs.map(({ code }) => code));
+	// The highest code, so a place whose tool crashed isn't hidden behind one that only found problems, and one
+	// that ran out of time hides neither.
+	const codes = outputs.map(({ code }) => code);
+	const worst =
+		Math.max(0, ...codes.filter((code) => code !== UNFINISHED)) || (codes.includes(UNFINISHED) ? UNFINISHED : 0);
 	if (worst !== 0) process.exit(worst);
 } else {
 	for (const target of targets) {

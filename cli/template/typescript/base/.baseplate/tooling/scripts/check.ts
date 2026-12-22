@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hintsFor, ownProblems } from "../hooks/hints.ts";
 import { mappedIn } from "../lib/game.ts";
+import { staleOutput } from "../lib/stale-output.ts";
 import {
 	editorProblems,
 	lintProblems,
@@ -12,7 +13,7 @@ import {
 } from "./known.ts";
 import { prepare, ROOT, runCheck, type Step, workflowFiles } from "./steps.ts";
 
-const model = prepare();
+const model = await prepare();
 const FORMATTED = ["stylua", "format"];
 const workflows = workflowFiles();
 // Offline there is no world of Studio's, and an adopted game may not start without it either.
@@ -176,4 +177,7 @@ const steps: Step[] = [
 	},
 ];
 
-await runCheck(model, steps, { hints: (output) => hintsFor(output, mappedIn(model)), own: ownProblems });
+await runCheck(model, steps, {
+	hints: (output) => hintsFor(output, mappedIn(model), staleOutput(model)),
+	own: ownProblems,
+});

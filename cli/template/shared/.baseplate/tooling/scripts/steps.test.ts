@@ -3,12 +3,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { UNFINISHED } from "../lib/unfinished.ts";
 import { seleneProblems } from "./known.ts";
 import {
 	hasToolingTests,
 	inputsId,
 	type Launched,
 	letKnownThrough,
+	outputsId,
 	runSteps,
 	runsHere,
 	type Status,
@@ -70,6 +72,38 @@ test("a step that fails blocks what needs it, all the way down, and a warm step 
 	assert.deepEqual(statuses.get("test"), { state: "blocked", by: "compile" });
 	assert.ok(log.includes("cancel lint"));
 	assert.ok(!log.some((line) => /run (compile|test|lint)/.test(line)));
+});
+
+test("a step that ran out of time is neither passed nor failed, and blocks what needs it", async () => {
+	const { launch } = fakeLaunch();
+	const late = (step: Step): Launched => ({
+		...launch(step),
+		done: Promise.resolve({ ok: false, code: UNFINISHED, output: "", seconds: 0 }),
+	});
+	const statuses = await runSteps(
+		[
+			{ name: "boot", command: "", needs: [] },
+			{ name: "test", command: "", needs: ["boot"] },
+		],
+		{ launch: late },
+	);
+	assert.deepEqual(states(statuses), { boot: "unfinished", test: "blocked" });
+});
+
+test("what a TypeScript game compiled to is part of what a pass depends on", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "outputs-"));
+	const model = { root, language: "typescript" as const, places: [{ name: "game", dir: ".", codeProject: undefined }] };
+	fs.mkdirSync(path.join(root, "out", "shared"), { recursive: true });
+	const module = path.join(root, "out", "shared", "slices.luau");
+	fs.writeFileSync(module, "");
+	const whole = outputsId(model);
+	fs.writeFileSync(module, "changed");
+	assert.equal(outputsId(model), whole, "only its name counts");
+	fs.rmSync(module);
+	assert.notEqual(outputsId(model), whole);
+	fs.rmSync(path.join(root, "out"), { recursive: true });
+	assert.notEqual(outputsId(model), whole);
+	fs.rmSync(root, { recursive: true });
 });
 
 test("a warm step starts after the steps it names, and reports after those it needs", async () => {

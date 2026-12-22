@@ -112,6 +112,23 @@ for _, script in game:GetDescendants() do
 		end
 	end
 
+	-- TS.import(script, script.Parent.Parent, "features", ...)
+	for parents, rest in string.gmatch(source, "TS%.import%(script, script([%.%a]*)([^%)]*)%)") do
+		checked += 1
+		local from: Instance? = script
+		for _ in string.gmatch(parents :: string, "%.Parent") do
+			from = if from ~= nil then from.Parent else nil
+		end
+		if from == nil then
+			report(`import doesn't resolve: script{parents} is above the game`)
+			continue
+		end
+		local _, problem = child(from, quoted(rest :: string))
+		if problem ~= nil then
+			report(`import doesn't resolve: {problem}`)
+		end
+	end
+
 	-- TS.getModule(script, "@rbxts", "react").path.inside
 	for scope, name, rest in string.gmatch(source, 'TS%.getModule%(script, "([^"]+)", "([^"]+)"%)([%w_%.]*)') do
 		checked += 1
@@ -169,7 +186,11 @@ for _, script in game:GetDescendants() do
 				local from: Instance = current
 				current = if step == "Parent" then from.Parent else from:FindFirstChild(step)
 				if not current and not isLayoutFallback(step) then
-					report(`require doesn't resolve: {pathOf(from)} has no {if step == "Parent" then "parent" else `child "{step}"`}`)
+					report(
+						`require doesn't resolve: {pathOf(from)} has no {if step == "Parent"
+							then "parent"
+							else `child "{step}"`}`
+					)
 				end
 			end
 		end

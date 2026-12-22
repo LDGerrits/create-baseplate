@@ -2,9 +2,10 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { runEngine, stoppedEarly } from "../lib/engine.ts";
+import { ENGINE_SECONDS, runEngine, silent, stoppedEarly } from "../lib/engine.ts";
 import { gameProjectOf, gameRoot, gameSettings, languageOf, tsOption } from "../lib/game.ts";
 import { foldPackageFrames, scriptsOf, sourceNamer } from "../lib/trace.ts";
+import { UNFINISHED } from "../lib/unfinished.ts";
 
 const settings = gameSettings();
 const GAME_PROJECT = gameProjectOf(gameRoot(), path.relative(gameRoot(), process.cwd()).replaceAll("\\", "/") || ".");
@@ -81,10 +82,11 @@ if (story !== -1) {
 		? ["diff", "--git-ref", ref, "--story", compiled, "--out", dir, ...others]
 		: ["render", "--story", compiled, "--dir", dir, "--time", "1", ...others];
 	const run = runEngine("r-interface", [...command, "--rojo", GAME_PROJECT, ...viewport]);
-	const stopped = stoppedEarly(run, "r-interface");
+	const ended = stoppedEarly(run, "the story");
+	const stopped = ended?.code === UNFINISHED ? silent("the story", ENGINE_SECONDS) : ended;
 	if (stopped !== undefined) {
-		console.log(`✗ ${stopped}`);
-		process.exit(1);
+		console.log(`✗ ${stopped.why}`);
+		process.exit(stopped.code);
 	}
 	if (diff) {
 		console.log(`${run.stdout}${run.stderr}`.trim());
@@ -204,6 +206,7 @@ function raisedIn(record: SweepRecord): string[] {
 }
 
 let failed = 0;
+let unfinished = 0;
 for (const record of report.records) {
 	const name = record.story
 		.replaceAll("\\", "/")
@@ -215,10 +218,16 @@ for (const record of report.records) {
 		say(`✓ ${name}: ${shown(picture)}`);
 		continue;
 	}
+	const stopped = record.status === "timeout" ? silent("it", STORY_SECONDS) : undefined;
+	if (stopped?.code === UNFINISHED) {
+		unfinished++;
+		console.log(`… story ${name}: ${stopped.why}`);
+		continue;
+	}
 	failed++;
 	const reason =
-		record.status === "timeout"
-			? `${record.failure ?? "timed out"}: a script is probably looping without yielding (a \`while\` loop with no \`task.wait()\` in it)`
+		stopped !== undefined
+			? stopped.why
 			: (record.failure ?? (record.clean ? `no font to draw ${missingFonts.join(", ")}` : undefined));
 	const lines = raisedIn(record)
 		.flatMap((message) => told(message).split("\n"))
@@ -232,4 +241,4 @@ const undrawn = report.records.flatMap((record) => record.missingFonts ?? []).fi
 if (!check && undrawn.length > 0) sayNoText(undrawn);
 if (check && failed > 0) console.log(`Render one story to see it: mise run ui --story ${STORY}`);
 if (!check || failed > 0) console.log(`Full report: ${shown(path.join(OUT, "summary.md"))}`);
-process.exit(failed > 0 ? 1 : 0);
+process.exit(failed > 0 ? 1 : unfinished > 0 ? UNFINISHED : 0);

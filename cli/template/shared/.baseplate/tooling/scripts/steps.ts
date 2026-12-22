@@ -11,9 +11,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CHECK_RECORD, partId, readRecord, recordFile, stateId, writeRecord } from "../lib/fingerprint.ts";
-import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
+import { filesIn, type GameModel, gameModel, gameRoot, tsOption } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff, turnedOffSinceCommit } from "../lib/rules.ts";
-import { spawnSync } from "../lib/spawn.ts";
+import { spawnSync, spawn as start } from "../lib/spawn.ts";
+import { inTurn, takeMachineTurn, takeTurn } from "../lib/turns.ts";
+import { UNFINISHED } from "../lib/unfinished.ts";
 import { NEVER_OFF } from "./baseline.ts";
 import { countByFile, judge, type Reader } from "./known.ts";
 
@@ -62,11 +64,12 @@ export interface Launched {
 }
 
 /**
- * Where a step ended: it ran and passed or failed, or it didn't run, because a step it needs didn't
- * pass (blocked) or it had nothing new to check (unchanged).
+ * Where a step ended: it ran and passed or failed, or reached a time limit, which says nothing about the code
+ * (unfinished), or it didn't run, because a step it needs didn't pass (blocked) or it had nothing new to check
+ * (unchanged).
  */
 export type Status =
-	| { state: "passed" | "failed"; output: string; seconds: number }
+	| { state: "passed" | "failed" | "unfinished"; output: string; seconds: number }
 	| { state: "blocked"; by: string }
 	| { state: "unchanged"; why: string };
 
@@ -77,6 +80,8 @@ export interface Schedule {
 	/** Called once, when every format step has passed, if there is one. */
 	onFormatted?: () => void;
 }
+
+const stateOf = ({ ok, code }: Finished) => (ok ? "passed" : code === UNFINISHED ? "unfinished" : "failed");
 
 const passed = (status: Status | undefined) => status?.state === "passed" || status?.state === "unchanged";
 
@@ -116,9 +121,10 @@ export function runSteps(steps: Step[], schedule: Schedule): Promise<Map<string,
 					const launched = warm.get(step.name) ?? schedule.launch(step);
 					running.add(step.name);
 					launched.go();
-					void launched.done.then(({ ok, output, seconds }) => {
+					void launched.done.then((finished) => {
+						const { output, seconds } = finished;
 						running.delete(step.name);
-						statuses.set(step.name, { state: ok ? "passed" : "failed", output, seconds });
+						statuses.set(step.name, { state: stateOf(finished), output, seconds });
 						if (
 							!formatted &&
 							formatters.length > 0 &&
@@ -198,51 +204,17 @@ export function workflowFiles(): string {
 	return names.map((name) => `".github/workflows/${name}"`).join(" ");
 }
 
-const isRunning = (pid: number) => {
-	try {
-		return process.kill(pid, 0);
-	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === "EPERM";
-	}
-};
-
-/** Written before this machine started, so by a process that is gone, whoever has its number now. */
-const beforeBoot = (file: string) => {
-	try {
-		return fs.statSync(file).mtimeMs < Date.now() - os.uptime() * 1000;
-	} catch {
-		return false;
-	}
-};
-
 /** Waits for another check in this folder, which builds and renders into the same files, and keeps the next one waiting. */
-function takeTurn() {
-	const file = recordFile(ROOT, "check-running");
-	if (file === undefined || process.env.BASEPLATE_CHECK_AGAIN !== undefined) return;
-	const until = Date.now() + 300_000;
-	for (let told = false; ; told = true) {
-		try {
-			fs.writeFileSync(file, `${process.pid}`, { flag: "wx" });
-			process.on("exit", () => {
-				if (readRecord(ROOT, "check-running") === `${process.pid}`) fs.rmSync(file, { force: true });
-			});
-			return;
-		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== "EEXIST") return;
-		}
-		const owner = readRecord(ROOT, "check-running");
-		const left = owner !== undefined && (owner === `${process.pid}` || !isRunning(Number(owner)) || beforeBoot(file));
-		if (left || Date.now() > until) {
-			fs.rmSync(file, { force: true });
-			continue;
-		}
-		if (!told) console.log("Another check is running in this folder: waiting for it to end.");
-		Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-	}
+export async function takeFolderTurn() {
+	const folder = recordFile(ROOT, "check-turns");
+	if (folder === undefined || inTurn()) return;
+	await takeTurn(folder, 1, ([other]) =>
+		console.log(`Another check is running in this folder (process ${other}): waiting for it to end.`),
+	);
 }
 
-export function prepare(): GameModel {
-	takeTurn();
+export async function prepare(): Promise<GameModel> {
+	await takeFolderTurn();
 	// One mise run: `generate` depends on `deps`, which makes the installed packages match their locks first.
 	const generating = performance.now();
 	const generated = spawnSync("mise", ["run", "--quiet", "generate"], {
@@ -397,6 +369,35 @@ export function inputsId(
 	return hash.digest("hex");
 }
 
+/**
+ * The names of the files the compiler wrote, which a pass depends on too: one that is gone fails the built game,
+ * and nothing in the sources says so.
+ */
+export function outputsId(model: Pick<GameModel, "root" | "language" | "places">): string {
+	const hash = createHash("sha256");
+	for (const { name, dir } of model.language === "typescript" ? model.places : []) {
+		const tsconfig = dir === "." ? "tsconfig.json" : `tsconfig.${name}.json`;
+		try {
+			const outDir = path.join(model.root, tsOption(model.root, tsconfig, "outDir", "out"));
+			for (const file of fs.readdirSync(outDir, { recursive: true, encoding: "utf8" }).sort()) {
+				if (file.endsWith(".luau")) hash.update(`${name}/${file}\0`);
+			}
+		} catch {}
+	}
+	return hash.digest("hex");
+}
+
+/** Runs this check anew, in the turn it has, and ends as that does. */
+async function runAgain(env: Record<string, string> = {}): Promise<never> {
+	const again = start(process.execPath, process.argv.slice(1), { stdio: "inherit", env: { ...process.env, ...env } });
+	for (const signal of ["SIGTERM", "SIGHUP"] as const) process.on(signal, () => again.kill(signal));
+	const code = await new Promise<number | null>((resolve) => {
+		again.on("error", () => resolve(1));
+		again.on("close", resolve);
+	});
+	process.exit(code ?? 1);
+}
+
 export interface CheckOptions {
 	/** What to tell the user about the failed steps' output, such as the fix for a known error. */
 	hints?: (output: string) => string[];
@@ -453,12 +454,14 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 		if (
 			tree !== undefined &&
 			tree === readRecord(ROOT, CHECK_RECORD) &&
-			inputsId(tree, inputHashes(model, before)) === readRecord(ROOT, INPUTS_RECORD)
+			`${inputsId(tree, inputHashes(model, before))} ${outputsId(model)}` === readRecord(ROOT, INPUTS_RECORD)
 		) {
 			console.log("✓ check passed already on exactly these files (`mise run check --all` runs it again)");
 			process.exit(0);
 		}
 	}
+	// The files, and so the steps, may have changed while it waited.
+	if (await takeMachineTurn()) await runAgain();
 	const fixedRules = path.join(os.tmpdir(), `baseplate-fixed-${process.pid}.txt`);
 	process.env.BASEPLATE_FIXED_RULES = fixedRules;
 	const started = performance.now();
@@ -517,15 +520,12 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 				? { state: "settled", id: formatted.files }
 				: { state: "changed" };
 	if (files.state === "changed" && !ci && process.env.BASEPLATE_CHECK_AGAIN === undefined) {
-		const again = spawnSync(process.execPath, process.argv.slice(1), {
-			stdio: "inherit",
-			env: { ...process.env, BASEPLATE_CHECK_AGAIN: "1" },
-		});
-		process.exit(again.status ?? 1);
+		await runAgain({ BASEPLATE_CHECK_AGAIN: "1" });
 	}
 
 	const seconds = ((performance.now() - started) / 1000).toFixed(1);
 	const failed: { name: string; command: string; output: string }[] = [];
+	const unfinished: { name: string; output: string }[] = [];
 	const blocked: string[] = [];
 	const failing = [...statuses].filter(([, status]) => status.state === "failed").map(([name]) => name);
 	for (const step of list) {
@@ -540,10 +540,10 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 		}
 		if (status.state === "failed")
 			failed.push({ name: step.name, command: toRun(step.command), output: status.output });
-		if (status.state === "failed" || verbose) {
-			console.log(
-				`${status.state === "passed" ? "✓" : "✗"} ${step.name} (${status.seconds.toFixed(1)}s): ${toRun(step.command)}`,
-			);
+		if (status.state === "unfinished") unfinished.push({ name: step.name, output: status.output });
+		if (status.state !== "passed" || verbose) {
+			const mark = { passed: "✓", failed: "✗", unfinished: "… not finished:" }[status.state];
+			console.log(`${mark} ${step.name} (${status.seconds.toFixed(1)}s): ${toRun(step.command)}`);
 			const own = status.state === "failed" && !verbose ? options.own : undefined;
 			const text = (own?.(step.name, status.output, failing) ?? status.output).trim();
 			const lines = text.split("\n");
@@ -559,16 +559,23 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	const report = failedAt === -1 ? undefined : process.argv[failedAt + 1];
 	if (report !== undefined) {
 		const counted = failed.map(({ name, output }) => ({ name, output, files: through.files.get(name) }));
-		fs.writeFileSync(report, JSON.stringify({ failed: counted }));
+		fs.writeFileSync(report, JSON.stringify({ failed: counted, unfinished }));
 	}
-	if (failed.length > 0 || blocked.length > 0) {
+	const names = (list: { name: string }[]) => list.map(({ name }) => name).join(", ");
+	const notRunEither = blocked.length > 0 ? ` (not run: ${blocked.join(", ")})` : "";
+	if (failed.length > 0) {
 		const hints = options.hints?.(failed.map((step) => step.output).join("\n")) ?? [];
 		if (hints.length > 0) console.log(`${hints.join("\n")}\n`);
-		fail(
-			`${failed.map((step) => step.name).join(", ")}${blocked.length > 0 ? ` (not run: ${blocked.join(", ")})` : ""}`,
-			seconds,
-		);
+		const late = unfinished.length > 0 ? `; ${names(unfinished)} didn't finish, which is no failure` : "";
+		fail(`${names(failed)}${late}${notRunEither}`, seconds);
 	}
+	if (unfinished.length > 0) {
+		console.log(
+			`✗ ${verb} didn't finish in ${seconds}s: ${names(unfinished)} ran out of time${notRunEither}. Nothing failed, so change nothing for it, but it hasn't passed either: run it again.`,
+		);
+		process.exit(UNFINISHED);
+	}
+	if (blocked.length > 0) fail(notRunEither.trim(), seconds);
 
 	if (files.state === "changed" && !ci) {
 		console.log("✗ check: files changed while it ran, so it saw none of them whole; run it again.");
@@ -577,7 +584,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	if (files.state === "settled") {
 		writeRecord(ROOT, CHECK_RECORD, files.id);
 		if (formatted?.tooling !== undefined) writeRecord(ROOT, TOOLING_RECORD, formatted.tooling);
-		if (formatted?.inputs !== undefined) writeRecord(ROOT, INPUTS_RECORD, formatted.inputs);
+		if (formatted?.inputs !== undefined) writeRecord(ROOT, INPUTS_RECORD, `${formatted.inputs} ${outputsId(model)}`);
 	}
 	const skipped = list.filter((step) => statuses.get(step.name)?.state === "unchanged").map((step) => step.name);
 	const allowed = [...through.allowed];

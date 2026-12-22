@@ -41,7 +41,7 @@ export function sourceOf(file: string): string {
 }
 
 /** A player's copy of a script is the one in the container it was copied from. */
-const mounted = (instance: string) =>
+export const mounted = (instance: string) =>
 	instance
 		.replace(/^Players\.[^.]+\.PlayerScripts\./, "StarterPlayer.StarterPlayerScripts.")
 		.replace(/^Players\.[^.]+\.PlayerGui\./, "StarterGui.")

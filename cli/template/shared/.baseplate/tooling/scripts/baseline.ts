@@ -99,12 +99,16 @@ if (import.meta.main) {
 			console.error(`The check couldn't run, so nothing was recorded:\n${last}`);
 			process.exit(1);
 		}
-		const { failed } = JSON.parse(fs.readFileSync(report, "utf8")) as { failed: Failed[] };
+		const { failed, unfinished } = JSON.parse(fs.readFileSync(report, "utf8")) as {
+			failed: Failed[];
+			unfinished: Failed[];
+		};
 		fs.rmSync(path.dirname(report), { recursive: true, force: true });
 		passed = failed.length === 0 && result.status === 0;
 		if (passed) break;
 		const sorted = sortFailed(failed, readCheckKnown(root), recordedNow);
-		stuck = sorted.stuck;
+		// A step that ran out of time may pass, so it isn't turned off.
+		stuck = [...sorted.stuck, ...unfinished];
 		if (sorted.count.length + sorted.turnOff.length === 0) {
 			if (stuck.length > 0) break;
 			console.error(`The check still fails, on something that isn't a step:\n${last}`);

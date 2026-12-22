@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 // cross-spawn finds a server on Windows without a shell, which would split paths with spaces.
 import spawn from "cross-spawn";
+import { outOfTime } from "./unfinished.ts";
 
 export interface Diagnostic {
 	uri: string;
@@ -53,6 +54,9 @@ const section = (settings: Record<string, unknown>, name: string | undefined): u
 					settings,
 				) ?? null);
 
+/** A language server that went quiet: this machine had no time for it, or it hangs; no file is the cause. */
+export class ServerSilent extends Error {}
+
 /** Runs `work` with a language server, and fails when the server stops first or says nothing for `silentMs`. */
 async function whileUp<T>(child: ChildProcess, name: string, silentMs: number, work: () => Promise<T>): Promise<T> {
 	const down = new Promise<never>((_, reject) => {
@@ -63,7 +67,7 @@ async function whileUp<T>(child: ChildProcess, name: string, silentMs: number, w
 			reject(new Error(`${name} stopped before it finished (${signal ?? `exit ${code}`}).`)),
 		);
 		const silent = setTimeout(
-			() => reject(new Error(`${name} said nothing for ${silentMs / 1000} s, with files left to read.`)),
+			() => reject(new ServerSilent(outOfTime(`${name}, with files left to read,`, silentMs / 1000))),
 			silentMs,
 		).unref();
 		child.stdout?.on("data", () => silent.refresh());

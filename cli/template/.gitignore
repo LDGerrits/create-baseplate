@@ -71,6 +71,8 @@
 /*/base/.baseplate/tooling/lib/sourcemap.ts
 /*/base/.baseplate/tooling/lib/spawn.test.ts
 /*/base/.baseplate/tooling/lib/spawn.ts
+/*/base/.baseplate/tooling/lib/stale-output.test.ts
+/*/base/.baseplate/tooling/lib/stale-output.ts
 /*/base/.baseplate/tooling/lib/test-rules.test.ts
 /*/base/.baseplate/tooling/lib/test-rules.ts
 /*/base/.baseplate/tooling/lib/the-check.test.ts
@@ -79,6 +81,9 @@
 /*/base/.baseplate/tooling/lib/tool-pins.ts
 /*/base/.baseplate/tooling/lib/trace.test.ts
 /*/base/.baseplate/tooling/lib/trace.ts
+/*/base/.baseplate/tooling/lib/turns.test.ts
+/*/base/.baseplate/tooling/lib/turns.ts
+/*/base/.baseplate/tooling/lib/unfinished.ts
 /*/base/.baseplate/tooling/lib/updates.test.ts
 /*/base/.baseplate/tooling/lib/updates.ts
 /*/base/.baseplate/tooling/lib/warm.ts

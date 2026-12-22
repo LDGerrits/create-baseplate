@@ -1,4 +1,7 @@
-const HINTS = (mountedIn: string): [RegExp, string][] => [
+const HINTS = (mountedIn: string, stale: string | undefined): [RegExp, string][] => [
+	...(stale === undefined
+		? []
+		: [[/: import doesn't resolve: |waits for modules that never come/, stale] as [RegExp, string]]),
 	[
 		/non-method where method was expected|expectedMethodGotFunction/,
 		"roblox-ts compiles a method and a function property differently: to stub an interface's method, write a method (`{ getBalance() { return 0; } }`), not an arrow function in a property.",
@@ -25,8 +28,9 @@ const HINTS = (mountedIn: string): [RegExp, string][] => [
 	],
 ];
 
-export function hintsFor(output: string, mountedIn = "default.project.json"): string[] {
-	return HINTS(mountedIn)
+/** `stale` is what to do about a module the built place misses. */
+export function hintsFor(output: string, mountedIn = "default.project.json", stale?: string): string[] {
+	return HINTS(mountedIn, stale)
 		.filter(([pattern]) => pattern.test(output))
 		.map(([, hint]) => `Hint: ${hint}`);
 }
