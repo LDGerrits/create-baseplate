@@ -320,9 +320,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		...(options.agents === undefined ? [] : ["--agents", options.agents.join(",")]),
 	];
 	const nextSteps = [
-		...(installed
-			? []
-			: [cliCommand(["adopt", ...again].join(" "))]),
+		...(installed ? [] : [cliCommand(["adopt", ...again].join(" "))]),
 		"mise run check",
 		...(dirty
 			? ["git status   (commit your own changes first, then:)", `${addByName} && git commit -m "Add Baseplate"`]

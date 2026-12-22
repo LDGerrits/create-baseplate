@@ -16,7 +16,8 @@ const REPLACED = new Set(["README.md", ".gitignore", ".gitattributes"]);
 export function folderBlocker(dir: string): string | undefined {
 	if (!fs.existsSync(dir)) return undefined;
 	if (!fs.statSync(dir).isDirectory()) return `${dir} is a file. Pick a folder.`;
-	if (hasBaseplate(dir)) return `${dir} is a Baseplate game already. ${gameNextStep(dir)}; for a new game, pick a new folder.`;
+	if (hasBaseplate(dir))
+		return `${dir} is a Baseplate game already. ${gameNextStep(dir)}; for a new game, pick a new folder.`;
 	const project = detectProject(dir);
 	if (project === undefined) return undefined;
 	const problem = adoptionProblem(project, undefined, dir);
