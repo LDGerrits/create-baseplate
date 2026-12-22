@@ -13,7 +13,7 @@
 		"preToolUse": [
 			{
 				"type": "command",
-				"matcher": "bash|powershell|edit|create|view|.*(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)",
+				"matcher": "bash|powershell|edit|str_replace_editor|apply_patch|create|view|.*(open_cloud_invoke|execute_luau|multi_edit|create_skill|edit_skill)",
 				"bash": "sh .agents/hooks/run guard.ts copilot",
 				"powershell": ".agents/hooks/run guard.ts copilot",
 				"cwd": ".",
@@ -23,7 +23,7 @@
 		"postToolUse": [
 			{
 				"type": "command",
-				"matcher": "edit|create|bash|powershell",
+				"matcher": "edit|str_replace_editor|apply_patch|create|bash|powershell",
 				"bash": "sh .agents/hooks/run edited.ts copilot",
 				"powershell": ".agents/hooks/run edited.ts copilot",
 				"cwd": ".",
