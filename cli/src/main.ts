@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { cliCommand } from "./base/cli-command.ts";
+import { cliCommand, shellWord } from "./base/cli-command.ts";
 import { printJsonError } from "./base/logger.ts";
 import { DOCS_DIR } from "./base/template.ts";
 import { oneTypoFrom } from "./base/typo.ts";
@@ -22,6 +22,14 @@ const { version, engines } = createRequire(import.meta.url)("../package.json") a
 const keepToolingTests = process.env.BASEPLATE_TOOLING_TESTS === "1";
 
 const COMMANDS = ["setup", "adopt", "sync", "upgrade", "doc", "doctor", "help"];
+/** What other tools' commands are here: creating a game takes none. */
+const ELSEWHERE = new Map([
+	["update", "upgrade"],
+	["version", "--version"],
+	["create", ""],
+	["init", ""],
+	["new", ""],
+]);
 
 const [command, ...rest] = process.argv.slice(2);
 const json = rest.includes("--json") || command === "--json";
@@ -76,12 +84,11 @@ const typoOf = (typed: string, name: string) =>
 const meant =
 	command === undefined || command.startsWith("-") || /[/\\.]/.test(command) || fs.existsSync(command)
 		? undefined
-		: command === "update"
-			? "upgrade"
-			: COMMANDS.find((name) => typoOf(command.toLowerCase(), name));
+		: (ELSEWHERE.get(command) ?? COMMANDS.find((name) => typoOf(command.toLowerCase(), name)));
 if (meant !== undefined) {
+	const instead = meant || rest.map((arg) => shellWord(arg)).join(" ") || "my-game";
 	refuse(
-		`There's no command "${command}": did you mean ${cliCommand(meant)}? To create a game in a folder named ${command}, write ./${command}.`,
+		`There's no command "${command}": did you mean ${cliCommand(instead)}? To create a game in a folder named ${command}, write ./${command}.`,
 		2,
 	);
 }
