@@ -6,7 +6,6 @@ const TRUSTS = /\/\/\s*trusts-client:\s*\S/;
 export function unguardedRemotes(sources: Map<string, string>): string[] {
 	const errors: string[] = [];
 	for (const [file, text] of sources) {
-		if (!file.split("/").includes("server")) continue;
 		for (const call of text.matchAll(/\b(\w+)\.createServer\s*\(/g)) {
 			const network = call[1] ?? "";
 			const open = (call.index ?? 0) + call[0].length - 1;

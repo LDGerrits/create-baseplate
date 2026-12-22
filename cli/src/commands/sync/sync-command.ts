@@ -39,7 +39,8 @@ Run in a game create-baseplate made or adopted: brings its agent files (AGENTS.m
 agent tools' settings) up to this version's, keeping the game's own edits, and replaces its tooling
 (.baseplate/tooling, which holds Baseplate's tasks) with this version's. Each tool and package version
 the game left as Baseplate pinned it (mise.toml, wally.toml, package.json) moves to this version's; one
-the game changed stays, but for the tools the tooling runs, such as Rojo, which always move. A clash is left beside the file as <file>.baseplate-new to merge by hand.
+the game changed stays, but for the tools the tooling runs, such as Rojo, which always move. A clash is
+left beside the file as <file>.baseplate-new to merge by hand.
 
 Options:
   --check  change nothing; exit 1 when the agent files aren't this version's`;

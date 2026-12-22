@@ -1,8 +1,7 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "../lib/spawn.ts";
 import { type Files, wslLocalAppData } from "./studio.ts";
 
 // Roblox Studio ships a stdio launcher for its MCP server. Each agent tool gets it registered at
@@ -25,15 +24,6 @@ export interface Host extends Files {
 	log: (line: string) => void;
 }
 
-// cross-spawn runs npm's .cmd shims (claude, codex) on Windows with each argument quoted for cmd.
-const run: typeof spawnSync = (() => {
-	try {
-		return (createRequire(import.meta.url)("cross-spawn") as { sync: typeof spawnSync }).sync;
-	} catch {
-		return spawnSync;
-	}
-})();
-
 export const realHost: Host = {
 	platform: process.platform,
 	env: process.env,
@@ -55,7 +45,7 @@ export const realHost: Host = {
 		}
 	},
 	run: (command, args, cwd) => {
-		const result = run(command, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+		const result = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 		return { status: result.status, stdout: `${result.stdout ?? ""}${result.stderr ?? ""}` };
 	},
 	log: (line) => console.log(line),

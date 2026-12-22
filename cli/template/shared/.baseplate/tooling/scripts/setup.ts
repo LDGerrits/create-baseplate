@@ -1,15 +1,14 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { languageOf } from "../lib/game.ts";
+import { spawnSync } from "../lib/spawn.ts";
 import { installRbxMerge } from "./rbx-merge.ts";
 import { restoreLink } from "./restore-link.ts";
 import { registerStudioMcp } from "./studio-mcp.ts";
 import { canonical, mainCheckout } from "./worktree.ts";
 
-const run = (command: string, args: string[]) =>
-	spawnSync(command, args, { encoding: "utf8", shell: process.platform === "win32" });
+const run = (command: string, args: string[]) => spawnSync(command, args, { encoding: "utf8" });
 
 const prefix = run("git", ["rev-parse", "--show-prefix"]);
 if (prefix.status === 0 && prefix.stdout.trim() === "") {
@@ -66,8 +65,7 @@ fs.writeFileSync(
 
 if (process.env.BASEPLATE_NO_CLAUDE_PLUGIN === "1") process.exit(0);
 if (run("claude", ["--version"]).status !== 0) process.exit(0);
-const claude = (args: string[]) =>
-	spawnSync("claude", args, { cwd: root, encoding: "utf8", shell: process.platform === "win32" });
+const claude = (args: string[]) => spawnSync("claude", args, { cwd: root, encoding: "utf8" });
 for (const name of staleMarketplaces(root, marketplace)) {
 	claude(["plugin", "uninstall", `${plugin}@${name}`, "--scope", "local"]);
 	claude(["plugin", "marketplace", "remove", name]);

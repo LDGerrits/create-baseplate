@@ -209,6 +209,8 @@ test("each place needs the project file the generate task writes", () => {
 	);
 	write(full.root, "game.project.json", "{}");
 	assert.equal(generatedCheck(full.host).message, "Generated files missing: src/world.d.ts.");
+	write(full.root, "tsconfig.json", '{ "compilerOptions": { "rootDir": "code" } }');
+	assert.equal(generatedCheck(full.host).message, "Generated files missing: code/world.d.ts.");
 });
 
 test("a one-place game whose map stays in Studio builds from its own project file", () => {

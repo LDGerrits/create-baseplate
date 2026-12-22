@@ -21,7 +21,7 @@ import {
 const gitignore = (managed: Managed) => `
 # Each place's generated files
 /projects/*/build
-${managed === "full" ? "/projects/*/src/world.d.ts\n" : ""}/projects/*/.forge
+/projects/*/.forge
 /projects/*/.jest-roblox
 ${managed === "full" ? "!/projects/*/world/**/*.project.json\n" : ""}`;
 

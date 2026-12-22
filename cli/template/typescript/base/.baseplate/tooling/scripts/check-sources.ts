@@ -1,9 +1,16 @@
 import fs from "node:fs";
 import { filesIn, gameModel, mappedIn } from "../lib/game.ts";
 import { stackRuleOn } from "../lib/rules.ts";
-import { mountsByFeature, sideFolderErrors } from "../lib/side-folders.ts";
+import { namesakeErrors, placementErrors } from "../lib/side-folders.ts";
 import { strayTestErrors } from "../lib/test-rules.ts";
-import { disableErrors, duplicateErrors, mountedScopes, packageErrors, startErrors } from "./source-rules.ts";
+import {
+	disableErrors,
+	duplicateErrors,
+	loadedByFlamework,
+	mountedScopes,
+	packageErrors,
+	startErrors,
+} from "./source-rules.ts";
 import { unguardedRemotes } from "./unguarded-remotes.ts";
 
 const model = gameModel();
@@ -31,14 +38,10 @@ for (const file of filesIn(model.root, ["."])) {
 	}
 }
 
-// The starter's entry scripts start services and controllers by file name, so one named otherwise never starts.
-if (model.starter) for (const file of sources) errors.push(...startErrors(file, read(file)));
+const loaded = model.starter ? loadedByFlamework(texts.values()) : [];
+if (loaded.length > 0) for (const file of sources) errors.push(...startErrors(file, read(file), loaded));
 
-const byFeature = mountsByFeature(
-	model.mounts.map((mount) => mount.path),
-	model.sideRoots,
-);
-errors.push(...sideFolderErrors(sources, sourceRoots, model.sideRoots, byFeature));
+errors.push(...placementErrors(sources, model.mounts, mappedIn(model)), ...namesakeErrors(sources));
 
 if (stackRuleOn("remotes", model)) errors.push(...unguardedRemotes(texts));
 errors.push(

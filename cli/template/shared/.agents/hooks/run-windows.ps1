@@ -41,6 +41,8 @@ function Mise([string]$arguments) {
 	$start.WorkingDirectory = $root
 	$start.UseShellExecute = $false
 	$start.RedirectStandardInput = $true
+	# In a UTF-8 console .NET starts what it sends with a byte-order mark, which JSON may not have.
+	if ([Console]::InputEncoding.CodePage -eq 65001) { [Console]::InputEncoding = New-Object Text.UTF8Encoding $false }
 	$process = [Diagnostics.Process]::Start($start)
 	$process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
 	$process.StandardInput.Close()

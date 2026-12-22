@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { languageServerOn } from "./project.ts";
+import { languageServerOn } from "./language-server.ts";
 
 const enable = (dir: string, plugin: string) => {
 	const marketplace = `baseplate-${createHash("sha256").update(fs.realpathSync.native(dir)).digest("hex").slice(0, 8)}`;

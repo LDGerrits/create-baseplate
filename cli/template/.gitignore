@@ -9,18 +9,20 @@
 /*/base/.agents/skills/improve-performance/SKILL.md
 /*/base/.agents/skills/upgrade/SKILL.md
 /*/base/.agents/skills/write-tests/SKILL.md
-/*/base/.agents/skills/write-tests/server-state.md
 /*/base/.baseplate/tooling/hooks/agent-configs.test.ts
 /*/base/.baseplate/tooling/hooks/check.ts
 /*/base/.baseplate/tooling/hooks/commit-hook.test.ts
 /*/base/.baseplate/tooling/hooks/deps.test.ts
 /*/base/.baseplate/tooling/hooks/deps.ts
+/*/base/.baseplate/tooling/hooks/guard-commands.test.ts
 /*/base/.baseplate/tooling/hooks/guard.ts
+/*/base/.baseplate/tooling/hooks/language-server.test.ts
+/*/base/.baseplate/tooling/hooks/language-server.ts
 /*/base/.baseplate/tooling/hooks/luau-problems.test.ts
 /*/base/.baseplate/tooling/hooks/luau-problems.ts
-/*/base/.baseplate/tooling/hooks/project.test.ts
 /*/base/.baseplate/tooling/hooks/project.ts
 /*/base/.baseplate/tooling/hooks/run-windows.test.ts
+/*/base/.baseplate/tooling/hooks/secrets.ts
 /*/base/.baseplate/tooling/hooks/shell-words.test.ts
 /*/base/.baseplate/tooling/hooks/shell-words.ts
 /*/base/.baseplate/tooling/hooks/skill-rules.test.ts
@@ -45,6 +47,8 @@
 /*/base/.baseplate/tooling/lib/left-out.test.ts
 /*/base/.baseplate/tooling/lib/left-out.ts
 /*/base/.baseplate/tooling/lib/lsp.ts
+/*/base/.baseplate/tooling/lib/luau-lsp.test.ts
+/*/base/.baseplate/tooling/lib/luau-lsp.ts
 /*/base/.baseplate/tooling/lib/play-actions.test.ts
 /*/base/.baseplate/tooling/lib/play-actions.ts
 /*/base/.baseplate/tooling/lib/rojo-project.test.ts
@@ -58,6 +62,8 @@
 /*/base/.baseplate/tooling/lib/side-folders.ts
 /*/base/.baseplate/tooling/lib/sourcemap.test.ts
 /*/base/.baseplate/tooling/lib/sourcemap.ts
+/*/base/.baseplate/tooling/lib/spawn.test.ts
+/*/base/.baseplate/tooling/lib/spawn.ts
 /*/base/.baseplate/tooling/lib/test-rules.test.ts
 /*/base/.baseplate/tooling/lib/test-rules.ts
 /*/base/.baseplate/tooling/lib/the-check.test.ts
@@ -68,6 +74,7 @@
 /*/base/.baseplate/tooling/lib/trace.ts
 /*/base/.baseplate/tooling/lib/updates.test.ts
 /*/base/.baseplate/tooling/lib/updates.ts
+/*/base/.baseplate/tooling/lib/warm.ts
 /*/base/.baseplate/tooling/scripts/.luaurc
 /*/base/.baseplate/tooling/scripts/agent-files.ts
 /*/base/.baseplate/tooling/scripts/baseline.test.ts
@@ -92,6 +99,7 @@
 /*/base/.baseplate/tooling/scripts/luau-types.ts
 /*/base/.baseplate/tooling/scripts/mesa.sh
 /*/base/.baseplate/tooling/scripts/own-task.ts
+/*/base/.baseplate/tooling/scripts/package-folders.test.ts
 /*/base/.baseplate/tooling/scripts/package-folders.ts
 /*/base/.baseplate/tooling/scripts/pinned-cli.test.ts
 /*/base/.baseplate/tooling/scripts/pinned-cli.ts
@@ -125,7 +133,7 @@
 /*/base/.baseplate/tooling/scripts/test-report.test.ts
 /*/base/.baseplate/tooling/scripts/test-report.ts
 /*/base/.baseplate/tooling/scripts/test.ts
-/*/base/.baseplate/tooling/scripts/test/server-half.luau
+/*/base/.baseplate/tooling/scripts/test/e2e.luau
 /*/base/.baseplate/tooling/scripts/ui.test.ts
 /*/base/.baseplate/tooling/scripts/ui.ts
 /*/base/.baseplate/tooling/scripts/where.ts

@@ -1,7 +1,8 @@
 // Opens every source file in the language servers the editor and the agents' plugins run, with the
 // game's .vscode/settings.json, and fails on an error any of them shows: the check's own steps run the
 // same tools with other options, so an error can show in the editor while they pass. --tooling opens
-// Baseplate's tooling instead of the game's files.
+// Baseplate's tooling instead of the game's files. With --wait it starts at once and waits for the steps
+// before it only where it reads what they write.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,11 +11,13 @@ import spawn from "cross-spawn";
 import { gameProjectOf, gameRoot, gameSettings, languageOf } from "../lib/game.ts";
 import { type Diagnostic, errorsIn, nestSettings, tsserverErrors } from "../lib/lsp.ts";
 import { writeIfChanged } from "../lib/rojo-project.ts";
+import { released } from "../lib/warm.ts";
 import { ROBLOX_TYPES, robloxTypes } from "./luau-types.ts";
 
 const ROOT = gameRoot();
 process.chdir(ROOT);
 const tooling = process.argv.includes("--tooling");
+const ready = process.argv.includes("--wait") ? released() : Promise.resolve();
 const SKIPPED = new Set(["node_modules", "out", "include", "build", "Packages", "DevPackages", "ServerPackages"]);
 
 function readSettings(): Record<string, unknown> {
@@ -90,35 +93,33 @@ function writeSourcemap(): string | undefined {
 	return undefined;
 }
 
-const errors: Diagnostic[] = [];
-
-const luau = sources([".luau", ".lua"]);
-if (luau.length > 0) {
+async function luauErrors(): Promise<Diagnostic[]> {
+	const luau = sources([".luau", ".lua"]);
+	if (luau.length === 0) return [];
+	if (!generated()) await ready;
 	const problem = writeSourcemap() ?? (await robloxTypes());
 	if (problem !== undefined) {
 		console.error(problem);
 		process.exit(1);
 	}
-	errors.push(
-		...(await errorsIn(
-			{
-				command: "luau-lsp",
-				args: [
-					"lsp",
-					"--stdio",
-					...(fs.existsSync(path.join(".vscode", "settings.json"))
-						? [`--settings=${path.join(".vscode", "settings.json")}`]
-						: []),
-					`--flag:LuauSolverV2=${settings["luau-lsp.fflags.enableNewSolver"] === true}`,
-					`--definitions=@roblox=${ROBLOX_TYPES}`,
-					...(fs.existsSync(".luaurc") ? ["--base-luaurc=.luaurc"] : []),
-				],
-				cwd: ROOT,
-				settings: nestSettings(settings),
-			},
-			luau.map((file) => path.resolve(file)),
-			() => "luau",
-		)),
+	return errorsIn(
+		{
+			command: "luau-lsp",
+			args: [
+				"lsp",
+				"--stdio",
+				...(fs.existsSync(path.join(".vscode", "settings.json"))
+					? [`--settings=${path.join(".vscode", "settings.json")}`]
+					: []),
+				`--flag:LuauSolverV2=${settings["luau-lsp.fflags.enableNewSolver"] === true}`,
+				`--definitions=@roblox=${ROBLOX_TYPES}`,
+				...(fs.existsSync(".luaurc") ? ["--base-luaurc=.luaurc"] : []),
+			],
+			cwd: ROOT,
+			settings: nestSettings(settings),
+		},
+		luau.map((file) => path.resolve(file)),
+		() => "luau",
 	);
 }
 
@@ -130,16 +131,19 @@ const tsserver = [
 	path.join(".baseplate", "tooling", "packages", "starter", "node_modules", "typescript", "lib", "tsserver.js"),
 ].find((file) => fs.existsSync(file));
 const typescript = tooling || languageOf(ROOT) === "typescript" ? sources([".ts", ".tsx"]) : [];
-if (typescript.length > 0 && tsserver !== undefined) {
-	errors.push(
-		...(await tsserverErrors(
-			path.resolve(tsserver),
-			ROOT,
-			typescript.map((file) => path.resolve(file)),
-		)),
-	);
-}
 
+const [luau, ts] = await Promise.all([
+	luauErrors(),
+	typescript.length > 0 && tsserver !== undefined
+		? tsserverErrors(
+				path.resolve(tsserver),
+				ROOT,
+				typescript.map((file) => path.resolve(file)),
+			)
+		: [],
+]);
+await ready;
+const errors = [...luau, ...ts];
 for (const error of errors) {
 	const file = path.relative(ROOT, fileURLToPath(error.uri)).split(path.sep).join("/");
 	console.log(`${file}:${error.line}:${error.character}: ${error.message}`);

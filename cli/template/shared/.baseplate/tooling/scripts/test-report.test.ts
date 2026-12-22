@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type EngineLine, headline, JEST_FAILED } from "./test-report.ts";
+import { type EngineLine, followsFrom, headline, JEST_FAILED, withoutPassed } from "./test-report.ts";
 
 const error = (side: string, message: string): EngineLine => ({ kind: "error", side, message });
 
@@ -12,13 +12,55 @@ test("an end-to-end test leads with the error that isn't a wait", () => {
 	assert.equal(headline(output, []), "coins:40: expected 101 coins, got 100");
 });
 
-test("when every error is a wait, the server's leads", () => {
+test("when every error is a wait, the one that waited least leads", () => {
 	const output = [
 		error("client", "coins:23: gave up after 120 s waiting for its own coin"),
 		error("server", "coins:23: gave up after 90 s waiting for the minute's coin"),
 	];
 	assert.equal(headline(output, ["r-engine exited 1"]), "coins:23: gave up after 90 s waiting for the minute's coin");
 	assert.equal(headline([error("client", "timed out waiting for the shop")], []), "timed out waiting for the shop");
+});
+
+test("the wait that gave up first leads, and the longer ones follow from it", () => {
+	const short = error("client", "shop:9: gave up after 5 s waiting for the purchase");
+	const long = error("server", "shop:30: gave up after 120 s waiting for the client's checks");
+	assert.equal(headline([long, short], []), short.message);
+	assert.equal(followsFrom(short, long), true);
+	assert.equal(followsFrom(error("server", "shop:2: attempt to index nil"), short), true);
+	assert.equal(followsFrom(short, error("server", "shop:2: attempt to index nil")), false);
+});
+
+test("the tests that passed don't bury the one that failed, nor does Jest's summary say it again", () => {
+	const lines = [
+		"\u001b[7m\u001b[32m PASS \u001b[0m \u001b[2mshared/\u001b[22ma.spec ",
+		"  a",
+		"    \u001b[32m✓\u001b[39m \u001b[2mworks (0 ms)\u001b[22m",
+		"printed by the code",
+		" FAIL  shared/b.spec ",
+		"  b",
+		"    ✓ starts (0 ms)",
+		"    ✕ ends (0 ms)",
+		"  ● b › ends",
+		" PASS  shared/c.spec ",
+		"  c",
+		"",
+		"Summary of all failing tests",
+		" FAIL  shared/b.spec ",
+		"  ● b › ends",
+		"Test Suites: 1 failed, 2 passed, 3 total",
+	];
+	const kept = withoutPassed(lines.map((message) => ({ kind: "print", message })));
+	assert.deepEqual(
+		kept.map(({ message }) => message),
+		[
+			"printed by the code",
+			" FAIL  shared/b.spec ",
+			"  b",
+			"    ✕ ends (0 ms)",
+			"  ● b › ends",
+			"Test Suites: 1 failed, 2 passed, 3 total",
+		],
+	);
 });
 
 test("failed specs lead with Jest's count", () => {

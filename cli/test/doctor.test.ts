@@ -202,7 +202,11 @@ test("in a game, doctor adds the game's own checks and drops the ones the machin
 		{},
 	);
 	const trust = diagnose(untrusted, game, RANGE).find((check) => check.id === "trust");
-	assert.deepEqual([trust?.status, trust?.fix], ["fail", "mise trust"]);
+	assert.equal(trust?.status, "fail");
+	assert.match(trust?.fix ?? "", / setup$/, "nothing is installed yet, which setup does");
+	fs.mkdirSync(path.join(game, ".baseplate/tooling/node_modules"), { recursive: true });
+	fs.writeFileSync(path.join(game, ".baseplate/tooling/node_modules/.modules.yaml"), "");
+	assert.equal(diagnose(untrusted, game, RANGE).find((check) => check.id === "trust")?.fix, "mise trust");
 
 	const garbled = machine({ exists: (file) => fs.existsSync(file), run: () => ({ status: 0, stdout: "no json" }) }, {});
 	assert.equal(diagnose(garbled, game, RANGE).find((check) => check.id === "game")?.status, "warn");

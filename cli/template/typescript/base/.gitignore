@@ -23,7 +23,7 @@ sourcemap.json
 
 !/world/**/*.project.json
 
-/src/world.d.ts
+world.d.ts
 
 /.forge
 

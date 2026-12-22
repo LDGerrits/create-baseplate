@@ -3,7 +3,15 @@ import os from "node:os";
 import path from "node:path";
 import { checkGame, lastJson } from "../.github/scripts/run-games.ts";
 import { MAIN_VARIANTS } from "../cli/test/variants.ts";
-import { applyCorpus, corpusFlags, examplesMissing, type Language, overlaysOf, pathsMisplaced } from "./corpus.ts";
+import {
+	applyCorpus,
+	corpusFlags,
+	examplesMissing,
+	intoOwnLayout,
+	type Language,
+	overlaysOf,
+	pathsMisplaced,
+} from "./corpus.ts";
 import { run } from "./run.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -82,9 +90,15 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 	if (corpus) {
 		const created = await steps.create("", dir);
 		if (created.code !== 0) return fail(`creating the game failed (exit ${created.code})`);
-		applyCorpus(dir, language, overlays.get(variant.join(" ")));
+		const overlay = overlays.get(variant.join(" "));
+		applyCorpus(dir, language, overlay);
 		const code = await steps.mise(["run", "ci"], dir);
 		if (code !== 0) return fail(`mise run ci failed on the corpus (exit ${code})`);
+		if (overlay === undefined) {
+			intoOwnLayout(dir);
+			const moved = await steps.mise(["run", "ci"], dir);
+			if (moved !== 0) return fail(`mise run ci failed on the corpus in a layout of its own (exit ${moved})`);
+		}
 	} else {
 		const { failure } = await checkGame("", dir, steps, () => {});
 		if (failure !== undefined) return fail(failure.replace(/; the (output|report) is above$/, ""));

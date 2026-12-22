@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
 import { gameModel } from "../lib/game.ts";
+import { analyzeFolder, fromRoot } from "../lib/luau-lsp.ts";
 import { luneTypes, ROBLOX_TYPES, robloxTypes, seleneLibrary } from "./luau-types.ts";
 import { placeDirs, writeSourcemap } from "./sourcemap.ts";
 
@@ -26,8 +27,9 @@ function exec(command: string, args: string[]) {
 }
 
 if (import.meta.main) {
-	const ROOT = process.cwd();
 	const [tool, flag] = process.argv.slice(2);
+	const ROOT = tool === "analyze" ? analyzeFolder(process.cwd()) : process.cwd();
+	process.chdir(ROOT);
 	if (tool === "stylua" || tool === "selene") {
 		const model = gameModel(ROOT);
 		const folders = luauFolders(model.files, [...model.roots, ...model.tests]);
@@ -83,10 +85,8 @@ if (import.meta.main) {
 				{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 			);
 			// luau-lsp also logs what it loads; only the problems matter. It exits 0 when it can't read a file.
-			// The sourcemap's paths are absolute, so luau-lsp names files by them: shorten them to the root's.
 			for (const line of `${run.stdout}${run.stderr}`.split(/\r?\n/))
-				if (line.trim() !== "" && !/^\[(INFO|WARN)\]/.test(line))
-					problems.add(line.replace(`${path.resolve(ROOT)}${path.sep}`, ""));
+				if (line.trim() !== "" && !/^\[(INFO|WARN)\]/.test(line)) problems.add(fromRoot(line, ROOT));
 			if (run.status !== 0 && run.status !== 1) {
 				for (const problem of problems) console.log(problem);
 				console.error(`[ERROR] luau-lsp stopped before it finished (${run.signal ?? `exit ${run.status}`}).`);

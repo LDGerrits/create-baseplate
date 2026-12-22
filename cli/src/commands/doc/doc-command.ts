@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { cliCommand } from "../../base/cli-command.ts";
 import { printJsonError } from "../../base/logger.ts";
 
 interface Topic {
@@ -48,7 +49,7 @@ export function runDoc(docsDir: string, args: readonly string[]): number {
 		return 1;
 	};
 
-	if (extra.length > 0) return fail("create-baseplate doc takes one topic: create-baseplate doc <topic>");
+	if (extra.length > 0) return fail(`doc takes one topic: ${cliCommand("doc <topic>")}`);
 	if (given === undefined) {
 		if (json) {
 			console.log(
@@ -57,7 +58,7 @@ export function runDoc(docsDir: string, args: readonly string[]): number {
 			return 0;
 		}
 		const width = Math.max(...names.map((name) => name.length));
-		console.log("Baseplate's docs, for this version. Read one with create-baseplate doc <topic>:\n");
+		console.log(`Baseplate's docs, for this version. Read one with ${cliCommand("doc <topic>")}:\n`);
 		for (const topic of index.topics) console.log(`  ${topic.topic.padEnd(width)}  ${topic.description}`);
 		if (index.url !== null) console.log(`\nOnline: ${index.url}`);
 		return 0;
@@ -67,7 +68,7 @@ export function runDoc(docsDir: string, args: readonly string[]): number {
 	if (!names.includes(topic)) {
 		const closest = closestTopic(topic, names);
 		return fail(
-			`No topic "${given}". ${closest === undefined ? `The topics are ${names.join(", ")}.` : `Did you mean create-baseplate doc ${closest}?`}`,
+			`No topic "${given}". ${closest === undefined ? `The topics are ${names.join(", ")}.` : `Did you mean ${cliCommand(`doc ${closest}`)}?`}`,
 		);
 	}
 	const text = fs.readFileSync(path.join(docsDir, `${topic}.md`), "utf8");

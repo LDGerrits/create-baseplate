@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { runEngine, stoppedEarly } from "../lib/engine.ts";
-import { gameProjectOf, gameRoot, gameSettings, languageOf } from "../lib/game.ts";
+import { gameProjectOf, gameRoot, gameSettings, languageOf, tsOption } from "../lib/game.ts";
 import { foldPackageFrames, scriptsOf, sourceNamer } from "../lib/trace.ts";
 
 const settings = gameSettings();
@@ -58,11 +58,15 @@ if (story !== -1) {
 	const inProjects = path.relative(path.join(root, "projects"), path.resolve(root, given));
 	const multi = settings.multiPlace && !inProjects.startsWith("..");
 	if (multi && !["common", place].includes(inProjects.split(path.sep)[0] ?? "")) process.exit(0);
+	const tsconfig = multi ? `tsconfig.${place}.json` : "tsconfig.json";
 	const compiled = typescript
-		? (multi ? path.join(root, "out", place, inProjects) : given.replace(/^src\//, "out/")).replace(
-				/\.story\.tsx$/,
-				".story.luau",
-			)
+		? path
+				.join(
+					root,
+					tsOption(root, tsconfig, "outDir", "out"),
+					path.relative(path.join(root, tsOption(root, tsconfig, "rootDir", "src")), path.resolve(root, given)),
+				)
+				.replace(/\.story\.tsx$/, ".story.luau")
 		: path.resolve(root, given);
 	const rest = args.filter((_, i) => i !== story && i !== story + 1);
 	const at = rest.indexOf("diff");
@@ -187,6 +191,29 @@ if (check && noAdapter) {
 	process.exit(0);
 }
 
+/** What the story's code raised and warned of, errors first: the picture's scene has the traces the report leaves out. */
+function raisedIn(record: SweepRecord): string[] {
+	let errors = (record.errors ?? []).map(String);
+	let warnings = (record.warningMessages ?? []).map(String);
+	try {
+		const scene = JSON.parse(fs.readFileSync(path.join(OUT, record.out, "scene.json"), "utf8")) as {
+			diagnostics?: { output?: unknown };
+		};
+		const output = scene.diagnostics?.output;
+		if (Array.isArray(output)) {
+			const lines = output as { kind: string; message: string }[];
+			const of = (kind: string) => lines.filter((line) => line.kind === kind).map((line) => line.message);
+			errors = of("error");
+			warnings = of("warn");
+		}
+	} catch {}
+	// React warns of an error before it raises it again.
+	return [
+		...errors,
+		...warnings.filter((warning) => !errors.some((error) => error.includes(warning.replace(/^Error: /, "").trim()))),
+	];
+}
+
 let failed = 0;
 for (const record of report.records) {
 	const name = record.story
@@ -203,13 +230,13 @@ for (const record of report.records) {
 	const reason =
 		record.status === "timeout"
 			? `${record.failure ?? "timed out"}: a script is probably looping without yielding (a \`while\` loop with no \`task.wait()\` in it)`
-			: (record.failure ?? (record.clean ? `no font to draw ${missingFonts.join(", ")}` : "not clean"));
-	console.log(`✗ story ${name} (${record.status}): ${withSources(reason)}`);
-	// What the story's code raised, such as `Error: boom`; the errors below are often only the
-	// scheduler's trace around it.
-	for (const message of [...(record.warningMessages ?? []), ...(record.errors ?? [])]) {
-		console.log(`  ${told(String(message)).replaceAll("\n", "\n  ")}`);
-	}
+			: (record.failure ?? (record.clean ? `no font to draw ${missingFonts.join(", ")}` : undefined));
+	const lines = raisedIn(record)
+		.flatMap((message) => told(message).split("\n"))
+		.filter((line) => line.trim() !== "" && !/^\s*r-interface\.\w+:\d+/.test(line));
+	const lead = reason === undefined ? (lines.shift() ?? "not clean") : withSources(reason);
+	console.log(`✗ story ${name}: ${lead}`);
+	for (const line of lines) if (line !== lead) console.log(`  ${line}`);
 	if (fs.existsSync(picture)) console.log(`  picture: ${shown(picture)}`);
 }
 const undrawn = report.records.flatMap((record) => record.missingFonts ?? []).filter(fromStudio);

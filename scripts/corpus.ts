@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { dropToolingTests } from "../cli/src/domain/kit/compose.ts";
 import { intoPlace } from "../cli/src/domain/places/multi-place-typescript.ts";
 
 export const CORPUS_DIR = path.resolve(import.meta.dirname, "..", "cli", "corpus");
@@ -29,9 +30,81 @@ export function applyCorpus(dir: string, language: Language, overlay?: string) {
 	const record = JSON.parse(fs.readFileSync(file, "utf8")) as { rules?: Record<string, boolean> };
 	record.rules = { ...record.rules, specs: true, stories: true, e2e: true };
 	fs.writeFileSync(file, `${JSON.stringify(record, undefined, "\t")}\n`);
-	// A Luau game has no files for Biome and it exits 1 on that; the game's own check says whether the
-	// corpus passes.
-	spawnSync("mise", ["exec", "--", "biome", "check", "--write", "src"], { cwd: dir, stdio: "ignore" });
+	format(dir, "src");
+}
+
+// A Luau game has no files for Biome and it exits 1 on that; the game's own check says whether the
+// corpus passes.
+const format = (dir: string, code: string) =>
+	spawnSync("mise", ["exec", "--", "biome", "check", "--write", code], { cwd: dir, stdio: "ignore" });
+
+interface Node {
+	$path?: string;
+	[name: string]: Node | string | undefined;
+}
+
+const OWN_NAMES: Record<string, string> = { server: "backend", client: "player", shared: "both" };
+
+/**
+ * Gives the game a layout the starter doesn't have: a folder per feature, and names of its own for `src/` and
+ * the sides (`code/coins/backend/`), mounted where the code was. The tooling's own tests go: they passed
+ * before, and take most of the check's time.
+ */
+export function intoOwnLayout(dir: string) {
+	dropToolingTests(dir);
+	const at = (file: string) => path.join(dir, file);
+	const edit = (file: string, change: (text: string) => string) =>
+		fs.writeFileSync(at(file), change(fs.readFileSync(at(file), "utf8")));
+	const features = Object.keys(OWN_NAMES).flatMap((side) =>
+		fs
+			.readdirSync(at(`src/${side}`), { withFileTypes: true })
+			.filter((entry) => entry.isDirectory())
+			.map((entry) => ({ side, name: entry.name })),
+	);
+	const placed = (file: string) => {
+		const [, side = "", name = "", ...rest] = file.split("/");
+		const feature = features.some((each) => each.side === side && each.name === name);
+		return ["code", ...(feature ? [name, OWN_NAMES[side]] : [OWN_NAMES[side], name]), ...rest].join("/");
+	};
+
+	fs.rmSync(at("src/world.d.ts"), { force: true });
+	for (const file of filesIn(at("src")).map((each) => path.relative(dir, each).split(path.sep).join("/"))) {
+		const to = placed(file);
+		fs.mkdirSync(path.dirname(at(to)), { recursive: true });
+		fs.renameSync(at(file), at(to));
+		if (!/\.tsx?$/.test(file)) continue;
+		edit(to, (text) =>
+			text
+				.replace(/((?:from|import) ")(\.[^"]+)"/g, (_, before: string, specifier: string) => {
+					const target = placed(path.posix.join(path.posix.dirname(file), specifier));
+					const relative = path.posix.relative(path.posix.dirname(to), target);
+					return `${before}${relative.startsWith(".") ? relative : `./${relative}`}"`;
+				})
+				.replace(
+					/addPathsGlob\("src\/(server|client)\//g,
+					(_, side: string) => `addPathsGlob("code/**/${OWN_NAMES[side]}/`,
+				),
+		);
+	}
+	fs.rmSync(at("src"), { recursive: true });
+
+	const mount = (node: Node) => {
+		for (const child of Object.values(node)) if (typeof child === "object") mount(child);
+		const [, root, side = ""] = /^(src|out)\/(server|client|shared)$/.exec(node.$path ?? "") ?? [];
+		if (root === undefined) return;
+		const folder = root === "src" ? "code" : root;
+		node.$path = `${folder}/${OWN_NAMES[side]}`;
+		for (const { name } of features.filter((each) => each.side === side)) {
+			node[name] = { $path: `${folder}/${name}/${OWN_NAMES[side]}` };
+		}
+	};
+	edit("default.project.json", (text) => {
+		const project = JSON.parse(text) as { tree: Node };
+		mount(project.tree);
+		return `${JSON.stringify(project, undefined, "\t")}\n`;
+	});
+	if (fs.existsSync(at("tsconfig.json"))) edit("tsconfig.json", (text) => text.replaceAll('"src"', '"code"'));
+	format(dir, "code");
 }
 
 export function codeBlocks(markdown: string): string[] {

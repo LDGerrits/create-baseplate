@@ -1,60 +1,54 @@
 import path from "node:path";
+import { type Mount, mountOfFile, type Side } from "./game.ts";
 
-export const SIDES = ["server", "client", "shared"];
-
-const SIDE_ROOT = /\/(server|client|shared)$/;
-
-export function rootOf(file: string, roots: string[]): string | undefined {
-	return roots.filter((root) => file.startsWith(`${root}/`)).sort((a, b) => b.length - a.length)[0];
-}
-
-export const sideOfRoot = (root: string): string | undefined => SIDE_ROOT.exec(root)?.[1];
+const SENT: Record<Side, string> = {
+	server: "never leaves the server",
+	client: "is sent to every client",
+	shared: "is sent to every client",
+};
 
 /**
- * Whether the project file mounts side folders inside other folders (`src/shop/server`), as a generator
- * such as Rogen writes it for a game that keeps each feature in one folder.
+ * A source the project file mounts nowhere, and one whose folder says another side than its mount:
+ * server/ in what clients get, or client/ in what they don't.
  */
-export const mountsByFeature = (mountPaths: string[], sideRoots: string[]): boolean =>
-	mountPaths.some((mounted) => rootOf(`${mounted}/`, sideRoots) === undefined && outermostSide(mounted) !== undefined);
-
-function outermostSide(file: string): string | undefined {
-	const parts = file.split("/");
-	const side = parts.findIndex((part) => SIDES.includes(part));
-	return side === -1 ? undefined : parts.slice(0, side + 1).join("/");
-}
-
-/**
- * A source outside the side folders, which nothing mounts, and a side folder inside another, which runs
- * where its outer one does. With `byFeature`, a side folder may be at any depth.
- */
-export function sideFolderErrors(
-	files: string[],
-	sourceRoots: string[],
-	sideRoots: string[],
-	byFeature = false,
-): string[] {
+export function placementErrors(files: string[], mounts: Mount[], projectFile: string): string[] {
 	const errors: string[] = [];
 	const reported = new Set<string>();
 	for (const file of files) {
-		const root = byFeature ? outermostSide(path.posix.dirname(file)) : rootOf(file, sideRoots);
-		if (root === undefined) {
+		const mount = mountOfFile(mounts, file)?.mount;
+		if (mount === undefined) {
+			const mounted = [...new Set(mounts.map((each) => each.path))];
+			const known = mounted.length > 0 && mounted.length <= 6 ? ` (${mounted.join(", ")})` : "";
 			errors.push(
-				byFeature
-					? `${file}: it's in no server/, client/ or shared/ folder, so nothing says where it runs: put it in one, inside its feature's folder.`
-					: `${file}: ${sourceRoots.join(", ")} holds three folders, server/, client/ and shared/, and nothing else: code goes in the one that runs it.`,
+				`${file}: ${projectFile} mounts no folder that holds it, so it isn't in the game. Move it into one it mounts${known}, or mount its folder.`,
 			);
 			continue;
 		}
-		const inner = file
-			.slice(root.length + 1)
-			.split("/")
-			.slice(0, -1)
-			.find((part) => SIDES.includes(part));
-		if (inner === undefined || reported.has(`${root}/${inner}`)) continue;
-		reported.add(`${root}/${inner}`);
+		const above = path.posix.dirname(mount.path);
+		const folders = path.posix.relative(above, path.posix.dirname(file)).split("/");
+		const wrong = mount.side === "server" ? /^client$/i : /^server$/i;
+		const depth = folders.findIndex((folder) => wrong.test(folder));
+		const folder = path.posix.join(above, ...folders.slice(0, depth + 1));
+		if (depth === -1 || reported.has(folder)) continue;
+		reported.add(folder);
+		const fix = depth === 0 ? "Mount it on another service" : `Move it out of ${mount.path}/`;
 		errors.push(
-			`${file}: ${root}/ is already the ${sideOfRoot(root)} side, so a ${inner}/ folder inside it runs there too: code that runs on ${inner} goes in ${root.replace(SIDE_ROOT, "")}/${inner}/.`,
+			`${file}: ${projectFile} mounts ${mount.path}/ on ${mount.instance.join(".")}, so ${folder}/ ${SENT[mount.side]}. ${fix}, or rename the folder if it's meant to be there.`,
 		);
 	}
 	return errors;
+}
+
+/** A script beside a module that gets the same name in the game, where `script.Parent.Shop` then finds either. */
+export function namesakeErrors(files: string[]): string[] {
+	const byName = new Map(files.map((file) => [file.replace(/\.\w+$/, ""), file]));
+	return files.flatMap((file) => {
+		const name = file.replace(/\.\w+$/, "");
+		const module = byName.get(name.replace(/\.(server|client)$/, ""));
+		if (module === undefined || module === file) return [];
+		const instance = path.posix.basename(module).replace(/\.\w+$/, "");
+		return [
+			`${file}: it and ${path.posix.basename(module)} are both named ${instance} in the game, so script.Parent.${instance} can be either one: rename one of them.`,
+		];
+	});
 }

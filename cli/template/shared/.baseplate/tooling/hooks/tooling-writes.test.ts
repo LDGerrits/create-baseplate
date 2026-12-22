@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { placed } from "./shell-words.ts";
 import { writesTooling } from "./tooling-writes.ts";
+
+const writes = (command: string) => placed(command, "/game").some((one) => writesTooling(one, "/game"));
 
 test("a command that writes into Baseplate's folder is caught", () => {
 	for (const command of [
@@ -11,7 +14,7 @@ test("a command that writes into Baseplate's folder is caught", () => {
 		"mise run check; cp /tmp/check.ts .baseplate/tooling/scripts/check.ts",
 		"echo x | tee .baseplate/agent-files.json",
 	]) {
-		assert.equal(writesTooling(command), true, command);
+		assert.equal(writes(command), true, command);
 	}
 });
 
@@ -26,6 +29,6 @@ test("reading it, its packages and the game's record are left alone", () => {
 		'git commit -m "rm .baseplate from the docs"',
 		"rm AGENTS.md.baseplate-new",
 	]) {
-		assert.equal(writesTooling(command), false, command);
+		assert.equal(writes(command), false, command);
 	}
 });

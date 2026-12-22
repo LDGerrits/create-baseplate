@@ -7,7 +7,7 @@ import { cliCommand } from "../../base/cli-command.ts";
 import { mergeJson, stringifyLike } from "../../base/json-text.ts";
 import { readJsonc } from "../../base/jsonc.ts";
 import { templateBase, templateEmpty } from "../../base/template.ts";
-import { CLASH_SUFFIX, type Files, readAgentFiles, writeBase } from "../agent-files/agent-files.ts";
+import { CLASH_SUFFIX, type Files, readAgentFiles, readBase, writeBase } from "../agent-files/agent-files.ts";
 import { type AgentTool, removeAgentTools } from "../agent-files/agent-tools.ts";
 import { RECORD_FILE, readRecord, writeRecord } from "../game/origin.ts";
 import { composeAgentsFile } from "../kit/agents.ts";
@@ -173,14 +173,8 @@ function miseToml(project: ExistingProject, model: Model, adoption: Adoption): s
 	const node = project.node;
 	// npm and yarn come with Node.
 	const manager = model.language === "typescript" ? model.packageManager : "pnpm";
-	if (node !== undefined || language === "typescript") {
-		const pnpm = /^pnpm = .*$/m;
-		if (manager === "pnpm") {
-			if (node?.managerVersion !== undefined) text = text.replace(pnpm, `pnpm = "${node.managerVersion}"`);
-		} else if (manager === "bun") {
-			text = text.replace(pnpm, `$&\nbun = "${node?.managerVersion ?? "latest"}"`);
-		}
-	}
+	// The pnpm in package.json's packageManager stays the project's: a newer pnpm runs that one there.
+	if (manager === "bun") text = text.replace(/^pnpm = .*$/m, `$&\nbun = "${node?.managerVersion ?? "latest"}"`);
 	const added: string[] = [];
 	for (const pin of project.manager?.pins ?? []) {
 		const repo = pin.repo.toLowerCase();
@@ -440,7 +434,9 @@ export function adoptTools(dir: string, project: ExistingProject, spec: AdoptSpe
 		}
 	}
 	result.added.push(...ensureEditorFiles(dir, project.language));
-	const mise = miseToml(project, model, spec.adoption);
+	// A project without a lockfile gets npm's, which the model, read before the install, can't know yet.
+	const packageManager = project.node?.manager ?? model.packageManager;
+	const mise = miseToml(project, { ...model, packageManager }, spec.adoption);
 	place(
 		dir,
 		"mise.toml",
@@ -532,6 +528,9 @@ export function adoptAgents(dir: string, spec: AdoptSpec, result: Adopted): Adop
 	const temp = renderKit(dir, spec);
 	try {
 		const from = path.join(temp, COMPOSED_LAST);
+		const to = path.join(dir, COMPOSED_LAST);
+		// An adoption that didn't finish wrote it before the baseline ran.
+		if (fs.existsSync(to) && fs.readFileSync(to, "utf8") === readBase(dir)?.files[COMPOSED_LAST]) fs.rmSync(to);
 		place(
 			dir,
 			COMPOSED_LAST,

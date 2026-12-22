@@ -2,16 +2,27 @@
 // file and CLAUDE_PROJECT_DIR can still be in the main checkout, so the checkout comes from the
 // session's folder, and the project's place inside the repo (the root, or a subfolder of a bigger
 // repo) from where this file sits.
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { languageOf } from "../lib/game.ts";
 
-const toplevel = (dir: string) => {
-	const result = spawnSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8" });
-	return result.status === 0 ? result.stdout.trim() : undefined;
-};
+/** The path with its links followed, as far as it exists. */
+export function realPath(file: string): string {
+	try {
+		return fs.realpathSync(file);
+	} catch {
+		const up = path.dirname(file);
+		return up === file ? file : path.join(realPath(up), path.basename(file));
+	}
+}
+
+// The checkout a folder is in, as `git rev-parse --show-toplevel` says it, without starting git: a hook runs before
+// and after every command.
+export function toplevel(dir: string): string | undefined {
+	for (let at = realPath(path.resolve(dir)); ; at = path.dirname(at)) {
+		if (fs.existsSync(path.join(at, ".git"))) return at;
+		if (path.dirname(at) === at) return undefined;
+	}
+}
 
 function hooksProject(): string {
 	let dir = import.meta.dirname;
@@ -39,27 +50,4 @@ export type Format = "claude" | "cursor" | "copilot" | "gemini";
 
 export function formatArg(arg: string | undefined): Format {
 	return arg === "cursor" || arg === "copilot" || arg === "gemini" ? arg : "claude";
-}
-
-export function languageServerOn(root: string): boolean {
-	try {
-		// A git hook's variables (GIT_DIR, GIT_INDEX_FILE) would point git at another repository.
-		const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
-		const git = (...args: string[]) =>
-			spawnSync("git", ["rev-parse", "--path-format=absolute", ...args], { cwd: root, encoding: "utf8", env });
-		const common = git("--git-common-dir").stdout.trim();
-		const own = git("--git-dir").stdout.trim();
-		const prefix = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd: root, encoding: "utf8", env }).stdout.trim();
-		const linked =
-			common !== "" && own !== "" && path.resolve(common) !== path.resolve(own) && path.basename(common) === ".git";
-		const main = fs.realpathSync.native(linked ? path.join(path.dirname(common), prefix) : root);
-		const marketplace = `baseplate-${createHash("sha256").update(main).digest("hex").slice(0, 8)}`;
-		const settings = JSON.parse(fs.readFileSync(path.join(main, ".claude", "settings.local.json"), "utf8")) as {
-			enabledPlugins?: Record<string, boolean>;
-		};
-		const plugin = languageOf(root) === "typescript" ? "roblox-ts" : "luau";
-		return settings.enabledPlugins?.[`${plugin}@${marketplace}`] === true;
-	} catch {
-		return false;
-	}
 }

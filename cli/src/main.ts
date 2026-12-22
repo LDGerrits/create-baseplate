@@ -76,7 +76,9 @@ const typoOf = (typed: string, name: string) =>
 const meant =
 	command === undefined || command.startsWith("-") || /[/\\.]/.test(command) || fs.existsSync(command)
 		? undefined
-		: COMMANDS.find((name) => typoOf(command.toLowerCase(), name));
+		: command === "update"
+			? "upgrade"
+			: COMMANDS.find((name) => typoOf(command.toLowerCase(), name));
 if (meant !== undefined) {
 	refuse(
 		`There's no command "${command}": did you mean ${cliCommand(meant)}? To create a game in a folder named ${command}, write ./${command}.`,

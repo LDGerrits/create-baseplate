@@ -26,7 +26,7 @@
 		},
 		{
 			"file": ".gitignore",
-			"from": "!/world/**/*.project.json\n\n/src/world.d.ts\n\n",
+			"from": "!/world/**/*.project.json\n\nworld.d.ts\n\n",
 			"to": ""
 		},
 		{

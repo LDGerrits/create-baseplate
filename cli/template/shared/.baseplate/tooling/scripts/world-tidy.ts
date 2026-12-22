@@ -27,6 +27,10 @@ const ATTRIBUTE_KEYS = new Set(["$attributes", "attributes"]);
 const holdsNull = (value: unknown): boolean =>
 	value === null || (typeof value === "object" && Object.values(value).some(holdsNull));
 
+/** What Studio's own save writes for data it hasn't made yet, such as Workspace's SlimNormalizationData. */
+const isEmptyShared = (value: unknown): boolean =>
+	typeof value === "object" && value !== null && "SharedString" in value && value.SharedString === "";
+
 function hours(timeOfDay: unknown): number | undefined {
 	if (typeof timeOfDay !== "string") return undefined;
 	const match = /^(-?\d+):(\d+):(\d+)$/.exec(timeOfDay);
@@ -45,7 +49,7 @@ export function tidyJson(value: unknown, ignored: ReadonlySet<string>): unknown 
 			const properties = child as Record<string, unknown>;
 			const kept: Record<string, unknown> = {};
 			for (const [name, property] of Object.entries(properties)) {
-				if (ignored.has(name) || holdsNull(property)) continue;
+				if (ignored.has(name) || holdsNull(property) || isEmptyShared(property)) continue;
 				if (name === "TimeOfDay" && "ClockTime" in properties) {
 					const time = hours(property);
 					const clock = properties.ClockTime;

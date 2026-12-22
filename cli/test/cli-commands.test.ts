@@ -21,6 +21,7 @@ test("a command typed wrong creates nothing, and help lists the commands", () =>
 	const typo = run(dir, "adpot", "--json");
 	assert.equal(typo.status, 2);
 	assert.match(JSON.parse(typo.stdout).error, /did you mean node \S+ adopt\? .* write \.\/adpot/);
+	assert.match(run(dir, "update").stderr, /did you mean node \S+ upgrade\?/);
 	for (const short of ["dco", "docs"]) assert.match(run(dir, short).stderr, /did you mean node \S+ doc\?/, short);
 	for (const name of ["dog", "dock", "do"])
 		assert.equal(run(dir, name, "--help").status, 0, `${name}: a word one letter off a short command can name a game`);
@@ -36,7 +37,7 @@ test("a command typed wrong creates nothing, and help lists the commands", () =>
 	assert.equal(sync.status, 1);
 	assert.match(sync.stderr, /No game here/);
 	assert.ok(!fs.existsSync(path.join(dir, "sync")), "sync outside a game doesn't create one");
-	assert.match(run(dir, "doc", "--help").stdout, /Read one with create-baseplate doc <topic>/);
+	assert.match(run(dir, "doc", "--help").stdout, /Read one with node \S+ doc <topic>/);
 });
 
 test("sync, upgrade and setup refuse a flag they don't take, before doing anything", () => {

@@ -10,7 +10,7 @@ test("an error's script is named by its file, on the server and in a player's co
 	const before = process.cwd();
 	try {
 		process.chdir(dir);
-		for (const file of ["src/server/coins/Coins.server.luau", "src/client/Ui.client.luau"]) {
+		for (const file of ["src/server/coins/Coins.server.luau", "src/client/Ui.client.luau", "code/Run.client.luau"]) {
 			fs.mkdirSync(path.dirname(file), { recursive: true });
 			fs.writeFileSync(file, "");
 		}
@@ -19,7 +19,10 @@ test("an error's script is named by its file, on the server and in a player's co
 			JSON.stringify({
 				tree: {
 					ServerScriptService: { $path: "src/server" },
-					StarterPlayer: { StarterPlayerScripts: { $path: "src/client" } },
+					StarterPlayer: {
+						StarterPlayerScripts: { $path: "src/client" },
+						StarterCharacterScripts: { $path: "code" },
+					},
 				},
 			}),
 		);
@@ -33,6 +36,7 @@ test("an error's script is named by its file, on the server and in a player's co
 			named("Players.Tester.PlayerScripts.Ui:2"),
 			`Players.Tester.PlayerScripts.Ui:2 → ${shown("src/client/Ui.client.luau")}:2`,
 		);
+		assert.equal(named("Workspace.Tester.Run:3"), `Workspace.Tester.Run:3 → ${shown("code/Run.client.luau")}:3`);
 		assert.equal(named("ReplicatedStorage.Unknown:1"), "ReplicatedStorage.Unknown:1");
 	} finally {
 		process.chdir(before);
@@ -60,6 +64,23 @@ test("a run of a package's frames is folded into a count, and the game's frames 
 			"  … 1 frame in packages",
 			"",
 		].join("\n"),
+	);
+});
+
+test("an error React caught and raised again leads with what the component raised", () => {
+	const scheduler = "ReplicatedStorage.rbxts_include.node_modules.@rbxts-js.Scheduler.Scheduler";
+	assert.equal(
+		foldPackageFrames(
+			[
+				`${scheduler}:335: ${scheduler}:312: `,
+				"------ Error caught by React ------",
+				"no such coin",
+				"------ Error caught by React ------",
+				"StarterPlayer.StarterPlayerScripts.coins.coins:11 function Coins",
+				`${scheduler}:320`,
+			].join("\n"),
+		),
+		"no such coin\nStarterPlayer.StarterPlayerScripts.coins.coins:11 function Coins\n… 1 frame in packages",
 	);
 });
 

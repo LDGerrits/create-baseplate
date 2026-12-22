@@ -340,16 +340,22 @@ test("without mise, the guard still blocks Studio's live tools and publishing, a
 		const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
 		fs.symlinkSync(found, path.join(bin, tool));
 	}
+	// Homebrew's mise is found whatever the PATH, so this copy looks for it in the empty home.
+	const run = path.join(home, ".agents/hooks/run");
+	fs.mkdirSync(path.dirname(run), { recursive: true });
+	fs.writeFileSync(path.join(home, "mise.toml"), '[tools]\nnode = "1.0.0"\n');
+	fs.writeFileSync(
+		run,
+		fs
+			.readFileSync(path.join(import.meta.dirname, "../../../.agents/hooks/run"), "utf8")
+			.replaceAll("/opt/homebrew", `${home}/homebrew`),
+	);
 	const guard = (format: string, payload: Payload) =>
-		spawnSync(
-			path.join(bin, "sh"),
-			[path.join(import.meta.dirname, "../../../.agents/hooks/run"), "guard.ts", format],
-			{
-				input: JSON.stringify(payload),
-				encoding: "utf8",
-				env: { PATH: bin, HOME: home },
-			},
-		);
+		spawnSync(path.join(bin, "sh"), [run, "guard.ts", format], {
+			input: JSON.stringify(payload),
+			encoding: "utf8",
+			env: { PATH: bin, HOME: home },
+		});
 	try {
 		const live: Payload = { tool_name: "mcp__Roblox_Studio__open_cloud_invoke", tool_input: {} };
 		const claude = guard("claude", live);
@@ -737,7 +743,7 @@ test("an agent can't delete or move a tool's config, which would leave the tool 
 		"rm selene.toml",
 		"git rm eslint.config.ts",
 		"rm -f ./stylua.toml",
-		"cd x && git rm --cached biome.json",
+		"cd src && git rm --cached ../biome.json",
 		"mv selene.toml selene.old",
 		"git mv biome.json elsewhere/biome.json",
 		"rm *.toml",

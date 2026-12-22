@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { type GameModel, gameModel } from "../lib/game.ts";
+import { spawnSync } from "../lib/spawn.ts";
 import { GENERATED, type Payload } from "./guard.ts";
-import { base, commandsIn, commandWords } from "./shell-words.ts";
+import { base, commandsIn, commandWords, gitCommand } from "./shell-words.ts";
 
 const HALF_THE_EDIT_HOOKS_TIMEOUT_MS = 15_000;
 
@@ -71,16 +71,10 @@ const TREE_CHANGES = new Set([
 	"cherry-pick",
 	"am",
 ]);
-// Git's own options that take the next word as their value: `git -C game pull`.
-const GIT_VALUE_FLAGS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace"]);
-
 export function changesTree(command: string): boolean {
-	return commandsIn(command).some((words) => {
-		const [first = "", ...rest] = commandWords(words);
-		if (base(first) !== "git") return false;
-		let i = 0;
-		while ((rest[i] ?? "").startsWith("-")) i += GIT_VALUE_FLAGS.has(rest[i] ?? "") ? 2 : 1;
-		return TREE_CHANGES.has(rest[i] ?? "");
+	return commandsIn(command).some(({ words }) => {
+		const own = commandWords(words);
+		return base(own[0] ?? "") === "git" && TREE_CHANGES.has(gitCommand(own).args[0] ?? "");
 	});
 }
 
@@ -142,7 +136,6 @@ export function lockTools(root: string, written: string[]): string[] {
 	const run = spawnSync("mise", ["lock"], {
 		cwd: root,
 		encoding: "utf8",
-		shell: process.platform === "win32",
 		timeout: HALF_THE_EDIT_HOOKS_TIMEOUT_MS,
 	});
 	if (run.status === 0) {

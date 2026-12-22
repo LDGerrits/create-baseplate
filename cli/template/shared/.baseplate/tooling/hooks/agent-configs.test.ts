@@ -66,6 +66,19 @@ test("Cursor's, Gemini's and Copilot's hooks run .agents/hooks/run, in sh and in
 	if (fs.existsSync(shim) && process.platform !== "win32") assert.notEqual(fs.statSync(shim).mode & 0o111, 0);
 });
 
+// Which of its edit tools Copilot has depends on the model.
+test("Copilot's hooks run for each tool it edits files with", {
+	skip: !fs.existsSync(COPILOT) && "no Copilot files",
+}, () => {
+	const { hooks } = JSON.parse(fs.readFileSync(COPILOT, "utf8")) as { hooks: Record<string, { matcher?: string }[]> };
+	for (const event of ["preToolUse", "postToolUse"]) {
+		for (const { matcher = "" } of hooks[event] ?? []) {
+			for (const tool of ["create", "edit", "str_replace_editor", "apply_patch"])
+				assert.match(tool, new RegExp(`^(?:${matcher})$`), event);
+		}
+	}
+});
+
 // Codex runs a hook's command with cmd or PowerShell on Windows, from the folder it started in,
 // where the POSIX one can't run: mise finds the project from there, and runs the task in its folder.
 test("each Codex hook has a Windows command that starts the same hook", {

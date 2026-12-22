@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { gameProjectOf, gameRoot, gameSettings, generatedProjects, placesOf } from "../lib/game.ts";
+import { gameProjectOf, gameRoot, gameSettings, generatedProjects, placesOf, readJson } from "../lib/game.ts";
 import {
 	combineWorlds,
 	mapPaths,
@@ -19,20 +19,16 @@ const dir = path.relative(root, process.cwd()).replaceAll("\\", "/") || ".";
 const settings = gameSettings(root);
 const codeProject = placesOf(root).find((place) => place.dir === dir)?.codeProject ?? "default.project.json";
 const from = path.posix.dirname(codeProject);
-const raw = JSON.parse(fs.readFileSync(path.join(root, codeProject), "utf8"));
+const raw = readJson(path.join(root, codeProject));
 const code = from === dir ? raw : mapPaths(raw, (p) => path.posix.relative(dir, path.posix.join(from, p)) || ".");
 const names = generatedProjects(settings.adopted);
 
 let tree = code.tree as ProjectNode;
 if (settings.managed === "full") {
 	const sharedFile = sharedWorldProject(process.cwd());
-	const shared = fs.existsSync(sharedFile) ? JSON.parse(fs.readFileSync(sharedFile, "utf8")) : undefined;
+	const shared = fs.existsSync(sharedFile) ? readJson(sharedFile) : undefined;
 	try {
-		const world = combineWorlds(
-			shared,
-			JSON.parse(fs.readFileSync("world/default.project.json", "utf8")),
-			"../common/world",
-		);
+		const world = combineWorlds(shared, readJson("world/default.project.json"), "../common/world");
 		if (shared !== undefined) writeIfChanged("world.project.json", `${JSON.stringify(world, undefined, "\t")}\n`);
 		tree = mergeServices(tree, world.tree as ProjectNode);
 	} catch (error) {

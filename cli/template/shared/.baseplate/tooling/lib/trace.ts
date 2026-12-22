@@ -44,7 +44,9 @@ export function sourceOf(file: string): string {
 const mounted = (instance: string) =>
 	instance
 		.replace(/^Players\.[^.]+\.PlayerScripts\./, "StarterPlayer.StarterPlayerScripts.")
-		.replace(/^Players\.[^.]+\.PlayerGui\./, "StarterGui.");
+		.replace(/^Players\.[^.]+\.PlayerGui\./, "StarterGui.")
+		.replace(/^Players\.[^.]+\.Backpack\./, "StarterPack.")
+		.replace(/^Workspace\.[^.]+\./, "StarterPlayer.StarterCharacterScripts.");
 
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 
@@ -75,7 +77,8 @@ export function sourceNamer(scripts: Map<string, string>): (text: string) => str
 	};
 	return (text) =>
 		text.replace(/[\w@-]+(?:\.[\w@-]+)+:(\d+)/g, (frame, line: string) => {
-			const file = scripts.get(mounted(frame.slice(0, frame.lastIndexOf(":"))));
+			const instance = frame.slice(0, frame.lastIndexOf(":"));
+			const file = scripts.get(instance) ?? scripts.get(mounted(instance));
 			const source = file === undefined ? undefined : origin(file, Number(line));
 			return source === undefined ? frame : `${frame} → ${source}`;
 		});
@@ -83,6 +86,9 @@ export function sourceNamer(scripts: Map<string, string>): (text: string) => str
 
 // A frame of an installed package's code: Wally's (Packages._Index) or npm's.
 const PACKAGE_FRAME = /^\s*\S*(\._Index\.|\bnode_modules\.)\S*:\d+(\s|$)/;
+
+// React raises an error it caught again, as its scheduler's, with the first one's message and trace between rules.
+const REACT = /^.*\n-+ Error caught by React -+\n([\s\S]*?)\n-+ Error caught by React -+\n/;
 
 /** Folds each run of an installed package's frames into a count: the game's own frames are the ones to read. */
 export function foldPackageFrames(text: string): string {
@@ -93,7 +99,7 @@ export function foldPackageFrames(text: string): string {
 		if (folded > 0) lines.push(`${indent}… ${folded} frame${folded === 1 ? "" : "s"} in packages`);
 		folded = 0;
 	};
-	for (const line of text.split("\n")) {
+	for (const line of text.replace(REACT, "$1\n").split("\n")) {
 		if (PACKAGE_FRAME.test(line)) {
 			if (folded === 0) indent = /^\s*/.exec(line)?.[0] ?? "";
 			folded++;

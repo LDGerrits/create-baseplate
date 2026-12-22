@@ -7,8 +7,8 @@ import { adoptionProblem } from "../adopt/adopt.ts";
 import { detectProject } from "../adopt/detect.ts";
 import { copyBaseFile, copyTemplateFile, makeLink } from "../kit/compose.ts";
 import { baseFiles, baseLinks, isKitFile, type Kit, kitOf } from "../kit/kit.ts";
-import { isCommitted } from "./git.ts";
-import { readRecord } from "./origin.ts";
+import { hasNoCommits, isCommitted, isTracked } from "./git.ts";
+import { readOrigin, readRecord } from "./origin.ts";
 
 const KEPT = new Set([".git", "LICENSE", "LICENSE.md", "LICENSE.txt", ".DS_Store", "Thumbs.db"]);
 const REPLACED = new Set(["README.md", ".gitignore", ".gitattributes"]);
@@ -16,9 +16,8 @@ const REPLACED = new Set(["README.md", ".gitignore", ".gitattributes"]);
 export function folderBlocker(dir: string): string | undefined {
 	if (!fs.existsSync(dir)) return undefined;
 	if (!fs.statSync(dir).isDirectory()) return `${dir} is a file. Pick a folder.`;
-	if (hasBaseplate(dir)) {
-		return `${dir} is a Baseplate game already. To bring it to the latest version, run \`mise run upgrade\` in it; for a new game, pick a new folder.`;
-	}
+	if (hasBaseplate(dir))
+		return `${dir} is a Baseplate game already. ${gameNextStep(dir)}; for a new game, pick a new folder.`;
 	const project = detectProject(dir);
 	if (project === undefined) return undefined;
 	const problem = adoptionProblem(project, undefined, dir);
@@ -30,6 +29,30 @@ export function folderBlocker(dir: string): string | undefined {
 export function hasBaseplate(dir: string): boolean {
 	const record = readRecord(dir);
 	return record !== undefined && record.adopted !== "tools";
+}
+
+/** What pnpm writes once it has installed the kit's packages. */
+export const KIT_INSTALLED = ".baseplate/tooling/node_modules/.modules.yaml";
+const isKitInstalled = (dir: string) => fs.existsSync(path.join(dir, KIT_INSTALLED));
+
+const ADOPTED = ".baseplate/tooling/node_modules/.adopted";
+
+/** Called once the first check has recorded the problems the project's code has already, which setup leaves out. */
+export function finishAdoption(dir: string) {
+	fs.mkdirSync(path.dirname(path.join(dir, ADOPTED)), { recursive: true });
+	fs.writeFileSync(path.join(dir, ADOPTED), "");
+}
+export const isAdoptionFinished = (dir: string) =>
+	fs.existsSync(path.join(dir, ADOPTED)) || isTracked(dir, "mise.toml");
+
+/** What to do in a folder that holds a Baseplate game: finish setting it up, as after a Ctrl-C, or upgrade it. */
+export function gameNextStep(dir: string): string {
+	const origin = readOrigin(dir);
+	const adopted = origin?.adopted !== undefined;
+	const adopting = adopted && !isAdoptionFinished(dir);
+	if (!adopting && isKitInstalled(dir) && (adopted || !hasNoCommits(dir)))
+		return "To bring it to the latest version, run `mise run upgrade` in it";
+	return `To finish setting it up, run \`${cliCommand(adopting ? "adopt" : "setup", origin?.version)}\` in it`;
 }
 
 const entries = (dir: string) => (fs.existsSync(dir) && fs.statSync(dir).isDirectory() ? fs.readdirSync(dir) : []);

@@ -50,16 +50,12 @@ A module keeps its state between tests: to start each test fresh, call `jest.res
 `tests/e2e/<name>.luau` runs the server and one player's client in one process; `mise run test` runs every file there. `tests/e2e/coins.luau` is a complete one: copy it to start. <!-- when: language=luau -->
 `tests/e2e/<name>.luau`, written in Luau, runs the server and one player's client in one process; `mise run test` runs every file there. `tests/e2e/coins.luau` is a complete one: copy it to start. <!-- when: language=typescript -->
 
-- The file returns `{ Server = function(Context) ... end, Client = function() ... end }`.
-- r-engine runs none of the game's scripts by itself. `Server` runs the ones the test needs from their source with `boot`, each by its path in the game: copy `boot` as it is. <!-- when: language=luau -->
-- r-engine runs none of the game's scripts by itself. `Server` runs the game's server runtime from its source with `bootServer`: copy it as it is. <!-- when: language=typescript -->
-- The test passes when either side prints `@done`. A failed `assert`, or any script error on either side, fails it, and so does running out of time: each test gets 300 simulated seconds, then fails with `never printed "@done"`.
-- `Context.Join({ identity = { userId = 2, name = "Bob" } })` joins another player, and `Context.Leave(player)` makes one leave. For the server's state, or what survives a rejoin, see [server-state.md](server-state.md).
+- The file returns `{ Server = function(Context) ... end, Client = function(Context) ... end }`, either of which can be left out. The test passes when both have returned; a failed `assert`, or any script error on either side, fails it, and so does running for 300 simulated seconds.
+- `Context.StartGame()` starts the game's own scripts on the side that calls it, as Roblox does. Before it, `Server` can prepare the world.
+- `Context.WaitFor(what, check, seconds?)` polls `check` until it returns something and returns that, or fails naming `what` after 5 simulated seconds. Use it rather than a fixed `task.wait`.
+- The client is the player `Tester`. `Context.Join({ identity = { userId = 2, name = "Bob" } })` joins another player, without a client, and returns it. To test what is saved, `Context.Leave(player)`, wait until the server's state no longer holds the player's data, and join the same identity again.
 - The client finds a remote by name: Remo creates each as a `RemoteEvent` or `RemoteFunction` named `<namespace>.<name>` (`dailyReward.claim`) under `ReplicatedStorage`. <!-- when: language=luau -->
 - The client finds a remote by name: Flamework creates a network file's remotes in a folder under `ReplicatedStorage` whose name ends in `/<file>@<Network>` (`/daily-reward-network@DailyRewardNetwork`), one child per event. <!-- when: language=typescript -->
-- Wait for what you expect by polling (`waitFor` in `coins.luau`), not with a fixed `task.wait`.
-- To test what the player sees, require the UI root and mount it yourself, as `Ui.client.luau` does, then read the instances under `Players.LocalPlayer.PlayerGui`. <!-- when: language=luau -->
-- Test a controller's logic in a spec, and the UI through its stories. <!-- when: language=typescript -->
 <!-- end -->
 
 ## After a bug
