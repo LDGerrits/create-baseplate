@@ -2,8 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { changesSince, isNewer, UPGRADE_COMMAND } from "../../../template/shared/.baseplate/tooling/lib/updates.ts";
 import { runShown } from "../../base/run.ts";
-import type { Synced } from "../../domain/agent-files/agent-files.ts";
+import { isLanguage } from "../../domain/add-ons/language.ts";
+import { type Synced, syncRoots } from "../../domain/agent-files/agent-files.ts";
+import { changedFiles } from "../../domain/game/git.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
+import { kitOf } from "../../domain/kit/kit.ts";
+import { PIN_FILES } from "../../domain/kit/pins.ts";
 
 export const UPGRADE_HELP = `Usage: create-baseplate upgrade
 
@@ -12,6 +16,11 @@ Run in a game: moves it to this version. mise run upgrade there runs the latest 
 Prints what changed in create-baseplate since the game's version, then does what sync does (sync --help),
 installs the new tools and packages, runs the check, and says which engine specs now pass offline. Review
 what changed with git diff, then commit it.`;
+
+const upgradedFiles = (language: string) =>
+	isLanguage(language)
+		? [...syncRoots(kitOf(language)), ...PIN_FILES, "mise.lock", "wally.lock", "pnpm-lock.yaml"]
+		: [];
 
 export function runUpgrade(dir: string, version: string, sync: () => Synced, changelog: string): number {
 	const origin = readOrigin(dir);
@@ -23,6 +32,13 @@ export function runUpgrade(dir: string, version: string, sync: () => Synced, cha
 	if (isNewer(from, version)) {
 		console.error(
 			`✗ This game is on create-baseplate ${from}, newer than this one (${version}): run the latest, \`${UPGRADE_COMMAND}\`.`,
+		);
+		return 1;
+	}
+	const unsaved = from === version ? [] : changedFiles(dir, upgradedFiles(origin.language));
+	if (unsaved.length > 0) {
+		console.error(
+			`✗ The upgrade changes files you have edits in that aren't committed: ${unsaved.join(", ")}. Commit or stash them first, so git can undo the upgrade without them.`,
 		);
 		return 1;
 	}

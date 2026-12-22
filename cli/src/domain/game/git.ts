@@ -31,6 +31,13 @@ export const isTracked = (dir: string, file: string) => git(dir, "ls-files", "--
 export const isCommitted = (dir: string, file: string) =>
 	isTracked(dir, file) && git(dir, "status", "--porcelain", "--", file).stdout === "";
 
+/** Which of these paths differ from the last commit; none where there is no commit to go back to. */
+export function changedFiles(dir: string, paths: string[]): string[] {
+	if (paths.length === 0) return [];
+	const diff = git(dir, "diff", "--name-only", "--relative", "HEAD", "--", ...paths);
+	return diff.status === 0 ? diff.stdout.split("\n").filter(Boolean) : [];
+}
+
 /** Without a name and an email git refuses the commit, or makes up an identity from the machine's user and host names. */
 export function hasGitIdentity(dir: string, env = process.env): boolean {
 	const set = (key: string, variable: string) =>
