@@ -6,7 +6,7 @@ import { platformProblem } from "../src/base/platform.ts";
 import { oneTypoFrom } from "../src/base/typo.ts";
 import { detectAgentTools, parseAgentTools } from "../src/domain/agent-files/agent-tools.ts";
 import { changesSince } from "../template/shared/.baseplate/tooling/lib/updates.ts";
-import { CLI, create, needGames, recordOf, tempDir, test } from "./helpers.ts";
+import { CLI, create, GIT_IDENTITY, needGames, recordOf, saveRecord, tempDir, test } from "./helpers.ts";
 
 test("oneTypoFrom counts one letter added, dropped, changed, or a swapped pair", () => {
 	for (const typo of ["adpot", "adop", "adoptt", "adapt"]) assert.ok(oneTypoFrom(typo, "adopt"), typo);
@@ -222,6 +222,45 @@ test("upgrade stops where the check or the install fails, and won't move a game 
 	assert.equal(recordOf(dir).version, "999.0.0");
 	assert.match(run(tempDir(), "upgrade").stderr, /No game here/);
 	assert.match(run(tempDir(), "upgrade", "--help").stdout, /^Usage: create-baseplate upgrade/);
+});
+
+test("upgrade won't mix with edits git doesn't have in the files it changes, and finishes with a clash left to merge", {
+	skip: process.platform === "win32",
+}, () => {
+	const cwd = tempDir();
+	assert.equal(create(cwd, "game", "--no-git", "--language", "luau", "--agents", "claude").status, 0);
+	const dir = path.join(cwd, "game");
+	const baseFile = path.join(dir, ".baseplate/agent-files.json");
+	const base = JSON.parse(fs.readFileSync(baseFile, "utf8")) as { files: Record<string, string> };
+	const agents = base.files["AGENTS.md"] ?? "";
+	fs.writeFileSync(baseFile, JSON.stringify({ ...base, files: { ...base.files, "AGENTS.md": `# Before\n${agents}` } }));
+	fs.writeFileSync(path.join(dir, "AGENTS.md"), `# Ours\n${agents}`);
+	const version = recordOf(dir).version as string;
+	saveRecord(dir, { ...recordOf(dir), version: "0.0.1" });
+	const git = (...args: string[]) =>
+		spawnSync("git", args, { cwd: dir, encoding: "utf8", env: { ...process.env, ...GIT_IDENTITY } });
+	for (const args of [
+		["init", "--quiet"],
+		["add", "-A"],
+		["commit", "--quiet", "-m", "Before"],
+	])
+		assert.equal(git(...args).status, 0);
+	const upgrade = (env = fakeMise().env) => spawnSync("node", [CLI, "upgrade"], { cwd: dir, encoding: "utf8", env });
+
+	fs.appendFileSync(path.join(dir, "AGENTS.md"), "not committed\n");
+	fs.appendFileSync(path.join(dir, "README.md"), "not committed\n");
+	const refused = upgrade();
+	assert.equal(refused.status, 1);
+	assert.match(refused.stderr, /aren't committed: AGENTS\.md\. Commit or stash them/);
+	assert.equal(recordOf(dir).version, "0.0.1", "nothing was changed");
+
+	assert.equal(git("checkout", "--", "AGENTS.md").status, 0);
+	const fake = fakeMise();
+	const clashed = upgrade(fake.env);
+	assert.match(clashed.stderr, /AGENTS\.md\.baseplate-new is the two merged/);
+	assert.deepEqual(fake.calls(), ["install", "run install", "run check", "run test --engine-specs"]);
+	assert.equal(recordOf(dir).version, version);
+	assert.equal(upgrade().status, 0, "the upgrade's own uncommitted changes don't stop the run that finishes it");
 });
 
 test("upgrade prints the changelog's sections after the game's version, up to this one", () => {

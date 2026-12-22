@@ -32,12 +32,16 @@ test("merges changes to different lines of the same file", () => {
 	assert.deepEqual(result.conflicts, []);
 });
 
-test("leaves a clash to a person: the game's file stays, the template's goes beside it", () => {
-	const result = plan({ a: "old\n" }, { a: "mine\n" }, { a: "new\n" });
-	assert.deepEqual(result.write, { "a.baseplate-new": "new\n" });
+const marked = (yours: string, before: string, now: string) =>
+	`<<<<<<< yours\n${yours}||||||| Baseplate's before\n${before}=======\n${now}>>>>>>> Baseplate's now\n`;
+
+test("leaves a clash to a person: the game's file stays, and a merge goes beside it with only the clash marked", () => {
+	const rest = "two\nthree\nfour\n";
+	const result = plan({ a: `old\n${rest}five\n` }, { a: `mine\n${rest}five\n` }, { a: `new\n${rest}FIVE\n` });
+	assert.deepEqual(result.write, { "a.baseplate-new": `${marked("mine\n", "old\n", "new\n")}${rest}FIVE\n` });
 	assert.deepEqual(result.conflicts, ["a"]);
-	assert.deepEqual(result.base, { a: "new\n" }, "a person's merge of the two is kept next time");
-	assert.deepEqual(plan(result.base, { a: "merged\n" }, { a: "new\n" }).write, {});
+	assert.deepEqual(result.base, { a: `new\n${rest}FIVE\n` }, "a person's merge of the two is kept next time");
+	assert.deepEqual(plan(result.base, { a: "merged\n" }, result.base).write, {});
 });
 
 test("adds a file the template added, and keeps a game's file of the same name apart", () => {
@@ -65,11 +69,17 @@ test("doesn't bring back a file the game deleted", () => {
 	assert.deepEqual(result.base, { a: "new\n" }, "remembered, so the next update doesn't add it either");
 });
 
-test("refreshes an earlier clash no one merged, and drops it once the files agree", () => {
-	const stale = planSync({ a: "t1\n" }, { a: "mine\n" }, { a: "t2\n" }, () => undefined, ["a"]);
-	assert.equal(stale.write["a.baseplate-new"], "t2\n");
-	assert.deepEqual(stale.conflicts, ["a"]);
-	const settled = planSync({ a: "t1\n" }, { a: "t2\n" }, { a: "t2\n" }, mergeText, ["a"]);
+test("keeps a clash no one merged with what is settled in it, adds later changes to it, and drops it once the files agree", () => {
+	const rest = "two\nthree\nfour\n";
+	const base = { a: `new\n${rest}` };
+	const waiting = { a: `half settled\n${rest}` };
+	const again = planSync(base, { a: "mine\n" }, base, mergeText, waiting);
+	assert.deepEqual(again.write, {});
+	assert.deepEqual(again.conflicts, ["a"]);
+	const later = planSync(base, { a: "mine\n" }, { a: `new\n${rest}five\n` }, mergeText, waiting);
+	assert.deepEqual(later.write, { "a.baseplate-new": `half settled\n${rest}five\n` });
+	assert.deepEqual(later.conflicts, ["a"]);
+	const settled = planSync({ a: "t1\n" }, { a: "t2\n" }, { a: "t2\n" }, mergeText, { a: "t2\n" });
 	assert.deepEqual(settled.remove, ["a.baseplate-new"]);
 	assert.deepEqual(settled.conflicts, []);
 });
@@ -221,7 +231,7 @@ test("creates a game in a folder named sync only when written ./sync", () => {
 	assert.ok(fs.existsSync(path.join(cwd, "sync", "AGENTS.md")));
 });
 
-test("stops on a clash, leaving the template's version beside the game's", () => {
+test("stops on a clash, leaving the merge to finish beside the game's file", () => {
 	const dir = createGame("--managed", "full");
 	const base = readBase(dir);
 	const file = ".agents/skills/edit-world/SKILL.md";
@@ -235,8 +245,13 @@ test("stops on a clash, leaving the template's version beside the game's", () =>
 	assert.equal(run.status, 1);
 	assert.match(run.stderr, /edit-world\/SKILL\.md/);
 	assert.match(run.stdout, /once the file above is merged/);
-	assert.equal(fs.readFileSync(path.join(dir, `${file}.baseplate-new`), "utf8"), current);
-	assert.equal(sync(dir, "--check").status, 1, "the clash stays until a person settles it");
+	assert.equal(
+		fs.readFileSync(path.join(dir, `${file}.baseplate-new`), "utf8"),
+		current.replace(`${firstLine}\n`, marked(`${firstLine} (ours)\n`, `${firstLine} (old)\n`, `${firstLine}\n`)),
+	);
+	const check = sync(dir, "--check");
+	assert.equal(check.status, 1, "the clash stays until a person settles it");
+	assert.match(check.stderr, /^✗ \S+SKILL\.md: you and Baseplate changed the same lines\..+\n$/);
 });
 
 test("replaces the tooling whole, whatever was changed in it, and --check names it", () => {

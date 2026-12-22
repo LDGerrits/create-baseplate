@@ -182,7 +182,8 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const detectedAgents = detectAgentTools();
 	const agents: AgentTool[] = options.agents ?? (detectedAgents.length > 0 ? detectedAgents : ALL_AGENT_TOOLS);
 	const spec = { name, adoption: options.adoption, agents, version };
-	const dirty = dirtyTree(options.dir);
+	// An adoption that goes on finds its own files uncommitted, and said the first time what else was.
+	const dirty = !(unfinished && detected.adopted !== undefined) && dirtyTree(options.dir);
 	whenStopped(() => fail("Stopped before Baseplate was all there. Run adopt again to finish."));
 	let outcome: Outcome;
 	try {

@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { changesSince, isNewer, UPGRADE_COMMAND } from "../../../template/shared/.baseplate/tooling/lib/updates.ts";
 import { runShown } from "../../base/run.ts";
+import { isLanguage } from "../../domain/add-ons/language.ts";
+import { type Synced, syncRoots } from "../../domain/agent-files/agent-files.ts";
+import { changedFiles } from "../../domain/game/git.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
+import { kitOf } from "../../domain/kit/kit.ts";
+import { PIN_FILES } from "../../domain/kit/pins.ts";
 
 export const UPGRADE_HELP = `Usage: create-baseplate upgrade
 
@@ -12,7 +17,12 @@ Prints what changed in create-baseplate since the game's version, then does what
 installs the new tools and packages, runs the check, and says which engine specs now pass offline. Review
 what changed with git diff, then commit it.`;
 
-export function runUpgrade(dir: string, version: string, sync: () => number, changelog: string): number {
+const upgradedFiles = (language: string) =>
+	isLanguage(language)
+		? [...syncRoots(kitOf(language)), ...PIN_FILES, "mise.lock", "wally.lock", "pnpm-lock.yaml"]
+		: [];
+
+export function runUpgrade(dir: string, version: string, sync: () => Synced, changelog: string): number {
 	const origin = readOrigin(dir);
 	if (origin === undefined) {
 		console.error("✗ No game here: run upgrade in the top folder of a game create-baseplate made or adopted.");
@@ -22,6 +32,13 @@ export function runUpgrade(dir: string, version: string, sync: () => number, cha
 	if (isNewer(from, version)) {
 		console.error(
 			`✗ This game is on create-baseplate ${from}, newer than this one (${version}): run the latest, \`${UPGRADE_COMMAND}\`.`,
+		);
+		return 1;
+	}
+	const unsaved = from === version ? [] : changedFiles(dir, upgradedFiles(origin.language));
+	if (unsaved.length > 0) {
+		console.error(
+			`✗ The upgrade changes files you have edits in that aren't committed: ${unsaved.join(", ")}. Commit or stash them first, so git can undo the upgrade without them.`,
 		);
 		return 1;
 	}
@@ -41,24 +58,15 @@ export function runUpgrade(dir: string, version: string, sync: () => number, cha
 		origin.adopted === undefined && fs.existsSync(path.join(dir, "package.json"))
 			? [["x", "--", "pnpm", "install", "--no-frozen-lockfile"]]
 			: [];
-	const steps = [["install"], ...relock, ["run", "install"], ["run", "check"]];
-	const shown = (from: number) =>
-		steps
-			.slice(from)
-			.map((args) => `mise ${args.join(" ")}`)
-			.join(", ");
-	const synced = sync();
-	if (synced !== 0) {
-		console.error(
-			`✗ The sync stopped: do what it says above (merge each *.baseplate-new file it names, then delete it), then run ${shown(0)}.`,
-		);
-		return synced;
-	}
-	for (const [at, args] of steps.entries()) {
+	if (sync() === "failed") return 1;
+	// A clash fails the check, which names it, when everything else is done.
+	for (const args of [["install"], ...relock, ["run", "install"], ["run", "check"]]) {
 		const step = runShown("mise", args, dir);
 		if (step.status !== 0) {
 			const why = step.error === undefined ? "" : `: ${step.error} (is mise installed? https://mise.jdx.dev)`;
-			console.error(`✗ mise ${args.join(" ")} failed${why}. Fix it, then run it and the steps after it: ${shown(at)}.`);
+			console.error(
+				`✗ mise ${args.join(" ")} failed${why}. Fix what it says, then run \`${UPGRADE_COMMAND}\` again: it goes on from here.`,
+			);
 			return 1;
 		}
 	}

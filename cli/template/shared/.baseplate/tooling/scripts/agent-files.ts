@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readRecord } from "../lib/game.ts";
+import { clashAdvice, isMerge } from "../lib/updates.ts";
 import { fetchProblem, runCreateBaseplate } from "./pinned-cli.ts";
 
 const BASE = ".baseplate/agent-files.json";
@@ -46,7 +47,6 @@ const findClashes = () => {
 findClashes();
 
 let failed = false;
-let synced = false;
 if (pin !== undefined && pin !== version) {
 	if (check || process.env.CI) {
 		console.log(
@@ -55,7 +55,6 @@ if (pin !== undefined && pin !== version) {
 		failed = true;
 	} else {
 		console.log(`Updating the agent files from create-baseplate ${version} to ${pin}`);
-		synced = true;
 		const sync = runCreateBaseplate(pin, ["sync"]);
 		findClashes();
 		if (sync.error !== undefined || (sync.status !== 0 && clashes.length === 0)) {
@@ -66,16 +65,11 @@ if (pin !== undefined && pin !== version) {
 	}
 }
 for (const clash of clashes) {
-	const file = clash.slice(0, -".baseplate-new".length);
-	if (adopted && !synced) {
-		console.log(
-			`${clash} holds Baseplate's version of ${file}, which was there before Baseplate and stays as it is: merge what you want of it into ${file}, then delete ${clash}.`,
-		);
-		continue;
-	}
-	console.log(
-		`✗ ${clash} holds the template's update to ${file}, which clashed with this game's edits: merge what you want of it into ${file}, then delete it.`,
-	);
-	failed = true;
+	const waiting = fs.readFileSync(clash, "utf8");
+	const advice = clashAdvice(clash.slice(0, -".baseplate-new".length), waiting);
+	// A project may keep the file it had before Baseplate as it is.
+	const settled = adopted && !isMerge(waiting);
+	console.log(settled ? advice : `✗ ${advice}`);
+	if (check && !settled) failed = true;
 }
 process.exit(failed ? 1 : 0);

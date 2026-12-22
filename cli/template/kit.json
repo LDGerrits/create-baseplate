@@ -315,14 +315,6 @@
 				"starter": false
 			},
 			"file": ".agents/skills/upgrade/SKILL.md",
-			"from": " When the upgrade stopped at the check, run `mise run check` until it passes, then `mise run test --engine-specs` yourself.",
-			"to": " When the upgrade stopped at the check, run `mise run check` until it passes."
-		},
-		{
-			"when": {
-				"starter": false
-			},
-			"file": ".agents/skills/upgrade/SKILL.md",
 			"from": "4. `mise run test --engine-specs` runs each engine spec offline in the new r-engine. For each it says passes, suggest to the user that it become a plain spec (renamed from `.engine.spec` to `.spec`), so every check runs it; rename it when they agree, and keep it an engine spec if it no longer tests what it did in Roblox.\n5. Show",
 			"to": "4. Show"
 		},

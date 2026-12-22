@@ -189,7 +189,7 @@ test("adopt gives a Rojo project the kit it qualifies for, beside its own files,
 	assert.match(read(dir, ".gitignore"), /^sourcemap\.json$/m);
 
 	assert.equal(sync(dir, "--check").status, 1, "the AGENTS.md clash is still unmerged");
-	assert.match(sync(dir, "--check").stderr, /AGENTS\.md\.baseplate-new isn't merged yet/);
+	assert.match(sync(dir, "--check").stderr, /AGENTS\.md was there before Baseplate's, and stays as it is/);
 	fs.rmSync(path.join(dir, "AGENTS.md.baseplate-new"));
 	assert.equal(sync(dir, "--check").status, 0, sync(dir, "--check").stdout);
 });
@@ -523,12 +523,22 @@ test("adopt locks with npm a roblox-ts project that names no package manager", (
 	assert.match(install, /"npm install /, "and installs them with npm from then on");
 });
 
+const committed = (dir: string) => {
+	for (const args of [
+		["init", "-q"],
+		["add", "-A"],
+		["commit", "-qm", "init"],
+	])
+		spawnSync("git", args, { cwd: dir, env: { ...process.env, ...GIT_IDENTITY } });
+	return dir;
+};
+
 for (const [what, command] of [
 	["install", "install --quiet"],
 	["first check", "scripts/baseline.ts"],
 ] as const) {
 	test(`adopting again finishes an adoption whose ${what} failed`, () => {
-		const dir = rojoProject({ "AGENTS.md": undefined });
+		const dir = committed(rojoProject({ "AGENTS.md": undefined }));
 		const failed = JSON.parse(adoptInstalling(dir, fakeMise(command).env).stdout) as { nextSteps: string[] };
 		assert.match(failed.nextSteps[0] ?? "", / adopt --agents claude$/);
 		const kit = path.join(dir, ".baseplate/tooling/node_modules");
@@ -543,6 +553,7 @@ for (const [what, command] of [
 		assert.equal(again.ok, true);
 		assert.equal(again.installed, true);
 		assert.deepEqual(again.clashes, []);
+		assert.equal(again.dirtyTree, false, "what isn't committed is Baseplate's own");
 		assert.match(read(dir, "AGENTS.md"), /mise run check/);
 		assert.ok(mise.calls().includes("exec -- node .baseplate/tooling/scripts/baseline.ts"), mise.calls().join("\n"));
 		const third = JSON.parse(adoptInstalling(dir, mise.env).stdout) as Record<string, unknown>;
@@ -912,11 +923,11 @@ test("adopting a project with its own AGENTS.md and agent settings merges the ho
 	);
 	const script = spawnSync("node", [".baseplate/tooling/scripts/agent-files.ts"], { cwd: dir, encoding: "utf8" });
 	assert.equal(script.status, 0, script.stdout);
-	assert.match(
-		script.stdout,
-		/AGENTS\.md\.baseplate-new holds Baseplate's version of AGENTS\.md, which was there before Baseplate/,
-	);
-	assert.doesNotMatch(script.stdout, /template's update/);
+	assert.match(script.stdout, /^AGENTS\.md was there before Baseplate's, and stays as it is/m);
+	const upkeep = () => spawnSync("node", [".baseplate/tooling/scripts/agent-files.ts", "--check"], { cwd: dir });
+	assert.equal(upkeep().status, 0, "a project may keep its own");
+	fs.appendFileSync(path.join(dir, "AGENTS.md.baseplate-new"), "<<<<<<< yours\n");
+	assert.equal(upkeep().status, 1, "but an update of what it took is a merge to finish");
 	const again = adopt(dir, "--agents", "claude");
 	assert.equal(JSON.parse(again.stdout).alreadyAdopted, true, "a rerun is a no-op that points to sync");
 	assert.equal(read(dir, ".claude/settings.json"), read(dir, ".claude/settings.json"));
@@ -1002,15 +1013,7 @@ test("limitTsconfig leaves a tsconfig alone that limits its files through extend
 });
 
 test("adopt says that git add -A would sweep in work that isn't committed, and names Baseplate's files instead", () => {
-	const repo = () => {
-		const dir = rojoProject({ "AGENTS.md": undefined });
-		const git = (...args: string[]) =>
-			spawnSync("git", args, { cwd: dir, encoding: "utf8", env: { ...process.env, ...GIT_IDENTITY } });
-		git("init", "-q");
-		git("add", "-A");
-		git("commit", "-qm", "init");
-		return dir;
-	};
+	const repo = () => committed(rojoProject({ "AGENTS.md": undefined }));
 	const clean = JSON.parse(adopt(repo()).stdout) as { dirtyTree: boolean; nextSteps: string[] };
 	assert.equal(clean.dirtyTree, false);
 	assert.ok(clean.nextSteps.some((step) => step.startsWith("git add -A")));
