@@ -101,6 +101,7 @@ export function copyPlaceTests(dir: string, placeDir: string, place: string) {
 export function multiPlaceReadme(readme: string, layout: string, managed: Managed) {
 	const replaceIn = (text: string, from: string, to: string) => replaceExact(text, from, to, "places: README.md");
 	let text = replaceSection(readme, "Layout", layout, "places: README.md");
+	text = replaceIn(text, "mise run play      #", "mise run play lobby #");
 	text = replaceIn(text, "mise run dev       #", "mise run dev lobby #");
 	if (managed === "full") text = replaceIn(text, "mise run save      #", "mise run save lobby #");
 	return text;

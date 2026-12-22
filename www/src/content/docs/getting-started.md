@@ -5,11 +5,11 @@ description: Create a game, open it with your agent, and start building.
 
 ## What you need
 
-- **Node 22.12 or later, and git.** Set git's name and email (`git config --global user.name` and `user.email`) so the first commit can be made.
+- **Node 22.12 or later, and git.** Set git's name and email (`git config --global user.name` and `user.email`) so the first commit can be made. On Windows, take [Git for Windows](https://git-scm.com/download/win): the agent's hooks run in its Git Bash.
 - **[mise](https://mise.jdx.dev/getting-started.html)**, which installs every other tool. If you don't have it, the CLI offers to install it.
-- **Roblox Studio**, to edit the map and play the game as Roblox runs it. The checks and tests don't need it.
+- **Roblox Studio**, to edit the map and play the game as Roblox runs it. The checks and tests don't need it. In WSL, the tools find the one on Windows.
 
-Games run on Windows, macOS on Apple silicon, and Linux on x64, WSL included.
+This works on Windows and Linux on x64, WSL included, and on macOS on Apple silicon. In WSL, create the game in WSL's own folders, such as `~/games`: under `/mnt/c` each task takes several times as long.
 
 ## Create a game
 
@@ -33,10 +33,13 @@ Already have a game? Run the same command in its folder: see [Add it to your gam
 
 ```sh
 cd my-game
-mise run dev
+mise run play --window     # play it here, without opening Studio
+mise run dev               # open Studio on it, with the code synced in
 ```
 
-`mise run dev` opens Studio on your game with the code synced in; `mise run play --window` plays it without Studio. Then open the folder with your coding agent and ask for a feature. Its `AGENTS.md` tells it how the project works, and the hooks run the check for it.
+In an empty project, `mise run dev` only serves the code: open your place in Studio and press **Connect** in the Rojo plugin.
+
+Then open the folder with your coding agent and ask for a feature. Its `AGENTS.md` tells it how the project works, and the hooks run the check for it.
 
 If the install didn't finish, or you cloned a game someone else made, `npx create-baseplate setup` in its folder finishes it.
 

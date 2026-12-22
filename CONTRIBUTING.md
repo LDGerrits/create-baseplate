@@ -23,7 +23,7 @@ What a user picks is the game's shape, `--places` and `--managed`, which are add
 - `AGENTS.md`: the section that replaces the game's section of the same heading (`replaceAgentsSection`), starting with a `## ` heading.
 - `files/`: copied over the game, in place. A choice that only edits text has none.
 
-A new question, or a choice of an existing one, also goes in `addOns` in `cli/src/domain/add-ons/questions.ts` (its flag, question, choices with label and default), in `www/src/content/docs/cli.md` and `cli/README.md`; a test fails until they name it. CI creates a game of every combination of the choices.
+A new question, or a choice of an existing one, also goes in `addOns` in `cli/src/domain/add-ons/questions.ts` (its flag, question, choices with label and default), in `www/src/content/docs/cli.md`; a test fails until it names it. CI creates a game of every combination of the choices.
 
 ### The manifest
 
