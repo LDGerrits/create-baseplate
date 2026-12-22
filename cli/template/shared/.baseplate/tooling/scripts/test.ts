@@ -18,6 +18,7 @@ import {
 	JEST_FAILED,
 	jestCounts,
 	LOOPED,
+	lastSpec,
 	waitIn,
 	withoutPassed,
 } from "./test-report.ts";
@@ -311,8 +312,16 @@ for (const { run, output, summary, problems, neverDone, seconds } of execute(run
 		const [, ...more] = lead.message.split("\n");
 		for (const text of [frames(more.join("\n")), frames(lead.trace)])
 			if (text !== "") console.log(`  ${side(lead)}${text.replaceAll("\n", "\n    ")}`);
-		if (LOOPED.test(lead.message))
+		if (LOOPED.test(lead.message)) {
 			console.log("  A script ran on without yielding: a loop needs a `task.wait()` in it, or an end it reaches.");
+			const last = lastSpec(output);
+			if (last !== undefined && NOT_OURS.test(lead.message)) {
+				const during = last.test === "" ? "as it loaded" : `in the test "${last.test}"`;
+				console.log(
+					`  It ran in ${sourceOf(scripts.get(last.spec) ?? last.spec)}, ${during}; the tests after it didn't run.`,
+				);
+			}
+		}
 	}
 	const followed = new Set([lead?.message]);
 	for (const line of withoutPassed(output)) {

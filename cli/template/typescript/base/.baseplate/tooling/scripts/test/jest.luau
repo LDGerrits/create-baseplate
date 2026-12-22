@@ -15,7 +15,17 @@ end
 local CONFIG = [[return {
 	testMatch = { "**/*.spec" },
 	testPathIgnorePatterns = { "\\.engine\\.spec$" },
+	setupFilesAfterEnv = { script:FindFirstChild("setup") },
 }]]
+
+-- Says which spec and test runs: a script that loops is stopped inside Jest, whose error names neither.
+local SETUP = [[local JestGlobals = require(script.JestGlobals.Value)
+local spec = JestGlobals.expect.getState().testPath:GetFullName()
+print(`@spec {spec}\t`)
+JestGlobals.beforeEach(function()
+	print(`@spec {spec}\t{JestGlobals.expect.getState().currentTestName}`)
+end)
+return nil]]
 
 -- `mise run test --engine-specs` runs the specs written for Roblox, to see which pass here now.
 local ENGINE_CONFIG = [[return {
@@ -40,17 +50,29 @@ return function(filter: Filter)
 		end
 	end
 	table.move(shared, 1, #shared, #roots + 1, roots)
+	local jest = find(filter.jest)
+	local globals = jest and jest.Parent and jest.Parent:FindFirstChild("JestGlobals")
 	for _, root in roots do
 		local config = Instance.new("ModuleScript")
 		config.Name = "jest.config"
 		config.Source = if filter.engineSpecs then ENGINE_CONFIG else CONFIG
+		if globals then
+			local setup = Instance.new("ModuleScript")
+			setup.Name = "setup"
+			setup.Source = SETUP
+			setup.Parent = config
+			local link = Instance.new("ObjectValue")
+			link.Name = "JestGlobals"
+			link.Value = globals
+			link.Parent = setup
+		end
 		config.Parent = root
 	end
 
 	-- Jest is where the project file puts it, which the type checker can't follow, so it is loaded through a
 	-- require it takes for any value.
 	local load: any = require
-	local Jest = load(find(filter.jest))
+	local Jest = load(jest)
 	local ok, result = Jest.runCLI(ReplicatedStorage, {
 		ci = true,
 		verbose = true,
