@@ -535,7 +535,8 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 			}
 			continue;
 		}
-		if (status.state === "failed") failed.push({ name: step.name, command: toRun(step.command), output: status.output });
+		if (status.state === "failed")
+			failed.push({ name: step.name, command: toRun(step.command), output: status.output });
 		if (status.state === "failed" || verbose) {
 			console.log(
 				`${status.state === "passed" ? "✓" : "✗"} ${step.name} (${status.seconds.toFixed(1)}s): ${toRun(step.command)}`,
