@@ -11,8 +11,14 @@ export function analyzeFolder(root: string, platform = process.platform, links =
 	const link = path.join(links, "baseplate", createHash("sha256").update(root).digest("hex").slice(0, 16));
 	if (fs.existsSync(link)) return link;
 	fs.mkdirSync(path.dirname(link), { recursive: true });
-	fs.rmSync(link, { force: true });
-	fs.symlinkSync(root, link, "junction");
+	try {
+		fs.symlinkSync(root, link, "junction");
+	} catch {
+		// Another run made it just now, or it leads to a folder that is gone.
+		if (fs.existsSync(link)) return link;
+		fs.rmSync(link, { force: true });
+		fs.symlinkSync(root, link, "junction");
+	}
 	return link;
 }
 

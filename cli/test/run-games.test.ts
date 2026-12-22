@@ -37,8 +37,8 @@ function fakeSteps(options: {
 	const calls: string[] = [];
 	return {
 		calls,
-		create: async (flags) => {
-			calls.push(`create ${flags}`);
+		create: async (flags, _, toolingTests) => {
+			calls.push(`create ${flags}${toolingTests ? " with the tooling's tests" : ""}`);
 			const { code, committed, checked = committed, created } = options.create?.(flags) ?? { code: 0, committed: true };
 			return { code, result: committed === undefined ? undefined : { committed, checked, created } };
 		},
@@ -118,7 +118,7 @@ test("a failing game doesn't hide the games after it, and the batch fails", asyn
 	const steps = fakeSteps({ create: (flags) => ({ code: flags === "--data lapis" ? 1 : 0, committed: true }) });
 	const { result, log } = await quietly(() => runBatch(batch(["", "--data lapis", "--ui vide"]), "/g", steps, "/t"));
 	assert.equal(result, 1);
-	assert.deepEqual(steps.calls, ["create ", "create --data lapis", "create --ui vide"]);
+	assert.deepEqual(steps.calls, ["create  with the tooling's tests", "create --data lapis", "create --ui vide"]);
 	assert.match(log, /::group::\(no add-ons\)/);
 	assert.match(log, /::group::--data lapis/);
 	assert.match(log, /Games in typescript 1\/1: 2 of 3 passed/);
@@ -354,7 +354,7 @@ test("a batch plays its first game, renders its UI and runs its doctor and hooks
 	const ok = await quietly(() => runBatch(batch(["", "--managed partial"]), "/g", works, "/t"));
 	assert.equal(ok.result, 0);
 	assert.deepEqual(works.calls, [
-		"create ",
+		"create  with the tooling's tests",
 		"mise run play hub in g/Zoë's games/coin-rush",
 		"mise run ui in g/Zoë's games/coin-rush",
 		"mise run doctor in g/Zoë's games/coin-rush",

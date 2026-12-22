@@ -57,7 +57,7 @@ if (build.code !== 0) {
 }
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-try-"));
-const env = { ...process.env, BASEPLATE_NO_CLAUDE_PLUGIN: "1", BASEPLATE_TOOLING_TESTS: "1" };
+const env = { ...process.env, BASEPLATE_NO_CLAUDE_PLUGIN: "1" };
 
 async function tryOne(variant: string[], index: number): Promise<boolean> {
 	const dir = path.join(base, `game-${index + 1}`);
@@ -100,7 +100,7 @@ async function tryOne(variant: string[], index: number): Promise<boolean> {
 			if (moved !== 0) return fail(`mise run ci failed on the corpus in a layout of its own (exit ${moved})`);
 		}
 	} else {
-		const { failure } = await checkGame("", dir, steps, () => {});
+		const { failure } = await checkGame("", dir, steps, { say: () => {} });
 		if (failure !== undefined) return fail(failure.replace(/; the (output|report) is above$/, ""));
 		const misplaced = pathsMisplaced(dir);
 		if (misplaced.length > 0) return fail("its agent is sent to paths where the file isn't:", misplaced.join("\n"));

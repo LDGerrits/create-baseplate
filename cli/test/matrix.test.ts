@@ -10,9 +10,8 @@ import {
 	generators,
 	MIN_NODE,
 	outputsOf,
-	PULL_LINUX_BATCH_SIZE,
-	PULL_WINDOWS_BATCH_SIZE,
 	plan,
+	WINDOWS_BATCH_SIZE,
 } from "../../.github/scripts/generate-matrix.ts";
 import { DEFAULT_LANGUAGE, type Language } from "../src/domain/add-ons/language.ts";
 import { addOns } from "../src/domain/add-ons/questions.ts";
@@ -24,8 +23,8 @@ for (const [language, generator] of Object.entries(generators) as [Language, (ty
 	const prefix = language === DEFAULT_LANGUAGE ? "" : `--language ${language}`;
 	const withPrefix = (rest: string) => [prefix, rest].filter((part) => part !== "").join(" ");
 
-	test(`${language}: the full set creates the game's every shape`, () => {
-		const created = flags(matrices.full);
+	test(`${language}: CI creates the game's every shape`, () => {
+		const created = flags(matrices.create);
 		assert.equal(created[0], prefix);
 		const shapes = addOns.reduce((count, addOn) => count * addOn.choices.length, 1);
 		assert.equal(new Set(created).size, shapes);
@@ -41,11 +40,6 @@ for (const [language, generator] of Object.entries(generators) as [Language, (ty
 		}
 	});
 
-	test(`${language}: every set stays small`, () => {
-		assert.ok(matrices.pull.length <= 15, `${matrices.pull.length} games`);
-		assert.ok(matrices.full.length <= 20, `${matrices.full.length} games`);
-	});
-
 	test(`${language}: runs each choice once in the real engine`, () => {
 		const run = new Set(matrices.engine.flatMap((game) => Object.entries(game).map((entry) => entry.join("="))));
 		for (const question of questions) {
@@ -55,15 +49,14 @@ for (const [language, generator] of Object.entries(generators) as [Language, (ty
 }
 
 test("CI creates games of every language", () => {
-	for (const job of ["pull", "full"] as const) {
-		assert.ok(allMatrices[job].includes(""));
-		assert.ok(allMatrices[job].includes("--language typescript"));
+	for (const job of ["create", "windows"] as const) {
+		assert.ok(allMatrices[job].includes(""), job);
+		assert.ok(allMatrices[job].includes("--language typescript"), job);
 	}
-	assert.ok(allMatrices.windows.includes("--language typescript"));
 });
 
 test("every run besides the engine's creates an empty project of each language", () => {
-	for (const job of ["pull", "full", "windows", "macos", "wsl"] as const) {
+	for (const job of ["create", "windows", "macos", "wsl"] as const) {
 		assert.ok(allMatrices[job].includes("--start empty"), job);
 		assert.ok(allMatrices[job].includes("--language typescript --start empty"), job);
 	}
@@ -109,7 +102,7 @@ test("batches hold every game once, at most BATCH_SIZE, balanced by weight", () 
 
 test("batches name themselves, and the first takes the template and counts it as a game", () => {
 	assert.equal(batchesOf("luau", weighed(3))[0]?.name, "luau");
-	const batches = batchesOf("luau", weighed(11), { template: true });
+	const batches = batchesOf("luau", weighed(5), { template: true });
 	assert.deepEqual(
 		batches.map((batch) => batch.name),
 		["luau 1/2", "luau 2/2"],
@@ -120,7 +113,7 @@ test("batches name themselves, and the first takes the template and counts it as
 	);
 	assert.deepEqual(
 		batches.map((batch) => batch.games.length),
-		[5, 6],
+		[2, 3],
 	);
 	assert.equal(
 		batches.every((batch) => batch.language === "luau"),
@@ -128,13 +121,13 @@ test("batches name themselves, and the first takes the template and counts it as
 	);
 });
 
-test("a pull request creates the pull sets, in batches of one language each, with each template checked once", () => {
+test("a pull request creates every game in small batches of one language each, with each template checked once", () => {
 	const { create, windows, engine } = plan({
 		event: "pull_request",
 		headRef: "feature",
 		changedFiles: ["cli/src/main.ts"],
 	});
-	assert.deepEqual(games(create).sort(), [...allMatrices.pull].sort());
+	assert.deepEqual(games(create).sort(), [...allMatrices.create].sort());
 	assert.deepEqual(
 		create
 			.filter((batch) => batch.template)
@@ -149,20 +142,21 @@ test("a pull request creates the pull sets, in batches of one language each, wit
 	}
 	assert.deepEqual(games(windows).sort(), [...allMatrices.windows].sort());
 	assert.ok(windows.every((batch) => !batch.template));
-	assert.ok(create.every((batch) => batch.games.length + (batch.template ? 1 : 0) <= PULL_LINUX_BATCH_SIZE));
-	assert.ok(windows.every((batch) => batch.games.length <= PULL_WINDOWS_BATCH_SIZE));
+	assert.ok(create.every((batch) => batch.games.length + (batch.template ? 1 : 0) <= BATCH_SIZE));
+	assert.ok(windows.every((batch) => batch.games.length <= WINDOWS_BATCH_SIZE));
 	assert.deepEqual(engine, []);
 });
 
-test("a push to main, the nightly run and a run by hand create the full sets and run the engine", () => {
+test("a push to main, the nightly run and a run by hand create the same batches and run the engine", () => {
+	const pull = plan({ event: "pull_request", changedFiles: ["cli/src/main.ts"] });
 	for (const event of ["push", "schedule", "workflow_dispatch"] as const) {
 		const { create, windows, engine } = plan({ event, headRef: "" });
 		assert.deepEqual(
-			games(create.filter((batch) => batch.node === undefined)).sort(),
-			[...allMatrices.full].sort(),
+			create.filter((batch) => batch.node === undefined),
+			pull.create,
 			event,
 		);
-		assert.deepEqual(games(windows).sort(), [...allMatrices.windows].sort(), event);
+		assert.deepEqual(windows, pull.windows, event);
 		assert.deepEqual(engine, allMatrices.engine, event);
 	}
 });
@@ -197,7 +191,7 @@ test("only the nightly run and a run by hand add the macOS and WSL games and the
 				node: MIN_NODE,
 			},
 		]);
-		assert.deepEqual(games(create.filter((batch) => batch.node === undefined)).sort(), [...allMatrices.full].sort());
+		assert.deepEqual(games(create.filter((batch) => batch.node === undefined)).sort(), [...allMatrices.create].sort());
 	}
 	for (const event of ["push", "pull_request"] as const) {
 		const { create, macos, wsl } = plan({ event, headRef: "feature", changedFiles: ["cli/src/main.ts"] });
@@ -221,7 +215,7 @@ test("a pull request from Renovate runs the engine when what it changes can reac
 	]) {
 		const { create, engine } = plan({ event: "pull_request", headRef: "renovate/biome-2.x", changedFiles: changed });
 		assert.deepEqual(engine, allMatrices.engine, changed.join(", "));
-		assert.deepEqual(games(create).sort(), [...allMatrices.pull].sort(), changed.join(", "));
+		assert.deepEqual(games(create).sort(), [...allMatrices.create].sort(), changed.join(", "));
 	}
 });
 
@@ -240,7 +234,7 @@ test("a pull request from Renovate skips the engine when it changes nothing a ga
 	}
 });
 
-test("a pull request that changes only the docs creates no game", () => {
+test("a pull request that changes only the docs, or the release's, creates no game", () => {
 	const changed = [
 		"www/src/content/docs/faq.md",
 		"README.md",
@@ -258,6 +252,13 @@ test("a pull request that changes only the docs creates no game", () => {
 		});
 	}
 	assert.equal(plan({ event: "pull_request", changedFiles: [...changed, "cli/src/main.ts"] }).create.length > 0, true);
+	assert.equal(plan({ event: "pull_request", changedFiles: [...changed, "cli/package.json"] }).create.length > 0, true);
+	const release = plan({
+		event: "pull_request",
+		headRef: "changeset-release/main",
+		changedFiles: [...changed, "cli/package.json"],
+	});
+	assert.deepEqual([...release.create, ...release.windows], [], "main runs them again before it publishes");
 	assert.equal(plan({ event: "push", changedFiles: changed }).create.length > 0, true);
 });
 

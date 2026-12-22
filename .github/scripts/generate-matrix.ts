@@ -32,8 +32,7 @@ export function generatorFor(language: Language) {
 	const everything = combinations.at(-1) ?? recommended;
 
 	const matrices = {
-		pull: combinations,
-		full: combinations,
+		create: combinations,
 		windows: [recommended, everything],
 		macos: [recommended],
 		wsl: [recommended],
@@ -63,10 +62,10 @@ export const generators = Object.fromEntries(
 	languages.map((language) => [language.value, generatorFor(language.value)]),
 ) as Record<Language, ReturnType<typeof generatorFor>>;
 
-export type Job = "pull" | "full" | "windows" | "macos" | "wsl" | "engine";
+export type Job = "create" | "windows" | "macos" | "wsl" | "engine";
 
 export const allMatrices = Object.fromEntries(
-	(["pull", "full", "windows", "macos", "wsl", "engine"] as const).map((job) => [
+	(["create", "windows", "macos", "wsl", "engine"] as const).map((job) => [
 		job,
 		Object.values(generators).flatMap((generator) => [
 			...generator.matrices[job].map(generator.flagsOf),
@@ -75,10 +74,9 @@ export const allMatrices = Object.fromEntries(
 	]),
 ) as Record<Job, string[]>;
 
-export const BATCH_SIZE = 6;
-// Runner minutes cost nothing here, so a pull request's batches are small: its wait is the longest batch.
-export const PULL_LINUX_BATCH_SIZE = 3;
-export const PULL_WINDOWS_BATCH_SIZE = 2;
+// Runner minutes cost nothing here, so batches are small: a run takes as long as its longest one.
+export const BATCH_SIZE = 3;
+export const WINDOWS_BATCH_SIZE = 2;
 
 export const MIN_NODE = (() => {
 	const range = (
@@ -170,12 +168,14 @@ export function plan({
 	changedFiles?: string[];
 }): Plan {
 	const pullRequest = event === "pull_request";
-	if (pullRequest && docsOnly(changedFiles)) return { create: [], windows: [], macos: [], wsl: [], engine: [] };
+	// The release's pull request only adds the version and the changelog to a main that passed, and
+	// main passes with them again before anything is published.
+	const release = headRef.startsWith("changeset-release/");
+	if (pullRequest && (release || docsOnly(changedFiles)))
+		return { create: [], windows: [], macos: [], wsl: [], engine: [] };
 	const extra = event === "schedule" || event === "workflow_dispatch";
-	const create = pullRequest ? "pull" : "full";
-	const batches = (job: Exclude<Job, "engine">, template: boolean) => {
-		const size = !pullRequest ? BATCH_SIZE : job === "windows" ? PULL_WINDOWS_BATCH_SIZE : PULL_LINUX_BATCH_SIZE;
-		return Object.entries(generators).flatMap(([language, generator]) =>
+	const batches = (job: Exclude<Job, "engine">, template = false) =>
+		Object.entries(generators).flatMap(([language, generator]) =>
 			batchesOf(
 				language as Language,
 				[
@@ -185,10 +185,9 @@ export function plan({
 					})),
 					{ flags: generator.emptyFlags, weight: EMPTY_WEIGHT },
 				],
-				{ size, template },
+				{ size: job === "windows" ? WINDOWS_BATCH_SIZE : BATCH_SIZE, template },
 			),
 		);
-	};
 	const oldNode: Batch[] = extra
 		? [
 				{
@@ -201,10 +200,10 @@ export function plan({
 			]
 		: [];
 	return {
-		create: [...batches(create, true), ...oldNode],
-		windows: batches("windows", false),
-		macos: extra ? batches("macos", false) : [],
-		wsl: extra ? batches("wsl", false) : [],
+		create: [...batches("create", true), ...oldNode],
+		windows: batches("windows"),
+		macos: extra ? batches("macos") : [],
+		wsl: extra ? batches("wsl") : [],
 		engine: !pullRequest || (headRef.startsWith("renovate/") && reachesGames(changedFiles)) ? allMatrices.engine : [],
 	};
 }
