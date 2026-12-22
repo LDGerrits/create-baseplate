@@ -27,6 +27,7 @@ import {
 	writeTooling,
 } from "../../domain/agent-files/agent-files.ts";
 import { hookApproval } from "../../domain/agent-files/agent-tools.ts";
+import { installSteps } from "../../domain/game/install-dependencies.ts";
 import { pinVersion, readOrigin } from "../../domain/game/origin.ts";
 import { renderGame } from "../../domain/game/render.ts";
 import { emptyFiles } from "../../domain/game/scaffold.ts";
@@ -84,7 +85,10 @@ function ownKit(
 	}
 }
 
-export function runSync(dir: string, version: string, check: boolean, keepToolingTests: boolean): Synced {
+/** An upgrade installs what moved itself; a sync says how. */
+export type SyncMode = "check" | "sync" | "upgrade";
+
+export function runSync(dir: string, version: string, mode: SyncMode, keepToolingTests: boolean): Synced {
 	const origin = readOrigin(dir);
 	if (origin?.name === undefined) {
 		console.error("✗ No game here: run sync in the top folder of a game create-baseplate made or adopted.");
@@ -107,12 +111,12 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		}
 		const spec: AdoptSpec = { name, adoption: origin.adopted, agents: origin.agents, version };
 		const theirs = ownKit(dir, language, spec, keepToolingTests);
-		return applySync(dir, version, language, origin.version, theirs, check, origin.adopted === "agents");
+		return applySync(dir, version, language, origin.version, theirs, mode, origin.adopted === "agents");
 	}
 	if (origin.start === "empty") {
 		const spec: AdoptSpec = { name, adoption: "agents", agents: origin.agents, version };
 		const empty = ownKit(dir, language, spec, keepToolingTests, emptyFiles(language));
-		return applySync(dir, version, language, origin.version, empty, check);
+		return applySync(dir, version, language, origin.version, empty, mode);
 	}
 	const settled = settleChoices(origin.addOns);
 	if ("problem" in settled) {
@@ -125,7 +129,7 @@ export function runSync(dir: string, version: string, check: boolean, keepToolin
 		{ name, language, start: "starter", choices: settled.choices, agents: origin.agents, version },
 		keepToolingTests,
 	);
-	return applySync(dir, version, language, origin.version, theirs, check);
+	return applySync(dir, version, language, origin.version, theirs, mode);
 }
 
 function applySync(
@@ -134,7 +138,7 @@ function applySync(
 	language: Language,
 	pinned: string,
 	theirs: Theirs,
-	check: boolean,
+	mode: SyncMode,
 	record = true,
 ): Synced {
 	const tooling = theirs.tooling;
@@ -158,7 +162,7 @@ function applySync(
 		: pinned !== version;
 	const clashes = plan.conflicts.map((file) => file + CLASH_SUFFIX);
 
-	if (check) {
+	if (mode === "check") {
 		const problem = (text: string) => console.error(`✗ ${text}`);
 		if (changed && record) problem(`The agent files aren't create-baseplate ${version}'s yet: run \`${UPGRADE}\`.`);
 		else if (changed)
@@ -182,14 +186,13 @@ function applySync(
 	if (pinned !== version) pinVersion(dir, version);
 	applyPlan(dir, plan, theirs.executable);
 	const editedCopies = keepLinks(dir, kitOf(language), theirs.links, [base.files, ours.files]);
+	const installed = readTooling(dir).files;
+	const packagesMoved = [...new Set([...Object.keys(installed), ...Object.keys(tooling.files)])].some(
+		(file) => isPackageFile(file) && installed[file] !== tooling.files[file],
+	);
 	if (toolingStale) {
-		const installed = readTooling(dir).files;
-		const packagesChanged = [...new Set([...Object.keys(installed), ...Object.keys(tooling.files)])].some(
-			(file) => isPackageFile(file) && installed[file] !== tooling.files[file],
-		);
 		writeTooling(dir, tooling);
 		console.log(`replaced ${TOOLING_DIR}`);
-		if (packagesChanged) console.log("Its packages changed: run `mise run install` to install them.");
 	}
 	for (const file of PIN_FILES) {
 		const text = pins?.files[file] ?? (file === "mise.toml" ? target.mise : undefined);
@@ -225,5 +228,9 @@ function applySync(
 		console.log(
 			`The agent files are create-baseplate ${version}'s (recorded in ${BASE_FILE}) once the ${clashes.length === 1 ? "file" : `${clashes.length} files`} above ${clashes.length === 1 ? "is" : "are"} merged.`,
 		);
+	if (mode === "sync" && (packagesMoved || target.changes.length > 0 || (pins?.moved.length ?? 0) > 0)) {
+		const steps = installSteps(dir).map((args) => `\`mise ${args.join(" ")}\``);
+		console.log(`To install what moved, run ${steps.join(", then ")}.`);
+	}
 	return clashes.length > 0 ? "clash" : "done";
 }

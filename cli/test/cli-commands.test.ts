@@ -177,6 +177,20 @@ test("upgrade relocks a roblox-ts game's npm packages, which the sync may have m
 	const upgrade = spawnSync("node", [CLI, "upgrade"], { cwd: path.join(cwd, "game"), encoding: "utf8", env: fake.env });
 	assert.equal(upgrade.status, 0, upgrade.stdout + upgrade.stderr);
 	assert.deepEqual(fake.calls().slice(0, 3), ["install", "x -- pnpm install --no-frozen-lockfile", "run install"]);
+	assert.doesNotMatch(upgrade.stdout, /To install what moved/);
+});
+
+test("sync says how to install what it moved, npm's lockfile first, and nothing when nothing moved", () => {
+	const cwd = tempDir();
+	assert.equal(create(cwd, "game", "--no-git", "--language", "typescript").status, 0);
+	const dir = path.join(cwd, "game");
+	assert.doesNotMatch(run(dir, "sync").stdout, /To install/);
+	const mise = path.join(dir, "mise.toml");
+	fs.writeFileSync(mise, fs.readFileSync(mise, "utf8").replace(/("github:rojo-rbx\/rojo" = )"[^"]+"/, '$1"7.0.0"'));
+	assert.match(
+		run(dir, "sync").stdout,
+		/^To install what moved, run `mise install`, then `mise x -- pnpm install --no-frozen-lockfile`, then `mise run install`\.$/m,
+	);
 });
 
 test("upgrade leaves an adopted project's packages to its own package manager", {

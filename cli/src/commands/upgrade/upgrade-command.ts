@@ -5,6 +5,7 @@ import { runShown } from "../../base/run.ts";
 import { isLanguage } from "../../domain/add-ons/language.ts";
 import { type Synced, syncRoots, TOOLING_DIR } from "../../domain/agent-files/agent-files.ts";
 import { changedFiles } from "../../domain/game/git.ts";
+import { installSteps } from "../../domain/game/install-dependencies.ts";
 import { readOrigin } from "../../domain/game/origin.ts";
 import { kitOf } from "../../domain/kit/kit.ts";
 import { PIN_FILES } from "../../domain/kit/pins.ts";
@@ -52,15 +53,9 @@ export function runUpgrade(dir: string, version: string, sync: () => Synced, cha
 			? undefined
 			: changesSince(fs.readFileSync(changelog, "utf8"), from, version);
 	if (changes !== undefined) console.log(`\nWhat changed in create-baseplate since ${from}:\n\n${changes}\n`);
-	// The sync may have moved a created game's npm packages, which its frozen install would refuse. A project that
-	// existed before Baseplate keeps its own, and installs them with its own package manager in `mise run install`.
-	const relock =
-		origin.adopted === undefined && fs.existsSync(path.join(dir, "package.json"))
-			? [["x", "--", "pnpm", "install", "--no-frozen-lockfile"]]
-			: [];
 	if (sync() === "failed") return 1;
 	// A clash fails the check, which names it, when everything else is done.
-	for (const args of [["install"], ...relock, ["run", "install"], ["run", "check"]]) {
+	for (const args of [...installSteps(dir), ["run", "check"]]) {
 		const step = runShown("mise", args, dir);
 		if (step.status !== 0) {
 			const why = step.error === undefined ? "" : `: ${step.error} (is mise installed? https://mise.jdx.dev)`;

@@ -58,7 +58,8 @@ const COMMANDS: Record<string, CliCommand> = {
 		about: "in a game, bring its agent files up to this version (sync --help)",
 		flags: ["--check"],
 		usage: SYNC_HELP,
-		run: (args) => (runSync(here, version, args.includes("--check"), keepToolingTests) === "done" ? 0 : 1),
+		run: (args) =>
+			runSync(here, version, args.includes("--check") ? "check" : "sync", keepToolingTests) === "done" ? 0 : 1,
 	},
 	upgrade: {
 		about: "in a game, move it to this version, then install and check; mise run upgrade there runs the latest",
@@ -66,7 +67,7 @@ const COMMANDS: Record<string, CliCommand> = {
 		usage: UPGRADE_HELP,
 		run: () => {
 			const changelog = fileURLToPath(new URL("../CHANGELOG.md", import.meta.url));
-			return runUpgrade(here, version, () => runSync(here, version, false, keepToolingTests), changelog);
+			return runUpgrade(here, version, () => runSync(here, version, "upgrade", keepToolingTests), changelog);
 		},
 	},
 	doc: {

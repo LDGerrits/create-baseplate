@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Language } from "../add-ons/language.ts";
 import { runMise } from "./mise.ts";
+import { readOrigin } from "./origin.ts";
 
 const KIT_PACKAGES = ["exec", "--", "pnpm", "install", "--dir", ".baseplate/tooling", "--frozen-lockfile", "--silent"];
 
@@ -52,4 +53,10 @@ export async function installDependencies(
 		if (failed !== -1) return `mise ${commands[failed]?.join(" ")} failed:\n${errors[failed]}`;
 	}
 	return undefined;
+}
+
+/** What installs the versions a sync moved. A created game's npm lockfile is behind them, which its own install refuses. */
+export function installSteps(dir: string): string[][] {
+	const npm = readOrigin(dir)?.adopted === undefined && fs.existsSync(path.join(dir, "package.json"));
+	return [["install"], ...(npm ? [["x", "--", "pnpm", "install", "--no-frozen-lockfile"]] : []), ["run", "install"]];
 }
