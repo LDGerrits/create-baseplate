@@ -63,6 +63,23 @@ test("a run of a package's frames is folded into a count, and the game's frames 
 	);
 });
 
+test("an error React caught and raised again leads with what the component raised", () => {
+	const scheduler = "ReplicatedStorage.rbxts_include.node_modules.@rbxts-js.Scheduler.Scheduler";
+	assert.equal(
+		foldPackageFrames(
+			[
+				`${scheduler}:335: ${scheduler}:312: `,
+				"------ Error caught by React ------",
+				"no such coin",
+				"------ Error caught by React ------",
+				"StarterPlayer.StarterPlayerScripts.coins.coins:11 function Coins",
+				`${scheduler}:320`,
+			].join("\n"),
+		),
+		"no such coin\nStarterPlayer.StarterPlayerScripts.coins.coins:11 function Coins\n… 1 frame in packages",
+	);
+});
+
 test("a trace with none of the game's frames isn't shown", () => {
 	const named = (text: string) => text;
 	assert.equal(gameTrace("ReplicatedStorage.Packages._Index.a@1.a.b:3 function b\n", named), undefined);

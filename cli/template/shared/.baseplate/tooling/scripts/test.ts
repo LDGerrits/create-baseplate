@@ -10,7 +10,17 @@ import { ENGINE_SECONDS, PROFILESTORE_NOISE, runEngine, stoppedEarly } from "../
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { e2eSelected, parseTestArgs, type TestArgs } from "./test-filter.ts";
-import { causeIn, type EngineLine, headline, JEST_FAILED, jestCounts, waitIn } from "./test-report.ts";
+import {
+	causeIn,
+	type EngineLine,
+	followsFrom,
+	headline,
+	JEST_FAILED,
+	jestCounts,
+	LOOPED,
+	waitIn,
+	withoutPassed,
+} from "./test-report.ts";
 
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
 // test that never finishes. A timer longer than this is tested in a spec, with the time passed in.
@@ -119,6 +129,9 @@ const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(),
 
 const NOT_OURS = /rbxts_include|node_modules|_Index|DevPackages|\br-interface\.\w+:|RInterfaceFixtures\.jest\b/;
 const FRAME = /^\s*\S+:\d+(\s|$)/;
+// Where r-engine loads an end-to-end test from says less than the file `withSources` puts after it.
+const FIXTURE = /\S*\bRInterfaceFixtures\.\S+:\d+ → /g;
+const PHYSICS = /touch|physics|velocity|impulse|gravity|PivotTo|MoveTo/i;
 const ownLines = (text: string) =>
 	text
 		.split("\n")
@@ -296,24 +309,39 @@ for (const run of runs) {
 	}
 
 	failed++;
-	console.log(`✗ ${run.name}: ${withSources(plain(headline(output, problems)))}`);
-	for (const line of output) {
-		if (line.message === "@done" || line.message.startsWith("@jest ") || line.message === JEST_FAILED) continue;
-		if (PROFILESTORE_NOISE.test(line.message)) continue;
-		const side = line.side ? `[${line.side}] ` : "";
-		const kind = line.kind === "print" ? "" : `${line.kind}: `;
-		console.log(`  ${side}${kind}${withSources(ownLines(plain(line.message))).replaceAll("\n", "\n  ")}`);
-		if (line.trace) console.log(`    ${withSources(ownLines(plain(line.trace)).trim()).replaceAll("\n", "\n    ")}`);
+	const told = (text: string) => withSources(ownLines(plain(text)).trimEnd()).replace(FIXTURE, "");
+	const lead = causeIn(output) ?? waitIn(output);
+	const side = (line: EngineLine) => (line.side ? `[${line.side}] ` : "");
+	console.log(`✗ ${run.name}: ${told(headline(output, problems))}`);
+	if (lead !== undefined) {
+		const [, ...more] = lead.message.split("\n");
+		for (const text of [more.join("\n"), lead.trace ?? ""])
+			if (text.trim() !== "") console.log(`  ${side(lead)}${told(text.trimStart()).replaceAll("\n", "\n    ")}`);
+		if (LOOPED.test(lead.message))
+			console.log("  A script ran on without yielding: a loop needs a `task.wait()` in it, or an end it reaches.");
 	}
-	const waited = causeIn(output) === undefined && (waitIn(output) !== undefined || (summary.errors === 0 && neverDone));
+	for (const line of withoutPassed(output)) {
+		if (line === lead || line.message === "@done" || line.message.startsWith("@jest ") || line.message === JEST_FAILED)
+			continue;
+		if (PROFILESTORE_NOISE.test(line.message)) continue;
+		if (followsFrom(lead, line)) {
+			if (line.message !== lead?.message) console.log(`  ${side(line)}then ${told(line.message.split("\n")[0] ?? "")}`);
+			continue;
+		}
+		const kind = line.kind === "print" ? "" : `${line.kind}: `;
+		console.log(`  ${side(line)}${kind}${told(line.message).replaceAll("\n", "\n  ")}`);
+		if (line.trace) console.log(`    ${told(line.trace).replaceAll("\n", "\n    ")}`);
+	}
+	const waited = causeIn(output) === undefined && (lead !== undefined || (summary.errors === 0 && neverDone));
 	if (run.name.startsWith("e2e/") && waited) {
 		if (neverDone)
 			console.log(
 				`  An end-to-end test gets ${E2E_SECONDS} simulated seconds, which pass in a moment, so a wait longer than that never ends: shorten the interval for the test, or pass the time in (\`now\`) and test the long timer in a spec, rather than waiting for it.`,
 			);
-		console.log(
-			"  If it waits on a touch or other physics: the tests run r-engine's physics, as `mise run play` does, which doesn't do all that Roblox's does. If it works in Studio, test it in an *.engine.spec, run in Roblox by `mise run test:engine`.",
-		);
+		if (PHYSICS.test(`${lead?.message}\n${fs.readFileSync(run.harness, "utf8")}`))
+			console.log(
+				"  If it waits on a touch or other physics: the tests run r-engine's physics, as `mise run play` does, which doesn't do all that Roblox's does. If it works in Studio, test it in an *.engine.spec, run in Roblox by `mise run test:engine`.",
+			);
 	}
 }
 

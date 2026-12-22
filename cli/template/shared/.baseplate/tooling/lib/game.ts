@@ -465,6 +465,16 @@ const isDirectory = (root: string, dir: string) => {
 	}
 };
 
+/** What a JSON file of the game holds; for a script, which it ends when the file isn't JSON, saying where. */
+export function readJson(file: string) {
+	try {
+		return JSON.parse(fs.readFileSync(file, "utf8"));
+	} catch (error) {
+		console.error(`✗ ${path.relative(gameRoot(), path.resolve(file))}: ${(error as Error).message}`);
+		process.exit(1);
+	}
+}
+
 function packageJson(root: string): {
 	packageManager?: unknown;
 	dependencies?: object;

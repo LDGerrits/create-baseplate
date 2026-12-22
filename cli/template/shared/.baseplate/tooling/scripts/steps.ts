@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
+import { CHECK_RECORD, partId, readRecord, recordFile, stateId, writeRecord } from "../lib/fingerprint.ts";
 import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff, turnedOffSinceCommit } from "../lib/rules.ts";
 import { NEVER_OFF } from "./baseline.ts";
@@ -198,7 +198,38 @@ export function workflowFiles(): string {
 	return names.map((name) => `".github/workflows/${name}"`).join(" ");
 }
 
+const isRunning = (pid: number) => {
+	try {
+		return process.kill(pid, 0);
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
+	}
+};
+
+/** Waits for another check in this folder, which builds and renders into the same files, and keeps the next one waiting. */
+function takeTurn() {
+	const file = recordFile(ROOT, "check-running");
+	if (file === undefined || process.env.BASEPLATE_CHECK_AGAIN !== undefined) return;
+	const until = Date.now() + 300_000;
+	for (let told = false; ; told = true) {
+		try {
+			fs.writeFileSync(file, `${process.pid}`, { flag: "wx" });
+			process.on("exit", () => fs.rmSync(file, { force: true }));
+			return;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") return;
+		}
+		if (!isRunning(Number(readRecord(ROOT, "check-running"))) || Date.now() > until) {
+			fs.rmSync(file, { force: true });
+			continue;
+		}
+		if (!told) console.log("Another check is running in this folder: waiting for it to end.");
+		Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+	}
+}
+
 export function prepare(): GameModel {
+	takeTurn();
 	// One mise run: `generate` depends on `deps`, which makes the installed packages match their locks first.
 	const generating = performance.now();
 	const generated = spawnSync("mise", ["run", "--quiet", "generate"], {
@@ -312,14 +343,33 @@ function sourceHashes(model: GameModel): Map<string, string> {
 	return hashes;
 }
 
+/** The packages there are, by name: `generate` holds their versions to the locks. */
+function installedPackages(): string[] {
+	const list = (folder: string): string[] => {
+		try {
+			return fs.readdirSync(path.join(ROOT, folder)).filter((name) => !name.startsWith("."));
+		} catch {
+			return [];
+		}
+	};
+	return ["node_modules", "Packages", "ServerPackages", "DevPackages"].flatMap((folder) =>
+		list(folder).flatMap((name) => [name, ...(/^(@|_Index$)/.test(name) ? list(path.join(folder, name)) : [])]),
+	);
+}
+
 /**
- * What a pass depends on: git's tree, the sources and world files git ignores, and the tools, by the
- * folders mise puts on the PATH, which it names after their versions.
+ * What a pass depends on: git's tree, the sources and world files git ignores, the packages, and the
+ * tools, by the folders mise puts on the PATH, which it names after their versions.
  */
-export function inputsId(tree: string, hashes: Map<string, string>, onPath = process.env.PATH ?? ""): string {
+export function inputsId(
+	tree: string,
+	hashes: Map<string, string>,
+	packages = installedPackages(),
+	onPath = process.env.PATH ?? "",
+): string {
 	const tools = onPath.split(path.delimiter).filter((folder) => /[\\/]installs[\\/]/.test(folder));
 	const hash = createHash("sha256");
-	for (const part of [tree, ...new Set(tools.sort()), ...[...hashes].flat()]) hash.update(`${part}\0`);
+	for (const part of [tree, ...new Set(tools.sort()), ...packages, ...[...hashes].flat()]) hash.update(`${part}\0`);
 	return hash.digest("hex");
 }
 

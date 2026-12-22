@@ -1,7 +1,7 @@
 // What a failed test run leads with. When one side of an end-to-end test fails, the other usually gives
 // up waiting for it, so the cause is the first error that isn't a wait; when every error is one, the
-// server's, as the client's test waits on the server's checks. r-engine times every error of the
-// harness at the end of the run, so the order they happened in is lost.
+// one that waited least, which gave up first. r-engine times every error of the harness at the end of
+// the run, so the order they happened in is lost.
 
 export interface EngineLine {
 	message: string;
@@ -12,6 +12,7 @@ export interface EngineLine {
 
 export const JEST_FAILED = "Jest: tests failed";
 const WAITED = /timed out|gave up after/i;
+export const LOOPED = /Script timeout: exhausted/;
 
 const errorsIn = (output: EngineLine[]) =>
 	output.filter((line) => line.kind === "error" && line.message !== JEST_FAILED);
@@ -19,11 +20,23 @@ const errorsIn = (output: EngineLine[]) =>
 /** The first error that isn't a wait giving up. */
 export const causeIn = (output: EngineLine[]) => errorsIn(output).find((line) => !WAITED.test(line.message));
 
-/** The wait that gave up first, as far as can be told: the server's. */
+/** The wait that gave up first, as far as can be told: the shortest, and of two as long the server's. */
 export function waitIn(output: EngineLine[]): EngineLine | undefined {
-	const waits = errorsIn(output).filter((line) => WAITED.test(line.message));
-	return waits.find((line) => line.side === "server") ?? waits[0];
+	const seconds = ({ message }: EngineLine) => Number(/after (\d+(?:\.\d+)?) s/.exec(message)?.[1] ?? Infinity);
+	const late = ({ side }: EngineLine) => (side === "server" ? 0 : 1);
+	return errorsIn(output)
+		.filter((line) => WAITED.test(line.message))
+		.sort((a, b) => (seconds(a) === seconds(b) ? late(a) - late(b) : seconds(a) - seconds(b)))[0];
 }
+
+const firstLine = (line: EngineLine) => line.message.split("\n")[0] ?? "";
+
+/** The errors that only follow from `lead`: waits it kept from ending, and scripts the same loop stopped. */
+export const followsFrom = (lead: EngineLine | undefined, line: EngineLine): boolean =>
+	lead !== undefined &&
+	line !== lead &&
+	line.kind === "error" &&
+	(WAITED.test(line.message) || (LOOPED.test(lead.message) && LOOPED.test(line.message)));
 
 export interface JestCounts {
 	detail: string;
@@ -39,10 +52,26 @@ export function jestCounts(output: EngineLine[]): JestCounts | undefined {
 		: undefined;
 }
 
+/**
+ * The lines without what Jest prints of the tests that passed, which would bury the ones that failed, and
+ * without its summary, which says those again. Jest indents its lines; what the code prints stays.
+ */
+export function withoutPassed(output: EngineLine[]): EngineLine[] {
+	let block: "passed" | "summary" | undefined;
+	return output.filter(({ message }) => {
+		if (/^Summary of all failing tests/.test(message)) block = "summary";
+		else if (/^Test Suites:/.test(message)) block = undefined;
+		else if (block !== "summary" && /^\s*(PASS|FAIL)\s/.test(message))
+			block = /^\s*PASS\s/.test(message) ? "passed" : undefined;
+		if (/^\s*✓ /.test(message)) return false;
+		return block === undefined || (block === "passed" && /^\S/.test(message));
+	});
+}
+
 /** The one line a failed run leads with, its first line only; `problems` say what failed when no line does. */
 export function headline(output: EngineLine[], problems: string[]): string {
 	const lead = causeIn(output) ?? waitIn(output);
-	if (lead !== undefined) return lead.message.split("\n")[0] ?? "";
+	if (lead !== undefined) return firstLine(lead);
 	const counts = jestCounts(output);
 	if (counts !== undefined && counts.failed > 0) return counts.detail;
 	return problems.join("; ");

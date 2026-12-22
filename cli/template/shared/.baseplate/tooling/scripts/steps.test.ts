@@ -83,21 +83,27 @@ test("a warm step starts after the steps it names, and reports after those it ne
 		{ launch },
 	);
 	assert.deepEqual(states(statuses), { format: "passed", compile: "passed", editor: "passed" });
-	assert.deepEqual(log, ["launch format", "run format", "launch editor", "launch compile", "run compile", "run editor"]);
+	assert.deepEqual(log, [
+		"launch format",
+		"run format",
+		"launch editor",
+		"launch compile",
+		"run compile",
+		"run editor",
+	]);
 });
 
-test("a pass stands for the files git ignores and the tools' versions too", () => {
-	const of = (tree: string, source: string, version: string) =>
+test("a pass stands for the files git ignores, the packages and the tools' versions too", () => {
+	const of = (change: { tree?: string; source?: string; packages?: string[]; node?: string }) =>
 		inputsId(
-			tree,
-			new Map([["src/secret.ts", source]]),
-			["/usr/bin", `/home/me/.local/share/mise/installs/node/${version}/bin`].join(path.delimiter),
+			change.tree ?? "tree",
+			new Map([["src/secret.ts", change.source ?? "a"]]),
+			change.packages ?? ["@rbxts", "react"],
+			["/usr/bin", `/me/mise/installs/node/${change.node ?? "24.1.0"}/bin`].join(path.delimiter),
 		);
-	const pass = of("tree", "a", "24.1.0");
-	assert.equal(of("tree", "a", "24.1.0"), pass);
-	assert.notEqual(of("other", "a", "24.1.0"), pass);
-	assert.notEqual(of("tree", "b", "24.1.0"), pass);
-	assert.notEqual(of("tree", "a", "24.2.0"), pass);
+	assert.equal(of({}), of({}));
+	for (const change of [{ tree: "other" }, { source: "b" }, { packages: ["@rbxts"] }, { node: "24.2.0" }])
+		assert.notEqual(of(change), of({}), JSON.stringify(change));
 });
 
 test("a step with nothing new to check is unchanged, decided once formatting passed", async () => {

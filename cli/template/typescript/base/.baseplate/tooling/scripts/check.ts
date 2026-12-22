@@ -15,6 +15,8 @@ import { prepare, ROOT, runCheck, type Step, workflowFiles } from "./steps.ts";
 const model = prepare();
 const FORMATTED = ["stylua", "format"];
 const workflows = workflowFiles();
+// Offline there is no world of Studio's, and an adopted game may not start without it either.
+const boots = !model.adopted && model.managed !== "partial";
 const nothingToPin =
 	model.toolManager === undefined &&
 	(model.adopted || !fs.existsSync(path.join(ROOT, ".baseplate", "tooling", "kit-tools.json")));
@@ -147,22 +149,22 @@ const steps: Step[] = [
 		command: `node .baseplate/tooling/scripts/each-place.ts --parallel "mkdir build" "rojo build {game} --output build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-place build/game.rbxl {place} ${model.places.map((place) => `${model.places.length === 1 ? "*" : place.name}=${mappedIn(place)}`).join(",")}" "lune run {root}/.baseplate/tooling/scripts/check-world build/game.rbxl"${model.managed === "full" ? ' "lune run {root}/.baseplate/tooling/scripts/release-place build/game.rbxl build/release.rbxl"' : ""}`,
 		needs: ["compile"],
 	},
-	// Offline there is no world of Studio's, and an adopted game may not start without it either.
-	...(model.adopted || model.managed === "partial"
-		? []
-		: [
+	...(boots
+		? [
 				{
 					name: "boot",
 					command:
 						'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/boot.ts"',
 					needs: ["compile"],
 				},
-			]),
+			]
+		: []),
 	{
 		name: "test",
 		command:
 			'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/test.ts"',
-		needs: ["compile"],
+		// A game that doesn't start fails its end-to-end tests for the same reason, minutes later if a script loops.
+		needs: ["compile", ...(boots ? ["boot"] : [])],
 		off: model.hasSpecs || model.hasE2E ? undefined : "no specs",
 	},
 	{

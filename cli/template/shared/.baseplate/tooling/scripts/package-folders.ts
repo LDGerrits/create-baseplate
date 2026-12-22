@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { gameRoot, pathsIn } from "../lib/game.ts";
+import { gameRoot, pathsIn, readJson } from "../lib/game.ts";
 
 const INSTALLED = ["node_modules", "Packages", "ServerPackages", "DevPackages", "include"];
 const MOUNTED = new Set(["src", "out", "include", "Packages", "ServerPackages", "DevPackages"]);
@@ -22,7 +22,7 @@ const places = fs.existsSync(path.join(root, "projects"))
 for (const file of [".", ...places]
 	.filter((dir) => fs.statSync(path.join(root, dir)).isDirectory())
 	.flatMap(projectsIn)) {
-	const { tree } = JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as { tree?: unknown };
+	const { tree } = readJson(path.join(root, file)) as { tree?: unknown };
 	for (const mount of pathsIn(tree)) {
 		const target = path.join(root, path.dirname(file), mount.path);
 		const inside = path.relative(root, target).split(path.sep);
