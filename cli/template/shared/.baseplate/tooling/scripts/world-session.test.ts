@@ -249,19 +249,43 @@ function makeGame() {
 	fs.mkdirSync(path.join(dir, "build"));
 	fs.writeFileSync(path.join(dir, "world", "a.rbxm"), "a");
 	fs.writeFileSync(path.join(dir, "game.project.json"), JSON.stringify(GAME));
-	fs.writeFileSync(path.join(dir, "make.luau"), MAKE_PLACE);
 	return dir;
 }
 
-function build(dir: string, stray = false, env: Record<string, string> = {}) {
-	assert.equal(session(dir, "open").status, 0);
+const places = new Map<string, Buffer>();
+
+/** Writes the place with what `holds` names in it, which Lune makes once. */
+function savePlace(dir: string, holds: Record<string, string> = {}) {
+	const file = path.join(dir, worldPlace(dir));
+	const key = Object.keys(holds).join();
+	const made = places.get(key);
+	if (made !== undefined) return fs.writeFileSync(file, made);
+	fs.writeFileSync(path.join(dir, "make.luau"), MAKE_PLACE);
 	const lune = spawnSync("lune", ["run", "make"], {
 		cwd: dir,
 		encoding: "utf8",
-		env: { ...process.env, PLACE: worldPlace(dir), ...(stray ? { STRAY: "1" } : {}), ...env },
+		env: { ...process.env, PLACE: worldPlace(dir), ...holds },
 	});
 	assert.equal(lune.status, 0, lune.stderr);
+	places.set(key, fs.readFileSync(file));
+}
+
+function build(dir: string) {
+	assert.equal(session(dir, "open").status, 0);
+	savePlace(dir);
 	assert.equal(session(dir, "built").status, 0);
+}
+
+/** A game whose place a session built, without running the session. */
+function builtGame(holds: Record<string, string> = {}, dir = makeGame()) {
+	savePlace(dir, holds);
+	const place = fs.statSync(path.join(dir, worldPlace(dir))).mtimeMs;
+	fs.mkdirSync(path.join(dir, ".forge"));
+	fs.writeFileSync(
+		path.join(dir, ".forge", "world-stamp.json"),
+		JSON.stringify({ world: hashDirectory(path.join(dir, "world")), place }),
+	);
+	return dir;
 }
 
 test("a session builds the place, syncs it, and refuses a syncback once world/ moved", () => {
@@ -269,7 +293,7 @@ test("a session builds the place, syncs it, and refuses a syncback once world/ m
 	try {
 		build(dir);
 		assert.equal(session(dir, "before-syncback").status, 0, "a place with only mapped content may sync");
-		assert.equal(session(dir, "synced").status, 0);
+		assert.equal(session(dir, "synced", { BASEPLATE_NO_WORLD_SCAN: "1" }).status, 0);
 
 		fs.writeFileSync(path.join(dir, "world", "b.rbxm"), "pulled");
 		const refused = session(dir, "before-syncback");
@@ -316,7 +340,6 @@ test("in a multi-place game, a build records both worlds, and a change to the sh
 		fs.writeFileSync(path.join(shared, "default.project.json"), "{}");
 		fs.writeFileSync(path.join(shared, "s.rbxm"), "s");
 		fs.writeFileSync(path.join(dir, "game.project.json"), JSON.stringify(GAME));
-		fs.writeFileSync(path.join(dir, "make.luau"), MAKE_PLACE);
 		build(dir);
 		const stamp = JSON.parse(fs.readFileSync(path.join(dir, ".forge", "world-stamp.json"), "utf8"));
 		const tree = (args: string[]) =>
@@ -346,9 +369,8 @@ test("a syncback refuses a place no session built", () => {
 });
 
 test("a syncback refuses content nothing maps, in a mapped service's folders and in a service with no mapping", () => {
-	const dir = makeGame();
+	const dir = builtGame({ STRAY: "1" });
 	try {
-		build(dir, true);
 		const refused = session(dir, "before-syncback");
 		assert.equal(refused.status, 1);
 		assert.match(refused.output, /ReplicatedStorage\.Stray \(Folder\)/);
@@ -361,9 +383,8 @@ test("a syncback refuses content nothing maps, in a mapped service's folders and
 });
 
 test("a syncback refuses names that differ only in capitals, which are one file", () => {
-	const dir = makeGame();
+	const dir = builtGame({ TWINS: "1" });
 	try {
-		build(dir, false, { TWINS: "1" });
 		const refused = session(dir, "before-syncback");
 		assert.equal(refused.status, 1);
 		assert.match(refused.output, /ReplicatedStorage\.Assets\.Rock and rock \(2 of them\)/);
@@ -373,9 +394,8 @@ test("a syncback refuses names that differ only in capitals, which are one file"
 });
 
 test("a sync says once which settings of a service nothing maps it leaves out, and still syncs", () => {
-	const dir = makeGame();
+	const dir = builtGame({ SETTING: "1" });
 	try {
-		build(dir, false, { SETTING: "1" });
 		const scanned = session(dir, "before-syncback");
 		assert.equal(scanned.status, 0, scanned.output);
 		assert.match(scanned.output, /Players\.RespawnTime = 9\n/);
@@ -402,7 +422,7 @@ test("settingsMessage gives the line that maps each service", () => {
 });
 
 test("a syncback refuses a script kept in Studio under a service the code's folder is mounted on, as in a Rojo-layout game", () => {
-	const dir = makeGame();
+	const dir = builtGame({ KEPT: "1" });
 	try {
 		const tree = {
 			...GAME.tree,
@@ -411,7 +431,6 @@ test("a syncback refuses a script kept in Studio under a service the code's fold
 		fs.writeFileSync(path.join(dir, "game.project.json"), JSON.stringify({ tree }));
 		fs.mkdirSync(path.join(dir, "src", "server"), { recursive: true });
 		fs.writeFileSync(path.join(dir, "src", "server", "Main.server.luau"), "");
-		build(dir, false, { KEPT: "1" });
 		const refused = session(dir, "before-syncback");
 		assert.equal(refused.status, 1);
 		assert.match(refused.output, /ServerScriptService\.KeptInStudio \(Script\)/);
@@ -448,9 +467,8 @@ function makeRojoGame() {
 }
 
 test("a syncback refuses a script kept in Studio's StarterPlayerScripts, where the world maps StarterPlayer, and not what the code or the world holds", () => {
-	const dir = makeRojoGame();
+	const dir = builtGame({ KEPT_CLIENT: "1" }, makeRojoGame());
 	try {
-		build(dir, false, { KEPT_CLIENT: "1" });
 		const refused = session(dir, "before-syncback");
 		assert.equal(refused.status, 1);
 		assert.match(refused.output, /StarterPlayer\.StarterPlayerScripts\.KeptInStudio \(LocalScript\)/);
@@ -461,9 +479,8 @@ test("a syncback refuses a script kept in Studio's StarterPlayerScripts, where t
 });
 
 test("a syncback may run when StarterPlayer holds only what the code and the world map", () => {
-	const dir = makeRojoGame();
+	const dir = builtGame({}, makeRojoGame());
 	try {
-		build(dir);
 		assert.equal(session(dir, "before-syncback").status, 0);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
@@ -492,9 +509,8 @@ for (const [folder, file] of [["server", "Main.server.luau"], ["client", "Main.c
 }
 
 test("a syncback compiles the code first when the folders it is mounted from aren't there, so what it makes is not reported", () => {
-	const dir = makeRojoGame();
+	const dir = builtGame({ KEPT_CLIENT: "1", KEPT: "1" }, makeRojoGame());
 	try {
-		build(dir, false, { KEPT_CLIENT: "1", KEPT: "1" });
 		fs.rmSync(path.join(dir, "out"), { recursive: true });
 		const refused = session(dir, "before-syncback", fakeCompiler(dir));
 		assert.equal(refused.status, 1);
@@ -508,9 +524,8 @@ test("a syncback compiles the code first when the folders it is mounted from are
 });
 
 test("a syncback doesn't compile when the folders are there, and stops when the compile fails", () => {
-	const dir = makeRojoGame();
+	const dir = builtGame({}, makeRojoGame());
 	try {
-		build(dir);
 		const bin = fakeCompiler(dir);
 		assert.equal(session(dir, "before-syncback", bin).status, 0);
 		assert.equal(fs.existsSync(path.join(dir, "compiled.log")), false);
@@ -542,9 +557,8 @@ test("a rebuild waits for Studio's saved edits to be synced back, and stops when
 });
 
 test("after a merge, forge's syncback is undone, the session keeps its base, and the sync reports it once", () => {
-	const dir = makeGame();
+	const dir = builtGame();
 	try {
-		build(dir);
 		const stampFile = path.join(dir, ".forge", "world-stamp.json");
 		const before = JSON.parse(fs.readFileSync(stampFile, "utf8"));
 		fs.mkdirSync(path.join(dir, ".forge", "world-merged", "0"), { recursive: true });
@@ -584,9 +598,8 @@ test("the place is named after the checkout, and the place in a multi-place game
 });
 
 test("a merged world a stopped sync left behind is put back before a rebuild, without deleting files added since", () => {
-	const dir = makeGame();
+	const dir = builtGame();
 	try {
-		build(dir);
 		fs.mkdirSync(path.join(dir, ".forge", "world-merged", "0"), { recursive: true });
 		fs.writeFileSync(path.join(dir, ".forge", "world-merged", "0", "a.rbxm"), "merged");
 		fs.writeFileSync(path.join(dir, ".forge", "world-merged", "0", "pulled.rbxm"), "pulled");
@@ -617,7 +630,6 @@ test("in a multi-place game, a place's sync waits for another place's to finish,
 		fs.writeFileSync(path.join(dir, "world", "a.rbxm"), "a");
 		fs.writeFileSync(path.join(shared, "default.project.json"), "{}");
 		fs.writeFileSync(path.join(dir, "game.project.json"), JSON.stringify(GAME));
-		fs.writeFileSync(path.join(dir, "make.luau"), MAKE_PLACE);
 		build(dir);
 		const lockFile = path.join(top, ".forge", "world-sync.lock");
 		fs.mkdirSync(path.dirname(lockFile), { recursive: true });
@@ -630,7 +642,7 @@ test("in a multi-place game, a place's sync waits for another place's to finish,
 		fs.writeFileSync(lockFile, JSON.stringify({ owner: arena, at: Date.now() - 10 * 60_000 }));
 		assert.equal(session(dir, "before-syncback").status, 0, "a lock left by a sync that died is taken over");
 		assert.equal(JSON.parse(fs.readFileSync(lockFile, "utf8")).owner, dir);
-		assert.equal(session(dir, "synced").status, 0);
+		assert.equal(session(dir, "synced", { BASEPLATE_NO_WORLD_SCAN: "1" }).status, 0);
 		assert.equal(fs.existsSync(lockFile), false, "the sync lets go of the lock when it's done");
 	} finally {
 		fs.rmSync(top, { recursive: true, force: true });
@@ -644,12 +656,7 @@ test("a syncback that fires right after a session's build, before the build's ho
 		const early = session(dir, "before-syncback");
 		assert.equal(early.status, 1, "nothing is built yet");
 		assert.match(early.output, /still being built/);
-		const lune = spawnSync("lune", ["run", "make"], {
-			cwd: dir,
-			encoding: "utf8",
-			env: { ...process.env, PLACE: worldPlace(dir) },
-		});
-		assert.equal(lune.status, 0, lune.stderr);
+		savePlace(dir);
 		const synced = session(dir, "before-syncback");
 		assert.equal(synced.status, 0, synced.output);
 		assert.match(fs.readFileSync(path.join(dir, ".forge", "world-stamp.json"), "utf8"), /"world":/);
