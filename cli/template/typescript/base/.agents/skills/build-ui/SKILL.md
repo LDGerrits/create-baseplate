@@ -11,7 +11,8 @@ The UI is React, from `@rbxts/react`. After starting Flamework, `src/client/runt
 
 A story, `<component>.story.tsx` beside its component, renders it alone with `CreateReactStory` from `@rbxts/ui-labs`, and gives it what it shows through its controls. Copy one that's there. Give a component each state it shows (open, empty, a count) as a prop, so a story's controls reach it and its picture shows it.
 
-- A story renders inside a `Frame`, so a provider, or a component whose root is a `ScreenGui`, draws nothing there.
+- A story renders inside a `Frame`, so a component whose root is a `ScreenGui` draws nothing there.
+- Put the providers the component reads around it. Without `<RemProvider>`, `useRem` gives the same sizes at every `--viewport`, so a phone's picture shows them too large.
 
 ## Look at it
 
@@ -21,7 +22,7 @@ A story, `<component>.story.tsx` beside its component, renders it alone with `Cr
 - **Clicks and keys:** `mise run ui --story <path>.story.tsx --actions '[{"type":"click","node":"<key>","t":0.2}]'` prints what the story printed and the picture's path. Actions also take `key`, `text`, `drag` and `wheel`, aimed at a node's name or `x`, `y`. A node is named after its React key; a failed action lists the names there are.
 - **Before and after:** `mise run ui diff HEAD --story <path>.story.tsx` renders it at both and writes `diff.png`. Show the user both pictures when you change how an existing component looks.
 - **Screen size:** `--viewport 844x390`, any size (that one is a phone's). The picture is taken after 1 s; `--time 0.2` catches what has faded by then. `mise run ui -- --help` lists every option.
-- **Fonts:** r-interface needs Roblox Studio's fonts to draw text; outside Windows and WSL, see `.env.example` for the variable to set. Without them the pictures have no text: judge layout, size and overlap.
+- **Fonts:** r-interface takes Roblox's fonts from the Roblox Studio on this machine; without one, see `.env.example` for the variable to set. Without them the pictures have no text: judge layout, size and overlap.
 
 ## React in roblox-ts
 

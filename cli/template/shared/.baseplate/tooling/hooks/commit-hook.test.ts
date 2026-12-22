@@ -21,9 +21,12 @@ test("the commit hook installs the packages before its script, and finds mise of
 	const commit = () =>
 		spawnSync(path.join(bin, "sh"), [HOOK], { encoding: "utf8", env: { PATH: bin, HOME: home }, cwd: home });
 	try {
-		const missing = commit();
-		assert.equal(missing.status, 1);
-		assert.match(missing.stderr, /mise isn't on this git client's PATH.*Install it/);
+		// The hook finds Homebrew's mise wherever PATH points.
+		if (!fs.existsSync("/opt/homebrew/bin/mise")) {
+			const missing = commit();
+			assert.equal(missing.status, 1);
+			assert.match(missing.stderr, /mise isn't on this git client's PATH.*Install it/);
+		}
 
 		fs.mkdirSync(path.join(home, ".local/bin"), { recursive: true });
 		fs.writeFileSync(path.join(home, ".local/bin/mise"), '#!/bin/sh\necho "$*"\n', { mode: 0o755 });

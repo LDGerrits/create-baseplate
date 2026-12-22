@@ -165,6 +165,7 @@
 /*/base/.cursor/rules/upgrade.mdc
 /*/base/.cursor/rules/write-tests.mdc
 /*/base/.gemini/settings.json
+/*/base/.githooks/.gitignore
 /*/base/.githooks/pre-commit
 /*/base/.github/hooks/checks.json
 /*/base/.github/instructions/build-ui.instructions.md

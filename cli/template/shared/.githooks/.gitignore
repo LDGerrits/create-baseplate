@@ -1,0 +1,5 @@
+# Git LFS writes these here once the game has source art. Each clone gets its own.
+/post-checkout
+/post-commit
+/post-merge
+/pre-push

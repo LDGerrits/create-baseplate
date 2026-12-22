@@ -31,7 +31,7 @@ mise run play "key W 2" "shot walked"           # walk for 2 s, then take a pict
 mise run play "click Buy" "server return game.Players:GetPlayers()[1].Name"
 ```
 
-Each argument is one action: `wait`, `key`, `click`, `touch`, `type`, `shot`, or `server` and `client` to run code on either side. Five minutes of play take about ten seconds.
+Each argument is one action: `wait`, `key`, `click`, `drag`, `touch`, `type`, `shot`, or `server` and `client` to run code on either side. Five minutes of play take about ten seconds.
 
 The check does a short version on its own: it starts the game and fails on any error in the first five seconds.
 

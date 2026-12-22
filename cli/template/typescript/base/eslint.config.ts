@@ -80,6 +80,8 @@ export default defineConfig(
 			],
 			"@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
 			"@typescript-eslint/no-extraneous-class": "off",
+			// `for (const _ of $range(1, 3))` repeats something three times.
+			"@typescript-eslint/no-unused-vars": ["error", { varsIgnorePattern: "^_$" }],
 			"react-x/set-state-in-effect": "off",
 			// Flags setters in an Event table, such as Activated, as if they ran during render.
 			"react-x/set-state-in-render": "off",

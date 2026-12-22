@@ -9,10 +9,9 @@ describe("CurrencyService", () => {
 		const first = fakePlayer();
 		const second = fakePlayer();
 
-		currency.add(first, 10);
-		currency.add(first, 10);
+		for (const _ of $range(1, 3)) currency.add(first, 10);
 
-		expect(currency.getCoins(first)).toBe(20);
+		expect(currency.getCoins(first)).toBe(30);
 		expect(currency.getCoins(second)).toBe(0);
 	});
 

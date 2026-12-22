@@ -361,6 +361,30 @@ export function findStudio(host: DoctorHost): Studio {
 	return { installed: false, plugins: undefined };
 }
 
+function pluginCheck(host: DoctorHost, plugins: string): Check {
+	const install = host.isWsl() ? `Install it in Windows' Studio: ${ROJO_DOCS}` : "mise x -- rojo plugin install";
+	const installed = host.readDir(plugins);
+	const found = PLUGIN_FILES.find((file) => installed.includes(file));
+	if (found === undefined) {
+		return warn(
+			"rojo-plugin",
+			`Rojo's Studio plugin isn't in ${plugins}. A copy installed from the Creator Store isn't seen here.`,
+			install,
+		);
+	}
+	const model = host.run("rbx-merge", ["textconv", path.join(plugins, found)], host.root);
+	const theirs = /StringValue "Version"\s+Value = "([\w.-]+)/.exec(model.stdout)?.[1];
+	const ours = /^Rojo (\S+)/m.exec(host.run("rojo", ["--version"], host.root).stdout)?.[1];
+	if (theirs === undefined || ours === undefined || theirs === ours) {
+		return ok("rojo-plugin", `Rojo's Studio plugin is installed (${found})`);
+	}
+	return warn(
+		"rojo-plugin",
+		`Rojo's Studio plugin is version ${theirs} and this game's Rojo is ${ours}, so Studio may not connect to it. Every project uses that plugin.`,
+		`${install}${host.isWsl() ? "" : ","} then restart Studio`,
+	);
+}
+
 export function studioChecks(host: DoctorHost): Check[] {
 	const studio = findStudio(host);
 	if (host.platform === "linux" && !host.isWsl()) {
@@ -377,18 +401,7 @@ export function studioChecks(host: DoctorHost): Check[] {
 			),
 		];
 	}
-	const plugins = host.readDir(studio.plugins);
-	const found = PLUGIN_FILES.find((file) => plugins.includes(file));
-	return [
-		ok("studio", `Roblox Studio is installed (${studio.where})`),
-		found !== undefined
-			? ok("rojo-plugin", `Rojo's Studio plugin is installed (${found})`)
-			: warn(
-					"rojo-plugin",
-					`Rojo's Studio plugin isn't in ${studio.plugins}. A copy installed from the Creator Store isn't seen here.`,
-					host.isWsl() ? `Install it in Windows' Studio: ${ROJO_DOCS}` : "mise x -- rojo plugin install",
-				),
-	];
+	return [ok("studio", `Roblox Studio is installed (${studio.where})`), pluginCheck(host, studio.plugins)];
 }
 
 type Tool = "claude" | "codex" | "cursor" | "gemini";

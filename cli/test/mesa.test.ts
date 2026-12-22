@@ -6,6 +6,8 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 const script = new URL("../template/shared/.baseplate/tooling/scripts/mesa.sh", import.meta.url).pathname;
+// The script uses GNU tools, which macOS doesn't have.
+const linux = { skip: process.platform !== "linux" };
 const temps: string[] = [];
 after(() => {
 	for (const dir of temps) fs.rmSync(dir, { recursive: true, force: true });
@@ -54,14 +56,14 @@ echo "dpkg $*" >> "${root}/calls"
 	return { debs, install, calls };
 }
 
-test("a first install comes from the network and keeps the downloaded packages", () => {
+test("a first install comes from the network and keeps the downloaded packages", linux, () => {
 	const { debs, install, calls } = machine();
 	assert.equal(install().status, 0);
 	assert.match(calls(), /install -y -q --no-install-recommends mesa-vulkan-drivers/);
 	assert.deepEqual(fs.readdirSync(debs), ["mesa.deb"]);
 });
 
-test("with the packages cached it installs them and downloads nothing", () => {
+test("with the packages cached it installs them and downloads nothing", linux, () => {
 	const { debs, install, calls } = machine();
 	fs.mkdirSync(debs, { recursive: true });
 	fs.writeFileSync(path.join(debs, "mesa.deb"), "deb");
@@ -71,7 +73,7 @@ test("with the packages cached it installs them and downloads nothing", () => {
 	assert.doesNotMatch(calls(), /mesa-vulkan-drivers/);
 });
 
-test("cached packages that don't install fall back to the network install", () => {
+test("cached packages that don't install fall back to the network install", linux, () => {
 	const { debs, install, calls } = machine();
 	fs.mkdirSync(debs, { recursive: true });
 	fs.writeFileSync(path.join(debs, "old.deb"), "deb");
@@ -79,7 +81,7 @@ test("cached packages that don't install fall back to the network install", () =
 	assert.match(calls(), /mesa-vulkan-drivers/);
 });
 
-test("the cache key names the package and the runner image", () => {
+test("the cache key names the package and the runner image", linux, () => {
 	const key = spawnSync("sh", [script, "key"], {
 		encoding: "utf8",
 		env: { ...process.env, ImageOS: "ubuntu24", ImageVersion: "20261101.1" },
