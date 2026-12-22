@@ -65,8 +65,16 @@ const HINTS: [RegExp, string][] = [
 		"an `a and b and c` chain keeps every operand's type: narrow with `if` statements instead.",
 	],
 ];
-const hints = (lines: string[]) =>
-	HINTS.filter(([pattern]) => lines.some((line) => pattern.test(line))).map(([, hint]) => hint);
+function hints(lines: string[]): string[] {
+	const packages = lines.flatMap(
+		(line) => /^(.*\(\d+,)\d+\): \w+: Unknown require: \S*Packages\//.exec(line)?.[1] ?? [],
+	);
+	const others = lines.filter((line) => !packages.some((place) => line.startsWith(place)));
+	return [
+		...(packages.length > 0 ? ["a package has to be listed in wally.toml; then run `mise run install`."] : []),
+		...HINTS.filter(([pattern]) => others.some((line) => pattern.test(line))).map(([, hint]) => hint),
+	];
+}
 
 const run = spawn.sync(
 	"luau-lsp",

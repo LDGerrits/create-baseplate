@@ -7,7 +7,7 @@ import { render, runDoctor, summary } from "../src/commands/doctor/doctor-comman
 import type { Check } from "../src/domain/doctor/check.ts";
 import { diagnose } from "../src/domain/doctor/diagnose.ts";
 import type { Host } from "../src/domain/doctor/host.ts";
-import { agentCheck, miseCheck, nodeCheck, platformCheck } from "../src/domain/doctor/machine.ts";
+import { agentCheck, miseCheck, nodeCheck, platformCheck, windowsDriveProblem } from "../src/domain/doctor/machine.ts";
 import { findStudio, studioChecks } from "../src/domain/doctor/studio.ts";
 import { CLI, create, tempDir, test } from "./helpers.ts";
 
@@ -257,4 +257,12 @@ test("create-baseplate doctor runs, lists in help, and ./doctor still creates a 
 	const made = create(dir, "./doctor", "--language", "luau", "--no-git");
 	assert.equal(made.status, 0, made.stdout + made.stderr);
 	assert.ok(fs.existsSync(path.join(dir, "doctor", ".baseplate", "project.json")));
+});
+
+test("a game on a Windows drive is slow from WSL alone", () => {
+	const wsl = { isWsl: () => true };
+	assert.match(windowsDriveProblem(wsl, "/mnt/c/games/shop") ?? "", /^\/mnt\/c\/games\/shop is on a Windows drive/);
+	assert.equal(windowsDriveProblem(wsl, "/home/ada/games/shop"), undefined);
+	assert.equal(windowsDriveProblem(wsl, "/mnt/data/shop"), undefined, "a disk of WSL's own");
+	assert.equal(windowsDriveProblem({ isWsl: () => false }, "/mnt/c/games/shop"), undefined);
 });

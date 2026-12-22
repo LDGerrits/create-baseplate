@@ -81,8 +81,16 @@ function unthrottledRemotes(files: Map<string, string>): string[] {
 	for (const [file, original] of files) {
 		const code = luauCode(original);
 		const create = /\bRemo\.createRemotes\s*\(/.exec(code);
-		if (create === null) continue;
 		const lineOf = (at: number) => code.slice(0, at).split("\n").length;
+		if (create === null) {
+			const other = /\.\s*createRemotes\b/.exec(code);
+			if (other !== null) {
+				problems.push(
+					`${file}:${lineOf(other.index)}: the check only reads which remotes are throttled from a call written \`Remo.createRemotes({ ... })\`, with \`local Remo = require(...)\`. Write this one so.`,
+				);
+			}
+			continue;
+		}
 		const lines = original.split("\n");
 		const trusted = (at: number) =>
 			TRUSTS.test(lines[lineOf(at) - 2] ?? "") || TRUSTS.test(lines[lineOf(at) - 1] ?? "");

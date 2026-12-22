@@ -6,20 +6,29 @@ const TRUSTS = /\/\/\s*trusts-client:\s*\S/;
 export function unguardedRemotes(sources: Map<string, string>): string[] {
 	const errors: string[] = [];
 	for (const [file, text] of sources) {
-		for (const call of text.matchAll(/\b(\w+)\.createServer\s*\(/g)) {
-			const network = call[1] ?? "";
+		const code = typescriptCode(text);
+		for (const taken of code.matchAll(/\bOnServer(?:Event|Invoke)\b/g)) {
+			const line = code.slice(0, taken.index).split("\n").length;
+			errors.push(
+				`${file}:${line}: ${taken[0]} takes what clients send with no type check or middleware. Declare the remote with Flamework's Networking.createEvent or Networking.createFunction, in a module both sides import, and connect to it.`,
+			);
+		}
+		for (const call of code.matchAll(/(\w+|\))\s*\.\s*createServer\s*\(/g)) {
+			const inline = call[1] === ")";
+			const network = inline ? "Networking.createEvent<…>()" : (call[1] ?? "");
 			const open = (call.index ?? 0) + call[0].length - 1;
 			const config = text.slice(open, closing(text, open) + 1);
 			const lineBefore = text.slice(0, call.index).split("\n").at(-2) ?? "";
 			if (TRUSTS.test(config) || TRUSTS.test(lineBefore)) continue;
 
-			const definition = findNetwork(sources, file, text, network);
-			if (definition === undefined) {
-				if (network.endsWith("Network")) {
-					errors.push(
-						`${file}: can't find where ${network} is created, so the check can't tell which of its remotes need middleware. Import it by name from the shared <feature>-network.ts that calls Networking.createEvent or Networking.createFunction.`,
-					);
-				}
+			const definition = inline
+				? created(file, code.slice(0, call.index), "")
+				: findNetwork(sources, file, text, network);
+			const remotes = definition && clientToServer(sources.get(definition.file) ?? "", definition.type);
+			if (definition === undefined || remotes === undefined) {
+				errors.push(
+					`${file}: can't read which remotes ${network}.createServer takes from clients, so the check can't tell which need middleware. Create it as \`export const ShopNetwork = Networking.createEvent<ClientToServer, ServerToClient>()\` (or createFunction) in a shared module, with every remote in that file's ClientToServer interface, and import it by name.`,
+				);
 				continue;
 			}
 			if (/\brateLimit\s*\(\s*(?:0+(?:\.0*)?|\.0+)\s*[,)]/.test(config)) {
@@ -28,7 +37,7 @@ export function unguardedRemotes(sources: Map<string, string>): string[] {
 				);
 			}
 			const guarded = new Set(middlewareKeys(config));
-			for (const remote of clientToServer(definition.text, definition.interfaceName)) {
+			for (const remote of remotes) {
 				if (guarded.has(remote) || trustedHandler(text, remote)) continue;
 				errors.push(
 					`${file}: ${network}.createServer takes "${remote}" from clients (${definition.file}) with no middleware, so a client can send it as often as it likes. Give it middleware that rate-limits it, \`middleware: { ${remote}: [<a rate limiter>] }\` (a \`Networking.EventMiddleware\` that drops a player's calls that come too soon after the last), and validate the request in the service; or, if any client may send it freely, put \`// trusts-client: <why>\` on the line above its handler.`,
@@ -99,23 +108,31 @@ function findNetwork(sources: Map<string, string>, file: string, text: string, n
 			candidates.push({ file: at, name: imported });
 	}
 	for (const candidate of candidates) {
-		const definition = sources.get(candidate.file);
-		if (definition === undefined) continue;
-		const created = new RegExp(
-			`\\b${candidate.name}\\s*=\\s*Networking\\.create(?:Event|Function)\\s*<\\s*(\\w+)`,
-		).exec(definition);
-		if (created?.[1] !== undefined) {
-			return { file: candidate.file, text: definition, interfaceName: created[1] };
-		}
+		const definition = created(candidate.file, sources.get(candidate.file) ?? "", `\\b${candidate.name}\\s*=\\s*`);
+		if (definition !== undefined) return definition;
 	}
 	return undefined;
 }
 
-function clientToServer(text: string, name: string): string[] {
-	const start = new RegExp(`\\b(?:interface\\s+${name}\\b[^{]*|type\\s+${name}\\s*=\\s*)\\{`).exec(text);
-	if (start === null) return [];
-	const open = start.index + start[0].length - 1;
-	const body = flatten(text.slice(open + 1, closing(text, open)));
+/** The last network `text` creates after `before`, and where its first type argument, what clients send, starts. */
+function created(file: string, text: string, before: string) {
+	const last = [
+		...text.matchAll(new RegExp(`${before}Networking\\s*\\.\\s*create(?:Event|Function)\\s*<\\s*`, "g")),
+	].at(-1);
+	return last && { file, type: last.index + last[0].length };
+}
+
+/** The remotes the type at `type` lists itself, or undefined when it takes some from another type. */
+function clientToServer(text: string, type: number): string[] | undefined {
+	const name = /^\w+(?=\s*[,>])/.exec(text.slice(type))?.[0];
+	const start =
+		name === undefined
+			? undefined
+			: new RegExp(`\\b(?:interface\\s+${name}\\s*|type\\s+${name}\\s*=\\s*)\\{`).exec(text);
+	const open = start ? start.index + start[0].length - 1 : type;
+	const end = closing(text, open);
+	if (text[open] !== "{" || /^\s*&/.test(text.slice(end + 1))) return undefined;
+	const body = flatten(text.slice(open + 1, end));
 	return body
 		.split(/[;,\n]/)
 		.flatMap((member) => /^\s*(?:readonly\s+)?["']?(\w+)["']?\??\s*[(<:]/.exec(member)?.[1] ?? []);

@@ -53,6 +53,27 @@ const section = (settings: Record<string, unknown>, name: string | undefined): u
 					settings,
 				) ?? null);
 
+/** Runs `work` with a language server, and fails when the server stops first or `timeoutMs` pass. */
+async function whileUp<T>(child: ChildProcess, name: string, timeoutMs: number, work: () => Promise<T>): Promise<T> {
+	const down = new Promise<never>((_, reject) => {
+		// Writing to a server that stopped fails too, and says less than its exit.
+		child.stdin?.on("error", () => {});
+		child.once("error", reject);
+		child.once("exit", (code, signal) =>
+			reject(new Error(`${name} stopped before it finished (${signal ?? `exit ${code}`}).`)),
+		);
+		setTimeout(
+			() => reject(new Error(`${name} gave no diagnostics for some files in ${timeoutMs / 1000} s.`)),
+			timeoutMs,
+		).unref();
+	});
+	try {
+		return await Promise.race([work(), down]);
+	} finally {
+		child.kill();
+	}
+}
+
 /**
  * Opens `files` in a language server as an editor does and returns the errors it shows in them: by
  * pull where the server offers it, else from what it publishes, once every file has had its turn.
@@ -68,6 +89,7 @@ export async function errorsIn(
 		stdio: ["pipe", "pipe", "ignore"],
 	});
 	const published = new Map<string, Diagnostic[]>();
+	let onPublished = () => {};
 	const waiting = new Map<number, (message: Message) => void>();
 	let nextId = 0;
 	const send = (message: Message) => {
@@ -104,6 +126,7 @@ export async function errorsIn(
 		if (message.method === "textDocument/publishDiagnostics") {
 			const { uri, diagnostics } = message.params as { uri: string; diagnostics: Parameters<typeof toDiagnostics>[1] };
 			published.set(uri, toDiagnostics(uri, diagnostics));
+			onPublished();
 		} else if (message.method !== undefined && message.id !== undefined) {
 			const items = (message.params as { items?: { section?: string }[] } | undefined)?.items ?? [];
 			send({
@@ -117,24 +140,17 @@ export async function errorsIn(
 		}
 	});
 	const root = pathToFileURL(server.cwd).href;
-	const deadline = Date.now() + timeoutMs;
-	try {
-		const init = await Promise.race([
-			request("initialize", {
-				processId: process.pid,
-				rootUri: root,
-				workspaceFolders: [{ uri: root, name: "game" }],
-				capabilities: {
-					workspace: { configuration: true, didChangeWatchedFiles: { dynamicRegistration: true } },
-					textDocument: { publishDiagnostics: {}, diagnostic: {}, synchronization: {} },
-				},
-				initializationOptions: server.initializationOptions ?? {},
-			}),
-			new Promise<never>((_, reject) => {
-				child.once("error", reject);
-				child.once("exit", (code) => reject(new Error(`${server.command} exited with ${code} before it started`)));
-			}),
-		]);
+	return whileUp(child, server.command, timeoutMs, async () => {
+		const init = await request("initialize", {
+			processId: process.pid,
+			rootUri: root,
+			workspaceFolders: [{ uri: root, name: "game" }],
+			capabilities: {
+				workspace: { configuration: true, didChangeWatchedFiles: { dynamicRegistration: true } },
+				textDocument: { publishDiagnostics: {}, diagnostic: {}, synchronization: {} },
+			},
+			initializationOptions: server.initializationOptions ?? {},
+		});
 		send({ method: "initialized", params: {} });
 		send({ method: "workspace/didChangeConfiguration", params: { settings } });
 		const uris = files.map((file) => pathToFileURL(file).href);
@@ -156,15 +172,7 @@ export async function errorsIn(
 		if (pull !== undefined) {
 			const errors: Diagnostic[] = [];
 			for (const uri of uris) {
-				const answer = await Promise.race([
-					request("textDocument/diagnostic", { textDocument: { uri } }),
-					new Promise<never>((_, reject) =>
-						setTimeout(
-							() => reject(new Error(`${server.command} gave no diagnostics for ${uri}`)),
-							Math.max(0, deadline - Date.now()),
-						).unref(),
-					),
-				]);
+				const answer = await request("textDocument/diagnostic", { textDocument: { uri } });
 				errors.push(
 					...toDiagnostics(
 						uri,
@@ -174,15 +182,14 @@ export async function errorsIn(
 			}
 			return errors;
 		}
-		while (uris.some((uri) => !published.has(uri))) {
-			if (Date.now() > deadline)
-				throw new Error(`${server.command} gave no diagnostics for some files in ${timeoutMs / 1000} s`);
-			await new Promise((resolve) => setTimeout(resolve, 50));
-		}
+		await new Promise<void>((resolve) => {
+			onPublished = () => {
+				if (uris.every((uri) => published.has(uri))) resolve();
+			};
+			onPublished();
+		});
 		return [...published.values()].flat();
-	} finally {
-		child.kill();
-	}
+	});
 }
 
 function readMessages(child: ChildProcess, onMessage: (message: Message) => void) {
@@ -240,18 +247,10 @@ export async function tsserverErrors(server: string, cwd: string, files: string[
 	});
 	for (const file of files) send("open", { file, projectRootPath: cwd });
 	const last = send("geterr", { files, delay: 0 });
-	try {
-		await Promise.race([
-			new Promise<void>((resolve) => {
-				done = resolve;
-			}),
-			new Promise<never>((_, reject) => {
-				setTimeout(() => reject(new Error(`tsserver gave no diagnostics in ${timeoutMs / 1000} s`)), timeoutMs).unref();
-				child.once("error", reject);
-			}),
-		]);
+	return whileUp(child, "tsserver", timeoutMs, async () => {
+		await new Promise<void>((resolve) => {
+			done = resolve;
+		});
 		return [...errors.values()];
-	} finally {
-		child.kill();
-	}
+	});
 }

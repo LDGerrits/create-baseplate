@@ -97,6 +97,16 @@ test("lets a Remo remote through when the line above says why it trusts the clie
 	assert.deepEqual(remoProblems(trusted), []);
 });
 
+test("flags a createRemotes it can't read rather than passing it unchecked", () => {
+	for (const code of [
+		"local remotes: Remotes = Remo.createRemotes{ buy = Remo.remote(t.integer) }",
+		"local createRemotes = Remo.createRemotes\nlocal remotes: Remotes = createRemotes({})",
+		"local remotes: Remotes = remo.createRemotes({})",
+	]) {
+		assert.match(remoProblems(code).join("\n"), /:1: the check only reads .* written `Remo\.createRemotes/, code);
+	}
+});
+
 test("flags Remo.createRemotes with no Remotes type", () => {
 	const untyped = "local remotes = Remo.createRemotes({\n\tbuy = Remo.remote(t.integer),\n})";
 	assert.match(remoProblems(untyped)[0] ?? "", /:1: Remo\.createRemotes has no Remotes type/);

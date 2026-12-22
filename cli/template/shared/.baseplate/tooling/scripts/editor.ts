@@ -141,7 +141,10 @@ const [luau, ts] = await Promise.all([
 				typescript.map((file) => path.resolve(file)),
 			)
 		: [],
-]);
+]).catch((error: Error): never => {
+	console.error(`[ERROR] ${error.message}`);
+	process.exit(2);
+});
 await ready;
 const errors = [...luau, ...ts];
 for (const error of errors) {

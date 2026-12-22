@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { wallyFolders } from "../lib/game.ts";
+import { wallyPackages } from "../lib/game.ts";
 import { spawnSync } from "../lib/spawn.ts";
 import { luneTypes, robloxTypes, seleneLibrary } from "./luau-types.ts";
 
@@ -164,7 +164,7 @@ if (!process.argv.includes("--types")) {
 		fs.existsSync("wally.toml") &&
 		(packages?.hash !== manifestHash() ||
 			packages.state === "typing" ||
-			wallyFolders(read("wally.toml")).some((folder) => !fs.existsSync(folder)))
+			wallyPackages(read("wally.toml")).some((file) => !fs.existsSync(file)))
 	) {
 		install();
 		writePackages({ hash: manifestHash(), state: "installed" });

@@ -13,7 +13,7 @@ import {
 	recordIn,
 	sideOf,
 	sideOfFile,
-	wallyFolders,
+	wallyPackages,
 } from "./game.ts";
 
 function game(files: Record<string, unknown>, body: (root: string) => void) {
@@ -63,6 +63,9 @@ test("sides come from the service a node sits under", () => {
 		assert.equal(sideOf([service, "x"]), "client");
 	assert.equal(sideOf(["ReplicatedStorage", "Shared"]), "shared");
 	assert.equal(sideOf(["Workspace"]), "shared");
+	assert.equal(sideOf(["ReplicatedStorage", "Client"]), "client");
+	assert.equal(sideOf(["ReplicatedStorage", "ClientData"]), "shared");
+	assert.equal(sideOf(["ServerStorage", "Client"]), "server");
 });
 
 test("a starter's project file: its mounts have the code's sides and no packages", () => {
@@ -566,7 +569,7 @@ test("the record is .baseplate/project.json", () => {
 	});
 });
 
-test("reads the Wally folders a wally.toml needs, whichever quotes its values have", () => {
+test("reads the packages a wally.toml lists, whichever quotes its values have", () => {
 	const toml = `[dependencies]\nRemo = 'littensy/remo@=1.5.3'\n\n[server-dependencies]\n\n[dev-dependencies]\nJest = "jsdotlua/jest@=3.10.0"\n`;
-	assert.deepEqual(wallyFolders(toml), ["Packages", "DevPackages"]);
+	assert.deepEqual(wallyPackages(toml), ["Packages/Remo.lua", "DevPackages/Jest.lua"]);
 });
