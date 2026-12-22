@@ -3,7 +3,7 @@ import fs from "node:fs";
 import module from "node:module";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { type GameModel, gameModel, mappedIn } from "../lib/game.ts";
+import { type GameModel, mappedIn } from "../lib/game.ts";
 import { seleneLibrary } from "../scripts/luau-types.ts";
 import { installPackages } from "./deps.ts";
 import { fixable, type Linted, lintViaServer } from "./eslint-server.ts";
@@ -12,7 +12,7 @@ import { hintsFor } from "./hints.ts";
 import { luauLspLines, seleneProblems, styluaProblems } from "./luau-problems.ts";
 import { type Format, formatArg, languageServerOn, projectRoot } from "./project.ts";
 import { newSkills, sessionOf, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
-import { writtenSourceProblems } from "./source-problems.ts";
+import { modelWith, writtenSourceProblems } from "./source-problems.ts";
 import {
 	changesTree,
 	generatedWrites,
@@ -300,11 +300,11 @@ if (import.meta.main) {
 		if (reply !== undefined) console.log(JSON.stringify(reply));
 		process.exit(0);
 	}
-	const model = gameModel(root);
-	const roots = model.roots;
-	const typeChecks = wantsTypes && (moved || files.some((file) => lints(file, roots)));
 	process.chdir(root);
 	installPackages(root, 20_000);
+	const model = modelWith(root, files);
+	const roots = model.roots;
+	const typeChecks = wantsTypes && (moved || files.some((file) => lints(file, roots)));
 	if (process.env.NODE_COMPILE_CACHE === undefined) {
 		module.enableCompileCache?.(path.join(root, ".baseplate/tooling/node_modules/.cache/node-compile-cache"));
 	}

@@ -57,8 +57,6 @@ Code in `src/` sits in three folders, one for the side it runs on, compiled to `
 - `src/server/runtime.server.ts` starts every Flamework service in a file named `<name>-service.ts` anywhere in `src/server/`, and `src/client/runtime.client.tsx` every controller in `src/client/` named `<name>-controller.ts`, then mounts the UI. Their `Flamework.addPathsGlob` patterns find them by file name, so a new one starts without being imported.
 - `src/client/app.tsx` is the UI root: the screens, in their layers. `src/client/providers.tsx` wraps it in what every screen reads.
 
-A `server`, `client` or `shared` folder inside a side folder is refused.
-
 ## Server and client
 
 Flamework checks the types of what clients send, not whether a request is allowed, and the check fails on a client-to-server remote the server takes without middleware: give each one middleware that limits how often it may come (a `Networking.EventMiddleware`), and check each request in the service (ownership, cost, cooldowns), since a client can send anything. A service depends on another through its constructor: `constructor(private readonly shop: ShopService) {}`.

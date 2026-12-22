@@ -119,7 +119,7 @@ export default defineConfig(
 		},
 	},
 	{
-		files: roots.flatMap((root) => [`${root}/**/shared/*-network.ts`, `${root}/shared/**/*-network.ts`]),
+		files: roots.map((root) => `${root}/**/*-network.ts`),
 		rules: { "@typescript-eslint/no-empty-object-type": ["error", { allowInterfaces: "always" }] },
 	},
 	...sideRestrictions(game),

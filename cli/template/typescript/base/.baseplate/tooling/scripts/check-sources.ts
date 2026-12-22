@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { filesIn, gameModel, mappedIn } from "../lib/game.ts";
 import { stackRuleOn } from "../lib/rules.ts";
-import { mountsByFeature, sideFolderErrors } from "../lib/side-folders.ts";
+import { placementErrors } from "../lib/side-folders.ts";
 import { strayTestErrors } from "../lib/test-rules.ts";
 import {
 	disableErrors,
@@ -41,11 +41,7 @@ for (const file of filesIn(model.root, ["."])) {
 const loaded = model.starter ? loadedByFlamework(texts.values()) : [];
 if (loaded.length > 0) for (const file of sources) errors.push(...startErrors(file, read(file), loaded));
 
-const byFeature = mountsByFeature(
-	model.mounts.map((mount) => mount.path),
-	model.sideRoots,
-);
-errors.push(...sideFolderErrors(sources, sourceRoots, model.sideRoots, byFeature));
+errors.push(...placementErrors(sources, model.mounts, mappedIn(model)));
 
 if (stackRuleOn("remotes", model)) errors.push(...unguardedRemotes(texts));
 errors.push(

@@ -182,8 +182,6 @@ export interface GameModel extends GameSettings {
 	tools: Tools;
 	/** The folders that hold the code that exist: a place's `src`, or the top folder of what its project file mounts. */
 	roots: string[];
-	/** Each of `roots`' `server`, `client` and `shared` folders, the side being the folder. */
-	sideRoots: string[];
 	/** The folders of tests that exist (`tests/`, or a place's). */
 	tests: string[];
 	/** Every file under `roots` and `tests`, from the game's root, without packages and build output. */
@@ -218,8 +216,8 @@ export const isAdopted = (baseplate: unknown): boolean =>
 
 /**
  * The mount that holds a source file, the deepest of those that do, and the file's instance path in
- * the place as the project gives it (a script's own name without its extension, a folder's `init` file
- * as the folder).
+ * the place as the project gives it (a script's own name without its extension, a folder's `init` or, in
+ * TypeScript, `index` file as the folder).
  */
 export function mountOfFile(mounts: Mount[], file: string): { mount: Mount; instance: string[] } | undefined {
 	let best: Mount | undefined;
@@ -230,8 +228,9 @@ export function mountOfFile(mounts: Mount[], file: string): { mount: Mount; inst
 	if (best === undefined) return undefined;
 	const below = file === best.path ? [] : file.slice(best.path.length + 1).split("/");
 	const last = below.at(-1)?.replace(/(\.server|\.client)?\.(luau?|tsx?)$/, "");
+	const folder = /\.tsx?$/.test(file) ? "index" : "init";
 	const names =
-		below.length === 0 ? [] : [...below.slice(0, -1), ...(last === "init" || last === undefined ? [] : [last])];
+		below.length === 0 ? [] : [...below.slice(0, -1), ...(last === folder || last === undefined ? [] : [last])];
 	return { mount: best, instance: [...best.instance, ...names] };
 }
 
@@ -348,6 +347,14 @@ export function pathsIn(tree: unknown, instance: string[] = []): Found[] {
 	];
 }
 
+/** The TypeScript file of a compiled one a project mounts by itself; a folder, or a module written in Luau, as it is. */
+function compiledFrom(root: string, file: string): string {
+	if (!file.endsWith(".luau")) return file;
+	const source = file.replace(/\.luau$/, "").replace(/(^|\/)init(\.server|\.client)?$/, "$1index$2");
+	const written = [".ts", ".tsx"].map((extension) => source + extension);
+	return written.find((at) => fs.existsSync(path.join(root, at))) ?? file;
+}
+
 export function gameModel(root: string = gameRoot()): GameModel {
 	const language = languageOf(root);
 	const places = placesOf(root);
@@ -374,7 +381,10 @@ export function gameModel(root: string = gameRoot()): GameModel {
 				continue;
 			}
 			const inOut = language === "typescript" ? path.posix.relative(outDir, at) : "..";
-			const source = inOut.startsWith("..") || path.posix.isAbsolute(inOut) ? at : path.posix.join(rootDir, inOut);
+			const source =
+				inOut.startsWith("..") || path.posix.isAbsolute(inOut)
+					? at
+					: compiledFrom(root, path.posix.join(rootDir, inOut));
 			mounts.push({ place: place.name, path: source, instance, side, optional });
 		}
 	}
@@ -400,7 +410,6 @@ export function gameModel(root: string = gameRoot()): GameModel {
 		stack: stackOf(root),
 		tools: toolsOf(root),
 		roots,
-		sideRoots: sideRootsOf(roots),
 		tests,
 		files: found,
 		hasSpecs,
@@ -476,9 +485,6 @@ function packageJson(root: string): {
 		return {};
 	}
 }
-
-export const sideRootsOf = (roots: string[]): string[] =>
-	roots.flatMap((root) => (["server", "client", "shared"] as const).map((side) => `${root}/${side}`));
 
 function rootOf(mountPath: string): string {
 	const parts = mountPath.split("/");

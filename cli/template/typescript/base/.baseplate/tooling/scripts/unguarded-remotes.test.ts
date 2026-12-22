@@ -17,11 +17,11 @@ interface ServerToClient {
 export const ShopNetwork = Networking.createEvent<ClientToServer, ServerToClient>();
 `;
 
-function check(server: string, network = NETWORK) {
+function check(server: string, network = NETWORK, folder = "src/features/shop/server") {
 	return unguardedRemotes(
 		new Map([
 			["src/features/shop/shared/shop-network.ts", network],
-			["src/features/shop/server/shop-service.ts", `import { ShopNetwork } from "../shared/shop-network";\n${server}`],
+			[`${folder}/shop-service.ts`, `import { ShopNetwork } from "../shared/shop-network";\n${server}`],
 		]),
 	);
 }
@@ -35,6 +35,11 @@ test("a remote with no middleware fails, and the message says what to do", () =>
 		errors[0] ?? "",
 		/^src\/features\/shop\/server\/shop-service\.ts: .*middleware that rate-limits it, `middleware: \{ click: \[<a rate limiter>\] \}`.*trusts-client/,
 	);
+});
+
+test("the server's folder can have any name", () => {
+	const errors = check("const events = ShopNetwork.createServer({});", NETWORK, "src/features/shop/services");
+	assert.deepEqual(remotes(errors), ["click", "buy", "shop"]);
 });
 
 test("middleware entries guard their remotes, however the config is laid out", () => {
