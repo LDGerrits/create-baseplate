@@ -21,6 +21,8 @@ interface KitEdit {
 	when?: Condition;
 	file: string;
 	from: string;
+	/** Where the replaced text ends, when `from` is only its start. */
+	through?: string;
 	to: string;
 }
 

@@ -98,8 +98,16 @@ for (const { value: language } of languages) {
 					.map((earlier) => earlier.to),
 			];
 			assert.ok(
-				texts.some((text) => text.includes(edit.from)),
+				texts.some((text) => {
+					const start = text.indexOf(edit.from);
+					return start !== -1 && text.includes(edit.through ?? "", start + edit.from.length);
+				}),
 				`${edit.file} has the text to replace: ${edit.from.slice(0, 60)}`,
+			);
+			assert.doesNotMatch(
+				edit.from,
+				/@[0-9a-f]{40}/,
+				`${edit.file}: an update of the pinned action would break this edit; give its start, and \`through\` for its end`,
 			);
 		}
 	});

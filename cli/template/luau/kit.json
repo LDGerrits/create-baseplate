@@ -102,7 +102,8 @@
 				"starter": false
 			},
 			"file": ".github/workflows/ci.yml",
-			"from": "\n  engine:\n    # Every spec, *.engine.spec included, in a real Roblox engine through Open Cloud: on main, before\n    # it publishes to dev, and when run by hand. Not on pull requests, which r-engine already checks: each\n    # run spends the key's Open Cloud quota and the test place's real DataStores.\n    # Set the secret ROBLOX_OPEN_CLOUD_API_KEY and the variables ROBLOX_UNIVERSE_ID and ROBLOX_PLACE_ID\n    # (Settings > Secrets and variables > Actions); without the variables the job is skipped.\n    name: Specs in Roblox (Open Cloud)\n    needs: check\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    concurrency:\n      group: roblox-open-cloud\n      cancel-in-progress: false\n    # Without the variables, GitHub shows the job as skipped, not passed. With them but no key, the\n    # specs fail. (A job's `if` can't read secrets; only the last step gets the key.)\n    if: github.event_name != 'pull_request' && vars.ROBLOX_UNIVERSE_ID != '' && vars.ROBLOX_PLACE_ID != ''\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - id: mise\n        run: bash .agents/hooks/cloud-setup.sh --pin >> \"$GITHUB_OUTPUT\"\n      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6\n        with:\n          version: ${{ steps.mise.outputs.version }}\n      - run: mise run install\n      - run: mise run generate\n      - run: mise run --skip-deps test:engine\n        env:\n          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}\n          ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}\n          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}\n",
+			"from": "\n  engine:\n",
+			"through": "ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}\n",
 			"to": ""
 		},
 		{

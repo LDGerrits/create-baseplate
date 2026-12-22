@@ -11,6 +11,15 @@ export function replaceExact(text: string, from: string, to: string, where: stri
 	return text.replace(from, () => to);
 }
 
+/** Replaces everything from the start of `from` to the end of the first `through` after it. */
+export function replaceThrough(text: string, from: string, through: string, to: string, where: string): string {
+	const start = text.indexOf(from);
+	if (start === -1) throw new Error(`${where} no longer has the text to replace: ${from}`);
+	const end = text.indexOf(through, start + from.length);
+	if (end === -1) throw new Error(`${where} no longer has the end of the text to replace: ${through}`);
+	return `${text.slice(0, start)}${to}${text.slice(end + through.length)}`;
+}
+
 const LINE_WHEN = /\s*<!-- when: (.+?) -->\s*$/;
 const BLOCK_WHEN = /^<!-- when: (.+?) -->\s*$/;
 const BLOCK_END = /^<!-- end -->\s*$/;
