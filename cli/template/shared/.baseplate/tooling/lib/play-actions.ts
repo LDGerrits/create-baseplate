@@ -12,7 +12,8 @@ export type Action =
 export const ACTIONS = `  "wait 2"              let 2 seconds of the game pass
   "key W 1.5"           hold a key (an Enum.KeyCode name) for 1.5 seconds; "key Space" taps it
   "key W+Space 1.5"     hold both at once
-  "click Buy"           click the button or label named Buy, or showing the text Buy
+  "click Buy"           click the button or label named Buy or showing the text Buy, else the one
+                        button with Buy in its text, such as Buy for 25 coins
   "click 480,270"       click a point on the screen
   "drag Knob 600,270"   press the mouse on Knob, or on a point, move it to 600,270 and let go
   "touch Coin"          put your character on a part or model in the Workspace, firing its Touched
@@ -139,7 +140,7 @@ local function visible(gui)
 	return true
 end
 -- A screen's frame often shares its button's name, so a button wins.
-local button, labelled, named, there = nil, nil, nil, {}
+local button, labelled, named, containing, there = nil, nil, nil, {}, {}
 for _, gui in player.PlayerGui:GetDescendants() do
 	if gui:IsA("GuiObject") and visible(gui) then
 		local text = (gui:IsA("TextButton") or gui:IsA("TextLabel")) and gui.Text or nil
@@ -147,11 +148,12 @@ for _, gui in player.PlayerGui:GetDescendants() do
 		if text == want and not labelled then labelled = gui end
 		if gui:IsA("GuiButton") then
 			if (gui.Name == want or text == want) and not button then button = gui end
+			if text and string.find(string.lower(text), string.lower(want), 1, true) then table.insert(containing, gui) end
 			table.insert(there, text and text ~= "" and text or gui.Name)
 		end
 	end
 end
-local found = button or labelled or named
+local found = button or labelled or named or (if #containing == 1 then containing[1] else nil)
 if not found then return false, table.concat(there, ", ") end
 local centre = found.AbsolutePosition + found.AbsoluteSize / 2 + game:GetService("GuiService"):GetGuiInset()
 return true, centre.X, centre.Y
