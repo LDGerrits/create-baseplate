@@ -2,16 +2,16 @@
 // the steps it needs have passed, then reports what failed and records a pass for the hooks.
 //
 // Flags: --ci (no fixes, full output; `mise run ci`), --quiet (the packages install silently),
-// --verbose (every step's output), --all (no step skipped for unchanged tooling), --include-off (the
-// steps check.off turns off run too, and the problems check.known records fail), --baseline (what the
-// record turns off isn't compared with the last commit), --failed <file> (the failed steps, their
-// output and their problems counted by file, as JSON, for baseline.ts).
+// --verbose (every step's output), --all (nothing skipped for having passed before), --include-off
+// (the steps check.off turns off run too, and the problems check.known records fail), --baseline
+// (what the record turns off isn't compared with the last commit), --failed <file> (the failed steps,
+// their output and their problems counted by file, as JSON, for baseline.ts).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CHECK_RECORD, partId, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
+import { CHECK_RECORD, partId, readRecord, recordFile, stateId, writeRecord } from "../lib/fingerprint.ts";
 import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff, turnedOffSinceCommit } from "../lib/rules.ts";
 import { NEVER_OFF } from "./baseline.ts";
@@ -30,8 +30,11 @@ export interface Step {
 	ownTooling?: boolean;
 	/** Checks the tooling through its tests or Luau, which a game made for use leaves out. */
 	ownTests?: boolean;
-	/** Started with the check, so it loads while the steps it needs run; it waits for `go()`. */
-	warm?: boolean;
+	/**
+	 * Starts once these passed, before all it `needs` did, so it can load or work ahead meanwhile; it reports
+	 * after `go()`, or never when a step it needs fails.
+	 */
+	warm?: string[];
 	/** Why the game has no use for this step, which leaves it out of the check. */
 	off?: string;
 	/** For a step whose problems are each in a file, so that those a project already had can be let through. */
@@ -78,7 +81,7 @@ export interface Schedule {
 const passed = (status: Status | undefined) => status?.state === "passed" || status?.state === "unchanged";
 
 export function runSteps(steps: Step[], schedule: Schedule): Promise<Map<string, Status>> {
-	const warm = new Map(steps.filter((step) => step.warm === true).map((step) => [step.name, schedule.launch(step)]));
+	const warm = new Map<string, Launched>();
 	const statuses = new Map<string, Status>();
 	const running = new Set<string>();
 	const formatters = steps.filter((step) => step.format === true);
@@ -101,6 +104,8 @@ export function runSteps(steps: Step[], schedule: Schedule): Promise<Map<string,
 						moved = true;
 						continue;
 					}
+					if (!warm.has(step.name) && step.warm?.every((need) => passed(statuses.get(need))))
+						warm.set(step.name, schedule.launch(step));
 					if (!step.needs.every((need) => passed(statuses.get(need)))) continue;
 					const why = schedule.unchanged?.(step);
 					if (why !== undefined) {
@@ -137,7 +142,7 @@ export function letKnownThrough(launch: (step: Step) => Launched, known: Known, 
 	const allowed = new Map<string, number>();
 	const files = new Map<string, Record<string, number>>();
 	const again = (step: Step) => {
-		const launched = launch({ ...step, warm: false });
+		const launched = launch({ ...step, warm: undefined });
 		launched.go();
 		return launched.done;
 	};
@@ -193,7 +198,39 @@ export function workflowFiles(): string {
 	return names.map((name) => `".github/workflows/${name}"`).join(" ");
 }
 
+const isRunning = (pid: number) => {
+	try {
+		return process.kill(pid, 0);
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
+	}
+};
+
+/** Waits for another check in this folder, which builds and renders into the same files, and keeps the next one waiting. */
+function takeTurn() {
+	const file = recordFile(ROOT, "check-running");
+	if (file === undefined || process.env.BASEPLATE_CHECK_AGAIN !== undefined) return;
+	const until = Date.now() + 300_000;
+	for (let told = false; ; told = true) {
+		try {
+			fs.writeFileSync(file, `${process.pid}`, { flag: "wx" });
+			process.on("exit", () => fs.rmSync(file, { force: true }));
+			return;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EEXIST") return;
+		}
+		const owner = readRecord(ROOT, "check-running");
+		if ((owner !== undefined && !isRunning(Number(owner))) || Date.now() > until) {
+			fs.rmSync(file, { force: true });
+			continue;
+		}
+		if (!told) console.log("Another check is running in this folder: waiting for it to end.");
+		Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+	}
+}
+
 export function prepare(): GameModel {
+	takeTurn();
 	// One mise run: `generate` depends on `deps`, which makes the installed packages match their locks first.
 	const generating = performance.now();
 	const generated = spawnSync("mise", ["run", "--quiet", "generate"], {
@@ -284,13 +321,14 @@ export const runsHere = (
 	tests: boolean,
 ) => (step.ownTooling !== true || model.starter) && (step.ownTests !== true || tests);
 const TOOLING_RECORD = "check-tooling-passed";
+const INPUTS_RECORD = "check-inputs-passed";
 const STEP_LINES = 40;
 const GENERATED_FILE = /(^|\/)(world\.d\.ts|[^/]*\.project\.json|sourcemap\.json)$/;
 
 const words = (command: string) => [...command.matchAll(/"([^"]*)"|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
 
 function sourceHashes(model: GameModel): Map<string, string> {
-	const folders = [...new Set(["src", "tests", "projects", ...model.roots, ...model.tests])];
+	const folders = [...new Set(["src", "tests", "projects", "world", ...model.roots, ...model.tests])];
 	const hashes = new Map<string, string>();
 	for (const file of filesIn(ROOT, folders)) {
 		if (GENERATED_FILE.test(file)) continue;
@@ -304,6 +342,36 @@ function sourceHashes(model: GameModel): Map<string, string> {
 		} catch {}
 	}
 	return hashes;
+}
+
+/** The packages there are, by name: `generate` holds their versions to the locks. */
+function installedPackages(): string[] {
+	const list = (folder: string): string[] => {
+		try {
+			return fs.readdirSync(path.join(ROOT, folder)).filter((name) => !name.startsWith("."));
+		} catch {
+			return [];
+		}
+	};
+	return ["node_modules", "Packages", "ServerPackages", "DevPackages"].flatMap((folder) =>
+		list(folder).flatMap((name) => [name, ...(/^(@|_Index$)/.test(name) ? list(path.join(folder, name)) : [])]),
+	);
+}
+
+/**
+ * What a pass depends on: git's tree, the sources and world files git ignores, the packages, and the
+ * tools, by the folders mise puts on the PATH, which it names after their versions.
+ */
+export function inputsId(
+	tree: string,
+	hashes: Map<string, string>,
+	packages = installedPackages(),
+	onPath = process.env.PATH ?? "",
+): string {
+	const tools = onPath.split(path.delimiter).filter((folder) => /[\\/]installs[\\/]/.test(folder));
+	const hash = createHash("sha256");
+	for (const part of [tree, ...new Set(tools.sort()), ...packages, ...[...hashes].flat()]) hash.update(`${part}\0`);
+	return hash.digest("hex");
 }
 
 export interface CheckOptions {
@@ -331,7 +399,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 				resolve({ ok: code === 0, code: code ?? undefined, output, seconds: (performance.now() - since) / 1000 });
 			const child = spawn(command, args, {
 				cwd: ROOT,
-				stdio: [step.warm === true ? "pipe" : "ignore", "pipe", "pipe"],
+				stdio: [step.warm === undefined ? "ignore" : "pipe", "pipe", "pipe"],
 			});
 			// A warm step that already exited (its startup failed) has no input left to write to.
 			child.stdin?.on("error", () => {});
@@ -355,6 +423,17 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	};
 
 	const before = ci ? undefined : sourceHashes(model);
+	if (before !== undefined && process.argv.length === 2 && !everything) {
+		const tree = stateId(ROOT, "files");
+		if (
+			tree !== undefined &&
+			tree === readRecord(ROOT, CHECK_RECORD) &&
+			inputsId(tree, before) === readRecord(ROOT, INPUTS_RECORD)
+		) {
+			console.log("✓ check passed already on exactly these files (`mise run check --all` runs it again)");
+			process.exit(0);
+		}
+	}
 	const fixedRules = path.join(os.tmpdir(), `baseplate-fixed-${process.pid}.txt`);
 	process.env.BASEPLATE_FIXED_RULES = fixedRules;
 	const started = performance.now();
@@ -370,13 +449,14 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	const list = used.map((step) => ({
 		...step,
 		needs: needsThatRun(step.needs),
+		warm: step.warm && needsThatRun(step.warm),
 		command:
 			(step.name in known || baseline ? step.perFile?.command : undefined) ??
 			((!ci && !includeOff && step.fixCommand) || step.command),
 	}));
 	const through = letKnownThrough(launch, known, !ci && !baseline && !includeOff);
 
-	let formatted: { files?: string; tooling?: string } | undefined;
+	let formatted: { files?: string; tooling?: string; inputs?: string } | undefined;
 	let toolingUnchanged = false;
 	const statuses = await runSteps(includeOff ? unblocked(list) : list, {
 		launch: through.launch,
@@ -385,7 +465,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 		onFormatted: () => {
 			const files = stateId(ROOT, "files");
 			const tree = files === undefined ? undefined : partId(ROOT, files, toolingFile);
-			formatted = { files, tooling: tree };
+			formatted = { files, tooling: tree, inputs: files && inputsId(files, sourceHashes(model)) };
 			toolingUnchanged = !everything && tree !== undefined && readRecord(ROOT, TOOLING_RECORD) === tree;
 		},
 	});
@@ -469,6 +549,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	if (files.state === "settled") {
 		writeRecord(ROOT, CHECK_RECORD, files.id);
 		if (formatted?.tooling !== undefined) writeRecord(ROOT, TOOLING_RECORD, formatted.tooling);
+		if (formatted?.inputs !== undefined) writeRecord(ROOT, INPUTS_RECORD, formatted.inputs);
 	}
 	const skipped = list.filter((step) => statuses.get(step.name)?.state === "unchanged").map((step) => step.name);
 	const allowed = [...through.allowed];

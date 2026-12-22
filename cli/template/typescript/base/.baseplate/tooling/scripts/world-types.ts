@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { gameRoot, worldTypesOf } from "../lib/game.ts";
@@ -14,12 +14,15 @@ interface SourcemapNode {
 }
 
 const project = fs.existsSync("world.project.json") ? "world.project.json" : "world/default.project.json";
-const sourcemap: SourcemapNode = JSON.parse(
-	execFileSync("rojo", ["sourcemap", project, "--include-non-scripts"], {
-		encoding: "utf8",
-		maxBuffer: 256 * 1024 * 1024,
-	}),
-);
+const run = spawnSync("rojo", ["sourcemap", project, "--include-non-scripts"], {
+	encoding: "utf8",
+	maxBuffer: 256 * 1024 * 1024,
+});
+if (run.status !== 0) {
+	console.error(run.error?.message ?? run.stderr.trim());
+	process.exit(1);
+}
+const sourcemap = JSON.parse(run.stdout) as SourcemapNode;
 
 const key = (name: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : JSON.stringify(name));
 

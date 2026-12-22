@@ -5,6 +5,8 @@ import { prepare, ROOT, runCheck, type Step, workflowFiles } from "./steps.ts";
 
 const model = prepare();
 const FORMATTED = ["stylua", "format"];
+// Offline there is no world of Studio's, and an adopted game may not start without it either.
+const boots = !model.adopted && model.managed !== "partial";
 const luauFolders = [...model.roots, ...model.tests];
 // StyLua skips hidden folders, so the tooling's own Luau (the Lune scripts) is named. An adopted
 // project's style isn't the one they are written in.
@@ -91,12 +93,13 @@ const steps: Step[] = [
 		ownTooling: true,
 		ownTests: true,
 	},
-	// After the type-check: an error both show is analyze's to report, and the editor's sourcemap, where its
+	// Reports after the type-check: an error both show is analyze's to report, and the editor's sourcemap, where its
 	// settings ask for another, would change the one analyze reads.
 	{
 		name: "editor",
-		command: "node .baseplate/tooling/scripts/editor.ts",
+		command: "node .baseplate/tooling/scripts/editor.ts --wait",
 		needs: ["analyze"],
+		warm: FORMATTED,
 		perFile: { read: editorProblems },
 	},
 	{
@@ -119,22 +122,22 @@ const steps: Step[] = [
 		command: `node .baseplate/tooling/scripts/each-place.ts --parallel "mkdir build" "rojo build {game} --output build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-place build/game.rbxl" "lune run {root}/.baseplate/tooling/scripts/check-world build/game.rbxl"${model.managed === "full" ? ' "lune run {root}/.baseplate/tooling/scripts/release-place build/game.rbxl build/release.rbxl"' : ""}`,
 		needs: FORMATTED,
 	},
-	// Offline there is no world of Studio's, and an adopted game may not start without it either.
-	...(model.adopted || model.managed === "partial"
-		? []
-		: [
+	...(boots
+		? [
 				{
 					name: "boot",
 					command:
 						'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/boot.ts"',
 					needs: FORMATTED,
 				},
-			]),
+			]
+		: []),
 	{
 		name: "test",
 		command:
 			'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/test.ts"',
-		needs: FORMATTED,
+		// A game that doesn't start fails its end-to-end tests for the same reason, minutes later if a script loops.
+		needs: boots ? [...FORMATTED, "boot"] : FORMATTED,
 		off: model.hasSpecs || model.hasE2E ? undefined : "no specs",
 	},
 	{

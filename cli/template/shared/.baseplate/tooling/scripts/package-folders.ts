@@ -2,7 +2,7 @@
 // packages. It runs after generate:before, so a generator doesn't find a deleted folder back.
 import fs from "node:fs";
 import path from "node:path";
-import { gameModel, pathsIn } from "../lib/game.ts";
+import { gameModel, pathsIn, readJson } from "../lib/game.ts";
 
 const INSTALLED = ["node_modules", "Packages", "ServerPackages", "DevPackages", "include"];
 const UNCHECKED = `${JSON.stringify({ languageMode: "nocheck", lint: { "*": false } })}\n`;
@@ -11,7 +11,7 @@ const model = gameModel();
 
 const mounted = model.places.flatMap(({ codeProject }) => {
 	if (codeProject === undefined) return [];
-	const { tree } = JSON.parse(fs.readFileSync(path.join(model.root, codeProject), "utf8")) as { tree?: unknown };
+	const { tree } = readJson(path.join(model.root, codeProject)) as { tree?: unknown };
 	return pathsIn(tree).map((mount) => ({ ...mount, path: path.join(path.dirname(codeProject), mount.path) }));
 });
 // The compiler removes an output folder that has no source folder, so a mount's source is made too.
