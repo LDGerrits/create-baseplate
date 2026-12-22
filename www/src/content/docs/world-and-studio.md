@@ -55,7 +55,7 @@ It looks at the map from its densest spots and estimates the time a phone needs 
 ### Tips
 
 - Put assets clients need in `ReplicatedStorage.Assets`, and server-only ones in `ServerStorage`.
-- For many copies of one asset, keep it once and place tagged markers where copies go.
+- For many copies of one asset, keep it once, place tagged parts where copies go, and have the server put a copy at each.
 - Roblox can't publish unions from the command line, so the check fails on one: export it from Studio and import it as a `MeshPart`.
 - Source art files (`.fbx`, `.blend`, `.psd`) go in Git LFS. Run `git lfs install` once per machine.
 
