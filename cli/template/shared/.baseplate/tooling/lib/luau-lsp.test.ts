@@ -15,6 +15,10 @@ test("analyzes through a link without other letters on Windows, and in the folde
 	assert.match(path.relative(dir, link), /^baseplate[\\/]\w+$/);
 	assert.equal(fs.realpathSync(link), fs.realpathSync(game));
 	assert.equal(analyzeFolder(game, "win32", dir), link);
+	// A link left by a folder that has moved leads nowhere.
+	fs.rmSync(link);
+	fs.symlinkSync(path.join(dir, "gone"), link, "junction");
+	assert.equal(fs.realpathSync(analyzeFolder(game, "win32", dir)), fs.realpathSync(game));
 	fs.rmSync(dir, { recursive: true, force: true });
 });
 
