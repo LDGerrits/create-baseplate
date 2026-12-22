@@ -25,6 +25,8 @@ test("a command typed wrong creates nothing, and help lists the commands", () =>
 	assert.match(run(dir, "version").stderr, /did you mean node \S+ --version\?/);
 	assert.match(run(dir, "init").stderr, /did you mean node \S+ my-game\? .* folder named init, write \.\/init/);
 	assert.match(run(dir, "create", "shop", "--yes").stderr, /did you mean node \S+ shop --yes\?/);
+	assert.match(run(dir, "Create", "shop").stderr, /did you mean node \S+ shop\?/);
+	assert.match(run(dir, "Adopt").stderr, /did you mean node \S+ adopt\?/);
 	for (const short of ["dco", "docs"]) assert.match(run(dir, short).stderr, /did you mean node \S+ doc\?/, short);
 	for (const name of ["dog", "dock", "do"])
 		assert.equal(run(dir, name, "--help").status, 0, `${name}: a word one letter off a short command can name a game`);

@@ -27,6 +27,7 @@ import {
 } from "../../domain/adopt/adopt.ts";
 import { detectProject, type ExistingProject } from "../../domain/adopt/detect.ts";
 import { type Extracted, extractPlace, type Run } from "../../domain/adopt/place.ts";
+import { CLASH_SUFFIX } from "../../domain/agent-files/agent-files.ts";
 import {
 	type AgentTool,
 	ALL_AGENT_TOOLS,
@@ -34,6 +35,7 @@ import {
 	hookApproval,
 	parseAgentTools,
 } from "../../domain/agent-files/agent-tools.ts";
+import { isTracked, uncommittedFiles } from "../../domain/game/git.ts";
 import { isMiseInstalled, noMiseMessage, runMise } from "../../domain/game/mise.ts";
 import { finishAdoption, gameNextStep, hasBaseplate, isAdoptionFinished } from "../../domain/game/scaffold.ts";
 import { modelOf } from "../../domain/kit/kit.ts";
@@ -182,8 +184,9 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	const detectedAgents = detectAgentTools();
 	const agents: AgentTool[] = options.agents ?? (detectedAgents.length > 0 ? detectedAgents : ALL_AGENT_TOOLS);
 	const spec = { name, adoption: options.adoption, agents, version };
-	// An adoption that goes on finds its own files uncommitted, and said the first time what else was.
-	const dirty = !(unfinished && detected.adopted !== undefined) && dirtyTree(options.dir);
+	const uncommitted = uncommittedFiles(options.dir);
+	const started = unfinished && detected.adopted !== undefined;
+	const lockfiles = started ? ["mise.lock", ...newLockfiles(options.dir)] : [];
 	whenStopped(() => fail("Stopped before Baseplate was all there. Run adopt again to finish."));
 	let outcome: Outcome;
 	try {
@@ -199,6 +202,9 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 	}
 
 	const installed = canInstall && installError === undefined;
+	const { theirs, add } = toCommit(uncommitted, adopted, lockfiles);
+	const dirty = theirs.length > 0;
+	const both = theirs.filter((file) => add.includes(file));
 	const warnings = [
 		...addedWarnings(adopted),
 		...projectWarnings(project),
@@ -209,7 +215,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		...[(options.adoption === "agents" ? hookApproval(agents) : undefined) ?? []].flat(),
 		...(dirty
 			? [
-					"The project's git tree has changes that aren't committed. `git add -A` would commit them with Baseplate's files: commit your own work first, or add Baseplate's files by name (the second command under Next).",
+					`The project's git tree has changes that aren't committed: ${someOf(theirs)}. \`git add -A\` would commit them with Baseplate's files: commit your own work first, or add Baseplate's files by name (the second command under Next).${both.length === 0 ? "" : ` That command also commits what you changed in ${someOf(both)}, which Baseplate wrote or edited.`}`,
 				]
 			: []),
 	];
@@ -223,7 +229,7 @@ export async function adopt(version: string, options: AdoptRequest): Promise<num
 		...(dirty
 			? [
 					"git status   (commit your own changes first, then:)",
-					`${addByName(adopted)} && git commit -m "Add Baseplate"`,
+					`${addByName(add, theirs)} && git commit -m "Add Baseplate"`,
 				]
 			: ['git add -A && git commit -m "Add Baseplate"']),
 	];
@@ -397,21 +403,34 @@ const baselineWarnings = ({ known, off, failing = [] }: Baseline) => [
 	),
 ];
 
-/** Adds Baseplate's files alone, by the top file or folder each is in. */
-function addByName({ added, edited, clashes }: Adopted): string {
-	const files = [
-		...added,
-		...edited.map((change) => change.split(":")[0] ?? ""),
-		...clashes.map((file) => `${file}.baseplate-new`),
+/** The lockfiles the packages have and git doesn't: the install made them. */
+const newLockfiles = (dir: string) => Object.values(LOCKFILES).filter((file) => !isTracked(dir, file));
+
+/** Which uncommitted files are the project's own, wholly or in part, and which files hold what Baseplate did. */
+function toCommit(uncommitted: string[], adopted: Adopted, lockfiles: string[]) {
+	const ours = new Set([...adopted.kept, ...lockfiles]);
+	const isOurs = (file: string) => file.startsWith(".baseplate/") || ours.has(file);
+	const add = [
+		...adopted.added,
+		...adopted.edited.map((change) => change.split(":")[0] ?? ""),
+		...adopted.clashes.map((file) => `${file}${CLASH_SUFFIX}`),
+		...uncommitted.filter((file) => isOurs(file) || adopted.mixed.includes(file)),
 	];
-	const tops = [...new Set(files.map((file) => file.split("/")[0] ?? file))].sort();
-	return `git add ${tops.map((entry) => (/^[\w./-]+$/.test(entry) ? entry : JSON.stringify(entry))).join(" ")}`;
+	return { theirs: uncommitted.filter((file) => !isOurs(file)), add: [...new Set(add)] };
 }
 
-function dirtyTree(dir: string): boolean {
-	if (!fs.existsSync(path.join(dir, ".git"))) return false;
-	const status = spawn.sync("git", ["status", "--porcelain"], { cwd: dir, encoding: "utf8" });
-	return status.status === 0 && status.stdout.trim() !== "";
+const someOf = (files: string[]) =>
+	files.length > 5 ? `${files.slice(0, 5).join(", ")} and ${files.length - 5} more` : files.join(", ");
+
+/** Adds Baseplate's files alone, each by the top folder that holds nothing uncommitted of the project's. */
+function addByName(add: string[], theirs: string[]): string {
+	const named = add.map((file) => {
+		const parts = file.split("/");
+		const folders = parts.map((_, depth) => parts.slice(0, depth + 1).join("/"));
+		return folders.find((folder) => !theirs.some((one) => one === folder || one.startsWith(`${folder}/`))) ?? file;
+	});
+	const words = [...new Set(named)].sort();
+	return `git add ${words.map((entry) => (/^[\w./-]+$/.test(entry) ? entry : JSON.stringify(entry))).join(" ")}`;
 }
 
 function alreadyAdopted(dir: string, project: ExistingProject, wanted: Adoption) {

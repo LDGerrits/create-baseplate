@@ -4,15 +4,17 @@ import path from "node:path";
 import type { PackageManager } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { generatedProjects } from "../../../template/shared/.baseplate/tooling/lib/game.ts";
 import { cliCommand } from "../../base/cli-command.ts";
+import { readIfThere } from "../../base/files.ts";
 import { mergeJson, stringifyLike } from "../../base/json-text.ts";
 import { readJsonc } from "../../base/jsonc.ts";
 import { templateBase, templateEmpty, templateFile } from "../../base/template.ts";
 import { CLASH_SUFFIX, type Files, readAgentFiles, readBase, writeBase } from "../agent-files/agent-files.ts";
 import { type AgentTool, removeAgentTools } from "../agent-files/agent-tools.ts";
+import { committedText } from "../game/git.ts";
 import { RECORD_FILE, readRecord, writeRecord } from "../game/origin.ts";
 import { composeAgentsFile } from "../kit/agents.ts";
 import { ownsBiome, withoutBiomePin } from "../kit/biome-pin.ts";
-import { composeKit, copyTemplateFile, dropToolingTests, makeLink } from "../kit/compose.ts";
+import { composeKit, dropToolingTests, makeLink } from "../kit/compose.ts";
 import { kitOf, type Model, modelOf } from "../kit/kit.ts";
 import { addTools, readTools, replaceToolValue } from "../kit/mise-file.ts";
 import { kitMise } from "../kit/project-files.ts";
@@ -227,6 +229,10 @@ export interface Adopted {
 	edited: string[];
 	clashes: string[];
 	notes: string[];
+	/** What was there already just as Baseplate writes it, as after an adoption that didn't finish. */
+	kept: string[];
+	/** Baseplate's files, or files it edits, that hold changes of the project's too. */
+	mixed: string[];
 	base?: Files;
 }
 
@@ -251,10 +257,9 @@ function extendedConfig(from: string, spec: string): string | undefined {
 	}
 }
 
-function limitsFiles(file: string, seen = new Set<string>()): { limited: boolean; missing: string[] } {
+function limitsFiles(file: string, text: string, seen = new Set<string>()): { limited: boolean; missing: string[] } {
 	if (seen.has(file)) return { limited: false, missing: [] };
 	seen.add(file);
-	const text = fs.readFileSync(file, "utf8");
 	if (/"(include|files)"\s*:/.test(text)) return { limited: true, missing: [] };
 	const extended = /"extends"\s*:\s*(\[[^\]]*\]|"[^"]*")/.exec(text)?.[1];
 	const specs = extended === undefined ? [] : [...extended.matchAll(/"([^"]*)"/g)].map((match) => match[1] ?? "");
@@ -265,34 +270,30 @@ function limitsFiles(file: string, seen = new Set<string>()): { limited: boolean
 			missing.push(spec);
 			continue;
 		}
-		const inner = limitsFiles(config, seen);
+		const inner = limitsFiles(config, fs.readFileSync(config, "utf8"), seen);
 		if (inner.limited) return { limited: true, missing: [] };
 		missing.push(...inner.missing);
 	}
 	return { limited: false, missing };
 }
 
-export function limitTsconfig(dir: string): { changed: boolean; missing: string[] } {
-	const file = path.join(dir, "tsconfig.json");
-	if (!fs.existsSync(file)) return { changed: false, missing: [] };
-	const { limited, missing } = limitsFiles(file);
-	if (limited || missing.length > 0) return { changed: false, missing };
-	const text = fs.readFileSync(file, "utf8");
+/** The tsconfig with an `include`, where nothing limits what it compiles; `missing` is what it extends that isn't there. */
+export function limitTsconfig(file: string, text: string): { text: string; missing: string[] } {
+	const { limited, missing } = limitsFiles(file, text);
+	if (limited || missing.length > 0) return { text, missing };
 	const root = /"rootDir"\s*:\s*"([^"]+)"/.exec(text)?.[1] ?? "src";
-	const changed = addFirstProperty(file, text, `"include": [${JSON.stringify(root)}]`);
-	return { changed, missing: [] };
+	return { text: withFirstProperty(text, `"include": [${JSON.stringify(root)}]`), missing };
 }
 
 /** Edits the text, since a tsconfig may hold comments, which parsing it as JSON would lose. */
-function addFirstProperty(file: string, text: string, property: string): boolean {
+function withFirstProperty(text: string, property: string): string {
 	const config = readJsonc(text);
-	if (config === undefined) return false;
+	if (config === undefined) return text;
 	const indent = /^([ \t]+)"/m.exec(text)?.[1] ?? "\t";
 	const eol = text.includes("\r\n") ? "\r\n" : "\n";
 	const rest = text.slice(config.open + 1);
 	const end = config.keys.size === 0 ? (rest.startsWith("}") ? eol : "") : ",";
-	fs.writeFileSync(file, `${text.slice(0, config.open + 1)}${eol}${indent}${property}${end}${rest}`);
-	return true;
+	return `${text.slice(0, config.open + 1)}${eol}${indent}${property}${end}${rest}`;
 }
 
 const TOOLING_REFERENCE = '{ "path": ".baseplate/tooling" }';
@@ -301,36 +302,45 @@ const TOOLING_REFERENCE = '{ "path": ".baseplate/tooling" }';
  * The editor checks a .ts file with the tsconfig that includes it, which for rbx-forge.config.ts is
  * the tooling's: without a reference to it, the file shows errors.
  */
-function referenceTooling(dir: string): boolean {
-	const file = path.join(dir, "tsconfig.json");
-	if (!fs.existsSync(file)) return false;
-	const text = fs.readFileSync(file, "utf8");
+function referenceTooling(text: string): string {
 	const at = readJsonc(text)?.keys.get("references");
-	if (at === undefined) return addFirstProperty(file, text, `"references": [${TOOLING_REFERENCE}]`);
+	if (at === undefined) return withFirstProperty(text, `"references": [${TOOLING_REFERENCE}]`);
 	const list = /^\[(\s*)([^\]]*)\]/.exec(text.slice(at));
-	if (list === null || list[2]?.includes(".baseplate/tooling")) return false;
+	if (list === null || list[2]?.includes(".baseplate/tooling")) return text;
 	const comma = list[2] === "" ? "" : `,${list[1] || " "}`;
 	const inside = at + 1 + (list[1]?.length ?? 0);
-	fs.writeFileSync(file, `${text.slice(0, inside)}${TOOLING_REFERENCE}${comma}${text.slice(inside)}`);
-	return true;
+	return `${text.slice(0, inside)}${TOOLING_REFERENCE}${comma}${text.slice(inside)}`;
 }
 
-function ensureEditorFiles(dir: string, language: string): string[] {
-	const written: string[] = [];
-	if (!fs.existsSync(path.join(dir, ".vscode", "settings.json"))) {
-		copyTemplateFile(templateEmpty(language), dir, ".vscode/settings.json");
-		const settings = path.join(dir, ".vscode", "settings.json");
-		const text = fs
-			.readFileSync(settings, "utf8")
-			.replace('"default.project.json"', `"${generatedProjects(true).game}"`);
-		fs.writeFileSync(settings, ownsBiome(dir) ? text.replace(/\t"biome\.lsp\.bin": \{[\s\S]*?\n\t\},\n/, "") : text);
-		written.push(".vscode/settings.json");
+function ensureEditorFiles(dir: string, language: string, into: Adopted) {
+	const settings = fs
+		.readFileSync(templateFile(templateEmpty(language), ".vscode/settings.json"), "utf8")
+		.replace('"default.project.json"', `"${generatedProjects(true).game}"`);
+	const files = {
+		".vscode/settings.json": ownsBiome(dir)
+			? settings.replace(/\t"biome\.lsp\.bin": \{[\s\S]*?\n\t\},\n/, "")
+			: settings,
+		".luaurc": '{\n\t"languageMode": "nonstrict"\n}\n',
+	};
+	for (const [file, text] of Object.entries(files)) {
+		const at = path.join(dir, file);
+		if (fs.existsSync(at)) {
+			if (fs.readFileSync(at, "utf8") === text) into.kept.push(file);
+			continue;
+		}
+		fs.mkdirSync(path.dirname(at), { recursive: true });
+		fs.writeFileSync(at, text);
+		into.added.push(file);
 	}
-	if (!fs.existsSync(path.join(dir, ".luaurc"))) {
-		fs.writeFileSync(path.join(dir, ".luaurc"), '{\n\t"languageMode": "nonstrict"\n}\n');
-		written.push(".luaurc");
-	}
-	return written;
+}
+
+/** Whether a file Baseplate edits holds its edit alone since the last commit, or changes of the project's too. */
+function tellEdit(dir: string, file: string, edit: (text: string) => string, into: Adopted) {
+	const lines = (text = "") => text.replaceAll("\r\n", "\n");
+	const before = committedText(dir, file);
+	const ours = edit(before ?? "");
+	if (lines(readIfThere(path.join(dir, file))) === lines(ours)) into.kept.push(file);
+	else if (before === undefined || ours !== before) into.mixed.push(file);
 }
 
 const SETTINGS_FILES = [
@@ -374,42 +384,67 @@ function mergedSettings(ours: string, theirs: string): { text: string; added: st
 	return { text: stringifyLike(merged, ours), added: parts.join("; ") };
 }
 
+/** What an adoption that didn't finish wrote for a file, and whether the project has been given this text before. */
+interface Before {
+	text?: string | undefined;
+	handled: boolean;
+}
+
 function place(
 	dir: string,
 	relative: string,
 	write: (to: string) => void,
 	same: (to: string) => boolean,
 	into: Adopted,
+	before: Before,
 ) {
 	const to = path.join(dir, relative);
 	fs.mkdirSync(path.dirname(to), { recursive: true });
-	if (fs.lstatSync(to, { throwIfNoEntry: false }) === undefined) {
+	const there = fs.lstatSync(to, { throwIfNoEntry: false }) !== undefined;
+	if (there && same(to)) into.kept.push(relative);
+	else if (!there || relative.startsWith(".baseplate/") || fs.readFileSync(to, "utf8") === before.text) {
 		write(to);
 		into.added.push(relative);
-	} else if (!same(to)) {
-		write(to + CLASH_SUFFIX);
-		into.clashes.push(relative);
+		if (there) into.kept.push(relative);
+	} else {
+		const beside = to + CLASH_SUFFIX;
+		const waiting = readIfThere(beside);
+		// One that is gone was merged, and one that changed is being merged.
+		if (waiting === undefined ? !before.handled : waiting === before.text) write(beside);
+		if (!fs.existsSync(beside)) into.mixed.push(relative);
+		else {
+			into.clashes.push(relative);
+			(same(beside) ? into.kept : into.mixed).push(relative + CLASH_SUFFIX);
+		}
 	}
 }
 
 export function adoptTools(dir: string, project: ExistingProject, spec: AdoptSpec): Adopted {
 	const problem = adoptionProblem(project);
 	if (problem !== undefined) throw new Error(problem);
-	const result: Adopted = { added: [], edited: [], clashes: [], notes: [] };
+	const result: Adopted = { added: [], edited: [], clashes: [], notes: [], kept: [], mixed: [] };
+	const record = readRecord(dir);
 	writeAdoption(dir, project, spec);
 	result.added.push(RECORD_FILE);
 	const model = modelOf(dir);
 	if (model.compiler === "rbxtsc") {
-		const tsconfig = limitTsconfig(dir);
-		if (tsconfig.changed) {
-			result.edited.push(
-				'tsconfig.json: added "include": ["src"], since without it rbxtsc compiles the kit\'s TypeScript (rbx-forge.config.ts, .baseplate/tooling) too',
-			);
-		}
-		if (referenceTooling(dir)) {
-			result.edited.push(
-				"tsconfig.json: added a reference to .baseplate/tooling, so the editor knows how to check rbx-forge.config.ts",
-			);
+		const file = path.join(dir, "tsconfig.json");
+		const text = readIfThere(file);
+		const tsconfig = text === undefined ? { text, missing: [] } : limitTsconfig(file, text);
+		if (tsconfig.text !== undefined) {
+			if (tsconfig.text !== text) {
+				result.edited.push(
+					'tsconfig.json: added "include": ["src"], since without it rbxtsc compiles the kit\'s TypeScript (rbx-forge.config.ts, .baseplate/tooling) too',
+				);
+			}
+			const referenced = referenceTooling(tsconfig.text);
+			if (referenced !== tsconfig.text) {
+				result.edited.push(
+					"tsconfig.json: added a reference to .baseplate/tooling, so the editor knows how to check rbx-forge.config.ts",
+				);
+			}
+			if (referenced !== text) fs.writeFileSync(file, referenced);
+			tellEdit(dir, "tsconfig.json", (before) => referenceTooling(limitTsconfig(file, before).text), result);
 		}
 		if (tsconfig.missing.length > 0) {
 			result.notes.push(
@@ -417,7 +452,7 @@ export function adoptTools(dir: string, project: ExistingProject, spec: AdoptSpe
 			);
 		}
 	}
-	result.added.push(...ensureEditorFiles(dir, project.language));
+	ensureEditorFiles(dir, project.language, result);
 	// A project without a lockfile gets npm's, which the model, read before the install, can't know yet.
 	const packageManager = project.node?.manager ?? model.packageManager;
 	const mise = miseToml(project, { ...model, packageManager }, spec.adoption);
@@ -427,7 +462,13 @@ export function adoptTools(dir: string, project: ExistingProject, spec: AdoptSpe
 		(to) => fs.writeFileSync(to, mise),
 		(to) => fs.readFileSync(to, "utf8") === mise,
 		result,
+		{ handled: record?.version === spec.version && record.adopted === spec.adoption },
 	);
+	if (result.clashes.includes("mise.toml") && (record?.adopted === "agents" || record?.adopted === "tools")) {
+		const written = miseToml(project, { ...model, packageManager }, record.adopted);
+		const untouched = fs.readFileSync(path.join(dir, "mise.toml"), "utf8") === written;
+		(untouched ? result.kept : result.mixed).push("mise.toml");
+	}
 	return result;
 }
 
@@ -453,17 +494,17 @@ export function adoptKit(dir: string, spec: AdoptSpec, result: Adopted): Adopted
 			if (had && SETTINGS_FILES.includes(relative)) {
 				const merged = mergedSettings(fs.readFileSync(to, "utf8"), fs.readFileSync(from, "utf8"));
 				if (merged !== undefined) {
+					const kit = fs.readFileSync(from, "utf8");
+					const edit = (text: string) => (text === "" ? kit : (mergedSettings(text, kit)?.text ?? text));
 					if (merged.added !== "") {
 						fs.writeFileSync(to, merged.text);
 						result.edited.push(
 							`${relative}: added Baseplate's ${merged.added} after your own entries; everything of yours is as it was`,
 						);
 					}
+					tellEdit(dir, relative, edit, result);
 					continue;
 				}
-				result.notes.push(
-					`${relative} isn't plain JSON, so Baseplate's version is beside it as ${relative}${CLASH_SUFFIX} and its hooks aren't active yet: merge its "hooks" and "permissions" into your file.`,
-				);
 			}
 			place(
 				dir,
@@ -474,14 +515,23 @@ export function adoptKit(dir: string, spec: AdoptSpec, result: Adopted): Adopted
 				},
 				(at) => fs.readFileSync(at, "utf8") === fs.readFileSync(from, "utf8"),
 				result,
+				beforeOf(dir, relative, spec.version, from),
 			);
+			if (SETTINGS_FILES.includes(relative) && result.clashes.includes(relative))
+				result.notes.push(
+					`${relative} isn't plain JSON, so Baseplate's version is beside it as ${relative}${CLASH_SUFFIX} and its hooks aren't active yet: merge its "hooks" and "permissions" into your file.`,
+				);
 		}
 		if (spec.adoption === "agents") result.base = readAgentFiles(temp, kitOf(modelOf(dir).language)).files;
 	} finally {
 		fs.rmSync(temp, { recursive: true, force: true });
 	}
+	const { language } = modelOf(dir);
 	const hadIgnore = fs.existsSync(path.join(dir, ".gitignore"));
-	const ignored = ignoreGenerated(dir, modelOf(dir).language);
+	const ignored = ignoreGenerated(dir, language);
+	// The first run may have generated the project files, which only make a line unneeded where they are the project's.
+	const own = (project: string) => committedText(dir, project) !== undefined;
+	tellEdit(dir, ".gitignore", (text) => withIgnored(text, language, own).text, result);
 	if (ignored.length > 0 && !hadIgnore) result.added.push(".gitignore");
 	else if (ignored.length > 0)
 		result.edited.push(`.gitignore: added ${ignored.join(", ")}, which the kit's tasks write`);
@@ -494,11 +544,23 @@ function placeLink(dir: string, relative: string, target: string, into: Adopted)
 	if (there === undefined) {
 		makeLink(to, target);
 		into.added.push(relative);
-	} else if (!there.isSymbolicLink() || fs.readlinkSync(to) !== target) {
+	} else if (there.isSymbolicLink() && fs.readlinkSync(to) === target) {
+		into.kept.push(relative);
+	} else {
 		into.notes.push(
 			`${relative} is yours, so Baseplate's skills in ${path.posix.normalize(path.posix.join(path.posix.dirname(relative), target))}/ aren't linked into it: link or copy them there, or point your agent tool at that folder.`,
 		);
 	}
+}
+
+/** What the first run recorded of a file; a later version's text, in `from`, is new to the project only where it changed. */
+function beforeOf(dir: string, file: string, version: string, from: string): Before {
+	const first = readBase(dir);
+	const text = first?.files[file];
+	return {
+		text,
+		handled: text !== undefined && (first?.version === version || text === fs.readFileSync(from, "utf8")),
+	};
 }
 
 const finished = (result: Adopted): Adopted => ({
@@ -512,15 +574,13 @@ export function adoptAgents(dir: string, spec: AdoptSpec, result: Adopted): Adop
 	const temp = renderKit(dir, spec);
 	try {
 		const from = path.join(temp, COMPOSED_LAST);
-		const to = path.join(dir, COMPOSED_LAST);
-		// An adoption that didn't finish wrote it before the baseline ran.
-		if (fs.existsSync(to) && fs.readFileSync(to, "utf8") === readBase(dir)?.files[COMPOSED_LAST]) fs.rmSync(to);
 		place(
 			dir,
 			COMPOSED_LAST,
 			(to) => fs.copyFileSync(from, to),
 			(to) => fs.readFileSync(to, "utf8") === fs.readFileSync(from, "utf8"),
 			result,
+			beforeOf(dir, COMPOSED_LAST, spec.version, from),
 		);
 		const kit = readAgentFiles(temp, kitOf(modelOf(dir).language)).files;
 		writeBase(dir, {
@@ -554,21 +614,22 @@ const normalized = (line: string) => {
 
 export function ignoreGenerated(dir: string, language: string): string[] {
 	const file = path.join(dir, ".gitignore");
-	const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+	const own = (project: string) => fs.existsSync(path.join(dir, project));
+	const { text, missing } = withIgnored(readIfThere(file) ?? "", language, own);
+	if (missing.length > 0) fs.writeFileSync(file, text);
+	return missing;
+}
+
+function withIgnored(text: string, language: string, own: (project: string) => boolean) {
 	const have = new Set(text.split(/\r?\n/).map(normalized));
 	const missing = ignoredByKit(language).filter(
-		(line) =>
-			!have.has(normalized(line)) &&
-			!(/\.project\.json$/.test(line) && fs.existsSync(path.join(dir, normalized(line)))),
+		(line) => !have.has(normalized(line)) && !(/\.project\.json$/.test(line) && own(normalized(line))),
 	);
-	if (missing.length === 0) return [];
+	if (missing.length === 0) return { text, missing };
 	const eol = text.includes("\r\n") ? "\r\n" : "\n";
 	const head = text === "" || text.endsWith("\n") ? "" : eol;
-	fs.writeFileSync(
-		file,
-		`${text}${head}${text === "" ? "" : eol}# Written by Baseplate's tasks${eol}${missing.join(eol)}${eol}`,
-	);
-	return missing;
+	const added = `${head}${text === "" ? "" : eol}# Written by Baseplate's tasks${eol}${missing.join(eol)}${eol}`;
+	return { text: `${text}${added}`, missing };
 }
 
 function writeAdoption(dir: string, project: ExistingProject, spec: AdoptSpec) {
