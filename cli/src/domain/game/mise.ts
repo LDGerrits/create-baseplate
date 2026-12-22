@@ -47,7 +47,10 @@ export async function installMise(dir: string): Promise<string | undefined> {
 const TRANSIENT =
 	/Checksum mismatch|provenance verification failed|timed out|connection (?:reset|closed|refused)|error sending request|ECONNRESET|ETIMEDOUT|EAI_AGAIN|\b(?:429|502|503|504)\b|rate limit/i;
 
-export const isDownloadFailure = (output: string) => TRANSIENT.test(output);
+/** Nothing answered at all: no network, no DNS or a firewall. mise has tried for 20 seconds by then. */
+const UNREACHABLE = /client error \(Connect\)|dns error/;
+
+export const isDownloadFailure = (output: string) => TRANSIENT.test(output) && !UNREACHABLE.test(output);
 
 export const mismatchedDownloads = (output: string) =>
 	[...output.matchAll(/Checksum mismatch for file (.+?):?\s*$/gm)].map((match) => (match[1] ?? "").trim());
@@ -78,14 +81,17 @@ export async function retryDownloads<T>(
 	return outcome;
 }
 
-export function runMise(
+export async function runMise(
 	args: string[],
 	dir: string,
 	wait?: (ms: number) => Promise<unknown>,
 ): Promise<string | undefined> {
-	return retryDownloads(
+	const error = await retryDownloads(
 		() => run("mise", args, dir),
 		(error) => error,
 		wait,
 	);
+	if (error === undefined || !UNREACHABLE.test(error)) return error;
+	const first = error.split("\n").find((line) => UNREACHABLE.test(line));
+	return `mise couldn't reach the network: is this machine online, and does a proxy or firewall let it through?\n${first}`;
 }

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { whenStopped } from "../../base/interrupt.ts";
 import { logger } from "../../base/logger.ts";
 import { progress } from "../../base/progress.ts";
 import { isLanguage } from "../../domain/add-ons/language.ts";
@@ -36,6 +37,7 @@ export async function runSetup(dir: string): Promise<number> {
 			`mise isn't installed. Install it with \`${miseInstallCommand()}\` (https://mise.jdx.dev/getting-started.html), then run setup again.`,
 		);
 
+	whenStopped(() => fail("Stopped before it was done. Run setup again to finish."));
 	const read = (file: string) => {
 		const at = path.join(dir, file);
 		return fs.existsSync(at) ? fs.readFileSync(at, "utf8") : "";

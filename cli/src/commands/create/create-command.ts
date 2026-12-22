@@ -1,5 +1,6 @@
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import { whenStopped } from "../../base/interrupt.ts";
 import { logger, logToStderr, printJsonError } from "../../base/logger.ts";
 import { progress } from "../../base/progress.ts";
 import type { Language } from "../../domain/add-ons/language.ts";
@@ -64,6 +65,17 @@ async function create(version: string, keepToolingTests: boolean): Promise<Adopt
 	if (framed) p.log.success(`Created ${options.name} in ${options.dir}`);
 	else logger.success(`Created ${options.name} in ${options.dir}`);
 
+	whenStopped(() => {
+		const error = `Stopped before the game was ready. It is in ${options.dir}, and the next steps finish it.`;
+		const left = { installed: false, setup: setupCommand(version), commit: true, place };
+		if (options.json) {
+			const steps = nextSteps(options.dir, left);
+			console.log(JSON.stringify({ ok: false, created: true, error, dir: options.dir, nextSteps: steps }));
+		} else {
+			logger.error(error);
+			logNextSteps(options.dir, left);
+		}
+	});
 	const git = makeRepo(options.dir, options.git);
 	const install = await installGame(options.dir, options);
 	const plan = firstCommit(git, install, stale, git.state !== "repo" || hasGitIdentity(options.dir));

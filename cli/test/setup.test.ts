@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { CLI, GIT_IDENTITY, saveRecord, tempDir } from "./helpers.ts";
 
 const posix = { skip: process.platform === "win32" };
@@ -51,10 +52,28 @@ test("setup installs the game, makes the first commit and says how to play it", 
 	const mise = fakeMise();
 	const run = setup(dir, withMise(mise.bin));
 	assert.equal(run.status, 0, run.stdout + run.stderr);
-	assert.deepEqual(mise.calls().slice(0, 2), ["trust --quiet .", "install"]);
+	assert.deepEqual(mise.calls().slice(0, 2), ["trust --quiet .", "install --quiet"]);
 	assert.ok(mise.calls().includes("run install"));
 	assert.match(commits(dir), /Initial commit from create-baseplate/);
 	assert.match(run.stdout, /mise run dev/);
+});
+
+test("stopping setup stops what it runs, and says how to finish", posix, async () => {
+	const dir = uninstalledGame();
+	const bin = tempDir();
+	const pid = path.join(bin, "pid");
+	const mise = `#!/bin/sh\n[ "$1" = install ] || exit 0\necho $$ > '${pid}'\nexec sleep 30\n`;
+	fs.writeFileSync(path.join(bin, "mise"), mise, { mode: 0o755 });
+	const child = spawn(process.execPath, [CLI, "setup"], { cwd: dir, env: { ...process.env, ...withMise(bin) } });
+	let stderr = "";
+	child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+	const closed = new Promise((resolve) => child.on("close", resolve));
+	while (!fs.existsSync(pid) || fs.readFileSync(pid, "utf8") === "") await setTimeout(20);
+	child.kill("SIGINT");
+	assert.equal(await closed, 130);
+	assert.match(stderr, /Run setup again to finish/);
+	await setTimeout(100);
+	assert.throws(() => process.kill(Number(fs.readFileSync(pid, "utf8")), 0), "mise is still running");
 });
 
 test("setup installs a project Baseplate was added to, leaving its packages and its commits to it", posix, () => {
@@ -74,7 +93,7 @@ test("setup locks the tools mise.lock doesn't record yet", posix, () => {
 	const dir = uninstalledGame(['node = "24.0.0"', 'asphalt = "1.0.0"'], ['node = "24.0.0"']);
 	const mise = fakeMise();
 	assert.equal(setup(dir, withMise(mise.bin)).status, 0);
-	assert.deepEqual(mise.calls().slice(0, 3), ["trust --quiet .", "lock", "install"]);
+	assert.deepEqual(mise.calls().slice(0, 3), ["trust --quiet .", "lock", "install --quiet"]);
 });
 
 test("setup in a committed game installs it and leaves its history, files and lockfile alone", posix, () => {

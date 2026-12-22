@@ -8,7 +8,7 @@ import { CLI, recordOf, tempDir, test } from "./helpers.ts";
 // util-linux's script takes the command with -c; the BSD one on macOS takes it after the file, and has no --version.
 const flavour = (() => {
 	if (spawnSync("script", ["--version"]).status === 0) return "util-linux";
-	if (spawnSync("script", ["-q", "/dev/null", "true"]).status === 0) return "bsd";
+	if (spawnSync("script", ["-q", "/dev/null", "true"], { stdio: "ignore" }).status === 0) return "bsd";
 	return undefined;
 })();
 const hasScript = flavour !== undefined;
@@ -20,6 +20,7 @@ test("rejects a bad name before asking anything", { skip: !hasScript }, () => {
 	const run = spawnSync("script", inTerminal(`stty cols 120 rows 40; node ${CLI} ___`), {
 		cwd,
 		encoding: "utf8",
+		stdio: ["ignore", "pipe", "pipe"],
 		timeout: 10_000,
 	});
 	assert.equal(run.status, 1, "exits at once, without waiting for answers");
@@ -32,9 +33,36 @@ interface Turn {
 	send: string;
 }
 
-const atTerminal = (cwd: string, args: string, turns: Turn[], { cols = 120, timeout = 20_000, cli = CLI } = {}) =>
+/**
+ * Runs `command` in a terminal, and types into it. The BSD script reads neither the socket Node gives a child nor a
+ * FIFO, only a pipe, so `cat` hands it what is typed. The empty line after it ends that `cat`.
+ */
+function terminal(command: string, options: { cwd: string; env: NodeJS.ProcessEnv }) {
+	if (flavour !== "bsd") {
+		const child = spawn("script", inTerminal(command), options);
+		child.stdin.on("error", () => {});
+		return { child, type: (text: string) => child.stdin.write(text) };
+	}
+	const typed = path.join(tempDir(), "typed");
+	spawnSync("mkfifo", [typed]);
+	const fd = fs.openSync(typed, "r+");
+	const piped = `cat '${typed}' | { script -q /dev/null sh -c "$1"; status=$?; exec 0<&-; echo > '${typed}'; exit $status; }`;
+	const child = spawn("sh", ["-c", piped, "sh", command], options);
+	child.on("close", () => fs.closeSync(fd));
+	return { child, type: (text: string) => fs.writeSync(fd, text) };
+}
+
+const atTerminal = (
+	cwd: string,
+	args: string,
+	turns: Turn[],
+	{ cols = 120, timeout = 20_000, cli = CLI, env = {} } = {},
+) =>
 	new Promise<{ shown: string; status: number | null }>((resolve, reject) => {
-		const child = spawn("script", inTerminal(`stty cols ${cols} rows 40; node ${cli} ${args}`), { cwd });
+		const { child, type } = terminal(`stty cols ${cols} rows 40; node ${cli} ${args}`, {
+			cwd,
+			env: { ...process.env, ...env },
+		});
 		let raw = "";
 		let seen = 0;
 		let next = 0;
@@ -52,10 +80,9 @@ const atTerminal = (cwd: string, args: string, turns: Turn[], { cols = 120, time
 				if (at === -1) return;
 				seen = shown().length;
 				next++;
-				child.stdin.write(turn.send);
+				type(turn.send);
 			}
 		});
-		child.stdin.on("error", () => {});
 		child.on("close", (status) => {
 			clearTimeout(timer);
 			const waiting = turns[next]?.waitFor;
@@ -147,6 +174,20 @@ test("treats a fresh clone as empty, and skips the question for a folder with fi
 test("Ctrl-C at a question exits as an interrupted command does", { skip: !hasScript }, async () => {
 	const { status } = await atTerminal(folderWithFile("busy"), "", [{ waitFor: called, send: "\u0003" }]);
 	assert.equal(status, 130);
+});
+
+test("Ctrl-C during the install says the game isn't ready, and how to finish it", { skip: !hasScript }, async () => {
+	const bin = tempDir();
+	const mise = '#!/bin/sh\n[ "$1" = install ] && exec sleep 30\nexit 0\n';
+	fs.writeFileSync(path.join(bin, "mise"), mise, { mode: 0o755 });
+	const { shown, status } = await atTerminal(
+		tempDir(),
+		"coin-rush --yes",
+		[{ waitFor: /Installing the tools/, send: "\u0003" }],
+		{ env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } },
+	);
+	assert.equal(status, 130);
+	assert.match(shown, /Stopped before the game was ready[\s\S]* setup/);
 });
 
 test("takes . as the current folder without advertising it", { skip: !hasScript }, async () => {
@@ -322,10 +363,14 @@ test("run in a Roblox project without a terminal, points to adopt instead of cre
 	assert.ok(!fs.existsSync(path.join(cwd, "my-game")));
 });
 
-test("run in a Baseplate game, points to upgrade", () => {
+test("run in a Baseplate game, points to setup until it is installed, then to upgrade", () => {
 	const cwd = robloxProject();
 	fs.mkdirSync(path.join(cwd, ".baseplate"));
 	fs.writeFileSync(path.join(cwd, ".baseplate/project.json"), JSON.stringify({ language: "luau", agents: [] }));
+	const half = spawnSync("node", [CLI, "--json"], { cwd, encoding: "utf8" });
+	assert.match(JSON.parse(half.stdout).error, /is a Baseplate game already\. .*index\.js setup`/);
+	fs.mkdirSync(path.join(cwd, ".baseplate/tooling/node_modules"), { recursive: true });
+	fs.writeFileSync(path.join(cwd, ".baseplate/tooling/node_modules/.modules.yaml"), "");
 	const run = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
 	assert.match(JSON.parse(run.stdout).error, /is a Baseplate game already\. .*`mise run upgrade`/);
 	fs.writeFileSync(path.join(cwd, ".baseplate/project.json"), JSON.stringify({ adopted: "tools" }));
