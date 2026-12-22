@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { alreadyPassed, isMarkdown, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
+import { spawnSync } from "../lib/spawn.ts";
 import { installPackages } from "./deps.ts";
 import { type Format, formatArg, projectRoot } from "./project.ts";
 import { tookWrites } from "./written.ts";
@@ -150,7 +150,6 @@ if (import.meta.main) {
 	for (const [command = "", ...args] of checkCommands("check")) {
 		const check = spawnSync(command, args, {
 			encoding: "utf8",
-			shell: process.platform === "win32",
 			maxBuffer: 64 * 1024 * 1024,
 		});
 		if (check.error !== undefined) process.exit(0);

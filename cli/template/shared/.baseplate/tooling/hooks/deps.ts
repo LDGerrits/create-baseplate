@@ -1,6 +1,6 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "../lib/spawn.ts";
 
 /** Whether the project's packages are there: a new clone or worktree has none until a task installs them. */
 export function installed(root: string): boolean {
@@ -18,7 +18,6 @@ export function installPackages(root: string, timeout: number): void {
 	spawnSync("mise", ["run", "--quiet", "deps"], {
 		cwd: root,
 		stdio: "ignore",
-		shell: process.platform === "win32",
 		timeout,
 	});
 }
