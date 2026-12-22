@@ -206,6 +206,15 @@ const isRunning = (pid: number) => {
 	}
 };
 
+/** Written before this machine started, so by a process that is gone, whoever has its number now. */
+const beforeBoot = (file: string) => {
+	try {
+		return fs.statSync(file).mtimeMs < Date.now() - os.uptime() * 1000;
+	} catch {
+		return false;
+	}
+};
+
 /** Waits for another check in this folder, which builds and renders into the same files, and keeps the next one waiting. */
 function takeTurn() {
 	const file = recordFile(ROOT, "check-running");
@@ -214,13 +223,16 @@ function takeTurn() {
 	for (let told = false; ; told = true) {
 		try {
 			fs.writeFileSync(file, `${process.pid}`, { flag: "wx" });
-			process.on("exit", () => fs.rmSync(file, { force: true }));
+			process.on("exit", () => {
+				if (readRecord(ROOT, "check-running") === `${process.pid}`) fs.rmSync(file, { force: true });
+			});
 			return;
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code !== "EEXIST") return;
 		}
 		const owner = readRecord(ROOT, "check-running");
-		if ((owner !== undefined && !isRunning(Number(owner))) || Date.now() > until) {
+		const left = owner !== undefined && (owner === `${process.pid}` || !isRunning(Number(owner)) || beforeBoot(file));
+		if (left || Date.now() > until) {
 			fs.rmSync(file, { force: true });
 			continue;
 		}
@@ -323,14 +335,19 @@ const TOOLING_RECORD = "check-tooling-passed";
 const INPUTS_RECORD = "check-inputs-passed";
 const STEP_LINES = 40;
 const GENERATED_FILE = /(^|\/)(world\.d\.ts|[^/]*\.project\.json|sourcemap\.json)$/;
+/** A warm step waits for its cue on stdin, which someone who runs its command doesn't give it. */
+const toRun = (command: string) => command.replace(/ --wait\b/, "");
 
 const words = (command: string) => [...command.matchAll(/"([^"]*)"|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
 
 function sourceHashes(model: GameModel): Map<string, string> {
 	const folders = [...new Set(["src", "tests", "projects", "world", ...model.roots, ...model.tests])];
+	return hashesOf(filesIn(ROOT, folders).filter((file) => !GENERATED_FILE.test(file)));
+}
+
+function hashesOf(files: string[]): Map<string, string> {
 	const hashes = new Map<string, string>();
-	for (const file of filesIn(ROOT, folders)) {
-		if (GENERATED_FILE.test(file)) continue;
+	for (const file of files) {
 		try {
 			hashes.set(
 				file,
@@ -357,9 +374,16 @@ function installedPackages(): string[] {
 	);
 }
 
+/** Every file a pass depends on that git may ignore: the sources, the world, the project files and the editor's settings. */
+const inputHashes = (model: GameModel, sources: Map<string, string>) =>
+	new Map([
+		...sources,
+		...hashesOf([...model.places.flatMap(({ codeProject }) => codeProject ?? []), ".vscode/settings.json"]),
+	]);
+
 /**
- * What a pass depends on: git's tree, the sources and world files git ignores, the packages, and the
- * tools, by the folders mise puts on the PATH, which it names after their versions.
+ * What a pass depends on: git's tree, the files git may ignore, the packages, and the tools, by the
+ * folders mise puts on the PATH, which it names after their versions.
  */
 export function inputsId(
 	tree: string,
@@ -427,7 +451,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 		if (
 			tree !== undefined &&
 			tree === readRecord(ROOT, CHECK_RECORD) &&
-			inputsId(tree, before) === readRecord(ROOT, INPUTS_RECORD)
+			inputsId(tree, inputHashes(model, before)) === readRecord(ROOT, INPUTS_RECORD)
 		) {
 			console.log("✓ check passed already on exactly these files (`mise run check --all` runs it again)");
 			process.exit(0);
@@ -464,7 +488,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 		onFormatted: () => {
 			const files = stateId(ROOT, "files");
 			const tree = files === undefined ? undefined : partId(ROOT, files, toolingFile);
-			formatted = { files, tooling: tree, inputs: files && inputsId(files, sourceHashes(model)) };
+			formatted = { files, tooling: tree, inputs: files && inputsId(files, inputHashes(model, sourceHashes(model))) };
 			toolingUnchanged = !everything && tree !== undefined && readRecord(ROOT, TOOLING_RECORD) === tree;
 		},
 	});
@@ -511,17 +535,17 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 			}
 			continue;
 		}
-		if (status.state === "failed") failed.push({ name: step.name, command: step.command, output: status.output });
+		if (status.state === "failed") failed.push({ name: step.name, command: toRun(step.command), output: status.output });
 		if (status.state === "failed" || verbose) {
 			console.log(
-				`${status.state === "passed" ? "✓" : "✗"} ${step.name} (${status.seconds.toFixed(1)}s): ${step.command}`,
+				`${status.state === "passed" ? "✓" : "✗"} ${step.name} (${status.seconds.toFixed(1)}s): ${toRun(step.command)}`,
 			);
 			const text = status.output.trim();
 			const lines = text.split("\n");
 			const shown = ci || verbose || lines.length <= STEP_LINES ? text : lines.slice(0, STEP_LINES).join("\n");
 			if (text !== "") {
 				console.log(
-					`${shown}${shown === text ? "" : `\n… ${lines.length - STEP_LINES} more lines: run \`${step.command}\` for all of them`}\n`,
+					`${shown}${shown === text ? "" : `\n… ${lines.length - STEP_LINES} more lines: run \`${toRun(step.command)}\` for all of them`}\n`,
 				);
 			}
 		}
