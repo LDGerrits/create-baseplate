@@ -45,13 +45,19 @@ export function skillsReadIn(transcript: string | undefined): string[] {
 	return [...new Set([...text.matchAll(pattern)].map(([, skill = ""]) => skill))];
 }
 
+/** Whether a rule's glob covers the file. In `matchesGlob` a `*` leaves out names that start with a dot, so drop those. */
+function covers(glob: string, file: string): boolean {
+	const undotted = (text: string) => text.replace(/(^|\/)\.(?=[^./])/g, "$1");
+	return path.posix.matchesGlob(undotted(file), undotted(glob));
+}
+
 /** The skills to name for these files, once a session; a skill the agent just read counts as named. */
 export function newSkills(root: string, files: string[], session: string | undefined, read: string[] = []): string[] {
 	if (session === undefined || session === "") return [];
 	const skills = [
 		...read,
 		...readRules(root)
-			.filter(({ globs }) => files.some((file) => globs.some((glob) => path.posix.matchesGlob(file, glob))))
+			.filter(({ globs }) => files.some((file) => globs.some((glob) => covers(glob, file))))
 			.map(({ skill }) => skill),
 	];
 	if (skills.length === 0) return [];
