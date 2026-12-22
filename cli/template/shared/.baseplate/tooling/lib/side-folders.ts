@@ -24,17 +24,16 @@ export function placementErrors(files: string[], mounts: Mount[], projectFile: s
 			);
 			continue;
 		}
-		const folders = file
-			.slice(mount.path.length + 1)
-			.split("/")
-			.slice(0, -1);
+		const above = path.posix.dirname(mount.path);
+		const folders = path.posix.relative(above, path.posix.dirname(file)).split("/");
 		const wrong = mount.side === "server" ? /^client$/i : /^server$/i;
 		const depth = folders.findIndex((folder) => wrong.test(folder));
-		const folder = [mount.path, ...folders.slice(0, depth + 1)].join("/");
+		const folder = path.posix.join(above, ...folders.slice(0, depth + 1));
 		if (depth === -1 || reported.has(folder)) continue;
 		reported.add(folder);
+		const fix = depth === 0 ? "Mount it on another service" : `Move it out of ${mount.path}/`;
 		errors.push(
-			`${file}: ${projectFile} mounts ${mount.path}/ on ${mount.instance.join(".")}, so ${folder}/ ${SENT[mount.side]}. Move it out of ${mount.path}/, or rename the folder if it's meant to be there.`,
+			`${file}: ${projectFile} mounts ${mount.path}/ on ${mount.instance.join(".")}, so ${folder}/ ${SENT[mount.side]}. ${fix}, or rename the folder if it's meant to be there.`,
 		);
 	}
 	return errors;
