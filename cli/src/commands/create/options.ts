@@ -18,7 +18,14 @@ import {
 	parseAgentTools,
 } from "../../domain/agent-files/agent-tools.ts";
 import { nameProblem } from "../../domain/game/app-name.ts";
-import { folderBlocker, folderProblem, hasBaseplate, otherFiles, replacedFiles } from "../../domain/game/scaffold.ts";
+import {
+	folderBlocker,
+	folderProblem,
+	gameNextStep,
+	hasBaseplate,
+	otherFiles,
+	replacedFiles,
+} from "../../domain/game/scaffold.ts";
 import { DEFAULT_START, emptyProblem, type Start, starts } from "../../domain/game/start.ts";
 import { expandHome, parseNameAndPath, withSluggedName } from "./parse-name-and-path.ts";
 import { playTitle } from "./title.ts";
@@ -97,10 +104,10 @@ export async function runCli(version: string): Promise<CliResults | AdoptRequest
 	const program = new Command("create-baseplate")
 		.description("Create a Roblox game, in roblox-ts or Luau, set up for coding agents")
 		.argument("[dir]", `the folder to create, which also names the game (default: ${DEFAULT_APP_NAME})`)
-		.option("-y, --yes", "take the defaults for everything not given, without asking", false)
+		.option("-y, --yes", "take the defaults for everything not given, without asking")
 		.option("--no-git", "don't make the project a git repo")
 		.option("--no-install", "don't install the tools and packages (mise install, mise run install)")
-		.option("--json", "print one JSON result on stdout, for agents and scripts; implies --yes", false)
+		.option("--json", "print one JSON result on stdout, for agents and scripts; implies --yes")
 		.option("--name <name>", "the game's name, when the folder's name can't be it (default: the folder's name)")
 		.option(
 			"--agents <list>",
@@ -154,10 +161,10 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 	}
 
 	const flags = program.opts<{
-		yes: boolean;
+		yes?: boolean;
 		git: boolean;
 		install: boolean;
-		json: boolean;
+		json?: boolean;
 		name?: string;
 		language?: Language;
 		start?: Start;
@@ -211,7 +218,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 	const where = given === undefined ? "This folder" : projectDir;
 	if (hasBaseplate(projectDir)) {
 		refuse(
-			`${where} is a Baseplate game already. To bring it to the latest version, run \`mise run upgrade\` in it; to create a new game, name a new folder, as in ${NEW_GAME}.`,
+			`${where} is a Baseplate game already. ${gameNextStep(projectDir)}; to create a new game, name a new folder, as in ${NEW_GAME}.`,
 		);
 	}
 	const adoptable = existing !== undefined && adoptionProblem(existing, undefined, projectDir) === undefined;
@@ -406,7 +413,7 @@ To create a game in a folder named like a command, write ./setup, ./adopt, ./syn
 		dir,
 		git,
 		install,
-		json: flags.json,
+		json: flags.json === true,
 		language,
 		start,
 		addOns: chosen,

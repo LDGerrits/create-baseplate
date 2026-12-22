@@ -322,10 +322,14 @@ test("run in a Roblox project without a terminal, points to adopt instead of cre
 	assert.ok(!fs.existsSync(path.join(cwd, "my-game")));
 });
 
-test("run in a Baseplate game, points to upgrade", () => {
+test("run in a Baseplate game, points to setup until it is installed, then to upgrade", () => {
 	const cwd = robloxProject();
 	fs.mkdirSync(path.join(cwd, ".baseplate"));
 	fs.writeFileSync(path.join(cwd, ".baseplate/project.json"), JSON.stringify({ language: "luau", agents: [] }));
+	const half = spawnSync("node", [CLI, "--json"], { cwd, encoding: "utf8" });
+	assert.match(JSON.parse(half.stdout).error, /is a Baseplate game already\. .*index\.js setup`/);
+	fs.mkdirSync(path.join(cwd, ".baseplate/tooling/node_modules"), { recursive: true });
+	fs.writeFileSync(path.join(cwd, ".baseplate/tooling/node_modules/.modules.yaml"), "");
 	const run = spawnSync("node", [CLI, "--json", "--no-install"], { cwd, encoding: "utf8" });
 	assert.match(JSON.parse(run.stdout).error, /is a Baseplate game already\. .*`mise run upgrade`/);
 	fs.writeFileSync(path.join(cwd, ".baseplate/project.json"), JSON.stringify({ adopted: "tools" }));

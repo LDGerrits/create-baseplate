@@ -53,6 +53,17 @@ test("runMise doesn't run a step again that failed for another reason", {
 	assert.equal(mise.runs(), 1);
 });
 
+test("runMise doesn't run a step again that found no network, and says so in place of mise's log", {
+	skip: process.platform === "win32",
+}, async (t) => {
+	const refused = "error sending request: client error (Connect): tcp connect error";
+	const mise = fakeMise(t, 5, `mise ERROR Failed to install tools: a, b\n\na: ${refused}\n\nb: ${refused}`);
+	const error = (await runMise(["install"], mise.dir, noWait)) ?? "";
+	assert.equal(mise.runs(), 1);
+	assert.deepEqual(error.split("\n").slice(1), [`a: ${refused}`]);
+	assert.match(error, /couldn't reach the network/);
+});
+
 test("mismatchedDownloads finds every file mise names", () => {
 	const output = [
 		"aqua:x@1: Checksum mismatch for file ~/.local/share/mise/downloads/x/1/x.zip:",

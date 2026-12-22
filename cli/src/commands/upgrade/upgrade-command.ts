@@ -6,14 +6,11 @@ import { readOrigin } from "../../domain/game/origin.ts";
 
 export const UPGRADE_HELP = `Usage: create-baseplate upgrade
 
-Run in a game, with the create-baseplate to move it to: mise run upgrade, which runs create-baseplate@latest upgrade.
-Brings the game to this version as create-baseplate sync does (its agent files, its tooling, and every
-tool and package version the game left as Baseplate pinned it, moved to this version's), then installs
-(mise install, pnpm install where the game has a package.json, mise run install) and runs the check
-(mise run check). It prints what changed
-in create-baseplate since the game's version, and runs the game's engine specs offline
-(mise run test --engine-specs) to say which pass in the new r-engine. Review what changed with
-git diff, then commit it.`;
+Run in a game: moves it to this version. mise run upgrade there runs the latest one's.
+
+Prints what changed in create-baseplate since the game's version, then does what sync does (sync --help),
+installs the new tools and packages, runs the check, and says which engine specs now pass offline. Review
+what changed with git diff, then commit it.`;
 
 export function runUpgrade(dir: string, version: string, sync: () => number, changelog: string): number {
 	const origin = readOrigin(dir);
