@@ -25,7 +25,7 @@ A builder works in Studio and needs three habits:
 
 1. Run `mise run dev`, and build in the Studio it opens, not in a copy of the place.
 2. Save with Ctrl+S. While `mise run dev` runs, each save is written into `world/`.
-3. Commit `world/` and push, like code. Pull before starting, then restart `mise run dev`.
+3. Commit `world/` and push, like code. Pull before starting. Studio shows the map as it was when it opened: after a later pull, press Ctrl+C in `mise run dev`, close Studio and start again.
 
 To build together live in one Team Create place, choose `--managed partial` instead.
 

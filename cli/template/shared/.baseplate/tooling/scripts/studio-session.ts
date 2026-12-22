@@ -337,7 +337,7 @@ export async function restart(host: Host): Promise<number> {
 	}
 	if (status.data?.services?.studio?.owner === "start") {
 		host.log(
-			"A `mise run dev` terminal holds this Studio, so it restarts there: Ctrl+C in that terminal, then `mise run dev` (an agent asks the user). Sync first, since a restart drops what Studio hasn't saved.",
+			"A `mise run dev` terminal holds this Studio, so it restarts there (an agent asks the user): `mise run save`, Ctrl+C in that terminal, close Studio, which Ctrl+C leaves open, then `mise run dev`.",
 		);
 		return 1;
 	}
@@ -363,7 +363,8 @@ async function syncedBySession(host: Host, mtime: string | undefined): Promise<b
 	for (let idle = 0; idle < NOTICE_MS; ) {
 		const { status, lastRun } = host.forge(["status"]).data?.services?.syncback ?? {};
 		// Both times are in whole milliseconds.
-		if (lastRun !== undefined && Date.parse(lastRun.at) - lastRun.durationMs + 5 >= Date.parse(mtime)) return lastRun.ok;
+		if (lastRun !== undefined && Date.parse(lastRun.at) - lastRun.durationMs + 5 >= Date.parse(mtime))
+			return lastRun.ok;
 		if (status !== "running") idle += 100;
 		await host.sleep(100);
 	}
