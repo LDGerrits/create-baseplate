@@ -14,6 +14,17 @@ test("each action is a word and what it acts on", () => {
 	assert.deepEqual(parseAction("server return 1 + 1"), { do: "eval", side: "server", source: "return 1 + 1" });
 });
 
+test("a press, a movement and a release are actions of their own", () => {
+	assert.deepEqual(parseAction("press Volume knob"), { do: "press", target: "Volume knob" });
+	assert.deepEqual(parseAction("move 600,270 1.5"), { do: "move", to: "600,270", seconds: 1.5 });
+	assert.deepEqual(parseAction("move 600, 270"), { do: "move", to: "600, 270", seconds: 0 });
+	assert.deepEqual(parseAction("move 600, 270 .5"), { do: "move", to: "600, 270", seconds: 0.5 });
+	assert.deepEqual(parseAction("move Slot 2 1"), { do: "move", to: "Slot 2", seconds: 1 });
+	assert.deepEqual(parseAction("release"), { do: "release" });
+	for (const wrong of ["press", "move", "release Knob", "move Bin 9999"])
+		assert.equal(typeof parseAction(wrong), "string", wrong);
+});
+
 test("what play can't do is said, not guessed", () => {
 	for (const wrong of [
 		"wait",

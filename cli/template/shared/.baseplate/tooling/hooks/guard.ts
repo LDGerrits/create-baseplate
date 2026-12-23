@@ -110,16 +110,20 @@ function fetches([first = "", second = ""]: string[], manager: GameSettings["pac
 	);
 }
 
+const quoted = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
+
 /** What to run instead of `npx <tool>`. */
 function byName(words: string[]): string {
 	const [first = "", second = ""] = words;
 	const runner = /^(npx|bunx)$/.test(base(first)) ? base(first) : `${base(first)} ${second}`;
-	const tool = words.slice(pastFlags(words, runner.includes(" ") ? 2 : 1));
+	// The package a flag names is only where the tool comes from.
+	const own = words.filter((word, i) => !/^(-p|--package)$/.test(word) && !/^(-p|--package)$/.test(words[i - 1] ?? ""));
+	const tool = own.slice(pastFlags(own, runner.includes(" ") ? 2 : 1));
 	const why = `\`${runner}\` can fetch another version of a tool than this project pins`;
 	if (/^create-baseplate(@|$)/.test(tool[0] ?? ""))
 		return `${why}. For a newer create-baseplate: \`mise run upgrade\`.`;
 	// A plain name is a tool; `pkg@1.2.3` and `@scope/pkg` are packages to fetch.
-	const run = /^[\w.-]+$/.test(tool[0] ?? "") ? tool.join(" ") : "<tool>";
+	const run = /^[\w.-]+$/.test(tool[0] ?? "") ? tool.map(quoted).join(" ") : "<tool>";
 	return `${why}. Run it by its name: \`mise x -- ${run}\`.`;
 }
 
@@ -177,12 +181,12 @@ function checkCommand(
 				: `This project's packages are ${manager}'s: add one with \`${ADD[manager]} <package>\`; \`mise run install\` installs them.`
 			: `The game's Roblox packages are Wally's: add them to wally.toml and run \`mise run install\`. The Node tools the check runs are Baseplate's, in .baseplate/tooling: \`mise run upgrade\` updates them.`;
 	}
+	if (TYPESCRIPT && settings.compiler !== "rbxtsc" && commands.some(([first = ""]) => base(first) === "rbxtsc"))
+		return "This game compiles with Sloptor, not rbxtsc: `mise run compile`.";
 	const runner = here
 		.map(({ command: { words } }) => commandWords(words, false))
 		.find((words) => fetches(words, manager));
 	if (runner !== undefined) return byName(runner);
-	if (TYPESCRIPT && settings.compiler !== "rbxtsc" && commands.some(([first = ""]) => base(first) === "rbxtsc"))
-		return "This game compiles with Sloptor, not rbxtsc: `mise run compile`.";
 	if (
 		acting.some((words) =>
 			words

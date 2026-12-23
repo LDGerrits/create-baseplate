@@ -48,6 +48,13 @@ description = "Type-check the game's Luau with luau-lsp, strict, against every i
 depends = ["generate"] # when: language=luau
 run = 'node .baseplate/tooling/scripts/each-place.ts "node {root}/.baseplate/tooling/scripts/analyze.ts"' # when: language=luau
 
+[lint]
+quiet = true
+description = "Lint some files or folders, or all of the game's code, as the hook after an edit does: Selene and the source rules: mise run lint src/server/coins. The check lints too; this answers sooner" # when: language=luau
+description = "Lint some files or folders, or all of the game's code, as the hook after an edit does: ESLint, with its fixes, Selene and the source rules: mise run lint src/server/coins. The check lints too; this answers sooner" # when: language=typescript
+depends = ["generate"]
+run = "node .baseplate/tooling/scripts/lint-files.ts"
+
 [doctor]
 description = "Say what on this machine and in this game is ready and, for each problem, the command that fixes it: tools, packages, generated files, the commit hook, .env keys, Studio. Exits 1 only when something fails; --json for tools"
 usage = '''
@@ -145,13 +152,17 @@ usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts sync" "node {root}/.baseplate/tooling/scripts/world-session.ts report" "node {root}/.baseplate/tooling/scripts/world-changes.ts"'
 
 [render]
-description = "Pictures of the built game, from an angle and from above, framed on the whole map or one instance: mise run render --focus Workspace.Town (a multi-place game names the place: mise run render lobby). Each run takes the last one's camera and says what changed since"
+description = "Pictures of the built game, from an angle and from above, framed on the whole map or one instance: mise run render --focus Workspace.Town (a multi-place game names the place: mise run render lobby). Each run takes the last one's camera and says what changed since. --script build/look.luau pictures what a script builds with the game's code, --moments 6 with it what that does over time"
 depends = ["build"]
 usage = '''
 arg "[place]" help="The place, in a multi-place game"
 flag "--focus <instance>" help="The instance to frame, such as Workspace.Town; the whole map without it" default=""
+flag "--script <file>" help="A .luau file that builds something into the Workspace, or returns it, to picture that instead of the map; it can require the game's code" default=""
+flag "--moments <count>" help="With --script: this many moments of what it does, from one side, in one picture" default=""
+flag "--seconds <seconds>" help="With --script: how long it runs before the picture, or what the moments are spread over; 1 without it" default=""
+flag "--view <side>" help="With --script: iso, front, back, left, right, top or bottom, instead of four sides" default=""
 '''
-run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/render.ts {{usage.focus}}"'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/render.ts" -- {% if usage.focus %}--focus "{{usage.focus}}"{% endif %} {% if usage.script %}--script "{{usage.script}}"{% endif %} {% if usage.moments %}--moments "{{usage.moments}}"{% endif %} {% if usage.seconds %}--seconds "{{usage.seconds}}"{% endif %} {% if usage.view %}--view "{{usage.view}}"{% endif %}'
 
 [cost]
 description = "What the map costs a phone to draw, by r-object's estimate: the objects that cost most, and changes that would cut them; a later run compares. --try <number> shows what one of those changes saves and how it looks, without changing the game (a multi-place game names the place: mise run cost lobby)"

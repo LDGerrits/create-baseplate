@@ -159,6 +159,8 @@ test("this project's rules for tools and commits don't reach another repository"
 		"npx --no-install eslint src/a.ts | head",
 	]);
 	blocks(/^`pnpm dlx` .*`mise x -- <tool>`/, ["pnpm dlx @scope/tool@1 x"]);
+	blocks(/`mise x -- tsc --noEmit`/, ["npx -p typescript tsc --noEmit", "npx --package=typescript tsc --noEmit"]);
+	blocks(/`mise x -- eslint 'src\/\*\*\/\*\.ts' 'my file\.ts'`/, ["npx eslint 'src/**/*.ts' \"my file.ts\""]);
 	blocks(/mise run upgrade/, ["npx -y create-baseplate@latest upgrade"]);
 	allows(["pnpm exec eslint src/a.ts", "mise x -- eslint src/a.ts"]);
 	allows(["command -v npx", "npm view react versions"]);

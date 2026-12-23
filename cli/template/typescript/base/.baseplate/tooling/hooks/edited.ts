@@ -113,6 +113,34 @@ async function lint(files: string[], root: string, formatted: Promise<unknown>):
 	return linter.lint(files, false);
 }
 
+/** `mise run lint`: what is wrong with these files as they are, after the fixes an edit gets. */
+export async function lintProblems(
+	files: string[],
+	root: string,
+	model: GameModel,
+): Promise<{ problems: string[]; notes: string[] }> {
+	const scripts = files.filter((file) => !LUAU.test(file));
+	const { results, fixed } = model.tools.eslint
+		? await lint(scripts, root, Promise.resolve())
+		: { results: [], fixed: [] };
+	const [sources, luau] = await Promise.all([
+		writtenSourceProblems(files),
+		lintLuau(
+			files.filter((file) => LUAU.test(file)),
+			model,
+		),
+	]);
+	return {
+		problems: [...results.flatMap((result) => eslintProblems(root, result)), ...luau, ...sources],
+		notes: [
+			...(fixed.length > 0 ? [`ESLint fixed what it could, for ${fixed.join(", ")}.`] : []),
+			...(scripts.length > 0 && !model.tools.eslint
+				? ["This project has no ESLint config, so ESLint didn't run."]
+				: []),
+		],
+	};
+}
+
 /** Hand-written modules and end-to-end tests, type-checked too: no language server reads them in a TypeScript game. */
 async function luauProblems(files: string[], root: string, model: GameModel): Promise<string[]> {
 	const { unread, code } = await formatLuau(files, root, model);

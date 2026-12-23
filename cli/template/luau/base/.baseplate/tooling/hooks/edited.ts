@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { GameModel } from "../lib/game.ts";
 import { spawn, spawnSync } from "../lib/spawn.ts";
 import { ROBLOX_TYPES } from "../scripts/luau-types.ts";
 import { answerInTime, enter, format, formatLuau, LUAU, lintLuau, readEdit, reply, under } from "./edit.ts";
@@ -92,6 +93,19 @@ async function typeProblems(files: string[], root: string, stale: boolean): Prom
 	const places = [".baseplate/tooling/scripts/each-place.ts", "--parallel"];
 	const analyze = "node {root}/.baseplate/tooling/scripts/analyze.ts";
 	return luauLspLines((await outputOf("node", [...places, analyze, "--", ...files])).text);
+}
+
+/** `mise run lint`: what is wrong with these files as they are. */
+export async function lintProblems(
+	files: string[],
+	_root: string,
+	model: GameModel,
+): Promise<{ problems: string[]; notes: string[] }> {
+	const [linted, sources] = await Promise.all([lintLuau(files, model), writtenSourceProblems(files)]);
+	return {
+		problems: [...linted, ...sources],
+		notes: model.tools.selene ? [] : ["This project has no selene.toml, so Selene didn't run."],
+	};
 }
 
 async function checkEdit() {

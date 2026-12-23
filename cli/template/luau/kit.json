@@ -8,6 +8,21 @@
 			]
 		},
 		{
+			"name": "render",
+			"when": {
+				"starter": true
+			},
+			"paths": [
+				".baseplate/tooling/scripts/render.ts",
+				".baseplate/tooling/scripts/render.test.ts",
+				".baseplate/tooling/scripts/render-script.ts",
+				".baseplate/tooling/scripts/render-script.test.ts"
+			],
+			"tasks": [
+				"render"
+			]
+		},
+		{
 			"name": "world",
 			"when": {
 				"managed": "full"
@@ -24,6 +39,8 @@
 				".baseplate/tooling/scripts/world-changes.test.ts",
 				".baseplate/tooling/scripts/render.ts",
 				".baseplate/tooling/scripts/render.test.ts",
+				".baseplate/tooling/scripts/render-script.ts",
+				".baseplate/tooling/scripts/render-script.test.ts",
 				".baseplate/tooling/scripts/world-merge.test.ts",
 				".baseplate/tooling/scripts/shared-world.test.ts",
 				".baseplate/tooling/scripts/world-scan.luau",

@@ -36,6 +36,9 @@ ${ACTIONS}
 
   mise run play "wait 1" "key W 2" "click Buy" "server return #game.Players:GetPlayers()"
 
+mise run doc play has examples: starting with a given save, changing the game's state, a held finger,
+several pictures of one movement.
+
 Takes --viewport <width>x<height> (960x540 by default). If the pictures show no text and the
 character can't walk, Roblox Studio isn't installed here: both use its files. It needn't be open.`;
 
@@ -333,7 +336,41 @@ async function find(target: string): Promise<[number, number] | undefined> {
 	return undefined;
 }
 
-const DRAG_STEPS = 10;
+const DRAG_SECONDS = 1 / 3;
+let mouse: [number, number] | undefined;
+let held = false;
+
+async function moveTo(to: [number, number], seconds: number) {
+	const from = mouse ?? to;
+	const steps = Math.max(1, Math.round(seconds * 30));
+	for (let i = 1; i <= steps; i++) {
+		const [x = 0, y = 0] = to.map((end, axis) => {
+			const start = from[axis] ?? end;
+			return Math.round(start + ((end - start) * i) / steps);
+		});
+		mouse = [x, y];
+		await step(Math.min(seconds, 1 / 30), [{ type: "move", x, y }]);
+	}
+}
+
+async function button(down: boolean, seconds: number) {
+	const [x, y] = mouse ?? [0, 0];
+	held = down;
+	await step(seconds, [{ type: down ? "down" : "up", button: 1, x, y }]);
+}
+
+/** Presses the mouse at a point, unless an earlier press still holds it. */
+async function press(at: [number, number]): Promise<boolean> {
+	if (held) {
+		failed = true;
+		console.log('✗ the mouse is still pressed: "release" it first');
+		return false;
+	}
+	await moveTo(at, 0);
+	await step(0.1);
+	await button(true, 0.1);
+	return true;
+}
 
 async function perform(action: Action) {
 	switch (action.do) {
@@ -360,10 +397,8 @@ async function perform(action: Action) {
 		case "click": {
 			const at = await find(action.target);
 			if (at === undefined) return;
-			const [x, y] = at;
-			await step(0.1, [{ type: "move", x, y }]);
-			await step(0.1, [{ type: "down", button: 1, x, y }]);
-			await step(0.3, [{ type: "up", button: 1, x, y }]);
+			if (!(await press(at))) return;
+			await button(false, 0.3);
 			console.log(`● clicked ${action.target}`);
 			break;
 		}
@@ -371,18 +406,34 @@ async function perform(action: Action) {
 			const from = await find(action.from);
 			const to = await find(action.to);
 			if (from === undefined || to === undefined) return;
-			const at = (part: number) => ({
-				x: Math.round(from[0] + (to[0] - from[0]) * part),
-				y: Math.round(from[1] + (to[1] - from[1]) * part),
-			});
-			await step(0.1, [{ type: "move", ...at(0) }]);
-			await step(0.1, [{ type: "down", button: 1, ...at(0) }]);
-			for (let i = 1; i <= DRAG_STEPS; i++) await step(1 / 30, [{ type: "move", ...at(i / DRAG_STEPS) }]);
+			if (!(await press(from))) return;
+			await moveTo(to, DRAG_SECONDS);
 			await step(0.1);
-			await step(0.3, [{ type: "up", button: 1, ...at(1) }]);
+			await button(false, 0.3);
 			console.log(`● dragged ${action.from} to ${action.to}`);
 			break;
 		}
+		case "press": {
+			const at = await find(action.target);
+			if (at !== undefined && (await press(at))) console.log(`● pressed ${action.target}, and holding`);
+			break;
+		}
+		case "move": {
+			const to = await find(action.to);
+			if (to === undefined) return;
+			await moveTo(to, action.seconds);
+			console.log(`● moved to ${action.to}`);
+			break;
+		}
+		case "release":
+			if (held) {
+				await button(false, 0.3);
+				console.log("● released");
+			} else {
+				failed = true;
+				console.log('✗ nothing is pressed to release: "press" something first');
+			}
+			break;
 		case "touch":
 			await touch(action.target);
 			break;
