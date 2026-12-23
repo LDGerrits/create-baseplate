@@ -98,6 +98,31 @@ function skipsCommitHook(commands: Placed[]): "verify" | "hook" | undefined {
 	return undefined;
 }
 
+/** Whether a command runs a tool through a package manager that can fetch it: `npx`, `pnpm dlx`. */
+function fetches([first = "", second = ""]: string[], manager: GameSettings["packageManager"]): boolean {
+	const name = base(first);
+	return (
+		name === "npx" ||
+		name === "bunx" ||
+		(name === "npm" && manager !== "npm" && (second === "exec" || second === "x")) ||
+		((name === "pnpm" || name === "yarn") && second === "dlx") ||
+		(name === "bun" && second === "x")
+	);
+}
+
+/** What to run instead of `npx <tool>`. */
+function byName(words: string[]): string {
+	const [first = "", second = ""] = words;
+	const runner = /^(npx|bunx)$/.test(base(first)) ? base(first) : `${base(first)} ${second}`;
+	const tool = words.slice(pastFlags(words, runner.includes(" ") ? 2 : 1));
+	const why = `\`${runner}\` can fetch another version of a tool than this project pins`;
+	if (/^create-baseplate(@|$)/.test(tool[0] ?? ""))
+		return `${why}. For a newer create-baseplate: \`mise run upgrade\`.`;
+	// A plain name is a tool; `pkg@1.2.3` and `@scope/pkg` are packages to fetch.
+	const run = /^[\w.-]+$/.test(tool[0] ?? "") ? tool.join(" ") : "<tool>";
+	return `${why}. Run it by its name: \`mise x -- ${run}\`.`;
+}
+
 function checkCommand(
 	{ everywhere, here }: { everywhere: Placed[]; here: Placed[] },
 	root: string,
@@ -152,25 +177,12 @@ function checkCommand(
 				: `This project's packages are ${manager}'s: add one with \`${ADD[manager]} <package>\`; \`mise run install\` installs them.`
 			: `The game's Roblox packages are Wally's: add them to wally.toml and run \`mise run install\`. The Node tools the check runs are Baseplate's, in .baseplate/tooling: \`mise run upgrade\` updates them.`;
 	}
-	const compiler = settings.compiler;
-	if (
-		here.some(({ command: { words } }) => {
-			const [first = "", second = ""] = commandWords(words, false);
-			const name = base(first);
-			return (
-				name === "npx" ||
-				name === "bunx" ||
-				(TYPESCRIPT && compiler !== "rbxtsc" && name === "rbxtsc") ||
-				(name === "npm" && manager !== "npm" && (second === "exec" || second === "x")) ||
-				((name === "pnpm" || name === "yarn") && second === "dlx") ||
-				(name === "bun" && second === "x")
-			);
-		})
-	) {
-		return TYPESCRIPT
-			? `\`mise run check\` compiles with ${compiler === "rbxtsc" ? "rbxtsc" : "Sloptor"}; run other tools by name: mise puts both the npm ones and its own on the PATH (\`mise x -- <tool>\` where your shell doesn't activate mise).`
-			: "Run the project's tools by name: mise puts both the npm ones and its own on the PATH (`mise x -- <tool>` where your shell doesn't activate mise).";
-	}
+	const runner = here
+		.map(({ command: { words } }) => commandWords(words, false))
+		.find((words) => fetches(words, manager));
+	if (runner !== undefined) return byName(runner);
+	if (TYPESCRIPT && settings.compiler !== "rbxtsc" && commands.some(([first = ""]) => base(first) === "rbxtsc"))
+		return "This game compiles with Sloptor, not rbxtsc: `mise run compile`.";
 	if (
 		acting.some((words) =>
 			words

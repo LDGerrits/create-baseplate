@@ -35,14 +35,22 @@ export function causesOf(compiler: string[], others: string[]): string[] {
 	const syntax = compiler.filter((problem) => /^\S+ TS1\d{3}: /.test(problem));
 	const unread = new Set(syntax.map(file));
 	const untyped = new Set(compiler.map(place));
+	// ESLint's message on a reserved name says which name it is.
+	const reserved = new Set(
+		others.filter((problem) => problem.includes(" roblox-ts/no-invalid-identifier: ")).map(place),
+	);
 	return [
 		...new Set([
-			...compiler.filter((problem) => syntax.includes(problem) || !unread.has(file(problem))),
+			...compiler.filter(
+				(problem) =>
+					(syntax.includes(problem) || !unread.has(file(problem))) &&
+					!(problem.includes(" noReservedIdentifier: ") && reserved.has(place(problem)) && !unread.has(file(problem))),
+			),
 			...others.filter(
 				(problem) =>
 					!unread.has(file(problem)) &&
 					!(compiler.length > 0 && /error typed|type error|be resolved/.test(problem)) &&
-					!(untyped.has(place(problem)) && problem.includes("@typescript-eslint/strict-boolean-expressions")),
+					!(untyped.has(place(problem)) && /@typescript-eslint\/(strict-boolean-expressions|no-unsafe-)/.test(problem)),
 			),
 		]),
 	];

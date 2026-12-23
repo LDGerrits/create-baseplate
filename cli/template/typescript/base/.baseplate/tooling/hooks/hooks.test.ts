@@ -156,6 +156,12 @@ test("leaves out the problems another one causes", () => {
 		[missing, own],
 	);
 	assert.deepEqual(causesOf([], [own]), [own]);
+	const untyped = "src/b.ts:4 TS7006: Parameter 'vertex' implicitly has an 'any' type.";
+	assert.deepEqual(causesOf([untyped], [own]), [untyped], "an any value on the line that lacks a type");
+	const compiler = "src/b.ts:7 noReservedIdentifier: Cannot use identifier reserved for compiler internal usage.";
+	const reserved = "src/b.ts:7 roblox-ts/no-invalid-identifier: Avoid using 'string' as an identifier.";
+	assert.deepEqual(causesOf([compiler], [reserved]), [reserved], "the one that names it");
+	assert.deepEqual(causesOf([compiler], []), [compiler]);
 });
 
 test("leaves out TypeScript's advice to add JavaScript's own library", () => {

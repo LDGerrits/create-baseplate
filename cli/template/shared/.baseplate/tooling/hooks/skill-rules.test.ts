@@ -56,6 +56,7 @@ test("finds the skills a shell command reads", () => {
 		"build-ui",
 		"write-tests",
 	]);
+	assert.deepEqual(skillsRead("cat .agents/skills/{build-ui,write-tests}/SKILL.md"), ["build-ui", "write-tests"]);
 	assert.deepEqual(skillsRead("mise run check"), []);
 });
 
@@ -71,6 +72,20 @@ test("skillsReadIn finds the skills the transcript shows read by a file tool or 
 		];
 		fs.writeFileSync(transcript, lines.map((line) => JSON.stringify(line)).join("\n"));
 		assert.deepEqual(skillsReadIn(transcript).sort(), ["build-ui", "edit-world", "write-tests"]);
+		const read = (...given: object[]) => {
+			fs.writeFileSync(transcript, given.map((line) => JSON.stringify(line)).join("\n"));
+			return skillsReadIn(transcript);
+		};
+		const bash = (command: string) => ({ type: "tool_use", name: "Bash", input: { command } });
+		const cat = (skill: string) => `cat .agents/skills/${skill}/SKILL.md`;
+		assert.deepEqual(read(bash(`${cat("drive-studio")}; ${cat("write-tests")}`)), ["drive-studio", "write-tests"]);
+		assert.deepEqual(read(bash(`grep -rn "paint(" src; ${cat("build-ui")}`)), ["build-ui"], "after a quote");
+		const codex = { type: "function_call", arguments: JSON.stringify({ command: ["bash", "-lc", cat("build-ui")] }) };
+		assert.deepEqual(read(codex), ["build-ui"], "Codex");
+		const compacted = { type: "system", subtype: "compact_boundary" };
+		assert.deepEqual(read(bash(cat("build-ui")), compacted, bash(cat("write-tests"))), ["write-tests"]);
+		fs.writeFileSync(transcript, JSON.stringify({ messages: [bash(cat("build-ui"))] }, undefined, 2));
+		assert.deepEqual(skillsReadIn(transcript), ["build-ui"], "one JSON document");
 		assert.deepEqual(skillsReadIn(path.join(dir, "missing.jsonl")), []);
 		assert.deepEqual(skillsReadIn(undefined), []);
 	} finally {

@@ -129,9 +129,11 @@ export function lockTools(root: string, written: string[]): string[] {
 
 const GENERATORS = /\b(mise|rojo|wally|pnpm|npm|npx|sloptor|rbxtsc|forge|lune|stylua|selene|biome|eslint|node|git)\b/;
 
+/** The generated files this command wrote itself: one it doesn't name was written by what it runs, or beside it. */
 export function generatedWrites(command: string, written: string[]): string[] {
 	if (GENERATORS.test(command)) return [];
 	return written.flatMap((file) => {
+		if (!command.includes(path.posix.basename(file))) return [];
 		const fix = GENERATED.find(([pattern]) => pattern.test(file))?.[1];
 		return fix === undefined ? [] : [`${file} is generated, so this edit will be overwritten; ${fix}.`];
 	});

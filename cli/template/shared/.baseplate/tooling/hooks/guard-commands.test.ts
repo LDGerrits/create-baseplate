@@ -153,7 +153,14 @@ test("this project's rules for tools and commits don't reach another repository"
 	blocks(PUBLISH, ["cd /other && mise run publish"]);
 	blocks(HOOK, ["cd src && git commit --no-verify -m x", "cd $UNKNOWN && git commit --no-verify -m x"]);
 	blocks(/pnpm add|mise run install/, ["npm --prefix . install lodash", "yes | npm install lodash"]);
-	blocks(/by name/, ["npm exec eslint src", "CI=1 npx eslint"]);
+	blocks(/^`npm exec` .*`mise x -- eslint src`/, ["npm exec eslint src", "npm exec -- eslint src"]);
+	blocks(/^`npx` .*`mise x -- eslint src\/a\.ts`/, [
+		"CI=1 npx eslint src/a.ts",
+		"npx --no-install eslint src/a.ts | head",
+	]);
+	blocks(/^`pnpm dlx` .*`mise x -- <tool>`/, ["pnpm dlx @scope/tool@1 x"]);
+	blocks(/mise run upgrade/, ["npx -y create-baseplate@latest upgrade"]);
+	allows(["pnpm exec eslint src/a.ts", "mise x -- eslint src/a.ts"]);
 	allows(["command -v npx", "npm view react versions"]);
 });
 

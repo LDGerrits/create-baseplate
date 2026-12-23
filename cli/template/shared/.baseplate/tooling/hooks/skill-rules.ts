@@ -24,13 +24,39 @@ export function readRules(root: string): { skill: string; globs: string[] }[] {
 const recordOf = (root: string, session: string) =>
 	cacheFile(root, path.join("baseplate-skills", `${encodeURIComponent(session)}.json`));
 
-export const skillsRead = (command: string): string[] =>
-	[...command.matchAll(/(?:\.agents|\.claude)\/skills\/([\w-]+)\/SKILL\.md/g)].map(([, skill = ""]) => skill);
+/** The skills whose file a command or a path names, also a few at once: `.agents/skills/{build-ui,write-tests}/SKILL.md`. */
+export const skillsRead = (text: string): string[] =>
+	[...text.matchAll(/(?:\.agents|\.claude)[\\/]+skills[\\/]+(?:([\w-]+)|\{([\w,-]+)\})[\\/]+SKILL\.md/g)].flatMap(
+		([, one, several = ""]) => one ?? several.split(","),
+	);
+
+const INPUTS = new Set(["file_path", "path", "absolute_path", "command", "cmd"]);
+
+/** What a transcript's tool calls were given. Some tools write a call's arguments as JSON in a string. */
+function inputsIn(value: unknown, key = ""): string[] {
+	if (typeof value === "string") {
+		if (INPUTS.has(key)) return [value];
+		return key === "arguments" || key === "toolArgs" ? inputsIn(parsed(value)) : [];
+	}
+	if (Array.isArray(value)) return value.flatMap((one) => inputsIn(one, key));
+	if (typeof value !== "object" || value === null) return [];
+	return Object.entries(value).flatMap(([name, one]) => inputsIn(one, name));
+}
+
+function parsed(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+}
+
+// Claude Code's and Codex's lines for a conversation that was summarized.
+const COMPACTED = /"subtype":\s*"compact_boundary"|"type":\s*"compacted"/;
 
 /**
- * The skills the session's transcript shows the agent read, with its file tool (`"file_path":
- * ".../.agents/skills/edit-world/SKILL.md"`) or a shell command. The hook's own notes name skills
- * too, but in a tool's output, not its input, so they don't count.
+ * The skills the session's transcript shows the agent read since the last compaction, which summarizes away what they
+ * said, with its file tool or a shell command. The hook's own notes name skills too, but in a tool's output.
  */
 export function skillsReadIn(transcript: string | undefined): string[] {
 	if (transcript === undefined) return [];
@@ -40,9 +66,14 @@ export function skillsReadIn(transcript: string | undefined): string[] {
 	} catch {
 		return [];
 	}
-	const pattern =
-		/"(?:file_path|path|absolute_path|command|cmd)"\s*:\s*"[^"]*?(?:\.agents|\.claude)(?:\/|\\\\)skills(?:\/|\\\\)([\w-]+)(?:\/|\\\\)SKILL\.md/g;
-	return [...new Set([...text.matchAll(pattern)].map(([, skill = ""]) => skill))];
+	const lines = text.split("\n");
+	const calls = lines
+		.slice(lines.findLastIndex((line) => COMPACTED.test(line)) + 1)
+		.filter((line) => line.includes("SKILL.md"))
+		.map(parsed);
+	// A transcript that is one JSON document has no line that is one by itself.
+	const all = calls.length > 0 && calls.every((call) => call === undefined) ? [parsed(text)] : calls;
+	return [...new Set(all.flatMap((call) => inputsIn(call)).flatMap(skillsRead))];
 }
 
 /** Whether a rule's glob covers the file. In `matchesGlob` a `*` leaves out names that start with a dot, so drop those. */
