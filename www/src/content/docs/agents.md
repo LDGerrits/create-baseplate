@@ -46,6 +46,8 @@ Skills hold what only some tasks need. The agent loads one when it works on that
 | `improve-performance` | Finding what is slow in the code, the UI or the map, and measuring the fix |
 | `upgrade` | Moving to a new version of Baseplate, and tool and package updates |
 
+What your agent should know about one feature of your game can be a skill too, so that `AGENTS.md`, which it reads in every session, stays short. Put it in `.agents/skills/<name>/SKILL.md`, give it a line in the list under `AGENTS.md`'s "Skills", and for Claude Code a rule in `.claude/rules/` with the feature's folders as its `paths`, as `build-ui.md` there has. Upgrades leave all three alone.
+
 ## Several agents at once
 
 Each agent can work in its own git worktree, with its own Studio session. A new worktree needs no setup: the check installs what it needs.
