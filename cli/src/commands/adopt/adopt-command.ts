@@ -105,6 +105,7 @@ interface Baseline {
 	turnedOff: string[];
 	known: Known;
 	failing?: { step: string; output: string }[];
+	unfinished?: string[];
 }
 
 function readBaseline(output: string): Baseline | undefined {
@@ -385,7 +386,7 @@ const projectWarnings = ({ language, node, manager }: ExistingProject) => [
 	) ?? []),
 ];
 
-const baselineWarnings = ({ known, off, failing = [] }: Baseline) => [
+const baselineWarnings = ({ known, off, failing = [], unfinished = [] }: Baseline) => [
 	...(Object.keys(known).length === 0
 		? []
 		: [
@@ -395,6 +396,11 @@ const baselineWarnings = ({ known, off, failing = [] }: Baseline) => [
 		? []
 		: [
 				`These steps of the check fail on the project's code as it is, in a way that can't be counted by file, so ${off.length === 1 ? "it is" : "they are"} turned off in .baseplate/project.json's check.off: ${off.join(", ")}. Nothing they cover is checked. The check says so each time it passes, and \`mise run doctor\` lists them. To turn one on, run \`mise run check --include-off\` to see what it reports, fix that, and delete its line from the list.`,
+			]),
+	...(unfinished.length === 0
+		? []
+		: [
+				`The first check ran out of time in ${unfinished.join(", ")}, which says nothing about the project's code: run \`mise run check\` again to see whether it passes.`,
 			]),
 	...failing.map(({ step, output }) =>
 		step in known

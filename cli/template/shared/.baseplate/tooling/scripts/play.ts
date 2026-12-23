@@ -5,9 +5,10 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { PROFILESTORE_NOISE } from "../lib/engine.ts";
+import { contactSheet, readPng, writePng } from "../lib/contact-sheet.ts";
+import { PROFILESTORE_NOISE, silent } from "../lib/engine.ts";
 import { FLAGS, flagFor, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
-import { gameProjectOf, gameRoot } from "../lib/game.ts";
+import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { leftOutReport, type NotDrawn } from "../lib/left-out.ts";
 import {
 	ACTIONS,
@@ -19,6 +20,7 @@ import {
 	touchPart,
 	writtenOut,
 } from "../lib/play-actions.ts";
+import { missingModule, staleOutput } from "../lib/stale-output.ts";
 import { foldPackageFrames, gameTrace, scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { isWsl, type WindowsRInterface, windowsRInterface } from "./windows-r-interface.ts";
 
@@ -117,10 +119,12 @@ if (window) {
 
 // The pictures this run takes again; another run's stay, as someone may still look at them.
 const taken = actions.flatMap((action) => (action.do === "shot" ? [action.name] : []));
-for (const name of [...taken.map((name) => `${name}.png`), "end.png", "replay.png", "flag"])
+for (const name of [...taken.map((name) => `${name}.png`), "end.png", "all.png", "replay.png", "flag"])
 	fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const withSources = sourceNamer(scriptsOf(project));
+const model = gameModel();
+const missing = new Set<string>();
 
 interface Eval {
 	id?: number;
@@ -203,6 +207,8 @@ function report(reply: Reply) {
 	for (const { kind, side, message, trace } of lines) {
 		if (PROFILESTORE_NOISE.test(message)) continue;
 		if (kind === "error") errors++;
+		const gone = missingModule(message, model);
+		if (gone !== undefined) missing.add(gone);
 		const label = kind === "print" || kind === "info" ? "" : `${kind === "missing" ? "not emulated offline" : kind}: `;
 		console.log(`  [${side}] ${label}${foldPackageFrames(withSources(message)).replaceAll("\n", "\n    ")}`);
 		const frames = gameTrace(trace, withSources);
@@ -221,10 +227,9 @@ async function read(): Promise<Reply> {
 			timer = setTimeout(() => {
 				quitting = true;
 				player.kill("SIGKILL");
-				console.log(
-					`✗ the game hasn't answered for ${replyMs / 1000} s while ${doing}: a script is probably looping without yielding`,
-				);
-				process.exit(1);
+				const { why, code } = silent(`the game, ${doing},`, replyMs / 1000);
+				console.log(`✗ ${why}`);
+				process.exit(code);
 			}, replyMs);
 			waiting.push(resolve);
 		}));
@@ -246,8 +251,11 @@ async function step(seconds: number, events: object[] = []) {
 	}
 }
 
+const pictures: string[] = [];
+
 async function shoot(name: string) {
 	const file = path.join(OUT, `${name}.png`);
+	pictures.push(file);
 	await send({ cmd: "screenshot", file: forInterface(file) });
 	console.log(`▣ ${shown(file)}  at ${time.toFixed(1)} s`);
 }
@@ -387,6 +395,13 @@ async function perform(action: Action) {
 	}
 }
 
+const FALLS = `local c = game:GetService("Players").LocalPlayer.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart")
+	local others = RaycastParams.new()
+	others.FilterDescendantsInstances = { c }
+	return root == nil or workspace:Raycast(root.Position, Vector3.new(0, -1000, 0), others) == nil`;
+let falls = false;
+
 if (moment === undefined) {
 	await read();
 	// A character spawns a moment after the player joins, and the first action may want it. A game
@@ -395,15 +410,7 @@ if (moment === undefined) {
 	const READY =
 		'local c = game:GetService("Players").LocalPlayer.Character return c ~= nil and c:FindFirstChild("HumanoidRootPart") ~= nil';
 	while (time < READY_SECONDS && (await evaluate("client", READY))?.[0] !== true) await step(0.25);
-	const FALLS = `local c = game:GetService("Players").LocalPlayer.Character
-		local root = c and c:FindFirstChild("HumanoidRootPart")
-		local others = RaycastParams.new()
-		others.FilterDescendantsInstances = { c }
-		return root ~= nil and workspace:Raycast(root.Position, Vector3.new(0, -1000, 0), others) == nil`;
-	if ((await evaluate("client", FALLS))?.[0] === true)
-		console.log(
-			"! the player falls, as nothing is under them: offline there is only what the game's files and code make, not a map kept in Studio",
-		);
+	falls = time < READY_SECONDS && (await evaluate("client", FALLS))?.[0] === true;
 } else {
 	console.log(`⚑ flagged: ${noteOf(moment) || "(no note)"}`);
 	console.log(`▣ ${shown(path.join(moment, "screenshot.png"))}  what was on screen`);
@@ -425,12 +432,33 @@ for (const action of actions) {
 doing = "finishing";
 await step(0.2);
 if (actions.length > 0 && actions.at(-1)?.do !== "shot") await shoot("end");
+// The game, or an action, may have made ground since.
+if (falls && (await evaluate("client", FALLS))?.[0] === true)
+	console.log(
+		"! the player falls, as nothing is under them: offline there is no terrain and no map kept in Studio, only the parts the game's files and code make",
+	);
 const { times } = await send({ cmd: "stats" });
 quitting = true;
 player.stdin.end(`${JSON.stringify({ cmd: "quit" })}\n`);
 
-for (const line of leftOutReport(times?.notDrawn, Boolean(process.env.ROBLOX_ASSET_DELIVERY_API_KEY)))
-	console.log(line);
+if (pictures.length > 1) {
+	const all = path.join(OUT, "all.png");
+	try {
+		fs.writeFileSync(all, writePng(contactSheet(pictures.map((file) => readPng(fs.readFileSync(file))))));
+		console.log(`▦ ${shown(all)}  these ${pictures.length} pictures in one, in rows`);
+	} catch {}
+}
+// What can't be drawn is the same run after run, so only a change is worth a line.
+const leftOut = leftOutReport(times?.notDrawn, Boolean(process.env.ROBLOX_ASSET_DELIVERY_API_KEY)).join("\n");
+const told = path.join(OUT, "left-out.txt");
+if (leftOut !== "" && (!fs.existsSync(told) || fs.readFileSync(told, "utf8") !== leftOut)) console.log(leftOut);
+fs.writeFileSync(told, leftOut);
+if (missing.size > 0) {
+	failed = true;
+	console.log(
+		`✗ the game waits for modules that never come, compiled from: ${[...missing].join(", ")}\n  ${staleOutput(model)}`,
+	);
+}
 const seconds = time.toFixed(1);
 if (errors === 0 && !failed) console.log(`✓ played ${seconds} s without an error`);
 else if (errors > 0) console.log(`✗ played ${seconds} s with ${errors === 1 ? "an error" : `${errors} errors`}`);

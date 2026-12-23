@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { changedFiles, failureOutput, MAX_BLOCKS, readFailedStop, wantsCheck } from "./check.ts";
+import { changedFiles, failureOutput, MAX_BLOCKS, readFailedStop, unfinishedOutput, wantsCheck } from "./check.ts";
 import { biomeProblems, editedOutput } from "./edit.ts";
 import { guardOutput, guardReason } from "./guard.ts";
 import { isShell, namedFiles, type Payload } from "./payload.ts";
@@ -218,11 +218,25 @@ test("a failing check sends the agent back while it changes the files, then tell
 	assert.match(JSON.stringify(failureOutput("claude", "boom", MAX_BLOCKS + 1)), /systemMessage/);
 	assert.match(JSON.stringify(failureOutput("gemini", "boom", MAX_BLOCKS + 1)), /systemMessage/);
 	assert.equal(failureOutput("copilot", "boom", MAX_BLOCKS + 1), undefined);
-	assert.deepEqual(readFailedStop("abc 3"), { tree: "abc", blocks: 3 });
+	assert.deepEqual(readFailedStop("abc 3"), { tree: "abc", blocks: 3, unfinished: false });
+	assert.deepEqual(readFailedStop("abc 1 unfinished"), { tree: "abc", blocks: 1, unfinished: true });
 	assert.equal(readFailedStop(""), undefined);
 });
 const expect = (output: string) =>
 	`\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${output}`;
+
+test("a check that didn't finish is no failure: the agent asks for its result once, and then the user hears of it", () => {
+	const late = { running: true, output: "", told: false };
+	const once = JSON.stringify(unfinishedOutput("claude", late));
+	assert.match(once, /"decision":"block".*That is no failure: change nothing for it/);
+	assert.doesNotMatch(once, /Fix it/);
+	assert.match(JSON.stringify(unfinishedOutput("cursor", late)), /followup_message/);
+	assert.match(
+		JSON.stringify(unfinishedOutput("claude", { ...late, told: true })),
+		/systemMessage.*aren't checked yet/,
+	);
+	assert.equal(unfinishedOutput("copilot", { ...late, told: true }), undefined);
+});
 
 test("the stop hook looks only at changed files that aren't Markdown", () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hooks-"));

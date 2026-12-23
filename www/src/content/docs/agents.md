@@ -24,8 +24,8 @@ It also catches the mistakes agents tend to make in Roblox games:
 
 The hooks run the check so the agent never has to remember to.
 
-- **After each edit**, the file is formatted and its problems go straight back to the agent.
-- **Before the agent finishes**, the whole check runs. If it fails, the agent gets the errors and fixes them.
+- **After each edit**, the file is formatted and its problems go straight back to the agent. What the hook has no time for, on a busy machine, it checks with the next edit.
+- **Before the agent finishes**, the whole check runs. If it fails, the agent gets the errors and fixes them. If it takes longer than a hook may, it goes on in the background, and the agent hears that this is no failure.
 - **Before a command or edit**, a guard stops what only you should decide: publishing, touching the live game's data, printing `.env`, or skipping the check. It tells the agent why, and what to do instead.
 - **On every commit**, the check runs on what's being committed, whoever commits.
 
@@ -49,5 +49,7 @@ Skills hold what only some tasks need. The agent loads one when it works on that
 ## Several agents at once
 
 Each agent can work in its own git worktree, with its own Studio session. A new worktree needs no setup: the check installs what it needs.
+
+Checks take turns, so that many agents don't slow each other down until nothing finishes. Your machine runs one check for every two cores, or for every 4 GB of memory if that is fewer, over all your games and worktrees; the others say that they wait. In one folder, one check runs at a time. A step that still runs out of time is reported as not finished, which is neither a failure nor a pass.
 
 Cloud agents in Claude Code, Cursor, Copilot and Codespaces set themselves up with `.agents/hooks/cloud-setup.sh`. In Codex cloud, make `bash .agents/hooks/cloud-setup.sh --force` the setup script. Cloud machines have no Studio, so their UI pictures have no text.

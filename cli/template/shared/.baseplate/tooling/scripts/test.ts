@@ -6,18 +6,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import { stripVTControlCharacters as plain } from "node:util";
-import { ENGINE_SECONDS, PROFILESTORE_NOISE, runEngine, stoppedEarly } from "../lib/engine.ts";
+import { ENGINE_SECONDS, LOOP_ADVICE, LOOPED, PROFILESTORE_NOISE, runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
+import { missingModule, staleOutput } from "../lib/stale-output.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
+import { takeMachineTurn } from "../lib/turns.ts";
+import { outOfTime, UNFINISHED } from "../lib/unfinished.ts";
 import { e2eSelected, jestPathPattern, parseTestArgs, type TestArgs } from "./test-filter.ts";
 import {
 	causeIn,
 	type EngineLine,
+	failedBefore,
 	followsFrom,
 	headline,
 	JEST_FAILED,
 	jestCounts,
-	LOOPED,
 	lastSpec,
 	waitIn,
 	withoutPassed,
@@ -59,6 +62,7 @@ const project =
 const scripts = scriptsOf(project);
 const engineSpecs = filter.engineSpecs === true;
 const profile = filter.profile === true;
+const filtered = filter.testPathPattern !== undefined || filter.testNamePattern !== undefined;
 const specs = [...scripts].filter(
 	([, file]) => file.endsWith(".spec.luau") && file.endsWith(".engine.spec.luau") === engineSpecs,
 );
@@ -168,6 +172,8 @@ interface Outcome {
 	unemulated: string[];
 	neverDone: boolean;
 	seconds: string;
+	/** What to say of a run that reached the limit on real time with nothing failed. */
+	unfinished?: string;
 }
 
 /** Runs each harness in an engine of its own, side by side in one r-engine; the outcomes keep the runs' order. */
@@ -178,7 +184,7 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 		id: run.name,
 		args: [
 			...["--rojo", project, "--load-string", "--harness", run.harness],
-			...["--max-wall-seconds", `${limitOf(run)}`, ...run.args],
+			...["--max-wall-seconds", `${limitOf(run)}`, "--max-script-timeouts", "1", ...run.args],
 		],
 	}));
 	const limit = runs.reduce((sum, run) => sum + limitOf(run), 0);
@@ -187,13 +193,14 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 	try {
 		results = JSON.parse(engine.stdout).results;
 	} catch {
+		const stopped = stoppedEarly(engine, "r-engine", limit);
 		const why =
-			stoppedEarly(engine, "r-engine", limit) ??
+			stopped?.why ??
 			(engine.error === undefined
 				? `r-engine printed no summary (exit ${engine.status})\n${engine.stderr.trim()}`
 				: `couldn't start r-engine (${engine.error.message}); run the tests through mise: \`mise run test\``);
 		console.log(`✗ ${why}`);
-		process.exit(1);
+		process.exit(stopped?.code ?? 1);
 	}
 	return runs.map((run, index) => {
 		const { code = 1, wallSeconds = 0, error, summary: given } = results[index] ?? {};
@@ -212,7 +219,9 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 			neverDone && `the test didn't end in its ${E2E_SECONDS} simulated seconds`,
 		].filter((problem): problem is string => typeof problem === "string");
 		if (code !== 0 && problems.length === 0) problems.push(`r-engine exited ${code}`);
-		return { run, output, summary, problems, unemulated, neverDone, seconds: wallSeconds.toFixed(2) };
+		const capped = code === UNFINISHED || /reached its wall-clock cap/.test(`${error}${summary.failure}`);
+		const unfinished = capped && !failedBefore(output) ? outOfTime(run.name, limitOf(run)) : undefined;
+		return { run, output, summary, problems, unemulated, neverDone, seconds: wallSeconds.toFixed(2), unfinished };
 	});
 }
 
@@ -275,7 +284,6 @@ function profileServer(test: string) {
 
 if (engineSpecs) process.exit(tryEngineSpecs());
 
-const filtered = filter.testPathPattern !== undefined || filter.testNamePattern !== undefined;
 if (runs.length === 0 && profile && !model.multiPlace) {
 	console.log(
 		"✗ --profile profiles an end-to-end test, and none matches: write one that does what you want to measure, in tests/e2e/.",
@@ -286,10 +294,16 @@ if (runs.length === 0 && !model.multiPlace && !filtered) {
 	console.log("No specs or end-to-end tests yet: add a <name>.spec beside the code, or tests/e2e/<feature>.luau.");
 	process.exit(0);
 }
+// A few tests picked by a filter are done in a moment.
+if (!filtered) await takeMachineTurn();
 let failed = 0;
+let late = 0;
 let ran = 0;
 // A profile times its test, so nothing runs beside it.
-for (const { run, output, summary, problems, neverDone, seconds } of execute(runs, profile ? 1 : undefined)) {
+for (const { run, output, summary, problems, neverDone, seconds, unfinished } of execute(
+	runs,
+	profile ? 1 : undefined,
+)) {
 	const counts = jestCounts(output);
 	// Tests a name filter leaves out count as skipped in the total, so count what ran.
 	ran += counts ? counts.passed + counts.failed : 1;
@@ -301,6 +315,13 @@ for (const { run, output, summary, problems, neverDone, seconds } of execute(run
 		continue;
 	}
 
+	if (unfinished !== undefined) {
+		late++;
+		const during = lastSpec(output);
+		const at = during === undefined ? "" : ` It was at ${sourceOf(scripts.get(during.spec) ?? during.spec)}.`;
+		console.log(`… ${unfinished}${at}`);
+		continue;
+	}
 	failed++;
 	const named = (text: string) => withSources(text.trimEnd()).replace(MOUNTED, "");
 	const told = (text: string) => named(ownLines(plain(text)));
@@ -313,7 +334,7 @@ for (const { run, output, summary, problems, neverDone, seconds } of execute(run
 		for (const text of [frames(more.join("\n")), frames(lead.trace)])
 			if (text !== "") console.log(`  ${side(lead)}${text.replaceAll("\n", "\n    ")}`);
 		if (LOOPED.test(lead.message)) {
-			console.log("  A script ran on without yielding: a loop needs a `task.wait()` in it, or an end it reaches.");
+			console.log(`  ${LOOP_ADVICE}`);
 			const last = lastSpec(output);
 			if (last !== undefined && NOT_OURS.test(lead.message)) {
 				const during = last.test === "" ? "as it loaded" : `in the test "${last.test}"`;
@@ -339,6 +360,11 @@ for (const { run, output, summary, problems, neverDone, seconds } of execute(run
 		const trace = frames(line.trace);
 		if (trace !== "") console.log(`    ${trace.replaceAll("\n", "\n    ")}`);
 	}
+	const missing = [...new Set(output.flatMap(({ message }) => missingModule(message, model) ?? []))];
+	if (missing.length > 0)
+		console.log(
+			`  It waits for modules that never come, compiled from: ${missing.join(", ")}\n  ${staleOutput(model)}`,
+		);
 	const waited = causeIn(output) === undefined && (lead !== undefined || (summary.errors === 0 && neverDone));
 	if (run.test !== undefined && waited) {
 		if (neverDone)
@@ -360,4 +386,4 @@ if (failed === 0 && ran === 0 && filtered) {
 	);
 	process.exit(model.multiPlace ? 0 : 1);
 }
-process.exit(failed > 0 ? 1 : 0);
+process.exit(failed > 0 ? 1 : late > 0 ? UNFINISHED : 0);

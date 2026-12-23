@@ -1,7 +1,10 @@
 // Starts a program by name. On Windows Node finds only an .exe, and its shell option splits arguments
 // at spaces: cross-spawn does neither. The hooks also run in a new clone, before it is installed.
 import * as node from "node:child_process";
+import fs from "node:fs";
 import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
 
 function crossSpawn(): (typeof node.spawn & { sync: typeof node.spawnSync }) | undefined {
 	try {
@@ -20,49 +23,35 @@ export const spawnSync = ((...args: Parameters<typeof node.spawnSync>) => {
 	return error ? { ...ran, error } : ran;
 }) as typeof node.spawnSync;
 
-function stopTree(pid: number): void {
-	if (process.platform === "win32") {
-		node.spawnSync("taskkill", ["/T", "/F", "/PID", `${pid}`]);
-		return;
-	}
-	const running = node.spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" }).stdout ?? "";
-	const pairs = running.split("\n").map((line) => line.trim().split(/\s+/).map(Number));
-	const tree = [pid];
-	for (const parent of tree) tree.push(...pairs.flatMap(([child = 0, of]) => (of === parent ? [child] : [])));
-	for (const one of tree) {
-		try {
-			process.kill(one, "SIGKILL");
-		} catch {}
-	}
-}
-
 /**
- * Runs a program and gives what it wrote. After `seconds` it stops the program and everything that one
- * started, which `spawnSync`'s own timeout leaves running; `status` is then undefined.
+ * Runs a program and gives what it wrote. One still running after `seconds` goes on by itself, also when this
+ * process ends; `status` is then undefined.
  */
-export function runWithin(
+export function runFor(
 	seconds: number,
 	command: string,
 	args: string[],
 ): Promise<{ status?: number | null; output: string }> {
 	return new Promise((resolve, reject) => {
-		const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
-		let output = "";
-		for (const stream of [child.stdout, child.stderr]) {
-			stream?.setEncoding("utf8").on("data", (text: string) => {
-				output += text;
-			});
-		}
+		// A pipe would end with this process, and the program with the pipe.
+		const folder = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-run-"));
+		const file = path.join(folder, "output.txt");
+		const out = fs.openSync(file, "w");
+		const child = spawn(command, args, { stdio: ["ignore", out, out], detached: true, windowsHide: true });
+		fs.closeSync(out);
+		const output = () => fs.readFileSync(file, "utf8");
 		const limit = setTimeout(() => {
-			if (child.pid !== undefined) stopTree(child.pid);
-			child.stdout?.destroy();
-			child.stderr?.destroy();
-			resolve({ output });
+			child.unref();
+			resolve({ output: output() });
 		}, seconds * 1000);
-		child.on("error", reject);
+		child.on("error", (error) => {
+			clearTimeout(limit);
+			reject(error);
+		});
 		child.on("close", (status) => {
 			clearTimeout(limit);
-			resolve({ status, output });
+			resolve({ status, output: output() });
+			fs.rmSync(folder, { recursive: true, force: true });
 		});
 	});
 }

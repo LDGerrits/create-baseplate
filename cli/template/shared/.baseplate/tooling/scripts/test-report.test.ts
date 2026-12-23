@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type EngineLine, followsFrom, headline, JEST_FAILED, lastSpec, withoutPassed } from "./test-report.ts";
+import {
+	type EngineLine,
+	failedBefore,
+	followsFrom,
+	headline,
+	JEST_FAILED,
+	lastSpec,
+	withoutPassed,
+} from "./test-report.ts";
 
 const error = (side: string, message: string): EngineLine => ({ kind: "error", side, message });
 
@@ -92,4 +100,15 @@ test("failed specs lead with Jest's count", () => {
 
 test("with no error to show, the problems are the headline", () => {
 	assert.equal(headline([], ['the test never printed "@done"']), 'the test never printed "@done"');
+});
+
+test("a run that r-engine ended at the limit on real time failed only when a test did before", () => {
+	const cut = [
+		error("server", "Script timeout: exhausted allowed execution time"),
+		error("server", "Requested module experienced an error while loading"),
+		error("client", "after frame 60: reached wall-clock cap (340.0 s)"),
+	];
+	assert.equal(failedBefore(cut), false);
+	assert.equal(failedBefore([{ kind: "print", message: " FAIL  shared/b.spec " }, ...cut]), true);
+	assert.equal(failedBefore([error("server", "attempt to index nil with 'Name'"), ...cut]), true);
 });

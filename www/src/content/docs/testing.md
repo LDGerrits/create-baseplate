@@ -31,9 +31,11 @@ mise run play "key W 2" "shot walked"           # walk for 2 s, then take a pict
 mise run play "click Buy" "server return game.Players:GetPlayers()[1].Name"
 ```
 
-Each argument is one action: `wait`, `key`, `click`, `drag`, `touch`, `type`, `shot`, or `server` and `client` to run code on either side. Five minutes of play take about ten seconds.
+Each argument is one action: `wait`, `key`, `click`, `drag`, `touch`, `type`, `shot`, or `server` and `client` to run code on either side. Five minutes of play take about ten seconds. After several pictures, `build/play/all.png` shows them all in one.
 
-The check does a short version on its own: it starts the game and fails on any error in the first five seconds. With `--managed partial` it doesn't, as the files hold only the code and the map is in Studio, nor in a project you added Baseplate to.
+There is no terrain offline yet, so in a game built on it the player falls. Lay parts in its place with a `server` action first, or play it in Studio.
+
+The check does a short version on its own: it starts the game and fails on any error in the first six seconds. With `--managed partial` it doesn't, as the files hold only the code and the map is in Studio, nor in a project you added Baseplate to.
 
 ### Who plays, and when
 

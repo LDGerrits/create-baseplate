@@ -24,7 +24,7 @@ test("a language server that keeps answering gets the time it needs, and a silen
 	const read = (args: string[]) => errorsIn(server(args), [file], () => "typescript", 5000);
 	await Promise.all([
 		read(["-e", SLOW, import.meta.url]).then((errors) => assert.deepEqual(errors, [])),
-		assert.rejects(read(["-e", "process.stdin.resume()"]), /said nothing for 5 s/),
+		assert.rejects(read(["-e", "process.stdin.resume()"]), /didn't finish in 5 s.*says nothing about the code/),
 	]);
 });
 

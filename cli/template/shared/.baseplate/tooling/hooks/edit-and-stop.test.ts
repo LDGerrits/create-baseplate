@@ -9,8 +9,8 @@ import { stampShell } from "./written.ts";
 const TOOLING = path.join(import.meta.dirname, "..");
 const skip = process.platform === "win32" && "mise and Biome are shell scripts here";
 
-/** A game with the hooks, in which every mise command fails, Biome is slow and the edit hook has no time. */
-function game(t: TestContext) {
+/** A game with the hooks, in which every mise command runs `mise`, Biome is slow and the edit hook has no time. */
+function game(t: TestContext, mise = "echo boom\nexit 1", more: Record<string, string> = {}) {
 	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "edit-and-stop-")));
 	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 	const tooling = path.join(root, ".baseplate", "tooling");
@@ -21,20 +21,24 @@ function game(t: TestContext) {
 	fs.symlinkSync(path.join(TOOLING, "node_modules", "cross-spawn"), path.join(tooling, "node_modules", "cross-spawn"));
 	const bin = path.join(root, "bin");
 	fs.mkdirSync(bin);
-	fs.writeFileSync(path.join(bin, "mise"), "#!/bin/sh\necho boom\nexit 1\n", { mode: 0o755 });
-	fs.writeFileSync(path.join(bin, "biome"), "#!/bin/sh\nexec sleep 5\n", { mode: 0o755 });
+	fs.writeFileSync(path.join(bin, "mise"), `#!/bin/sh\n${mise}\n`, { mode: 0o755 });
+	fs.writeFileSync(
+		path.join(bin, "biome"),
+		'#!/bin/sh\nsleep ${BIOME_SECONDS:-5}\nfor file; do [ -f "$file" ] && echo "::error title=lint/x,file=$file,line=1::bad"; done\n',
+		{ mode: 0o755 },
+	);
 	fs.writeFileSync(path.join(root, "mise.toml"), "");
 	fs.writeFileSync(path.join(root, ".gitignore"), "node_modules\n");
 	fs.mkdirSync(path.join(root, "src"));
-	const env = { PATH: `${bin}:${process.env.PATH}`, HOME: root, BASEPLATE_EDIT_HOOK_MS: "1" };
+	const env = { PATH: `${bin}:${process.env.PATH}`, HOME: root, BASEPLATE_EDIT_HOOK_MS: "1", ...more };
 	spawnSync("git", ["init", "--quiet"], { cwd: root, env });
-	const run = (hook: string, format: string, payload: object) => {
+	const run = (hook: string, format: string, payload: object, more: Record<string, string> = {}) => {
 		const input = JSON.stringify({ cwd: root, ...payload });
 		return spawnSync(process.execPath, [path.join(tooling, "hooks", hook), format], {
 			cwd: root,
 			input,
 			encoding: "utf8",
-			env,
+			env: { ...env, ...more },
 		}).stdout;
 	};
 	return { root, run };
@@ -79,4 +83,37 @@ test("the stop hook sends back the session that wrote files, not one that only r
 	assert.match(stop("reader"), sentBack, "a write that names no session");
 	change();
 	assert.match(stop(), sentBack, "a stop that names no session");
+});
+
+test("a check that outlasts the stop hook goes on, and is no failure", { skip }, async (t) => {
+	const { root, run } = game(t, 'case "$*" in *check.ts*) sleep 3; touch "$HOME/ended";; *) exit 1;; esac', {
+		BASEPLATE_STOP_HOOK_SECONDS: "2",
+	});
+	fs.writeFileSync(path.join(root, "src", "a.json"), "{}\n");
+	const stop = () => run("check.ts", "claude", {});
+	assert.match(stop(), /"decision":"block".*still running after.*That is no failure/);
+	assert.match(stop(), /^\{"systemMessage":"The agent stopped before/, "sent back again on the same files");
+	while (!fs.existsSync(path.join(root, "ended"))) await new Promise((resolve) => setTimeout(resolve, 50));
+});
+
+test("the next edit checks what an edit hook had no time for, once", { skip }, (t) => {
+	const { root, run } = game(t);
+	const edit = (name: string, more: Record<string, string>, session = "one") => {
+		fs.writeFileSync(path.join(root, "src", name), "{}\n");
+		const file = path.join(root, "src", name);
+		return run(
+			"edited.ts",
+			"gemini",
+			{ session_id: session, tool_name: "write_file", tool_input: { file_path: file } },
+			more,
+		);
+	};
+	const inTime = { BIOME_SECONDS: "0", BASEPLATE_EDIT_HOOK_MS: "20000" };
+	assert.match(edit("a.json", {}), /isn't fully checked yet/);
+	assert.doesNotMatch(edit("other.json", inTime, "two"), /a\.json/, "another session's file");
+	assert.match(
+		edit("b.json", inTime),
+		/an earlier hook had no time for: src\/a\.json.*src\/b\.json:1.*src\/a\.json:1/s,
+	);
+	assert.doesNotMatch(edit("b.json", inTime), /a\.json/);
 });

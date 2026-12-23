@@ -3,29 +3,31 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { alreadyPassed, isMarkdown, readRecord, stateId, writeRecord } from "../lib/fingerprint.ts";
-import { runWithin, spawnSync } from "../lib/spawn.ts";
+import { runFor, spawnSync } from "../lib/spawn.ts";
+import { UNFINISHED } from "../lib/unfinished.ts";
 import { installPackages } from "./deps.ts";
 import { type Payload, readPayload, sessionOf } from "./payload.ts";
 import { type Format, formatArg, GENERATED_FOLDERS, projectRoot } from "./project.ts";
 import { forgetWrites, mayHaveWritten } from "./written.ts";
 
 const CURSOR_FOLLOW_UPS = 3;
-// Every agent tool ends this hook after 180 s, without a word to the agent, and leaves the check running.
-const LIMIT_SECONDS = 170;
+// Every agent tool ends this hook after 180 s, without a word to the agent.
+const LIMIT_SECONDS = Number(process.env.BASEPLATE_STOP_HOOK_SECONDS) || 170;
 // Claude Code and Copilot end the turn after 8 blocks in a row; Codex and Gemini CLI name no limit.
 export const MAX_BLOCKS = 8;
 
-/** The files' tree at the last stop whose check failed, and how many stops in a row it sent back. */
+/** The files' tree at the last stop that sent the agent back, how many in a row did, and whether its check finished. */
 export const STOP_RECORD = "stop-failed";
 
 export interface FailedStop {
 	tree: string;
 	blocks: number;
+	unfinished: boolean;
 }
 
 export function readFailedStop(record: string | undefined): FailedStop | undefined {
-	const [tree = "", blocks = ""] = (record ?? "").split(" ");
-	return tree === "" ? undefined : { tree, blocks: Number(blocks) || 1 };
+	const [tree = "", blocks = "", state] = (record ?? "").split(" ");
+	return tree === "" ? undefined : { tree, blocks: Number(blocks) || 1, unfinished: state === "unfinished" };
 }
 
 export function wantsCheck(format: Format, payload: Payload): boolean {
@@ -51,7 +53,13 @@ export function failureOutput(format: Format, output: string, blocks: number): o
 		if (format === "copilot") return undefined;
 		return { systemMessage: `The agent stopped, but \`mise run check\` still fails:\n${clip(output, 2000)}` };
 	}
-	const message = `\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${clip(output, 6000)}`;
+	return sendBack(
+		format,
+		`\`mise run check\` fails after your changes. Fix it, or tell the user why it stays failing:\n${clip(output, 6000)}`,
+	);
+}
+
+function sendBack(format: Format, message: string): object {
 	switch (format) {
 		case "cursor":
 			return { followup_message: message };
@@ -60,6 +68,27 @@ export function failureOutput(format: Format, output: string, blocks: number): o
 		default:
 			return { decision: "block", reason: message };
 	}
+}
+
+/**
+ * What to tell when the check didn't finish, which is no failure: the agent asks for its result once. At another
+ * stop on the same files the user hears that they aren't checked.
+ */
+export function unfinishedOutput(
+	format: Format,
+	{ running, output, told }: { running: boolean; output: string; told: boolean },
+): object | undefined {
+	if (!told) {
+		const how = running
+			? `is still running after the ${LIMIT_SECONDS} s this hook has, and goes on by itself`
+			: "ran out of time before it finished";
+		return sendBack(
+			format,
+			`\`mise run check\` ${how}. That is no failure: change nothing for it. Run \`mise run check\` before you call your changes checked${running ? "; it waits for this one to end first" : ""}.\n${clip(output, 3000)}`.trim(),
+		);
+	}
+	if (format === "copilot" || format === "cursor") return undefined;
+	return { systemMessage: "The agent stopped before `mise run check` finished, so its changes aren't checked yet." };
 }
 
 const git = (...args: string[]) => {
@@ -120,19 +149,29 @@ if (import.meta.main) {
 	}
 	const last = readFailedStop(readRecord(root, STOP_RECORD));
 	const tree = stateId(root, "files");
-	if (tree !== undefined && tree === last?.tree) process.exit(0);
+	const same = tree !== undefined && tree === last?.tree;
+	if (same && !last.unfinished) process.exit(0);
 
 	installPackages(root, 120_000);
 	const { checkCommands } = await import("../lib/the-check.ts");
 	let failure: string | undefined;
+	let unfinished: { running: boolean; output: string } | undefined;
 	for (const [command = "", ...args] of checkCommands("check")) {
-		const check = await runWithin(LIMIT_SECONDS - performance.now() / 1000, command, args).catch(() => process.exit(0));
+		const check = await runFor(LIMIT_SECONDS - performance.now() / 1000, command, args).catch(() => process.exit(0));
 		if (check.status === 0) continue;
-		failure =
-			check.status === undefined
-				? `The check was still running after ${LIMIT_SECONDS} s, so it was stopped: \`mise run check --verbose\` shows which step takes so long.\n${check.output}`.trim()
-				: check.output.trim();
+		const output = check.output.trim();
+		if (check.status === undefined || check.status === UNFINISHED)
+			unfinished = { running: check.status === undefined, output };
+		else failure = output;
 		break;
+	}
+	const blocks = format !== "cursor" && payload.stop_hook_active === true ? (last?.blocks ?? 0) + 1 : 1;
+	if (unfinished !== undefined) {
+		if (tree !== undefined) writeRecord(root, STOP_RECORD, `${tree} ${blocks} unfinished`);
+		const told = same || (format !== "cursor" && blocks > MAX_BLOCKS);
+		const output = unfinishedOutput(format, { ...unfinished, told });
+		if (output !== undefined) console.log(JSON.stringify(output));
+		process.exit(0);
 	}
 	fs.writeFileSync(lastRun(root), "");
 	forgetWrites(root, session);
@@ -142,7 +181,6 @@ if (import.meta.main) {
 	}
 	// The check's fixes may have changed the files: the next stop compares with them as they are now.
 	const failed = stateId(root, "files") ?? tree;
-	const blocks = format !== "cursor" && payload.stop_hook_active === true ? (last?.blocks ?? 0) + 1 : 1;
 	if (failed !== undefined) writeRecord(root, STOP_RECORD, `${failed} ${blocks}`);
 	const output = failureOutput(format, failure, blocks);
 	if (output !== undefined) console.log(JSON.stringify(output));

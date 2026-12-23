@@ -37,11 +37,14 @@
 /*/base/.baseplate/tooling/hooks/source-problems.ts
 /*/base/.baseplate/tooling/hooks/tooling-writes.test.ts
 /*/base/.baseplate/tooling/hooks/tooling-writes.ts
+/*/base/.baseplate/tooling/hooks/unchecked.ts
 /*/base/.baseplate/tooling/hooks/update-notice.ts
 /*/base/.baseplate/tooling/hooks/written.test.ts
 /*/base/.baseplate/tooling/hooks/written.ts
 /*/base/.baseplate/tooling/lib/code.test.ts
 /*/base/.baseplate/tooling/lib/code.ts
+/*/base/.baseplate/tooling/lib/contact-sheet.test.ts
+/*/base/.baseplate/tooling/lib/contact-sheet.ts
 /*/base/.baseplate/tooling/lib/engine.test.ts
 /*/base/.baseplate/tooling/lib/engine.ts
 /*/base/.baseplate/tooling/lib/fingerprint.test.ts
@@ -64,6 +67,8 @@
 /*/base/.baseplate/tooling/lib/rules.ts
 /*/base/.baseplate/tooling/lib/script-modes.test.ts
 /*/base/.baseplate/tooling/lib/script-modes.ts
+/*/base/.baseplate/tooling/lib/set-aside.test.ts
+/*/base/.baseplate/tooling/lib/set-aside.ts
 /*/base/.baseplate/tooling/lib/side-apis.ts
 /*/base/.baseplate/tooling/lib/side-folders.test.ts
 /*/base/.baseplate/tooling/lib/side-folders.ts
@@ -71,6 +76,8 @@
 /*/base/.baseplate/tooling/lib/sourcemap.ts
 /*/base/.baseplate/tooling/lib/spawn.test.ts
 /*/base/.baseplate/tooling/lib/spawn.ts
+/*/base/.baseplate/tooling/lib/stale-output.test.ts
+/*/base/.baseplate/tooling/lib/stale-output.ts
 /*/base/.baseplate/tooling/lib/test-rules.test.ts
 /*/base/.baseplate/tooling/lib/test-rules.ts
 /*/base/.baseplate/tooling/lib/the-check.test.ts
@@ -79,6 +86,9 @@
 /*/base/.baseplate/tooling/lib/tool-pins.ts
 /*/base/.baseplate/tooling/lib/trace.test.ts
 /*/base/.baseplate/tooling/lib/trace.ts
+/*/base/.baseplate/tooling/lib/turns.test.ts
+/*/base/.baseplate/tooling/lib/turns.ts
+/*/base/.baseplate/tooling/lib/unfinished.ts
 /*/base/.baseplate/tooling/lib/updates.test.ts
 /*/base/.baseplate/tooling/lib/updates.ts
 /*/base/.baseplate/tooling/lib/warm.ts

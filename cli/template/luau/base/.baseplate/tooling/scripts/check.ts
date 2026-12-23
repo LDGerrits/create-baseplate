@@ -3,7 +3,7 @@ import path from "node:path";
 import { editorProblems, luauLspProblems, seleneProblems, sourceProblems, styluaProblems } from "./known.ts";
 import { prepare, ROOT, runCheck, type Step, workflowFiles } from "./steps.ts";
 
-const model = prepare();
+const model = await prepare();
 const FORMATTED = ["stylua", "format"];
 // Offline there is no world of Studio's, and an adopted game may not start without it either.
 const boots = !model.adopted && model.managed !== "partial";

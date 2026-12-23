@@ -9,8 +9,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import spawn from "cross-spawn";
 import { gameProjectOf, gameRoot, gameSettings, languageOf } from "../lib/game.ts";
-import { type Diagnostic, errorsIn, nestSettings, tsserverErrors } from "../lib/lsp.ts";
+import { type Diagnostic, errorsIn, nestSettings, ServerSilent, tsserverErrors } from "../lib/lsp.ts";
 import { writeIfChanged } from "../lib/rojo-project.ts";
+import { outOfTime, UNFINISHED } from "../lib/unfinished.ts";
 import { released } from "../lib/warm.ts";
 import { ROBLOX_TYPES, robloxTypes } from "./luau-types.ts";
 
@@ -70,13 +71,25 @@ function generated(): boolean {
 	);
 }
 
+const SOURCEMAP_SECONDS = 120;
+function stopLate(error: Error | undefined | null) {
+	if ((error as NodeJS.ErrnoException | undefined)?.code !== "ETIMEDOUT") return;
+	console.log(outOfTime("the sourcemap", SOURCEMAP_SECONDS));
+	process.exit(UNFINISHED);
+}
+
 function writeSourcemap(): string | undefined {
 	if (generated()) return undefined;
 	const generator = settings["luau-lsp.sourcemap.generatorCommand"];
 	// Once: the editor runs a generator with --watch for as long as it is open. It is a command line, as
 	// the editor runs it.
 	if (typeof generator === "string") {
-		const run = spawnSync(generator.replace(/\s--watch\b/, ""), { shell: true, encoding: "utf8", timeout: 120_000 });
+		const run = spawnSync(generator.replace(/\s--watch\b/, ""), {
+			shell: true,
+			encoding: "utf8",
+			timeout: SOURCEMAP_SECONDS * 1000,
+		});
+		stopLate(run.error);
 		return run.status === 0 ? undefined : `the sourcemap: ${run.stderr || run.error?.message || ""}`.trim();
 	}
 	const run = spawn.sync(
@@ -86,8 +99,9 @@ function writeSourcemap(): string | undefined {
 			(settings["luau-lsp.sourcemap.rojoProjectFile"] as string | undefined) ?? "default.project.json",
 			...(settings["luau-lsp.sourcemap.includeNonScripts"] === true ? ["--include-non-scripts"] : []),
 		],
-		{ encoding: "utf8", timeout: 120_000, maxBuffer: 256 * 1024 * 1024 },
+		{ encoding: "utf8", timeout: SOURCEMAP_SECONDS * 1000, maxBuffer: 256 * 1024 * 1024 },
 	);
+	stopLate(run.error);
 	if (run.status !== 0) return `the sourcemap: ${run.stderr || run.error?.message || ""}`.trim();
 	writeIfChanged("sourcemap.json", run.stdout);
 	return undefined;
@@ -142,6 +156,10 @@ const [luau, ts] = await Promise.all([
 			)
 		: [],
 ]).catch((error: Error): never => {
+	if (error instanceof ServerSilent) {
+		console.log(error.message);
+		process.exit(UNFINISHED);
+	}
 	console.error(`[ERROR] ${error.message}`);
 	process.exit(2);
 });
