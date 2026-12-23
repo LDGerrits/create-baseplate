@@ -21,7 +21,7 @@ import {
 	stateId,
 	writeRecord,
 } from "../lib/fingerprint.ts";
-import { filesIn, type GameModel, gameModel, gameRoot, tsOption } from "../lib/game.ts";
+import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff, turnedOffSinceCommit } from "../lib/rules.ts";
 import { spawnSync, spawn as start } from "../lib/spawn.ts";
 import { inTurn, takeMachineTurn, takeTurn } from "../lib/turns.ts";

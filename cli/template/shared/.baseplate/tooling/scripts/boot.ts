@@ -12,7 +12,7 @@ import { beforeLimit } from "./test-report.ts";
 // A script that waits for a module says so after five.
 const SECONDS = 6;
 // It takes about a second, and r-engine stops a script that ran for a minute without yielding.
-const REAL_SECONDS = Number(process.env.BASEPLATE_BOOT_SECONDS) || 120;
+const REAL_SECONDS = 120;
 
 interface Line {
 	kind: string;

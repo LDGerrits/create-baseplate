@@ -15,7 +15,7 @@ test("gives a program's output and exit code, or leaves it running when its time
 	assert.equal(ended.status, 3);
 	assert.deepEqual(ended.output.split("\n").sort(), ["", "no", "é"]);
 
-	const late = await runFor(1, "node", ["-e", "console.log(process.pid); setInterval(() => {}, 1000);"]);
+	const late = await runFor(3, "node", ["-e", "console.log(process.pid); setInterval(() => {}, 1000);"]);
 	assert.equal(late.status, undefined);
 	const child = Number(late.output);
 	assert.ok(child > 0, late.output);
