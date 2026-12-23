@@ -1,5 +1,21 @@
 # create-baseplate
 
+## 0.10.0
+
+### Minor Changes
+
+- e193623: Checks on one machine take turns: it runs one for every two cores, or for every 4 GB of memory if that is fewer, over all games and worktrees, and the others wait and say so. With many agents at work the checks slowed each other down until they ran into their time limits. A single check is as fast as before, and waiting doesn't count towards any limit. In one folder a check now always waits for the one before it; it gave up after five minutes and ran beside it.
+- e193623: In TypeScript, the check fails when a module is missing from the built game. Sloptor 3.0.3 can lose the output of a file for good when the file is gone from disk for a moment while it compiles, and the check passed on a game that then waits for that module forever: it looked only at imports from another service, not at relative ones, which are about half. It now follows every import, says that your source is fine and which file to delete so everything compiles again, and starts the game long enough to notice one that waits for a module. `mise run play` and `mise run test` fail on it too. After `out/` lost files, `mise run check` runs again instead of answering that it passed already.
+- e193623: A step of the check that runs out of time is reported as not finished, instead of as a failure of your code. On a busy machine a language server, the start of the game, a test or a UI story could reach its limit, and the check said it failed, often blaming a loop that wasn't there, so agents went to fix healthy code. The check now says that it didn't finish, that this says nothing about the code, and to run it again, and ends with exit code 124. A script that really loops is still a failure, with its line.
+  
+  When the check outlasts the hook that runs it before an agent finishes, it goes on in the background and the agent is told so, instead of "fix it".
+
+### Patch Changes
+
+- e193623: A commit of everything you changed no longer goes through git's stash. A commit that was stopped halfway left a "lint-staged automatic backup" there each time, and your new files were gone from the folder for a moment, under anything else that read them. A commit of a part still sets the rest aside, and puts it back when it is interrupted; if it is killed outright, the next commit says that your work is safe and how to put it back.
+- e193623: When the hook after an agent's edit runs out of time, the hook of the next edit checks those files too. It said they weren't fully checked and then forgot them.
+- e193623: `mise run play` puts all pictures of a run in one, `build/play/all.png`, so an agent can look at them in one go. It says once, not after every run, what it can't draw, such as the player's head, and says that the player falls only if nothing made ground for them by the end.
+
 ## 0.9.1
 
 ### Patch Changes
