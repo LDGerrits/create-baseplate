@@ -29,6 +29,7 @@ function killedCommit(t: TestContext) {
 	};
 	const write = (file: string, text: string) => fs.writeFileSync(path.join(root, file), text);
 	git("init", "-q", "-b", "main");
+	git("config", "core.autocrlf", "false");
 	write("half.txt", "old\n");
 	git("add", "-A");
 	git("commit", "-q", "-m", "start");
