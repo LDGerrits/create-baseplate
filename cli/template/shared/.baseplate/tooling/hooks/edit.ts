@@ -209,6 +209,14 @@ export async function formatLuau(
 export async function lintLuau(files: string[], model: GameModel): Promise<string[]> {
 	if (files.length === 0 || !model.tools.selene) return [];
 	seleneLibrary();
-	const args = ["--display-style=json2", "--no-summary", ...files];
-	return seleneProblems((await outputOf("selene", args, ["stdout"])).text);
+	const problems: string[] = [];
+	// A command line has a limit, which Windows reaches at a few hundred files.
+	for (let from = 0; from < files.length; from += 200) {
+		const args = ["--display-style=json2", "--no-summary", ...files.slice(from, from + 200)];
+		const { status, text } = await outputOf("selene", args);
+		const found = seleneProblems(text);
+		if (found.length === 0 && typeof status === "number" && status !== 0) return [`selene failed: ${text.trim()}`];
+		problems.push(...found);
+	}
+	return problems;
 }

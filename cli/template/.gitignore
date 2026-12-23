@@ -112,6 +112,8 @@
 /*/base/.baseplate/tooling/scripts/game-project.ts
 /*/base/.baseplate/tooling/scripts/known.test.ts
 /*/base/.baseplate/tooling/scripts/known.ts
+/*/base/.baseplate/tooling/scripts/lint-files.test.ts
+/*/base/.baseplate/tooling/scripts/lint-files.ts
 /*/base/.baseplate/tooling/scripts/luau-types.test.ts
 /*/base/.baseplate/tooling/scripts/luau-types.ts
 /*/base/.baseplate/tooling/scripts/mesa.sh
@@ -129,6 +131,8 @@
 /*/base/.baseplate/tooling/scripts/rbx-merge.test.ts
 /*/base/.baseplate/tooling/scripts/rbx-merge.ts
 /*/base/.baseplate/tooling/scripts/release-place.luau
+/*/base/.baseplate/tooling/scripts/render-script.test.ts
+/*/base/.baseplate/tooling/scripts/render-script.ts
 /*/base/.baseplate/tooling/scripts/render.test.ts
 /*/base/.baseplate/tooling/scripts/render.ts
 /*/base/.baseplate/tooling/scripts/restore-link.test.ts

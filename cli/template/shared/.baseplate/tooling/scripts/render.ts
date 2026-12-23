@@ -2,11 +2,14 @@
 // straight down, framed on an instance (`Workspace.Town`) or on the whole map. Each picture goes in
 // build/render/<instance>/; a new one takes the last one's camera, and once it is drawn the last one
 // moves to <folder>.before, so r-object's diff of the two says what changed and where. A render that fails
-// leaves the last one as it was.
+// leaves the last one as it was. With --script, what a script builds instead (render-script.ts).
 import fs from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import spawn from "cross-spawn";
+import { gameSettings } from "../lib/game.ts";
 import { worthTelling } from "../lib/left-out.ts";
+import { renderScript } from "./render-script.ts";
 import { studioDefaults } from "./studio.ts";
 
 export const renderFolder = (target: string | undefined) =>
@@ -34,10 +37,33 @@ export function missingOf(stdout: string): string[] {
 }
 
 if (import.meta.main) {
-	const target = process.argv[2] || undefined;
+	const text = { type: "string" } as const;
+	const { values } = parseArgs({
+		options: { focus: text, script: text, moments: text, seconds: text, view: text },
+	});
+	const target = values.focus;
 	const place = path.join("build", "game.rbxl");
 	if (!fs.existsSync(place)) {
 		console.error(`${place} is missing: \`mise run render\` builds it first, so run it through mise.`);
+		process.exit(1);
+	}
+	// r-object draws Roblox's built-in textures (the spawn's decal, skies) from an installed Studio, and run by
+	// itself doesn't find Windows' from WSL, as r-interface does.
+	const content = process.env.R_OBJECT_ROBLOX_CONTENT ?? studioDefaults().R_OBJECT_ROBLOX_CONTENT;
+	const env = content === undefined ? process.env : { ...process.env, R_OBJECT_ROBLOX_CONTENT: content };
+	if (values.script !== undefined) {
+		renderScript(values.script, values, env, missingOf);
+		process.exit(0);
+	}
+	if (gameSettings().managed === "partial") {
+		console.error(
+			"✗ this game's map is kept in Studio, not in its files, so there is none to picture here. `--script <file.luau>` pictures what a script builds.",
+		);
+		process.exit(1);
+	}
+	const alone = ["moments", "seconds", "view"].find((flag) => flag in values);
+	if (alone !== undefined) {
+		console.error(`✗ --${alone} goes with --script: \`mise run render --script build/look.luau --${alone} …\``);
 		process.exit(1);
 	}
 	const out = renderFolder(target);
@@ -45,10 +71,6 @@ if (import.meta.main) {
 	const fresh = `${out}.new`;
 	const hadOne = fs.existsSync(path.join(out, "summary.json"));
 	fs.rmSync(fresh, { recursive: true, force: true });
-	// r-object draws Roblox's built-in textures (the spawn's decal, skies) from an installed Studio, and run by
-	// itself doesn't find Windows' from WSL, as r-interface does.
-	const content = process.env.R_OBJECT_ROBLOX_CONTENT ?? studioDefaults().R_OBJECT_ROBLOX_CONTENT;
-	const env = content === undefined ? process.env : { ...process.env, R_OBJECT_ROBLOX_CONTENT: content };
 	const run = spawn.sync("r-object", renderArgs(place, fresh, target, hadOne ? out : undefined), {
 		encoding: "utf8",
 		env,

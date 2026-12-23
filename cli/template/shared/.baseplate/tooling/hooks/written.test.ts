@@ -6,6 +6,8 @@ test("a shell edit of a generated file is reported, a generator's write isn't", 
 	assert.equal(generatedWrites("sed -i 's/a/b/' game.project.json", ["game.project.json"]).length, 1);
 	assert.match(generatedWrites("sed -i 's/a/b/' game.project.json", ["game.project.json"])[0] ?? "", /is generated/);
 	assert.deepEqual(generatedWrites("mise run generate", ["game.project.json"]), []);
+	assert.deepEqual(generatedWrites("./play.sh 'wait 1'", ["game.project.json"]), [], "a script that runs a task");
+	assert.deepEqual(generatedWrites("sleep 5", ["game.project.json"]), [], "written by another process meanwhile");
 	assert.deepEqual(generatedWrites("sed -i 's/a/b/' src/a.luau", ["src/a.luau"]), []);
 });
 

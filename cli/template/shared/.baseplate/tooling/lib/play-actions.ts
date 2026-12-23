@@ -4,6 +4,9 @@ export type Action =
 	| { do: "key"; keys: string[]; seconds: number }
 	| { do: "click"; target: string }
 	| { do: "drag"; from: string; to: string }
+	| { do: "press"; target: string }
+	| { do: "move"; to: string; seconds: number }
+	| { do: "release" }
 	| { do: "touch"; target: string }
 	| { do: "type"; text: string }
 	| { do: "shot"; name: string }
@@ -16,6 +19,10 @@ export const ACTIONS = `  "wait 2"              let 2 seconds of the game pass
                         button with Buy in its text, such as Buy for 25 coins
   "click 480,270"       click a point on the screen
   "drag Knob 600,270"   press the mouse on Knob, or on a point, move it to 600,270 and let go
+  "press Knob"          press the mouse on Knob, or on a point, and hold it down
+  "move 600,270 1.5"    move the mouse to 600,270, or to a button, over 1.5 seconds; at once
+                        without a time. Between press and release it drags
+  "release"             let the mouse go where it is
   "touch Coin"          put your character on a part or model in the Workspace, firing its Touched
   "type hello"          type into the focused text box
   "shot shop"           save a picture, as build/play/shop.png
@@ -53,6 +60,17 @@ export function parseAction(argument: string): Action | string {
 				? wrong('say from where to where, as in "drag 480,270 600,270" or "drag Knob 600,270"')
 				: { do: "drag", from, to };
 		}
+		case "press":
+			return rest === "" ? wrong("name what to press, or a point") : { do: "press", target: rest };
+		case "move": {
+			const [, to = rest, over = "0"] = (pointOf(rest) === undefined && /^(.+?)\s+(\d*\.?\d+)$/.exec(rest)) || [];
+			const time = seconds(over);
+			return to === "" || time === undefined
+				? wrong('say where to, and over how many seconds, as in "move 600,270 1.5"')
+				: { do: "move", to, seconds: time };
+		}
+		case "release":
+			return rest === "" ? { do: "release" } : wrong("it lets go where the mouse is; move it there first");
 		case "touch":
 			return rest === "" ? wrong("name the part to touch") : { do: "touch", target: rest };
 		case "type":
