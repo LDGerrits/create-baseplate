@@ -25,7 +25,6 @@ import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff, turnedOffSinceCommit } from "../lib/rules.ts";
 import { spawnSync, spawn as start } from "../lib/spawn.ts";
 import { inTurn, takeMachineTurn, takeTurn } from "../lib/turns.ts";
-import { recordFullPass } from "../lib/unchanged.ts";
 import { UNFINISHED } from "../lib/unfinished.ts";
 import { NEVER_OFF } from "./baseline.ts";
 import { countByFile, judge, type Reader } from "./known.ts";
@@ -581,7 +580,6 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	}
 	if (files.state === "settled") {
 		recordPass(ROOT, files.id);
-		if (!looked.some((line) => line.startsWith("specs "))) recordFullPass(ROOT, files.id);
 		forgetUnchecked(ROOT);
 		if (formatted?.tooling !== undefined) writeRecord(ROOT, TOOLING_RECORD, formatted.tooling);
 		if (formatted?.inputs !== undefined) writeRecord(ROOT, INPUTS_RECORD, formatted.inputs);

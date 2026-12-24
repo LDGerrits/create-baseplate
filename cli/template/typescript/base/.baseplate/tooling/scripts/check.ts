@@ -163,7 +163,7 @@ const steps: Step[] = [
 	{
 		name: "test",
 		command:
-			'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/test.ts --check"',
+			'node .baseplate/tooling/scripts/each-place.ts --parallel "node {root}/.baseplate/tooling/scripts/test.ts"',
 		// A game that doesn't start fails its end-to-end tests for the same reason, minutes later if a script loops.
 		needs: ["compile", ...(boots ? ["boot"] : [])],
 		off: model.hasSpecs || model.hasE2E ? undefined : "no specs",

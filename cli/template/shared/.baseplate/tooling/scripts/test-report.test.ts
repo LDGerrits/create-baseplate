@@ -8,7 +8,6 @@ import {
 	headline,
 	JEST_FAILED,
 	lastSpec,
-	passedSpecs,
 	withoutPassed,
 } from "./test-report.ts";
 
@@ -150,19 +149,4 @@ test("the specs of several engines read as one run, and a stopped engine leaves 
 	);
 	const stopped = asOneRun([passing, [error("server", "Script timeout")]]);
 	assert.ok(!stopped.some(({ message }) => /@jest|Test Suites/.test(message)));
-});
-
-test("a spec passed when Jest says so of the file, not of a test in it", () => {
-	const line = (message: string): EngineLine => ({ kind: "print", message });
-	const output = [
-		line("@spec A.coins.spec\t"),
-		line("@spec A.coins.spec\tcoins adds"),
-		line(" PASS  A/coins.spec "),
-		line("    ✓ adds (0 ms)"),
-		line("@spec A.shop.spec\t"),
-		line("@spec A.shop.spec\tshop sells"),
-		line(" FAIL  A/shop.spec "),
-		line("    ✓ sells (0 ms)"),
-	];
-	assert.deepEqual(passedSpecs(output), ["A.coins.spec"]);
 });

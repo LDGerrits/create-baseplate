@@ -5,8 +5,6 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { isMarkdown, partId, stateId } from "./fingerprint.ts";
-import { filesIn, gameRoot, tsOption } from "./game.ts";
 import { spawnSync } from "./spawn.ts";
 
 export const hashOf = (...parts: (string | Buffer)[]) => {
@@ -39,9 +37,6 @@ const slashed = (file: string) => file.split(path.sep).join("/");
 
 /** Every file is looked at: on CI, and with `mise run check --all`. */
 export const looksAtAll = () => (process.env.CI ?? "") !== "" || process.env.BASEPLATE_CHECK_ALL === "1";
-
-/** Every spec runs then too, and before a push. */
-export const runsAllSpecs = () => looksAtAll() || process.env.BASEPLATE_CHECK_ALL === "specs";
 
 /** The hash of a file, or that there is none. */
 export function fileHash(root: string, file: string): string {
@@ -159,7 +154,7 @@ export function passesOf(root: string, step: string, mostBytes = MOST_BYTES): Pa
 	const file = folder === undefined ? undefined : path.join(folder, step);
 	let known = new Set<string>();
 	try {
-		if (file !== undefined) known = new Set(fs.readFileSync(file, "utf8").split("\n").filter(Boolean));
+		if (file !== undefined) known = new Set(fs.readFileSync(file, "utf8").split("\n"));
 	} catch {}
 	return {
 		has: (id) => known.has(id),
@@ -201,86 +196,3 @@ export const onlyImports = (luau: string) =>
 			.replace(RUNTIME, "")
 			.replace(IMPORT, ""),
 	);
-
-export interface ModulesRun {
-	/** What the game's source files of this name compile to. */
-	compiled: (name: RegExp) => string[];
-	/**
-	 * What running this compiled file depends on, in one hash: the modules it imports, however far, and everything in
-	 * the game that isn't a module. Undefined when one of its modules reaches another without an import.
-	 */
-	idOf: (file: string) => string | undefined;
-	/** The ids of these files, but not of one with a module that was written since it was read. */
-	unmoved: (files: string[]) => string[];
-}
-
-/** For a game whose modules' imports can be told, what running one of them alone in the engine depends on. */
-export function modulesRun(gameProject: string): ModulesRun | undefined {
-	const root = gameRoot();
-	const imports = path.resolve(root) === process.cwd() ? importsOf(root) : undefined;
-	const tree = imports === undefined ? undefined : stateId(root, "files");
-	const isModule = (file: string) => /^src\/.*\.tsx?$/.test(file);
-	const rest = tree && partId(root, tree, (file) => !isModule(file) && !/^tests\/|\.md$/.test(file));
-	if (imports === undefined || rest === undefined || tsOption(root, "tsconfig.json", "rootDir", "src") !== "src")
-		return undefined;
-	const out = tsOption(root, "tsconfig.json", "outDir", "out");
-	const compiledTo = (file: string) =>
-		file
-			.replace(/^src\//, `${out}/`)
-			.replace(/\.tsx?$/, ".luau")
-			.replace(/(^|\/)index\.luau$/, "$1init.luau");
-	const tools = (process.env.PATH ?? "").split(path.delimiter).filter((folder) => /[\\/]installs[\\/]/.test(folder));
-	const ignored = filesIn(root, ["include", "src"]).filter((file) => !isModule(file));
-	const all = hashOf(
-		rest,
-		installedId(root),
-		imports.globals,
-		...[...new Set(tools)].sort(),
-		// What git may ignore.
-		...[gameProject, ...ignored.sort()].flatMap((file) => [file, fileHash(root, file)]),
-	);
-	const known = new Map<string, { hash: string; alone: boolean } | undefined>();
-	const read = (module: string) => {
-		if (!known.has(module)) {
-			let text: string | undefined;
-			try {
-				text = fs.readFileSync(path.join(root, compiledTo(module)), "utf8");
-			} catch {}
-			known.set(module, text === undefined ? undefined : { hash: hashOf(text), alone: onlyImports(text) });
-		}
-		return known.get(module);
-	};
-	const sources = new Map(imports.files.map((file) => [compiledTo(file), file]));
-	const idOf = (file: string) => {
-		const source = sources.get(file);
-		if (source === undefined) return undefined;
-		const modules = imports.reach(source).filter((one) => !one.endsWith(".d.ts"));
-		const texts = modules.map(read);
-		if (!texts.every((text) => text?.alone === true)) return undefined;
-		return hashOf(all, imports.idOf(source), ...texts.map((text) => text?.hash ?? ""));
-	};
-	return {
-		compiled: (name) => imports.files.filter((file) => name.test(file)).map(compiledTo),
-		idOf,
-		unmoved: (files) => {
-			const changed = imports.changed();
-			return files.flatMap((file) => {
-				const moved = imports.reach(sources.get(file) ?? file).some((one) => changed.has(one));
-				return moved ? [] : (idOf(file) ?? []);
-			});
-		},
-	};
-}
-
-/** A tree as the check reads it: Markdown aside. */
-const readBy = (root: string, tree: string) => partId(root, tree, (file) => !isMarkdown(file));
-
-/** Keeps that the check passed on this tree with every spec, for each worktree. */
-export function recordFullPass(root: string, tree: string): void {
-	passesOf(root, "full").add([readBy(root, tree) ?? []].flat());
-}
-
-export function fullyPassed(root: string, tree: string): boolean {
-	const id = readBy(root, tree);
-	return id !== undefined && passesOf(root, "full").has(id);
-}
