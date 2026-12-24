@@ -101,7 +101,7 @@ async function typeCheck(): Promise<string | undefined> {
 
 /** ESLint's results for the formatted files, from its server or, when that doesn't answer, from here. */
 async function lint(files: string[], root: string, formatted: Promise<unknown>): Promise<Lint> {
-	if (files.length === 0) return { results: [], fixed: [] };
+	if (files.length === 0) return { results: [], fixed: [], rewrote: [] };
 	if (process.env.BASEPLATE_ESLINT_SERVER !== "0") {
 		await formatted;
 		const served = await lintViaServer(root, files);

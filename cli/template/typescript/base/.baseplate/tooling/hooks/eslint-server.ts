@@ -20,11 +20,16 @@ export interface Linted {
 export interface Lint {
 	results: Linted[];
 	fixed: string[];
+	/** The files it wrote those fixes to. */
+	rewrote: string[];
 }
 
 export type Reply = Lint | { stale: true } | { error: string };
 
 type Linter = (files: string[], check: boolean) => Promise<Lint>;
+
+/** Gives the linter's types the text these files have now. False when only a new linter would see it. */
+type Refresh = (files: string[]) => Promise<boolean>;
 
 const UNFIXED_ON_EDIT = new Set([
 	"@typescript-eslint/no-unused-vars",
@@ -66,9 +71,35 @@ export async function createLinter() {
 				messages: messages.map(({ line, ruleId, message, fatal }) => ({ line, ruleId, message, fatal })),
 			})),
 			fixed: [...fixed],
+			rewrote: results.flatMap(({ filePath, output }) => (output === undefined ? [] : [filePath])),
 		};
 	};
-	return { lint, load: (file: string): Promise<unknown> => eslint.calculateConfigForFile(file) };
+	// Typescript-eslint keeps the program of its project service and doesn't watch the disk: it learns a file's new
+	// text when it parses that file.
+	const refresh: Refresh = async (files) => {
+		for (const file of files) {
+			const config = (await eslint.calculateConfigForFile(file)) as LanguageConfig | undefined;
+			const { parser, parserOptions } = config?.languageOptions ?? {};
+			if (parser?.parseForESLint === undefined || !parserOptions?.projectService) return false;
+			const filePath = path.resolve(file);
+			const text = fs.readFileSync(filePath, "utf8");
+			try {
+				parser.parseForESLint(text, { ...parserOptions, filePath });
+			} catch (error) {
+				// After a syntax error the program has the text all the same.
+				if (error instanceof Error && error.message.includes("project service")) return false;
+			}
+		}
+		return true;
+	};
+	return { lint, refresh, load: (file: string): Promise<unknown> => eslint.calculateConfigForFile(file) };
+}
+
+interface LanguageConfig {
+	languageOptions?: {
+		parser?: { parseForESLint?: (text: string, options: object) => unknown };
+		parserOptions?: { projectService?: unknown };
+	};
 }
 
 const IDLE_MS = 10 * 60 * 1000;
@@ -99,39 +130,59 @@ const answers = (where: string) =>
 
 const SKIPPED_FOLDERS = new Set(["node_modules", "out", "build", "include", ".git", "world"]);
 const SOURCE = /\.(?:[cm]?[jt]sx?|json5?|jsonc?)$/;
+/** At the root, where the compiler, Rojo and the tasks also write: what a config can be, or can read. */
+const isConfig = (name: string) =>
+	(SOURCE.test(name) || /^(pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/.test(name)) &&
+	!/^sourcemap\.json$|\.project\.json$/.test(name);
+/** Code that ESLint's types can take in again; anything else is part of its config. */
+const isCode = (file: string) => /^(?!\.).+\/.*\.tsx?$/.test(file);
+/** What the config takes from the project files, whatever else in them changes. */
+const SIDES = "the sides";
 
-export function snapshot(root: string): Map<string, string> {
-	const seen = new Map<string, string>();
-	const note = (file: string) => {
-		try {
-			const stat = fs.statSync(path.join(root, file));
-			seen.set(file, `${stat.mtimeMs}:${stat.size}`);
-		} catch {}
+const hashOf = (content: string | Buffer) => createHash("sha256").update(content).digest("hex");
+
+/** The files that decide what ESLint says, each with a hash of what is in it: a file written again as it was is no change. */
+export function snapshots(root: string): () => Map<string, string> {
+	const read = new Map<string, { stamp: string; hash: string }>();
+	return () => {
+		const seen = new Map<string, string>();
+		const note = (file: string) => {
+			try {
+				const at = path.join(root, file);
+				const { mtimeMs, ctimeMs, size } = fs.statSync(at);
+				const stamp = `${mtimeMs}:${ctimeMs}:${size}`;
+				let known = read.get(file);
+				if (known?.stamp !== stamp) {
+					known = { stamp, hash: hashOf(fs.readFileSync(at)) };
+					read.set(file, known);
+				}
+				seen.set(file, known.hash);
+			} catch {}
+		};
+		const walk = (folder: string, counts: (name: string) => boolean) => {
+			let entries: fs.Dirent[];
+			try {
+				entries = fs.readdirSync(path.join(root, folder), { withFileTypes: true });
+			} catch {
+				return;
+			}
+			for (const entry of entries) {
+				const file = folder === "" ? entry.name : `${folder}/${entry.name}`;
+				if (entry.isDirectory()) {
+					if (!SKIPPED_FOLDERS.has(entry.name) && folder !== "") walk(file, counts);
+				} else if (counts(entry.name)) note(file);
+			}
+		};
+		const isSource = (name: string) => SOURCE.test(name);
+		const { mounts, roots, starter, stack } = gameModel(root);
+		walk("", isConfig);
+		for (const folder of new Set(["src", "projects", ...roots])) walk(folder, isSource);
+		walk(".baseplate/tooling/lib", (name) => isSource(name) && !name.endsWith(".test.ts"));
+		note(".baseplate/project.json");
+		note(".baseplate/tooling/hooks/eslint-server.ts");
+		seen.set(SIDES, hashOf(JSON.stringify([mounts, roots, starter, stack])));
+		return seen;
 	};
-	const walk = (folder: string) => {
-		let entries: fs.Dirent[];
-		try {
-			entries = fs.readdirSync(path.join(root, folder), { withFileTypes: true });
-		} catch {
-			return;
-		}
-		for (const entry of entries) {
-			const file = folder === "" ? entry.name : `${folder}/${entry.name}`;
-			if (entry.isDirectory()) {
-				if (!SKIPPED_FOLDERS.has(entry.name) && folder !== "") walk(file);
-			} else if (folder === "" || SOURCE.test(entry.name)) note(file);
-		}
-	};
-	walk("");
-	walk("src");
-	walk("projects");
-	for (const folder of gameModel(root).roots) walk(folder);
-	note(".baseplate/tooling/lib/game.ts");
-	note(".baseplate/tooling/lib/rules.ts");
-	note(".baseplate/tooling/lib/code.ts");
-	note(".baseplate/tooling/lib/sides.ts");
-	note(".baseplate/tooling/lib/side-apis.ts");
-	return seen;
 }
 
 export function changedFiles(before: Map<string, string>, after: Map<string, string>): string[] {
@@ -139,6 +190,8 @@ export function changedFiles(before: Map<string, string>, after: Map<string, str
 }
 
 const GROUP = 10;
+// Taking in this many changes costs about what a new server does.
+const MOST_REFRESHED = 30;
 
 /** Every source file in these folders, a few at a time; ESLint leaves out those its config ignores. */
 function groupsOf(root: string, folders: string[]): string[][] {
@@ -155,13 +208,21 @@ function groupsOf(root: string, folders: string[]): string[][] {
 export interface ServeOptions {
 	root: string;
 	linter: Linter;
+	refresh?: Refresh;
 	idleMs?: number;
 	onListening?: () => void;
 }
 
-export async function serve({ root, linter, idleMs = IDLE_MS, onListening }: ServeOptions): Promise<void> {
+export async function serve({
+	root,
+	linter,
+	refresh = async () => false,
+	idleMs = IDLE_MS,
+	onListening,
+}: ServeOptions): Promise<void> {
 	const where = socketPath(root);
-	let seen = snapshot(root);
+	const snapshot = snapshots(root);
+	const seen = snapshot();
 	let idle: NodeJS.Timeout | undefined;
 	let busy = false;
 	let queue: Promise<unknown> = Promise.resolve();
@@ -220,6 +281,18 @@ export async function serve({ root, linter, idleMs = IDLE_MS, onListening }: Ser
 		return done;
 	};
 
+	/** Takes in what changed besides `asked`, which ESLint reads next. Undefined when only a new server can. */
+	async function takeIn(asked: string[], covered: (file: string) => boolean): Promise<Map<string, string> | undefined> {
+		const now = snapshot();
+		const changed = changedFiles(seen, now);
+		if (changed.some((file) => !isCode(file) || !now.has(file) || !(seen.has(file) || covered(file)))) return undefined;
+		// One file alone is read as it is linted. Of more, the first one's types may come from the next.
+		const others = changed.filter((file) => asked.length > 1 || asked[0] !== file);
+		if (others.length > MOST_REFRESHED || (others.length > 0 && !(await refresh(others)))) return undefined;
+		for (const file of others) seen.set(file, now.get(file) ?? "");
+		return now;
+	}
+
 	/** Takes its turn again for each group of a check's files, so an edit made meanwhile waits for one group, not for all. */
 	async function lint(text: string): Promise<Reply> {
 		try {
@@ -229,15 +302,16 @@ export async function serve({ root, linter, idleMs = IDLE_MS, onListening }: Ser
 			const lints: Lint[] = [];
 			for (const group of check ? groupsOf(root, files) : [files]) {
 				const stale = await inTurn(async () => {
-					const changed = changedFiles(seen, snapshot(root));
-					if (lints.length === 0 && changed.some((file) => !covered(file))) return true;
-					lints.push(await linter(group, check));
-					const now = snapshot(root);
-					// What else changed in a check's folders is still to be linted, except a file that is gone.
-					for (const file of [...group, ...changed.filter(covered)]) {
-						const at = now.get(file);
-						if (at === undefined) seen.delete(file);
-						else if (group.includes(file)) seen.set(file, at);
+					const before = (await takeIn(group, covered)) ?? (lints.length > 0 ? snapshot() : undefined);
+					if (before === undefined) return true;
+					const linted = await linter(group, check);
+					lints.push(linted);
+					const rewrote = new Set(linted.rewrote.map((file) => path.relative(root, file).split(path.sep).join("/")));
+					const now = snapshot();
+					// A file someone else wrote meanwhile keeps the hash of what was linted, so it is taken in next time.
+					for (const file of group) {
+						const linted = (rewrote.has(file) ? now : before).get(file);
+						if (linted !== undefined) seen.set(file, linted);
 					}
 					return false;
 				});
@@ -246,6 +320,7 @@ export async function serve({ root, linter, idleMs = IDLE_MS, onListening }: Ser
 			return {
 				results: lints.flatMap(({ results }) => results),
 				fixed: [...new Set(lints.flatMap(({ fixed }) => fixed))],
+				rewrote: lints.flatMap(({ rewrote }) => rewrote),
 			};
 		} catch (error) {
 			return { error: error instanceof Error ? error.message : String(error) };
@@ -351,6 +426,7 @@ if (import.meta.main) {
 	await serve({
 		root,
 		linter: linter.lint,
+		refresh: linter.refresh,
 		idleMs: Number(process.env.BASEPLATE_ESLINT_IDLE_MS) || IDLE_MS,
 		onListening: () => {
 			void linter.load(path.join(root, "package.json")).catch(() => {});
