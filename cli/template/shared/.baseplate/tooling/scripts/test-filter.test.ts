@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { e2eSelected, jestPathPattern, parseTestArgs } from "./test-filter.ts";
+import { e2eSelected, enginesFor, inParts, jestPathPattern, parseTestArgs } from "./test-filter.ts";
 
 test("a spec's file path finds it where the project file puts it", () => {
 	const specs: [string, string][] = [
@@ -52,4 +52,25 @@ test("runs every end-to-end test without a filter, those whose path matches a pa
 	assert.equal(e2eSelected("tests/e2e/shop.luau", { testPathPattern: "quests" }), false);
 	assert.equal(e2eSelected("tests/e2e/shop.luau", { testNamePattern: "adds" }), false);
 	assert.equal(e2eSelected("tests/e2e/shop.luau", { testPathPattern: "shop", testNamePattern: "adds" }), false);
+});
+
+test("each spec runs in one engine, and one that isn't known in the first", () => {
+	const specs = Array.from({ length: 50 }, (_, at) => `ReplicatedStorage.shared.f${at}.a+b.spec`);
+	const parts = inParts(specs, 3);
+	const runs = (at: string) =>
+		parts.filter(
+			({ testPathPattern, leaveOut = [] }) =>
+				(testPathPattern === undefined || new RegExp(testPathPattern).test(at)) &&
+				!leaveOut.some((pattern) => new RegExp(pattern).test(at)),
+		).length;
+	for (const spec of specs) assert.equal(runs(spec), 1, spec);
+	assert.equal(runs("ReplicatedStorage.shared.other.spec"), 1);
+});
+
+test("a few specs share one engine, and a small machine runs all in one", () => {
+	assert.equal(enginesFor(12, 10, false), 1);
+	assert.equal(enginesFor(81, 10, false), 3);
+	assert.equal(enginesFor(81, 4, false), 1);
+	assert.equal(enginesFor(81, 4, true), 2);
+	assert.equal(enginesFor(500, 32, false), 4);
 });

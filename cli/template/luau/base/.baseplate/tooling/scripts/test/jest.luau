@@ -14,7 +14,7 @@ end
 
 local CONFIG = [[return {
 	testMatch = { "**/*.spec" },
-	testPathIgnorePatterns = { "\\.engine\\.spec$", "ServerPackages" },
+	testPathIgnorePatterns = { "\\.engine\\.spec$", "ServerPackages", %s },
 	setupFilesAfterEnv = { script:FindFirstChild("setup") },
 }]]
 
@@ -39,9 +39,17 @@ type Filter = {
 	testPathPattern: string?,
 	testNamePattern: string?,
 	engineSpecs: boolean?,
+	leaveOut: { string }?,
 }
 
 return function(filter: Filter)
+	local leftOut: { string } = {}
+	for _, pattern in filter.leaveOut or ({} :: { string }) do
+		table.insert(leftOut, ("%q"):format(pattern))
+	end
+	local everySpec = CONFIG:gsub("%%s", function()
+		return table.concat(leftOut, ", ")
+	end)
 	local roots: { Instance } = {}
 	local shared: { Instance } = {}
 	for _, names in filter.roots do
@@ -57,7 +65,7 @@ return function(filter: Filter)
 	for _, root in roots do
 		local config = Instance.new("ModuleScript")
 		config.Name = "jest.config"
-		config.Source = if filter.engineSpecs then ENGINE_CONFIG else CONFIG
+		config.Source = if filter.engineSpecs then ENGINE_CONFIG else everySpec
 		if globals then
 			local setup = Instance.new("ModuleScript")
 			setup.Name = "setup"

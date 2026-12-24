@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	asOneRun,
 	type EngineLine,
 	failedBefore,
 	followsFrom,
@@ -111,4 +112,41 @@ test("a run that r-engine ended at the limit on real time failed only when a tes
 	assert.equal(failedBefore(cut), false);
 	assert.equal(failedBefore([{ kind: "print", message: " FAIL  shared/b.spec " }, ...cut]), true);
 	assert.equal(failedBefore([error("server", "attempt to index nil with 'Name'"), ...cut]), true);
+});
+
+test("the specs of several engines read as one run, and a stopped engine leaves no counts of the others", () => {
+	const line = (message: string): EngineLine => ({ kind: "print", message });
+	const passing = [
+		line(" PASS  shared/coins.spec "),
+		line("    ✓ adds (0 ms)"),
+		line(
+			"Test Suites: 1 passed, 1 total\nTests:       1 skipped, 2 passed, 3 total\nSnapshots:   0 total\nTime:        1.25 s\nRan all test suites.",
+		),
+		line("@jest 2 passed, 0 failed, 3 total"),
+	];
+	const failing = [
+		line(" FAIL  shared/shop.spec "),
+		line("  ● shop › sells"),
+		line("Summary of all failing tests"),
+		line(" FAIL  shared/shop.spec "),
+		line(
+			"Test Suites: 1 failed, 1 total\nTests:       1 failed, 1 passed, 2 total\nSnapshots:   0 total\nTime:        2 s\nRan all test suites matching.",
+		),
+		line("@jest 1 passed, 1 failed, 2 total"),
+		{ kind: "error", message: JEST_FAILED },
+	];
+	const both = asOneRun([passing, failing]);
+	assert.equal(headline(both, []), "3 passed, 1 failed, 5 total");
+	assert.deepEqual(
+		withoutPassed(both).map(({ message }) => message),
+		[
+			" FAIL  shared/shop.spec ",
+			"  ● shop › sells",
+			JEST_FAILED,
+			"Test Suites: 1 failed, 1 passed, 2 total\nTests:       1 failed, 1 skipped, 3 passed, 5 total\nSnapshots:   0 total\nTime:        3.25 s\nRan all test suites.",
+			"@jest 3 passed, 1 failed, 5 total",
+		],
+	);
+	const stopped = asOneRun([passing, [error("server", "Script timeout")]]);
+	assert.ok(!stopped.some(({ message }) => /@jest|Test Suites/.test(message)));
 });

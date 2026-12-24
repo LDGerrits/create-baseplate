@@ -8,6 +8,8 @@ export interface TestArgs {
 	engineSpecs?: boolean;
 	/** Run the end-to-end tests alone, and write where each one's script time went. */
 	profile?: boolean;
+	/** The specs that another engine runs, or none does, as patterns. */
+	leaveOut?: string[];
 }
 
 export function parseTestArgs(args: string[]): TestArgs {
@@ -60,11 +62,32 @@ export function parseTestArgs(args: string[]): TestArgs {
  */
 export function jestPathPattern(pattern: string, specs: Iterable<[instance: string, file: string]>): string {
 	const wanted = new RegExp(pattern);
-	const byFile = [...specs]
-		.filter(([, file]) => wanted.test(file))
-		.map(([instance]) => instance.slice(instance.indexOf(".") + 1).replace(/[$()*+?[\\\]^{|}]/g, "\\$&"))
-		.map((below) => `${below.replaceAll(".", "[/.]")}$`);
+	const byFile = [...specs].filter(([, file]) => wanted.test(file)).map(([instance]) => pathPatternOf(instance));
 	return [pattern, ...byFile].join("|");
+}
+
+function pathPatternOf(instance: string): string {
+	const below = instance.slice(instance.indexOf(".") + 1).replace(/[$()*+?[\\\]^{|}]/g, "\\$&");
+	return `${below.replaceAll(".", "[/.]")}$`;
+}
+
+/**
+ * How many engines share the specs of a whole run. One spec can take half a big game's time, so more would wait for
+ * that one, and each costs most of a second to start.
+ */
+export const enginesFor = (specs: number, cores: number, ci: boolean) =>
+	Math.max(1, Math.min(4, Math.floor(specs / 20), Math.floor(cores / (ci ? 2 : 3))));
+
+/**
+ * The specs of a whole run in this many parts. The first leaves out those of the others, rather than naming its own,
+ * so a spec that isn't in `instances` still runs.
+ */
+export function inParts(instances: string[], parts: number): { testPathPattern?: string; leaveOut?: string[] }[] {
+	const patterns = [...instances].sort().map(pathPatternOf);
+	const of = (part: number) => patterns.filter((_, at) => at % parts === part);
+	return Array.from({ length: parts }, (_, part) =>
+		part === 0 ? { leaveOut: patterns.filter((_, at) => at % parts !== 0) } : { testPathPattern: of(part).join("|") },
+	);
 }
 
 export function e2eSelected(file: string, filter: TestArgs): boolean {
