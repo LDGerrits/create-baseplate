@@ -318,7 +318,7 @@
 				"starter": false
 			},
 			"file": ".baseplate/tooling/tasks.toml",
-			"from": "On CI, and with `--all`, it also reruns the tooling's own checks when they haven't changed",
+			"from": "On CI, and with `--all`, it also looks again at what passed before and hasn't changed since",
 			"to": "Run by CI"
 		},
 		{

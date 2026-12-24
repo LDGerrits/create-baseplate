@@ -88,6 +88,8 @@
 /*/base/.baseplate/tooling/lib/trace.ts
 /*/base/.baseplate/tooling/lib/turns.test.ts
 /*/base/.baseplate/tooling/lib/turns.ts
+/*/base/.baseplate/tooling/lib/unchanged.test.ts
+/*/base/.baseplate/tooling/lib/unchanged.ts
 /*/base/.baseplate/tooling/lib/unfinished.ts
 /*/base/.baseplate/tooling/lib/updates.test.ts
 /*/base/.baseplate/tooling/lib/updates.ts

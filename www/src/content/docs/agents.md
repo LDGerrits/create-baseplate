@@ -11,7 +11,7 @@ Every game has an `AGENTS.md`, which every one of those tools reads. It holds wh
 
 ## The check
 
-`mise run check` formats, type-checks, lints, builds the place, starts the game, and runs the tests and the UI stories, in seconds. Each failure comes with what to do about it.
+`mise run check` formats, type-checks, lints, builds the place, starts the game, and runs the tests and the UI stories, in seconds. Each failure comes with what to do about it. In a TypeScript game it lints a file, and runs a story, only when the file, something it imports or the game's setup changed since it last passed, in this worktree or another; CI and `mise run check --all` look at everything.
 
 It also catches the mistakes agents tend to make in Roblox games:
 

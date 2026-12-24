@@ -3,8 +3,19 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { ENGINE_SECONDS, runEngine, silent, stoppedEarly } from "../lib/engine.ts";
-import { gameProjectOf, gameRoot, gameSettings, languageOf, tsOption } from "../lib/game.ts";
+import { partId, stateId } from "../lib/fingerprint.ts";
+import { filesIn, gameProjectOf, gameRoot, gameSettings, languageOf, tsOption } from "../lib/game.ts";
 import { foldPackageFrames, scriptsOf, sourceNamer } from "../lib/trace.ts";
+import {
+	fileHash,
+	hashOf,
+	importsOf,
+	installedId,
+	looksAtAll,
+	noteLooked,
+	onlyImports,
+	passesOf,
+} from "../lib/unchanged.ts";
 import { UNFINISHED } from "../lib/unfinished.ts";
 
 const settings = gameSettings();
@@ -141,6 +152,73 @@ const STORY_SECONDS = 60;
 const timeout = args.some((arg) => arg === "--timeout" || arg.startsWith("--timeout="))
 	? []
 	: ["--timeout", `${STORY_SECONDS}`];
+
+/**
+ * For the check, the stories that can have changed since they last ran clean, by the path of what each compiles to:
+ * not one that runs the same modules, in a game where nothing but other modules changed.
+ */
+function storiesToRun(): { only?: string[]; pass: (clean: string[]) => void } {
+	const root = gameRoot();
+	const imports = check && args.length === 0 && path.resolve(root) === process.cwd() ? importsOf(root) : undefined;
+	const tree = imports === undefined ? undefined : stateId(root, "files");
+	const isModule = (file: string) => /^src\/.*\.tsx?$/.test(file);
+	const rest = tree && partId(root, tree, (file) => !isModule(file) && !/^tests\/|\.md$/.test(file));
+	if (imports === undefined || rest === undefined || tsOption(root, "tsconfig.json", "rootDir", "src") !== "src")
+		return { pass: () => {} };
+	const out = tsOption(root, "tsconfig.json", "outDir", "out");
+	const compiled = (file: string) =>
+		file
+			.replace(/^src\//, `${out}/`)
+			.replace(/\.tsx?$/, ".luau")
+			.replace(/(^|\/)index\.luau$/, "$1init.luau");
+	const tools = (process.env.PATH ?? "").split(path.delimiter).filter((folder) => /[\\/]installs[\\/]/.test(folder));
+	const all = hashOf(
+		rest,
+		installedId(root),
+		imports.globals,
+		...[...new Set(tools)].sort(),
+		// What git may ignore.
+		...[
+			GAME_PROJECT,
+			...filesIn(root, ["include", "src"])
+				.filter((file) => !isModule(file))
+				.sort(),
+		].flatMap((file) => [file, fileHash(root, file)]),
+	);
+	const read = (file: string) => {
+		try {
+			return fs.readFileSync(path.join(root, file), "utf8");
+		} catch {
+			return undefined;
+		}
+	};
+	const idOf = (story: string): string | undefined => {
+		const modules = imports.reach(story).filter((file) => !file.endsWith(".d.ts"));
+		const texts = modules.map((file) => read(compiled(file)));
+		if (!texts.every((text) => text !== undefined && onlyImports(text))) return undefined;
+		return hashOf(all, imports.idOf(story), ...texts.map((text) => text ?? ""));
+	};
+	const stories = imports.files.filter((file) => file.endsWith(".story.tsx"));
+	const ids = new Map(stories.map((story) => [compiled(story), idOf(story)]));
+	const passes = passesOf(root, "ui");
+	const only = [...ids].flatMap(([story, id]) => (looksAtAll() || id === undefined || !passes.has(id) ? [story] : []));
+	noteLooked("ui", only.length, stories.length, "stories");
+	return {
+		only,
+		pass: (clean) => {
+			const changed = imports.changed();
+			passes.add(
+				stories
+					.filter((story) => clean.includes(compiled(story)) && !imports.reach(story).some((file) => changed.has(file)))
+					.flatMap((story) => ids.get(compiled(story)) ?? []),
+			);
+		},
+	};
+}
+
+const { only, pass } = storiesToRun();
+if (only?.length === 0) process.exit(0);
+const picked = only === undefined ? [] : ["--filter", only.join("|")];
 const filtered = args.some((arg) => arg === "--filter" || arg.startsWith("--filter="));
 // r-interface clears the folder of each story it renders.
 fs.rmSync(filtered ? path.join(OUT, "report.json") : OUT, { recursive: true, force: true });
@@ -148,7 +226,7 @@ fs.rmSync(filtered ? path.join(OUT, "report.json") : OUT, { recursive: true, for
 const pictures = check ? ["--no-png"] : [];
 const sweep = spawnSync(
 	"r-interface",
-	["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...timeout, ...pictures, ...args],
+	["sweep", "--rojo", GAME_PROJECT, "--out", OUT, ...viewport, ...timeout, ...pictures, ...picked, ...args],
 	{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 );
 
@@ -205,6 +283,7 @@ function raisedIn(record: SweepRecord): string[] {
 	];
 }
 
+pass(report.records.filter(({ clean }) => clean).map(({ story }) => story.replaceAll("\\", "/")));
 let failed = 0;
 let unfinished = 0;
 for (const record of report.records) {

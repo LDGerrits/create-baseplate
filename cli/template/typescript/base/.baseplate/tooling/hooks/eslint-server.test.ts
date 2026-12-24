@@ -6,6 +6,7 @@ import { test } from "node:test";
 import {
 	ask,
 	changedFiles,
+	type Fixes,
 	fixable,
 	type Linted,
 	type ServeOptions,
@@ -38,7 +39,7 @@ function start(root: string, options: Partial<ServeOptions> = {}) {
 	const calls: string[][] = [];
 	const linter = async (files: string[]) => {
 		calls.push(files);
-		return { results: files.map(problem), fixed: ["x/fixed"], rewrote: [] };
+		return { results: files.map(problem), fixed: ["x/fixed"], rewrote: [], further: [] };
 	};
 	const refreshed: string[][] = [];
 	const refresh = async (files: string[]) => {
@@ -65,8 +66,8 @@ test("answers requests from one linter, so ESLint loads once", async () => {
 		await server.up;
 		const first = await ask(root, ["src/a.ts"]);
 		const second = await ask(root, ["src/b.ts"]);
-		assert.deepEqual(first, { results: [problem("src/a.ts")], fixed: ["x/fixed"], rewrote: [] });
-		assert.deepEqual(second, { results: [problem("src/b.ts")], fixed: ["x/fixed"], rewrote: [] });
+		assert.deepEqual(first, { results: [problem("src/a.ts")], fixed: ["x/fixed"], rewrote: [], further: [] });
+		assert.deepEqual(second, { results: [problem("src/b.ts")], fixed: ["x/fixed"], rewrote: [], further: [] });
 		assert.deepEqual(server.calls, [["src/a.ts"], ["src/b.ts"]]);
 		await server.stop();
 	});
@@ -74,22 +75,22 @@ test("answers requests from one linter, so ESLint loads once", async () => {
 
 test("lints one request at a time, each with its own fixes", async () => {
 	await inProject(async (root) => {
-		const seen: [string, boolean][] = [];
+		const seen: [string, Fixes][] = [];
 		let running = 0;
-		const linter = async (files: string[], check: boolean) => {
+		const linter = async (files: string[], fixes: Fixes) => {
 			running++;
 			assert.equal(running, 1);
 			await new Promise((wait) => setTimeout(wait, 50));
-			seen.push([files[0] ?? "", check]);
+			seen.push([files[0] ?? "", fixes]);
 			running--;
-			return { results: files.map(problem), fixed: [], rewrote: [] };
+			return { results: files.map(problem), fixed: [], rewrote: [], further: [] };
 		};
 		const server = start(root, { linter });
 		await server.up;
-		await Promise.all([ask(root, ["src/a.ts"]), ask(root, ["src"], undefined, true)]);
+		await Promise.all([ask(root, ["src/a.ts"]), ask(root, ["src"], undefined, { fixes: "check" })]);
 		assert.deepEqual(seen.toSorted(), [
-			["src/a.ts", false],
-			["src/a.ts", true],
+			["src/a.ts", "check"],
+			["src/a.ts", "edit"],
 		]);
 		await server.stop();
 	});
@@ -98,29 +99,35 @@ test("lints one request at a time, each with its own fixes", async () => {
 test("an edit made while a check lints is answered before the check ends", async () => {
 	await inProject(async (root) => {
 		for (let at = 0; at < 40; at++) fs.writeFileSync(path.join(root, `src/f${at}.ts`), "1");
-		const linted: [number, boolean][] = [];
+		const linted: [number, Fixes][] = [];
 		let checking = () => {};
 		const started = new Promise<void>((resolve) => {
 			checking = resolve;
 		});
-		const linter = async (files: string[], check: boolean) => {
+		const linter = async (files: string[], fixes: Fixes) => {
 			checking();
 			await new Promise((wait) => setTimeout(wait, 100));
-			linted.push([files.length, check]);
+			linted.push([files.length, fixes]);
 			// The check's fix of one of its files is no reason to call the edit's answer stale.
-			if (check) fs.appendFileSync(path.join(root, files[0] ?? ""), "fixed");
+			if (fixes === "check") fs.appendFileSync(path.join(root, files[0] ?? ""), "fixed");
 			return {
 				results: files.map(problem),
-				fixed: check ? ["x/fixed"] : [],
-				rewrote: check ? [path.join(root, files[0] ?? "")] : [],
+				fixed: fixes === "check" ? ["x/fixed"] : [],
+				rewrote: fixes === "check" ? [path.join(root, files[0] ?? "")] : [],
+				further: [],
 			};
 		};
 		const server = start(root, { linter });
 		await server.up;
-		const check = ask(root, ["src"], undefined, true);
+		const check = ask(root, ["src"], undefined, { fixes: "check" });
 		await started;
 		fs.writeFileSync(path.join(root, "src/f39.ts"), "changed, and longer");
-		assert.deepEqual(await ask(root, ["src/f39.ts"]), { results: [problem("src/f39.ts")], fixed: [], rewrote: [] });
+		assert.deepEqual(await ask(root, ["src/f39.ts"]), {
+			results: [problem("src/f39.ts")],
+			fixed: [],
+			rewrote: [],
+			further: [],
+		});
 		assert.ok(linted.length < 5, `the edit waited for ${linted.length - 1} of the check's 5 groups`);
 		const all = await check;
 		assert.ok(all !== undefined && "results" in all);
@@ -173,7 +180,7 @@ test("a file written while it is linted is taken in at the next request", async 
 			linter: async (files) => {
 				if (write) fs.writeFileSync(path.join(root, "src/a.ts"), "someone else's");
 				write = false;
-				return { results: files.map(problem), fixed: [], rewrote: [] };
+				return { results: files.map(problem), fixed: [], rewrote: [], further: [] };
 			},
 		});
 		await server.up;
@@ -298,7 +305,7 @@ test("a linter that throws is reported, and the server carries on", async () => 
 					first = false;
 					throw new Error("boom");
 				}
-				return { results: files.map(problem), fixed: [], rewrote: [] };
+				return { results: files.map(problem), fixed: [], rewrote: [], further: [] };
 			},
 		});
 		await server.up;

@@ -11,6 +11,7 @@ import spawn from "cross-spawn";
 import { gameProjectOf, gameRoot, gameSettings, languageOf } from "../lib/game.ts";
 import { type Diagnostic, errorsIn, nestSettings, ServerSilent, tsserverErrors } from "../lib/lsp.ts";
 import { writeIfChanged } from "../lib/rojo-project.ts";
+import { fileHash, hashOf, importsOf, installedId, looksAtAll, noteLooked, passesOf } from "../lib/unchanged.ts";
 import { outOfTime, UNFINISHED } from "../lib/unfinished.ts";
 import { released } from "../lib/warm.ts";
 import { ROBLOX_TYPES, robloxTypes } from "./luau-types.ts";
@@ -146,13 +147,49 @@ const tsserver = [
 ].find((file) => fs.existsSync(file));
 const typescript = tooling || languageOf(ROOT) === "typescript" ? sources([".ts", ".tsx"]) : [];
 
+/** The TypeScript files to open, and what to keep once those are fine: a file whose types can't have changed isn't. */
+function toOpen(): { files: string[]; pass: (wrong: Set<string>) => void } {
+	const imports = tooling || typescript.length === 0 ? undefined : importsOf(ROOT);
+	if (imports === undefined) return { files: typescript, pass: () => {} };
+	const passes = passesOf(ROOT, "editor");
+	const setup = [
+		...fs.readdirSync(".").filter((name) => /^tsconfig.*\.json$/.test(name)),
+		".vscode/settings.json",
+		...["tsconfig.json", "pnpm-lock.yaml", "scripts/editor.ts", "lib/lsp.ts"].map(
+			(file) => `.baseplate/tooling/${file}`,
+		),
+	];
+	const setupNow = () => hashOf(...setup.map((file) => fileHash(ROOT, file)));
+	const before = setupNow();
+	const all = hashOf(before, imports.globals, installedId(ROOT));
+	const ids = new Map(
+		typescript.map((file) => [file, hashOf(all, imports.idOf(file.split(path.sep).join("/")))] as const),
+	);
+	const files = looksAtAll() ? typescript : typescript.filter((file) => !passes.has(ids.get(file) ?? ""));
+	noteLooked("editor", files.length, typescript.length, "TypeScript files");
+	return {
+		files,
+		pass: (wrong) => {
+			if (setupNow() !== before) return;
+			const changed = imports.changed();
+			passes.add(
+				files.flatMap((file) => {
+					const name = file.split(path.sep).join("/");
+					return wrong.has(name) || imports.reach(name).some((one) => changed.has(one)) ? [] : (ids.get(file) ?? []);
+				}),
+			);
+		},
+	};
+}
+
+const open = toOpen();
 const [luau, ts] = await Promise.all([
 	luauErrors(),
-	typescript.length > 0 && tsserver !== undefined
+	open.files.length > 0 && tsserver !== undefined
 		? tsserverErrors(
 				path.resolve(tsserver),
 				ROOT,
-				typescript.map((file) => path.resolve(file)),
+				open.files.map((file) => path.resolve(file)),
 			)
 		: [],
 ]).catch((error: Error): never => {
@@ -165,9 +202,10 @@ const [luau, ts] = await Promise.all([
 });
 await ready;
 const errors = [...luau, ...ts];
+const fileOf = (error: Diagnostic) => path.relative(ROOT, fileURLToPath(error.uri)).split(path.sep).join("/");
+if (tsserver !== undefined) open.pass(new Set(ts.map(fileOf)));
 for (const error of errors) {
-	const file = path.relative(ROOT, fileURLToPath(error.uri)).split(path.sep).join("/");
-	console.log(`${file}:${error.line}:${error.character}: ${error.message}`);
+	console.log(`${fileOf(error)}:${error.line}:${error.character}: ${error.message}`);
 }
 if (errors.length > 0) {
 	console.log(

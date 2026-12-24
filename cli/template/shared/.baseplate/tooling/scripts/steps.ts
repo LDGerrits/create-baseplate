@@ -2,7 +2,7 @@
 // the steps it needs have passed, then reports what failed and records a pass for the hooks.
 //
 // Flags: --ci (no fixes, full output; `mise run ci`), --quiet (the packages install silently),
-// --verbose (every step's output), --all (nothing skipped for having passed before), --include-off
+// --verbose (every step's output), --all (nothing skipped for having passed before, in CI too), --include-off
 // (the steps check.off turns off run too, and the problems check.known records fail), --baseline
 // (what the record turns off isn't compared with the last commit), --failed <file> (the failed steps,
 // their output and their problems counted by file, as JSON, for baseline.ts).
@@ -457,6 +457,9 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	if (await takeMachineTurn()) await runAgain();
 	const fixedRules = path.join(os.tmpdir(), `baseplate-fixed-${process.pid}.txt`);
 	process.env.BASEPLATE_FIXED_RULES = fixedRules;
+	const lookedAt = path.join(os.tmpdir(), `baseplate-looked-${process.pid}.txt`);
+	process.env.BASEPLATE_LOOKED = lookedAt;
+	if (everything) process.env.BASEPLATE_CHECK_ALL = "1";
 	const started = performance.now();
 	const toolingTests = hasToolingTests(ROOT);
 	const used = steps.filter((step) => step.off === undefined && runsHere(step, model, toolingTests));
@@ -504,7 +507,8 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 			if (rules.length > 0) console.log(`ESLint rules fixed: ${rules.join(", ")}`);
 		}
 	}
-	fs.rmSync(fixedRules, { force: true });
+	const looked = fs.existsSync(lookedAt) ? fs.readFileSync(lookedAt, "utf8").trim().split("\n").sort() : [];
+	for (const file of [fixedRules, lookedAt]) fs.rmSync(file, { force: true });
 	const after = stateId(ROOT, "files");
 	const files: { state: "unknown" } | { state: "settled"; id: string } | { state: "changed" } =
 		formatted?.files === undefined
@@ -587,7 +591,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 			? ""
 			: `; known problems let through: ${allowed.reduce((sum, [, count]) => sum + count, 0)} (${allowed.map(([name, count]) => `${name} ${count}`).join(", ")})`;
 	console.log(
-		`✓ ${verb} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${knownNote}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${note === undefined ? "" : `; ${note}`})`,
+		`✓ ${verb} passed in ${seconds}s (${list.length - skipped.length + 1} steps${notRun.length > 0 ? `; not run: ${notRun.join(", ")}` : ""}${knownNote}${skipped.length > 0 ? `; skipped, unchanged: ${skipped.join(", ")}` : ""}${looked.length > 0 ? `; only what changed: ${looked.join(", ")}` : ""}${note === undefined ? "" : `; ${note}`})`,
 	);
 	process.exit(0);
 }

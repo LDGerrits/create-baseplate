@@ -6,9 +6,14 @@ import os from "node:os";
 import path from "node:path";
 import { gameModel } from "../lib/game.ts";
 
+/** Which fixes a lint makes: those of an edit, those of the check, or none. */
+export type Fixes = "edit" | "check" | "none";
+
 interface Request {
 	files: string[];
-	check?: boolean;
+	fixes?: Fixes;
+	/** Only the rules that look further than a file and what it imports. */
+	further?: boolean;
 }
 
 export interface Linted {
@@ -22,11 +27,13 @@ export interface Lint {
 	fixed: string[];
 	/** The files it wrote those fixes to. */
 	rewrote: string[];
+	/** The files with a rule on that looks further than the file and what it imports. */
+	further: string[];
 }
 
 export type Reply = Lint | { stale: true } | { error: string };
 
-type Linter = (files: string[], check: boolean) => Promise<Lint>;
+type Linter = (files: string[], fixes: Fixes, further: boolean) => Promise<Lint>;
 
 /** Gives the linter's types the text these files have now. False when only a new linter would see it. */
 type Refresh = (files: string[]) => Promise<boolean>;
@@ -47,23 +54,60 @@ const UNFIXED_BY_CHECK = new Set(
 export const fixable = (ruleId: string | null, check: boolean) =>
 	ruleId === null || !(check ? UNFIXED_BY_CHECK : UNFIXED_ON_EDIT).has(ruleId);
 
+/**
+ * Whether what a rule says of a file can come from more than the file, what it imports and its config. The rules of
+ * the game's own plugins may read anything.
+ */
+export const looksFurther = (rule: string) =>
+	rule === "import-x/no-unused-modules" ||
+	!/^([^/]+|(@typescript-eslint|roblox-ts|react-hooks|react-x|jest|import-x)\/[^/]+)$/.test(rule);
+
 /** ESLint in this process: `lint` applies the fixes that an edit, or the check, may make. */
 export async function createLinter() {
 	const { ESLint } = await import("eslint");
-	let byCheck = false;
+	let making: Fixes = "none";
 	let fixed = new Set<string>();
-	const eslint = new ESLint({
-		fix: ({ ruleId }) => {
-			const apply = fixable(ruleId, byCheck);
+	const options = {
+		fix: ({ ruleId }: { ruleId: string | null }) => {
+			const apply = making !== "none" && fixable(ruleId, making === "check");
 			if (apply && ruleId !== null) fixed.add(ruleId);
 			return apply;
 		},
 		warnIgnored: false,
-	});
-	const lint: Linter = async (files, check) => {
-		byCheck = check;
+	};
+	const eslint = new ESLint(options);
+	const furtherLinters = new Map<string, typeof eslint>();
+	const rulesOf = async (files: string[]) => {
+		const configs = new Map<object, string[]>();
+		for (const file of files) {
+			const config = (await eslint.calculateConfigForFile(file)) as { rules?: Record<string, unknown[]> } | undefined;
+			if (config !== undefined) configs.set(config, [...(configs.get(config) ?? []), file]);
+		}
+		return [...configs].map(([{ rules = {} }, of]: [{ rules?: Record<string, unknown[]> }, string[]]) => ({
+			files: of,
+			rules: Object.keys(rules).filter((rule) => rules[rule]?.[0] !== 0),
+		}));
+	};
+	const lint: Linter = async (files, fixes, further) => {
+		making = fixes;
 		fixed = new Set();
-		const results = await eslint.lintFiles(files);
+		const configs = await rulesOf(files);
+		let linter = eslint;
+		if (further) {
+			const others = [...new Set(configs.flatMap(({ rules }) => rules))].filter((rule) => !looksFurther(rule)).sort();
+			linter =
+				furtherLinters.get(others.join()) ??
+				new ESLint({
+					...options,
+					overrideConfig: {
+						rules: Object.fromEntries(others.map((rule) => [rule, "off" as const])),
+						// A comment that turns off one of the others would seem to do nothing.
+						linterOptions: { reportUnusedDisableDirectives: "off" },
+					},
+				});
+			furtherLinters.set(others.join(), linter);
+		}
+		const results = files.length === 0 ? [] : await linter.lintFiles(files);
 		await ESLint.outputFixes(results);
 		return {
 			results: results.map(({ filePath, messages }) => ({
@@ -72,6 +116,7 @@ export async function createLinter() {
 			})),
 			fixed: [...fixed],
 			rewrote: results.flatMap(({ filePath, output }) => (output === undefined ? [] : [filePath])),
+			further: configs.flatMap(({ files: of, rules }) => (rules.some(looksFurther) ? of : [])),
 		};
 	};
 	// Typescript-eslint keeps the program of its project service and doesn't watch the disk: it learns a file's new
@@ -135,7 +180,7 @@ const isConfig = (name: string) =>
 	(SOURCE.test(name) || /^(pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/.test(name)) &&
 	!/^sourcemap\.json$|\.project\.json$/.test(name);
 /** Code that ESLint's types can take in again; anything else is part of its config. */
-const isCode = (file: string) => /^(?!\.).+\/.*\.tsx?$/.test(file);
+export const isCode = (file: string) => /^(?!\.).+\/.*\.tsx?$/.test(file);
 /** What the config takes from the project files, whatever else in them changes. */
 const SIDES = "the sides";
 
@@ -180,7 +225,8 @@ export function snapshots(root: string): () => Map<string, string> {
 		walk(".baseplate/tooling/lib", (name) => isSource(name) && !name.endsWith(".test.ts"));
 		note(".baseplate/project.json");
 		note(".baseplate/tooling/hooks/eslint-server.ts");
-		seen.set(SIDES, hashOf(JSON.stringify([mounts, roots, starter, stack])));
+		const sides = mounts.map(({ instance, path: at, side }) => [instance, at, side]);
+		seen.set(SIDES, hashOf(JSON.stringify([sides, roots, starter, stack])));
 		return seen;
 	};
 }
@@ -193,14 +239,20 @@ const GROUP = 10;
 // Taking in this many changes costs about what a new server does.
 const MOST_REFRESHED = 30;
 
-/** Every source file in these folders, a few at a time; ESLint leaves out those its config ignores. */
-function groupsOf(root: string, folders: string[]): string[][] {
-	const files = folders.flatMap((folder) =>
+/** Every source file in these folders; ESLint leaves out those its config ignores. */
+export const sourcesIn = (root: string, folders: string[]): string[] =>
+	folders.flatMap((folder) =>
 		fs
 			.readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" })
 			.filter((file) => SOURCE.test(file) && fs.statSync(path.join(root, folder, file)).isFile())
 			.map((file) => `${folder}/${file.split(path.sep).join("/")}`)
 			.sort(),
+	);
+
+/** The files, and those in the folders, a few at a time. */
+function groupsOf(root: string, given: string[]): string[][] {
+	const files = given.flatMap((one) =>
+		fs.statSync(path.join(root, one), { throwIfNoEntry: false })?.isDirectory() ? sourcesIn(root, [one]) : [one],
 	);
 	return Array.from({ length: Math.ceil(files.length / GROUP) }, (_, at) => files.slice(at * GROUP, (at + 1) * GROUP));
 }
@@ -296,15 +348,15 @@ export async function serve({
 	/** Takes its turn again for each group of a check's files, so an edit made meanwhile waits for one group, not for all. */
 	async function lint(text: string): Promise<Reply> {
 		try {
-			const { files, check = false } = JSON.parse(text) as Request;
+			const { files, fixes = "edit", further = false } = JSON.parse(text) as Request;
 			const asked = new Set(files);
 			const covered = (file: string) => asked.has(file) || files.some((one) => file.startsWith(`${one}/`));
 			const lints: Lint[] = [];
-			for (const group of check ? groupsOf(root, files) : [files]) {
+			for (const group of fixes === "edit" ? [files] : groupsOf(root, files)) {
 				const stale = await inTurn(async () => {
 					const before = (await takeIn(group, covered)) ?? (lints.length > 0 ? snapshot() : undefined);
 					if (before === undefined) return true;
-					const linted = await linter(group, check);
+					const linted = await linter(group, fixes, further);
 					lints.push(linted);
 					const rewrote = new Set(linted.rewrote.map((file) => path.relative(root, file).split(path.sep).join("/")));
 					const now = snapshot();
@@ -321,6 +373,7 @@ export async function serve({
 				results: lints.flatMap(({ results }) => results),
 				fixed: [...new Set(lints.flatMap(({ fixed }) => fixed))],
 				rewrote: lints.flatMap(({ rewrote }) => rewrote),
+				further: lints.flatMap(({ further }) => further),
 			};
 		} catch (error) {
 			return { error: error instanceof Error ? error.message : String(error) };
@@ -362,7 +415,12 @@ export async function serve({
 	});
 }
 
-export function ask(root: string, files: string[], timeoutMs = ANSWER_MS, check = false): Promise<Reply | undefined> {
+export function ask(
+	root: string,
+	files: string[],
+	timeoutMs = ANSWER_MS,
+	how: Omit<Request, "files"> = {},
+): Promise<Reply | undefined> {
 	return new Promise((resolve) => {
 		let text = "";
 		let settled = false;
@@ -376,7 +434,7 @@ export function ask(root: string, files: string[], timeoutMs = ANSWER_MS, check 
 		const connection = net.connect(socketPath(root));
 		const timer = setTimeout(() => finish(undefined), timeoutMs);
 		connection.setEncoding("utf8");
-		connection.on("connect", () => connection.write(`${JSON.stringify({ files, check } satisfies Request)}\n`));
+		connection.on("connect", () => connection.write(`${JSON.stringify({ files, ...how } satisfies Request)}\n`));
 		connection.on("data", (chunk: string) => {
 			text += chunk;
 		});
