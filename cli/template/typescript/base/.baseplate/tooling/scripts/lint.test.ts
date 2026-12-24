@@ -7,6 +7,9 @@ import { spawnSync } from "../lib/spawn.ts";
 
 const GAME = path.join(import.meta.dirname, "../../..");
 
+/** Inside a commit hook, git's variables point at the outer repository. */
+const withoutGit = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+
 const CONFIG = `import tseslint from "typescript-eslint";
 import fs from "node:fs";
 // A rule of the game's own, which reads a file that the one it lints doesn't import.
@@ -35,7 +38,7 @@ test("the check's lint looks at what can have changed, and finds what a change d
 	const lint = (all = false) => {
 		fs.rmSync(looked, { force: true });
 		const env = {
-			...process.env,
+			...withoutGit,
 			CI: "",
 			BASEPLATE_CHECK_ALL: all ? "1" : "",
 			BASEPLATE_ESLINT_SERVER: "0",
@@ -48,7 +51,13 @@ test("the check's lint looks at what can have changed, and finds what a change d
 		});
 		assert.equal(run.stderr, "");
 		const note = fs.existsSync(looked) ? fs.readFileSync(looked, "utf8").trim() : "all";
-		return { problems: run.stdout.split("\n").filter((line) => line.startsWith("src")), note };
+		return {
+			problems: run.stdout
+				.replaceAll("\\", "/")
+				.split("\n")
+				.filter((line) => line.startsWith("src")),
+			note,
+		};
 	};
 	try {
 		write("package.json", '{ "type": "module" }');
@@ -61,7 +70,7 @@ test("the check's lint looks at what can have changed, and finds what a change d
 		write("src/list.ts", "export const list = 1;\n");
 		write("src/quiet.ts", "/* eslint-disable game/noted */\nexport const quiet = 1;\n");
 		fs.symlinkSync(path.join(GAME, "node_modules"), path.join(root, "node_modules"), "junction");
-		assert.equal(spawnSync("git", ["init", "-q"], { cwd: root }).status, 0);
+		assert.equal(spawnSync("git", ["init", "-q"], { cwd: root, env: withoutGit }).status, 0);
 
 		assert.equal(lint().problems.length, 1, "the comment in quiet.ts does nothing");
 		write("src/list.ts", "export const list = 'quiet.ts';\n");

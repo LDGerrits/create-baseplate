@@ -13,6 +13,9 @@ function inGame(
 	work: (root: string, write: (file: string, text: string) => void) => void,
 ) {
 	const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "unchanged-")));
+	// Inside a commit hook they point at the outer repository.
+	const saved = Object.entries(process.env).filter(([key]) => key.startsWith("GIT_"));
+	for (const [key] of saved) delete process.env[key];
 	const write = (file: string, text: string) => {
 		fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
 		fs.writeFileSync(path.join(root, file), text);
@@ -25,6 +28,7 @@ function inGame(
 		fs.symlinkSync(TYPESCRIPT, path.join(root, "node_modules", "typescript"), "junction");
 		work(root, write);
 	} finally {
+		Object.assign(process.env, Object.fromEntries(saved));
 		fs.rmSync(root, { recursive: true, force: true });
 	}
 }
@@ -110,8 +114,11 @@ test("passes are kept between runs, for every worktree, and the oldest go when t
 		assert.equal(passesOf(root, "lint").has("a"), false);
 		passesOf(root, "lint").add(["a"]);
 		assert.equal(passesOf(root, "lint").has("a"), false, "kept outside git");
-		const git = (...args: string[]) =>
-			assert.equal(spawnSync("git", ["-c", "user.name=a", "-c", "user.email=a", ...args], { cwd: root }).status, 0);
+		const git = (...args: string[]) => {
+			const named = ["-c", "user.name=a", "-c", "user.email=a", ...args];
+			const run = spawnSync("git", named, { cwd: root, encoding: "utf8" });
+			assert.equal(run.status, 0, run.stderr);
+		};
 		git("init", "-q");
 		passesOf(root, "lint").add(["a", "b"]);
 		assert.equal(passesOf(root, "lint").has("b"), true);
