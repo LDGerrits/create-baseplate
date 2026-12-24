@@ -14,6 +14,8 @@ interface Request {
 	fixes?: Fixes;
 	/** Only the rules that look further than a file and what it imports. */
 	further?: boolean;
+	/** End, to make room for the server of another game or worktree. */
+	leave?: boolean;
 }
 
 export interface Linted {
@@ -162,6 +164,14 @@ export function socketPath(root: string): string {
 		: path.join(os.tmpdir(), `baseplate-eslint-${id}.sock`);
 }
 
+const GB = 1024 ** 3;
+
+/** How many servers a machine keeps: each holds up to 0.7 GB, and the one used longest ago makes room for a new one. */
+export const serversAtOnce = (memory = os.totalmem()) => Math.max(2, Math.floor(memory / (3 * GB)));
+
+/** A file for each server of this machine, with its socket, and last touched when it last linted. */
+const SEATS = path.join(os.homedir(), ".cache", "create-baseplate", "eslint-servers");
+
 /** Whether a server listens there. */
 const answers = (where: string) =>
 	new Promise<boolean>((resolve) => {
@@ -263,6 +273,9 @@ export interface ServeOptions {
 	refresh?: Refresh;
 	idleMs?: number;
 	onListening?: () => void;
+	/** Where the machine's servers are listed, and how many there may be. */
+	seats?: string;
+	most?: number;
 }
 
 export async function serve({
@@ -271,6 +284,8 @@ export async function serve({
 	refresh = async () => false,
 	idleMs = IDLE_MS,
 	onListening,
+	seats = SEATS,
+	most = serversAtOnce(),
 }: ServeOptions): Promise<void> {
 	const where = socketPath(root);
 	const snapshot = snapshots(root);
@@ -318,7 +333,18 @@ export async function serve({
 	process.once("exit", () => {
 		if (process.platform !== "win32" && own !== undefined && ownsSocket()) fs.rmSync(where, { force: true });
 	});
+	const seat = path.join(seats, path.basename(where));
+	const sit = () => {
+		try {
+			fs.mkdirSync(seats, { recursive: true });
+			fs.writeFileSync(seat, where);
+		} catch {}
+	};
+	process.once("exit", () => {
+		if (ownsSocket()) fs.rmSync(seat, { force: true });
+	});
 	const arm = () => {
+		sit();
 		if (idle !== undefined) clearTimeout(idle);
 		idle = setTimeout(stop, idleMs);
 	};
@@ -381,6 +407,10 @@ export async function serve({
 	}
 
 	async function respond(text: string, connection: net.Socket) {
+		if (/^\{"leave":true\}/.test(text)) {
+			connection.end(`${JSON.stringify({ stale: true } satisfies Reply)}\n`);
+			return stop();
+		}
 		busy = true;
 		if (idle !== undefined) clearTimeout(idle);
 		const hung = setTimeout(() => process.exit(1), ANSWER_MS * 2 + 120_000);
@@ -406,6 +436,7 @@ export async function serve({
 			server.listen(where, () => {
 				if (process.platform !== "win32") own = fs.statSync(where);
 				arm();
+				void makeRoom(seats, path.basename(where), most);
 				onListening?.();
 			});
 		};
@@ -415,12 +446,31 @@ export async function serve({
 	});
 }
 
-export function ask(
+/** Asks the servers used longest ago to end, until this one fits; what one is linting it still answers. */
+async function makeRoom(seats: string, own: string, most: number) {
+	const others: { file: string; where: string; used: number }[] = [];
+	try {
+		for (const name of fs.readdirSync(seats)) {
+			if (name === own) continue;
+			const file = path.join(seats, name);
+			const where = fs.readFileSync(file, "utf8");
+			if (await answers(where)) others.push({ file, where, used: fs.statSync(file).mtimeMs });
+			else fs.rmSync(file, { force: true });
+		}
+	} catch {}
+	others.sort((a, b) => a.used - b.used);
+	for (const { where } of others.slice(0, Math.max(0, others.length + 1 - most)))
+		await send(where, { leave: true }, 5000);
+}
+
+export const ask = (
 	root: string,
 	files: string[],
 	timeoutMs = ANSWER_MS,
-	how: Omit<Request, "files"> = {},
-): Promise<Reply | undefined> {
+	how: Omit<Request, "files" | "leave"> = {},
+): Promise<Reply | undefined> => send(socketPath(root), { files, ...how }, timeoutMs);
+
+function send(where: string, request: Partial<Request>, timeoutMs: number): Promise<Reply | undefined> {
 	return new Promise((resolve) => {
 		let text = "";
 		let settled = false;
@@ -431,10 +481,10 @@ export function ask(
 			connection.destroy();
 			resolve(reply);
 		};
-		const connection = net.connect(socketPath(root));
+		const connection = net.connect(where);
 		const timer = setTimeout(() => finish(undefined), timeoutMs);
 		connection.setEncoding("utf8");
-		connection.on("connect", () => connection.write(`${JSON.stringify({ files, ...how } satisfies Request)}\n`));
+		connection.on("connect", () => connection.write(`${JSON.stringify(request)}\n`));
 		connection.on("data", (chunk: string) => {
 			text += chunk;
 		});
