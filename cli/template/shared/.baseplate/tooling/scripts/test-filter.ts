@@ -80,13 +80,19 @@ export const enginesFor = (specs: number, cores: number, ci: boolean) =>
 
 /**
  * The specs of a whole run in this many parts. The first leaves out those of the others, rather than naming its own,
- * so a spec that isn't in `instances` still runs.
+ * so a spec that isn't in `instances` still runs. None runs those in `skipped`.
  */
-export function inParts(instances: string[], parts: number): { testPathPattern?: string; leaveOut?: string[] }[] {
+export function inParts(
+	instances: string[],
+	parts: number,
+	skipped: string[] = [],
+): { testPathPattern?: string; leaveOut?: string[] }[] {
 	const patterns = [...instances].sort().map(pathPatternOf);
 	const of = (part: number) => patterns.filter((_, at) => at % parts === part);
 	return Array.from({ length: parts }, (_, part) =>
-		part === 0 ? { leaveOut: patterns.filter((_, at) => at % parts !== 0) } : { testPathPattern: of(part).join("|") },
+		part === 0
+			? { leaveOut: [...patterns.filter((_, at) => at % parts !== 0), ...skipped.map(pathPatternOf)] }
+			: { testPathPattern: of(part).join("|") },
 	);
 }
 

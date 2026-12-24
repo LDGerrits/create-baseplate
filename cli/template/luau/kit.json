@@ -111,7 +111,7 @@
 				"starter": false
 			},
 			"file": ".github/workflows/ci.yml",
-			"from": "      # GitHub can't show the world's .rbxm files, so a reviewer reads them here, as rbx-merge's text.\n      - name: Summarise world changes\n        if: ${{ !cancelled() && github.event_name == 'pull_request' }}\n        continue-on-error: true\n        run: mise exec -- node .baseplate/tooling/scripts/world-summary.ts HEAD^1 HEAD^2 >> \"$GITHUB_STEP_SUMMARY\"\n",
+			"from": "      # GitHub can't show the world's .rbxm files, so a reviewer reads them here, as rbx-merge's text.\n      - name: Summarise world changes\n        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.changed.outputs.only-markdown != 'true' }}\n        continue-on-error: true\n        run: mise exec -- node .baseplate/tooling/scripts/world-summary.ts HEAD^1 HEAD^2 >> \"$GITHUB_STEP_SUMMARY\"\n",
 			"to": ""
 		},
 		{

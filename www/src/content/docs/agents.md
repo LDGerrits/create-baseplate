@@ -25,9 +25,12 @@ It also catches the mistakes agents tend to make in Roblox games:
 The hooks run the check so the agent never has to remember to.
 
 - **After each edit**, the file is formatted and its problems go straight back to the agent. What the hook has no time for, on a busy machine, it checks with the next edit.
-- **Before the agent finishes**, the whole check runs. If it fails, the agent gets the errors and fixes them. If it takes longer than a hook may, it goes on in the background, and the agent hears that this is no failure.
+- **Before the agent finishes**, the check runs. If it fails, the agent gets the errors and fixes them. If it takes longer than a hook may, it goes on in the background, and the agent hears that this is no failure.
 - **Before a command or edit**, a guard stops what only you should decide: publishing, touching the live game's data, printing `.env`, or skipping the check. It tells the agent why, and what to do instead.
 - **On every commit**, the check runs on what's being committed, whoever commits.
+- **Before a push**, the check runs in full on what's being pushed, unless it passed on exactly that before. In a TypeScript game, the check of a commit or a finished turn runs only the specs that import something that changed, however far; a test that breaks some other way, such as through the clock or what another spec left behind, stops the push. A push of only tags, or one that deletes a branch, waits for nothing.
+
+So the check needs no GitHub Actions: CI repeats it on a clean machine, as a second opinion.
 
 Codex and Gemini CLI run a project's hooks only once you approve them, and again after they change, as an upgrade can. In Codex, trust them with `/hooks`; Gemini CLI asks when it first sees them.
 
