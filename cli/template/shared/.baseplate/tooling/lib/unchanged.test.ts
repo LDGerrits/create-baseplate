@@ -110,8 +110,11 @@ test("passes are kept between runs, for every worktree, and the oldest go when t
 		assert.equal(passesOf(root, "lint").has("a"), false);
 		passesOf(root, "lint").add(["a"]);
 		assert.equal(passesOf(root, "lint").has("a"), false, "kept outside git");
-		const git = (...args: string[]) =>
-			assert.equal(spawnSync("git", ["-c", "user.name=a", "-c", "user.email=a", ...args], { cwd: root }).status, 0);
+		const git = (...args: string[]) => {
+			const named = ["-c", "user.name=a", "-c", "user.email=a", ...args];
+			const run = spawnSync("git", named, { cwd: root, encoding: "utf8" });
+			assert.equal(run.status, 0, run.stderr);
+		};
 		git("init", "-q");
 		passesOf(root, "lint").add(["a", "b"]);
 		assert.equal(passesOf(root, "lint").has("b"), true);

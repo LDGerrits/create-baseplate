@@ -48,7 +48,13 @@ test("the check's lint looks at what can have changed, and finds what a change d
 		});
 		assert.equal(run.stderr, "");
 		const note = fs.existsSync(looked) ? fs.readFileSync(looked, "utf8").trim() : "all";
-		return { problems: run.stdout.split("\n").filter((line) => line.startsWith("src")), note };
+		return {
+			problems: run.stdout
+				.replaceAll("\\", "/")
+				.split("\n")
+				.filter((line) => line.startsWith("src")),
+			note,
+		};
 	};
 	try {
 		write("package.json", '{ "type": "module" }');
