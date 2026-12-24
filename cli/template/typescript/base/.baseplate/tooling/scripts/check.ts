@@ -133,7 +133,7 @@ const steps: Step[] = [
 		needs: FORMATTED,
 		off: model.tools.selene ? undefined : "no selene.toml",
 	},
-	// No --cache: type-aware rules depend on other files, which the cache doesn't track.
+	// Not ESLint's --cache: type-aware rules depend on other files, which it doesn't track and lint.ts does.
 	{
 		name: "lint",
 		command: "node .baseplate/tooling/scripts/lint.ts --wait",

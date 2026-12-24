@@ -101,7 +101,7 @@ async function typeCheck(): Promise<string | undefined> {
 
 /** ESLint's results for the formatted files, from its server or, when that doesn't answer, from here. */
 async function lint(files: string[], root: string, formatted: Promise<unknown>): Promise<Lint> {
-	if (files.length === 0) return { results: [], fixed: [], rewrote: [] };
+	if (files.length === 0) return { results: [], fixed: [], rewrote: [], further: [] };
 	if (process.env.BASEPLATE_ESLINT_SERVER !== "0") {
 		await formatted;
 		const served = await lintViaServer(root, files);
@@ -110,7 +110,7 @@ async function lint(files: string[], root: string, formatted: Promise<unknown>):
 	const linter = await createLinter();
 	await linter.load(files[0] ?? "");
 	await formatted;
-	return linter.lint(files, false);
+	return linter.lint(files, "edit", false);
 }
 
 /** `mise run lint`: what is wrong with these files as they are, after the fixes an edit gets. */
