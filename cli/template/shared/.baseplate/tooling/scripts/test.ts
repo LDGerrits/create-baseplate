@@ -4,6 +4,7 @@
 // instead, to say which pass in r-engine now, and fails none. With --profile it runs the end-to-end tests
 // alone, and says where the profiles of each one's client and server are.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { stripVTControlCharacters as plain } from "node:util";
 import { ENGINE_SECONDS, LOOP_ADVICE, LOOPED, PROFILESTORE_NOISE, runEngine, stoppedEarly } from "../lib/engine.ts";
@@ -12,8 +13,9 @@ import { missingModule, staleOutput } from "../lib/stale-output.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { takeMachineTurn } from "../lib/turns.ts";
 import { outOfTime, UNFINISHED } from "../lib/unfinished.ts";
-import { e2eSelected, jestPathPattern, parseTestArgs, type TestArgs } from "./test-filter.ts";
+import { e2eSelected, enginesFor, inParts, jestPathPattern, parseTestArgs, type TestArgs } from "./test-filter.ts";
 import {
+	asOneRun,
 	causeIn,
 	type EngineLine,
 	failedBefore,
@@ -130,8 +132,17 @@ const e2eRun = (test: string, args: string[]): Run => ({
 });
 
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
+const engines = filtered ? 1 : enginesFor(specs.length, os.availableParallelism(), (process.env.CI ?? "") !== "");
+const JEST = "jest";
+const parts =
+	engines === 1
+		? [specFilter]
+		: inParts(
+				specs.map(([instance]) => instance),
+				engines,
+			).map((part) => ({ ...specFilter, ...part }));
 const runs: Run[] = [
-	...(hasSpecs && !profile ? [jestRun("jest", specFilter)] : []),
+	...(hasSpecs && !profile ? parts.map((part) => jestRun(JEST, part)) : []),
 	...(fs.existsSync("tests/e2e") ? fs.readdirSync("tests/e2e") : [])
 		.filter(
 			(file) =>
@@ -174,6 +185,8 @@ interface Outcome {
 	seconds: string;
 	/** What to say of a run that reached the limit on real time with nothing failed. */
 	unfinished?: string;
+	/** What the engine printed that failed or ran out of time, where several shared the specs. */
+	at: EngineLine[];
 }
 
 /** Runs each harness in an engine of its own, side by side in one r-engine; the outcomes keep the runs' order. */
@@ -221,8 +234,47 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 		if (code !== 0 && problems.length === 0) problems.push(`r-engine exited ${code}`);
 		const capped = code === UNFINISHED || /reached its wall-clock cap/.test(`${error}${summary.failure}`);
 		const unfinished = capped && !failedBefore(output) ? outOfTime(run.name, limitOf(run)) : undefined;
-		return { run, output, summary, problems, unemulated, neverDone, seconds: wallSeconds.toFixed(2), unfinished };
+		return {
+			run,
+			output,
+			summary,
+			problems,
+			unemulated,
+			neverDone,
+			seconds: wallSeconds.toFixed(2),
+			unfinished,
+			at: output,
+		};
 	});
+}
+
+/** The engines that shared the specs, as the one run they are to whoever reads this. */
+function together(outcomes: Outcome[]): Outcome[] {
+	const shared = outcomes.filter(({ run }) => run.name === JEST);
+	const [first] = shared;
+	if (first === undefined || shared.length === 1) return outcomes;
+	const output = asOneRun(shared.map((one) => one.output));
+	const lead = causeIn(output) ?? waitIn(output);
+	const wrong = shared.filter((one) => one.problems.length > 0);
+	const failed = wrong.filter((one) => one.unfinished === undefined);
+	const all = <T>(of: (one: Outcome) => T[]) => [...new Set(shared.flatMap(of))];
+	return [
+		{
+			...first,
+			output,
+			summary: {
+				...first.summary,
+				status: wrong[0]?.summary.status ?? first.summary.status,
+				errors: shared.reduce((sum, one) => sum + one.summary.errors, 0),
+			},
+			problems: all((one) => one.problems),
+			unemulated: all((one) => one.unemulated),
+			seconds: Math.max(...shared.map((one) => Number(one.seconds))).toFixed(2),
+			unfinished: failed.length === 0 ? wrong[0]?.unfinished : undefined,
+			at: (shared.find((one) => lead !== undefined && one.output.includes(lead)) ?? wrong[0] ?? first).output,
+		},
+		...outcomes.filter(({ run }) => run.name !== JEST),
+	];
 }
 
 /**
@@ -300,9 +352,8 @@ let failed = 0;
 let late = 0;
 let ran = 0;
 // A profile times its test, so nothing runs beside it.
-for (const { run, output, summary, problems, neverDone, seconds, unfinished } of execute(
-	runs,
-	profile ? 1 : undefined,
+for (const { run, output, summary, problems, neverDone, seconds, unfinished, at } of together(
+	execute(runs, profile ? 1 : undefined),
 )) {
 	const counts = jestCounts(output);
 	// Tests a name filter leaves out count as skipped in the total, so count what ran.
@@ -317,9 +368,9 @@ for (const { run, output, summary, problems, neverDone, seconds, unfinished } of
 
 	if (unfinished !== undefined) {
 		late++;
-		const during = lastSpec(output);
-		const at = during === undefined ? "" : ` It was at ${sourceOf(scripts.get(during.spec) ?? during.spec)}.`;
-		console.log(`… ${unfinished}${at}`);
+		const during = lastSpec(at);
+		const where = during === undefined ? "" : ` It was at ${sourceOf(scripts.get(during.spec) ?? during.spec)}.`;
+		console.log(`… ${unfinished}${where}`);
 		continue;
 	}
 	failed++;
@@ -335,7 +386,7 @@ for (const { run, output, summary, problems, neverDone, seconds, unfinished } of
 			if (text !== "") console.log(`  ${side(lead)}${text.replaceAll("\n", "\n    ")}`);
 		if (LOOPED.test(lead.message)) {
 			console.log(`  ${LOOP_ADVICE}`);
-			const last = lastSpec(output);
+			const last = lastSpec(at);
 			if (last !== undefined && NOT_OURS.test(lead.message)) {
 				const during = last.test === "" ? "as it loaded" : `in the test "${last.test}"`;
 				console.log(
