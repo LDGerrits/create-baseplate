@@ -11,6 +11,7 @@ import {
 	type Linted,
 	type ServeOptions,
 	serve,
+	serversAtOnce,
 	snapshots,
 	socketPath,
 } from "./eslint-server.ts";
@@ -50,7 +51,15 @@ function start(root: string, options: Partial<ServeOptions> = {}) {
 	const up = new Promise<void>((resolve) => {
 		listening = resolve;
 	});
-	const stopped = serve({ root, linter, refresh, idleMs: 60_000, onListening: listening, ...options });
+	const stopped = serve({
+		root,
+		linter,
+		refresh,
+		idleMs: 60_000,
+		onListening: listening,
+		seats: path.join(root, "seats"),
+		...options,
+	});
 	/** Makes the server stale, which stops it at once: waiting for it to be idle takes long, or is over too soon on a busy machine. */
 	const stop = async () => {
 		fs.writeFileSync(path.join(root, "eslint.config.ts"), "changed, and longer");
@@ -350,4 +359,32 @@ test("a snapshot sees sources, the config, the sides and the tooling the config 
 		write("default.project.json", '{ "tree": { "ServerScriptService": { "$path": "src" } } }');
 		assert.deepEqual(changedFiles(before, snapshot()), ["src/a.ts", "the sides"]);
 	});
+});
+
+test("the server used longest ago makes room for a new one", async () => {
+	await inProject(async (one) => {
+		await inProject(async (two) => {
+			await inProject(async (three) => {
+				const options = { seats: path.join(one, "seats"), most: 2 };
+				const first = start(one, options);
+				await first.up;
+				const second = start(two, options);
+				await second.up;
+				await new Promise((wait) => setTimeout(wait, 20));
+				assert.ok("results" in ((await ask(one, ["src/a.ts"])) ?? {}), "two have room");
+				const third = start(three, options);
+				await third.up;
+				await second.stopped;
+				for (const [root, server] of [
+					[one, first],
+					[three, third],
+				] as const) {
+					assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}));
+					await server.stop();
+				}
+			});
+		});
+	});
+	assert.equal(serversAtOnce(24 * 1024 ** 3), 8);
+	assert.equal(serversAtOnce(4 * 1024 ** 3), 2);
 });
