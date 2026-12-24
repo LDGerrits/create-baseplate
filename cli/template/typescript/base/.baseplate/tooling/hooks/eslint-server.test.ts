@@ -10,7 +10,7 @@ import {
 	type Linted,
 	type ServeOptions,
 	serve,
-	snapshot,
+	snapshots,
 	socketPath,
 } from "./eslint-server.ts";
 
@@ -38,20 +38,25 @@ function start(root: string, options: Partial<ServeOptions> = {}) {
 	const calls: string[][] = [];
 	const linter = async (files: string[]) => {
 		calls.push(files);
-		return { results: files.map(problem), fixed: ["x/fixed"] };
+		return { results: files.map(problem), fixed: ["x/fixed"], rewrote: [] };
+	};
+	const refreshed: string[][] = [];
+	const refresh = async (files: string[]) => {
+		refreshed.push(files);
+		return true;
 	};
 	let listening!: () => void;
 	const up = new Promise<void>((resolve) => {
 		listening = resolve;
 	});
-	const stopped = serve({ root, linter, idleMs: 60_000, onListening: listening, ...options });
+	const stopped = serve({ root, linter, refresh, idleMs: 60_000, onListening: listening, ...options });
 	/** Makes the server stale, which stops it at once: waiting for it to be idle takes long, or is over too soon on a busy machine. */
 	const stop = async () => {
 		fs.writeFileSync(path.join(root, "eslint.config.ts"), "changed, and longer");
 		assert.deepEqual(await ask(root, ["src/a.ts"]), { stale: true });
 		await stopped;
 	};
-	return { calls, up, stopped, stop };
+	return { calls, refreshed, up, stopped, stop };
 }
 
 test("answers requests from one linter, so ESLint loads once", async () => {
@@ -60,8 +65,8 @@ test("answers requests from one linter, so ESLint loads once", async () => {
 		await server.up;
 		const first = await ask(root, ["src/a.ts"]);
 		const second = await ask(root, ["src/b.ts"]);
-		assert.deepEqual(first, { results: [problem("src/a.ts")], fixed: ["x/fixed"] });
-		assert.deepEqual(second, { results: [problem("src/b.ts")], fixed: ["x/fixed"] });
+		assert.deepEqual(first, { results: [problem("src/a.ts")], fixed: ["x/fixed"], rewrote: [] });
+		assert.deepEqual(second, { results: [problem("src/b.ts")], fixed: ["x/fixed"], rewrote: [] });
 		assert.deepEqual(server.calls, [["src/a.ts"], ["src/b.ts"]]);
 		await server.stop();
 	});
@@ -77,7 +82,7 @@ test("lints one request at a time, each with its own fixes", async () => {
 			await new Promise((wait) => setTimeout(wait, 50));
 			seen.push([files[0] ?? "", check]);
 			running--;
-			return { results: files.map(problem), fixed: [] };
+			return { results: files.map(problem), fixed: [], rewrote: [] };
 		};
 		const server = start(root, { linter });
 		await server.up;
@@ -104,14 +109,18 @@ test("an edit made while a check lints is answered before the check ends", async
 			linted.push([files.length, check]);
 			// The check's fix of one of its files is no reason to call the edit's answer stale.
 			if (check) fs.appendFileSync(path.join(root, files[0] ?? ""), "fixed");
-			return { results: files.map(problem), fixed: check ? ["x/fixed"] : [] };
+			return {
+				results: files.map(problem),
+				fixed: check ? ["x/fixed"] : [],
+				rewrote: check ? [path.join(root, files[0] ?? "")] : [],
+			};
 		};
 		const server = start(root, { linter });
 		await server.up;
 		const check = ask(root, ["src"], undefined, true);
 		await started;
 		fs.writeFileSync(path.join(root, "src/f39.ts"), "changed, and longer");
-		assert.deepEqual(await ask(root, ["src/f39.ts"]), { results: [problem("src/f39.ts")], fixed: [] });
+		assert.deepEqual(await ask(root, ["src/f39.ts"]), { results: [problem("src/f39.ts")], fixed: [], rewrote: [] });
 		assert.ok(linted.length < 5, `the edit waited for ${linted.length - 1} of the check's 5 groups`);
 		const all = await check;
 		assert.ok(all !== undefined && "results" in all);
@@ -142,10 +151,51 @@ test("an edit to the requested file, even one the lint itself fixed, is no reaso
 	});
 });
 
-test("replies stale and stops when anything but the requested files changed", async () => {
-	for (const change of ["src/b.ts", "eslint.config.ts", "pnpm-lock.yaml", "src/new.ts"]) {
+test("takes in a change to another source file, once, before it lints", async () => {
+	await inProject(async (root) => {
+		const server = start(root);
+		await server.up;
+		fs.writeFileSync(path.join(root, "src/b.ts"), "changed, and longer");
+		assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}));
+		assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}));
+		fs.writeFileSync(path.join(root, "src/a.ts"), "changed too");
+		fs.writeFileSync(path.join(root, "src/b.ts"), "and changed again");
+		assert.ok("results" in ((await ask(root, ["src/a.ts", "src/b.ts"])) ?? {}));
+		assert.deepEqual(server.refreshed, [["src/b.ts"], ["src/a.ts", "src/b.ts"]]);
+		await server.stop();
+	});
+});
+
+test("a file written while it is linted is taken in at the next request", async () => {
+	await inProject(async (root) => {
+		let write = true;
+		const server = start(root, {
+			linter: async (files) => {
+				if (write) fs.writeFileSync(path.join(root, "src/a.ts"), "someone else's");
+				write = false;
+				return { results: files.map(problem), fixed: [], rewrote: [] };
+			},
+		});
+		await server.up;
+		await ask(root, ["src/a.ts"]);
+		await ask(root, ["src/b.ts"]);
+		assert.deepEqual(server.refreshed, [["src/a.ts"]]);
+		await server.stop();
+	});
+});
+
+test("replies stale and stops when it can't take in what changed", async () => {
+	const changes: [string, Partial<ServeOptions>?][] = [
+		["eslint.config.ts"],
+		["package.json"],
+		["pnpm-lock.yaml"],
+		["src/new.ts"],
+		["src/b.ts", { refresh: async () => false }],
+	];
+	for (const [change, options] of changes) {
 		await inProject(async (root) => {
-			const server = start(root);
+			fs.writeFileSync(path.join(root, "package.json"), "{}");
+			const server = start(root, options);
 			await server.up;
 			fs.writeFileSync(path.join(root, change), "changed, and longer");
 			assert.deepEqual(await ask(root, ["src/a.ts"]), { stale: true }, change);
@@ -154,14 +204,42 @@ test("replies stale and stops when anything but the requested files changed", as
 			assert.equal(await ask(root, ["src/a.ts"]), undefined);
 		});
 	}
+	await inProject(async (root) => {
+		const server = start(root);
+		await server.up;
+		fs.rmSync(path.join(root, "src/b.ts"));
+		assert.deepEqual(await ask(root, ["src/a.ts"]), { stale: true }, "a file that is gone");
+		await server.stopped;
+	});
+});
+
+test("stays through what the compiler and the tasks write at the root", async () => {
+	await inProject(async (root) => {
+		const server = start(root);
+		await server.up;
+		for (const file of [
+			"flamework.build",
+			"sourcemap.json",
+			"game.project.json",
+			"tsconfig.tsbuildinfo",
+			"README.md",
+		]) {
+			fs.writeFileSync(path.join(root, file), '{ "tree": {} }');
+			assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}), file);
+		}
+		fs.writeFileSync(path.join(root, "eslint.config.ts"), "1");
+		assert.ok("results" in ((await ask(root, ["src/a.ts"])) ?? {}), "the config, written again as it was");
+		await server.stop();
+	});
 });
 
 test("a folder asked for covers the changes in it, not the config", async () => {
 	await inProject(async (root) => {
 		const server = start(root);
 		await server.up;
-		fs.writeFileSync(path.join(root, "src/b.ts"), "changed, and longer");
+		fs.writeFileSync(path.join(root, "src/new.ts"), "changed, and longer");
 		assert.ok("results" in ((await ask(root, ["src"])) ?? {}), "a change under src/");
+		assert.deepEqual(server.refreshed, [["src/new.ts"]]);
 		fs.writeFileSync(path.join(root, "eslint.config.ts"), "changed, and longer");
 		assert.deepEqual(await ask(root, ["src"]), { stale: true }, "the config");
 		await server.stopped;
@@ -220,7 +298,7 @@ test("a linter that throws is reported, and the server carries on", async () => 
 					first = false;
 					throw new Error("boom");
 				}
-				return { results: files.map(problem), fixed: [] };
+				return { results: files.map(problem), fixed: [], rewrote: [] };
 			},
 		});
 		await server.up;
@@ -230,26 +308,39 @@ test("a linter that throws is reported, and the server carries on", async () => 
 	});
 });
 
-test("a snapshot sees sources, the config and the tooling modules it imports, and not build output", async () => {
+test("a snapshot sees sources, the config, the sides and the tooling the config imports, and not build output", async () => {
 	await inProject(async (root) => {
-		for (const [file, text] of [
-			[".baseplate/tooling/lib/sides.ts", "x"],
-			[".baseplate/tooling/scripts/other.ts", "x"],
-			["out/a.luau", "x"],
-			["node_modules/p/index.ts", "x"],
-			["projects/lobby/src/x.ts", "x"],
-			["projects/lobby/world/y.json", "x"],
-			["src/image.png", "x"],
-		] as const) {
+		const write = (file: string, text: string) => {
 			fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
 			fs.writeFileSync(path.join(root, file), text);
-		}
+		};
+		for (const file of [
+			".baseplate/tooling/lib/sides.ts",
+			".baseplate/tooling/lib/sides.test.ts",
+			".baseplate/tooling/scripts/other.ts",
+			"out/a.luau",
+			"node_modules/p/index.ts",
+			"projects/lobby/src/x.ts",
+			"projects/lobby/world/y.json",
+			"src/image.png",
+		])
+			write(file, "x");
+		const snapshot = snapshots(root);
+		const before = snapshot();
 		assert.deepEqual(
-			[...snapshot(root).keys()].sort(),
-			["eslint.config.ts", "projects/lobby/src/x.ts", ".baseplate/tooling/lib/sides.ts", "src/a.ts", "src/b.ts"].sort(),
+			[...before.keys()].sort(),
+			[
+				"eslint.config.ts",
+				"projects/lobby/src/x.ts",
+				".baseplate/tooling/lib/sides.ts",
+				"src/a.ts",
+				"src/b.ts",
+				"the sides",
+			].sort(),
 		);
-		const before = snapshot(root);
-		fs.writeFileSync(path.join(root, "src/a.ts"), "changed, and longer");
-		assert.deepEqual(changedFiles(before, snapshot(root)), ["src/a.ts"]);
+		write("src/a.ts", "changed, and longer");
+		assert.deepEqual(changedFiles(before, snapshot()), ["src/a.ts"]);
+		write("default.project.json", '{ "tree": { "ServerScriptService": { "$path": "src" } } }');
+		assert.deepEqual(changedFiles(before, snapshot()), ["src/a.ts", "the sides"]);
 	});
 });
