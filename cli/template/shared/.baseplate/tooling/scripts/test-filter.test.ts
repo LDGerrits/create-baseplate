@@ -65,9 +65,6 @@ test("each spec runs in one engine, and one that isn't known in the first", () =
 		).length;
 	for (const spec of specs) assert.equal(runs(spec), 1, spec);
 	assert.equal(runs("ReplicatedStorage.shared.other.spec"), 1);
-	const [rest] = inParts(specs.slice(1), 1, specs.slice(0, 1));
-	assert.equal(rest?.leaveOut?.length, 1);
-	assert.match(specs[0] ?? "", new RegExp(rest?.leaveOut?.[0] ?? "-"));
 });
 
 test("a few specs share one engine, and a small machine runs all in one", () => {

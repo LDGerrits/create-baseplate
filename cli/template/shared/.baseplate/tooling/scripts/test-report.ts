@@ -138,14 +138,6 @@ export function lastSpec(output: EngineLine[]): { spec: string; test: string } |
 	return said === undefined ? undefined : { spec, test };
 }
 
-/** The specs of which every test passed, by their paths in the game. */
-export function passedSpecs(output: EngineLine[]): string[] {
-	const passed: string[] = [];
-	for (const [at, line] of output.entries())
-		if (/^\s*PASS\s/.test(plain(line.message))) passed.push(lastSpec(output.slice(0, at))?.spec ?? "");
-	return passed;
-}
-
 /**
  * The lines without what Jest prints of the tests that passed, which would bury the ones that failed, and
  * without its summary, which says those again. Jest indents its lines; what the code prints stays.

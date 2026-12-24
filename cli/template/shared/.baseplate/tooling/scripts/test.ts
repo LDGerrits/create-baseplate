@@ -12,7 +12,6 @@ import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { missingModule, staleOutput } from "../lib/stale-output.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { takeMachineTurn } from "../lib/turns.ts";
-import { modulesRun, noteLooked, passesOf, runsAllSpecs } from "../lib/unchanged.ts";
 import { outOfTime, UNFINISHED } from "../lib/unfinished.ts";
 import { e2eSelected, enginesFor, inParts, jestPathPattern, parseTestArgs, type TestArgs } from "./test-filter.ts";
 import {
@@ -25,7 +24,6 @@ import {
 	JEST_FAILED,
 	jestCounts,
 	lastSpec,
-	passedSpecs,
 	waitIn,
 	withoutPassed,
 } from "./test-report.ts";
@@ -53,10 +51,9 @@ interface EngineSummary {
 	unemulated?: { member: string; first: string | null }[];
 }
 
-const check = process.argv.includes("--check");
 let filter: TestArgs;
 try {
-	filter = parseTestArgs(process.argv.slice(2).filter((arg) => arg !== "--check"));
+	filter = parseTestArgs(process.argv.slice(2));
 } catch (error) {
 	console.error(`✗ ${(error as Error).message}`);
 	process.exit(2);
@@ -135,28 +132,17 @@ const e2eRun = (test: string, args: string[]): Run => ({
 });
 
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
-/** For the check, the specs that can't have changed since they passed, and how to keep the passes of others. */
-function specsUnchanged(): { skipped: Set<string>; pass: (passed: string[]) => void } {
-	const runs = check && !filtered && hasSpecs ? modulesRun(project) : undefined;
-	if (runs === undefined) return { skipped: new Set(), pass: () => {} };
-	const passes = passesOf(gameRoot(), "specs");
-	const fileOf = (instance: string) => (scripts.get(instance) ?? "").replaceAll("\\", "/");
-	const names = specs.map(([instance]) => instance);
-	const skipped = new Set(names.filter((name) => !runsAllSpecs() && passes.has(runs.idOf(fileOf(name)) ?? "")));
-	noteLooked("specs", names.length - skipped.size, names.length, "spec files");
-	return { skipped, pass: (passed) => passes.add(runs.unmoved(passed.map(fileOf))) };
-}
-
-const { skipped, pass } = specsUnchanged();
-const running = specs.map(([instance]) => instance).filter((instance) => !skipped.has(instance));
-const engines = filtered ? 1 : enginesFor(running.length, os.availableParallelism(), (process.env.CI ?? "") !== "");
+const engines = filtered ? 1 : enginesFor(specs.length, os.availableParallelism(), (process.env.CI ?? "") !== "");
 const JEST = "jest";
 const parts =
-	engines === 1 && skipped.size === 0
+	engines === 1
 		? [specFilter]
-		: inParts(running, engines, [...skipped]).map((part) => ({ ...specFilter, ...part }));
+		: inParts(
+				specs.map(([instance]) => instance),
+				engines,
+			).map((part) => ({ ...specFilter, ...part }));
 const runs: Run[] = [
-	...(running.length > 0 && !profile ? parts.map((part) => jestRun(JEST, part)) : []),
+	...(hasSpecs && !profile ? parts.map((part) => jestRun(JEST, part)) : []),
 	...(fs.existsSync("tests/e2e") ? fs.readdirSync("tests/e2e") : [])
 		.filter(
 			(file) =>
@@ -356,7 +342,6 @@ if (runs.length === 0 && profile && !model.multiPlace) {
 	);
 	process.exit(1);
 }
-if (runs.length === 0 && skipped.size > 0) process.exit(0);
 if (runs.length === 0 && !model.multiPlace && !filtered) {
 	console.log("No specs or end-to-end tests yet: add a <name>.spec beside the code, or tests/e2e/<feature>.luau.");
 	process.exit(0);
@@ -367,15 +352,9 @@ let failed = 0;
 let late = 0;
 let ran = 0;
 // A profile times its test, so nothing runs beside it.
-const outcomes = execute(runs, profile ? 1 : undefined);
-pass(
-	outcomes.flatMap(({ run, output, summary, problems }) => {
-		// Jest's own failure is one error; after another, a spec that passed may not have done all it should.
-		const sound = problems.length === 0 || ((jestCounts(output)?.failed ?? 0) > 0 && summary.errors === 1);
-		return run.name === JEST && sound ? passedSpecs(output) : [];
-	}),
-);
-for (const { run, output, summary, problems, neverDone, seconds, unfinished, at } of together(outcomes)) {
+for (const { run, output, summary, problems, neverDone, seconds, unfinished, at } of together(
+	execute(runs, profile ? 1 : undefined),
+)) {
 	const counts = jestCounts(output);
 	// Tests a name filter leaves out count as skipped in the total, so count what ran.
 	ran += counts ? counts.passed + counts.failed : 1;

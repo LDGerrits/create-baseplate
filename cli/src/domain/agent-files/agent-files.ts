@@ -103,12 +103,6 @@ export function isSynced(kit: Kit, file: string): boolean {
 	return kit.entries.some((entry) => (entry.paths ?? []).some((listed) => covers(listed, file)));
 }
 
-/** Git LFS's own hook, which `git lfs install` wrote where Baseplate has one that runs it too. */
-const isLfsHook = (file: string, at: string) =>
-	file === ".githooks/pre-push" &&
-	readText(at).trimEnd().endsWith('git lfs pre-push "$@"') &&
-	!readText(at).includes("mise");
-
 /** `recorded` are files an earlier version synced and may since have dropped from the kit, read for the removal. */
 export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): AgentFiles {
 	const found: AgentFiles = { files: {}, clashes: {}, executable: new Set(), links: [] };
@@ -125,7 +119,7 @@ export function readAgentFiles(dir: string, kit: Kit, recorded: string[] = []): 
 			const clashed = relative.endsWith(CLASH_SUFFIX) ? relative.slice(0, -CLASH_SUFFIX.length) : undefined;
 			if (clashed !== undefined) {
 				if (isSynced(kit, clashed)) found.clashes[clashed] = readText(at);
-			} else if (isSynced(kit, relative) && !isLfsHook(relative, at)) {
+			} else if (isSynced(kit, relative)) {
 				found.files[relative] = readText(at);
 				if ((stat.mode & 0o111) !== 0) found.executable.add(relative);
 			}

@@ -242,23 +242,6 @@ test("keeps a new hook executable, and leaves an agent's worktree inside the gam
 	assert.equal(fs.readFileSync(path.join(worktree, "AGENTS.md.baseplate-new"), "utf8"), "theirs\n", "its clash stays");
 });
 
-test("puts its push hook where Git LFS wrote one of its own, which Baseplate's runs", () => {
-	const dir = createGame();
-	const base = readBase(dir);
-	const hook = ".githooks/pre-push";
-	const ours = fs.readFileSync(path.join(dir, hook), "utf8");
-	delete base.files[hook];
-	fs.writeFileSync(path.join(dir, BASE), JSON.stringify(base));
-	fs.writeFileSync(
-		path.join(dir, hook),
-		'#!/bin/sh\ncommand -v git-lfs >/dev/null 2>&1 || exit 2\ngit lfs pre-push "$@"\n',
-	);
-
-	const run = sync(dir);
-	assert.equal(run.status, 0, run.stdout + run.stderr);
-	assert.equal(fs.readFileSync(path.join(dir, hook), "utf8"), ours);
-});
-
 test("creates a game in a folder named sync only when written ./sync", () => {
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	temps.push(cwd);
