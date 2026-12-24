@@ -151,7 +151,11 @@ test("this project's rules for tools and commits don't reach another repository"
 		"git -C /other commit --no-verify -m x",
 	]);
 	blocks(PUBLISH, ["cd /other && mise run publish"]);
-	blocks(HOOK, ["cd src && git commit --no-verify -m x", "cd $UNKNOWN && git commit --no-verify -m x"]);
+	blocks(HOOK, [
+		"git push --no-verify origin HEAD",
+		"cd src && git commit --no-verify -m x",
+		"cd $UNKNOWN && git commit --no-verify -m x",
+	]);
 	blocks(/pnpm add|mise run install/, ["npm --prefix . install lodash", "yes | npm install lodash"]);
 	blocks(/^`npm exec` .*`mise x -- eslint src`/, ["npm exec eslint src", "npm exec -- eslint src"]);
 	blocks(/^`npx` .*`mise x -- eslint src\/a\.ts`/, [

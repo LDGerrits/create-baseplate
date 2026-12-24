@@ -44,6 +44,23 @@ To set up a target:
 
 Never edit dev, stable or prod in Studio: the next publish replaces them with what's in git.
 
+### Without GitHub Actions
+
+A private repository on GitHub's free plan has about 2,000 minutes of Actions a month, shared with your other private repositories, and a check takes two or three. When they're used up, CI and `publish.yml` don't run until next month, or until you add a payment method. Your work goes on: the hooks run the same check on your machine, all of it before each push.
+
+To publish meanwhile, publish from your machine. Check out the commit to publish, put the target's key and IDs in `.env`, and run:
+
+```sh
+mise run check --all
+mise run publish
+```
+
+Before a publish to prod, snapshot its player data, as `publish.yml` does:
+
+```sh
+mise exec -- node .baseplate/tooling/scripts/with-env.ts ROBLOX_PUBLISH_* -- node .baseplate/tooling/scripts/snapshot.ts
+```
+
 ## Passes and products
 
 Baseplate publishes the place, not what's for sale in it. With a few passes or products, make them on Creator Hub and keep their IDs in one module of your code.

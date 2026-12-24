@@ -128,6 +128,8 @@
 /*/base/.baseplate/tooling/scripts/play.ts
 /*/base/.baseplate/tooling/scripts/pre-commit.test.ts
 /*/base/.baseplate/tooling/scripts/pre-commit.ts
+/*/base/.baseplate/tooling/scripts/pre-push.test.ts
+/*/base/.baseplate/tooling/scripts/pre-push.ts
 /*/base/.baseplate/tooling/scripts/publish.test.ts
 /*/base/.baseplate/tooling/scripts/publish.ts
 /*/base/.baseplate/tooling/scripts/rbx-merge.test.ts
@@ -199,7 +201,9 @@
 /*/base/.cursor/rules/write-tests.mdc
 /*/base/.gemini/settings.json
 /*/base/.githooks/.gitignore
+/*/base/.githooks/find-mise
 /*/base/.githooks/pre-commit
+/*/base/.githooks/pre-push
 /*/base/.github/hooks/checks.json
 /*/base/.github/instructions/build-ui.instructions.md
 /*/base/.github/instructions/edit-world.instructions.md
