@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { divided, e2eSelected, enginesFor, inParts, jestPathPattern, parseTestArgs } from "./test-filter.ts";
+import { divided, e2eSelected, enginesFor, inParts, jestPathPattern, noMatch, parseTestArgs } from "./test-filter.ts";
 
 test("a spec's file path finds it where the project file puts it", () => {
 	const specs: [string, string][] = [
@@ -132,4 +132,19 @@ test("the specs are divided by their work, whatever their names", () => {
 			.sort(),
 		[...specs, "new.spec"].sort(),
 	);
+});
+
+test("a filter that matches nothing gets the nearest paths, or what -t looks at", () => {
+	const paths = ["src/pets/client/petBox.spec.ts", "src/shop/client/Stall.spec.ts", "tests/e2e/pets.luau"];
+	const near = (testPathPattern: string) => /The nearest: (.*?)\. /.exec(noMatch({ testPathPattern }, paths, 0))?.[1];
+	assert.equal(near("pets/client/box"), "src/pets/client/petBox.spec.ts, tests/e2e/pets.luau");
+	assert.equal(near("shop-stall.spec"), "src/shop/client/Stall.spec.ts");
+	assert.match(
+		noMatch({ testPathPattern: "src/client/camera" }, paths, 0),
+		/`src\/client\/camera`\. None has a word of it/,
+	);
+	const many = Array.from({ length: 8 }, (_, at) => `src/pets/${at}x.spec.ts`);
+	assert.match(noMatch({ testPathPattern: "pets/nope" }, many, 0), /4x\.spec\.ts, and 3 more\./);
+	assert.match(noMatch({ testNamePattern: "adds" }, paths, 2), /name matches `adds`, in 2 spec files/);
+	assert.match(noMatch({ testPathPattern: "x", testNamePattern: "adds" }, paths, 0), /path that matches `x`/);
 });

@@ -44,3 +44,13 @@ test("a relative import that's missing is no package problem", () => {
 	);
 	assert.equal(hintsFor("error TS2307: Cannot find module 'lodash' or its corresponding type declarations.").length, 1);
 });
+
+test("a reserved name gets one hint, however many there are", () => {
+	const named = (name: string) =>
+		`src/a.ts:3 roblox-ts/no-invalid-identifier: Avoid using '${name}' as an identifier, as it is a reserved keyword in Luau.`;
+	const hints = hintsFor(
+		[named("end"), named("next"), "src/a.ts:4 noReservedIdentifier: Cannot use identifier"].join("\n"),
+	);
+	assert.equal(hints.length, 1);
+	assert.match(hints[0] ?? "", /`next` to `nextRound`/);
+});

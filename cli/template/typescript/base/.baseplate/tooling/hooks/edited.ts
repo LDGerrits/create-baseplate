@@ -6,6 +6,7 @@ import {
 	enter,
 	format,
 	formatLuau,
+	forNow,
 	LUAU,
 	lintLuau,
 	readEdit,
@@ -189,11 +190,11 @@ if (import.meta.main) {
 		found.push(...sources, ...(await luau));
 		const compiler = compilerProblems(failed ?? "");
 		const own = compiler.filter((problem) => files.some((file) => problem.startsWith(`${file}:`)));
-		const others = compiler.filter((problem) => !own.includes(problem));
+		const others = forNow(compiler.filter((problem) => !own.includes(problem)));
 		notes.push(...othersNote(others));
 		if (failed !== undefined && compiler.length === 0)
 			notes.push(`\`mise run compile\` fails:\n${clipped(failed, 4000)}`);
-		const problems = [...edit.problems, ...(failed === undefined ? found : causesOf(own, found))];
+		const problems = forNow([...edit.problems, ...(failed === undefined ? found : causesOf(own, found))]);
 		const hints = hintsFor([...problems, ...others].join("\n"), mappedIn(model));
 		(problems.length > 0 ? problems : notes).push(...hints);
 		reply(problems, notes);

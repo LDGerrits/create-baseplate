@@ -71,6 +71,45 @@ function pathPatternOf(instance: string): string {
 	return `${below.replaceAll(".", "[/.]")}$`;
 }
 
+const COMMON = new Set(
+	"src tests e2e client server shared common projects spec engine luau lua ts tsx index init".split(" "),
+);
+const wordsOf = (text: string) =>
+	text
+		.replace(/([a-z\d])([A-Z])/g, "$1 $2")
+		.toLowerCase()
+		.split(/[^a-z\d]+/)
+		.filter((word) => word.length > 1 && !COMMON.has(word));
+
+/** The paths that share a word with a filter that matched none, those that share most first. */
+export function nearest(filter: string, paths: string[]): string[] {
+	const wanted = [...new Set(wordsOf(filter))];
+	const shares = (one: string, other: string) => one.startsWith(other) || other.startsWith(one);
+	const scored = paths.map((at) => {
+		const words = wordsOf(at);
+		return { at, score: wanted.filter((word) => words.some((one) => shares(one, word))).length };
+	});
+	return scored
+		.filter(({ score }) => score > 0)
+		.sort((a, b) => b.score - a.score || (a.at < b.at ? -1 : 1))
+		.map(({ at }) => at);
+}
+
+/** What to say when nothing matches: `paths` are all there are, `matched` those that the path pattern finds. */
+export function noMatch({ testPathPattern, testNamePattern }: TestArgs, paths: string[], matched: number): string {
+	if (testNamePattern !== undefined && matched > 0)
+		return `✗ No spec has a test whose name matches \`${testNamePattern}\`, in ${matched} spec file${matched === 1 ? "" : "s"}. -t looks at what its \`describe\` and \`test\` say, and an end-to-end test has no such name.`;
+	const near = nearest(testPathPattern ?? "", paths);
+	const more = near.length > SHOWN ? `, and ${near.length - SHOWN} more` : "";
+	return `✗ No spec or end-to-end test has a path that matches \`${testPathPattern}\`. ${
+		near.length > 0
+			? `The nearest: ${near.slice(0, SHOWN).join(", ")}${more}.`
+			: "None has a word of it either, so nothing tests that by itself."
+	} \`mise run test\` runs them all.`;
+}
+
+const SHOWN = 5;
+
 /** What each spec costs to run, by its path in the game, in seconds of r-engine's work clock. */
 export type Work = ReadonlyMap<string, number>;
 
