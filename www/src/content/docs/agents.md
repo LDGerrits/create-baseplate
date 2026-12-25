@@ -41,7 +41,7 @@ Skills hold what only some tasks need. The agent loads one when it works on that
 
 | Skill | For |
 | --- | --- |
-| `write-tests` | Specs, end-to-end tests, and when a test needs the real engine |
+| `write-tests` | Which tests to keep, specs, end-to-end tests, and when a test needs the real engine |
 | `build-ui` | Components and their stories, checked as pictures on any screen size |
 | `edit-world` | The map and lighting: looking at it, and changing it in Studio or in files |
 | `drive-studio` | Playtesting in real Studio |

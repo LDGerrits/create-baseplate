@@ -37,4 +37,4 @@ The MCP can change the place in ways this project doesn't keep, so leave these a
 
 ## Finish
 
-Turn what you found into a test where you can (the `write-tests` skill), so it's checked without Studio from then on. Then end the session if it's yours, and tell the user what you played and saw.
+If what you found is worth a test (the `write-tests` skill says when), add it, so it's checked without Studio from then on. Then end the session if it's yours, and tell the user what you played and saw.

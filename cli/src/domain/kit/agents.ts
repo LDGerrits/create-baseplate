@@ -175,7 +175,7 @@ function testsOf(model: Model): string {
 	if (model.jestSpecs) {
 		return `## Tests
 
-\`mise run test\` runs the project's specs offline in r-engine, an emulated Roblox engine, in a few seconds; \`mise run test <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. r-engine doesn't emulate all of the engine: a test that needs more fails naming the member, or waits until it runs out of simulated time. Say so when that happens. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec.`;
+\`mise run test\` runs the project's specs offline in r-engine, an emulated Roblox engine, in a few seconds; \`mise run test <regex>\` runs those whose path matches, \`-t <name regex>\` one test by name. r-engine doesn't emulate all of the engine: a test that needs more fails naming the member, or waits until it runs out of simulated time. Say so when that happens. Read \`.agents/skills/write-tests/SKILL.md\` before you write a spec: it says which are worth keeping.`;
 	}
 	if (model.hasSpecs) {
 		return `## Tests
@@ -185,7 +185,7 @@ The project has specs but no Jest in its packages, so the check's \`test\` step 
 	if (model.hasJest) {
 		return `## Tests
 
-The project has Jest but no specs yet: the check says \`test (no specs)\`. Once a \`*.spec\` file exists, \`mise run test\` runs it offline in r-engine, an emulated Roblox engine, and \`.agents/skills/write-tests/SKILL.md\` says how to write one.`;
+The project has Jest but no specs yet: the check says \`test (no specs)\`. Once a \`*.spec\` file exists, \`mise run test\` runs it offline in r-engine, an emulated Roblox engine, and \`.agents/skills/write-tests/SKILL.md\` says which are worth keeping and how to write one.`;
 	}
 	return NO_TESTS;
 }

@@ -37,8 +37,8 @@ What you remember of roblox-ts, this project's libraries and the Roblox API is l
 
 Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
-- `write-tests`: a spec, an end-to-end test or an engine spec, or a test that fails. <!-- when: starter=true -->
-- `write-tests`: a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
+- `write-tests`: whether a change needs a test, a spec, an end-to-end test or an engine spec, or a test that fails. <!-- when: starter=true -->
+- `write-tests`: whether a change needs a test, a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong. <!-- when: starter=true -->
 - `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
 - `drive-studio`: what `mise run play` can't answer: playing in real Studio, its output, a screenshot.
@@ -65,9 +65,9 @@ Flamework checks the types of what clients send, not whether a request is allowe
 
 ## Tests
 
-`mise run test` runs them offline in r-engine, an emulated Roblox engine, in a few seconds. Pick the kind by what you test:
+`mise run test` runs them offline in r-engine, an emulated Roblox engine, in a few seconds. Most changes need no new one: the `write-tests` skill says which to keep. Pick the kind by what you test:
 
-- A module's logic: a spec, `<name>.spec.ts` beside the code.
+- A rule in the code: a spec, `<name>.spec.ts` beside the code.
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
 - What r-engine doesn't emulate (it names the member, or a wait never ends) or real DataStore limits: an engine spec, `<name>.engine.spec.ts`, run in real Roblox by `mise run test:engine`.
 
@@ -92,7 +92,7 @@ To check an instance and its children at runtime, let Flamework build the check 
 
 ## Luau in a TypeScript game
 
-A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeScript imports it through a `.d.ts` beside it that declares what it returns: give each one that, and a spec that calls it through those types. The check formats, lints and type-checks it.
+A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeScript imports it through a `.d.ts` beside it that declares what it returns: give each one that. The check formats, lints and type-checks the module, but nothing compares it with its `.d.ts`: call it once through those types to see that they agree, and keep that as a spec only when it clears the `write-tests` skill's bar.
 
 ## Player data
 
