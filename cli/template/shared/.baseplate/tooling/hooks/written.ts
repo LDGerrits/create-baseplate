@@ -69,7 +69,9 @@ const TREE_CHANGES = new Set([
 export function changesTree(command: string): boolean {
 	return commandsIn(command).some(({ words }) => {
 		const own = commandWords(words);
-		return base(own[0] ?? "") === "git" && TREE_CHANGES.has(gitCommand(own).args[0] ?? "");
+		const name = base(own[0] ?? "");
+		if (name === "gh") return own[1] === "pr" && /^(checkout|co|merge)$/.test(own[2] ?? "");
+		return name === "git" && TREE_CHANGES.has(gitCommand(own).args[0] ?? "");
 	});
 }
 

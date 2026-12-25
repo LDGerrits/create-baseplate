@@ -10,12 +10,15 @@ const MOVES = /^(mv|move-item)$/;
 const WRITES_ARGUMENTS = /^(tee|truncate|set-content|add-content|out-file|new-item)$/;
 const WRITES_LAST = /^(cp|ln|install|rsync|copy|copy-item)$/;
 
-/** The words of a command that name what it writes, and what it deletes or moves away. */
-export function writtenBy({ command, words }: Placed): { written: string[]; removed: string[] } {
+/**
+ * The words of a command that name what it writes, and what it deletes or moves away. `inFolder` are the names
+ * what it copies or moves gets when the last word is a folder.
+ */
+export function writtenBy({ command, words }: Placed): { written: string[]; inFolder: string[]; removed: string[] } {
 	const [first = "", ...rest] = base(words[0] ?? "") === "git" ? gitCommand(words).args : words;
 	const name = base(first).toLowerCase();
 	const args = rest.filter((arg) => !arg.startsWith("-"));
-	const found = { written: [...command.writes], removed: [] as string[] };
+	const found = { written: [...command.writes], inFolder: [] as string[], removed: [] as string[] };
 	// Past `git`, only these two of the names below are git's own commands.
 	if (base(words[0] ?? "") === "git" && !/^(rm|mv)$/.test(name)) return found;
 	if (REMOVES.test(name)) found.removed.push(...args);
@@ -24,8 +27,10 @@ export function writtenBy({ command, words }: Placed): { written: string[]; remo
 		const sources = args.slice(0, -1);
 		const to = args.at(-1);
 		if (MOVES.test(name)) found.removed.push(...sources);
-		// Into a folder, each keeps its name.
-		if (to !== undefined) found.written.push(to, ...sources.map((from) => path.posix.join(to, base(from))));
+		if (to !== undefined) {
+			found.written.push(to);
+			found.inFolder.push(...sources.map((from) => path.posix.join(to, base(from))));
+		}
 	} else if ((name === "sed" || name === "perl") && rest.some((arg) => /^(-[a-zA-Z]*i|--in-place)/.test(arg))) {
 		found.written.push(...args);
 	}

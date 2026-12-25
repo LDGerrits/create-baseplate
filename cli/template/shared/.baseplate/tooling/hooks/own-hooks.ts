@@ -42,8 +42,9 @@ function readText(root: string, file: string): string | undefined {
 	}
 }
 
-/** An upgrade left a merge of this file to finish, which is the agent's to do. */
-const isMerging = (root: string, file: string) => fs.existsSync(path.join(root, `${file}.baseplate-new`));
+/** An upgrade or git left a merge of this file to finish, which is the agent's to do. */
+const isMerging = (root: string, file: string) =>
+	fs.existsSync(path.join(root, `${file}.baseplate-new`)) || /^<{7} /m.test(readText(root, file) ?? "");
 
 /** An adopted project may have kept a commit hook of its own, which doesn't start Baseplate's. */
 const startsHooks = (file: string, text: string) => file !== ".githooks/pre-commit" || text.includes(TOOLING);
@@ -66,7 +67,9 @@ const isObject = (value: unknown): value is Json =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
 function toolsOf(matcher: unknown): string[] {
-	return typeof matcher !== "string" || /^(\.?\*)?$/.test(matcher) ? [] : matcher.split("|");
+	return typeof matcher !== "string" || /^(\.?\*)?$/.test(matcher)
+		? []
+		: matcher.split(/[|()^$]+/).filter((tool) => tool !== "");
 }
 
 /** Baseplate's hooks that these settings run, and the switches in them that turn hooks off. */
@@ -83,14 +86,17 @@ export function hooksIn(text: string): { wired: Wired[]; off: string[] } {
 		return { wired: [], off };
 	}
 	const wired: Wired[] = [];
+	const names = new Set<unknown>();
 	const visit = (value: unknown, event: string, tools: string[]) => {
 		if (Array.isArray(value)) for (const one of value) visit(one, event, tools);
 		if (!isObject(value)) return;
 		const own = "matcher" in value ? toolsOf(value.matcher) : tools;
 		for (const one of Object.values(value)) {
 			const script = typeof one === "string" ? OWN_HOOK.exec(one)?.[1] : undefined;
-			if (script !== undefined) wired.push({ hook: `${event} ${String(one)}`, script, tools: own });
-			else visit(one, event, own);
+			if (script !== undefined) {
+				wired.push({ hook: `${event} ${String(one).replaceAll('"', "")}`, script, tools: own });
+				names.add(value.name);
+			} else visit(one, event, own);
 		}
 	};
 	const off: string[] = [];
@@ -101,7 +107,9 @@ export function hooksIn(text: string): { wired: Wired[]; off: string[] } {
 		// Gemini CLI's.
 		const config = isObject(settings.hooksConfig) ? settings.hooksConfig : {};
 		if (config.enabled === false) off.push("hooksConfig.enabled");
-		if (Array.isArray(config.disabled)) off.push(...config.disabled.map((name) => `hooksConfig.disabled: ${name}`));
+		const disabled: unknown[] = Array.isArray(config.disabled) ? config.disabled : [];
+		const own = disabled.filter((name) => names.has(name) || OWN_HOOK.test(String(name)));
+		off.push(...own.map((name) => `hooksConfig.disabled: ${String(name)}`));
 	}
 	return { wired, off };
 }
@@ -171,35 +179,29 @@ export function hookCommandReason(commands: Placed[], root: string): string | un
 		/** The first of these files that a word names, itself or, for what removes it, by a folder it is in. */
 		const named = (word: string, files: string[], folders = false) => {
 			const full = at(word);
-			const within = (
-				full === undefined
-					? word
-					: path
-							.relative(root, realPath(path.resolve(full)))
-							.split(path.sep)
-							.join("/")
-			).toLowerCase();
+			// Where a variable leads is unknown, and may be a copy elsewhere; the edit hook sees what it was.
+			if (full === undefined) return undefined;
+			const within = path.relative(root, realPath(full)).split(path.sep).join("/").toLowerCase();
 			const names = /[*?[]/.test(within) && !within.startsWith("..") ? globbed(within, root) : [within];
 			return files.find((file) =>
-				names.some(
-					(name) =>
-						name === file ||
-						(full === undefined && name.endsWith(`/${file}`)) ||
-						(folders && name !== "" && file.startsWith(`${name}/`)),
-				),
+				names.some((name) => name === file || (folders && name !== "" && file.startsWith(`${name}/`))),
 			);
 		};
-		const { written, removed } = writtenBy(placed);
+		const by = writtenBy(placed);
+		const written = [...by.written, ...by.inFolder];
+		// `git rm --cached` leaves the files.
+		const removed = words.includes("--cached") ? [] : by.removed;
+		const folders = placed.command.searched !== true;
 		if (base(words[0] ?? "") === "chmod" && words.slice(1).some(takesExecutable)) written.push(...words.slice(1));
 		const starters = STARTERS.filter((file) => isStarter(root, file));
 		const starter =
 			written.map((word) => named(word, starters)).find((file) => file !== undefined) ??
-			removed.map((word) => named(word, starters, true)).find((file) => file !== undefined);
+			removed.map((word) => named(word, starters, folders)).find((file) => file !== undefined);
 		if (starter !== undefined) return starterReason(starter);
 		const listing = HOOK_SETTINGS.filter(
 			(file) => !isMerging(root, file) && hooksIn(readText(root, file) ?? "").wired.length > 0,
 		);
-		const settings = removed.map((word) => named(word, listing, true)).find((file) => file !== undefined);
+		const settings = removed.map((word) => named(word, listing, folders)).find((file) => file !== undefined);
 		if (settings !== undefined)
 			return `${settings} is where Baseplate's hooks are set, so without it they are off, ${USERS_CALL}`;
 	}
@@ -223,12 +225,14 @@ export interface HookFiles {
 
 const hash = (text: string | Buffer) => createHash("sha1").update(text).digest("base64");
 
+const EXECUTABLE = " executable";
+
 export function hookFiles(root: string): HookFiles {
 	const files: Record<string, string> = {};
 	for (const file of STARTERS) {
 		if (!isStarter(root, file)) continue;
-		const mode = process.platform === "win32" ? 0 : fs.statSync(path.join(root, file)).mode & 0o100;
-		files[file] = `${hash(readText(root, file) ?? "")} ${mode}`;
+		const executable = (fs.statSync(path.join(root, file)).mode & 0o100) !== 0;
+		files[file] = hash(readText(root, file) ?? "") + (executable ? EXECUTABLE : "");
 	}
 	const walk = (dir: string) => {
 		for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
@@ -265,7 +269,7 @@ const updates = (command: string) =>
 export function hookChangesNote(before: HookFiles, after: HookFiles, command: string): string[] {
 	if (before.records !== after.records || updates(command)) return [];
 	const files = Object.entries(before.files)
-		.filter(([file, held]) => after.files[file] !== held)
+		.filter(([file, held]) => after.files[file] !== held && after.files[file] !== held + EXECUTABLE)
 		.map(([file]) => file);
 	const settings = Object.entries(before.settings).flatMap(([file, hooks]) => {
 		const is = after.settings[file];

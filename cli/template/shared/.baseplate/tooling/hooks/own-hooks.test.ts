@@ -114,6 +114,14 @@ test("reading the hooks, running them and a game's own files beside them are lef
 		"rm -f .claude/settings.local.json",
 		'git commit -m "rm .githooks/pre-commit"',
 		"rm /tmp/other/.githooks/pre-commit",
+		"tmp=$(mktemp -d); mkdir -p $tmp/.githooks && cp .githooks/pre-commit $tmp/.githooks/",
+		"tmp=$(mktemp -d); rm $tmp/.claude/settings.json",
+		'cp -r .baseplate "$BACKUP/"',
+		"cp -r .baseplate build/backup",
+		"find .agents -name '*.bak' -delete",
+		"find .github -name '*.orig' | xargs rm",
+		"find .agents .claude -name .DS_Store -exec rm {} +",
+		"git rm -r --cached .claude",
 		"mise run upgrade",
 		"mise run install",
 	]) {
@@ -122,6 +130,8 @@ test("reading the hooks, running them and a game's own files beside them are lef
 	assert.equal(save(".githooks/pre-push", "x\n"), undefined);
 	assert.equal(save(".agents/hooks/cloud-setup.sh", "x\n"), undefined);
 	assert.equal(reason({ tool_name: "Read", tool_input: { file_path: ".agents/hooks/run" } }), undefined);
+	const view = { command: "view", path: ".githooks/pre-commit" };
+	assert.equal(reason({ toolName: "str_replace_editor", toolArgs: view }), undefined);
 	assert.equal(reason({ tool_name: "Grep", tool_input: { path: ".githooks", pattern: "mise" } }), undefined);
 });
 
@@ -136,6 +146,9 @@ test("a project's own commit hook, the template and an upgrade's merge stay the 
 		assert.equal(run(`mv ${file}.baseplate-new ${file}`), undefined, file);
 		assert.equal(save(file, "merged\n"), undefined, file);
 	}
+	const conflicted = project(t);
+	conflicted.write(".githooks/pre-commit", "<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> main\n# .baseplate/tooling\n");
+	assert.equal(conflicted.save(".githooks/pre-commit", "x\n"), undefined);
 	const adopted = project(t);
 	adopted.write(".githooks/pre-commit", "npm test\n");
 	assert.equal(adopted.save(".githooks/pre-commit", "npm run lint\n"), undefined);
@@ -158,7 +171,12 @@ test("settings can change, but not so that one of Baseplate's hooks no longer ru
 		fine((one) => (one.permissions = { allow: ["Bash(git *)"] }), "permissions");
 		fine((one) => one.hooks[before].unshift({ matcher: "Bash", hooks: [{ command: "mine.sh" }] }), "a hook more");
 		fine((one) => (one.hooks.Other = [{ command: "mine.sh" }]), "another event");
-		fine((one) => (one.hooks[before][0].matcher = "*"), "a wider matcher");
+		fine((one) => (one.hooks[before][0].matcher = "*"), "any tool");
+		fine((one) => {
+			const group = one.hooks[before][0];
+			if (group.matcher !== undefined) group.matcher = group.matcher.replace("edit_skill)", "edit_skill|start_play)");
+		}, "a wider matcher");
+		fine((one) => (one.hooksConfig = { disabled: ["my-formatter"] }), "a hook of the user's");
 		stopped((one) => (one.hooks[before] = []), "no guard");
 		stopped((one) => delete one.hooks, "no hooks");
 		stopped((one) => (one.hooks[before][0].matcher = "OnlyThis"), "a narrower matcher");
@@ -216,6 +234,18 @@ test("what a command did to the hooks is told afterwards, however it did it", { 
 		note("node x.js", () => write(".claude/settings.local.json", '{"disableAllHooks":true}')),
 		/settings\.local\.json \(turned off: disableAllHooks\)/,
 	);
+	const hook = path.join(root, ".githooks/pre-commit");
+	if (process.platform !== "win32") {
+		assert.match(
+			note("node x.js", () => fs.chmodSync(hook, 0o644)),
+			/pre-commit/,
+		);
+		assert.equal(
+			note("chmod +x .githooks/pre-commit", () => fs.chmodSync(hook, 0o755)),
+			"",
+			"put back on",
+		);
+	}
 	assert.equal(
 		note("touch", () => write(guard, read(guard))),
 		"",

@@ -407,7 +407,10 @@ export function guardReason(
 		return !/^\.\.([/\\]|$)/.test(relative) && !path.isAbsolute(relative);
 	});
 
-	const reads = payload.hook_event_name === "beforeReadFile" || READS.test(tool);
+	const reads =
+		payload.hook_event_name === "beforeReadFile" ||
+		READS.test(tool) ||
+		(/editor/.test(tool) && input.command === "view");
 	const removes = !reads && /delete|remove|move|rename/i.test(tool);
 	const gone = patch === undefined ? (removes ? files : []) : goneIn(patch);
 	const config =
