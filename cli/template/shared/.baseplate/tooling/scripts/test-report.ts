@@ -131,6 +131,18 @@ export function asOneRun(outputs: EngineLine[][]): EngineLine[] {
 	return lines;
 }
 
+/** The harness's own line of what each spec cost, apart from the rest of what was printed. */
+export function withoutWork(output: EngineLine[]): [output: EngineLine[], work: Map<string, number>] {
+	const work = new Map<string, number>();
+	const rest = output.filter(({ message }) => {
+		if (!message.startsWith("@work ")) return true;
+		for (const [spec, cost] of Object.entries(JSON.parse(message.slice("@work ".length)) as Record<string, number>))
+			work.set(spec, cost);
+		return false;
+	});
+	return [rest, work];
+}
+
 /** The spec that ran last, by its path in the game, and the test in it: "" while the spec was still loading. */
 export function lastSpec(output: EngineLine[]): { spec: string; test: string } | undefined {
 	const said = output.findLast((line) => line.message.startsWith("@spec "))?.message.slice("@spec ".length);

@@ -149,10 +149,47 @@ export interface Passes {
 // A pass is 33 bytes, so this holds those of hundreds of changes to a big game.
 const MOST_BYTES = 4 * 1024 * 1024;
 
+function keptIn(root: string): string | undefined {
+	const git = spawnSync("git", ["rev-parse", "--git-common-dir"], { cwd: root, encoding: "utf8" });
+	return git.status === 0 ? path.resolve(root, git.stdout.trim(), "baseplate-passed") : undefined;
+}
+
+/**
+ * What each spec cost to run when it last did, by its file, for every worktree. A small change isn't kept, so that
+ * a spec shares an engine with the same others each time.
+ */
+export function specWork(root: string): { of: Map<string, number>; keep: (fresh: Map<string, number>) => void } {
+	const folder = keptIn(root);
+	const file = path.join(folder ?? root, "spec-work.json");
+	const read = () => {
+		try {
+			const held: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+			return Object.entries(held ?? {}).filter((one): one is [string, number] => typeof one[1] === "number");
+		} catch {
+			return [];
+		}
+	};
+	const of = new Map(folder === undefined ? [] : read());
+	return {
+		of,
+		keep: (fresh) => {
+			const moved = [...fresh].filter(([spec, work]) => {
+				const before = of.get(spec);
+				return before === undefined || Math.abs(work - before) > Math.max(0.01, before / 5);
+			});
+			if (folder === undefined || moved.length === 0) return;
+			try {
+				fs.mkdirSync(folder, { recursive: true });
+				fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify(Object.fromEntries([...read(), ...moved])));
+				fs.renameSync(`${file}.${process.pid}`, file);
+			} catch {}
+		},
+	};
+}
+
 /** The passes of one step, by id. Outside git, or where .git can't be written to, nothing is kept. */
 export function passesOf(root: string, step: string, mostBytes = MOST_BYTES): Passes {
-	const git = spawnSync("git", ["rev-parse", "--git-common-dir"], { cwd: root, encoding: "utf8" });
-	const folder = git.status === 0 ? path.resolve(root, git.stdout.trim(), "baseplate-passed") : undefined;
+	const folder = keptIn(root);
 	const file = folder === undefined ? undefined : path.join(folder, step);
 	let known = new Set<string>();
 	try {

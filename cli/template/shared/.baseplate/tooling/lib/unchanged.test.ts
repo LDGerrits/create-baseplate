@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { spawnSync } from "./spawn.ts";
-import { importsOf, onlyImports, passesOf } from "./unchanged.ts";
+import { importsOf, onlyImports, passesOf, specWork } from "./unchanged.ts";
 
 const TYPESCRIPT = path.join(import.meta.dirname, "../packages/starter/node_modules/typescript");
 
@@ -150,4 +150,36 @@ return { rem = rem }`;
 		"_G.other()",
 	])
 		assert.equal(onlyImports(module(line)), false, line);
+});
+
+test("what specs cost is kept for every worktree, and stays the same through small changes", () => {
+	inGame({}, (root) => {
+		spawnSync("git", ["init", "-q"], { cwd: root });
+		assert.equal(specWork(root).of.size, 0);
+		specWork(root).keep(
+			new Map([
+				["a", 1],
+				["b", 2],
+			]),
+		);
+		specWork(root).keep(
+			new Map([
+				["a", 1.1],
+				["b", 3],
+			]),
+		);
+		assert.deepEqual(
+			[...specWork(root).of],
+			[
+				["a", 1],
+				["b", 3],
+			],
+		);
+		fs.writeFileSync(path.join(root, ".git/baseplate-passed/spec-work.json"), "{");
+		assert.equal(specWork(root).of.size, 0);
+	});
+	inGame({}, (root) => {
+		specWork(root).keep(new Map([["a", 1]]));
+		assert.equal(specWork(root).of.size, 0, "outside git");
+	});
 });

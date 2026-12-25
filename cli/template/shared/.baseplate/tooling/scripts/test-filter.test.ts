@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { e2eSelected, enginesFor, inParts, jestPathPattern, parseTestArgs } from "./test-filter.ts";
+import { divided, e2eSelected, enginesFor, inParts, jestPathPattern, parseTestArgs } from "./test-filter.ts";
 
 test("a spec's file path finds it where the project file puts it", () => {
 	const specs: [string, string][] = [
@@ -56,7 +56,7 @@ test("runs every end-to-end test without a filter, those whose path matches a pa
 
 test("each spec runs in one engine, and one that isn't known in the first", () => {
 	const specs = Array.from({ length: 50 }, (_, at) => `ReplicatedStorage.shared.f${at}.a+b.spec`);
-	const parts = inParts(specs, 3);
+	const parts = inParts(divided(specs, 3, new Map()));
 	const runs = (at: string) =>
 		parts.filter(
 			({ testPathPattern, leaveOut = [] }) =>
@@ -65,15 +65,71 @@ test("each spec runs in one engine, and one that isn't known in the first", () =
 		).length;
 	for (const spec of specs) assert.equal(runs(spec), 1, spec);
 	assert.equal(runs("ReplicatedStorage.shared.other.spec"), 1);
-	const [rest] = inParts(specs.slice(1), 1, specs.slice(0, 1));
+	const [rest] = inParts([specs.slice(1)], specs.slice(0, 1));
 	assert.equal(rest?.leaveOut?.length, 1);
 	assert.match(specs[0] ?? "", new RegExp(rest?.leaveOut?.[0] ?? "-"));
 });
 
+const named = (many: number) => Array.from({ length: many }, (_, at) => `ReplicatedStorage.s${at}.spec`);
+
 test("a few specs share one engine, and a small machine runs all in one", () => {
-	assert.equal(enginesFor(12, 10, false), 1);
-	assert.equal(enginesFor(81, 10, false), 3);
-	assert.equal(enginesFor(81, 4, false), 1);
-	assert.equal(enginesFor(81, 4, true), 2);
-	assert.equal(enginesFor(500, 32, false), 4);
+	const none = new Map();
+	assert.equal(enginesFor(named(12), none, 10, false), 1);
+	assert.equal(enginesFor(named(81), none, 10, false), 3);
+	assert.equal(enginesFor(named(81), none, 4, false), 1);
+	assert.equal(enginesFor(named(81), none, 4, true), 2);
+	assert.equal(enginesFor(named(500), none, 32, false), 4);
+	assert.equal(enginesFor([], none, 32, false), 1);
+});
+
+test("once their work is known, that says how many engines the specs get", () => {
+	const [a = "", b = "", c = ""] = named(3);
+	const engines = (work: [string, number][], specs = named(3)) => enginesFor(specs, new Map(work), 32, false);
+	assert.equal(
+		engines([
+			[a, 0.1],
+			[b, 0.1],
+			[c, 0.1],
+		]),
+		1,
+	);
+	assert.equal(
+		engines([
+			[a, 1],
+			[b, 1],
+			[c, 1],
+		]),
+		3,
+	);
+	assert.equal(
+		engines([
+			[a, 2],
+			[b, 0.1],
+			[c, 0.1],
+		]),
+		2,
+		"a third would wait for the first",
+	);
+	assert.equal(engines([[a, 1]]), 3, "one that is new counts as the average");
+	assert.equal(
+		engines(
+			named(100).map((spec) => [spec, 0.004]),
+			named(100),
+		),
+		1,
+	);
+});
+
+test("the specs are divided by their work, whatever their names", () => {
+	const specs = named(6);
+	const work = new Map(specs.map((spec, at) => [spec, [3, 1, 1, 3, 1, 1][at] ?? 0]));
+	const sums = divided(specs, 2, work).map((group) => group.reduce((sum, spec) => sum + (work.get(spec) ?? 0), 0));
+	assert.deepEqual(sums, [5, 5]);
+	assert.deepEqual(divided([...specs].reverse(), 2, work), divided(specs, 2, work));
+	assert.deepEqual(
+		divided([...specs, "new.spec"], 2, work)
+			.flat()
+			.sort(),
+		[...specs, "new.spec"].sort(),
+	);
 });
