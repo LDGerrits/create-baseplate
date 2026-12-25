@@ -146,8 +146,12 @@ if found.CanCollide then at += Vector3.new(0, found.Size.Y / 2 + 2.5, 0) end
 character:PivotTo(CFrame.new(at))
 return found:GetFullName()`;
 
-/** Client Luau returning where to click `target`, or nil and what there is to click. */
-export const findGui = (target: string) => `
+/**
+ * Client Luau returning where `target` is: true and the point, or false and what there is to click. With
+ * `pressing`, a third value says why a press there would miss it: it is scrolled or cut off, off the screen, or
+ * under a button or text box, which are what take a press from what is beneath.
+ */
+export const findGui = (target: string, pressing = false) => `
 local want = ${luauString(target)}
 local player = game:GetService("Players").LocalPlayer
 local function visible(gui)
@@ -174,6 +178,36 @@ for _, gui in player.PlayerGui:GetDescendants() do
 end
 local found = button or labelled or named or (if #containing == 1 then containing[1] else nil)
 if not found then return false, table.concat(there, ", ") end
-local centre = found.AbsolutePosition + found.AbsoluteSize / 2 + game:GetService("GuiService"):GetGuiInset()
+local middle = found.AbsolutePosition + found.AbsoluteSize / 2
+local centre = middle + game:GetService("GuiService"):GetGuiInset()
+local function outside(point, at, size)
+	return point.X < at.X or point.Y < at.Y or point.X > at.X + size.X or point.Y > at.Y + size.Y
+end
+local function missed()
+	local frame = found.Parent
+	while frame and frame:IsA("GuiObject") do
+		if (frame:IsA("ScrollingFrame") or frame.ClipsDescendants) and outside(middle, frame.AbsolutePosition, frame.AbsoluteSize) then
+			if not frame:IsA("ScrollingFrame") then return "is cut off by " .. frame.Name end
+			local to = frame.CanvasPosition + middle - (frame.AbsolutePosition + frame.AbsoluteSize / 2)
+			return string.format(
+				'is scrolled out of view in %s. play has no mouse wheel: scroll it first, with "client game.Players.LocalPlayer%s.CanvasPosition = Vector2.new(%d, %d)"',
+				frame.Name, string.sub(frame:GetFullName(), #player:GetFullName() + 1), math.max(0, math.round(to.X)), math.max(0, math.round(to.Y))
+			)
+		end
+		frame = frame.Parent
+	end
+	if outside(centre, Vector2.zero, workspace.CurrentCamera.ViewportSize) then return "is off the screen" end
+	for _, hit in player.PlayerGui:GetGuiObjectsAtPosition(middle.X, middle.Y) do
+		if hit == found or hit:IsDescendantOf(found) then return nil end
+		if hit:IsA("GuiButton") or hit:IsA("TextBox") then
+			if found:IsDescendantOf(hit) then return nil end
+			local text = if hit:IsA("ImageButton") then "" else hit.Text
+			return "is covered by " .. hit.Name .. (if text ~= "" and text ~= hit.Name then " (" .. text .. ")" else "")
+		end
+	end
+	return nil
+end
+local why = ${pressing} and missed()
+if why then return false, "", why end
 return true, centre.X, centre.Y
 `;

@@ -11,7 +11,7 @@ mise run play "key W 2" "shot walked"           # walk for 2 s, then take a pict
 mise run play "click Buy" "server return game.Players:GetPlayers()[1].Name"
 ```
 
-Each argument is one action: `wait`, `key`, `click`, `drag`, `press`, `move`, `release`, `touch`, `type`, `shot`, or `server` and `client` to run code on either side. `mise run play -- --help` says how to write each. A game with several places takes the place's name first. Five minutes of play take about ten seconds.
+Each argument is one action: `wait`, `key`, `click`, `drag`, `press`, `move`, `release`, `touch`, `type`, `shot`, or `server` and `client` to run code on either side. `mise run play -- --help` says how to write each. A click or press that a player couldn't make, on something scrolled out of view or under another button, fails and says why. A game with several places takes the place's name first. Five minutes of play take about ten seconds.
 
 There is no terrain offline yet, so in a game built on it the player falls. Lay parts in its place with a `server` action first, or play it in Studio.
 
@@ -21,14 +21,14 @@ The check does a short version on its own: it starts the game and fails on any e
 
 The player, named `Player`, has joined with a new save by the time the first action runs. Code gets the game from there to what you want to see sooner than playing to it does.
 
-**Start with a given save.** Put it in the server's state, which the client follows. In TypeScript, then in Luau:
+**Start with a given save.** Put it in the server's state, which the client follows. Start from a copy of a new player's data and change what you need, since nothing here adds what's missing, as loading a real save does. In TypeScript, then in Luau:
 
 ```sh
-mise run play "server require(game.ServerScriptService.store).store.loadPlayerData('Player', { coins = 900 })" "wait 0.5"
-mise run play "server require(game.ServerScriptService.playerdata.PlayerDataState).set('Player', { coins = 900 })" "wait 0.5"
+mise run play "server local save = table.clone(require(game.ReplicatedStorage.shared['player-data']['player-data']).DEFAULT_PLAYER_DATA) save.coins = 900 require(game.ServerScriptService.store).store.loadPlayerData('Player', save)" "wait 0.5"
+mise run play "server local save = table.clone(require(game.ReplicatedStorage.Shared.playerdata.PlayerData).DEFAULT) save.coins = 900 require(game.ServerScriptService.playerdata.PlayerDataState).set('Player', save)" "wait 0.5"
 ```
 
-Give it every field of the player's data: nothing checks it or adds what's missing, as loading a real save does. A test of old saves belongs in a spec.
+The paths are the starter's: `mise run where <file>` prints where yours are. A test of old saves belongs in a spec.
 
 **Change something as the game does**, through the same modules: `server` and `client` code gets the module the game is using, with its live state.
 

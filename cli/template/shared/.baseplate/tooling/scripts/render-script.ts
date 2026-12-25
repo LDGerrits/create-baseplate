@@ -1,6 +1,7 @@
 // `mise run render --script <file.luau>`: pictures of what a script builds into the Workspace, with the game's
 // code mounted where the game has it, so the script can require it: from four sides, or with --moments from one
-// side at several moments, always together in one picture. The map is there while the script runs, but isn't drawn.
+// side at several moments, always together in one picture. The map is there while the script runs, but isn't drawn:
+// a script that waits is recorded again for that much longer, and pictured from when it was done.
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
@@ -14,6 +15,8 @@ const VIEWS = [...SIDES, "back", "left", "bottom"];
 const MOST_MOMENTS = 24;
 const MOST_LINES = 100;
 const MOST_OUTPUT = 64 * 1024 * 1024;
+const BUILT = "__built__";
+const A_FRAME = 1 / 60;
 
 export interface Asked {
 	moments: number | undefined;
@@ -34,8 +37,8 @@ export function readAsked(flags: { moments?: string; seconds?: string; view?: st
 }
 
 /** The moments to draw, from the start to the end. */
-export const momentsOf = (count: number, seconds: number) =>
-	Array.from({ length: count }, (_, i) => Number(((seconds * i) / (count - 1)).toFixed(3)));
+export const momentsOf = (count: number, seconds: number, from = 0) =>
+	Array.from({ length: count }, (_, i) => Number((from + (seconds * i) / (count - 1)).toFixed(3)));
 
 /**
  * The script as `r-engine record` runs one. It begins the first line, so that errors name its own lines. What the
@@ -57,15 +60,34 @@ end
 for one in old do
 	if not used[one] and not one:IsA("Terrain") and not one:IsA("Camera") then one:Destroy() end
 end
+print("${BUILT} " .. workspace.DistributedGameTime)
 end`;
 
-export function drawArgs(folder: string, { moments, seconds, view }: Asked, lighting: string[]): string[] {
+/** When the script was done and the map gone, in the recording; nothing while the script is still running. */
+export function builtAt(output: string): number | undefined {
+	const said = new RegExp(`^${BUILT} ([\\d.]+)`, "m").exec(output)?.[1];
+	return said === undefined ? undefined : Number(said);
+}
+
+/** Where the pictures start: at once, or after the script's waits, a frame on so that the map is gone. */
+export const startOf = (built: number | undefined) =>
+	built === undefined || built === 0 ? 0 : Number((built + A_FRAME).toFixed(3));
+
+export function drawArgs(folder: string, { moments, seconds, view }: Asked, lighting: string[], from = 0): string[] {
 	const scene = [path.join(folder, "scene.rbxm"), "--playback", path.join(folder, "playback.json")];
 	const drawn = [...lighting, "--size", "960x720", "--json", "--out", folder];
 	return moments === undefined
-		? ["render", ...scene, "--time", String(seconds), "--views", view ?? SIDES.join(","), ...drawn]
+		? [
+				"render",
+				...scene,
+				"--time",
+				String(Number((from + seconds).toFixed(3))),
+				"--views",
+				view ?? SIDES.join(","),
+				...drawn,
+			]
 		: [
-				...["video", ...scene, "--times", momentsOf(moments, seconds).join(","), "--sheet", String(moments)],
+				...["video", ...scene, "--times", momentsOf(moments, seconds, from).join(","), "--sheet", String(moments)],
 				...["--format", "png", "--view", view ?? "iso", ...drawn],
 			];
 }
@@ -75,7 +97,12 @@ export function saidOf(output: string, file: string): string {
 	const lines = output
 		.replaceAll(/ReplicatedStorage\.RInterfaceFixtures\.[\w-]+:/g, `${file}:`)
 		.split(/\r?\n/)
-		.filter((line) => line.trim() !== "" && !/^r-(engine|interface)[.:]|Requested module experienced/.test(line));
+		.filter(
+			(line) =>
+				line.trim() !== "" &&
+				!line.startsWith(BUILT) &&
+				!/^r-(engine|interface)[.:]|Requested module experienced/.test(line),
+		);
 	const more = lines.length - MOST_LINES;
 	return [...(more > 0 ? [`… ${more} lines before these`] : []), ...lines.slice(-MOST_LINES)].join("\n");
 }
@@ -104,20 +131,26 @@ export function renderScript(
 	fs.mkdirSync(out, { recursive: true });
 	const harness = path.join(out, "script.luau");
 	fs.writeFileSync(harness, harnessOf(source));
-	const record = ["record", "--harness", harness, "--out", out, "--seconds", String(asked.seconds)];
-	const ran = spawn.sync("r-engine", [...record, "--rojo", project, "--verbose"], {
-		encoding: "utf8",
-		env,
-		maxBuffer: MOST_OUTPUT,
-	});
+	const record = (seconds: number) => {
+		const args = ["record", "--harness", harness, "--out", out, "--seconds", String(seconds)];
+		return spawn.sync("r-engine", [...args, "--rojo", project, "--verbose"], {
+			encoding: "utf8",
+			env,
+			maxBuffer: MOST_OUTPUT,
+		});
+	};
+	let ran = record(asked.seconds);
 	if (ran.error) return fail(`couldn't start r-engine (${ran.error.message}); run it through mise: mise run render`);
+	const built = builtAt(ran.stderr);
+	const from = startOf(built);
+	if (from > 0) ran = record(Number((from + asked.seconds).toFixed(3)));
 	const said = saidOf(sourceNamer(scriptsOf(project))(ran.stderr), file);
 	if (said !== "") console.log(said);
 	if (ran.status !== 0) return fail(`${file} failed, so there is no picture`);
 
 	// A map kept in Studio keeps its Lighting there too.
 	const lighting = gameSettings(root).managed === "full" ? ["--lighting-from", path.join("build", "game.rbxl")] : [];
-	const drawn = spawn.sync("r-object", drawArgs(out, asked, lighting), {
+	const drawn = spawn.sync("r-object", drawArgs(out, asked, lighting, from), {
 		encoding: "utf8",
 		env,
 		maxBuffer: MOST_OUTPUT,
@@ -137,6 +170,10 @@ export function renderScript(
 				? `${SIDES.join(", ")}, in rows; each by itself is beside it`
 				: `after ${asked.seconds} s`;
 	console.log(`Picture (open it): ${path.join(out, one)}  ${what}`);
+	if (built === undefined)
+		console.log(
+			`The script was still running after ${asked.seconds} s, so the map is drawn too: give it more --seconds, or put its loop in task.spawn.`,
+		);
 	const missing = worthTelling(missingOf(drawn.stdout)).slice(0, 5);
 	if (missing.length > 0)
 		console.log(`Not drawn (Studio shows them):\n${missing.map((line) => `  ${line}`).join("\n")}`);

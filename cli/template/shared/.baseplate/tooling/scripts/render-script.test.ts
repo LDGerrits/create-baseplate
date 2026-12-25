@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
-import { drawArgs, harnessOf, momentsOf, readAsked, saidOf } from "./render-script.ts";
+import { builtAt, drawArgs, harnessOf, momentsOf, readAsked, saidOf, startOf } from "./render-script.ts";
 
 test("readAsked reads the flags, and says which one is wrong", () => {
 	assert.deepEqual(readAsked({}), { moments: undefined, seconds: 1, view: undefined });
@@ -31,6 +31,17 @@ test("a still is drawn from four sides at the end, a movement from one side at i
 	assert.deepEqual(moving.slice(0, 2), ["video", path.join("out", "scene.rbxm")]);
 	assert.equal(moving[moving.indexOf("--times") + 1], "0,0.5,1");
 	assert.equal(moving[moving.indexOf("--view") + 1], "top");
+});
+
+test("a script that waited is pictured from when it was done, with the map gone", () => {
+	assert.equal(builtAt("hi\n__built__ 0.1\n"), 0.1);
+	assert.equal(builtAt("hi\n"), undefined);
+	assert.equal(startOf(0), 0);
+	assert.equal(startOf(0.1), 0.117);
+	assert.deepEqual(momentsOf(3, 1, 0.117), [0.117, 0.617, 1.117]);
+	const still = drawArgs("out", { moments: undefined, seconds: 1, view: undefined }, [], 0.117);
+	assert.equal(still[still.indexOf("--time") + 1], "1.117");
+	assert.equal(saidOf("__built__ 0.1\nhi", "look.luau"), "hi");
 });
 
 test("the script keeps its own line numbers", () => {
