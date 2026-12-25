@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { download } from "../lib/download.ts";
 import { spawnSync } from "../lib/spawn.ts";
 
 const CACHE = ".luau-lsp";
@@ -38,7 +39,7 @@ export async function robloxTypes(): Promise<string | undefined> {
 		const url = `https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/${version}/scripts/globalTypes.None.d.luau`;
 		let response: Response;
 		try {
-			response = await fetch(url);
+			response = await download(url);
 		} catch (error) {
 			// Of a host with several addresses, the cause has no message, only a code.
 			const cause = (error as Error).cause as NodeJS.ErrnoException | undefined;

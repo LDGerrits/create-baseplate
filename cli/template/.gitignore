@@ -49,6 +49,8 @@
 /*/base/.baseplate/tooling/lib/code.ts
 /*/base/.baseplate/tooling/lib/contact-sheet.test.ts
 /*/base/.baseplate/tooling/lib/contact-sheet.ts
+/*/base/.baseplate/tooling/lib/download.test.ts
+/*/base/.baseplate/tooling/lib/download.ts
 /*/base/.baseplate/tooling/lib/engine.test.ts
 /*/base/.baseplate/tooling/lib/engine.ts
 /*/base/.baseplate/tooling/lib/fingerprint.test.ts
