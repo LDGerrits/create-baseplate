@@ -3,6 +3,7 @@ import path from "node:path";
 import { type GameModel, gameModel } from "../lib/game.ts";
 import { spawnSync } from "../lib/spawn.ts";
 import { GENERATED } from "./generated.ts";
+import type { HookFiles } from "./own-hooks.ts";
 import { cacheFile, GENERATED_FOLDERS, writeCache } from "./project.ts";
 import { base, commandsIn, commandWords, gitCommand } from "./shell-words.ts";
 
@@ -14,7 +15,16 @@ const HALF_THE_EDIT_HOOKS_TIMEOUT_MS = 15_000;
  */
 const stampFile = (root: string) => cacheFile(root, "baseplate-shell-started");
 
-export const stampShell = (root: string) => writeCache(stampFile(root));
+/** With it, what the hooks' own files held then. */
+export const stampShell = (root: string, hooks = "") => writeCache(stampFile(root), hooks);
+
+export function hooksBefore(root: string): HookFiles | undefined {
+	try {
+		return JSON.parse(fs.readFileSync(stampFile(root), "utf8")) as HookFiles;
+	} catch {
+		return undefined;
+	}
+}
 
 export const shellStarted = (root: string) => fs.statSync(stampFile(root), { throwIfNoEntry: false })?.mtimeMs;
 
@@ -59,7 +69,9 @@ const TREE_CHANGES = new Set([
 export function changesTree(command: string): boolean {
 	return commandsIn(command).some(({ words }) => {
 		const own = commandWords(words);
-		return base(own[0] ?? "") === "git" && TREE_CHANGES.has(gitCommand(own).args[0] ?? "");
+		const name = base(own[0] ?? "");
+		if (name === "gh") return own[1] === "pr" && /^(checkout|co|merge)$/.test(own[2] ?? "");
+		return name === "git" && TREE_CHANGES.has(gitCommand(own).args[0] ?? "");
 	});
 }
 

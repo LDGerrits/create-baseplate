@@ -24,6 +24,7 @@ test("knows the git commands that bring in others' files, which the edit hook le
 		"git cherry-pick abc123",
 		"git revert HEAD",
 		"git am fix.patch",
+		"gh pr checkout 12",
 	]) {
 		assert.equal(changesTree(command), true, command);
 	}

@@ -14,6 +14,8 @@ export interface ShellCommand {
 	pipe?: ShellCommand;
 	/** How many subshells it is in. */
 	depth: number;
+	/** Its files come from a search (`find`, `xargs`), which may reach only some of what the folders among them hold. */
+	searched?: boolean;
 	/** It runs in `$(...)` or backticks, so its output becomes words of another command. */
 	captured: boolean;
 }
@@ -339,7 +341,7 @@ export function commandsIn(line: string, from = 0): ShellCommand[] {
 		const words = xargs ? [...command.words, ...(piped.get(command) ?? [])] : command.words;
 		const [first = "", ...rest] = commandWords(words);
 		const name = base(first).toLowerCase();
-		const own = { ...command, words, depth: from + command.depth };
+		const own = { ...command, words, depth: from + command.depth, ...(xargs ? { searched: true } : {}) };
 		if (own.depth > 8) return [own];
 		const nested = (text: string) => commandsIn(text, own.depth + 1);
 		if (SHELLS.has(name)) {
@@ -357,10 +359,10 @@ export function commandsIn(line: string, from = 0): ShellCommand[] {
 			const at = rest.findIndex((word) => /^-(exec|execdir|ok|okdir|delete)$/.test(word));
 			if (at === -1) return [own];
 			const files = rest.slice(0, at).filter((word) => !word.startsWith("-"));
-			if (rest[at] === "-delete") return [own, { ...own, words: ["rm", ...files] }];
+			if (rest[at] === "-delete") return [own, { ...own, searched: true, words: ["rm", ...files] }];
 			const end = rest.findIndex((word, i) => i > at && (word === ";" || word === "+"));
 			const run = rest.slice(at + 1, end === -1 ? undefined : end);
-			return [own, { ...own, words: run.flatMap((word) => (word === "{}" ? files : [word])) }];
+			return [own, { ...own, searched: true, words: run.flatMap((word) => (word === "{}" ? files : [word])) }];
 		}
 		return [own, ...codeOf(command).flatMap(startedBy).flatMap(nested)];
 	});
