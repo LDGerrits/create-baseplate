@@ -71,28 +71,55 @@ function pathPatternOf(instance: string): string {
 	return `${below.replaceAll(".", "[/.]")}$`;
 }
 
-/**
- * How many engines share the specs of a whole run. One spec can take half a big game's time, so more would wait for
- * that one, and each costs most of a second to start.
- */
-export const enginesFor = (specs: number, cores: number, ci: boolean) =>
-	Math.max(1, Math.min(4, Math.floor(specs / 20), Math.floor(cores / (ci ? 2 : 3))));
+/** What each spec costs to run, by its path in the game, in seconds of r-engine's work clock. */
+export type Work = ReadonlyMap<string, number>;
+
+// Specs of less take about as long in one engine as in two: each engine loads the game's code anew.
+const WORTH_AN_ENGINE = 0.5;
+
+/** The work of each of these specs, one that isn't known counting as the average; none when all are unknown. */
+function workOf(instances: string[], work: Work): Map<string, number> | undefined {
+	const known = instances.flatMap((instance) => work.get(instance) ?? []);
+	if (known.length === 0) return undefined;
+	const average = known.reduce((sum, one) => sum + one, 0) / known.length;
+	return new Map(instances.map((instance) => [instance, work.get(instance) ?? average]));
+}
+
+/** How many engines share the specs: as many as their work is worth, without one that waits for the longest spec. */
+export function enginesFor(instances: string[], work: Work, cores: number, ci: boolean): number {
+	const each = [...(workOf(instances, work)?.values() ?? [])];
+	const sum = each.reduce((all, one) => all + one, 0);
+	const worth =
+		sum > 0 ? Math.min(Math.ceil(sum / WORTH_AN_ENGINE), Math.ceil(sum / Math.max(...each))) : instances.length / 20;
+	return Math.max(1, Math.min(4, Math.floor(worth), Math.floor(cores / (ci ? 2 : 3))));
+}
+
+/** The specs in this many groups of about as much work, the heaviest first; by name when their work isn't known. */
+export function divided(instances: string[], parts: number, work: Work): string[][] {
+	const groups = Array.from({ length: parts }, () => ({ specs: [] as string[], work: 0 }));
+	const byName = [...instances].sort();
+	const each = workOf(byName, work);
+	if (each === undefined) return groups.map((_, part) => byName.filter((_, at) => at % parts === part));
+	for (const [spec, cost] of [...each].sort(([, a], [, b]) => b - a)) {
+		const least = groups.reduce((a, b) => (b.work < a.work ? b : a));
+		least.specs.push(spec);
+		least.work += cost;
+	}
+	return groups.map(({ specs }) => specs);
+}
 
 /**
- * The specs of a whole run in this many parts. The first leaves out those of the others, rather than naming its own,
- * so a spec that isn't in `instances` still runs. None runs those in `skipped`.
+ * What tells Jest which specs each engine runs. The first leaves out those of the others, rather than naming its own,
+ * so a spec that isn't in `groups` still runs. None runs those in `skipped`.
  */
 export function inParts(
-	instances: string[],
-	parts: number,
+	groups: string[][],
 	skipped: string[] = [],
 ): { testPathPattern?: string; leaveOut?: string[] }[] {
-	const patterns = [...instances].sort().map(pathPatternOf);
-	const of = (part: number) => patterns.filter((_, at) => at % parts === part);
-	return Array.from({ length: parts }, (_, part) =>
+	return groups.map((group, part) =>
 		part === 0
-			? { leaveOut: [...patterns.filter((_, at) => at % parts !== 0), ...skipped.map(pathPatternOf)] }
-			: { testPathPattern: of(part).join("|") },
+			? { leaveOut: [...groups.slice(1).flat(), ...skipped].map(pathPatternOf) }
+			: { testPathPattern: group.map(pathPatternOf).join("|") },
 	);
 }
 

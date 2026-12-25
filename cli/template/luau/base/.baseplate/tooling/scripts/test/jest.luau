@@ -1,3 +1,4 @@
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local function find(names: { string }): Instance?
@@ -19,9 +20,11 @@ local CONFIG = [[return {
 }]]
 
 -- Says which spec and test runs: a script that loops is stopped inside Jest, whose error names neither.
+-- It also tells the harness, which notes what each spec costs.
 local SETUP = [[local JestGlobals = require(script.JestGlobals.Value)
 local spec = JestGlobals.expect.getState().testPath:GetFullName()
 print(`@spec {spec}\t`)
+script.Started:Invoke(spec)
 JestGlobals.beforeEach(function()
 	print(`@spec {spec}\t{JestGlobals.expect.getState().currentTestName}`)
 end)
@@ -40,9 +43,23 @@ type Filter = {
 	testNamePattern: string?,
 	engineSpecs: boolean?,
 	leaveOut: { string }?,
+	WorkSeconds: () -> number,
 }
 
 return function(filter: Filter)
+	-- By r-engine's work clock, which is the same on each run, however busy the machine is.
+	local work: { [string]: number } = {}
+	local current: string?
+	local since = 0
+	local function started(spec: string?): nil
+		local now = filter.WorkSeconds()
+		if current then
+			work[current] = now - since
+		end
+		current, since = spec, now
+		return nil
+	end
+
 	local leftOut: { string } = {}
 	for _, pattern in filter.leaveOut or ({} :: { string }) do
 		table.insert(leftOut, ("%q"):format(pattern))
@@ -75,6 +92,10 @@ return function(filter: Filter)
 			link.Name = "JestGlobals"
 			link.Value = globals
 			link.Parent = setup
+			local starts = Instance.new("BindableFunction")
+			starts.Name = "Started"
+			starts.OnInvoke = started
+			starts.Parent = setup
 		end
 		config.Parent = root
 	end
@@ -96,6 +117,10 @@ return function(filter: Filter)
 		error(tostring(result), 0)
 	end
 
+	started(nil)
+	if next(work) then
+		print(`@work {HttpService:JSONEncode(work)}`)
+	end
 	local results = result.results
 	print(
 		("@jest %d passed, %d failed, %d total"):format(

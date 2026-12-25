@@ -10,6 +10,7 @@ import {
 	lastSpec,
 	passedSpecs,
 	withoutPassed,
+	withoutWork,
 } from "./test-report.ts";
 
 const error = (side: string, message: string): EngineLine => ({ kind: "error", side, message });
@@ -165,4 +166,11 @@ test("a spec passed when Jest says so of the file, not of a test in it", () => {
 		line("    ✓ sells (0 ms)"),
 	];
 	assert.deepEqual(passedSpecs(output), ["A.coins.spec"]);
+});
+
+test("what the specs cost is taken out of what was printed", () => {
+	const printed = { kind: "print", message: "coins" };
+	const [output, work] = withoutWork([printed, { kind: "print", message: '@work {"ServerScriptService.a.spec":0.5}' }]);
+	assert.deepEqual(output, [printed]);
+	assert.deepEqual([...work], [["ServerScriptService.a.spec", 0.5]]);
 });

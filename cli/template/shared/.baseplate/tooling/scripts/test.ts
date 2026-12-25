@@ -12,9 +12,17 @@ import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { missingModule, staleOutput } from "../lib/stale-output.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { takeMachineTurn } from "../lib/turns.ts";
-import { looksAtAll, modulesRun, noteLooked, passesOf } from "../lib/unchanged.ts";
+import { looksAtAll, modulesRun, noteLooked, passesOf, specWork } from "../lib/unchanged.ts";
 import { outOfTime, UNFINISHED } from "../lib/unfinished.ts";
-import { e2eSelected, enginesFor, inParts, jestPathPattern, parseTestArgs, type TestArgs } from "./test-filter.ts";
+import {
+	divided,
+	e2eSelected,
+	enginesFor,
+	inParts,
+	jestPathPattern,
+	parseTestArgs,
+	type TestArgs,
+} from "./test-filter.ts";
 import {
 	asOneRun,
 	causeIn,
@@ -28,6 +36,7 @@ import {
 	passedSpecs,
 	waitIn,
 	withoutPassed,
+	withoutWork,
 } from "./test-report.ts";
 
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
@@ -135,12 +144,12 @@ const e2eRun = (test: string, args: string[]): Run => ({
 });
 
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
+const fileOf = (instance: string) => (scripts.get(instance) ?? "").replaceAll("\\", "/");
 /** For the check, the specs that can't have changed since they passed, and how to keep the passes of others. */
 function specsUnchanged(): { skipped: Set<string>; pass: (passed: string[]) => void } {
 	const runs = check && !filtered && hasSpecs ? modulesRun(project) : undefined;
 	if (runs === undefined) return { skipped: new Set(), pass: () => {} };
 	const passes = passesOf(gameRoot(), "specs");
-	const fileOf = (instance: string) => (scripts.get(instance) ?? "").replaceAll("\\", "/");
 	const names = specs.map(([instance]) => instance);
 	const skipped = new Set(names.filter((name) => !looksAtAll() && passes.has(runs.idOf(fileOf(name)) ?? "")));
 	noteLooked("specs", names.length - skipped.size, names.length, "spec files");
@@ -149,12 +158,20 @@ function specsUnchanged(): { skipped: Set<string>; pass: (passed: string[]) => v
 
 const { skipped, pass } = specsUnchanged();
 const running = specs.map(([instance]) => instance).filter((instance) => !skipped.has(instance));
-const engines = filtered ? 1 : enginesFor(running.length, os.availableParallelism(), (process.env.CI ?? "") !== "");
+/** Each place runs in its own folder, and worktrees share what is kept. */
+const keyOf = (instance: string) => path.relative(gameRoot(), path.resolve(fileOf(instance))).replaceAll("\\", "/");
+const kept = filtered || !hasSpecs ? undefined : specWork(gameRoot());
+const work = new Map<string, number>();
+for (const instance of running) {
+	const cost = kept?.of.get(keyOf(instance));
+	if (cost !== undefined) work.set(instance, cost);
+}
+const engines = filtered ? 1 : enginesFor(running, work, os.availableParallelism(), (process.env.CI ?? "") !== "");
 const JEST = "jest";
 const parts =
 	engines === 1 && skipped.size === 0
 		? [specFilter]
-		: inParts(running, engines, [...skipped]).map((part) => ({ ...specFilter, ...part }));
+		: inParts(divided(running, engines, work), [...skipped]).map((part) => ({ ...specFilter, ...part }));
 const runs: Run[] = [
 	...(running.length > 0 && !profile ? parts.map((part) => jestRun(JEST, part)) : []),
 	...(fs.existsSync("tests/e2e") ? fs.readdirSync("tests/e2e") : [])
@@ -196,6 +213,8 @@ interface Outcome {
 	problems: string[];
 	unemulated: string[];
 	neverDone: boolean;
+	/** What each spec cost, by its path in the game. */
+	work: Map<string, number>;
 	seconds: string;
 	/** What to say of a run that reached the limit on real time with nothing failed. */
 	unfinished?: string;
@@ -232,7 +251,7 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 	return runs.map((run, index) => {
 		const { code = 1, wallSeconds = 0, error, summary: given } = results[index] ?? {};
 		const summary = given ?? { status: "error", failure: error ?? "r-engine gave no summary", errors: 0 };
-		const output = summary.output ?? [];
+		const [output, work] = withoutWork(summary.output ?? []);
 		const neverDone =
 			run.test !== undefined && summary.status !== "error" && !output.some((line) => line.message === "@done");
 		const unemulated = (summary.unemulated ?? []).map((u) =>
@@ -255,6 +274,7 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 			problems,
 			unemulated,
 			neverDone,
+			work,
 			seconds: wallSeconds.toFixed(2),
 			unfinished,
 			at: output,
@@ -368,6 +388,8 @@ let late = 0;
 let ran = 0;
 // A profile times its test, so nothing runs beside it.
 const outcomes = execute(runs, profile ? 1 : undefined);
+const whole = outcomes.filter(({ problems }) => problems.length === 0).flatMap((one) => [...one.work]);
+kept?.keep(new Map(whole.map(([instance, cost]) => [keyOf(instance), cost])));
 pass(
 	outcomes.flatMap(({ run, output, summary, problems }) => {
 		// Jest's own failure is one error; after another, a spec that passed may not have done all it should.
