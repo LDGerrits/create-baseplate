@@ -1,5 +1,23 @@
 # create-baseplate
 
+## 0.11.0
+
+### Minor Changes
+
+- 435cb77: `mise run lint <files>` lints some files or folders, or all your code without any, in well under a second for a few: the same linters, fixes and source rules as the hook after an edit. Agents called ESLint by hand for it, each in another way.
+- 435cb77: `mise run play` can hold a finger down: `press`, `move` over some seconds and `release` are actions of their own, with pictures and waits between them, where `drag` does all three at once. `mise run doc play` is a new page with examples: starting with a given save, changing the game's state, a held finger, several pictures of one movement.
+- 435cb77: `mise run render --script build/look.luau` pictures what a small script builds with your game's own modules, a model or an effect, from four sides in one image, without playing until it shows up. With `--moments 6` it shows six moments of how that moves. A starter game whose map stays in Studio (`--managed partial`) has `mise run render` now too.
+
+### Patch Changes
+
+- c4feaa4: `mise run check` in a TypeScript game no longer looks again at what can't have changed. A file that passed ESLint and the editor's type check, and a UI story that ran clean, are left out until the file, something it imports, however far, or the game's setup changes; its last line says how many files were looked at. Worktrees of one repository share what passed. CI and `mise run check --all` still look at everything. In a game of 730 files, linting after a change to one screen takes 7 seconds of processor time where it took 38.
+- 3660927: A machine keeps at most one ESLint server for every 3 GB of its memory, and no fewer than two. Each worktree of a TypeScript game has one for ten minutes after an edit, of about half a gigabyte, so forty agents could fill the memory with them. The one used longest ago now makes room for a new one.
+- 435cb77: The hooks after an edit say less that isn't so. A generated file that a command wrote along the way no longer counts as the agent's own edit, only one the command names. A skill counts as read however the agent read it, also several in one command; one read before a compaction is still named again. In TypeScript, a reserved name is reported once, not by the compiler and ESLint both, and so are the unsafe values on a line whose type is already an error.
+- b7728a2: The hook after an edit answers sooner in a TypeScript game, and uses less of the processor. The ESLint server that it keeps for the next edit ended after every edit the hook type-checks, because the compile writes `flamework.build`, and after every edit to a second file. It now stays through what the tools write, and takes in changes to other files. In a game of 730 files, the hook after a second edit takes about half the time it did.
+- 5e17b7b: CI no longer checks a pull request that only changes Markdown, and the docs say how to publish when a private repository has used up its Actions minutes.
+- 435cb77: When a hook stops `npx`, it says what to run instead: `mise x -- eslint src/a.ts` for `npx eslint src/a.ts`.
+- ad6cf4a: The specs of a big game run in several engines at once, so the check waits less for them: one for every 20 specs and for every three cores of the machine, and at most four. Output, filters and exit codes stay as they are. In a game with 81 spec files on ten cores, that takes about half the time.
+
 ## 0.10.0
 
 ### Minor Changes
