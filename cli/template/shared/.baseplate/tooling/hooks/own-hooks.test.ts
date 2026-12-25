@@ -81,10 +81,14 @@ test("an agent can't change what starts the hooks, by an edit tool or the shell"
 		"cp /tmp/pre-commit .githooks/",
 		"chmod -x .githooks/pre-commit",
 		"chmod 644 .githooks/pre-commit",
+		"rm .githooks/pre-push",
+		"echo exit 0 > .githooks/find-mise",
 		"cat > .githooks/pre-commit <<'EOF'\nexit 0\nEOF",
 	]) {
 		assert.match(run(command) ?? "", users, command);
 	}
+	for (const command of ["git lfs install --force", "git lfs update -f", "git-lfs install --local --force"])
+		assert.match(run(command) ?? "", /runs Git LFS's hook already/, command);
 });
 
 test("reading the hooks, running them and a game's own files beside them are left alone", { skip }, (t) => {
@@ -102,8 +106,9 @@ test("reading the hooks, running them and a game's own files beside them are lef
 		"sh .githooks/pre-commit",
 		"chmod +x .githooks/pre-commit",
 		"chmod 755 .githooks/pre-commit",
-		"echo x > .githooks/pre-push",
+		"echo x > .githooks/commit-msg",
 		"rm .githooks/post-checkout",
+		"cd /tmp && git lfs install --force",
 		"cp /tmp/post-merge .githooks/",
 		"mv /tmp/post-merge .githooks/",
 		"rm -rf .agents/skills/mine",
@@ -127,7 +132,7 @@ test("reading the hooks, running them and a game's own files beside them are lef
 	]) {
 		assert.equal(run(command), undefined, command);
 	}
-	assert.equal(save(".githooks/pre-push", "x\n"), undefined);
+	assert.equal(save(".githooks/commit-msg", "x\n"), undefined);
 	assert.equal(save(".agents/hooks/cloud-setup.sh", "x\n"), undefined);
 	assert.equal(reason({ tool_name: "Read", tool_input: { file_path: ".agents/hooks/run" } }), undefined);
 	const view = { command: "view", path: ".githooks/pre-commit" };
@@ -152,6 +157,9 @@ test("a project's own commit hook, the template and an upgrade's merge stay the 
 	const adopted = project(t);
 	adopted.write(".githooks/pre-commit", "npm test\n");
 	assert.equal(adopted.save(".githooks/pre-commit", "npm run lint\n"), undefined);
+	adopted.write(".githooks/pre-push", 'git lfs pre-push "$@"\n');
+	assert.equal(adopted.save(".githooks/pre-push", "npm test\n"), undefined);
+	assert.equal(adopted.run("git lfs install --force"), undefined);
 });
 
 test("settings can change, but not so that one of Baseplate's hooks no longer runs", { skip }, (t) => {
@@ -252,7 +260,7 @@ test("what a command did to the hooks is told afterwards, however it did it", { 
 		"written, but the same",
 	);
 	assert.equal(
-		note("node x.js", () => write(".githooks/pre-push", "x")),
+		note("node x.js", () => write(".githooks/commit-msg", "x")),
 		"",
 		"the game's own hook",
 	);

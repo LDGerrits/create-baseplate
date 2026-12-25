@@ -25,6 +25,7 @@ import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff, turnedOffSinceCommit } from "../lib/rules.ts";
 import { spawnSync, spawn as start } from "../lib/spawn.ts";
 import { inTurn, takeMachineTurn, takeTurn } from "../lib/turns.ts";
+import { looksAtAll, recordFullPass } from "../lib/unchanged.ts";
 import { UNFINISHED } from "../lib/unfinished.ts";
 import { NEVER_OFF } from "./baseline.ts";
 import { countByFile, judge, type Reader } from "./known.ts";
@@ -404,7 +405,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	const note = applyCheckOff(steps, known);
 	const { default: spawn } = await import("cross-spawn");
 	const verbose = process.argv.includes("--verbose");
-	const everything = process.argv.includes("--all") || (process.env.CI ?? "") !== "";
+	const everything = process.argv.includes("--all") || looksAtAll();
 
 	const launch = (step: Step): Launched => {
 		let since = performance.now();
@@ -580,6 +581,7 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 	}
 	if (files.state === "settled") {
 		recordPass(ROOT, files.id);
+		if (everything || looked.length === 0) recordFullPass(ROOT, files.id);
 		forgetUnchecked(ROOT);
 		if (formatted?.tooling !== undefined) writeRecord(ROOT, TOOLING_RECORD, formatted.tooling);
 		if (formatted?.inputs !== undefined) writeRecord(ROOT, INPUTS_RECORD, formatted.inputs);
