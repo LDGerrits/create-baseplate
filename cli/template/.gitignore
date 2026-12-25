@@ -20,6 +20,8 @@
 /*/base/.baseplate/tooling/hooks/generated.ts
 /*/base/.baseplate/tooling/hooks/guard-commands.test.ts
 /*/base/.baseplate/tooling/hooks/guard.ts
+/*/base/.baseplate/tooling/hooks/kills.test.ts
+/*/base/.baseplate/tooling/hooks/kills.ts
 /*/base/.baseplate/tooling/hooks/language-server.test.ts
 /*/base/.baseplate/tooling/hooks/language-server.ts
 /*/base/.baseplate/tooling/hooks/luau-problems.test.ts

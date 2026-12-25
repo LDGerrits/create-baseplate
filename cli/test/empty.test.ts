@@ -289,7 +289,8 @@ for (const { value: language } of languages) {
 		const text = composeAgents(agents, model, generatedAgents(dir, model, "coin-rush"));
 		assert.match(text, /^# coin-rush\n/);
 		const headings = [...text.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
-		assert.deepEqual(headings.slice(0, 5), [
+		assert.deepEqual(headings.slice(0, 6), [
+			"The game",
 			"Look it up, don't recall it",
 			"Checking your work",
 			"Skills",
