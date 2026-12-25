@@ -1,6 +1,6 @@
 ---
 name: write-tests
-description: Write or run this game's tests. Use when adding a spec, an end-to-end test or an engine spec, when a test fails, or when choosing between r-engine and real Studio.
+description: Write or run this game's tests. Use when deciding whether a change needs a test, when adding a spec, an end-to-end test or an engine spec, when a test fails, or when choosing between r-engine and real Studio.
 ---
 
 # Write tests
@@ -18,6 +18,24 @@ When the two disagree, the real engine is right.
 <!-- when: starter=false -->
 Tests run in **r-engine**, an emulated Roblox engine: `mise run test`, a few seconds, offline; `mise run check` runs it. `mise run test <regex>` runs only the specs whose path matches; `mise run test -t <regex>` runs the tests whose name matches.
 <!-- end -->
+
+## Which tests to keep
+
+Most changes need no new test, and that is a normal outcome. Showing that a change works is something else: do that the quickest way, with `mise run play`, `mise run render`, a story's picture or a throwaway spec, and delete the spec. For a bug, see it happen before you fix it, and see it gone after. <!-- when: starter=true -->
+Most changes need no new test, and that is a normal outcome. Showing that a change works is something else: do that the quickest way, with `mise run play` or a throwaway spec, and delete the spec. For a bug, see it happen before you fix it, and see it gone after. <!-- when: starter=false -->
+
+Keep a new test, for new code or a bug, only when both hold:
+
+1. It catches a mistake someone could really make, and that the types, the linters and the tests there are would miss.
+2. Players would notice, and you would drop other work to fix it. Or it guards something serious: saved data, purchases and currency, trades, what the server must refuse, what other players may see.
+
+Extend before you add: first a case in the test that already covers the code, then a new `it`, and a new file last. Test it at one level, the lowest that fails.
+
+Leave out:
+
+- Looks, wording and order, and the timing and thresholds of how something feels.
+- What the types guarantee, and that a pure function gives the same answer twice.
+- More rows that take the same branch. A check over a whole catalogue, such as every part or every model, is worth keeping: new content is what breaks it.
 
 ## Running in r-engine
 
@@ -57,10 +75,6 @@ A module keeps its state between tests: to start each test fresh, call `jest.res
 - The client finds a remote by name: Remo creates each as a `RemoteEvent` or `RemoteFunction` named `<namespace>.<name>` inside its own package, so search for it: `ReplicatedStorage:FindFirstChild("dailyReward.claim", true)`. <!-- when: language=luau -->
 - The client finds a remote by name: Flamework creates a network file's remotes in a folder under `ReplicatedStorage` whose name ends in `/<file>@<Network>` (`/daily-reward-network@DailyRewardNetwork`), one child per event. <!-- when: language=typescript -->
 <!-- end -->
-
-## After a bug
-
-See the bug happen before you fix it, and see it gone after, the quickest way: `mise run play`, or a throwaway test. Most bugs need no test of their own. Keep one when the bug broke a rule the game relies on, such as what a purchase costs or what gets saved, and it could come back unnoticed. Then add the case to the test that already covers that code, before writing a new one.
 
 ## When a test fails
 

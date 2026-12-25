@@ -11,7 +11,16 @@ description: Tests that run offline in seconds, which kind to write, and where t
 | A player's action through the real server and remotes | End-to-end test | `tests/e2e/<feature>.luau` |
 | Something r-engine can't answer, such as whether a product ID exists | Engine spec | `<name>.engine.spec.ts` or `<Name>.engine.spec.luau` |
 
-To see a change working rather than keep it working, [play the game](/play/).
+## Which tests to keep
+
+Most changes need no new test. To see that a change works, [play the game](/play/), look at a picture, or use a test you delete afterwards. The `write-tests` skill has your agent keep a new one only when both hold:
+
+- It catches a realistic mistake that the types, the linters and the other tests miss.
+- Players would notice and you'd drop other work to fix it, or it guards something serious: saved data, purchases and currency, trades, what the server must refuse, or what other players may see.
+
+It extends a test before it adds one, and leaves out looks, wording and how a feature feels. To hold your game to another bar, change the skill: an upgrade keeps your edits.
+
+## How they run
 
 End-to-end tests run on simulated time, so waiting a minute for a coin takes no real time.
 

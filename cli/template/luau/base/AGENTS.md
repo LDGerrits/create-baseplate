@@ -35,8 +35,8 @@ What you remember of Luau's type system, this project's libraries and the Roblox
 
 Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 
-- `write-tests`: a spec, an end-to-end test or an engine spec, or a test that fails. <!-- when: starter=true -->
-- `write-tests`: a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
+- `write-tests`: whether a change needs a test, a spec, an end-to-end test or an engine spec, or a test that fails. <!-- when: starter=true -->
+- `write-tests`: whether a change needs a test, a spec, or a test that fails. <!-- when: starter=false, jestSpecs=true -->
 - `build-ui`: a component, a screen or the UI root; restyling; UI that looks wrong. <!-- when: starter=true -->
 - `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.
 - `drive-studio`: what `mise run play` can't answer: playing in real Studio, its output, a screenshot.
@@ -64,9 +64,9 @@ The server takes what clients send only through Remo remotes ([Remo](https://git
 
 ## Tests
 
-`mise run test` runs them offline in r-engine, an emulated Roblox engine, in a few seconds. Pick the kind by what you test:
+`mise run test` runs them offline in r-engine, an emulated Roblox engine, in a few seconds. Most changes need no new one: the `write-tests` skill says which to keep. Pick the kind by what you test:
 
-- A module's logic: a spec, `<Name>.spec.luau` beside the code, with Jest from `ReplicatedStorage.DevPackages.JestGlobals`.
+- A rule in the code: a spec, `<Name>.spec.luau` beside the code, with Jest from `ReplicatedStorage.DevPackages.JestGlobals`.
 - A client's request through the real server and remotes: an end-to-end test, `tests/e2e/<feature>.luau`.
 - What r-engine doesn't emulate (it names the member, or a wait never ends) or real DataStore limits: an engine spec, `<Name>.engine.spec.luau`, run in real Roblox by `mise run test:engine`.
 
