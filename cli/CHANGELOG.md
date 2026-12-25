@@ -1,5 +1,24 @@
 # create-baseplate
 
+## 0.12.0
+
+### Minor Changes
+
+- d885db8: **`git push` runs the whole check first** (`mise run check --all`), on exactly what is pushed. While you work on a TypeScript game, `mise run check` and the hooks at the end of a turn and on a commit now run only the specs that import something that changed, however far, so a check of a big game takes seconds and the push catches the rest. A push waits for nothing when the whole check passed on that commit before, in any worktree, or when it brings only Markdown, a tag or a deleted branch. A Luau game's check always runs every spec, so its pushes seldom wait.
+  
+  You can skip it with `git push --no-verify`; agents can't. Git LFS's own push hook still runs.
+
+### Patch Changes
+
+- 8c3ead9: An agent hears less of what its next edit settles by itself: after an edit, the hook no longer reports an import of a file that isn't written yet, or a name that nothing uses yet. The check still does when the agent stops, commits or pushes. A TypeScript game's `AGENTS.md` names the words Luau and roblox-ts keep for themselves, such as `next` and `string`, and the message about one says what to do. And `mise run test <filter>` that matches nothing names the nearest specs and end-to-end tests.
+- ef193e8: Agents can no longer turn Baseplate's hooks off without asking you. The guard refuses a change to what starts them (`.agents/hooks/run` and its Windows twins, and Baseplate's `.githooks/pre-commit`), and a change of an agent tool's settings that takes one of them out or sets `disableAllHooks` or its like. Adding hooks and permissions stays allowed, and so do your own files in those folders. When a command changes the hooks or `.baseplate/tooling/` in a way the guard can't see beforehand, such as from a Python script, the agent is told to undo it.
+- 8d7a0d2: In a roblox-ts game, two files that import each other now fail the check. The rule for it, `import-x/no-cycle`, was on but only followed `.js` files. A game that has its own `eslint.config.ts` adds `"import-x/extensions": [".ts", ".tsx"]` to its `settings`.
+  
+  Linting is faster too: the rule that keeps server and client code apart no longer works out its folders again for every file, and `no-unsafe-enum-assignment` is off. It was among the slowest rules and only looks at TypeScript's own `enum`, not Roblox's; turn it on in `eslint.config.ts` if your game has any. All of a game of 700 files takes 11.6 seconds to lint where it took 13.1.
+- f3f3fb3: In a TypeScript game, the check lints files that only import something you changed with just the rules that this can matter to, up to a fifth less work for it when much of the game imports that. And an unused name is reported again when a folder above the game has `.d.` in its name, such as a home folder `a.d.smith`: ESLint took every file there for a declaration file, so the check passed there and failed in CI.
+- 5ca5c4a: A big game's specs are divided over the engines by how much work each one is, not by name, so the time they take no longer jumps about when you add, remove or rename one. The first run in a clone still divides them by name; it notes what each spec costs, for every worktree. How many engines run also follows that work, so a few heavy specs are shared too. In a game with 66 spec files, `mise run test` takes 6 seconds where it took 7 to 10.
+- b192626: The `write-tests` skill says which tests to keep, where it only said how to write them, so agents added one for almost every module. A new test stays only when it catches a realistic mistake that nothing else does, and one that players would notice or that touches something serious, such as saved data, purchases, or what the server must refuse. Agents show that a change works by playing it or with a throwaway test, and add a case to a test there is before they write a new one.
+
 ## 0.11.0
 
 ### Minor Changes
