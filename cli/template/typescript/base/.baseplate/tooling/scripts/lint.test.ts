@@ -98,3 +98,36 @@ test("the check's lint looks at what can have changed, and finds what a change d
 		fs.rmSync(looked, { force: true });
 	}
 });
+
+test("a folder above the game with .d. in its name hides no unused name", () => {
+	const above = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "a.d.smith-")));
+	const root = path.join(above, "game");
+	try {
+		fs.mkdirSync(path.join(root, "src"), { recursive: true });
+		fs.symlinkSync(path.join(GAME, "node_modules"), path.join(root, "node_modules"), "junction");
+		fs.writeFileSync(path.join(root, "package.json"), '{ "type": "module" }');
+		fs.writeFileSync(path.join(root, "tsconfig.json"), '{ "include": ["src"] }');
+		fs.writeFileSync(
+			path.join(root, "eslint.config.js"),
+			`import tseslint from "typescript-eslint";
+export default [{
+	files: ["**/*.ts"],
+	languageOptions: { parser: tseslint.parser },
+	plugins: { "@typescript-eslint": tseslint.plugin },
+	rules: { "@typescript-eslint/no-unused-vars": "error" },
+}];
+`,
+		);
+		fs.writeFileSync(path.join(root, "src/coins.ts"), "const coins = 1;\nexport const shop = 2;\n");
+		fs.writeFileSync(path.join(root, "src/types.d.ts"), "declare const coins: number;\n");
+		const { stdout, stderr } = spawnSync(process.execPath, [path.join(import.meta.dirname, "lint.ts")], {
+			cwd: root,
+			encoding: "utf8",
+			env: { ...withoutGit, BASEPLATE_ESLINT_SERVER: "0" },
+		});
+		assert.equal(stderr, "");
+		assert.match(stdout.replaceAll("\\", "/"), /^src\/coins\.ts:1 .*no-unused-vars\n\n✖ 1 problem\n$/);
+	} finally {
+		fs.rmSync(above, { recursive: true, force: true });
+	}
+});

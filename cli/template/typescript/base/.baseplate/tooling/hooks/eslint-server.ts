@@ -9,11 +9,16 @@ import { gameModel } from "../lib/game.ts";
 /** Which fixes a lint makes: those of an edit, those of the check, or none. */
 export type Fixes = "edit" | "check" | "none";
 
+/**
+ * Which rules: every one, those that what a file imports can matter to, or those that look further than a file and what
+ * it imports.
+ */
+export type Part = "all" | "imports" | "further";
+
 interface Request {
 	files: string[];
 	fixes?: Fixes;
-	/** Only the rules that look further than a file and what it imports. */
-	further?: boolean;
+	part?: Part;
 	/** End, to make room for the server of another game or worktree. */
 	leave?: boolean;
 }
@@ -35,7 +40,7 @@ export interface Lint {
 
 export type Reply = Lint | { stale: true } | { error: string };
 
-type Linter = (files: string[], fixes: Fixes, further: boolean) => Promise<Lint>;
+type Linter = (files: string[], fixes: Fixes, part: Part) => Promise<Lint>;
 
 /** Gives the linter's types the text these files have now. False when only a new linter would see it. */
 type Refresh = (files: string[]) => Promise<boolean>;
@@ -64,6 +69,46 @@ export const looksFurther = (rule: string) =>
 	rule === "import-x/no-unused-modules" ||
 	!/^([^/]+|(@typescript-eslint|roblox-ts|react-hooks|react-x|jest|import-x)\/[^/]+)$/.test(rule);
 
+export interface Config {
+	rules?: Record<string, unknown[]>;
+	plugins?: Record<string, { rules?: Record<string, Rule> } | undefined>;
+}
+
+interface Rule {
+	create?: (context: object) => unknown;
+	meta?: { docs?: { requiresTypeChecking?: boolean } };
+}
+
+/** Whether what a rule says of a file comes from that file's own text. */
+export function looksInside(rule: string, config: Config): boolean {
+	if (/^([^/]+|react-hooks\/[^/]+)$/.test(rule)) return true;
+	const [, plugin = "", name = ""] = /^(roblox-ts|jest)\/(.+)$/.exec(rule) ?? [];
+	const meta = config.plugins?.[plugin]?.rules?.[name]?.meta;
+	return meta !== undefined && meta.docs?.requiresTypeChecking !== true;
+}
+
+const skips = (part: Part, rule: string, config: Config) =>
+	part === "imports" ? looksInside(rule, config) : part === "further" && !looksFurther(rule);
+
+/**
+ * Typescript-eslint takes every file below a folder such as `/home/a.d.smith/` for a declaration file, in which it
+ * leaves unused names alone. Its rules get a path from the game's root there.
+ */
+function hideRoot(root: string, config: Config) {
+	if (!/\.d\./.test(root)) return;
+	for (const rule of Object.values(config.plugins?.["@typescript-eslint"]?.rules ?? {})) {
+		const { create } = rule;
+		if (create === undefined || hidden.has(rule)) continue;
+		hidden.add(rule);
+		rule.create = (context) => {
+			const { filename } = context as { filename: string };
+			const from = path.relative(root, filename);
+			return create(from.startsWith("..") ? context : Object.create(context, { filename: { value: from } }));
+		};
+	}
+}
+const hidden = new WeakSet<Rule>();
+
 /** ESLint in this process: `lint` applies the fixes that an edit, or the check, may make. */
 export async function createLinter() {
 	const { ESLint } = await import("eslint");
@@ -78,27 +123,29 @@ export async function createLinter() {
 		warnIgnored: false,
 	};
 	const eslint = new ESLint(options);
-	const furtherLinters = new Map<string, typeof eslint>();
-	const rulesOf = async (files: string[]) => {
-		const configs = new Map<object, string[]>();
-		for (const file of files) {
-			const config = (await eslint.calculateConfigForFile(file)) as { rules?: Record<string, unknown[]> } | undefined;
-			if (config !== undefined) configs.set(config, [...(configs.get(config) ?? []), file]);
-		}
-		return [...configs].map(([{ rules = {} }, of]: [{ rules?: Record<string, unknown[]> }, string[]]) => ({
-			files: of,
-			rules: Object.keys(rules).filter((rule) => rules[rule]?.[0] !== 0),
-		}));
+	const partLinters = new Map<string, typeof eslint>();
+	const root = process.cwd();
+	const configOf = async (file: string) => {
+		const config = (await eslint.calculateConfigForFile(file)) as Config | undefined;
+		if (config !== undefined) hideRoot(root, config);
+		return config;
 	};
-	const lint: Linter = async (files, fixes, further) => {
+	const rulesOf = ({ rules = {} }: Config) => Object.keys(rules).filter((rule) => rules[rule]?.[0] !== 0);
+	const lint: Linter = async (files, fixes, part) => {
 		making = fixes;
 		fixed = new Set();
-		const configs = await rulesOf(files);
+		const configs = new Map<Config, string[]>();
+		for (const file of files) {
+			const config = await configOf(file);
+			if (config !== undefined) configs.set(config, [...(configs.get(config) ?? []), file]);
+		}
 		let linter = eslint;
-		if (further) {
-			const others = [...new Set(configs.flatMap(({ rules }) => rules))].filter((rule) => !looksFurther(rule)).sort();
+		if (part !== "all") {
+			const others = [
+				...new Set([...configs.keys()].flatMap((one) => rulesOf(one).filter((rule) => skips(part, rule, one)))),
+			].sort();
 			linter =
-				furtherLinters.get(others.join()) ??
+				partLinters.get(others.join()) ??
 				new ESLint({
 					...options,
 					overrideConfig: {
@@ -107,7 +154,7 @@ export async function createLinter() {
 						linterOptions: { reportUnusedDisableDirectives: "off" },
 					},
 				});
-			furtherLinters.set(others.join(), linter);
+			partLinters.set(others.join(), linter);
 		}
 		const results = files.length === 0 ? [] : await linter.lintFiles(files);
 		await ESLint.outputFixes(results);
@@ -118,7 +165,7 @@ export async function createLinter() {
 			})),
 			fixed: [...fixed],
 			rewrote: results.flatMap(({ filePath, output }) => (output === undefined ? [] : [filePath])),
-			further: configs.flatMap(({ files: of, rules }) => (rules.some(looksFurther) ? of : [])),
+			further: [...configs].flatMap(([config, of]) => (rulesOf(config).some(looksFurther) ? of : [])),
 		};
 	};
 	// Typescript-eslint keeps the program of its project service and doesn't watch the disk: it learns a file's new
@@ -139,7 +186,11 @@ export async function createLinter() {
 		}
 		return true;
 	};
-	return { lint, refresh, load: (file: string): Promise<unknown> => eslint.calculateConfigForFile(file) };
+	return {
+		lint,
+		refresh,
+		load: (file: string): Promise<unknown> => eslint.calculateConfigForFile(file),
+	};
 }
 
 interface LanguageConfig {
@@ -374,7 +425,7 @@ export async function serve({
 	/** Takes its turn again for each group of a check's files, so an edit made meanwhile waits for one group, not for all. */
 	async function lint(text: string): Promise<Reply> {
 		try {
-			const { files, fixes = "edit", further = false } = JSON.parse(text) as Request;
+			const { files, fixes = "edit", part = "all" } = JSON.parse(text) as Request;
 			const asked = new Set(files);
 			const covered = (file: string) => asked.has(file) || files.some((one) => file.startsWith(`${one}/`));
 			const lints: Lint[] = [];
@@ -382,7 +433,7 @@ export async function serve({
 				const stale = await inTurn(async () => {
 					const before = (await takeIn(group, covered)) ?? (lints.length > 0 ? snapshot() : undefined);
 					if (before === undefined) return true;
-					const linted = await linter(group, fixes, further);
+					const linted = await linter(group, fixes, part);
 					lints.push(linted);
 					const rewrote = new Set(linted.rewrote.map((file) => path.relative(root, file).split(path.sep).join("/")));
 					const now = snapshot();
