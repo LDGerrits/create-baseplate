@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import { findGui, parseAction, pointOf } from "./play-actions.ts";
 
@@ -57,4 +61,72 @@ test("a point is two whole numbers", () => {
 	assert.deepEqual(pointOf("480,270"), [480, 270]);
 	assert.deepEqual(pointOf("480 , 270"), [480, 270]);
 	assert.equal(pointOf("Buy 2,3"), undefined);
+});
+
+/** What a press on `target` misses by in the GUI that `build` makes in `screen`, or "pressed". */
+function pressOn(target: string, build: string): string {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "play-actions-"));
+	try {
+		const harness = path.join(dir, "press.luau");
+		fs.writeFileSync(
+			harness,
+			`return function()
+	local screen = Instance.new("ScreenGui")
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	local function add(class, name, parent, x, y, width, height, text)
+		local gui = Instance.new(class)
+		gui.Name, gui.Position, gui.Size = name, UDim2.fromOffset(x, y), UDim2.fromOffset(width, height)
+		if class ~= "Frame" then gui.Text = text or "" end
+		gui.Parent = parent
+		return gui
+	end
+	${build}
+	screen.Parent = game:GetService("Players").LocalPlayer.PlayerGui
+	for _ = 1, 3 do task.wait() end
+	local found, _, why = (function() ${findGui(target, true)} end)()
+	print("press: " .. (if found then "pressed" else tostring(why)))
+end`,
+		);
+		const run = spawnSync("r-engine", ["run", "--harness", harness, "--seconds", "0.5", "--offline"], {
+			encoding: "utf8",
+		});
+		return /"press: (.*?)"/.exec(run.stdout)?.[1] ?? `${run.error ?? ""}${run.stdout}${run.stderr}`;
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+test("a clear button laid over a drawing takes the press meant for the drawing's label", () => {
+	const area = `
+		local area = add("Frame", "Area", screen, 100, 100, 200, 60)
+		local look = add("Frame", "Look", area, 0, 0, 200, 60)
+		add("TextLabel", "Label", look, 20, 10, 160, 40, "New pet")`;
+	const touch = `add("TextButton", "Touch", area, -6, -6, 212, 72)`;
+	assert.equal(pressOn("New pet", `${area}\n${touch}`), "pressed");
+	assert.equal(pressOn("Look", `${area}\n${touch}`), "pressed");
+	assert.equal(
+		pressOn("New pet", `${area}\n${touch}\nadd("TextButton", "Star", area, 180, 0, 20, 20)`),
+		"pressed",
+		"with another button in its corner",
+	);
+	assert.equal(
+		pressOn("New pet", `${area}\n${touch}\nadd("TextButton", "Panel", screen, 0, 0, 900, 500).ZIndex = 5`),
+		"is covered by Panel",
+		"under another part of the screen",
+	);
+});
+
+test("a button that isn't there for what it covers keeps the press from it", () => {
+	const shop = `
+		local shop = add("Frame", "Shop", screen, 100, 100, 300, 200)
+		add("TextLabel", "Title", shop, 0, 0, 300, 40, "Pets")
+		add("TextButton", "Buy", shop, 50, 100, 200, 50, "Buy")`;
+	assert.equal(pressOn("Pets", shop), "pressed");
+	assert.equal(
+		pressOn("Pets", `${shop}\nadd("TextButton", "Close", shop, 140, 5, 30, 30, "X")`),
+		"is covered by Close (X)",
+	);
+	const backdrop = `${shop}\nadd("TextButton", "Backdrop", screen, 0, 0, 900, 500)`;
+	assert.equal(pressOn("Pets", backdrop), "is covered by Backdrop");
+	assert.equal(pressOn("Buy", backdrop), "is covered by Backdrop");
 });
