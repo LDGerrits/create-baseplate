@@ -205,9 +205,9 @@ test("the zones keep each side's code from importing the other's, by mount", () 
 	assert.deepEqual(
 		zones.map(({ target, from }) => [target, from]),
 		[
-			["./src/common/**", ["./src/backend/**", "./src/frontend/**"]],
-			["./src/frontend/**", ["./src/backend/**"]],
-			["./src/backend/**", ["./src/frontend/**"]],
+			["./src/common", ["./src/backend", "./src/frontend"]],
+			["./src/frontend", ["./src/backend"]],
+			["./src/backend", ["./src/frontend"]],
 		],
 	);
 });
@@ -227,6 +227,5 @@ test("a folder mounted with another side inside a mounted folder is not part of 
 	assert.equal(matches(shared.from, "out/server/Main.ts"), true, "shared code can't import it");
 	assert.equal(matches(shared.from, "out/server/api/Route.ts"), false, "shared again inside it");
 	assert.equal(matches(shared.from, "out/Net.ts"), false);
-	assert.equal(matches(api.target, "out/server/api/Route.ts"), true, "a shared folder inside it is a zone of its own");
-	assert.equal(matches(api.target, "out/server/Main.ts"), false);
+	assert.equal(api.target, "./out/server/api", "a shared folder inside it is a zone of its own");
 });

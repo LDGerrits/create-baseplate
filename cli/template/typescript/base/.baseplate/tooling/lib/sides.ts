@@ -133,15 +133,23 @@ const ownFiles = (mounts: Mount[], side: Side, folder: string) =>
 			.map((mount) => mount.path.slice(folder.length + 1).split("/")),
 	);
 
+/** The folders themselves, unless a glob leaves part of one out: the rule compiles its globs again for each file. */
+function asFolders(globs: string[]): string[] {
+	const folders = globs.map((glob) => glob.replace(/\/\*\*$/, ""));
+	return folders.some((folder) => /[*?!()[\]{}]/.test(folder)) ? globs : folders;
+}
+
 export function sideZones(game: Pick<SideGame, "mounts">) {
 	const folders = (side: Side) => foldersOf(game.mounts, side);
 	return ZONES.flatMap(({ target, from, message }) => {
-		const forbidden = from.flatMap((side) => folders(side).flatMap((folder) => ownFiles(game.mounts, side, folder)));
+		const forbidden = asFolders(
+			from.flatMap((side) => folders(side).flatMap((folder) => ownFiles(game.mounts, side, folder))),
+		);
 		const byMount =
 			forbidden.length === 0
 				? []
 				: folders(target).flatMap((folder) => {
-						const own = ownFiles(game.mounts, target, folder);
+						const own = asFolders(ownFiles(game.mounts, target, folder));
 						const [only] = own;
 						return own.length === 0
 							? []

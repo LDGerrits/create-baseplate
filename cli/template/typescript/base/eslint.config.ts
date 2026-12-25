@@ -61,6 +61,8 @@ export default defineConfig(
 		plugins: { "import-x": importX },
 		settings: {
 			"import-x/resolver-next": [createTypeScriptImportResolver()],
+			// Without it no-cycle follows only .js files.
+			"import-x/extensions": [".ts", ".tsx"],
 			"react-x": { importSource: "@rbxts/react", version: "17.0.2" },
 		},
 		rules: {
@@ -82,6 +84,8 @@ export default defineConfig(
 			"@typescript-eslint/no-extraneous-class": "off",
 			// `for (const _ of $range(1, 3))` repeats something three times.
 			"@typescript-eslint/no-unused-vars": ["error", { varsIgnorePattern: "^_$" }],
+			// Slow, and only for TypeScript's own enums. Turn it on if the game has any.
+			"@typescript-eslint/no-unsafe-enum-assignment": "off",
 			"react-x/set-state-in-effect": "off",
 			// Flags setters in an Event table, such as Activated, as if they ran during render.
 			"react-x/set-state-in-render": "off",
