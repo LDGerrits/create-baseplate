@@ -7,7 +7,9 @@ Baseplate works with Claude Code, Codex, Cursor, GitHub Copilot and Gemini CLI. 
 
 ## AGENTS.md
 
-Every game has an `AGENTS.md`, which every one of those tools reads. It holds what the code can't show: where code goes, how the libraries are used, which kind of test fits what. It also tells the agent where to look things up instead of guessing, since the Roblox API changes faster than any model's training.
+Every game has an `AGENTS.md`, which every one of those tools reads. It holds what the code can't show: what the game is, where code goes, how the libraries are used, which kind of test fits what. It also tells the agent where to look things up instead of guessing, since the Roblox API changes faster than any model's training.
+
+It opens with a place for what your game is: who plays it, and what you never give up, such as your bar for quality. Fill it in, or ask your agent to: it is how every agent, yours or somebody else's, learns it.
 
 ## The check
 
@@ -26,7 +28,7 @@ The hooks run the check so the agent never has to remember to.
 
 - **After each edit**, the file is formatted and its problems go straight back to the agent. What the hook has no time for, on a busy machine, it checks with the next edit.
 - **Before the agent finishes**, the check runs. If it fails, the agent gets the errors and fixes them. If it takes longer than a hook may, it goes on in the background, and the agent hears that this is no failure.
-- **Before a command or edit**, a guard stops what only you should decide: publishing, touching the live game's data, printing `.env`, or skipping the check. It tells the agent why, and what to do instead.
+- **Before a command or edit**, a guard stops what only you should decide: publishing, touching the live game's data, printing `.env`, skipping the check, or killing processes by name, which on a machine with several agents can hit another's. It tells the agent why, and what to do instead.
 - **On every commit**, the check runs on what's being committed, whoever commits.
 - **Before a push**, the whole check runs (`mise run check --all`) on exactly what's being pushed, unless it passed on that before. It can take a minute in a big game. In a TypeScript game, the check of a commit or a finished turn looks only at what a change can affect, and runs only the specs that import something that changed, however far; a test that breaks some other way, such as through the clock or what another spec left behind, stops the push. A push of only Markdown or tags, or one that deletes a branch, waits for nothing. You can skip it with `git push --no-verify`; agents can't.
 

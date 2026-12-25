@@ -4,6 +4,7 @@ import { type GameSettings, gameSettings, RECORD_FILE } from "../lib/game.ts";
 import { checkKnownRaised, checkOffAdded } from "../lib/rules.ts";
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
 import { generatedFiles, TYPESCRIPT } from "./generated.ts";
+import { KILLS_BY_NAME, killsByName } from "./kills.ts";
 import { hookCommandReason, hookEditReason, hookFiles } from "./own-hooks.ts";
 import {
 	commandOf,
@@ -140,6 +141,7 @@ function checkCommand(
 			: "Publishing replaces the game players join. Only a person publishes, from Studio: tell the user it's ready.";
 	}
 	if (everywhere.some(showsSecret)) return SECRET;
+	if (killsByName(everywhere)) return KILLS_BY_NAME;
 	if (!settings.template && everywhere.some((one) => writesTooling(one, root))) {
 		return ".baseplate/ is Baseplate's: its tooling, which `mise run upgrade` replaces whole, and its records. Leave it as it is; to change what the check does, ask the user.";
 	}

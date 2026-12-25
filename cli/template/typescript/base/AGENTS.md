@@ -2,6 +2,11 @@
 
 A Roblox game in TypeScript: roblox-ts compiled by Sloptor, placed in the game by Rojo, with Flamework for services and controllers and React for the UI. The code runs as Luau, not JavaScript (see roblox-ts is not JavaScript).
 
+## The game
+<!-- kit -->
+
+Not filled in yet: who plays it, and what is never given up. Offer to write it here, in a few lines, from what the user asks for.
+
 ## Look it up, don't recall it
 <!-- kit -->
 
@@ -26,6 +31,7 @@ What you remember of roblox-ts, this project's libraries and the Roblox API is l
 - **To look at one thing your code makes**, a model or an effect, don't play until it shows up: `mise run render --script build/look.luau` pictures what that script builds with the game's modules, and `--moments 6` how it moves. So `render` to look at a thing, `play` to try the game, a test for numbers. <!-- when: starter=true -->
 - For one question, narrower commands answer sooner: `mise run compile` for type errors, `mise run lint <files>` for the linters' problems, `mise run test shop` for the specs and end-to-end tests whose path matches (`-t <name>` for one test by name), `mise run ui --filter <name>` for one story's picture. <!-- when: starter=true -->
 - For one question, narrower commands answer sooner: `mise run compile` for type errors, `mise run lint <files>` for the linters' problems. <!-- when: starter=false -->
+- When a rule in this file is in the way of the task, say so and ask the user: don't break it quietly, and don't bend the task around it.
 - A check or test that says it didn't finish has neither failed nor passed: the machine was busy. Change nothing for it, and run it again.
 - If a tool isn't found, run it as `mise x -- <tool>`. When a task won't start or the setup looks broken, run `mise run doctor` first: it prints the command that fixes each problem.
 - The tasks run Baseplate's tooling, in `.baseplate/tooling/`: read it when a check's message isn't enough, but don't change it (a hook stops edits there, and `mise run upgrade` replaces it whole). To change what the game checks, ask the user: a task can be overridden in `mise.toml`.
@@ -45,6 +51,8 @@ Before the work a skill covers, read it: `.agents/skills/<name>/SKILL.md`.
 - `improve-performance`: something slow: lag, dropped frames, a costly script, screen or map.
 - `upgrade`: a new create-baseplate, a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update. <!-- when: starter=true -->
 - `upgrade`: a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update. <!-- when: starter=false -->
+
+What only one feature needs goes in a skill too, not in this file: `.agents/skills/<name>/SKILL.md`, a line in this list, and a rule in `.claude/rules/<name>.md` whose `paths` are the feature's folders, as the rules there have. Without the rule, nothing brings the skill up.
 
 ## Where code goes
 
