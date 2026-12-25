@@ -16,7 +16,8 @@ export const ACTIONS = `  "wait 2"              let 2 seconds of the game pass
   "key W 1.5"           hold a key (an Enum.KeyCode name) for 1.5 seconds; "key Space" taps it
   "key W+Space 1.5"     hold both at once
   "click Buy"           click the button or label named Buy or showing the text Buy, else the one
-                        button with Buy in its text, such as Buy for 25 coins
+                        button with Buy in its text, such as Buy for 25 coins. Shop.Buy is the Buy
+                        in Shop
   "click 480,270"       click a point on the screen
   "drag Knob 600,270"   press the mouse on Knob, or on a point, move it to 600,270 and let go
   "press Knob"          press the mouse on Knob, or on a point, and hold it down
@@ -25,7 +26,8 @@ export const ACTIONS = `  "wait 2"              let 2 seconds of the game pass
   "release"             let the mouse go where it is
   "touch Coin"          put your character on a part or model in the Workspace, firing its Touched
   "type hello"          type into the focused text box
-  "shot shop"           save a picture, as build/play/shop.png
+  "shot shop"           save a picture, as build/play/shop.png: it stays until a run takes shop
+                        again, while every run replaces end.png and all.png
   "server <code>"       run Luau on the server and print what it returns; it can wait
   "client <code>"       the same on the client`;
 
@@ -162,15 +164,18 @@ local function visible(gui)
 	end
 	return true
 end
+local function isNamed(gui)
+	return string.sub("." .. gui:GetFullName(), -#want - 1) == "." .. want
+end
 -- A screen's frame often shares its button's name, so a button wins.
 local button, labelled, named, containing, there = nil, nil, nil, {}, {}
 for _, gui in player.PlayerGui:GetDescendants() do
 	if gui:IsA("GuiObject") and visible(gui) then
 		local text = (gui:IsA("TextButton") or gui:IsA("TextLabel")) and gui.Text or nil
-		if gui.Name == want and not named then named = gui end
+		if isNamed(gui) and not named then named = gui end
 		if text == want and not labelled then labelled = gui end
 		if gui:IsA("GuiButton") then
-			if (gui.Name == want or text == want) and not button then button = gui end
+			if (isNamed(gui) or text == want) and not button then button = gui end
 			if text and string.find(string.lower(text), string.lower(want), 1, true) then table.insert(containing, gui) end
 			table.insert(there, text and text ~= "" and text or gui.Name)
 		end

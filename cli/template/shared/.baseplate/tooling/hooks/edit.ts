@@ -12,7 +12,7 @@ import { outputOf } from "./output.ts";
 import { hookChangesNote, hookFiles } from "./own-hooks.ts";
 import { commandOf, isShell, namedFiles, type Payload, patchOf, readPayload, sessionOf, startOf } from "./payload.ts";
 import { contextOutput, type Format, formatArg, projectRoot } from "./project.ts";
-import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { filesShown, lookedNote, newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
 import { keepUnchecked, takeUnchecked } from "./unchecked.ts";
 import {
 	changesTree,
@@ -121,18 +121,22 @@ export function answerInTime(found: () => string[], notes: string[]) {
 }
 
 /**
- * The skills to name for these written files. Claude Code, Cursor and Copilot load the path rules in
- * .claude/rules (and their copies) themselves, but only when their own tools touch a file: a file a
- * shell command wrote (`cat > file <<EOF`) loads none, and Codex and Gemini CLI have no such rules.
+ * The skills to name for these written files and for those a shell command shows. Claude Code, Cursor and Copilot
+ * load the path rules in .claude/rules (and their copies) themselves, but only when their own tools touch a file: a
+ * shell command (`cat file`, `cat > file <<EOF`) loads none, and Codex and Gemini CLI have no such rules.
  */
 function skillNotes(root: string, files: string[], payload: Payload): string[] {
 	const shell = isShell(payload);
 	if (!shell && !CODEX && FORMAT !== "gemini") return [];
-	const read = shell ? skillsRead(commandOf(payload) ?? "") : [];
-	const notes = newSkills(root, files, sessionOf(payload), read);
-	if (notes.length === 0) return [];
+	const command = shell ? (commandOf(payload) ?? "") : "";
+	const read = skillsRead(command);
+	const session = sessionOf(payload);
+	const wrote = newSkills(root, files, session, read);
+	const looked = newSkills(root, filesShown(command, root, startOf(payload)), session, read, true);
+	if (wrote.length + looked.length === 0) return [];
 	const readBefore = new Set(skillsReadIn(payload.transcript_path));
-	return notes.filter((skill) => !readBefore.has(skill)).map(skillNote);
+	const unread = (skill: string) => !readBefore.has(skill);
+	return [...wrote.filter(unread).map(skillNote), ...looked.filter(unread).map(lookedNote)];
 }
 
 export interface Edit {

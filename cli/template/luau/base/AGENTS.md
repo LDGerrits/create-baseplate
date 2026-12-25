@@ -10,7 +10,7 @@ Not filled in yet: who plays it, and what is never given up. Offer to write it h
 ## Look it up, don't recall it
 <!-- kit -->
 
-What you remember of Luau's type system, this project's libraries and the Roblox API is likely out of date or wrong. Before you use an API you aren't sure of, read the docs that match the installed versions:
+What you remember of Luau's type system, this project's libraries and the Roblox API is likely out of date or wrong. Before you use an API you aren't sure of, read the docs that match the installed versions (a new worktree has no packages until `mise run install` or another task has run):
 
 - Roblox API: search `.luau-lsp/globalTypes.d.luau` for the class or member, as luau-lsp types it. For what it does, read its page on create.roblox.com: add `.md` to a page's link for Markdown, and start from https://create.roblox.com/docs/llms.txt rather than guessing a URL.
 - Luau itself (types, generics, `--!strict`, string interpolation): https://luau.org, and https://luau.org/typecheck for the type checker.

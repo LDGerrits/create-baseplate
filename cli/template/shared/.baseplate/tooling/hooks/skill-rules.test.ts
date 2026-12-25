@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { sessionOf } from "./payload.ts";
-import { forgetSkills, newSkills, readRules, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { filesShown, forgetSkills, newSkills, readRules, skillsRead, skillsReadIn } from "./skill-rules.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 
@@ -57,7 +57,42 @@ test("finds the skills a shell command reads", () => {
 		"write-tests",
 	]);
 	assert.deepEqual(skillsRead("cat .agents/skills/{build-ui,write-tests}/SKILL.md"), ["build-ui", "write-tests"]);
+	assert.deepEqual(skillsRead('for s in build-ui write-tests; do echo "== $s"; cat .agents/skills/$s/SKILL.md; done'), [
+		"build-ui",
+		"write-tests",
+	]);
+	assert.deepEqual(skillsRead("for s in build-ui\ndo cat .agents/skills/${s}/SKILL.md; done"), ["build-ui"]);
 	assert.deepEqual(skillsRead("mise run check"), []);
+});
+
+test("a file a shell command shows names its skill before one is written, and once more if it is then unread", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "skill-rules-"));
+	try {
+		const write = (file: string, text: string) => {
+			fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+			fs.writeFileSync(path.join(root, file), text);
+		};
+		write(".claude/rules/build-ui.md", '---\npaths:\n  - "**/*.tsx"\n---\n');
+		write(".claude/rules/upgrade.md", '---\npaths:\n  - "package.json"\n---\n');
+		for (const file of ["src/ui/a.tsx", "src/ui/b.tsx", "package.json"]) write(file, "");
+		const shown = (command: string) => filesShown(command, root, root);
+		assert.deepEqual(shown("cd src && cat ui/{a,b}.tsx | head -5"), ["src/ui/a.tsx", "src/ui/b.tsx"]);
+		assert.deepEqual(shown("sed -n 1,20p src/ui/a.tsx; ls src/ui/b.tsx"), ["src/ui/a.tsx"]);
+		assert.deepEqual(shown("for f in src/ui/a.tsx; do cat $f; done"), ["src/ui/a.tsx"]);
+		assert.deepEqual(shown("cat src/ui/missing.tsx ../other.tsx; mise run ui"), []);
+		const look = (session: string, read: string[] = []) => newSkills(root, ["src/ui/a.tsx"], session, read, true);
+		assert.deepEqual(look("s1"), ["build-ui"]);
+		assert.deepEqual(look("s1"), []);
+		assert.deepEqual(newSkills(root, ["src/ui/a.tsx"], "s1"), ["build-ui"]);
+		assert.deepEqual(newSkills(root, ["src/ui/a.tsx"], "s1"), []);
+		assert.deepEqual(look("s1"), [], "written already");
+		assert.deepEqual(look("s2", ["build-ui"]), []);
+		assert.deepEqual(newSkills(root, ["src/ui/a.tsx"], "s2"), []);
+		assert.deepEqual(newSkills(root, ["package.json"], "s3", [], true), []);
+		assert.deepEqual(newSkills(root, ["package.json"], "s3"), ["upgrade"]);
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
 });
 
 test("skillsReadIn finds the skills the transcript shows read by a file tool or a shell, not those the hook's notes name", () => {
