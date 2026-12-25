@@ -20,7 +20,11 @@ export default defineConfig(
 			},
 		},
 		plugins: { "import-x": importX },
-		settings: { "import-x/resolver-next": [createTypeScriptImportResolver()] },
+		settings: {
+			"import-x/resolver-next": [createTypeScriptImportResolver()],
+			// Without it no-cycle follows only .js files.
+			"import-x/extensions": [".ts", ".tsx"],
+		},
 		rules: {
 			"import-x/no-restricted-paths": ["error", { zones: sideZones(game) }],
 			"import-x/no-cycle": "error",
