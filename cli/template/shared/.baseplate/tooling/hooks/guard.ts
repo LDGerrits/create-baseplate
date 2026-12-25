@@ -4,6 +4,7 @@ import { type GameSettings, gameSettings, RECORD_FILE } from "../lib/game.ts";
 import { checkKnownRaised, checkOffAdded } from "../lib/rules.ts";
 import { KIT_TOOLS_MOVE, kitToolsOf, miseVersions } from "../lib/tool-pins.ts";
 import { generatedFiles, TYPESCRIPT } from "./generated.ts";
+import { hookCommandReason, hookEditReason, hookFiles } from "./own-hooks.ts";
 import {
 	commandOf,
 	isShell,
@@ -428,6 +429,12 @@ export function guardReason(
 	const record = edited(RECORD_FILE);
 	const turnedOff = record === undefined ? undefined : rulesReason(record);
 	if (turnedOff !== undefined) return turnedOff;
+	if (!settings.template) {
+		const isGone = (name: string) =>
+			gone.some((file) => path.resolve(start, file).toLowerCase() === path.join(root, name).toLowerCase());
+		const hooks = hookEditReason(root, edited, isGone) ?? hookCommandReason(everywhere, root);
+		if (hooks !== undefined) return hooks;
+	}
 	const kitTools = kitToolsOf(root);
 	if (kitTools !== undefined) {
 		const mise = edited("mise.toml");
@@ -476,7 +483,8 @@ if (import.meta.main) {
 	const start = startOf(payload);
 	const root = projectRoot(start) ?? start;
 	const reason = guardReason(payload, root, start);
-	if (reason === undefined && isShell(payload)) stampShell(root);
+	if (reason === undefined && isShell(payload))
+		stampShell(root, gameSettings(root).template ? undefined : JSON.stringify(hookFiles(root)));
 	const output = guardOutput(formatArg(process.argv[2]), reason);
 	if (output !== undefined) console.log(JSON.stringify(output));
 }

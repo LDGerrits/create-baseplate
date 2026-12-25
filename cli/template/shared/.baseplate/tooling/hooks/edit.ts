@@ -9,6 +9,7 @@ import { GENERATED, TYPESCRIPT } from "./generated.ts";
 import { languageServerOn } from "./language-server.ts";
 import { seleneProblems, styluaProblems } from "./luau-problems.ts";
 import { outputOf } from "./output.ts";
+import { hookChangesNote, hookFiles } from "./own-hooks.ts";
 import { commandOf, isShell, namedFiles, type Payload, patchOf, readPayload, sessionOf, startOf } from "./payload.ts";
 import { contextOutput, type Format, formatArg, projectRoot } from "./project.ts";
 import { newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
@@ -16,6 +17,7 @@ import { keepUnchecked, takeUnchecked } from "./unchecked.ts";
 import {
 	changesTree,
 	generatedWrites,
+	hooksBefore,
 	lockTools,
 	movesFiles,
 	noteWrites,
@@ -142,7 +144,11 @@ export function readEdit(): Edit | undefined {
 	if (changesTree(command)) return undefined;
 	noteWrites(root, wrote, session);
 	const own = filesToCheck(wrote, root, root).filter((file) => fs.existsSync(path.join(root, file)));
-	const notes = skillNotes(root, wrote, payload);
+	const hooks = shell ? hooksBefore(root) : undefined;
+	const notes = [
+		...(hooks === undefined ? [] : hookChangesNote(hooks, hookFiles(root), command)),
+		...skillNotes(root, wrote, payload),
+	];
 	if (runsCheck(command)) {
 		const [those, them] = own.length === 1 ? ["file", "it"] : [`${own.length} files`, "them"];
 		if (own.length > 0) {

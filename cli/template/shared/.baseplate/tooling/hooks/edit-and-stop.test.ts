@@ -117,3 +117,27 @@ test("the next edit checks what an edit hook had no time for, once", { skip }, (
 	);
 	assert.doesNotMatch(edit("b.json", inTime), /a\.json/);
 });
+
+test("a command that changed the hooks some way the guard can't read is told so, and only then", { skip }, (t) => {
+	const { root, run } = game(t);
+	// Without a record it is the template, whose tooling is edited in place.
+	fs.writeFileSync(path.join(root, ".baseplate", "project.json"), '{"language":"luau"}\n');
+	const guard = path.join(root, ".baseplate/tooling/hooks/tooling-writes.ts");
+	const shell = (command: string, act: () => void) => {
+		const payload = { tool_name: "Bash", tool_input: { command } };
+		assert.equal(run("guard.ts", "claude", payload), "");
+		act();
+		return run("edited.ts", "claude", payload);
+	};
+	assert.equal(
+		shell("ls", () => {}),
+		"",
+	);
+	const said = shell("python3 fix.py", () => fs.appendFileSync(guard, "\n"));
+	assert.match(said, /Changed while your command ran: \.baseplate\/tooling\/hooks\/tooling-writes\.ts\./);
+	assert.equal(
+		shell("ls", () => {}),
+		"",
+		"once",
+	);
+});

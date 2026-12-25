@@ -25,6 +25,8 @@
 /*/base/.baseplate/tooling/hooks/luau-problems.test.ts
 /*/base/.baseplate/tooling/hooks/luau-problems.ts
 /*/base/.baseplate/tooling/hooks/output.ts
+/*/base/.baseplate/tooling/hooks/own-hooks.test.ts
+/*/base/.baseplate/tooling/hooks/own-hooks.ts
 /*/base/.baseplate/tooling/hooks/payload.ts
 /*/base/.baseplate/tooling/hooks/project.ts
 /*/base/.baseplate/tooling/hooks/run-windows.test.ts
