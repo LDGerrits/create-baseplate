@@ -324,15 +324,22 @@ async function touch(target: string) {
 	}
 }
 
-/** Where on the screen `target` is: a point, or the button or label with that name or text. */
-async function find(target: string): Promise<[number, number] | undefined> {
+/**
+ * Where on the screen `target` is: a point, or the button or label with that name or text. With `pressing`, fails
+ * when a press there would miss it.
+ */
+async function find(target: string, pressing = false): Promise<[number, number] | undefined> {
 	const point = pointOf(target);
 	if (point !== undefined) return point;
-	const found = await evaluate("client", findGui(target));
+	const found = await evaluate("client", findGui(target, pressing));
 	if (found === undefined) return undefined;
 	if (found[0] === true) return [Number(found[1]), Number(found[2])];
 	failed = true;
-	console.log(`✗ nothing on screen is named or says "${target}". Buttons: ${found[1] || "none"}`);
+	console.log(
+		found[2] === undefined
+			? `✗ nothing on screen is named or says "${target}". Buttons: ${found[1] || "none"}`
+			: `✗ "${target}" ${String(found[2])}`,
+	);
 	return undefined;
 }
 
@@ -395,7 +402,7 @@ async function perform(action: Action) {
 			await step(0.1, [{ type: "text", text: action.text }]);
 			break;
 		case "click": {
-			const at = await find(action.target);
+			const at = await find(action.target, true);
 			if (at === undefined) return;
 			if (!(await press(at))) return;
 			await button(false, 0.3);
@@ -403,7 +410,7 @@ async function perform(action: Action) {
 			break;
 		}
 		case "drag": {
-			const from = await find(action.from);
+			const from = await find(action.from, true);
 			const to = await find(action.to);
 			if (from === undefined || to === undefined) return;
 			if (!(await press(from))) return;
@@ -414,7 +421,7 @@ async function perform(action: Action) {
 			break;
 		}
 		case "press": {
-			const at = await find(action.target);
+			const at = await find(action.target, true);
 			if (at !== undefined && (await press(at))) console.log(`● pressed ${action.target}, and holding`);
 			break;
 		}

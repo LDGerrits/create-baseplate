@@ -47,6 +47,14 @@ mise x -- rogen init --yes --no-agent-rules
 
 Delete the `rokit.toml` and `release.rogen.json` it also writes: `mise.toml` already pins Rojo, and publishing already leaves out the tests. Set `rojoAlias: "rogen"` in `rbx-forge.config.ts`, so `mise run dev` serves with Rogen and new folders reach Studio as you add them. Last, where `AGENTS.md` says that `default.project.json` is written by hand, say that Rogen writes it from `default.rogen.json`, or your agent edits the wrong file.
 
+## Can a game have scripts of its own in TypeScript?
+
+Yes, run by node from a task of yours, such as `tools/shot.ts`. So that the check knows node's types there, add `tools/tsconfig.json`:
+
+```json
+{ "extends": "../.baseplate/tooling/tsconfig.node.json", "include": ["*.ts"] }
+```
+
 ## Can I switch between Luau and TypeScript?
 
 Not in an existing game. Create a new one in the other language and move your code over.

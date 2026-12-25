@@ -190,6 +190,7 @@
 /*/base/.baseplate/tooling/scripts/world-tidy.ts
 /*/base/.baseplate/tooling/tasks.toml
 /*/base/.baseplate/tooling/tsconfig.json
+/*/base/.baseplate/tooling/tsconfig.node.json
 /*/base/.claude/CLAUDE.md
 /*/base/.claude/rules/build-ui.md
 /*/base/.claude/rules/edit-world.md

@@ -79,7 +79,7 @@
 			"when": {
 				"adopted": true
 			},
-			"file": ".baseplate/tooling/tsconfig.json",
+			"file": ".baseplate/tooling/tsconfig.node.json",
 			"from": "\t\t\"erasableSyntaxOnly\": true,\n",
 			"to": ""
 		},
@@ -87,7 +87,7 @@
 			"when": {
 				"adopted": true
 			},
-			"file": ".baseplate/tooling/tsconfig.json",
+			"file": ".baseplate/tooling/tsconfig.node.json",
 			"from": "\"module\": \"Preserve\"",
 			"to": "\"module\": \"ESNext\""
 		},

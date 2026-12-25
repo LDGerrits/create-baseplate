@@ -1,0 +1,19 @@
+// What TypeScript that node runs is checked with, the tooling's and a game's own: a game's `tools/tsconfig.json`
+// extends it.
+{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "Preserve",
+		"moduleResolution": "Bundler",
+		"types": ["node"],
+		"typeRoots": ["./node_modules/@types"],
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"noImplicitReturns": true,
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"allowImportingTsExtensions": true,
+		"noEmit": true,
+		"skipLibCheck": true
+	}
+}

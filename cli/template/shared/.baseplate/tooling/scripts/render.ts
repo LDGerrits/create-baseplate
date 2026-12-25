@@ -38,9 +38,12 @@ export function missingOf(stdout: string): string[] {
 
 if (import.meta.main) {
 	const text = { type: "string" } as const;
+	const help = { type: "boolean" } as const;
 	const { values } = parseArgs({
-		options: { focus: text, script: text, moments: text, seconds: text, view: text },
+		options: { focus: text, script: text, moments: text, seconds: text, view: text, help },
 	});
+	// `mise run render -- --help` comes here; without the `--`, mise answers it.
+	if (values.help) process.exit(spawn.sync("mise", ["run", "render", "--help"], { stdio: "inherit" }).status ?? 1);
 	const target = values.focus;
 	const place = path.join("build", "game.rbxl");
 	if (!fs.existsSync(place)) {
