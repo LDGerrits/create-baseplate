@@ -76,8 +76,8 @@ function publishes(commands: Placed[]): boolean {
 
 const HOOKS = ".githooks";
 
-/** Whether a command turns the commit hook off: `--no-verify`, `HUSKY=0`, or a `core.hooksPath` other than ours. */
-function skipsCommitHook(commands: Placed[]): "verify" | "hook" | undefined {
+/** Whether a command turns the hooks of a commit or a push off: `--no-verify`, `HUSKY=0`, or a `core.hooksPath` other than ours. */
+function skipsGitHook(commands: Placed[]): "verify" | "hook" | undefined {
 	for (const { command, words } of commands) {
 		const [first = "", ...rest] = words;
 		const name = base(first);
@@ -87,6 +87,7 @@ function skipsCommitHook(commands: Placed[]): "verify" | "hook" | undefined {
 		const [verb, ...flags] = gitCommand(words).args;
 		// `-n` among short flags, before one that takes the rest as its value (`-m"note"`).
 		const own = flags.filter((_, i) => !/^(-[a-zA-Z]*[mF]|--message|--file)$/.test(flags[i - 1] ?? ""));
+		if (verb === "push" && own.some((flag) => /^--no-v[a-z-]*$/.test(flag))) return "verify";
 		if (verb === "commit" && own.some((flag) => /^--no-v[a-z-]*$|^-[^-mFcCtuS\s]*n/.test(flag))) return "verify";
 		for (const [i, word] of rest.entries()) {
 			const [named, set] = /^core\.hookspath(?:=(.*))?$/is.exec(word) ?? [];
@@ -145,9 +146,9 @@ function checkCommand(
 	// The rest is about this project, not another one the agent works in.
 	const commands = here.map(({ words }) => words);
 	const acting = commands.filter(([first = ""]) => !SHOWS.has(base(first)));
-	const skipped = skipsCommitHook(here);
+	const skipped = skipsGitHook(here);
 	if (skipped === "verify") {
-		return "The commit hook runs the check on what you commit; commit without --no-verify, and fix what it reports.";
+		return "The commit hook runs the check on what you commit, and the push hook on what you push: leave out --no-verify, and fix what they report.";
 	}
 	if (runsScript(everywhere, "baseline.ts") || acting.some((words) => words.includes("--baseline"))) {
 		return ".baseplate/tooling/scripts/baseline.ts makes the check let through what fails now, which is the user's call: fix what the check reports, or ask the user.";

@@ -46,7 +46,7 @@ Never edit dev, stable or prod in Studio: the next publish replaces them with wh
 
 ### Without GitHub Actions
 
-A private repository on GitHub's free plan has about 2,000 minutes of Actions a month, shared with your other private repositories, and a check takes two or three. When they're used up, CI and `publish.yml` don't run until next month, or until you add a payment method. Your work goes on: the hooks run the same check on your machine.
+A private repository on GitHub's free plan has about 2,000 minutes of Actions a month, shared with your other private repositories, and a check takes two or three. When they're used up, CI and `publish.yml` don't run until next month, or until you add a payment method. Your work goes on: the hooks run the same check on your machine, all of it before each push.
 
 To publish meanwhile, publish from your machine. Check out the commit to publish, put the target's key and IDs in `.env`, and run:
 

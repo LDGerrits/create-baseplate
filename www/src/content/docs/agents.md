@@ -11,7 +11,7 @@ Every game has an `AGENTS.md`, which every one of those tools reads. It holds wh
 
 ## The check
 
-`mise run check` formats, type-checks, lints, builds the place, starts the game, and runs the tests and the UI stories, in seconds. Each failure comes with what to do about it. In a TypeScript game it lints a file, and runs a story, only when the file, something it imports or the game's setup changed since it last passed, in this worktree or another; CI and `mise run check --all` look at everything.
+`mise run check` formats, type-checks, lints, builds the place, starts the game, and runs the tests and the UI stories, in seconds. Each failure comes with what to do about it. In a TypeScript game it lints a file, and runs a spec or a story, only when the file, something it imports or the game's setup changed since it last passed, in this worktree or another; CI and `mise run check --all` look at everything.
 
 It also catches the mistakes agents tend to make in Roblox games:
 
@@ -25,13 +25,16 @@ It also catches the mistakes agents tend to make in Roblox games:
 The hooks run the check so the agent never has to remember to.
 
 - **After each edit**, the file is formatted and its problems go straight back to the agent. What the hook has no time for, on a busy machine, it checks with the next edit.
-- **Before the agent finishes**, the whole check runs. If it fails, the agent gets the errors and fixes them. If it takes longer than a hook may, it goes on in the background, and the agent hears that this is no failure.
+- **Before the agent finishes**, the check runs. If it fails, the agent gets the errors and fixes them. If it takes longer than a hook may, it goes on in the background, and the agent hears that this is no failure.
 - **Before a command or edit**, a guard stops what only you should decide: publishing, touching the live game's data, printing `.env`, or skipping the check. It tells the agent why, and what to do instead.
 - **On every commit**, the check runs on what's being committed, whoever commits.
+- **Before a push**, the whole check runs (`mise run check --all`) on exactly what's being pushed, unless it passed on that before. It can take a minute in a big game. In a TypeScript game, the check of a commit or a finished turn looks only at what a change can affect, and runs only the specs that import something that changed, however far; a test that breaks some other way, such as through the clock or what another spec left behind, stops the push. A push of only Markdown or tags, or one that deletes a branch, waits for nothing. You can skip it with `git push --no-verify`; agents can't.
+
+So the check needs no GitHub Actions: CI repeats it on a clean machine, as a second opinion.
 
 Codex and Gemini CLI run a project's hooks only once you approve them, and again after they change, as an upgrade can. In Codex, trust them with `/hooks`; Gemini CLI asks when it first sees them.
 
-Turning a hook off is up to you too. The guard refuses an agent's change to the files that start the hooks, and one to its tool's settings that takes a Baseplate hook out or switches hooks off. If a script changes them anyway, the agent is told to undo it. Agents can still add hooks and permissions, and change your own files in `.githooks/`. To change how the hooks start, edit `.agents/hooks/run` or `.githooks/pre-commit` yourself; an upgrade keeps your changes.
+Turning a hook off is up to you too. The guard refuses an agent's change to the files that start the hooks, and one to its tool's settings that takes a Baseplate hook out or switches hooks off. If a script changes them anyway, the agent is told to undo it. Agents can still add hooks and permissions, and change your own files in `.githooks/`. To change how the hooks start, edit `.agents/hooks/run`, `.githooks/pre-commit` or `.githooks/pre-push` yourself; an upgrade keeps your changes.
 
 The hooks are guard rails, not a sandbox. Keep your agent's own permissions narrow too.
 

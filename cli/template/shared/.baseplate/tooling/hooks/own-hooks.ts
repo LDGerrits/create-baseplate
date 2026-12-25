@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { realPath } from "./project.ts";
-import { base, commandsIn, commandWords, type Placed } from "./shell-words.ts";
+import { base, commandsIn, commandWords, gitCommand, type Placed } from "./shell-words.ts";
 import { writtenBy } from "./tooling-writes.ts";
 
 /** What starts every hook. Beside them are files a game may change: cloud-setup.sh, its own hooks, Git LFS's. */
@@ -14,6 +14,8 @@ export const STARTERS = [
 	".agents/hooks/run.cmd",
 	".agents/hooks/run-windows.ps1",
 	".githooks/pre-commit",
+	".githooks/pre-push",
+	".githooks/find-mise",
 ];
 
 /** Where the agent tools read which hooks to run, or that they shouldn't. */
@@ -46,8 +48,8 @@ function readText(root: string, file: string): string | undefined {
 const isMerging = (root: string, file: string) =>
 	fs.existsSync(path.join(root, `${file}.baseplate-new`)) || /^<{7} /m.test(readText(root, file) ?? "");
 
-/** An adopted project may have kept a commit hook of its own, which doesn't start Baseplate's. */
-const startsHooks = (file: string, text: string) => file !== ".githooks/pre-commit" || text.includes(TOOLING);
+/** A project may have kept a git hook of its own, or Git LFS's, which doesn't start Baseplate's. */
+const startsHooks = (file: string, text: string) => !file.startsWith(".githooks/pre-") || text.includes(TOOLING);
 
 function isStarter(root: string, file: string): boolean {
 	const text = readText(root, file);
@@ -170,6 +172,8 @@ export function hookEditReason(
 	return undefined;
 }
 
+const forces = (words: string[]) => words.some((word) => /^(--force|-[a-z]*f[a-z]*)$/.test(word));
+
 const takesExecutable = (mode: string) => /^[ugoa]*-[rwst]*x/.test(mode) || /^0?[0-7]*[0246][0-7]{2}$/.test(mode);
 
 /** Why an agent may not run this command: it writes a file that starts the hooks, or deletes one that lists them. */
@@ -187,6 +191,13 @@ export function hookCommandReason(commands: Placed[], root: string): string | un
 				names.some((name) => name === file || (folders && name !== "" && file.startsWith(`${name}/`))),
 			);
 		};
+		const lfs =
+			base(words[0] ?? "") === "git" ? gitCommand(words).args : words.slice(0, 1).map(base).concat(words.slice(1));
+		if (/^(git-)?lfs$/.test(lfs[0] ?? "") && /^(install|update)$/.test(lfs[1] ?? "") && forces(lfs)) {
+			const here = path.relative(root, realPath(at(".") ?? "/"));
+			if (!here.startsWith("..") && !path.isAbsolute(here) && isStarter(root, ".githooks/pre-push"))
+				return `.githooks/pre-push runs Git LFS's hook already, and --force would replace it: leave that out. Git LFS works as it is.`;
+		}
 		const by = writtenBy(placed);
 		const written = [...by.written, ...by.inFolder];
 		// `git rm --cached` leaves the files.
