@@ -51,6 +51,31 @@ export function filesToCheck(files: string[], root: string, start: string): stri
 	);
 }
 
+const TO_COME = /^(\S+:\d+) (?:TS2307: Cannot find module '\.|TypeError: Unknown require: game\/(?!.*Packages\/))/;
+const UNUSED =
+	/^\S+ (?:@typescript-eslint\/no-unused-vars|no-unused-vars|selene\(unused_variable\)|(?:Local|Function|Import)Unused): /;
+const UNTYPED = /^\S+ (?:@typescript-eslint\/no-unsafe-|TS70(?:06|31): )/;
+
+/**
+ * The problems without those that an agent's next edit often takes away: an import of a file it has still to write,
+ * with what follows from it, and a name that nothing uses yet. The check reports what is left of them when it stops.
+ */
+export function forNow(problems: string[]): string[] {
+	const place = (problem: string) => problem.slice(0, problem.indexOf(" "));
+	const file = (problem: string) => place(problem).replace(/:\d+$/, "");
+	const places = new Set(problems.filter((problem) => TO_COME.test(problem)).map(place));
+	const files = new Set([...places].map((at) => at.replace(/:\d+$/, "")));
+	const left = problems.filter(
+		(problem) =>
+			!UNUSED.test(problem) &&
+			!(places.has(place(problem)) && (TO_COME.test(problem) || / TypeError: Key '/.test(problem))) &&
+			!(files.has(file(problem)) && UNTYPED.test(problem)),
+	);
+	return left.every(isHint) ? [] : left;
+}
+
+const isHint = (problem: string) => problem.startsWith("Hint: ");
+
 /** The first problems of a list, and how many it leaves out. */
 export const capped = (problems: string[]) =>
 	problems.length <= MAX_PROBLEMS
@@ -59,7 +84,6 @@ export const capped = (problems: string[]) =>
 
 export function editedOutput(format: Format, problems: string[], notes: string[] = []): object | undefined {
 	if (problems.length === 0 && notes.length === 0) return undefined;
-	const isHint = (problem: string) => problem.startsWith("Hint: ");
 	const shown = [...capped(problems.filter((problem) => !isHint(problem))), ...problems.filter(isHint)];
 	const done = TYPESCRIPT ? "its formatting and safe fixes are applied" : "its formatting is fixed already";
 	const found = shown.length === 0 ? [] : [`Problems left in what you wrote (${done}):\n${shown.join("\n")}`];
@@ -71,7 +95,7 @@ let late: string[] = [];
 let checked = () => {};
 
 const say = (problems: string[], notes: string[]) => {
-	const output = editedOutput(FORMAT, problems, notes);
+	const output = editedOutput(FORMAT, forNow(problems), notes);
 	if (output !== undefined) console.log(JSON.stringify(output));
 };
 

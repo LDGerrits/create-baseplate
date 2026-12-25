@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { changedFiles, failureOutput, MAX_BLOCKS, readFailedStop, unfinishedOutput, wantsCheck } from "./check.ts";
-import { biomeProblems, editedOutput } from "./edit.ts";
+import { biomeProblems, editedOutput, forNow } from "./edit.ts";
 import { guardOutput, guardReason } from "./guard.ts";
 import { isShell, namedFiles, type Payload } from "./payload.ts";
 import { movesFiles, runsCheck, writtenSince } from "./written.ts";
@@ -835,4 +835,36 @@ test("an agent can lower the problems the check lets through, but not add to the
 	const edit = { file_path: ".baseplate/project.json", old_string: ":2}", new_string: ":20}" };
 	assert.match(guardReason({ tool_name: "Edit", tool_input: edit }, root, root) ?? "", /user's call/);
 	fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("an edit hears nothing of what its next one often settles", () => {
+	const type = "src/a.ts:9 TS2322: Type 'string' is not assignable to type 'number'.";
+	const package_ = "src/a.ts:2 TS2307: Cannot find module '@rbxts/gone'.";
+	assert.deepEqual(
+		forNow([
+			"src/a.ts:1 TS2307: Cannot find module './gone' or its corresponding type declarations.",
+			package_,
+			"src/a.ts:3 @typescript-eslint/no-unused-vars: 'b' is defined but never used.",
+			"src/a.ts:5 @typescript-eslint/no-unsafe-call: Unsafe call of a type that could not be resolved.",
+			"src/a.ts:6 TS7006: Parameter 'one' implicitly has an 'any' type.",
+			type,
+		]),
+		[package_, type],
+	);
+	const unsafe = "src/b.ts:5 @typescript-eslint/no-unsafe-call: Unsafe call of a type that could not be resolved.";
+	assert.deepEqual(forNow([unsafe]), [unsafe], "with no import to wait for");
+	const wally = "src/A.luau:4 TypeError: Unknown require: game/ReplicatedStorage/Packages/Gone";
+	const key = "src/A.luau:8 TypeError: Key 'Gone' not found in external type 'Folder'";
+	assert.deepEqual(
+		forNow([
+			"src/A.luau:2 TypeError: Unknown require: game/ReplicatedStorage/shop/Gone",
+			"src/A.luau:2 TypeError: Key 'Gone' not found in external type 'Folder'",
+			"src/A.luau:3 LocalUnused: Variable 'x' is never used; prefix with '_' to silence",
+			"src/A.luau:3 selene(unused_variable): x is assigned a value, but never used",
+			wally,
+			key,
+		]),
+		[wally, key],
+	);
+	assert.deepEqual(forNow(["src/A.luau:3 LocalUnused: Variable 'x' is never used", "Hint: where to look"]), []);
 });

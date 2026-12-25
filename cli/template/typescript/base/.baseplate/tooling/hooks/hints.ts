@@ -19,6 +19,10 @@ const HINTS = (mountedIn: string, stale: string | undefined): [RegExp, string][]
 		'the name Object is reserved: import ObjectUtils from "@rbxts/object-utils".',
 	],
 	[
+		/no-invalid-identifier|noReservedIdentifier/,
+		"Luau and roblox-ts keep that name for themselves. Rename it after what it holds: `next` to `nextRound`, `string` to `text`, `end` to `finish`, `error` to `problem`. A property may have any name.",
+	],
+	[
 		/Cannot find module '(src|server|client|shared|out)\//,
 		"import the game's own code by its path from the file: `../../shared/<area>/<file>`. Client code can't import server code: it asks for it through a remote.",
 	],

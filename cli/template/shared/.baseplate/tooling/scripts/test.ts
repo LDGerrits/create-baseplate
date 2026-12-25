@@ -20,6 +20,7 @@ import {
 	enginesFor,
 	inParts,
 	jestPathPattern,
+	noMatch,
 	parseTestArgs,
 	type TestArgs,
 } from "./test-filter.ts";
@@ -473,10 +474,16 @@ for (const { run, output, summary, problems, neverDone, seconds, unfinished, at 
 }
 
 if (failed === 0 && ran === 0 && filtered) {
+	const slashed = (file: string) => file.replaceAll("\\", "/");
+	const files = profile ? [] : specFiles.map((file) => slashed(sourceOf(file)));
+	const e2e = fs.existsSync("tests/e2e") ? fs.readdirSync("tests/e2e").filter((file) => file.endsWith(".luau")) : [];
+	const { testPathPattern } = filter;
+	const matched =
+		testPathPattern === undefined ? files : files.filter((file) => new RegExp(testPathPattern).test(file));
 	console.log(
 		model.multiPlace
 			? "No spec or end-to-end test here matches the filter."
-			: "✗ No spec or end-to-end test matches the filter; `mise run test` runs them all.",
+			: noMatch(filter, [...files, ...e2e.map((file) => `tests/e2e/${file}`)], matched.length),
 	);
 	process.exit(model.multiPlace ? 0 : 1);
 }
