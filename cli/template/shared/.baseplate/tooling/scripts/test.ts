@@ -22,6 +22,7 @@ import {
 	jestPathPattern,
 	noMatch,
 	parseTestArgs,
+	TEST_HELP,
 	type TestArgs,
 } from "./test-filter.ts";
 import {
@@ -64,6 +65,10 @@ interface EngineSummary {
 }
 
 const check = process.argv.includes("--check");
+if (process.argv.includes("--help") || process.argv.includes("-h")) {
+	console.log(TEST_HELP);
+	process.exit(0);
+}
 let filter: TestArgs;
 try {
 	filter = parseTestArgs(process.argv.slice(2).filter((arg) => arg !== "--check"));

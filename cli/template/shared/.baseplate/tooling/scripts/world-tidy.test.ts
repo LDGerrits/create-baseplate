@@ -89,3 +89,41 @@ test("tidyWorld rewrites only the files that change, with the world's own ignore
 		fs.rmSync(world, { recursive: true, force: true });
 	}
 });
+
+test("a file that only syncback's notation changed goes back to how it was, and one with a new value doesn't", () => {
+	const world = fs.mkdtempSync(path.join(os.tmpdir(), "world-tidy-"));
+	try {
+		const shop = path.join(world, "Shop.model.json");
+		const turned = {
+			orientation: [
+				[1, 0, 0],
+				[0, 1, 0],
+				[0, 0, 1],
+			],
+			position: [0, -2.5, 3],
+		};
+		const had = `{ "properties": ${JSON.stringify({ Tags: { Tags: ["Stall"] }, CFrame: { CFrame: turned }, SlimNormalizationData: { SharedString: "" } })}, "className": "Part" , "size": 512.0}`;
+		const wrote = (tags: string[], more: object = {}) => ({
+			className: "Part",
+			properties: { CFrame: [0, -2.5, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1], Tags: tags, ...more },
+			size: 512,
+		});
+		const after = (value: object, before = had) => {
+			fs.writeFileSync(shop, JSON.stringify(value));
+			tidyWorld(world, new Set(), { [shop]: before });
+			return fs.readFileSync(shop, "utf8");
+		};
+		assert.equal(after(wrote(["Stall"])), had);
+		const model = '{"className":"Model"}';
+		assert.equal(after({ className: "Model", properties: {} }, model), model);
+		assert.deepEqual(JSON.parse(after(wrote(["Kiosk"]))), wrote(["Kiosk"]));
+		assert.notEqual(after(wrote(["Stall"], { Anchored: true })), had);
+		const attributes = (type: string) => ({ attributes: { Speed: { [type]: 4 } } });
+		assert.deepEqual(
+			JSON.parse(after(attributes("Float32"), JSON.stringify(attributes("Float64")))),
+			attributes("Float32"),
+		);
+	} finally {
+		fs.rmSync(world, { recursive: true, force: true });
+	}
+});

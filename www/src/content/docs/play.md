@@ -11,7 +11,7 @@ mise run play "key W 2" "shot walked"           # walk for 2 s, then take a pict
 mise run play "click Buy" "server return game.Players:GetPlayers()[1].Name"
 ```
 
-Each argument is one action: `wait`, `key`, `click`, `drag`, `press`, `move`, `release`, `touch`, `type`, `shot`, or `server` and `client` to run code on either side. `mise run play -- --help` says how to write each. A click or press that a player couldn't make, on something scrolled out of view or under another button, fails and says why. A game with several places takes the place's name first. Five minutes of play take about ten seconds.
+Each argument is one action: `wait`, `key`, `click`, `drag`, `press`, `move`, `release`, `touch`, `type`, `shot`, or `server` and `client` to run code on either side. `mise run play --help` says how to write each. A click or press that a player couldn't make, on something scrolled out of view or under another button, fails and says why. A game with several places takes the place's name first. Five minutes of play take about ten seconds.
 
 There is no terrain offline yet, so in a game built on it the player falls. Lay parts in its place with a `server` action first, or play it in Studio.
 

@@ -22,6 +22,7 @@ import { folderEntries, worldDirs } from "../lib/rojo-project.ts";
 import { forge } from "./studio-session.ts";
 import { type Conflict, describe, isOpen, snapshotWorld, syncStale } from "./world-merge.ts";
 import { worldPlace } from "./world-place.ts";
+import { keepNotation } from "./world-tidy.ts";
 
 const PLACE = worldPlace();
 const STAMP = ".forge/world-stamp.json";
@@ -457,6 +458,7 @@ function beforeSyncback() {
 	const repeated = lines.filter((line) => line.startsWith("duplicate\t"));
 	if (repeated.length > 0) release(duplicateMessage(repeated));
 	if (lines.length > 0) release(unmappedMessage(lines, worldDirs().length > 1));
+	keepNotation(worldDirs());
 	if (problem === undefined) {
 		const { merging: _, ...rest } = stamp;
 		write({ ...rest, syncing: savedAtStart, report: dropped });
