@@ -92,7 +92,7 @@ To check an instance and its children at runtime, let Flamework build the check 
 
 ## Luau in a TypeScript game
 
-A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeScript imports it through a `.d.ts` beside it that declares what it returns: give each one that, and a spec that calls it through those types. The check formats, lints and type-checks it.
+A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeScript imports it through a `.d.ts` beside it that declares what it returns: give each one that. The check formats, lints and type-checks the module, but nothing compares it with its `.d.ts`: call it once through those types to see that they agree, and keep that as a spec only when it clears the `write-tests` skill's bar.
 
 ## Player data
 
