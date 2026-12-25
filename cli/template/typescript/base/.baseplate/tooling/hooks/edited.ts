@@ -110,7 +110,7 @@ async function lint(files: string[], root: string, formatted: Promise<unknown>):
 	const linter = await createLinter();
 	await linter.load(files[0] ?? "");
 	await formatted;
-	return linter.lint(files, "edit", false);
+	return linter.lint(files, "edit", "all");
 }
 
 /** `mise run lint`: what is wrong with these files as they are, after the fixes an edit gets. */
