@@ -1,5 +1,28 @@
 # create-baseplate
 
+## 0.13.0
+
+### Minor Changes
+
+- 12f42f6: The check now catches two mistakes with Roblox's API that nothing reported before:
+  
+  - Creating a deprecated class, such as `BodyVelocity`. The message names what to use instead. To use one on purpose, say why: `-- deprecated: <why>` on the line in Luau, an ESLint disable comment in roblox-ts.
+  - In Luau, setting a property that a script can only read, such as a `MeshPart`'s `MeshId` or a part's `Mass`.
+  
+  Agents can make 3D models. The new `make-models` skill has them write a model as a three.js script, and `mise run model art/chest.mjs` builds it into a `.glb`, pictures it from four sides as Roblox draws it, and says what Roblox would refuse or leave out. It takes a `.glb` from Blender or elsewhere too. Nothing is uploaded: you import the file yourself, and the hook that guards Studio now also stops an agent's Luau that uploads an asset to your account.
+- a3ae687: A game's `AGENTS.md`, which an agent reads in every session, is shorter and says first what matters most:
+  
+  - What goes wrong without a warning: a save that kicks its player, a client that can send anything, a map that hasn't arrived yet, other agents on the machine.
+  - A "Read first" table of which skill to read before which work.
+  - What to write down and where: how to work on an area in a skill, lasting decisions in `docs/internals/`, the rest in the commit.
+  
+  Saved data, the state players see and remotes moved to a new skill, `save-and-sync`, which agents hear about when they first look at that code.
+
+### Patch Changes
+
+- a3370bc: The docs that come with a game say how to add Asphalt for many images and sounds, how to bring in 3D models from Blender or three.js, and which of Claude Code's tools you can turn off for a leaner start.
+- 573dfc0: A new game's first check no longer fails when GitHub is briefly unavailable while Selene fetches its list of Roblox's API: the download is tried again, as the others already were.
+
 ## 0.12.3
 
 ### Patch Changes
