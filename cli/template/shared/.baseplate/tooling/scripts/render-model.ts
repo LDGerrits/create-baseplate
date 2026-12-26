@@ -7,6 +7,7 @@ import spawn from "cross-spawn";
 import { contactSheet, readPng, writePng } from "../lib/contact-sheet.ts";
 import { gameRoot, gameSettings } from "../lib/game.ts";
 import { boxOf, type Model, problemsOf, readGlb, writeModel } from "../lib/glb.ts";
+import { showInStudio } from "./show-model.ts";
 
 const SIDES = ["iso", "front", "right", "back"];
 const MODELS = path.resolve(import.meta.dirname, "../models");
@@ -40,7 +41,7 @@ function build(script: string, env: NodeJS.ProcessEnv): string {
 	return built.status === 0 ? glb : fail(`${path.basename(script)} failed, so there is no model`);
 }
 
-export function renderModel(file: string, view: string | undefined, env: NodeJS.ProcessEnv) {
+export async function renderModel(file: string, view: string | undefined, studio: boolean, env: NodeJS.ProcessEnv) {
 	if (view !== undefined && !VIEWS.includes(view)) return fail(`--view is one of ${VIEWS.join(", ")}, not "${view}"`);
 	const root = gameRoot();
 	const given = path.resolve(root, file);
@@ -50,9 +51,10 @@ export function renderModel(file: string, view: string | undefined, env: NodeJS.
 	const out = path.join("build", "render", "model", path.basename(source, ".glb"));
 	fs.rmSync(out, { recursive: true, force: true });
 	fs.mkdirSync(out, { recursive: true });
+	let model: Model;
 	let scene: string;
 	try {
-		const model = readGlb(fs.readFileSync(source));
+		model = readGlb(fs.readFileSync(source));
 		console.log(reportOf(model));
 		scene = writeModel(model, out);
 	} catch (error) {
@@ -72,4 +74,10 @@ export function renderModel(file: string, view: string | undefined, env: NodeJS.
 	}
 	const what = view === undefined ? `  ${SIDES.join(", ")}, in rows; each by itself is beside it` : "";
 	console.log(`Picture (open it): ${picture}${what}`);
+	if (!studio) return;
+	try {
+		console.log(await showInStudio(model, source, view ?? "iso", out));
+	} catch (error) {
+		fail(`couldn't show it in Studio: ${error instanceof Error ? error.message : String(error)}`);
+	}
 }

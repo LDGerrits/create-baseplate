@@ -91,6 +91,8 @@ test("blocks Studio's MCP from acting on the live game", () => {
 		reason({ toolName: "Roblox_Studio-execute_luau", toolArgs: '{"code":"HttpService:RequestAsync({})"}' }) ?? "",
 		/internet/,
 	);
+	assert.match(luau("AssetService:CreatePlatformContentAsync(mesh, Enum.AssetType.Mesh)") ?? "", /uploads/);
+	assert.equal(luau("AssetService:CreateMeshPartAsync(Content.fromObject(mesh))"), undefined);
 	assert.equal(luau("print(workspace.SpawnLocation.Position)"), undefined);
 	assert.match(luau('local s = Instance.new("Script")') ?? "", /code is .*not scripts in Studio/);
 	assert.match(luau("workspace.Door.Script.Source = 'print(1)'") ?? "", /not scripts in Studio/);
