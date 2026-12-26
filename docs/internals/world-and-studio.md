@@ -21,6 +21,14 @@ Its models are stored as `.rbxm`. Readable JSON came first, but agents build thr
 
 Rojo 7.7 crashes when a folder it serves is deleted. A newer one doesn't, but rbx-forge has to support its plugin first, which CI can't test. `dev` restarts Rojo only when it started Rojo itself: restarting it under forge leaves a process nobody owns.
 
+## Pulling a place from Roblox
+
+- **The merge needs a commit from the user.** A place doesn't say which commit it was built from, and guessing wrong would undo or bring back work without anyone noticing. Without `--base` the place simply replaces the last commit's map, which is easy to see in a diff.
+- **The place's date only warns.** An older place surely lacks the newer commits, but a newer one may still be an edit of an old copy. So a pull never picks a side by date, or says that all is well.
+- **`world/` has to be committed first**, so that git is the way to undo a pull and it needs none of its own.
+- **What nothing maps doesn't stop a pull, as it does a save.** The place on Roblox still has it, and old copies of the code are nearly always among it.
+- It takes a file as well as an ID, because the key that downloads a place can also change the account's assets, and not everyone wants to make one.
+
 ## Play and render
 
 - `play` moves the character from the server for `touch`. Walked by its client, it fired `Touched` on the client and never on the server.

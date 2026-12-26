@@ -44,9 +44,9 @@ if (pick || args[0] === "--one") {
 		args = args.slice(2);
 	}
 	if (multi && only === undefined) {
-		console.error(
-			`Name the place: ${places.join(", ")}. For example: mise run ${process.env.MISE_TASK_NAME ?? "dev"} ${places[0] ?? "<place>"}`,
-		);
+		const task = process.env.MISE_TASK_NAME ?? "dev";
+		const example = `${task}${task === "world:pull" ? " <place ID>" : ""} ${places[0] ?? "<place>"}`;
+		console.error(`Name the place: ${places.join(", ")}. For example: mise run ${example}`);
 		process.exit(1);
 	}
 	if (!multi && only !== undefined) {

@@ -38,6 +38,10 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 - **Offline:** `mise run render --focus Workspace.<Model>` builds the game and prints the paths of two pictures framed on it (from an angle and from above); open them. Without an instance it frames the whole map. Run it again after a change: it keeps the last pictures, takes the same camera, and says which parts changed. For what is at a point in a picture, `r-object inspect build/render/<folder> --view iso --at <x>,<y>` names the part and gives its world position.
 - **In play:** for a course or anything players move through, playtest it with the `drive-studio` skill. You can go on building during the playtest and try the change without stopping: what you change in Edit stays in the place, while a change on the Server or Client lasts only until the playtest stops. Stop it before `mise run save`.
 
+### Bring in a map from Roblox
+
+When the user has the map in a place on Roblox, or in a `.rbxl` file, `mise run world:pull <place ID or file>` writes it into `world/`. The place's map replaces the last commit's, deletions included. If `world/` has work that the place never had, pass `--base <commit>` with the commit the place came from (ask the user if the tags don't say), which merges the two; a conflict prints its steps. It needs `world/` committed. Tell the user what it says it left out or lost, then run `mise run check`.
+
 ### Change a value
 
 A hand edit can't touch an `.rbxm`: change it in Studio and `mise run save`. A service's own settings, such as the time of day or the workspace's gravity, are `$properties` in `world/lighting.project.json` or `world/workspace.project.json`: set them in Studio during a session and the save writes them there (as typed: `0.6`, not the float Studio stores); or, with no session running, edit the file and run `mise run check`.

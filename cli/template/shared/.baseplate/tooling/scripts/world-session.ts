@@ -149,15 +149,19 @@ export function staleness(stamp: Stamp, world: string): string | "merge" | undef
 	return stamp.base === undefined ? STALE : "merge";
 }
 
-export function unmappedMessage(lines: string[], shared = false): string {
+export function unmappedList(lines: string[]): string[] {
 	const shown = lines.slice(0, 5).map((line) => {
 		const [name, className, count] = line.split("\t");
 		return `  ${name} (${className}${Number(count) > 0 ? `, ${count} inside` : ""})`;
 	});
 	if (lines.length > shown.length) shown.push(`  and ${lines.length - shown.length} more`);
+	return shown;
+}
+
+export function unmappedMessage(lines: string[], shared = false): string {
 	return [
 		`The saved place holds content that neither world/ nor the code maps, so syncback would drop it:`,
-		...shown,
+		...unmappedList(lines),
 		`Move it under a mapped folder in Studio (ReplicatedStorage.Assets, ServerStorage, StarterGui, ...), or map its service in ${shared ? "world/default.project.json (or ../common/world/default.project.json, for every place)" : "world/default.project.json"}, then sync again.`,
 	].join("\n");
 }
@@ -187,21 +191,26 @@ export function duplicateMessage(lines: string[]): string {
 
 const LOST_SHOWN = 10;
 
-/** Not a refusal: the edits it doesn't name are in world/, and the rest are still in Studio's place. */
-export function lostMessage(lines: string[], place: string): string | undefined {
-	const unchecked = lines.find((line) => line.startsWith("unchecked\t"))?.split("\t");
+export function lostList(lines: string[]): string[] {
 	const lost = lines
 		.filter((line) => !line.startsWith("unchecked\t"))
 		.map((line) => {
 			const [kind, name = "", first = "", second = ""] = line.split("\t");
 			if (kind === "lost") return `  ${name} (${first}${Number(second) > 0 ? `, ${second} inside` : ""}) is missing`;
-			if (kind === "extra") return `  ${name} (${first}) is still there, though Studio's place no longer has it`;
+			if (kind === "extra") return `  ${name} (${first}) is still there, though the place no longer has it`;
 			return `  ${name} is ${second}, not ${first}`;
 		});
 	const shown = lost.slice(0, LOST_SHOWN);
 	if (lost.length > shown.length) shown.push(`  and ${lost.length - shown.length} more`);
+	return shown;
+}
+
+/** Not a refusal: the edits it doesn't name are in world/, and the rest are still in Studio's place. */
+export function lostMessage(lines: string[], place: string): string | undefined {
+	const unchecked = lines.find((line) => line.startsWith("unchecked\t"))?.split("\t");
+	const shown = lostList(lines);
 	const message = [];
-	if (lost.length > 0) {
+	if (shown.length > 0) {
 		message.push(
 			"world/ doesn't hold everything Studio saved. In a place built from it:",
 			...shown,
@@ -216,25 +225,29 @@ export function lostMessage(lines: string[], place: string): string | undefined 
 	return message.length === 0 ? undefined : message.join("\n");
 }
 
+export const scanIsOff = () => process.env.BASEPLATE_NO_WORLD_SCAN !== undefined;
+
+/** Lists what of `saved` a place built from `project` lacks (world-compare.luau), by the map `unmapped` wrote. */
+export function compareWorld(saved: string, built: string, project: string): string[] {
+	const compare = spawnSync(
+		"lune",
+		["run", path.join(import.meta.dirname, "world-compare"), saved, built, MAP, project],
+		{ encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+	);
+	if (compare.status !== 0) throw new Error(compare.error?.message ?? compare.stderr.trim());
+	return compare.stdout.split("\n").filter((line) => line !== "");
+}
+
 /** Builds world/ again and compares it with the place Studio saved. */
 function lostInSync(): string | undefined {
-	if (process.env.BASEPLATE_NO_WORLD_SCAN !== undefined || !fs.existsSync(MAP)) return undefined;
+	if (scanIsOff() || !fs.existsSync(MAP)) return undefined;
 	try {
 		const { rojo, project } = forgeConfig();
 		const build = spawn.sync(rojo, ["build", project, "--output", REBUILT], { encoding: "utf8" });
 		if (build.status !== 0) {
 			return `The save wrote world/, but it no longer builds, and neither does the game:\n${(build.stderr || build.error?.message || "").trim()}\nChange what it names in Studio and save again.`;
 		}
-		const compare = spawnSync(
-			"lune",
-			["run", path.join(import.meta.dirname, "world-compare"), PLACE, REBUILT, MAP, project],
-			{ encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
-		);
-		if (compare.status !== 0) throw new Error(compare.error?.message ?? compare.stderr.trim());
-		return lostMessage(
-			compare.stdout.split("\n").filter((line) => line !== ""),
-			PLACE,
-		);
+		return lostMessage(compareWorld(PLACE, REBUILT, project), PLACE);
 	} catch (error) {
 		return `The save wrote world/, but couldn't compare it with Studio's place: ${(error as Error).message}`;
 	} finally {
@@ -262,8 +275,9 @@ function compileMissing(tree: Record<string, unknown>) {
 	}
 }
 
-function unmapped(): string[] {
-	if (process.env.BASEPLATE_NO_WORLD_SCAN !== undefined) return [];
+/** What world-scan.luau finds in a place: what nothing maps, repeated names and settings left out. */
+export function unmapped(place: string = PLACE): string[] {
+	if (scanIsOff()) return [];
 	if (!fs.existsSync("game.project.json")) {
 		throw new Error("game.project.json is missing: run `mise run generate`, then sync again.");
 	}
@@ -271,13 +285,13 @@ function unmapped(): string[] {
 	compileMissing(game.tree);
 	fs.mkdirSync(path.dirname(MAP), { recursive: true });
 	fs.writeFileSync(MAP, JSON.stringify(ownersOf(game.tree)));
-	const scan = spawnSync("lune", ["run", path.join(import.meta.dirname, "world-scan"), PLACE, MAP], {
+	const scan = spawnSync("lune", ["run", path.join(import.meta.dirname, "world-scan"), place, MAP], {
 		encoding: "utf8",
 		maxBuffer: 256 * 1024 * 1024,
 	});
 	if (scan.status !== 0) {
 		throw new Error(
-			`Couldn't read ${PLACE} to see what it holds: ${scan.error?.message ?? scan.stderr.trim()}\nSet BASEPLATE_NO_WORLD_SCAN=1 to sync without that check.`,
+			`Couldn't read ${place} to see what it holds: ${scan.error?.message ?? scan.stderr.trim()}\nSet BASEPLATE_NO_WORLD_SCAN=1 to sync without that check.`,
 		);
 	}
 	return scan.stdout.split("\n").filter((line) => line !== "");
@@ -288,7 +302,7 @@ function fail(message: string): never {
 	process.exit(1);
 }
 
-function forgeConfig(): { rojo: string; project: string; after: string[] } {
+export function forgeConfig(): { rojo: string; project: string; after: string[] } {
 	const result = forge<{ config: ForgeConfig }>(["config"]);
 	const config = result.data?.config;
 	if (!result.ok || config === undefined) throw new Error(`Couldn't read forge's config: ${result.error?.message}`);
@@ -297,6 +311,16 @@ function forgeConfig(): { rojo: string; project: string; after: string[] } {
 		project: config.syncback.projectPath,
 		after: (config.hooks?.syncback?.post ?? []).filter((command) => !command.includes("world-session")),
 	};
+}
+
+/** Runs forge's own syncback hooks, which tidy world/ and generate from it. */
+export function runAfter(commands: string[]) {
+	for (const command of commands) {
+		const done = spawnSync(command, { encoding: "utf8", shell: true });
+		if (done.status !== 0) {
+			throw new Error(`\`${command}\` failed after the merge: ${(done.stderr || done.stdout).trim()}`);
+		}
+	}
 }
 
 interface ForgeConfig {
@@ -334,12 +358,7 @@ function mergeStale(stamp: Stamp, place = modified()): { report: string; conflic
 	// A conflict stops this syncback, and with it forge's own hooks that follow, which tidy what the
 	// merge wrote and generate from it; otherwise forge runs them on the merged world.
 	if (conflicted && outcome.taken.length + outcome.merged.length + outcome.removed.length > 0) {
-		for (const command of config.after) {
-			const done = spawnSync(command, { encoding: "utf8", shell: true });
-			if (done.status !== 0) {
-				throw new Error(`\`${command}\` failed after the merge: ${(done.stderr || done.stdout).trim()}`);
-			}
-		}
+		runAfter(config.after);
 	}
 	write({ ...stamp, place, conflicts: outcome.conflicts });
 	const empty = Object.values(outcome).every((list) => list.length === 0);
@@ -399,7 +418,7 @@ function lockFile(dirs: string[] = worldDirs()): string | undefined {
 		: path.join(path.resolve(shared, "..", "..", ".."), ".forge", "world-sync.lock");
 }
 
-function lockSharedWorld() {
+export function lockSharedWorld() {
 	const file = lockFile();
 	if (file === undefined) return;
 	try {
@@ -414,7 +433,7 @@ function lockSharedWorld() {
 	fs.writeFileSync(file, JSON.stringify({ owner: process.cwd(), at: Date.now() }));
 }
 
-function unlockSharedWorld() {
+export function unlockSharedWorld() {
 	const file = lockFile();
 	if (file === undefined || !fs.existsSync(file)) return;
 	try {

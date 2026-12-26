@@ -127,7 +127,7 @@ if (import.meta.main) {
 			? "world/ is the same as in the last commit."
 			: `World changes since the last commit (\`git diff\` on a file shows each):\n${lines.join("\n")}`,
 	);
-	const place = worldPlace();
+	const place = process.argv[2] ?? worldPlace();
 	if (fs.existsSync(place)) {
 		const check = spawnSync("lune", ["run", path.join(import.meta.dirname, "check-world"), place], {
 			encoding: "utf8",

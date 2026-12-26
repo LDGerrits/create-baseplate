@@ -154,6 +154,18 @@ description = "Save the Studio place, write its world edits into world/ (while a
 usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts sync" "node {root}/.baseplate/tooling/scripts/world-session.ts report" "node {root}/.baseplate/tooling/scripts/world-changes.ts"'
 
+["world:pull"]
+description = "Bring a place on Roblox, by its ID, or a place file saved from Studio, into world/, and list what changed: mise run world:pull 123456. The place's map replaces the one in the last commit; --base <commit>, the commit the place came from, merges it with what changed since. A multi-place game names the place: mise run world:pull 123456 lobby"
+depends = ["generate"] # when: language=luau
+depends = ["compile"] # when: language=typescript
+usage = '''
+arg "<from>" help="A place's ID, or a .rbxl file"
+arg "[place]" help="The place, in a multi-place game"
+flag "--base <commit>" help="The commit the place came from, such as the tag it was published with" default=""
+flag "--version <number>" help="A version from the place's Version History; the newest without it" default=""
+'''
+run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_ASSET_DELIVERY_API_KEY -- node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/world-pull.ts" -- "{{usage.from}}" {% if usage.base %}--base "{{usage.base}}"{% endif %} {% if usage.version %}--version "{{usage.version}}"{% endif %}'
+
 [render]
 description = "Pictures of the built game, from an angle and from above, framed on the whole map or one instance: mise run render --focus Workspace.Town (a multi-place game names the place: mise run render lobby). Each run takes the last one's camera and says what changed since. --script build/look.luau pictures what a script builds with the game's code, --moments 6 with it what that does over time."
 depends = ["build"]
