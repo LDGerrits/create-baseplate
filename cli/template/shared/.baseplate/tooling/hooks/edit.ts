@@ -242,7 +242,8 @@ export async function formatLuau(
 
 export async function lintLuau(files: string[], model: GameModel): Promise<string[]> {
 	if (files.length === 0 || !model.tools.selene) return [];
-	seleneLibrary();
+	// Without the network, every edit would wait for the tries.
+	await seleneLibrary([]);
 	const problems: string[] = [];
 	// A command line has a limit, which Windows reaches at a few hundred files.
 	for (let from = 0; from < files.length; from += 200) {

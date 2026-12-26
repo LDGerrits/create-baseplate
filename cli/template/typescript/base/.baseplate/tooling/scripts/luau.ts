@@ -35,7 +35,7 @@ if (import.meta.main) {
 		const folders = luauFolders(model.files, [...model.roots, ...model.tests]);
 		if (folders.length === 0) process.exit(0);
 		if (tool === "selene") {
-			seleneLibrary();
+			await seleneLibrary();
 			exec("selene", flag === "--quiet" ? ["--display-style=quiet", ...folders] : folders);
 		}
 		const check = flag === "--json" ? ["--check", "--output-format=json"] : ["--check"];

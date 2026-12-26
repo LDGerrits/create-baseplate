@@ -2,11 +2,12 @@
 // .forge/studio-session.json (without its id until Studio is open, so a run stopped halfway still owns
 // what it started), and `studio:stop` ends only that one, and only while no `mise run dev` terminal has
 // joined it (forge marks the parts such a terminal holds as owned by "start").
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import crossSpawn from "cross-spawn";
 import { gameRoot } from "../lib/game.ts";
+import { connect } from "../lib/mcp-client.ts";
 import { announceUpdate } from "../lib/updates.ts";
 import { realHost as machine, studioLauncher } from "./studio-mcp.ts";
 
@@ -133,7 +134,7 @@ const realHost = (): Host => ({
 			fs.writeFileSync(RECORD, `${JSON.stringify(record)}\n`);
 		}
 	},
-	sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+	sleep: (ms) => sleep(ms),
 	findStudio,
 	warnings: () => (fs.existsSync(LOG) ? warningsIn(fs.readFileSync(LOG, "utf8")) : []),
 	hasWorld: fs.existsSync("world/default.project.json"),
@@ -142,54 +143,23 @@ const realHost = (): Host => ({
 
 const ATTACH_MS = 30_000;
 
-function findStudio(file: string): Promise<{ ids: string[]; others: Studio[] } | undefined> {
+export async function findStudio(file: string): Promise<{ ids: string[]; others: Studio[] } | undefined> {
 	const launcher = studioLauncher(machine);
-	if (launcher === undefined) return Promise.resolve(undefined);
-	return new Promise((resolve) => {
-		const server = spawn(launcher.command, launcher.args, { stdio: ["pipe", "pipe", "ignore"] });
-		let pending = "";
-		let asked = 0;
-		let others: Studio[] = [];
-		const finish = (ids: string[] | undefined) => {
-			clearTimeout(timer);
-			server.kill();
-			resolve(ids === undefined ? undefined : { ids, others });
-		};
-		const timer = setTimeout(() => finish(asked > 0 ? [] : undefined), ATTACH_MS);
-		const send = (message: object) => server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
-		const ask = () =>
-			send({ id: ++asked + 1, method: "tools/call", params: { name: "list_roblox_studios", arguments: {} } });
-		server.on("error", () => finish(undefined));
-		server.stdin.on("error", () => finish(undefined));
-		server.stdout.on("data", (chunk: Buffer) => {
-			pending += chunk.toString();
-			for (let end = pending.indexOf("\n"); end >= 0; end = pending.indexOf("\n")) {
-				const line = pending.slice(0, end);
-				pending = pending.slice(end + 1);
-				let message: { id?: number; result?: { content?: { text?: string }[] } };
-				try {
-					message = JSON.parse(line);
-				} catch {
-					continue;
-				}
-				if (message.id === 1) {
-					send({ method: "notifications/initialized" });
-					ask();
-				} else if (message.id !== undefined) {
-					const listed = studiosIn(message.result?.content?.[0]?.text, file);
-					others = listed.others;
-					const { ids } = listed;
-					if (ids.length > 0) finish(ids);
-					else setTimeout(ask, 2000);
-				}
-			}
-		});
-		send({
-			id: 1,
-			method: "initialize",
-			params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "studio-session", version: "1" } },
-		});
-	});
+	const client = launcher && (await connect(launcher, ATTACH_MS).catch(() => undefined));
+	if (client === undefined) return undefined;
+	const until = Date.now() + ATTACH_MS;
+	let found: { ids: string[]; others: Studio[] } = { ids: [], others: [] };
+	try {
+		for (;;) {
+			found = studiosIn((await client.call("list_roblox_studios", {}))[0]?.text, file);
+			if (found.ids.length > 0 || Date.now() > until) break;
+			await sleep(2000);
+		}
+	} catch {
+	} finally {
+		client.close();
+	}
+	return found;
 }
 
 export interface Studio {

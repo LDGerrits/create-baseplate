@@ -70,6 +70,8 @@
 /*/base/.baseplate/tooling/lib/lsp.ts
 /*/base/.baseplate/tooling/lib/luau-lsp.test.ts
 /*/base/.baseplate/tooling/lib/luau-lsp.ts
+/*/base/.baseplate/tooling/lib/mcp-client.test.ts
+/*/base/.baseplate/tooling/lib/mcp-client.ts
 /*/base/.baseplate/tooling/lib/play-actions.test.ts
 /*/base/.baseplate/tooling/lib/play-actions.ts
 /*/base/.baseplate/tooling/lib/rojo-project.test.ts
@@ -159,6 +161,9 @@
 /*/base/.baseplate/tooling/scripts/serve.ts
 /*/base/.baseplate/tooling/scripts/setup.ts
 /*/base/.baseplate/tooling/scripts/shared-world.test.ts
+/*/base/.baseplate/tooling/scripts/show-model.luau
+/*/base/.baseplate/tooling/scripts/show-model.test.ts
+/*/base/.baseplate/tooling/scripts/show-model.ts
 /*/base/.baseplate/tooling/scripts/snapshot.ts
 /*/base/.baseplate/tooling/scripts/sourcemap.test.ts
 /*/base/.baseplate/tooling/scripts/sourcemap.ts

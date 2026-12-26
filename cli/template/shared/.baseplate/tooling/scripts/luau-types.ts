@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { download } from "../lib/download.ts";
+import { setTimeout as pause } from "node:timers/promises";
+import { download, PAUSES } from "../lib/download.ts";
 import { ENGINE_VERSION, READ_ONLY_PROPERTIES } from "../lib/engine-apis.ts";
 import { spawnSync } from "../lib/spawn.ts";
 
@@ -99,9 +100,16 @@ export function luneTypes(): string | undefined {
  * Writes Selene's Roblox standard library (roblox.yml) once, so the lint runs offline afterwards, as in
  * a cloud session without the network; Selene would otherwise fetch it on its first run. A project
  * without a selene.toml has no Selene pinned here, and its own Rokit or Aftman shim must not answer.
+ * Selene downloads it with a single try, so this tries again after each pause.
  */
-export function seleneLibrary() {
+export async function seleneLibrary(pauses = PAUSES) {
 	if (!fs.existsSync("selene.toml") || fs.existsSync("roblox.yml")) return;
-	const std = run("selene", ["generate-roblox-std"]);
+	const write = () => run("selene", ["generate-roblox-std"]);
+	let std = write();
+	for (const wait of pauses) {
+		if (std.status === 0 || std.error !== undefined) break;
+		await pause(wait);
+		std = write();
+	}
 	if (std.status !== 0) console.warn(`Couldn't write Selene's Roblox library (roblox.yml): ${std.stderr ?? ""}`.trim());
 }

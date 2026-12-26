@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { PAUSES } from "../lib/download.ts";
-import { markReadOnly, ROBLOX_TYPES, robloxTypes } from "./luau-types.ts";
+import { markReadOnly, ROBLOX_TYPES, robloxTypes, seleneLibrary } from "./luau-types.ts";
 
 test("Roblox's types are fetched once per machine, and without the network a first time says so", async (t) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "luau-types-"));
@@ -41,6 +41,39 @@ test("Roblox's types are fetched once per machine, and without the network a fir
 		assert.equal(await robloxTypes(), undefined, "a copy that can't be read");
 	} finally {
 		process.chdir(cwd);
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("Selene's library is asked for again when its download fails", {
+	skip: process.platform === "win32" && "the stand-in for Selene is a shell script",
+}, async (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "selene-library-"));
+	PAUSES.fill(0);
+	const [cwd, search] = [process.cwd(), process.env.PATH];
+	process.chdir(dir);
+	process.env.PATH = `${dir}${path.delimiter}${search}`;
+	const warned = t.mock.method(console, "warn", () => undefined);
+	const selene = (passesAt: number) =>
+		fs.writeFileSync(
+			"selene",
+			`#!/bin/sh\necho x >> tries\n[ $(wc -l < tries) -ge ${passesAt} ] && touch roblox.yml\n`,
+			{
+				mode: 0o755,
+			},
+		);
+	const tries = () => fs.readFileSync("tries", "utf8").trim().split("\n").length;
+	try {
+		fs.writeFileSync("selene.toml", "");
+		selene(9);
+		await seleneLibrary([]);
+		assert.deepEqual([tries(), warned.mock.callCount()], [1, 1]);
+		selene(3);
+		await seleneLibrary();
+		assert.deepEqual([tries(), warned.mock.callCount(), fs.existsSync("roblox.yml")], [3, 1, true]);
+	} finally {
+		process.chdir(cwd);
+		process.env.PATH = search;
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
 });

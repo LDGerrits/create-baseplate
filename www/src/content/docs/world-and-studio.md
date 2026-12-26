@@ -99,11 +99,13 @@ Ask your agent for a model and it follows the `make-models` skill:
 - **A prop, scenery or a building piece** it writes as a [three.js](https://threejs.org) script in `art/`. `mise run render --model art/chest.mjs` runs that script, writes `art/chest.glb`, and pictures it from four sides as Roblox draws it.
 - **Something sculpted, or a character with bones,** is work for [Blender](https://www.blender.org), which an agent can also write scripts for. You install it yourself.
 
-`render --model` takes any `.glb`, also one you made or bought, and says what to fix before you upload it: more than the 20,000 triangles Roblox takes a mesh, holes and faces turned inwards, and colors Roblox would leave out. The picture comes from an offline renderer, so look at the model once more in Studio.
+`render --model` takes any `.glb`, also one you made or bought, and says what to fix before you upload it: more than the 20,000 triangles Roblox takes a mesh, holes and faces turned inwards, and colors Roblox would leave out. The picture comes from an offline renderer.
+
+To see the model in Roblox itself, add `--studio` while `mise run studio` or `mise run dev` has Studio open. The model then stands high above your map, made in Studio's memory and not uploaded, and you can move it to where it should go. It disappears when Studio closes, and saves and playtests leave it out.
 
 Importing is a step you do yourself, because an upload is permanent. Use Studio's [3D Importer](https://create.roblox.com/docs/studio/importer), put the model under `ReplicatedStorage.Assets` or in the map, and run `mise run save`. Keep the source in `art/`, which Git LFS stores.
 
-Roblox's Studio MCP could upload a model file for an agent, but Baseplate's hook refuses the tool for that, `open_cloud_invoke`, as it reaches the live game too. Its own generator makes a model in Studio when you ask for one, without a file.
+Roblox's Studio MCP could upload a model file for an agent, but Baseplate's hook refuses that, as it does the Luau functions that upload. Its own generator makes a model in Studio when you ask for one, without a file.
 
 ## The map in Studio
 

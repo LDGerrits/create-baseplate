@@ -210,5 +210,5 @@ if (!process.argv.includes("--types")) {
 			process.exit(1);
 		}
 	}
-	seleneLibrary();
+	await seleneLibrary();
 }

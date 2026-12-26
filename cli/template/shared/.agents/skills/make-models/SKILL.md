@@ -8,6 +8,7 @@ description: Make a 3D model for the game as a file, look at it as Roblox would 
 ## Which way
 
 - **A simple shape:** build it from parts, in code or in Studio. It needs no upload, and takes a color or a material at any time. `mise run render --script` shows it.
+- **A shape that changes while the game runs:** an `EditableMesh` from the game's code. `mise run render --script` shows that too, but without a shadow, as Roblox draws it.
 - **A prop, scenery, a building piece:** three.js, below. A script in `art/` builds the model, so it can be read, changed and built again, and it needs nothing installed.
 - **Something sculpted, a character with bones, or a mesh with far too many triangles:** Blender, at the end. Ask the user before installing it.
 - **Roblox's own generator** (`generate_mesh` in Studio's MCP): only when the user asks for it, since it uploads an asset to their account.
@@ -61,11 +62,19 @@ Open the picture every time, and fix the largest difference first: outline, prop
 
 When a normal map's bumps look like dents, its green channel is the other way around: set the material's `normalScale` to `new THREE.Vector2(1, -1)`.
 
-## 4. Hand it over
+## 4. Show it in Studio
+
+Where Studio is installed, look at the finished model in real Roblox, still without an upload: `mise run studio`, then the same command with `--studio`. It adds a picture from Studio, taken from the same side, and leaves the model there as `workspace["<name> (not uploaded)"]`, high above the map. The `drive-studio` skill says whose Studio that is and how to end it.
+
+- To see it in its place, move it with the MCP's `execute_luau`: `:PivotTo(CFrame.new(x, y, z))`, with `y` the ground, since its pivot is under it. Then take a `screen_capture`.
+- It is only for looking: it is gone when that Studio closes, and saves and playtests leave it out. Don't copy it or set its `Archivable`, or blank parts end up in the map.
+- `Plastic`, what a new mesh is made of, has a fine grain in Studio that the offline picture leaves out. Where that looks wrong, set `Material` to `SmoothPlastic` after the import, and say so in the hand-over.
+
+## 5. Hand it over
 
 An upload is permanent and moderated, so the user does it, with Studio's 3D Importer. Tell them the file, its size in studs, its meshes, and where to put it: `ReplicatedStorage.Assets` when code clones it, else its place in the map. The importer's size has to be the one `render` printed, with **Scale Unit** at studs.
 
-Until then the model is **not tested in Roblox**: say so. After the import, compare Studio with your picture: size, front, colors, and where each part turns. Then:
+Until then **the import is not tested**: say so, and whether you saw the model in Studio. After it, compare with your picture: size, front, colors, and where each part turns. Then:
 
 - Set `CollisionFidelity`: `Box` or `Hull` for a prop, and `CanCollide` off for what nobody walks into.
 - Weld what doesn't move to the main part, and joint what does.

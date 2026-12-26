@@ -231,6 +231,7 @@ const CODE_IN_FILES =
 	"The game's code is Luau files in `src/` (and `projects/`, in a multi-place game), which Rojo serves to Studio: edit the files, not scripts in Studio, where the next sync overwrites the edit and the check never sees it. Build instances (parts, models, lighting) in Studio; write code on disk.";
 const LIVE_LUAU =
 	/DataStoreService|MemoryStoreService|MessagingService|GetSecret|RequestAsync|PostAsync|HttpService\W[\s\S]*GetAsync/;
+const UPLOADS = /\bCreate(Asset|AssetVersion|PlatformContent)Async\b/;
 
 function checkStudioTool(tool: string, name: string, input: Record<string, unknown>): string | undefined {
 	if ((tool === "create_skill" || tool === "edit_skill") && /roblox/i.test(name)) {
@@ -243,6 +244,9 @@ function checkStudioTool(tool: string, name: string, input: Record<string, unkno
 		return "Open Cloud acts on the live game: publishing, restarting servers, products, player data. Only a person does that: tell the user what you would run and why.";
 	}
 	if (WRITES_CODE_IN_JSON.test(JSON.stringify(input))) return CODE_IN_FILES;
+	if (UPLOADS.test(JSON.stringify(input))) {
+		return "This uploads to the user's Roblox account, for good and through moderation, so the user does it. To see a 3D model in Studio without an upload: `mise run render --model <file> --studio`.";
+	}
 	if (LIVE_LUAU.test(JSON.stringify(input))) {
 		return "Run in Studio, this Luau reaches the published game's real player data or the internet. Test data code in a spec (`mise run test`), or ask the user to run it.";
 	}

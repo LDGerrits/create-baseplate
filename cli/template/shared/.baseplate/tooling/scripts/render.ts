@@ -40,9 +40,18 @@ export function missingOf(stdout: string): string[] {
 
 if (import.meta.main) {
 	const text = { type: "string" } as const;
-	const help = { type: "boolean" } as const;
+	const flag = { type: "boolean" } as const;
 	const { values } = parseArgs({
-		options: { focus: text, script: text, model: text, moments: text, seconds: text, view: text, help },
+		options: {
+			focus: text,
+			script: text,
+			model: text,
+			moments: text,
+			seconds: text,
+			view: text,
+			studio: flag,
+			help: flag,
+		},
 	});
 	// `mise run render -- --help` comes here; without the `--`, mise answers it.
 	if (values.help) process.exit(spawn.sync("mise", ["run", "render", "--help"], { stdio: "inherit" }).status ?? 1);
@@ -61,7 +70,7 @@ if (import.meta.main) {
 		process.exit(0);
 	}
 	if (values.model !== undefined) {
-		renderModel(values.model, values.view, env);
+		await renderModel(values.model, values.view, values.studio === true, env);
 		process.exit(0);
 	}
 	if (gameSettings().managed === "partial") {
@@ -73,6 +82,10 @@ if (import.meta.main) {
 	const alone = ["moments", "seconds", "view"].find((flag) => flag in values);
 	if (alone !== undefined) {
 		console.error(`✗ --${alone} goes with --script: \`mise run render --script build/look.luau --${alone} …\``);
+		process.exit(1);
+	}
+	if (values.studio) {
+		console.error("✗ --studio goes with --model: `mise run render --model art/chest.mjs --studio`");
 		process.exit(1);
 	}
 	const out = renderFolder(target);
