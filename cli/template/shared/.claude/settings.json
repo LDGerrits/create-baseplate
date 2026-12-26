@@ -90,7 +90,7 @@
 		],
 		"PostToolUse": [
 			{
-				"matcher": "Bash|PowerShell|Edit|Write|MultiEdit",
+				"matcher": "^(Bash|PowerShell|Edit|Write|MultiEdit|mcp__.*__(execute_luau|start_stop_play|screen_capture))$",
 				"hooks": [
 					{
 						"type": "command",

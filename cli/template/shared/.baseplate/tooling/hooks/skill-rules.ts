@@ -64,9 +64,13 @@ export function filesShown(command: string, root: string, start: string): string
 
 const INPUTS = new Set(["file_path", "path", "absolute_path", "command", "cmd"]);
 
+// How Claude Code starts a skill it loads itself: with its Skill tool, for `/<skill>`, and again after a summary.
+const LOADED = "Base directory for this skill: ";
+
 /** What a transcript's tool calls were given. Some tools write a call's arguments as JSON in a string. */
 function inputsIn(value: unknown, key = ""): string[] {
 	if (typeof value === "string") {
+		if (value.startsWith(LOADED)) return [`${value.slice(LOADED.length).split("\n", 1)[0]}/SKILL.md`];
 		if (INPUTS.has(key)) return [value];
 		return key === "arguments" || key === "toolArgs" ? inputsIn(parsed(value)) : [];
 	}
@@ -86,9 +90,17 @@ function parsed(text: string): unknown {
 // Claude Code's and Codex's lines for a conversation that was summarized.
 const COMPACTED = /"subtype":\s*"compact_boundary"|"type":\s*"compacted"/;
 
+/** The messages a summary took the place of in Gemini CLI, which leaves them in the transcript. */
+const summarized = (lines: string[]): Set<unknown> =>
+	new Set(
+		lines
+			.filter((line) => line.startsWith('{"$patch"'))
+			.flatMap((line) => (parsed(line) as { $patch?: { removeIds?: unknown[] } } | undefined)?.$patch?.removeIds ?? []),
+	);
+
 /**
  * The skills the session's transcript shows the agent read since the last compaction, which summarizes away what they
- * said, with its file tool or a shell command. The hook's own notes name skills too, but in a tool's output.
+ * said, with its file tool, a shell command or Claude Code's Skill tool. The hook's own notes name skills too, but in a tool's output.
  */
 export function skillsReadIn(transcript: string | undefined): string[] {
 	if (transcript === undefined) return [];
@@ -99,10 +111,12 @@ export function skillsReadIn(transcript: string | undefined): string[] {
 		return [];
 	}
 	const lines = text.split("\n");
+	const gone = summarized(lines);
 	const calls = lines
 		.slice(lines.findLastIndex((line) => COMPACTED.test(line)) + 1)
-		.filter((line) => line.includes("SKILL.md"))
-		.map(parsed);
+		.filter((line) => line.includes("SKILL.md") || line.includes(LOADED))
+		.map(parsed)
+		.filter((call) => !gone.has((call as { id?: unknown } | undefined)?.id ?? ""));
 	// A transcript that is one JSON document has no line that is one by itself.
 	const all = calls.length > 0 && calls.every((call) => call === undefined) ? [parsed(text)] : calls;
 	return [...new Set(all.flatMap((call) => inputsIn(call)).flatMap(skillsRead))];
@@ -126,14 +140,23 @@ export function newSkills(
 	read: string[] = [],
 	looked = false,
 ): string[] {
-	if (session === undefined || session === "") return [];
 	const matching = readRules(root)
 		.filter(({ globs }) =>
 			globs.some((glob) => (!looked || glob.includes("*")) && files.some((file) => covers(glob, file))),
 		)
 		.map(({ skill }) => skill);
+	return nameOnce(root, matching, session, read, looked);
+}
+
+function nameOnce(
+	root: string,
+	matching: string[],
+	session: string | undefined,
+	read: string[],
+	looked = false,
+): string[] {
 	const skills = [...read, ...matching];
-	if (skills.length === 0) return [];
+	if (skills.length === 0 || session === undefined || session === "") return [];
 	const record = recordOf(root, session);
 	let named: string[] = [];
 	try {
@@ -144,6 +167,34 @@ export function newSkills(
 	if (fresh.length > 0) writeCache(record, JSON.stringify([...named, ...fresh.map(mark)]));
 	return fresh.filter((skill) => !read.includes(skill));
 }
+
+// Skills that go with a job and no file, by what an agent does once it has begun. The first list is for its shell
+// commands, the second for the tools of Studio's MCP.
+const JOBS: Record<string, { commands: RegExp; tools?: RegExp }> = {
+	"drive-studio": {
+		commands: /^mise (run|r) (-\S+ )*studio(:restart)?( |$)/,
+		tools: /(?:^|[_\-:/.])(execute_luau|start_stop_play|screen_capture)$/,
+	},
+	"improve-performance": { commands: /^mise (run|r) (-\S+ )*(cost|(test|ui) .*--profile)( |$)|^r-engine profile / },
+};
+
+/** The skills to name for the job this call belongs to, once a session. */
+export function jobSkills(
+	root: string,
+	call: { tool?: string; command: string; start: string },
+	session: string | undefined,
+	read: string[] = [],
+): string[] {
+	const lines = placed(call.command, call.start).map(({ words }) => words.join(" "));
+	const begun = Object.entries(JOBS)
+		.filter(([, { commands, tools }]) => tools?.test(call.tool ?? "") || lines.some((line) => commands.test(line)))
+		.map(([skill]) => skill)
+		.filter((skill) => fs.existsSync(path.join(root, ".agents", "skills", skill, "SKILL.md")));
+	return begun.length === 0 ? [] : nameOnce(root, begun, session, read);
+}
+
+export const jobNote = (skill: string) =>
+	`If you haven't read it since this conversation began or was last summarized, read .agents/skills/${skill}/SKILL.md before you go on: it covers what you are doing.`;
 
 export const skillNote = (skill: string) =>
 	`If you haven't read it in this session, read .agents/skills/${skill}/SKILL.md before you go on: it covers the kind of file you just wrote.`;

@@ -34,7 +34,7 @@ The hooks run the check so the agent never has to remember to.
 
 So the check needs no GitHub Actions: CI repeats it on a clean machine, as a second opinion.
 
-Codex and Gemini CLI run a project's hooks only once you approve them, and again after they change, as an upgrade can. In Codex, trust them with `/hooks`; Gemini CLI asks when it first sees them.
+Codex runs a project's hooks only once you approve them with `/hooks`, and again after they change, as an upgrade can. Gemini CLI runs them in a folder you trust, and warns you of new ones.
 
 Turning a hook off is up to you too. The guard refuses an agent's change to the files that start the hooks, and one to its tool's settings that takes a Baseplate hook out or switches hooks off. If a script changes them anyway, the agent is told to undo it. Agents can still add hooks and permissions, and change your own files in `.githooks/`. To change how the hooks start, edit `.agents/hooks/run`, `.githooks/pre-commit` or `.githooks/pre-push` yourself; an upgrade keeps your changes.
 

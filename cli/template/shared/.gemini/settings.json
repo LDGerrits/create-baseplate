@@ -31,7 +31,7 @@
 		],
 		"AfterTool": [
 			{
-				"matcher": "write_file|replace|run_shell_command",
+				"matcher": "write_file|replace|run_shell_command|.*(execute_luau|start_stop_play|screen_capture)",
 				"hooks": [
 					{
 						"name": "edited",

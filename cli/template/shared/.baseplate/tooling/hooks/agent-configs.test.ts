@@ -79,6 +79,22 @@ test("Copilot's hooks run for each tool it edits files with", {
 	}
 });
 
+test("the hook after a tool runs for Studio's tools, and in Claude Code for no other tool that holds a name", () => {
+	const events: [string, string, string][] = [
+		[CLAUDE, "PostToolUse", "mcp__Roblox_Studio__"],
+		[CODEX, "PostToolUse", "mcp__Roblox_Studio__"],
+		[GEMINI, "AfterTool", "mcp_Roblox_Studio_"],
+		[COPILOT, "postToolUse", "Roblox_Studio-"],
+	];
+	for (const [file, event, prefix] of events.filter(([file]) => fs.existsSync(file))) {
+		const { hooks } = JSON.parse(fs.readFileSync(file, "utf8")) as { hooks: Record<string, { matcher?: string }[]> };
+		const matcher = hooks[event]?.[0]?.matcher ?? "";
+		for (const tool of ["execute_luau", "start_stop_play", "screen_capture"])
+			assert.match(`${prefix}${tool}`, new RegExp(`^(?:${matcher})$`), file);
+		if (file === CLAUDE) assert.doesNotMatch("TodoWrite", new RegExp(matcher));
+	}
+});
+
 // Codex runs a hook's command with cmd or PowerShell on Windows, from the folder it started in,
 // where the POSIX one can't run: mise finds the project from there, and runs the task in its folder.
 test("each Codex hook has a Windows command that starts the same hook", {

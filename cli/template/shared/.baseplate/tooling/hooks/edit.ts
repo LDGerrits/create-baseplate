@@ -10,9 +10,28 @@ import { languageServerOn } from "./language-server.ts";
 import { seleneProblems, styluaProblems } from "./luau-problems.ts";
 import { outputOf } from "./output.ts";
 import { hookChangesNote, hookFiles } from "./own-hooks.ts";
-import { commandOf, isShell, namedFiles, type Payload, patchOf, readPayload, sessionOf, startOf } from "./payload.ts";
+import {
+	commandOf,
+	isShell,
+	namedFiles,
+	type Payload,
+	patchOf,
+	readPayload,
+	sessionOf,
+	startOf,
+	toolOf,
+} from "./payload.ts";
 import { contextOutput, type Format, formatArg, projectRoot } from "./project.ts";
-import { filesShown, lookedNote, newSkills, skillNote, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import {
+	filesShown,
+	jobNote,
+	jobSkills,
+	lookedNote,
+	newSkills,
+	skillNote,
+	skillsRead,
+	skillsReadIn,
+} from "./skill-rules.ts";
 import { keepUnchecked, takeUnchecked } from "./unchecked.ts";
 import {
 	changesTree,
@@ -121,22 +140,28 @@ export function answerInTime(found: () => string[], notes: string[]) {
 }
 
 /**
- * The skills to name for these written files and for those a shell command shows. Claude Code, Cursor and Copilot
+ * The skills to name for the job a call belongs to, for these written files and for those a shell command shows. Claude Code, Cursor and Copilot
  * load the path rules in .claude/rules (and their copies) themselves, but only when their own tools touch a file: a
  * shell command (`cat file`, `cat > file <<EOF`) loads none, and Codex and Gemini CLI have no such rules.
  */
 function skillNotes(root: string, files: string[], payload: Payload): string[] {
 	const shell = isShell(payload);
-	if (!shell && !CODEX && FORMAT !== "gemini") return [];
 	const command = shell ? (commandOf(payload) ?? "") : "";
 	const read = skillsRead(command);
 	const session = sessionOf(payload);
-	const wrote = newSkills(root, files, session, read);
-	const looked = newSkills(root, filesShown(command, root, startOf(payload)), session, read, true);
-	if (wrote.length + looked.length === 0) return [];
+	const start = startOf(payload);
+	const jobs = jobSkills(root, { tool: toolOf(payload), command, start }, session, read);
+	const byFile = shell || CODEX || FORMAT === "gemini";
+	const wrote = byFile ? newSkills(root, files, session, read) : [];
+	const looked = byFile ? newSkills(root, filesShown(command, root, start), session, read, true) : [];
+	if (jobs.length + wrote.length + looked.length === 0) return [];
 	const readBefore = new Set(skillsReadIn(payload.transcript_path));
 	const unread = (skill: string) => !readBefore.has(skill);
-	return [...wrote.filter(unread).map(skillNote), ...looked.filter(unread).map(lookedNote)];
+	return [
+		...jobs.filter(unread).map(jobNote),
+		...wrote.filter(unread).map(skillNote),
+		...looked.filter(unread).map(lookedNote),
+	];
 }
 
 export interface Edit {

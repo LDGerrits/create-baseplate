@@ -23,7 +23,7 @@
 		"postToolUse": [
 			{
 				"type": "command",
-				"matcher": "edit|str_replace_editor|apply_patch|create|bash|powershell",
+				"matcher": "edit|str_replace_editor|apply_patch|create|bash|powershell|.*(execute_luau|start_stop_play|screen_capture)",
 				"bash": "sh .agents/hooks/run edited.ts copilot",
 				"powershell": ".agents/hooks/run edited.ts copilot",
 				"cwd": ".",

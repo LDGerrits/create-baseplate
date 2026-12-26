@@ -25,6 +25,7 @@ The guard keeps an agent from an accident. It isn't a sandbox: code an agent wri
 ## The agents' tools
 
 - **A file in `.claude/rules/` points to a skill and doesn't `@`-import it.** An import loads the whole skill at the start of every session.
+- **The hook names a skill that goes with a job at its first command or Studio call, and not at the start of a session.** Agents read those skills at the start by themselves. What they lose is what a summary leaves out: in the sessions of a real game, most that drove Studio after one never read the skill again. Naming everything right after a summary was the other way, but then nothing says yet which job goes on.
 - **Cursor and Copilot run Claude Code's hooks as well as their own.** Claude's copy stands down when the payload is another tool's. It looks only at the top level, since a command can hold the same words.
 - **The settings allow some tools both by name and as `mise x -- …`.** On Windows the session's hook can't set the path, so only the second form works there.
 
