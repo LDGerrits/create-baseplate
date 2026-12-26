@@ -5,22 +5,46 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { gitEnv, worldAt } from "./world-merge.ts";
-import { downloadPlace, type Fetch, olderPlace, parsePullArgs, placeChanged } from "./world-pull.ts";
+import {
+	downloadPlace,
+	type Fetch,
+	namedNodes,
+	olderPlace,
+	parsePullArgs,
+	placeChanged,
+	placeIn,
+} from "./world-pull.ts";
 
 const WORLD = path.join(import.meta.dirname, "../../../world");
 const skip = fs.existsSync(WORLD) ? false : "each place has its own world";
 const SCRIPT = path.join(import.meta.dirname, "world-pull.ts");
 
-test("parsePullArgs takes a place's ID or a file, and a version only of an ID", () => {
-	assert.deepEqual(parsePullArgs(["123"]), { from: "123", version: undefined, base: "HEAD" });
+test("parsePullArgs takes a link, an ID or a file, or nothing for the places it knows", () => {
+	const none = { from: undefined, version: undefined, base: undefined, forget: false, help: false };
+	assert.deepEqual(parsePullArgs([]), none);
 	assert.deepEqual(parsePullArgs(["123", "--version", "7", "--base", "v1.2.0"]), {
+		...none,
 		from: "123",
 		version: "7",
 		base: "v1.2.0",
 	});
-	assert.throws(() => parsePullArgs([]), /Give one place/);
-	assert.throws(() => parsePullArgs(["map.rbxl", "--version", "7"]), /goes with a place's ID/);
+	assert.throws(() => parsePullArgs(["map.rbxl", "--version", "7"]), /goes with a place's link or ID/);
 	assert.throws(() => parsePullArgs(["123", "--version", "new"]), /takes the number of a version/);
+	assert.throws(() => parsePullArgs(["--base", "v1"]), /--base goes with/);
+	assert.throws(() => parsePullArgs(["1", "2"]), /Give one place/);
+});
+
+test("placeIn reads the place's ID from a link, and leaves an ID or a file alone", () => {
+	assert.equal(placeIn("https://www.roblox.com/games/123/My-Map?x=1"), "123");
+	assert.equal(placeIn("roblox.com/nl/games/123"), "123");
+	assert.equal(placeIn("https://create.roblox.com/dashboard/creations/experiences/9/places/123/configure"), "123");
+	assert.equal(placeIn("https://www.roblox.com/games/start?placeId=123"), "123");
+	assert.equal(placeIn("123"), "123");
+	assert.equal(placeIn("maps/games/5.rbxl"), "maps/games/5.rbxl");
+	assert.throws(
+		() => placeIn("https://create.roblox.com/dashboard/creations/experiences/9/overview"),
+		/open the place/,
+	);
 });
 
 function roblox(answers: Response[]) {
@@ -86,34 +110,58 @@ const EDIT = `
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
 local game = roblox.deserializePlace(fs.readFile(process.args[1]))
-local function add(parent, class, name)
-	local instance = roblox.Instance.new(class)
-	instance.Name = name
-	if class == "Part" then
-		instance.Anchored = true
-		instance.CFrame = roblox.CFrame.new(0, 100 * #name, 0)
+for _, edit in serde.decode("json", process.args[3]) do
+	local at = game
+	for part in string.gmatch(edit.at, "[^.]+") do
+		at = at:FindFirstChild(part)
 	end
-	if name == "Kept" then
-		instance:SetAttribute("Endless", math.huge)
+	if edit.set then
+		for name, value in edit.set do
+			at[name] = value
+		end
+	elseif edit.delete then
+		at:Destroy()
+	else
+		local instance = roblox.Instance.new(edit.class or "Part")
+		instance.Name = edit.add
+		if instance.ClassName == "Part" then
+			instance.Anchored = true
+			instance.CFrame = roblox.CFrame.new(20 * string.byte(edit.add), 100 * #edit.add, 0)
+		else
+			instance:SetAttribute("Endless", math.huge)
+		end
+		instance.Parent = at
 	end
-	instance.Parent = parent
 end
-add(game:GetService("Workspace"), "Part", "FromRoblox")
-add(game:GetService("ServerStorage"), "Folder", "Kept")
-add(game:GetService("Workspace").Gone.Parent, "Part", process.args[3] or "Other")
-game:GetService("Workspace").Gone:Destroy()
-add(game:GetService("ReplicatedStorage"), "Folder", "Loose")
 fs.writeFile(process.args[2], roblox.serializePlace(game))
 `;
 
-const part = (name: string) =>
-	`${JSON.stringify({ className: "Part", properties: { Anchored: true, Position: [0, name.length * 100, 0] } })}\n`;
+/** Roblox's side: a place is the file named by its ID. */
+const ROBLOX = `import fs from "node:fs";
+globalThis.fetch = async (url) => {
+	const id = /(\\d+)$/.exec(url)?.[1];
+	if (url.includes("asset-delivery")) return Response.json({ location: "https://cdn.example/" + id });
+	if (url.startsWith("https://cdn.example/")) return new Response(fs.readFileSync(id + ".rbxl"));
+	if (url.endsWith("/universe")) return Response.json({ universeId: 9 });
+	return Response.json({ updateTime: process.env.PLACE_TIME });
+};
+`;
 
-test("a pulled place replaces the last commit's map, or with --base merges with what changed since", { skip }, () => {
+type Edit =
+	| { at: string; add: string; class?: string }
+	| { at: string; delete: true }
+	| { at: string; set: Record<string, unknown> };
+
+function gameWithMap() {
 	const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "world-pull-")));
-	const run = (command: string, args: string[]) => {
-		const result = spawnSync(command, args, { cwd: top, encoding: "utf8", env: gitEnv({ ROOT: top }) });
+	const run = (command: string, args: string[], env: NodeJS.ProcessEnv = {}) => {
+		const result = spawnSync(command, args, {
+			cwd: top,
+			encoding: "utf8",
+			env: gitEnv({ ROOT: top, ROBLOX_ASSET_DELIVERY_API_KEY: "k", PLACE_TIME: "2100-01-01T00:00:00Z", ...env }),
+		});
 		return { status: result.status, output: `${result.stdout}${result.stderr}${result.error?.message ?? ""}` };
 	};
 	const must = (command: string, args: string[]) => {
@@ -121,70 +169,206 @@ test("a pulled place replaces the last commit's map, or with --base merges with 
 		assert.equal(result.status, 0, `${command} ${args.join(" ")}: ${result.output}`);
 		return result.output;
 	};
-	const commit = (message: string) => {
-		must("git", ["add", "-A"]);
-		must("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message]);
-	};
-	const workspace = (name: string) => path.join(top, "world", "Workspace", name);
-	const pull = (...args: string[]) => run(process.execPath, [SCRIPT, "place.rbxl", ...args]);
-	try {
-		fs.cpSync(WORLD, path.join(top, "world"), { recursive: true });
-		fs.copyFileSync(path.join(WORLD, "default.project.json"), path.join(top, "game.project.json"));
-		const game = JSON.parse(fs.readFileSync(path.join(top, "game.project.json"), "utf8"));
-		const mapped = JSON.parse(JSON.stringify(game.tree).replaceAll(/"\$path":"/g, '"$path":"world/')) as Record<
-			string,
-			unknown
-		>;
-		fs.writeFileSync(path.join(top, "game.project.json"), JSON.stringify({ name: "g", tree: mapped }));
-		fs.writeFileSync(
-			path.join(top, "rbx-forge.config.ts"),
-			`export default {
+	const file = (name: string) => path.join(top, name);
+	fs.cpSync(WORLD, file("world"), { recursive: true });
+	const { tree } = JSON.parse(fs.readFileSync(path.join(WORLD, "default.project.json"), "utf8"));
+	const mapped = JSON.parse(JSON.stringify(tree).replaceAll('"$path":"', '"$path":"world/'));
+	fs.writeFileSync(file("game.project.json"), JSON.stringify({ name: "g", tree: mapped }));
+	fs.writeFileSync(
+		file("rbx-forge.config.ts"),
+		`export default {
 	projectType: "luau",
 	rojoProjectPath: "world/default.project.json",
 	syncback: { inputPath: "build/world.rbxl", projectPath: "world/default.project.json" },
 };\n`,
-		);
-		fs.writeFileSync(path.join(top, ".gitignore"), ".forge\n.rbxmerge\n*.rbxl\nedit.luau\n");
-		fs.writeFileSync(path.join(top, "edit.luau"), EDIT);
-		fs.writeFileSync(workspace("Gone.model.json"), part("Gone"));
-		must("git", ["init", "-q"]);
-		commit("published");
-		must("rojo", ["build", "world/default.project.json", "--output", "published.rbxl"]);
+	);
+	fs.writeFileSync(file(".gitignore"), ".forge\n.rbxmerge\n*.rbxl\n");
+	fs.writeFileSync(file("edit.luau"), EDIT);
+	fs.writeFileSync(file("roblox.mjs"), ROBLOX);
+	must("git", ["init", "-q"]);
+	const commit = (message: string) => {
+		must("git", ["add", "-A"]);
+		must("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-qm", message]);
+	};
+	commit("base");
+	return {
+		commit,
+		must,
+		file,
+		/** Builds a place from world/ as it is now. */
+		publish: (id: string) => must("rojo", ["build", "world/default.project.json", "--output", `${id}.rbxl`]),
+		edit: (id: string, edits: Edit[]) =>
+			must("lune", ["run", "edit", `${id}.rbxl`, `${id}.rbxl`, JSON.stringify(edits)]),
+		pull: (args: string[], env?: NodeJS.ProcessEnv) =>
+			run(process.execPath, ["--import", "./roblox.mjs", SCRIPT, ...args], env),
+		has: (name: string) => fs.readdirSync(file("world/Workspace")).some((held) => held.startsWith(`${name}.`)),
+		gravity: () =>
+			JSON.parse(fs.readFileSync(file("world/workspace.project.json"), "utf8")).tree.$properties.Gravity as number,
+		done: () => fs.rmSync(top, { recursive: true, force: true }),
+	};
+}
 
-		fs.copyFileSync(path.join(top, "published.rbxl"), path.join(top, "place.rbxl"));
-		const unchanged = pull();
-		assert.equal(unchanged.status, 0, unchanged.output);
-		assert.match(unchanged.output, /world\/ is the same as in the last commit/);
+test("a first pull adds and updates, and later ones bring in what changed in each place since", { skip }, () => {
+	const game = gameWithMap();
+	const pulled = (...args: string[]) => {
+		const result = game.pull(args);
+		assert.equal(result.status, 0, result.output);
+		return result.output;
+	};
+	try {
+		game.publish("1");
+		game.publish("2");
+		game.edit("1", [
+			{ at: "Workspace", add: "Town" },
+			{ at: "Workspace", add: "Bench" },
+			{ at: "ServerStorage", add: "Kept", class: "Folder" },
+			{ at: "ReplicatedStorage", add: "Loose", class: "Folder" },
+		]);
+		game.edit("2", [
+			{ at: "Workspace", add: "Arena" },
+			{ at: "Workspace.SpawnLocation", delete: true },
+		]);
 
-		fs.writeFileSync(workspace("Newer.model.json"), part("Newer"));
-		assert.match(pull().output, /aren't committed:[\s\S]*Newer/);
-		commit("newer");
-		must("lune", ["run", "edit", "published.rbxl", "place.rbxl"]);
+		const first = pulled("1");
+		assert.match(first, /ReplicatedStorage\.Loose \(Folder\)/, "what nothing maps is named");
+		assert.match(first, /ServerStorage\.Kept's attribute Endless is missing, not inf/, "and what the files can't hold");
+		assert.ok(game.has("Town"));
+		assert.match(game.pull(["2"]).output, /aren't committed:[\s\S]*Town/);
+		game.commit("town");
 
-		const merged = pull("--base", "HEAD~1");
-		assert.equal(merged.status, 0, merged.output);
-		assert.match(merged.output, /ReplicatedStorage\.Loose \(Folder\)/);
-		assert.match(merged.output, /ServerStorage\.Kept's attribute Endless is missing, not inf/);
-		assert.ok(fs.readdirSync(path.dirname(workspace("x"))).some((file) => file.startsWith("FromRoblox.")));
-		assert.equal(fs.existsSync(workspace("Gone.model.json")), false);
-		assert.ok(fs.existsSync(workspace("Newer.model.json")), "what the branch added since stays");
+		assert.match(pulled("https://www.roblox.com/games/2/Arena"), /they stay[\s\S]*SpawnLocation[\s\S]*Town/);
+		assert.ok(game.has("Arena") && game.has("Town") && game.has("Bench") && game.has("SpawnLocation"));
+		game.commit("arena");
 
-		must("git", ["checkout", "-q", "."]);
-		must("git", ["clean", "-fdq"]);
-		const replaced = pull();
-		assert.equal(replaced.status, 0, replaced.output);
-		assert.equal(fs.existsSync(workspace("Newer.model.json")), false, "without a base, the place's map is the map");
-
-		must("git", ["checkout", "-q", "."]);
-		must("git", ["clean", "-fdq"]);
-		must("lune", ["run", "edit", "published.rbxl", "place.rbxl", "fromroblox"]);
-		const twice = pull();
-		assert.equal(twice.status, 1);
-		assert.match(twice.output, /Workspace\.FromRoblox and fromroblox \(2 of them\)/);
-		assert.equal(must("git", ["status", "--porcelain"]), "", "a refused pull leaves world/ as it was");
-		assert.match(pull("--base", "nowhere").output, /There is no commit nowhere here/);
+		game.edit("1", [
+			{ at: "Workspace.Bench", delete: true },
+			{ at: "Workspace", set: { Gravity: 50 } },
+		]);
+		game.edit("2", [{ at: "Workspace", add: "Gate" }]);
+		assert.match(pulled(), /games\/1\n[\s\S]*games\/2\n/);
+		assert.equal(game.has("Bench"), false, "deleted in the place that had it");
+		assert.ok(game.has("Gate") && game.has("Town") && game.has("Arena") && game.has("SpawnLocation"));
+		assert.equal(game.gravity(), 50, "the second place's unchanged settings don't undo the first's");
+		game.commit("both");
+		assert.match(pulled(), /same as in the last commit/);
+		assert.equal(game.must("git", ["status", "--porcelain"]), "");
 	} finally {
-		fs.rmSync(top, { recursive: true, force: true });
+		game.done();
+	}
+});
+
+test("a place with only a map in it is pulled, and takes nothing else from the game", { skip }, () => {
+	const game = gameWithMap();
+	try {
+		game.publish("1");
+		const services = ["Lighting", "Teams", "StarterGui", "SoundService", "TextChatService", "HttpService"];
+		game.edit("1", [
+			...services.map((at): Edit => ({ at, delete: true })),
+			{ at: "ReplicatedStorage.Assets", delete: true },
+			{ at: "Workspace", add: "Town" },
+		]);
+		const pulled = game.pull(["1"]);
+		assert.equal(pulled.status, 0, pulled.output);
+		assert.match(game.must("git", ["status", "--porcelain", "world"]), /^\?\? world\/Workspace\/Town\.\w+\n$/);
+	} finally {
+		game.done();
+	}
+});
+
+test("namedNodes lists what the project files name, also those they lead to", { skip }, () => {
+	const nodes = namedNodes(path.join(WORLD, "default.project.json")).map((names) => names.join("."));
+	for (const name of ["Workspace", "ReplicatedStorage.Assets", "StarterPlayer.StarterPlayerScripts"]) {
+		assert.ok(nodes.includes(name), name);
+	}
+	assert.equal(new Set(nodes).size, nodes.length);
+});
+
+test("a pull keeps what this branch changed, and stops on what both changed until it is resolved", { skip }, () => {
+	const game = gameWithMap();
+	const setGravity = (value: number) => {
+		const file = game.file("world/workspace.project.json");
+		const project = JSON.parse(fs.readFileSync(file, "utf8"));
+		project.tree.$properties.Gravity = value;
+		fs.writeFileSync(file, `${JSON.stringify(project, null, "\t")}\n`);
+	};
+	try {
+		game.publish("1");
+		game.edit("1", [
+			{ at: "Workspace", add: "Town" },
+			{ at: "Workspace", set: { Gravity: 100 } },
+		]);
+		assert.equal(game.pull(["1"]).status, 0);
+		game.commit("pulled");
+
+		setGravity(20);
+		game.commit("ours");
+		game.edit("1", [{ at: "Workspace", add: "Gate" }]);
+		assert.equal(game.pull([]).status, 0);
+		assert.ok(game.has("Gate"));
+		assert.equal(game.gravity(), 20);
+
+		const undo = /To undo all of it: (.*)/.exec(game.pull([]).output);
+		assert.equal(undo, null, "a refused pull has nothing to undo");
+		game.commit("gate");
+		game.edit("1", [
+			{ at: "Workspace", set: { Gravity: 60 } },
+			{ at: "Workspace", add: "Wall" },
+		]);
+		const both = game.pull([]);
+		assert.equal(both.status, 1);
+		assert.match(both.output, /both changed tree\.\$properties\.Gravity/);
+		assert.equal(game.gravity(), 20);
+		assert.ok(game.has("Wall"), "the rest is there");
+
+		const command = /To undo all of it: (.*)/.exec(both.output)?.[1] ?? "";
+		game.must("sh", ["-c", command]);
+		assert.equal(game.must("git", ["status", "--porcelain"]), "");
+		assert.equal(game.pull([]).status, 1, "after an undo, the place's edits are still to come");
+		game.commit("resolved, as it is here");
+		assert.equal(game.pull([]).status, 0, "what was resolved stays resolved");
+		assert.equal(game.gravity(), 20);
+	} finally {
+		game.done();
+	}
+});
+
+test("a pull with --base merges from that commit, and one that can't go ahead changes nothing", { skip }, () => {
+	const game = gameWithMap();
+	try {
+		game.publish("1");
+		game.commit("published");
+		game.must("lune", ["run", "edit", "1.rbxl", "new.rbxl", JSON.stringify([{ at: "Workspace", add: "Newer" }])]);
+		assert.equal(game.pull(["new.rbxl"]).status, 0, "a file works too");
+		game.commit("newer");
+		game.edit("1", [
+			{ at: "Workspace.SpawnLocation", delete: true },
+			{ at: "Workspace", add: "Town" },
+		]);
+
+		const old = { PLACE_TIME: "2020-01-01T00:00:00Z" };
+		assert.match(game.pull(["1"], old).output, /last changed on 2020-01-01[\s\S]*newer/);
+		game.must("git", ["add", "-A"]);
+		game.must("git", ["reset", "-q", "--hard"]);
+
+		const merged = game.pull(["1", "--base", "HEAD~1"], old);
+		assert.equal(merged.status, 0, merged.output);
+		assert.doesNotMatch(merged.output, /last changed on/);
+		assert.ok(game.has("Town") && game.has("Newer"));
+		assert.equal(game.has("SpawnLocation"), false);
+		game.commit("merged");
+
+		game.edit("1", [{ at: "Workspace", add: "town" }]);
+		const twins = game.pull([]);
+		assert.equal(twins.status, 1);
+		assert.match(twins.output, /Workspace\.Town and town \(2 of them\)/);
+		assert.match(game.pull(["1", "--base", "nowhere"]).output, /There is no commit nowhere here/);
+		assert.equal(game.must("git", ["status", "--porcelain"]), "");
+
+		assert.match(game.pull(["1", "--forget"]).output, /Forgot place 1/);
+		game.commit("forgot");
+		assert.match(game.pull([]).output, /No place was pulled yet/);
+	} finally {
+		game.done();
 	}
 });
 

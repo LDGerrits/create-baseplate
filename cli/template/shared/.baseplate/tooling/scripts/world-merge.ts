@@ -132,7 +132,7 @@ export interface Outcome {
 
 const emptyOutcome = (): Outcome => ({ taken: [], merged: [], removed: [], kept: [], conflicts: [] });
 
-function listFiles(dir: string): Map<string, Buffer> {
+export function listFiles(dir: string): Map<string, Buffer> {
 	const files = new Map<string, Buffer>();
 	const walk = (folder: string) => {
 		if (!fs.existsSync(folder)) return;
@@ -146,8 +146,8 @@ function listFiles(dir: string): Map<string, Buffer> {
 	return files;
 }
 
-type Json = unknown;
-const isObject = (value: Json): value is Record<string, Json> =>
+export type Json = unknown;
+export const isObject = (value: Json): value is Record<string, Json> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
 function canonical(value: Json): string {
@@ -185,6 +185,18 @@ const isJson = (file: string) => file.endsWith(".json");
 
 function parseJson(buffer: Buffer | undefined): Json {
 	return buffer === undefined ? undefined : JSON.parse(buffer.toString("utf8"));
+}
+
+/** Whether two versions of a file say the same; a JSON file may be written another way. */
+export function equal(a: Buffer | undefined, b: Buffer | undefined, file: string): boolean {
+	if (a === undefined || b === undefined) return a === b;
+	if (a.equals(b)) return true;
+	if (!isJson(file)) return false;
+	try {
+		return same(parseJson(a), parseJson(b));
+	} catch {
+		return false;
+	}
 }
 
 function withSides<T>(
@@ -256,16 +268,6 @@ export function mergeWorlds(input: MergeInput): Outcome {
 		return fs.existsSync(kept) ? fs.readFileSync(kept) : undefined;
 	};
 	const names = [...new Set([...base.keys(), ...studio.keys(), ...current.keys()])].sort();
-	const equal = (a: Buffer | undefined, b: Buffer | undefined, file: string) => {
-		if (a === undefined || b === undefined) return a === b;
-		if (a.equals(b)) return true;
-		if (!isJson(file)) return false;
-		try {
-			return same(parseJson(a), parseJson(b));
-		} catch {
-			return false;
-		}
-	};
 	const target = (file: string) => path.join(input.world, ...file.split("/"));
 	const write = (file: string, content: Buffer) => {
 		fs.mkdirSync(path.dirname(target(file)), { recursive: true });
@@ -418,10 +420,23 @@ export function describe(outcome: Outcome): string {
 	return lines.map((line) => `  ${line}`).join("\n");
 }
 
-export interface SyncInput {
-	/** The world folders (a multi-place game's shared world is one) and the git tree they were built from. */
-	worlds: string[];
+/** One world's folder in the game, and its copies that a merge works on. */
+export interface Copies {
+	world: string;
+	/** The files now, as the place has them, and as both sides started from. */
+	current: string;
+	studio: string;
 	base: string;
+}
+
+export interface SyncInput {
+	/** The world folders (a multi-place game's shared world is one). */
+	worlds: string[];
+	/**
+	 * The git tree the place was built from. For a place that no known tree was built into, a function
+	 * that fills each world's `base` once syncback has written the place over a copy of the current files.
+	 */
+	base: string | ((copies: Copies) => void);
 	/** The project file that syncback reads, relative to `from`. */
 	project: string;
 	/** The place's folder, which `project`'s paths are relative to; the first world by default. */
@@ -453,13 +468,13 @@ export function syncStale(input: SyncInput): Outcome {
 	const work = fs.mkdtempSync(path.join(os.tmpdir(), "world-merge-"));
 	try {
 		const baseRoot = path.join(work, "base");
-		restoreWorld(input.base, first, baseRoot, run);
+		if (typeof input.base === "string") restoreWorld(input.base, first, baseRoot, run);
 		const nowTree = snapshotWorld(input.worlds, run);
 		if (nowTree === undefined) throw new Error("git couldn't record the worlds' current files");
 		const currentRoot = path.join(work, "current");
 		restoreWorld(nowTree, first, currentRoot, run);
 		const studioRoot = path.join(work, "studio");
-		fs.cpSync(baseRoot, studioRoot, { recursive: true });
+		fs.cpSync(typeof input.base === "string" ? baseRoot : currentRoot, studioRoot, { recursive: true });
 		const project = path.join(studioRoot, ...place.rel.split("/").filter(Boolean), input.project);
 		if (!fs.existsSync(project)) {
 			fs.mkdirSync(path.dirname(project), { recursive: true });
@@ -478,10 +493,10 @@ export function syncStale(input: SyncInput): Outcome {
 			const found = where[index] as { top: string; rel: string };
 			const label = index === 0 ? "" : `${posix(path.relative(from, world))}/`;
 			const under = (root: string) => path.join(root, ...found.rel.split("/").filter(Boolean));
+			const copies = { base: under(baseRoot), studio: under(studioRoot), current: under(currentRoot) };
+			if (typeof input.base === "function") input.base({ world: path.resolve(world), ...copies });
 			const part = mergeWorlds({
-				base: under(baseRoot),
-				studio: under(studioRoot),
-				current: under(currentRoot),
+				...copies,
 				world: path.resolve(world),
 				rel: found.rel,
 				top: found.top,

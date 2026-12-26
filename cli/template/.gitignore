@@ -187,11 +187,13 @@
 /*/base/.baseplate/tooling/scripts/world-changes.ts
 /*/base/.baseplate/tooling/scripts/world-compare.luau
 /*/base/.baseplate/tooling/scripts/world-compare.test.ts
+/*/base/.baseplate/tooling/scripts/world-complete.luau
 /*/base/.baseplate/tooling/scripts/world-merge.test.ts
 /*/base/.baseplate/tooling/scripts/world-merge.ts
 /*/base/.baseplate/tooling/scripts/world-place.ts
 /*/base/.baseplate/tooling/scripts/world-pull.test.ts
 /*/base/.baseplate/tooling/scripts/world-pull.ts
+/*/base/.baseplate/tooling/scripts/world-pulls.ts
 /*/base/.baseplate/tooling/scripts/world-round-trip.test.ts
 /*/base/.baseplate/tooling/scripts/world-scan.luau
 /*/base/.baseplate/tooling/scripts/world-session.test.ts
