@@ -55,7 +55,7 @@ export default async ({ THREE, addon }) => {
 
 ## 3. Look at it
 
-`mise run render --model art/<name>.mjs` builds it, writes `art/<name>.glb`, prints its size and what to fix, and gives one picture from four sides, drawn as Roblox draws it, without an upload. `--view front` gives one side, larger. The first run downloads three.js.
+`mise run render --model art/<name>.mjs` builds it, writes `art/<name>.glb`, prints its size and what to fix, and gives one picture from four sides, drawn as Roblox draws it, without an upload. `--view front` gives one side, larger. The first run downloads three.js. In a game with several places, name one first (`mise run render lobby --model …`): the picture gets its lighting.
 
 Open the picture every time, and fix the largest difference first: outline, proportions, where things sit, color, then detail. Better detail doesn't save a wrong shape. With a picture to go by, look at both from the same side. Stop when what's left can't be seen from where players stand.
 
