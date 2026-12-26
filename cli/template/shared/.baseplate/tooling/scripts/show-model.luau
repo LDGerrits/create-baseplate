@@ -79,7 +79,14 @@ shown.Name = model.name
 -- A save or a playtest would keep the parts and lose their meshes, so both have to leave it out.
 shown.Archivable = false
 for _, part in model.parts do
-	local made = AssetService:CreateMeshPartAsync(Content.fromObject(meshOf(part)))
+	-- Roblox draws no shadow of a part whose mesh can still be edited, so the part gets a copy that can't.
+	local mesh = meshOf(part)
+	local result, copy = AssetService:CreateDataModelContentAsync(Content.fromObject(mesh))
+	mesh:Destroy()
+	if result ~= Enum.CreateContentResult.Success then
+		error(`{part.name}: {result.Name}`)
+	end
+	local made = AssetService:CreateMeshPartAsync(copy)
 	made.Name = part.name
 	made.Anchored = true
 	made.Color = Color3.fromRGB(part.paint[1], part.paint[2], part.paint[3])

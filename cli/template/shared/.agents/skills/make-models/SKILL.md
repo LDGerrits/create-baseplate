@@ -8,6 +8,7 @@ description: Make a 3D model for the game as a file, look at it as Roblox would 
 ## Which way
 
 - **A simple shape:** build it from parts, in code or in Studio. It needs no upload, and takes a color or a material at any time. `mise run render --script` shows it.
+- **A shape that changes while the game runs:** an `EditableMesh` from the game's code. `mise run render --script` shows that too, but without a shadow, as Roblox draws it.
 - **A prop, scenery, a building piece:** three.js, below. A script in `art/` builds the model, so it can be read, changed and built again, and it needs nothing installed.
 - **Something sculpted, a character with bones, or a mesh with far too many triangles:** Blender, at the end. Ask the user before installing it.
 - **Roblox's own generator** (`generate_mesh` in Studio's MCP): only when the user asks for it, since it uploads an asset to their account.
@@ -67,7 +68,7 @@ Where Studio is installed, look at the finished model in real Roblox, still with
 
 - To see it in its place, move it with the MCP's `execute_luau`: `:PivotTo(CFrame.new(x, y, z))`, with `y` the ground, since its pivot is under it. Then take a `screen_capture`.
 - It is only for looking: it is gone when that Studio closes, and saves and playtests leave it out. Don't copy it or set its `Archivable`, or blank parts end up in the map.
-- Studio may differ in two ways that aren't the model's: the editor can leave out shadows, and `Plastic`, what a new mesh is made of, has a fine grain there. Where that looks wrong, set `Material` to `SmoothPlastic` after the import, and say so in the hand-over.
+- `Plastic`, what a new mesh is made of, has a fine grain in Studio that the offline picture leaves out. Where that looks wrong, set `Material` to `SmoothPlastic` after the import, and say so in the hand-over.
 
 ## 5. Hand it over
 
