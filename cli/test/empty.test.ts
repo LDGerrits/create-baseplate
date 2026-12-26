@@ -26,7 +26,7 @@ function filesMatching(dir: string, pattern: string): string[] {
 }
 
 const STARTER_WORDS =
-	/features\/|app\/|game\/|platform\/|startByName|Vide|Flamework|Remo\b|ProfileStore|Lapis|Charm|Reflex|Jecs|Janitor|write-tests|build-ui/;
+	/features\/|app\/|game\/|platform\/|startByName|Vide|Flamework|Remo\b|ProfileStore|Lapis|Charm|Reflex|Jecs|Janitor|write-tests|build-ui|save-and-sync/;
 
 for (const { value: language } of languages) {
 	const made = (...flags: string[]) => {
@@ -291,11 +291,11 @@ for (const { value: language } of languages) {
 		const headings = [...text.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
 		assert.deepEqual(headings.slice(0, 6), [
 			"The game",
+			"What goes wrong without a warning",
+			"Read first",
+			"Where code goes",
 			"Look it up, don't recall it",
 			"Checking your work",
-			"Skills",
-			"Where code goes",
-			"Tests",
 		]);
 		assert.doesNotMatch(text, STARTER_WORDS);
 		assert.doesNotMatch(text, /<!--/);
@@ -307,8 +307,8 @@ for (const { value: language } of languages) {
 			sections: {},
 		});
 		assert.doesNotMatch(text, /<!-- (kit|when)/);
-		assert.match(text, /^## Player data$/m);
-		assert.match(text, /^- `build-ui`:/m);
+		assert.match(text, /`save-and-sync`/);
+		assert.match(text, /\| `build-ui` \|$/m);
 	});
 }
 

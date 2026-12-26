@@ -24,6 +24,12 @@ Symlinks break in a clone on Windows. Composing the shared files only when a gam
 
 An add-on changes a game's text with exact replacements, which fail when the base's text has moved. A copy of the whole file drifts without anyone noticing, so that is only for a file that differs throughout.
 
+## What a game's agent reads
+
+`AGENTS.md` is read in every session, so it has only what every task needs. How to work on one area is in a skill, which a rule with the area's folders brings up when an agent first looks at a file there. Pages in a `docs/` folder were the other way, but no agent's tool brings those up by itself. In a game, `docs/internals/` is for decisions, which matter when someone proposes something and not at each edit.
+
+`save-and-sync` isn't in `kit.json`, so `sync` leaves it alone. It describes the starter's own code, which the game changes from its first day, and not Baseplate's tools.
+
 ## Upgrades
 
 - **A game's own choice of a version stays**, apart from the tools the kit owns, and what does move is a set of versions tested together. Games had Renovate before. It needs a third party's access to a private repository.

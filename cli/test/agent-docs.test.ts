@@ -42,9 +42,9 @@ for (const flags of MAIN_VARIANTS) {
 			for (const [, skill = ""] of text.matchAll(/\.agents\/skills\/([\w-]+)\//g)) {
 				if (!skills.has(skill)) missing.push(`${file}: skill ${skill}`);
 			}
-			for (const [, skill = ""] of text.matchAll(/^- `([\w-]+)`:/gm)) {
-				if (file === "AGENTS.md" && !skills.has(skill) && /^[a-z]+(-[a-z]+)*$/.test(skill)) {
-					missing.push(`${file}: skill ${skill} in the index`);
+			for (const [, skill = ""] of text.matchAll(/^\| .+ \| `([\w-]+)` \|$/gm)) {
+				if (file === "AGENTS.md" && !skills.has(skill)) {
+					missing.push(`${file}: skill ${skill} in the table`);
 				}
 			}
 			for (const [, script = ""] of text.matchAll(/`((?:scripts|\.agents)\/[\w./-]+\.(?:ts|luau|sh|mjs))`/g)) {
@@ -60,7 +60,7 @@ for (const flags of MAIN_VARIANTS) {
 		}
 		const agents = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
 		for (const skill of skills) {
-			if (!agents.includes(`- \`${skill}\`:`)) missing.push(`AGENTS.md: skill ${skill} missing from the index`);
+			if (!agents.includes(`| \`${skill}\` |`)) missing.push(`AGENTS.md: skill ${skill} missing from the table`);
 		}
 		assert.deepEqual(missing, []);
 	});
@@ -90,7 +90,7 @@ for (const language of ["luau", "typescript"] as const) {
 				const noted = /^# .+\n\n> This game has several places/m.test(text);
 				assert.equal(
 					noted,
-					["build-ui", "write-tests", "edit-world", "improve-performance"].includes(skill),
+					["build-ui", "write-tests", "edit-world", "improve-performance", "save-and-sync"].includes(skill),
 					`${skill}'s note on places`,
 				);
 				assert.equal(text.includes("`projects/common/world/`"), skill === "edit-world" && managed === "full", skill);
