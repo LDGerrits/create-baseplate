@@ -1,5 +1,19 @@
 # create-baseplate
 
+## 0.12.3
+
+### Patch Changes
+
+- 26160b3: - A game's CI keeps Roblox's types for luau-lsp between runs, so a run no longer fails when GitHub doesn't serve them.
+  - Opening Studio leaves a file in `world/` as it was when only its notation would change, such as `{ "Tags": ["Coin"] }` to `["Coin"]`.
+  - `mise run test`, `play` and `ui` print their own help for `--help`, and `mise run test` takes the `--verbose` that agents add.
+  - The docs say what to run in each new git worktree, for tools with a setup script.
+  - `mise run play "click Buy"` presses a label whose button is a clear one laid over it, instead of calling it covered.
+- 41e4a03: A game's install and check try a download again when GitHub or the network fails for a moment, rather than failing on the first 503.
+- a0d0875: - Agents hear which skill covers a file when a shell command first shows it, before they change it. Claude Code's path rules only load for its own file tools, which agents seldom use. A skill read in a loop over several is no longer named again.
+  - `mise run play` also takes a button by its place, such as `Shop.Buy`, as `mise run ui` does, and its help says which pictures a later run keeps.
+  - `AGENTS.md` says that an optional field needs no migration (TypeScript), and that a new worktree has no packages until a first task has run.
+
 ## 0.12.2
 
 ### Patch Changes
