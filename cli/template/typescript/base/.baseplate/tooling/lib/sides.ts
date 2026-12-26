@@ -1,3 +1,4 @@
+import { deprecatedClasses } from "./deprecated-classes.ts";
 import type { Mount, Side, Stack } from "./game.ts";
 import { dataLibraryOf, stackRuleOn } from "./rules.ts";
 import {
@@ -21,6 +22,11 @@ function messageFor(name: string, works: Works, side: Side): string {
 	}
 	return `${base}: ${NEXT[works]}.`;
 }
+
+const DEPRECATED = [...deprecatedClasses("disable this rule on the line and say why")].map(([name, message]) => ({
+	selector: `NewExpression[callee.name="Instance"][arguments.0.value="${name}"]`,
+	message,
+}));
 
 const error = (...options: unknown[]): ["error", ...unknown[]] => ["error", ...options];
 
@@ -61,6 +67,7 @@ function sideRules(side: Side, engineSpec = false, dataLibrary?: string) {
 				selector: `CallExpression[callee.property.name="GetService"][arguments.0.value="${name}"]`,
 				message,
 			})),
+			...DEPRECATED,
 		),
 	};
 }

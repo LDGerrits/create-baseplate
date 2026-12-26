@@ -1,0 +1,10 @@
+{
+	"name": "baseplate-tooling-models",
+	"private": true,
+	"type": "module",
+	"description": "What `mise run render --model` builds a 3D model with. Installed when it is first used, as few games make models this way.",
+	"dependencies": {
+		"@napi-rs/canvas": "1.2.1",
+		"three": "0.187.0"
+	}
+}

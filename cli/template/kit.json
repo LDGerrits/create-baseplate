@@ -68,6 +68,20 @@
 			}
 		},
 		{
+			"name": "make-models",
+			"when": {
+				"starter": true
+			},
+			"paths": [".agents/skills/make-models"]
+		},
+		{
+			"name": "make-models-world",
+			"when": {
+				"managed": "full"
+			},
+			"paths": [".agents/skills/make-models"]
+		},
+		{
 			"name": "write-tests",
 			"when": {
 				"starter": true

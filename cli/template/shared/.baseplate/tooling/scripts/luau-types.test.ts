@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { PAUSES } from "../lib/download.ts";
-import { ROBLOX_TYPES, robloxTypes } from "./luau-types.ts";
+import { markReadOnly, ROBLOX_TYPES, robloxTypes } from "./luau-types.ts";
 
 test("Roblox's types are fetched once per machine, and without the network a first time says so", async (t) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "luau-types-"));
@@ -43,4 +43,22 @@ test("Roblox's types are fetched once per machine, and without the network a fir
 		process.chdir(cwd);
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("a property a script can't set is read-only, in the class that says so", () => {
+	const types = (meshId: string, mass: string) =>
+		[
+			"declare extern type SpecialMesh extends FileMesh with",
+			"\tMeshId: ContentId",
+			"end",
+			"declare extern type MeshPart extends TriangleMeshPart with",
+			`\t${meshId}: ContentId`,
+			"\tTextureID: ContentId",
+			"\tfunction ApplyMesh(self, meshPart: MeshPart): nil",
+			"end",
+			"declare extern type BasePart extends PVInstance with",
+			`\t${mass}: number`,
+			"end",
+		].join("\n");
+	assert.equal(markReadOnly(types("MeshId", "Mass")), types("read MeshId", "read Mass"));
 });

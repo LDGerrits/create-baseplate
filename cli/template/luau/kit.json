@@ -16,7 +16,12 @@
 				".baseplate/tooling/scripts/render.ts",
 				".baseplate/tooling/scripts/render.test.ts",
 				".baseplate/tooling/scripts/render-script.ts",
-				".baseplate/tooling/scripts/render-script.test.ts"
+				".baseplate/tooling/scripts/render-script.test.ts",
+				".baseplate/tooling/scripts/render-model.ts",
+				".baseplate/tooling/scripts/render-model.test.ts",
+				".baseplate/tooling/lib/glb.ts",
+				".baseplate/tooling/lib/glb.test.ts",
+				".baseplate/tooling/models"
 			],
 			"tasks": [
 				"render"
@@ -41,6 +46,11 @@
 				".baseplate/tooling/scripts/render.test.ts",
 				".baseplate/tooling/scripts/render-script.ts",
 				".baseplate/tooling/scripts/render-script.test.ts",
+				".baseplate/tooling/scripts/render-model.ts",
+				".baseplate/tooling/scripts/render-model.test.ts",
+				".baseplate/tooling/lib/glb.ts",
+				".baseplate/tooling/lib/glb.test.ts",
+				".baseplate/tooling/models",
 				".baseplate/tooling/scripts/world-merge.test.ts",
 				".baseplate/tooling/scripts/shared-world.test.ts",
 				".baseplate/tooling/scripts/world-scan.luau",

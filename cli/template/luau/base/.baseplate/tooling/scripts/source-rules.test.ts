@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dataStoreErrors, duplicateErrors, silencedErrors } from "./source-rules.ts";
+import { dataStoreErrors, deprecatedErrors, duplicateErrors, silencedErrors } from "./source-rules.ts";
 
 test("a selene allow and an any cast say why", () => {
 	const source = [
@@ -43,4 +43,17 @@ test("a package whose state the game shares, in two versions, is an error; anoth
 		duplicateErrors(lock).map((error) => error.split(" is installed")[0]),
 		["wally.lock: littensy/charm"],
 	);
+});
+
+test("creating a class Roblox has deprecated names what to use, unless the line above says why", () => {
+	const source = [
+		'local mover = Instance.new("BodyVelocity")',
+		'-- Instance.new("BodyVelocity")',
+		"-- deprecated: the old boats are tuned to it",
+		'local old = Instance.new("BodyVelocity")',
+		'local part = Instance.new("Part")',
+	].join("\n");
+	const errors = deprecatedErrors("A.luau", source);
+	assert.equal(errors.length, 1);
+	assert.match(errors[0] ?? "", /^A\.luau:1: .*BodyVelocity: use LinearVelocity\./);
 });

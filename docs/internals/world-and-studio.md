@@ -28,6 +28,16 @@ Rojo 7.7 crashes when a folder it serves is deleted. A newer one doesn't, but rb
 - `render --script` keeps the map until the script has ended, since scripts read the ground.
 - On WSL the window runs r-interface's Windows build. WSL has no Linux driver for the graphics card, and the emulated one is about ten times slower. Without a window, Linux is as fast.
 
+## 3D models
+
+- **three.js is the default and Blender the exception**, though Blender's result was a little better in a trial of both. three.js took under half the time, needs no installed program, and works in a cloud agent.
+- **A model's script gets three.js handed to it** and imports nothing. So a game has no packages of its own for it, the versions follow Baseplate's, and three.js is installed only where a model is made. It's outside the tooling's pnpm workspace for that.
+- **The build merges each child of the group into one mesh with vertex colors.** Written out as three.js has them, every box becomes an upload of its own, and Roblox doesn't promise to keep a material's plain color.
+- **`render --model` draws a local copy with r-object.** A picture from three.js or Blender hides what Roblox does differently, such as leaving out vertex colors beside a normal map: a chest full of colored gems came out white.
+- **Agents don't upload.** It is permanent, moderated, and on the user's account.
+
+## What r-engine lacks
+
 We keep no list of what r-engine can't do, beyond the odd line where someone would trip over it. Such lists were out of date in weeks and kept agents from things that worked. r-engine names what it lacks when a test reaches it.
 
 ## Publishing

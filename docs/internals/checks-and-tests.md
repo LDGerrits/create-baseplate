@@ -30,6 +30,12 @@ What isn't obvious in the setup:
 - `lua-truthiness` is off because `strict-boolean-expressions` reports the same lines. `set-state-in-effect` is off because its fix needs React 18.
 - An API on the wrong side is mostly matched by the member's name, so `const P = Players` doesn't get around it. Only where that name is too common, as with `HttpService`, does the object's name count. Matching by type was too slow for the edit hook.
 
+## Engine APIs that a script shouldn't use
+
+- **The list comes from the API dump that Roblox publishes with each Studio release**, and what to use instead from Roblox's docs. Roblox-Client-Tracker has the same dump, but no license. The list is written ahead, by `scripts/engine-apis.ts` on Renovate's branches, so that a check works offline and says the same for everyone.
+- **Read-only properties are refused through the types and not by name.** `MeshId` can be set on a `SpecialMesh` and not on a `MeshPart`. luau-lsp's types let a script set them, so `luau-types.ts` marks them; roblox-ts's types do already. Only Luau's new solver minds the mark, and the Luau game is on the old one ([starters](starters.md)), so `analyze.ts` has the new one look at just the files that may set such a property. On all files it would take longer than the type check itself.
+- **Deprecated classes are refused only where a script creates one.** A map may still hold them, and code has to be able to find those.
+
 ## Tests
 
 - **Specs are divided over engines by the work r-engine counts.** Time varies twofold on a busy machine. Dividing by name, which is what happens until there are counts, made a run slower after light specs were removed. Many small groups are slower too: each engine loads the game's code again.

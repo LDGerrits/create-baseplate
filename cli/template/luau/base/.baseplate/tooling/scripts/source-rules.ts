@@ -1,3 +1,6 @@
+import { luauCode } from "../lib/code.ts";
+import { deprecatedClasses } from "../lib/deprecated-classes.ts";
+
 const REASON = /--\s*\S/;
 
 export function silencedErrors(file: string, source: string): string[] {
@@ -49,6 +52,21 @@ export function dataStoreErrors(file: string, source: string, library = "a data 
 			`${file}:${index + 1}: player data goes through ${library}, not DataStoreService by hand: saving by hand loses data when a player joins a second server or a write fails. For another store, such as a leaderboard's, say why on the line above: \`-- datastore: <why>\`.`,
 		];
 	});
+}
+
+const DEPRECATED = deprecatedClasses("say why on the line above: `-- deprecated: <why>`");
+
+export function deprecatedErrors(file: string, source: string): string[] {
+	const lines = source.split("\n");
+	return luauCode(source)
+		.split("\n")
+		.flatMap((line, index) => {
+			if (optedOut(lines[index] ?? "", "deprecated") || optedOut(lines[index - 1] ?? "", "deprecated")) return [];
+			return [...line.matchAll(/\bInstance\s*\.\s*new\s*\(?\s*["'](\w+)["']/g)].flatMap(([, name = ""]) => {
+				const message = DEPRECATED.get(name);
+				return message === undefined ? [] : [`${file}:${index + 1}: ${message}`];
+			});
+		});
 }
 
 const ONE_COPY = new Set([

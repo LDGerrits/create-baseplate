@@ -93,17 +93,17 @@ The task uploads what is new or changed. Commit the `asphalt.lock.toml` it write
 
 ### 3D models
 
-Bring a model in with Studio's [3D Importer](https://create.roblox.com/docs/studio/importer), under `ReplicatedStorage.Assets` or in the map, and run `mise run save`. The importer takes `.fbx`, `.gltf`, `.glb` and `.obj`, shows the scale and what's wrong before it uploads, and allows 20,000 triangles for each mesh. Keep the source in a folder such as `art/`.
+Ask your agent for a model and it follows the `make-models` skill:
 
-It doesn't matter what made the file:
+- **A simple shape** it builds from parts, in Studio or in code, with nothing to upload.
+- **A prop, scenery or a building piece** it writes as a [three.js](https://threejs.org) script in `art/`. `mise run render --model art/chest.mjs` runs that script, writes `art/chest.glb`, and pictures it from four sides as Roblox draws it.
+- **Something sculpted, or a character with bones,** is work for [Blender](https://www.blender.org), which an agent can also write scripts for. You install it yourself.
 
-- **Blender**, by hand or by an agent that writes Blender scripts.
-- **three.js**, which suits an agent: it writes the model as code, looks at it in a browser, and exports it with three.js's `GLTFExporter` as a `.glb`. Give it its colours as textures or vertex colours, which Roblox's importer reads; its docs don't promise a plain material colour. Only the model comes along: lights, shaders and what the scene does are made again in Roblox.
-- **Roblox's own generator**, which an agent can use through Studio when you ask for a model. That skips the file.
+`render --model` takes any `.glb`, also one you made or bought, and says what to fix before you upload it: more than the 20,000 triangles Roblox takes a mesh, holes and faces turned inwards, and colors Roblox would leave out. The picture comes from an offline renderer, so look at the model once more in Studio.
 
-For a simple shape you need none of these: an agent builds it from parts, in Studio or in code, and `mise run render` shows it without uploading anything.
+Importing is a step you do yourself, because an upload is permanent. Use Studio's [3D Importer](https://create.roblox.com/docs/studio/importer), put the model under `ReplicatedStorage.Assets` or in the map, and run `mise run save`. Keep the source in `art/`, which Git LFS stores.
 
-Roblox's Studio MCP can also upload a model file for an agent. Baseplate's hook refuses the tool for that, `open_cloud_invoke`, as it reaches the live game too. So importing a file is a step you do yourself.
+Roblox's Studio MCP could upload a model file for an agent, but Baseplate's hook refuses the tool for that, `open_cloud_invoke`, as it reaches the live game too. Its own generator makes a model in Studio when you ask for one, without a file.
 
 ## The map in Studio
 
