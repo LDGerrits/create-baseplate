@@ -12,7 +12,7 @@ A starter game is a small working game: players earn a coin a minute, saved betw
 | Player data | [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) | [Lapis](https://github.com/nezuo/lapis) |
 | Networking | [Remo](https://github.com/littensy/remo) | Flamework networking |
 
-The game's `AGENTS.md` explains each one to your agent. To use another library, change your code; nothing stops you.
+The game's skills explain each one to your agent. To use another library, change your code; nothing stops you.
 
 ## Where code goes
 

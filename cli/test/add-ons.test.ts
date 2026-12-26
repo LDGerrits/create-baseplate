@@ -91,9 +91,8 @@ test("creates a TypeScript game with its libraries: React, Reflex and Lapis", ()
 	assert.match(read("src/client/app.tsx"), /<Coins amount=/);
 	assert.match(read("src/server/runtime.server.ts"), /Flamework\.addPathsGlob\("src\/server\/\*\*\/\*-service\.ts"\)/);
 
-	const agents = read("AGENTS.md");
-	assert.match(agents, /## Player data/);
-	assert.match(agents, /## State/);
+	assert.match(read("AGENTS.md"), /\| `save-and-sync` \|$/m);
+	assert.match(read(".agents/skills/save-and-sync/SKILL.md"), /^## The save$/m);
 });
 
 test("creates a Luau game from the Luau template", () => {
@@ -165,9 +164,8 @@ test("a Luau game has Charm, ProfileStore and the coins example", () => {
 		assert.ok(fs.existsSync(path.join(dir, file)), file);
 	}
 
-	const agents = read("AGENTS.md");
-	assert.match(agents, /## Player data/);
-	assert.match(agents, /## State/);
+	assert.match(read("AGENTS.md"), /\| `save-and-sync` \|$/m);
+	assert.match(read(".agents/skills/save-and-sync/SKILL.md"), /^## The save$/m);
 });
 
 test("lays out a multi-place Luau game in plain Rojo", async () => {
@@ -261,11 +259,7 @@ test("lays out a multi-place game in projects/", () => {
 	]);
 	const agents = read("AGENTS.md");
 	assert.match(agents, /## Where code goes\n\nThis game has several places/);
-	assert.match(
-		agents,
-		/`projects\/common\/src\/server\/player-data\/player-data-service\.ts`/,
-		"add-on notes name shared paths",
-	);
+	assert.match(read(".agents/skills/save-and-sync/SKILL.md"), /^# .+\n\n> This game has several places/m);
 	assert.doesNotMatch(
 		agents,
 		/(?<!(?:each|one) place's )`(src\/(?!world\.d\.ts`)|world\/Workspace|tests\/e2e\/<feature>)/,

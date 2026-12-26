@@ -83,11 +83,6 @@
 			"file": "README.md",
 			"from": "1. Run `mise run dev` (with the place's name, in a game with several places) and press Play in Studio.",
 			"to": "1. Run `mise run dev` (with the place's name, in a game with several places), open your place in Studio, press Connect in Rojo's plugin, and press Play."
-		},
-		{
-			"file": "AGENTS.md",
-			"from": "- `edit-world`: the map, lighting or placed models in `world/`: building them in Studio through its MCP, looking at them, syncing Studio's edits back.\n",
-			"to": "- `edit-world`: the map, lighting or placed models in the user's place in Studio: looking at them and changing them through Studio's MCP.\n"
 		}
 	]
 }

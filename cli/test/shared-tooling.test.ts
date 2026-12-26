@@ -27,6 +27,10 @@ const SHARED = [
 const IN_EACH_BASE = new Set([".editorconfig", ".env.example", ".gitattributes"]);
 const BY_LANGUAGE = new Set([
 	".agents/skills/build-ui/SKILL.md",
+	".agents/skills/save-and-sync/SKILL.md",
+	".claude/rules/save-and-sync.md",
+	".cursor/rules/save-and-sync.mdc",
+	".github/instructions/save-and-sync.instructions.md",
 	".agents/skills/write-tests/engine-specs.md",
 	".baseplate/tooling/scripts/dev.ts",
 	".baseplate/tooling/package.json",

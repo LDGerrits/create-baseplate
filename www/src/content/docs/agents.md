@@ -7,9 +7,9 @@ Baseplate works with Claude Code, Codex, Cursor, GitHub Copilot and Gemini CLI. 
 
 ## AGENTS.md
 
-Every game has an `AGENTS.md`, which every one of those tools reads. It holds what the code can't show: what the game is, where code goes, how the libraries are used, which kind of test fits what. It also tells the agent where to look things up instead of guessing, since the Roblox API changes faster than any model's training.
+Every game has an `AGENTS.md`, which every one of those tools reads. It holds what the code can't show: what the game is, what goes wrong without a warning, which skill to read before which work, where code goes. It also tells the agent where to look things up instead of guessing, since the Roblox API changes faster than any model's training.
 
-It opens with a place for what your game is: who plays it, and what you never give up, such as your bar for quality. Fill it in, or ask your agent to: it is how every agent, yours or somebody else's, learns it.
+It opens with a place for what your game is: who plays it, and what it never compromises on, such as your bar for quality. Fill it in, or ask your agent to: it is how every agent, yours or somebody else's, learns it.
 
 ## The check
 
@@ -47,13 +47,18 @@ Skills hold what only some tasks need. The agent loads one when it works on that
 | Skill | For |
 | --- | --- |
 | `write-tests` | Which tests to keep, specs, end-to-end tests, and when a test needs the real engine |
+| `save-and-sync` | Saved data, the state players see, and what clients and the server send each other |
 | `build-ui` | Components and their stories, checked as pictures on any screen size |
 | `edit-world` | The map and lighting: looking at it, and changing it in Studio or in files |
 | `drive-studio` | Playtesting in real Studio |
 | `improve-performance` | Finding what is slow in the code, the UI or the map, and measuring the fix |
 | `upgrade` | Moving to a new version of Baseplate, and tool and package updates |
 
-What your agent should know about one feature of your game can be a skill too, so that `AGENTS.md`, which it reads in every session, stays short. Put it in `.agents/skills/<name>/SKILL.md`, give it a line in the list under `AGENTS.md`'s "Skills", and a rule in `.claude/rules/` with the feature's folders as its `paths`, as `build-ui.md` there has. Claude Code loads a rule only when its own file tools touch such a file, and agents mostly use the shell. So a hook reads the rules too, and tells the agent to read the skill the first time a shell command shows one of those files. Upgrades leave all three alone.
+What your agent should know about one feature of your game can be a skill too, so that `AGENTS.md`, which it reads in every session, stays short. Put it in `.agents/skills/<name>/SKILL.md`, give it a row in `AGENTS.md`'s "Read first" table, and a rule in `.claude/rules/` with the feature's folders as its `paths`, as `build-ui.md` there has. Claude Code loads a rule only when its own file tools touch such a file, and agents mostly use the shell. So a hook reads the rules too, and tells the agent to read the skill the first time a shell command shows one of those files. Upgrades leave all three alone.
+
+## Decisions
+
+`AGENTS.md` also tells the agent what to write down, and where. How to work on one area goes in a skill. A lasting decision, with the other way you rejected and why, goes in a page in `docs/internals/`, so that the next agent doesn't propose it again. Both are rewritten when they change, and what a single change did stays in its commit or pull request.
 
 ## Several agents at once
 

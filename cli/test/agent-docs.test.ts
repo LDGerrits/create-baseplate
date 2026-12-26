@@ -23,6 +23,11 @@ function docs(dir: string): [string, string][] {
 	return files.map((file) => [file, fs.readFileSync(path.join(dir, file), "utf8")]);
 }
 
+const mostBytes = (flags: string[]) => {
+	if (flags.includes("empty")) return 10_000;
+	return flags.includes("multi") ? 14_000 : 11_500;
+};
+
 for (const flags of MAIN_VARIANTS) {
 	test(`what the docs name exists in a game made with ${flags.join(" ") || "the defaults"}`, () => {
 		const cwd = tempDir();
@@ -42,9 +47,9 @@ for (const flags of MAIN_VARIANTS) {
 			for (const [, skill = ""] of text.matchAll(/\.agents\/skills\/([\w-]+)\//g)) {
 				if (!skills.has(skill)) missing.push(`${file}: skill ${skill}`);
 			}
-			for (const [, skill = ""] of text.matchAll(/^- `([\w-]+)`:/gm)) {
-				if (file === "AGENTS.md" && !skills.has(skill) && /^[a-z]+(-[a-z]+)*$/.test(skill)) {
-					missing.push(`${file}: skill ${skill} in the index`);
+			for (const [, skill = ""] of text.matchAll(/^\| .+ \| `([\w-]+)` \|$/gm)) {
+				if (file === "AGENTS.md" && !skills.has(skill)) {
+					missing.push(`${file}: skill ${skill} in the table`);
 				}
 			}
 			for (const [, script = ""] of text.matchAll(/`((?:scripts|\.agents)\/[\w./-]+\.(?:ts|luau|sh|mjs))`/g)) {
@@ -59,8 +64,13 @@ for (const flags of MAIN_VARIANTS) {
 			if (/\n\n\n/.test(text)) missing.push(`${file}: two blank lines in a row`);
 		}
 		const agents = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+		const bytes = Buffer.byteLength(agents);
+		assert.ok(
+			bytes <= mostBytes(flags),
+			`AGENTS.md is ${bytes} bytes, and every session reads all of it: at most ${mostBytes(flags)}. Move what only some work needs to a skill, or say it shorter. Raise the limit only for what every task needs.`,
+		);
 		for (const skill of skills) {
-			if (!agents.includes(`- \`${skill}\`:`)) missing.push(`AGENTS.md: skill ${skill} missing from the index`);
+			if (!agents.includes(`| \`${skill}\` |`)) missing.push(`AGENTS.md: skill ${skill} missing from the table`);
 		}
 		assert.deepEqual(missing, []);
 	});
@@ -90,7 +100,7 @@ for (const language of ["luau", "typescript"] as const) {
 				const noted = /^# .+\n\n> This game has several places/m.test(text);
 				assert.equal(
 					noted,
-					["build-ui", "write-tests", "edit-world", "improve-performance"].includes(skill),
+					["build-ui", "write-tests", "edit-world", "improve-performance", "save-and-sync"].includes(skill),
 					`${skill}'s note on places`,
 				);
 				assert.equal(text.includes("`projects/common/world/`"), skill === "edit-world" && managed === "full", skill);
