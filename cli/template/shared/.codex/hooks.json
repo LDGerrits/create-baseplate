@@ -38,7 +38,7 @@
 		],
 		"PostToolUse": [
 			{
-				"matcher": "^(apply_patch|Bash)$",
+				"matcher": "^(apply_patch|Bash|mcp__.*__(execute_luau|start_stop_play|screen_capture))$",
 				"hooks": [
 					{
 						"type": "command",

@@ -25,7 +25,7 @@ test("creates a named project an agent can read", () => {
 	assert.equal(result.name, "coin-rush");
 	assert.match(
 		result.warnings.join("\n"),
-		/which Codex and Gemini CLI run only once you approve them, and again after they change: in Codex, trust them with \/hooks/,
+		/which Codex runs only once you approve them, and again after they change: trust them with \/hooks/,
 	);
 	assert.equal(result.nextSteps[0], "cd games/coin-rush");
 	assert.match(result.nextSteps[1] ?? "", /^node \S+index\.js setup$/);

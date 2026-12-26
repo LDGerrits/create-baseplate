@@ -1,6 +1,6 @@
 ---
 name: improve-performance
-description: Find what makes the game slow and fix it, by measuring. Use when the game lags, drops frames or loads slowly, when a script, a screen or the map may cost too much, or when choosing between two ways to write code that runs often.
+description: Find what makes the game slow and fix it, by measuring. Use when the game lags, drops frames or loads slowly, on a weak phone or with little memory too, when a script, a screen or the map may cost too much, or when choosing between two ways to write code that runs often.
 ---
 
 # Improve performance
@@ -34,7 +34,7 @@ The tools run offline and estimate what a real client would take. They are right
 ## The map
 
 <!-- when: managed=full -->
-`mise run cost` estimates what one frame of the map costs a phone to draw, from the densest spots: the objects that cost most, and numbered changes that would cut them. A later run looks from the same spots and prints the last average beside the new one.
+`mise run cost` estimates what one frame of the map costs a phone to draw, from the densest spots: the objects that cost most, and numbered changes that would cut them. A later run looks from the same spots and prints the last average beside the new one. It counts only what is in the map's files. What scripts build while the game runs shows in a playtest: `game:GetService("Stats").SceneTriangleCount` on the `Client` (the `drive-studio` skill).
 
 1. `mise run cost --try <number>` applies one of the changes to a copy in memory, and prints what it saves and pictures of how the map then looks. Open them: a saving that spoils the look is the user's choice. It takes a minute or more on a large map.
 2. Make the change in Studio and save it (the `edit-world` skill), then run `mise run cost` again.
@@ -47,4 +47,4 @@ The map is in the user's place, so measure it in Studio (the `drive-studio` skil
 
 ## In real Studio
 
-Physics, memory over a long session, loading, streaming and the network need the real engine. So does a result the user will act on, such as cutting a feature. Playtest with the `drive-studio` skill, and load the Roblox skill that fits from the list Studio serves: `rbx-perf-profiling` reads the MicroProfiler, `rbx-scene-analysis` finds leaks. The numbers are of this computer: for a phone, ask the user to look at the game on one.
+Physics, memory over a long session, loading, streaming and the network need the real engine. So does a result the user will act on, such as cutting a feature. Playtest with the `drive-studio` skill, and load the Roblox skill that fits from the list Studio serves: `rbx-perf-profiling` reads the MicroProfiler, `rbx-scene-analysis` finds leaks. For a phone, play on a simulated weak one first: `phones.md` in the `drive-studio` skill. That shows the graphics quality and memory of one, but the processor stays this computer's, so a real phone has the last word: ask the user to look at the game on one.

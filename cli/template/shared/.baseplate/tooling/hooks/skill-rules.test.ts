@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { sessionOf } from "./payload.ts";
-import { filesShown, forgetSkills, newSkills, readRules, skillsRead, skillsReadIn } from "./skill-rules.ts";
+import { filesShown, forgetSkills, jobSkills, newSkills, readRules, skillsRead, skillsReadIn } from "./skill-rules.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 
@@ -95,6 +95,52 @@ test("a file a shell command shows names its skill before one is written, and on
 	}
 });
 
+test("names a job's skill at its first command or Studio tool, once, and not for a command that only mentions it", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "skill-jobs-"));
+	try {
+		for (const skill of ["drive-studio", "improve-performance"]) {
+			fs.mkdirSync(path.join(root, ".agents", "skills", skill), { recursive: true });
+			fs.writeFileSync(path.join(root, ".agents", "skills", skill, "SKILL.md"), "");
+		}
+		let sessions = 0;
+		const first = (command: string, tool = "Bash") =>
+			jobSkills(root, { tool, command, start: root }, `s${sessions++}`).join();
+		for (const command of [
+			"mise run studio",
+			"cd . && mise run studio lobby --show | tail -3",
+			"mise run studio:restart",
+			"mise run -q studio",
+		])
+			assert.equal(first(command), "drive-studio", command);
+		for (const command of [
+			"mise run cost --try 2",
+			"mise run test --profile e2e/x",
+			"mise run ui --profile",
+			"mise x -- r-engine profile try a",
+		])
+			assert.equal(first(command), "improve-performance", command);
+		for (const command of [
+			"mise run studio:stop",
+			"echo 'mise run studio'",
+			"git commit -m 'Speed up r-engine profile runs'",
+			"mise run test e2e",
+			"mise run check",
+		])
+			assert.equal(first(command), "", command);
+		for (const tool of ["mcp__Roblox_Studio__execute_luau", "Roblox_Studio-start_stop_play", "screen_capture"])
+			assert.equal(first("", tool), "drive-studio", tool);
+
+		const again = (read: string[] = []) =>
+			jobSkills(root, { tool: "mcp__Roblox_Studio__execute_luau", command: "", start: root }, "s", read);
+		assert.deepEqual(again(), ["drive-studio"]);
+		assert.deepEqual(again(), []);
+		forgetSkills(root, "s");
+		assert.deepEqual(again(), ["drive-studio"], "after a summary");
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+});
+
 test("skillsReadIn finds the skills the transcript shows read by a file tool or a shell, not those the hook's notes name", () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "skills-read-"));
 	try {
@@ -119,6 +165,14 @@ test("skillsReadIn finds the skills the transcript shows read by a file tool or 
 		assert.deepEqual(read(codex), ["build-ui"], "Codex");
 		const compacted = { type: "system", subtype: "compact_boundary" };
 		assert.deepEqual(read(bash(cat("build-ui")), compacted, bash(cat("write-tests"))), ["write-tests"]);
+		const loaded = (skill: string) => `Base directory for this skill: /game/.claude/skills/${skill}\n\n# Title\n`;
+		const skillTool = { type: "user", message: { content: [{ type: "text", text: loaded("drive-studio") }] } };
+		assert.deepEqual(read(skillTool), ["drive-studio"], "Claude Code's Skill tool");
+		const kept = { attachment: { type: "invoked_skills", skills: [{ content: loaded("write-tests") }] } };
+		assert.deepEqual(read(skillTool, compacted, kept), ["write-tests"], "kept after a summary");
+		const gemini = { id: "1", toolCalls: [{ args: { file_path: ".agents/skills/build-ui/SKILL.md" } }] };
+		assert.deepEqual(read(gemini), ["build-ui"], "Gemini CLI");
+		assert.deepEqual(read(gemini, { $patch: { removeIds: ["1"] } }), [], "Gemini CLI, after a summary");
 		fs.writeFileSync(transcript, JSON.stringify({ messages: [bash(cat("build-ui"))] }, undefined, 2));
 		assert.deepEqual(skillsReadIn(transcript), ["build-ui"], "one JSON document");
 		assert.deepEqual(skillsReadIn(path.join(dir, "missing.jsonl")), []);

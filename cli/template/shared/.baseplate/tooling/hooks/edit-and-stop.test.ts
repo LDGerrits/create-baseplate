@@ -57,6 +57,27 @@ test("an edit hook that runs out of time says so, with what it has found", { ski
 	assert.match(said("cursor").additional_context, late);
 });
 
+test("the first Studio call of a session names the skill for it, in each tool's format", { skip }, (t) => {
+	const { root, run } = game(t);
+	const skill = path.join(root, ".agents", "skills", "drive-studio");
+	fs.mkdirSync(skill, { recursive: true });
+	fs.writeFileSync(path.join(skill, "SKILL.md"), "");
+	const input = { code: "return 1", studio_id: "x" };
+	const call = (session_id: string) => ({
+		session_id,
+		tool_name: "mcp__Roblox_Studio__execute_luau",
+		tool_input: input,
+	});
+	const names = /drive-studio\/SKILL\.md/;
+	for (const format of ["claude", "codex", "gemini"]) {
+		const { hookSpecificOutput } = JSON.parse(run("edited.ts", format, call(format)));
+		assert.match(hookSpecificOutput.additionalContext, names, format);
+	}
+	const copilot = { sessionId: "copilot", toolName: "Roblox_Studio-execute_luau", toolArgs: JSON.stringify(input) };
+	assert.match(JSON.parse(run("edited.ts", "copilot", copilot)).additionalContext, names);
+	assert.equal(run("edited.ts", "claude", call("claude")), "", "a second call");
+});
+
 test("the stop hook sends back the session that wrote files, not one that only read", { skip }, (t) => {
 	const { root, run } = game(t);
 	const change = () => fs.appendFileSync(path.join(root, "src", "a.json"), "{}\n");

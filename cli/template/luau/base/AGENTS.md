@@ -31,7 +31,7 @@ Before work in one of these areas, read its `.agents/skills/<name>/SKILL.md`: it
 | Deciding on a test, writing one, or one that fails | `write-tests` | <!-- when: starter=true -->
 | Deciding on a test, writing one, or one that fails | `write-tests` | <!-- when: starter=false, jestSpecs=true -->
 | Something slow: lag, dropped frames, a costly script, screen or map | `improve-performance` |
-| What `mise run play` can't answer: playing in real Studio, its output, a screenshot | `drive-studio` |
+| What `mise run play` can't answer: playing in real Studio, its output, a screenshot, a simulated phone | `drive-studio` |
 | A new create-baseplate, a `*.baseplate-new` file, a failing `agent-files` check, a tool or package update | `upgrade` | <!-- when: starter=true -->
 | A `*.baseplate-new` file, a failing `agent-files` check, a tool or package update | `upgrade` | <!-- when: starter=false -->
 
