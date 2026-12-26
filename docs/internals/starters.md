@@ -21,6 +21,8 @@ Letting the user pick libraries was tried. Every example then needs a version fo
 - **jest-lua 3.10** in Luau. Newer versions probe an API that r-engine doesn't have, which fails the run.
 - **TypeScript 5.9.** `.github/renovate.json` says why not 6. typescript-eslint doesn't run on 7.
 
+Asphalt (uploads images and sounds) and Bedrock (manages passes and products) were considered too, and Asphalt was once an option. The docs say how to add them. The starter has nothing to upload or sell, both need a key before they do anything, and each option was one more variant of every game to test.
+
 ## Luau's two type solvers
 
 The Luau game pins the old solver and the roblox-ts game the new one. This is on purpose: under the new one, jest-lua 3.10's types reject every test. The solver is set in `.vscode/settings.json` and in the check (`analyze.ts`, `luau.ts`). Change both, or the editor and the check disagree.
