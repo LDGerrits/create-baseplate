@@ -23,9 +23,8 @@ run = [
 ]
  # when: language=typescript
 [compile] # when: language=typescript
-hide = true # when: language=typescript
 quiet = true # when: language=typescript
-description = "Compile the TypeScript to Luau with Sloptor, in each place; the tasks that need the Luau depend on it" # when: language=typescript
+description = "Compile the TypeScript to Luau with Sloptor, in each place, and report type errors; the tasks that need the Luau run it themselves" # when: language=typescript
 depends = ["generate"] # when: language=typescript
 run = 'node .baseplate/tooling/scripts/each-place.ts --quiet "sloptor build -p {tsconfig} --rojo {dir}/default.project.json --includePath {root}/include"' # when: language=typescript
 
@@ -68,10 +67,10 @@ description = "Move the game to the latest create-baseplate: say what changed, m
 run = "pnpm --config.minimumReleaseAgeExclude=create-baseplate --config.dlxCacheMaxAge=0 dlx create-baseplate@latest upgrade"
 
 [where]
-description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/Greeting.luau" # when: language=luau
-description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/greeting.ts" # when: language=typescript
-usage = 'arg "<file>" help="A source file"'
-run = 'node .baseplate/tooling/scripts/where.ts {{usage.file}}'
+description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/Greeting.luau. Takes several files" # when: language=luau
+description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/greeting.ts. Takes several files" # when: language=typescript
+raw_args = true
+run = "node .baseplate/tooling/scripts/where.ts"
 
 [check]
 description = "The one command to run after every change: format, type-check, lint, build, verify each place and run the tests. Runs independent steps at once and prints only a failed step's output" # when: language=luau
