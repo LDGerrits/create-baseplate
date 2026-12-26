@@ -50,32 +50,27 @@ export default async ({ THREE, addon }) => {
 - One unit is one stud, Y is up, the front faces +Z, and the model stands on 0.
 - The function gets `THREE`, `addon(path)` for a file of `three/addons/`, and `canvas(width, height)` to paint a texture on. Don't import anything else.
 - **Color:** plain colors are enough for most styles, and are kept as vertex colors. For grain, dirt or a drawing, paint one texture on a canvas for the whole part (`map: new THREE.CanvasTexture(canvas(512, 512))`, with `colorSpace = THREE.SRGBColorSpace`), and lay the UVs out on it. **Beside a normal, roughness or metal map Roblox ignores vertex colors**, so everything has to be in the texture then.
-- **Only the mesh and its textures come along.** Lights, shaders and animation are made again in Roblox.
+- **Only the mesh and its textures come along.** Lights, shaders and animation are made again in Roblox. So are glass, glow and plain metal: give such a piece a child of its own, and set `Transparency` or `Material` on its `MeshPart` after the import.
 - **Close every shape**, and put details on it a little sunk in, not floating: Roblox doesn't draw a face from behind.
 - **Triangles:** 20,000 a mesh is what Roblox refuses above, not what to aim for. A prop that's everywhere does with a few hundred. What nobody sees up close, such as rivets, belongs in the texture.
 
 ## 3. Look at it
 
-`mise run render --model art/<name>.mjs` builds it, writes `art/<name>.glb`, prints its size and what to fix, and gives one picture from four sides, drawn as Roblox draws it, without an upload. `--view front` gives one side, larger. The first run downloads three.js. In a game with several places, name one first (`mise run render lobby --model …`): the picture gets its lighting.
+`mise run model art/<name>.mjs` builds it, writes `art/<name>.glb`, prints its size and what to fix, and gives one picture from four sides, drawn as Roblox draws it, without an upload. Each side is also beside it by itself, larger; `--view left`, `top` or `bottom` draws another. The first run downloads three.js.
 
-Open the picture every time, and fix the largest difference first: outline, proportions, where things sit, color, then detail. Better detail doesn't save a wrong shape. With a picture to go by, look at both from the same side. Stop when what's left can't be seen from where players stand.
+Open the picture every time, and fix the largest difference first: outline, proportions, where things sit, color, then detail. Better detail doesn't save a wrong shape. The sky tints colors, as it does in the game, grey ones most: leave a color that is only a little bluer or darker than you wrote it. With a picture to go by, look at both from the same side. Stop when what's left can't be seen from where players stand.
+
+Don't open Studio for it: this picture shows the same shape, colors, textures and shadows, in a second.
 
 When a normal map's bumps look like dents, its green channel is the other way around: set the material's `normalScale` to `new THREE.Vector2(1, -1)`.
 
-## 4. Show it in Studio
-
-Where Studio is installed, look at the finished model in real Roblox, still without an upload: `mise run studio`, then the same command with `--studio`. It adds a picture from Studio, taken from the same side, and leaves the model there as `workspace["<name> (not uploaded)"]`, high above the map. The `drive-studio` skill says whose Studio that is and how to end it.
-
-- To see it in its place, move it with the MCP's `execute_luau`: `:PivotTo(CFrame.new(x, y, z))`, with `y` the ground, since its pivot is under it. Then take a `screen_capture`.
-- It is only for looking: it is gone when that Studio closes, and saves and playtests leave it out. Don't copy it or set its `Archivable`, or blank parts end up in the map.
-- `Plastic`, what a new mesh is made of, has a fine grain in Studio that the offline picture leaves out. Where that looks wrong, set `Material` to `SmoothPlastic` after the import, and say so in the hand-over.
-
-## 5. Hand it over
+## 4. Hand it over
 
 An upload is permanent and moderated, so the user does it, with Studio's 3D Importer. Tell them the file, its size in studs, its meshes, and where to put it: `ReplicatedStorage.Assets` when code clones it, else its place in the map. The importer's size has to be the one `render` printed, with **Scale Unit** at studs.
 
-Until then **the import is not tested**: say so, and whether you saw the model in Studio. After it, compare with your picture: size, front, colors, and where each part turns. Then:
+Until then **the import is not tested**: say so. After it, compare with your picture: size, front, colors, and where each part turns. Then:
 
+- For a smooth surface, set `Material` to `SmoothPlastic`: `Plastic`, what a new mesh is made of, has a fine grain that the picture leaves out.
 - Set `CollisionFidelity`: `Box` or `Hull` for a prop, and `CanCollide` off for what nobody walks into.
 - Weld what doesn't move to the main part, and joint what does.
 - Save it into the game's files with `mise run save` (the `edit-world` skill). <!-- when: managed=full -->
@@ -88,4 +83,4 @@ A Python script in `art/`, run with `blender --background --python art/<name>.py
 - Export with `bpy.ops.export_scene.gltf(filepath=..., export_format="GLB", export_apply=True)`. One unit is one stud, and Blender's front, -Y, becomes the model's front.
 - Bake what a material computes (noise, bevels, shadows) into PNG textures first: only textures and vertex colors are exported.
 - To make a heavy mesh lighter, use the `DECIMATE` modifier, and look at the picture again: outlines hold up, small round things turn angular.
-- Then check the file as above: `mise run render --model art/<name>.glb`.
+- Then check the file as above: `mise run model art/<name>.glb`.

@@ -1,13 +1,14 @@
-// `mise run render --model <file>`: pictures of a 3D model as Roblox would show it, before it is uploaded, with its
+// `mise run model <file>`: pictures of a 3D model as Roblox would show it, before it is uploaded, with its
 // size, its triangles and what Roblox would refuse or leave out. Drawn from a copy with local meshes and textures. The
 // file is a .glb, or a script that builds one with three.js (models/build.mjs), whose .glb is written beside it.
 import fs from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import spawn from "cross-spawn";
 import { contactSheet, readPng, writePng } from "../lib/contact-sheet.ts";
-import { gameRoot, gameSettings } from "../lib/game.ts";
+import { gameRoot, gameSettings, placesOf } from "../lib/game.ts";
 import { boxOf, type Model, problemsOf, readGlb, writeModel } from "../lib/glb.ts";
-import { showInStudio } from "./show-model.ts";
+import { drawingEnv } from "./render.ts";
 
 const SIDES = ["iso", "front", "right", "back"];
 const MODELS = path.resolve(import.meta.dirname, "../models");
@@ -30,6 +31,14 @@ const fail: (why: string) => never = (why) => {
 	process.exit(1);
 };
 
+/** The lighting of the game's first place that is built. A map kept in Studio keeps its Lighting there too. */
+function lightingOf(root: string): string[] {
+	if (gameSettings(root).managed !== "full") return [];
+	const built = placesOf(root).map(({ dir }) => path.join(root, dir, "build", "game.rbxl"));
+	const place = built.find((file) => fs.existsSync(file));
+	return place === undefined ? [] : ["--lighting-from", place];
+}
+
 /** Runs the script and returns the .glb it made. */
 function build(script: string, env: NodeJS.ProcessEnv): string {
 	const install = ["install", "--dir", MODELS, "--frozen-lockfile", "--silent"];
@@ -41,7 +50,7 @@ function build(script: string, env: NodeJS.ProcessEnv): string {
 	return built.status === 0 ? glb : fail(`${path.basename(script)} failed, so there is no model`);
 }
 
-export async function renderModel(file: string, view: string | undefined, studio: boolean, env: NodeJS.ProcessEnv) {
+function picture(file: string, view: string | undefined, env: NodeJS.ProcessEnv) {
 	if (view !== undefined && !VIEWS.includes(view)) return fail(`--view is one of ${VIEWS.join(", ")}, not "${view}"`);
 	const root = gameRoot();
 	const given = path.resolve(root, file);
@@ -60,24 +69,22 @@ export async function renderModel(file: string, view: string | undefined, studio
 	} catch (error) {
 		return fail(`${file}: ${error instanceof Error ? error.message : String(error)}`);
 	}
-	const lighting = gameSettings(root).managed === "full" ? ["--lighting-from", path.join("build", "game.rbxl")] : [];
 	const views = ["--views", view ?? SIDES.join(","), "--size", "960x720"];
-	const drawn = spawn.sync("r-object", ["render", scene, ...views, ...lighting, "--json", "--out", out], {
+	const drawn = spawn.sync("r-object", ["render", scene, ...views, ...lightingOf(root), "--json", "--out", out], {
 		encoding: "utf8",
 		env,
 	});
 	if (drawn.status !== 0) return fail(drawn.stderr || drawn.stdout || String(drawn.error?.message));
-	const picture = path.join(out, `${view ?? "sheet"}.png`);
+	const drawing = path.join(out, `${view ?? "sheet"}.png`);
 	if (view === undefined) {
 		const pictures = SIDES.map((side) => readPng(fs.readFileSync(path.join(out, `${side}.png`))));
-		fs.writeFileSync(picture, writePng(contactSheet(pictures)));
+		fs.writeFileSync(drawing, writePng(contactSheet(pictures)));
 	}
-	const what = view === undefined ? `  ${SIDES.join(", ")}, in rows; each by itself is beside it` : "";
-	console.log(`Picture (open it): ${picture}${what}`);
-	if (!studio) return;
-	try {
-		console.log(await showInStudio(model, source, view ?? "iso", out));
-	} catch (error) {
-		fail(`couldn't show it in Studio: ${error instanceof Error ? error.message : String(error)}`);
-	}
+	const what = view === undefined ? `  ${SIDES.join(", ")}, in rows; each by itself, larger, is beside it` : "";
+	console.log(`Picture (open it): ${drawing}${what}`);
+}
+
+if (import.meta.main) {
+	const { values, positionals } = parseArgs({ options: { view: { type: "string" } }, allowPositionals: true });
+	picture(positionals[0] ?? "", values.view, drawingEnv());
 }

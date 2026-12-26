@@ -65,15 +65,32 @@ function triangles(mesh, part, textured) {
 	return flat;
 }
 
+/** What a material sets as one value for all of it, which a MeshPart has no texture or vertex colour for. */
+const leftBehind = ({ opacity, metalness, metalnessMap, emissive, emissiveIntensity }) => [
+	...(opacity < 1 ? ["opacity"] : []),
+	...(metalness > 0 && !metalnessMap ? ["metalness"] : []),
+	...(emissive?.getHex() > 0 && emissiveIntensity > 0 ? ["emissive"] : []),
+];
+
 /** One mesh of all that is under `part`, which keeps its own origin to turn around. */
 function meshOf(part, index) {
 	const meshes = [];
 	part.traverse((one) => one.isMesh && meshes.push(one));
 	if (meshes.length === 0) return undefined;
+	const name = part.name || `Part${index + 1}`;
+	if (meshes.some((mesh) => mesh.isInstancedMesh))
+		throw new Error(`${name} has an InstancedMesh: add a mesh for each copy, as they become one mesh anyway`);
+	if (meshes.some((mesh) => Array.isArray(mesh.material)))
+		throw new Error(`${name} has a mesh with a list of materials: give each its own mesh`);
+	const lost = new Set(meshes.flatMap((mesh) => leftBehind(mesh.material)));
+	if (lost.size > 0)
+		console.log(
+			`${name}: ${[...lost].join(", ")} can't come along. Make what needs it a child of its own, and set its Transparency or Material in Roblox after the import.`,
+		);
 	const [{ material }] = meshes;
 	const textured = Boolean(material.map);
 	if (meshes.some((mesh) => (textured ? mesh.material !== material : mesh.material.map)))
-		throw new Error(`${part.name || "a part"} mixes materials: one with a texture is for the whole part`);
+		throw new Error(`${name} mixes materials: one with a texture is for the whole part`);
 	const merged = mergeVertices(mergeGeometries(meshes.map((mesh) => triangles(mesh, part, textured))));
 	const mesh = new THREE.Mesh(
 		merged,
@@ -81,7 +98,7 @@ function meshOf(part, index) {
 	);
 	// The exporter turns the green of a normal map around when a mesh has no tangents, as if it came from a .glb.
 	mesh.material.normalScale?.multiply(new THREE.Vector2(1, -1));
-	mesh.name = part.name || `Part${index + 1}`;
+	mesh.name = name;
 	part.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale);
 	return mesh;
 }

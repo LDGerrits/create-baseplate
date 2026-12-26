@@ -245,7 +245,7 @@ function checkStudioTool(tool: string, name: string, input: Record<string, unkno
 	}
 	if (WRITES_CODE_IN_JSON.test(JSON.stringify(input))) return CODE_IN_FILES;
 	if (UPLOADS.test(JSON.stringify(input))) {
-		return "This uploads to the user's Roblox account, for good and through moderation, so the user does it. To see a 3D model in Studio without an upload: `mise run render --model <file> --studio`.";
+		return "This uploads to the user's Roblox account, for good and through moderation, so the user does it: tell them what to upload.";
 	}
 	if (LIVE_LUAU.test(JSON.stringify(input))) {
 		return "Run in Studio, this Luau reaches the published game's real player data or the internet. Test data code in a spec (`mise run test`), or ask the user to run it.";

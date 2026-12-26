@@ -33,9 +33,8 @@ Rojo 7.7 crashes when a folder it serves is deleted. A newer one doesn't, but rb
 - **three.js is the default and Blender the exception**, though Blender's result was a little better in a trial of both. three.js took under half the time, needs no installed program, and works in a cloud agent.
 - **A model's script gets three.js handed to it** and imports nothing. So a game has no packages of its own for it, the versions follow Baseplate's, and three.js is installed only where a model is made. It's outside the tooling's pnpm workspace for that.
 - **The build merges each child of the group into one mesh with vertex colors.** Written out as three.js has them, every box becomes an upload of its own, and Roblox doesn't promise to keep a material's plain color.
-- **`render --model` draws a local copy with r-object.** A picture from three.js or Blender hides what Roblox does differently, such as leaving out vertex colors beside a normal map: a chest full of colored gems came out white.
-- **`--studio` builds the model in Studio's memory** (`EditableMesh`, `EditableImage`), which is real Roblox without an upload. The task talks to Studio's MCP itself: through an agent's own tool call the vertices would pass through its context. The model isn't `Archivable`, because a save or a playtest keeps such parts but loses their meshes, which leaves blank blocks in the map.
-- **What `--studio` can't show is what the 3D Importer makes of the file.** Studio takes the vertex colors as they are seen, while a `.glb` holds them linear, so the importer has to convert them.
+- **`mise run model` draws a local copy with r-object.** A picture from three.js or Blender hides what Roblox does differently, such as leaving out vertex colors beside a normal map: a chest full of colored gems came out white. It is a task of its own because `render` builds the game first, and a model needs a picture while the game's code is half done.
+- **Models aren't shown in Studio before the import.** It can be done without an upload, with an `EditableMesh` made in Studio's memory. But r-object's picture agreed with it on shape, colors, textures and shadows in a fraction of the time, and neither shows what the 3D Importer makes of the file.
 - **Agents don't upload.** It is permanent, moderated, and on the user's account.
 
 ## What r-engine lacks

@@ -96,12 +96,10 @@ The task uploads what is new or changed. Commit the `asphalt.lock.toml` it write
 Ask your agent for a model and it follows the `make-models` skill:
 
 - **A simple shape** it builds from parts, in Studio or in code, with nothing to upload.
-- **A prop, scenery or a building piece** it writes as a [three.js](https://threejs.org) script in `art/`. `mise run render --model art/chest.mjs` runs that script, writes `art/chest.glb`, and pictures it from four sides as Roblox draws it.
+- **A prop, scenery or a building piece** it writes as a [three.js](https://threejs.org) script in `art/`. `mise run model art/chest.mjs` runs that script, writes `art/chest.glb`, and pictures it from four sides as Roblox draws it.
 - **Something sculpted, or a character with bones,** is work for [Blender](https://www.blender.org), which an agent can also write scripts for. You install it yourself.
 
-`render --model` takes any `.glb`, also one you made or bought, and says what to fix before you upload it: more than the 20,000 triangles Roblox takes a mesh, holes and faces turned inwards, and colors Roblox would leave out. The picture comes from an offline renderer.
-
-To see the model in Roblox itself, add `--studio` while `mise run studio` or `mise run dev` has Studio open. The model then stands high above your map, made in Studio's memory and not uploaded, and you can move it to where it should go. It disappears when Studio closes, and saves and playtests leave it out.
+`mise run model` takes any `.glb`, also one you made or bought, and says what to fix before you upload it: more than the 20,000 triangles Roblox takes a mesh, holes and faces turned inwards, and colors Roblox would leave out. The picture comes from an offline renderer.
 
 Importing is a step you do yourself, because an upload is permanent. Use Studio's [3D Importer](https://create.roblox.com/docs/studio/importer), put the model under `ReplicatedStorage.Assets` or in the map, and run `mise run save`. Keep the source in `art/`, which Git LFS stores.
 

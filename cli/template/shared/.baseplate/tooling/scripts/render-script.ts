@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
 import { contactSheet, readPng, writePng } from "../lib/contact-sheet.ts";
-import { gameProjectOf, gameRoot, gameSettings } from "../lib/game.ts";
+import { fromGameRoot, gameProjectOf, gameRoot, gameSettings } from "../lib/game.ts";
 import { worthTelling } from "../lib/left-out.ts";
 import { scriptsOf, sourceNamer } from "../lib/trace.ts";
 
@@ -165,11 +165,11 @@ export function renderScript(
 	}
 	const what =
 		asked.moments !== undefined
-			? `${asked.moments} moments over ${asked.seconds} s; each by itself is in ${path.join(out, "frames")}`
+			? `${asked.moments} moments over ${asked.seconds} s; each by itself is in ${fromGameRoot(path.join(out, "frames"))}`
 			: asked.view === undefined
 				? `${SIDES.join(", ")}, in rows; each by itself is beside it`
 				: `after ${asked.seconds} s`;
-	console.log(`Picture (open it): ${path.join(out, one)}  ${what}`);
+	console.log(`Picture (open it): ${fromGameRoot(path.join(out, one))}  ${what}`);
 	if (built === undefined)
 		console.log(
 			`The script was still running after ${asked.seconds} s, so the map is drawn too: give it more --seconds, or put its loop in task.spawn.`,

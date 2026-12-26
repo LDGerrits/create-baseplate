@@ -8,6 +8,7 @@ test("setsReadOnly finds a file worth a second look", () => {
 	assert.ok(!setsReadOnly("if part.Mass == 3 then return part.Mass end"));
 	assert.ok(!setsReadOnly("part.Transparency = 0.5"));
 	assert.ok(!setsReadOnly("part.Size = Vector3.one"));
+	assert.ok(!setsReadOnly("profile.Data = value"));
 });
 
 test("isReadOnlyError keeps what is about a property that can be read", () => {

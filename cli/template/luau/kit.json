@@ -17,14 +17,15 @@
 				".baseplate/tooling/scripts/render.test.ts",
 				".baseplate/tooling/scripts/render-script.ts",
 				".baseplate/tooling/scripts/render-script.test.ts",
-				".baseplate/tooling/scripts/render-model.ts",
-				".baseplate/tooling/scripts/render-model.test.ts",
+				".baseplate/tooling/scripts/model.ts",
+				".baseplate/tooling/scripts/model.test.ts",
 				".baseplate/tooling/lib/glb.ts",
 				".baseplate/tooling/lib/glb.test.ts",
 				".baseplate/tooling/models"
 			],
 			"tasks": [
-				"render"
+				"render",
+				"model"
 			]
 		},
 		{
@@ -46,8 +47,8 @@
 				".baseplate/tooling/scripts/render.test.ts",
 				".baseplate/tooling/scripts/render-script.ts",
 				".baseplate/tooling/scripts/render-script.test.ts",
-				".baseplate/tooling/scripts/render-model.ts",
-				".baseplate/tooling/scripts/render-model.test.ts",
+				".baseplate/tooling/scripts/model.ts",
+				".baseplate/tooling/scripts/model.test.ts",
 				".baseplate/tooling/lib/glb.ts",
 				".baseplate/tooling/lib/glb.test.ts",
 				".baseplate/tooling/models",
@@ -68,6 +69,7 @@
 			"tasks": [
 				"save",
 				"render",
+				"model",
 				"cost",
 				"studio:restart",
 				"publish:build",

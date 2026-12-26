@@ -155,19 +155,25 @@ usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts sync" "node {root}/.baseplate/tooling/scripts/world-session.ts report" "node {root}/.baseplate/tooling/scripts/world-changes.ts"'
 
 [render]
-description = "Pictures of the built game, from an angle and from above, framed on the whole map or one instance: mise run render --focus Workspace.Town (a multi-place game names the place: mise run render lobby). Each run takes the last one's camera and says what changed since. --script build/look.luau pictures what a script builds with the game's code, --moments 6 with it what that does over time. --model art/chest.mjs builds a 3D model with three.js, or takes a .glb, and pictures it as Roblox would show it before it's uploaded, with what Roblox would refuse; --studio also shows it in Studio"
+description = "Pictures of the built game, from an angle and from above, framed on the whole map or one instance: mise run render --focus Workspace.Town (a multi-place game names the place: mise run render lobby). Each run takes the last one's camera and says what changed since. --script build/look.luau pictures what a script builds with the game's code, --moments 6 with it what that does over time."
 depends = ["build"]
 usage = '''
 arg "[place]" help="The place, in a multi-place game"
 flag "--focus <instance>" help="The instance to frame, such as Workspace.Town; the whole map without it" default=""
 flag "--script <file>" help="A .luau file that builds something into the Workspace, or returns it, to picture that instead of the map; it can require the game's code" default=""
-flag "--model <file>" help="A 3D model to picture instead of the map: a .glb file, or an .mjs script that builds one with three.js and gets its .glb beside it" default=""
 flag "--moments <count>" help="With --script: this many moments of what it does, from one side, in one picture" default=""
 flag "--seconds <seconds>" help="With --script: how long it runs before the picture, or what the moments are spread over; 1 without it" default=""
-flag "--studio" help="With --model: also show it in the Studio of `mise run studio`, without an upload, with a picture from there"
-flag "--view <side>" help="With --script or --model: iso, front, back, left, right, top or bottom, instead of four sides" default=""
+flag "--view <side>" help="With --script: iso, front, back, left, right, top or bottom, instead of four sides" default=""
 '''
-run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/render.ts" -- {% if usage.focus %}--focus "{{usage.focus}}"{% endif %} {% if usage.script %}--script "{{usage.script}}"{% endif %} {% if usage.model %}--model "{{usage.model}}"{% endif %} {% if usage.moments %}--moments "{{usage.moments}}"{% endif %} {% if usage.seconds %}--seconds "{{usage.seconds}}"{% endif %} {% if usage.view %}--view "{{usage.view}}"{% endif %} {% if usage.studio %}--studio{% endif %}'
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/render.ts" -- {% if usage.focus %}--focus "{{usage.focus}}"{% endif %} {% if usage.script %}--script "{{usage.script}}"{% endif %} {% if usage.moments %}--moments "{{usage.moments}}"{% endif %} {% if usage.seconds %}--seconds "{{usage.seconds}}"{% endif %} {% if usage.view %}--view "{{usage.view}}"{% endif %}'
+
+[model]
+description = "Build a 3D model with three.js, or take a .glb, and picture it as Roblox would show it before it's uploaded, with its size and what Roblox would refuse: mise run model art/chest.mjs"
+usage = '''
+arg "<file>" help="A .glb file, or an .mjs script that builds one with three.js and gets its .glb beside it"
+flag "--view <side>" help="iso, front, back, left, right, top or bottom, instead of four sides" default=""
+'''
+run = 'node .baseplate/tooling/scripts/model.ts "{{usage.file}}" {% if usage.view %}--view "{{usage.view}}"{% endif %}'
 
 [cost]
 description = "What the map costs a phone to draw, by r-object's estimate: the objects that cost most, and changes that would cut them; a later run compares. --try <number> shows what one of those changes saves and how it looks, without changing the game (a multi-place game names the place: mise run cost lobby)"
