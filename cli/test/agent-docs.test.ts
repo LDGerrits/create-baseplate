@@ -23,6 +23,11 @@ function docs(dir: string): [string, string][] {
 	return files.map((file) => [file, fs.readFileSync(path.join(dir, file), "utf8")]);
 }
 
+const mostBytes = (flags: string[]) => {
+	if (flags.includes("empty")) return 10_000;
+	return flags.includes("multi") ? 14_000 : 11_500;
+};
+
 for (const flags of MAIN_VARIANTS) {
 	test(`what the docs name exists in a game made with ${flags.join(" ") || "the defaults"}`, () => {
 		const cwd = tempDir();
@@ -59,6 +64,11 @@ for (const flags of MAIN_VARIANTS) {
 			if (/\n\n\n/.test(text)) missing.push(`${file}: two blank lines in a row`);
 		}
 		const agents = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+		const bytes = Buffer.byteLength(agents);
+		assert.ok(
+			bytes <= mostBytes(flags),
+			`AGENTS.md is ${bytes} bytes, and every session reads all of it: at most ${mostBytes(flags)}. Move what only some work needs to a skill, or say it shorter. Raise the limit only for what every task needs.`,
+		);
 		for (const skill of skills) {
 			if (!agents.includes(`| \`${skill}\` |`)) missing.push(`AGENTS.md: skill ${skill} missing from the table`);
 		}
