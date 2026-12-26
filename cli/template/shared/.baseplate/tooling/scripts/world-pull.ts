@@ -501,7 +501,10 @@ async function main() {
 			.filter((dir) => fs.existsSync(dir) || git("ls-files", "--", dir) !== "")
 			.map(named)
 			.join(" ");
-		const stashes = openConflicts(top).length > 0 ? ` && git clean -fdxq ${named(path.join(top, ".rbxmerge"))}` : "";
+		const stashes =
+			openConflicts(top).length > 0
+				? ` && git clean -fdxq ${git("-C", root, "rev-parse", "--show-cdup")}.rbxmerge`
+				: "";
 		console.log(`To undo all of it: git add ${where} && git restore --staged --worktree ${where}${stashes}`);
 	}
 }
