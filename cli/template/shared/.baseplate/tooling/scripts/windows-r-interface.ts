@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { download } from "../lib/download.ts";
 import { wslLocalAppData } from "./studio.ts";
 
 export const isWsl = () => process.platform === "linux" && /microsoft/i.test(os.release());
@@ -65,7 +66,7 @@ export async function windowsRInterface(root: string): Promise<WindowsRInterface
 		console.log("Getting r-interface for Windows, once (34 MB)…");
 		const partial = `${dir}.${process.pid}`;
 		try {
-			const response = await fetch(pinned.url);
+			const response = await download(pinned.url);
 			if (!response.ok) throw new Error(`${pinned.url} answered ${response.status}`);
 			const zip = Buffer.from(await response.arrayBuffer());
 			if (createHash("sha256").update(zip).digest("hex") !== pinned.sha256) {

@@ -3,10 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { PAUSES } from "../lib/download.ts";
 import { ROBLOX_TYPES, robloxTypes } from "./luau-types.ts";
 
 test("Roblox's types are fetched once per machine, and without the network a first time says so", async (t) => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "luau-types-"));
+	PAUSES.fill(0);
 	const cwd = process.cwd();
 	process.chdir(dir);
 	t.mock.method(os, "homedir", () => dir);
