@@ -53,11 +53,11 @@ Skills hold what only some tasks need. The agent loads one when it works on that
 | `improve-performance` | Finding what is slow in the code, the UI or the map, and measuring the fix |
 | `upgrade` | Moving to a new version of Baseplate, and tool and package updates |
 
-What your agent should know about one feature of your game can be a skill too, so that `AGENTS.md`, which it reads in every session, stays short. Put it in `.agents/skills/<name>/SKILL.md`, give it a line in the list under `AGENTS.md`'s "Skills", and for Claude Code a rule in `.claude/rules/` with the feature's folders as its `paths`, as `build-ui.md` there has. Upgrades leave all three alone.
+What your agent should know about one feature of your game can be a skill too, so that `AGENTS.md`, which it reads in every session, stays short. Put it in `.agents/skills/<name>/SKILL.md`, give it a line in the list under `AGENTS.md`'s "Skills", and a rule in `.claude/rules/` with the feature's folders as its `paths`, as `build-ui.md` there has. Claude Code loads a rule only when its own file tools touch such a file, and agents mostly use the shell. So a hook reads the rules too, and tells the agent to read the skill the first time a shell command shows one of those files. Upgrades leave all three alone.
 
 ## Several agents at once
 
-Each agent can work in its own git worktree, with its own Studio session. A new worktree needs no setup: the check installs what it needs.
+Each agent can work in its own git worktree, with its own Studio session. A new worktree needs no setup: the first `mise run` task in it installs the packages, and so does `mise run install`.
 
 Checks take turns, so that many agents don't slow each other down until nothing finishes. Your machine runs one check for every two cores, or for every 4 GB of memory if that is fewer, over all your games and worktrees; the others say that they wait. In one folder, one check runs at a time. A step that still runs out of time is reported as not finished, which is neither a failure nor a pass.
 

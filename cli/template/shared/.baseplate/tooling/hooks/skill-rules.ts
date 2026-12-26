@@ -1,11 +1,13 @@
 // Which skill covers a file, from the path rules in .claude/rules/ (`paths:` in each rule's front
 // matter; Cursor's and Copilot's rules repeat them). Claude Code, Cursor and Copilot load a rule
-// themselves when the agent works on a matching file. Codex and Gemini CLI have nothing like it, so
-// for them the edit hook names the skill the first time in a session the agent writes such a file.
+// themselves when their own file tools touch a matching file, which a shell command isn't, and Codex and
+// Gemini CLI have nothing like it. So the edit hook names the skill the first time in a session that a shell
+// command shows such a file, and the first time the agent writes one without having read the skill.
 import fs from "node:fs";
 import path from "node:path";
 import { readPayload, sessionOf, startOf } from "./payload.ts";
 import { cacheFile, projectRoot, writeCache } from "./project.ts";
+import { base, placed } from "./shell-words.ts";
 
 export function readRules(root: string): { skill: string; globs: string[] }[] {
 	const dir = path.join(root, ".claude", "rules");
@@ -24,11 +26,41 @@ export function readRules(root: string): { skill: string; globs: string[] }[] {
 const recordOf = (root: string, session: string) =>
 	cacheFile(root, path.join("baseplate-skills", `${encodeURIComponent(session)}.json`));
 
-/** The skills whose file a command or a path names, also a few at once: `.agents/skills/{build-ui,write-tests}/SKILL.md`. */
-export const skillsRead = (text: string): string[] =>
-	[...text.matchAll(/(?:\.agents|\.claude)[\\/]+skills[\\/]+(?:([\w-]+)|\{([\w,-]+)\})[\\/]+SKILL\.md/g)].flatMap(
-		([, one, several = ""]) => one ?? several.split(","),
+/** `for s in a b; do cat $s; done` as `cat {a,b}`. */
+const unlooped = (text: string): string =>
+	[...text.matchAll(/\bfor\s+(\w+)\s+in\s+([\w \t-]+?)\s*[;\n]\s*do\b/g)].reduce(
+		(all, [, name = "", words = ""]) =>
+			all.replace(new RegExp(`\\$(?:${name}\\b|\\{${name}\\})`, "g"), `{${words.split(/\s+/).join(",")}}`),
+		text,
 	);
+
+/**
+ * The skills whose file a command or a path names, also a few at once: `.agents/skills/{build-ui,write-tests}/SKILL.md`,
+ * or a loop over their names.
+ */
+export const skillsRead = (text: string): string[] =>
+	[
+		...unlooped(text).matchAll(/(?:\.agents|\.claude)[\\/]+skills[\\/]+(?:([\w-]+)|\{([\w,-]+)\})[\\/]+SKILL\.md/g),
+	].flatMap(([, one, several = ""]) => one ?? several.split(","));
+
+const SHOWS = /^(cat|head|tail|sed|awk|nl|less|bat|for|get-content|gc|type)$/i;
+
+const unbraced = (word: string): string[] => {
+	const [, before = "", options, after = ""] = /^(.*?)\{([^{}]*,[^{}]*)\}(.*)$/s.exec(word) ?? [];
+	return options === undefined ? [word] : options.split(",").flatMap((one) => unbraced(before + one + after));
+};
+
+/** The project's files that a shell command shows, or loops over. */
+export function filesShown(command: string, root: string, start: string): string[] {
+	const files = placed(command, start)
+		.filter(({ words }) => SHOWS.test(base(words[0] ?? "")))
+		.flatMap(({ words, at }) => words.slice(1).flatMap(unbraced).map(at))
+		.filter((file) => file !== undefined)
+		.filter((file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile());
+	return files
+		.map((file) => path.relative(root, file).split(path.sep).join("/"))
+		.filter((file) => !file.startsWith("../"));
+}
 
 const INPUTS = new Set(["file_path", "path", "absolute_path", "command", "cmd"]);
 
@@ -82,28 +114,42 @@ function covers(glob: string, file: string): boolean {
 	return path.posix.matchesGlob(undotted(file), undotted(glob));
 }
 
-/** The skills to name for these files, once a session; a skill the agent just read counts as named. */
-export function newSkills(root: string, files: string[], session: string | undefined, read: string[] = []): string[] {
+/**
+ * The skills to name for these files, once a session for those it wrote and once before that for those it only looked
+ * at; a skill the agent just read counts as named. Everybody looks at `package.json`, so a rule's glob that is one
+ * file's name counts only for what was written.
+ */
+export function newSkills(
+	root: string,
+	files: string[],
+	session: string | undefined,
+	read: string[] = [],
+	looked = false,
+): string[] {
 	if (session === undefined || session === "") return [];
-	const skills = [
-		...read,
-		...readRules(root)
-			.filter(({ globs }) => files.some((file) => globs.some((glob) => covers(glob, file))))
-			.map(({ skill }) => skill),
-	];
+	const matching = readRules(root)
+		.filter(({ globs }) =>
+			globs.some((glob) => (!looked || glob.includes("*")) && files.some((file) => covers(glob, file))),
+		)
+		.map(({ skill }) => skill);
+	const skills = [...read, ...matching];
 	if (skills.length === 0) return [];
 	const record = recordOf(root, session);
 	let named: string[] = [];
 	try {
 		named = JSON.parse(fs.readFileSync(record, "utf8")) as string[];
 	} catch {}
-	const fresh = [...new Set(skills)].filter((skill) => !named.includes(skill));
-	if (fresh.length > 0) writeCache(record, JSON.stringify([...named, ...fresh]));
+	const mark = (skill: string) => (looked && !read.includes(skill) ? `${skill}?` : skill);
+	const fresh = [...new Set(skills)].filter((skill) => !named.includes(skill) && !named.includes(mark(skill)));
+	if (fresh.length > 0) writeCache(record, JSON.stringify([...named, ...fresh.map(mark)]));
 	return fresh.filter((skill) => !read.includes(skill));
 }
 
 export const skillNote = (skill: string) =>
 	`If you haven't read it in this session, read .agents/skills/${skill}/SKILL.md before you go on: it covers the kind of file you just wrote.`;
+
+export const lookedNote = (skill: string) =>
+	`Before you change the kind of file you just looked at, read .agents/skills/${skill}/SKILL.md, which covers it.`;
 
 export function forgetSkills(root: string, session: string | undefined) {
 	if (session !== undefined && session !== "") fs.rmSync(recordOf(root, session), { force: true });

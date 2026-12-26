@@ -10,7 +10,7 @@ Not filled in yet: who plays it, and what is never given up. Offer to write it h
 ## Look it up, don't recall it
 <!-- kit -->
 
-What you remember of roblox-ts, this project's libraries and the Roblox API is likely out of date or wrong. Before you use an API you aren't sure of, read the docs that match the installed versions:
+What you remember of roblox-ts, this project's libraries and the Roblox API is likely out of date or wrong. Before you use an API you aren't sure of, read the docs that match the installed versions (a new worktree has no packages until `mise run install` or another task has run):
 
 - Roblox API: search `node_modules/@rbxts/types/include/generated/None.d.ts` for the class or member. Each has a doc comment and a `create.roblox.com` link; add `.md` to that link for the page as Markdown. Start from https://create.roblox.com/docs/llms.txt rather than guessing a URL.
 - roblox-ts's own types (`Promise`, arrays, maps): `node_modules/@rbxts/compiler-types/types/`.
@@ -105,7 +105,7 @@ A hand-written `.luau` module in `src/` is copied to `out/` as it is, and TypeSc
 
 ## Player data
 
-`PlayerDataService` (`src/server/player-data/player-data-service.ts`) loads each player's saved data with Lapis (`@rbxts/lapis`) when they join and saves it as it changes; a player whose data doesn't load is kicked to rejoin. To save a new field, add it to `PlayerData`, `DEFAULT_PLAYER_DATA` and `isPlayerData`, and give it to data saved before with a migration in `PLAYER_DATA_COLLECTION`'s `migrations`, all in `src/shared/player-data/player-data.ts`: Lapis rejects data `isPlayerData` doesn't accept, and the player is kicked. Studio's mock store never holds old data, so only `player-data.spec.ts` catches a missing migration: it runs what the first version saved through the migrations. Leave its `FIRST_SAVE` as it is.
+`PlayerDataService` (`src/server/player-data/player-data-service.ts`) loads each player's saved data with Lapis (`@rbxts/lapis`) when they join and saves it as it changes; a player whose data doesn't load is kicked to rejoin. To save a new field, add it to `PlayerData`, `DEFAULT_PLAYER_DATA` and `isPlayerData`, and give it to data saved before with a migration in `PLAYER_DATA_COLLECTION`'s `migrations` (an optional field that `isPlayerData` accepts as missing needs none), all in `src/shared/player-data/player-data.ts`: Lapis rejects data `isPlayerData` doesn't accept, and the player is kicked. Studio's mock store never holds old data, so only `player-data.spec.ts` catches a missing migration: it runs what the first version saved through the migrations. Leave its `FIRST_SAVE` as it is.
 Servers on the old version keep running after a publish, and they kick a player whose newer save they can't load. So `isPlayerData` accepts fields it doesn't know, and a migration that only adds a field is marked: `{ backwardsCompatible: true, migrate: ... }`. Leave one that removes or changes a field unmarked, and tell the user to restart the old servers after publishing (Creator Dashboard, Server management, "Restart only servers with outdated versions").
 Studio saves to a mock store, forgotten when the server stops.
 
