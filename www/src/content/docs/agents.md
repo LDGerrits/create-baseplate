@@ -60,6 +60,22 @@ What your agent should know about one feature of your game can be a skill too, s
 
 `AGENTS.md` also tells the agent what to write down, and where. How to work on one area goes in a skill. A lasting decision, with the other way you rejected and why, goes in a page in `docs/internals/`, so that the next agent doesn't propose it again. Both are rewritten when they change, and what a single change did stays in its commit or pull request.
 
+## A leaner start in Claude Code
+
+Every session of Claude Code begins by reading its own tools, also those a game seldom needs. In one game built with Baseplate, turning these off took a session's start from 50,000 tokens to 35,000. How much it saves you depends on what you have connected.
+
+To try it, add to the game's `.claude/settings.json`:
+
+```json
+{
+	"enableArtifact": false,
+	"disableClaudeAiConnectors": true,
+	"disableWorkflows": true
+}
+```
+
+That turns off publishing pages as artifacts, the connectors of your claude.ai account and workflows of many agents. Tools can go one by one too, in the list `deny` under `permissions`, which is already there: that game added `CronCreate`, `CronDelete`, `CronList`, `ListAgents`, `NotebookEdit`, `ReportFindings` and `ScheduleWakeup`. Leave out what you use. Upgrades keep your choice.
+
 ## Several agents at once
 
 Each agent can work in its own git worktree, with its own Studio session. A new worktree needs no setup: the first `mise run` task in it installs the packages. An agent that reads a package's types before that finds none, so if your tool runs a setup script in each new worktree, make it `mise trust -q && mise run install`: a few seconds. T3 Code has one in the project's scripts, Cursor in `.cursor/worktrees.json` and the Codex app in its local environments.

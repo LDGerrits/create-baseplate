@@ -57,7 +57,53 @@ It looks at the map from its densest spots and estimates the time a phone needs 
 - Put assets clients need in `ReplicatedStorage.Assets`, and server-only ones in `ServerStorage`.
 - For many copies of one asset, keep it once, place tagged parts where copies go, and have the server put a copy at each.
 - Roblox can't publish unions from the command line, so the check fails on one: export it from Studio and import it as a `MeshPart`.
-- Source art files (`.fbx`, `.blend`, `.psd`) go in Git LFS. Run `git lfs install` once per machine.
+- Source art files (`.fbx`, `.glb`, `.blend`, `.psd`) go in Git LFS. Run `git lfs install` once per machine.
+
+## Images, sounds and 3D models
+
+Roblox shows an image, a sound or a mesh only once it's uploaded, and code points to it by its ID. An upload is permanent and is checked by Roblox's moderation, so look at what you have first.
+
+### Images and sounds
+
+A few are easiest to upload in Studio or on Creator Hub, with their IDs in one module of your code.
+
+With many, [Asphalt](https://github.com/jackTabsCode/asphalt) uploads a folder of them and writes that module, with types. Baseplate doesn't install it, because a new game has nothing to upload yet. To add it, pin `"github:jackTabsCode/asphalt"` under `[tools]` in `mise.toml`, run `mise lock` and `mise install`, and describe the folder in an `asphalt.toml`:
+
+```toml
+[creator]
+type = "user" # or "group"
+id = 123456   # yours
+
+[codegen]
+typescript = true # leave out in a Luau game
+
+[inputs.assets]
+path = "assets/**/*"
+output_path = "src/shared"
+```
+
+Then give `mise.toml` a task for it, which reads `ASPHALT_API_KEY` from `.env`: a key with `asset:read` and `asset:write`.
+
+```toml
+[tasks.assets]
+run = "node .baseplate/tooling/scripts/with-env.ts ASPHALT_API_KEY -- asphalt sync"
+```
+
+The task uploads what is new or changed. Commit the `asphalt.lock.toml` it writes, or the next run uploads everything again.
+
+### 3D models
+
+Bring a model in with Studio's [3D Importer](https://create.roblox.com/docs/studio/importer), under `ReplicatedStorage.Assets` or in the map, and run `mise run save`. The importer takes `.fbx`, `.gltf`, `.glb` and `.obj`, shows the scale and what's wrong before it uploads, and allows 20,000 triangles for each mesh. Keep the source in a folder such as `art/`.
+
+It doesn't matter what made the file:
+
+- **Blender**, by hand or by an agent that writes Blender scripts.
+- **three.js**, which suits an agent: it writes the model as code, looks at it in a browser, and exports it with three.js's `GLTFExporter` as a `.glb`. Give it its colours as textures or vertex colours, which Roblox's importer reads; its docs don't promise a plain material colour. Only the model comes along: lights, shaders and what the scene does are made again in Roblox.
+- **Roblox's own generator**, which an agent can use through Studio when you ask for a model. That skips the file.
+
+For a simple shape you need none of these: an agent builds it from parts, in Studio or in code, and `mise run render` shows it without uploading anything.
+
+Roblox's Studio MCP can also upload a model file for an agent. Baseplate's hook refuses the tool for that, `open_cloud_invoke`, as it reaches the live game too. So importing a file is a step you do yourself.
 
 ## The map in Studio
 
