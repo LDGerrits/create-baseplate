@@ -96,6 +96,7 @@ run = 'node .baseplate/tooling/hooks/{{usage.hook}} {{usage.format | join(sep=" 
 
 [test]
 quiet = true
+raw_args = true
 description = "Run the tests offline in r-engine: Jest specs, except *.engine.spec, and tests/e2e, side by side. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now; --profile runs the end-to-end tests alone and writes where each one's script time goes" # when: language=luau
 depends = ["generate"] # when: language=luau
 description = "Compile and run the tests offline in r-engine: Jest specs, except *.engine.spec, and tests/e2e, side by side. Pass a path regex to run some of them (mise run test shop), or -t <name regex>; --engine-specs runs each *.engine.spec offline instead, to see which pass in r-engine now; --profile runs the end-to-end tests alone and writes where each one's script time goes" # when: language=typescript
@@ -110,6 +111,7 @@ run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_OPEN_CLOUD_API_KEY,ROB
 
 [ui]
 quiet = true
+raw_args = true
 description = "Render every UI story offline with r-interface; prints each picture's path" # when: language=luau
 depends = ["generate"] # when: language=luau
 description = "Compile and render every UI story offline with r-interface; prints each picture's path" # when: language=typescript
@@ -118,7 +120,8 @@ run = 'node .baseplate/tooling/scripts/with-env.ts R_INTERFACE_*,R_OBJECT_*,ROBL
 
 [play]
 quiet = true
-description = "Play the game offline, without Studio: start it, walk, click, run code, save pictures and report every error. mise run play -- --help lists what it can do"
+raw_args = true
+description = "Play the game offline, without Studio: start it, walk, click, run code, save pictures and report every error. mise run play --help lists what it can do"
 depends = ["generate"] # when: language=luau
 depends = ["compile"] # when: language=typescript
 run = 'node .baseplate/tooling/scripts/with-env.ts R_INTERFACE_*,R_OBJECT_*,ROBLOX_ASSET_DELIVERY_API_KEY -- node .baseplate/tooling/scripts/each-place.ts --pick "node {root}/.baseplate/tooling/scripts/play.ts" --'

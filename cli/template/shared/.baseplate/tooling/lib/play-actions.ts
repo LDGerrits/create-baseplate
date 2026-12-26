@@ -151,7 +151,7 @@ return found:GetFullName()`;
 /**
  * Client Luau returning where `target` is: true and the point, or false and what there is to click. With
  * `pressing`, a third value says why a press there would miss it: it is scrolled or cut off, off the screen, or
- * under a button or text box, which are what take a press from what is beneath.
+ * under a button or text box that isn't its own, which are what take a press from what is beneath.
  */
 export const findGui = (target: string, pressing = false) => `
 local want = ${luauString(target)}
@@ -188,6 +188,16 @@ local centre = middle + game:GetService("GuiService"):GetGuiInset()
 local function outside(point, at, size)
 	return point.X < at.X or point.Y < at.Y or point.X > at.X + size.X or point.Y > at.Y + size.Y
 end
+-- A clear button is often laid over the drawing it presses. A backdrop over a whole screen, buttons and all, or
+-- a close button in a title's way, isn't one.
+local function isLaidOver(hit)
+	if found:IsA("GuiButton") or not hit.Parent or not found:IsDescendantOf(hit.Parent) then return false end
+	local drawing = found
+	while drawing.Parent ~= hit.Parent do drawing = drawing.Parent end
+	return not drawing:FindFirstChildWhichIsA("GuiButton", true)
+		and hit.AbsoluteSize.X >= found.AbsoluteSize.X / 2
+		and hit.AbsoluteSize.Y >= found.AbsoluteSize.Y / 2
+end
 local function missed()
 	local frame = found.Parent
 	while frame and frame:IsA("GuiObject") do
@@ -205,7 +215,7 @@ local function missed()
 	for _, hit in player.PlayerGui:GetGuiObjectsAtPosition(middle.X, middle.Y) do
 		if hit == found or hit:IsDescendantOf(found) then return nil end
 		if hit:IsA("GuiButton") or hit:IsA("TextBox") then
-			if found:IsDescendantOf(hit) then return nil end
+			if found:IsDescendantOf(hit) or isLaidOver(hit) then return nil end
 			local text = if hit:IsA("ImageButton") then "" else hit.Text
 			return "is covered by " .. hit.Name .. (if text ~= "" and text ~= hit.Name then " (" .. text .. ")" else "")
 		end

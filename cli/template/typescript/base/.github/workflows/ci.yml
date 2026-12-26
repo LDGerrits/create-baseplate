@@ -35,6 +35,13 @@ jobs:
         if: steps.changed.outputs.only-markdown != 'true'
         with:
           version: ${{ steps.mise.outputs.version }}
+      # Roblox's types for luau-lsp, so that a run doesn't depend on GitHub serving them.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.changed.outputs.only-markdown != 'true'
+        with:
+          path: ~/.cache/create-baseplate/globalTypes-*
+          key: roblox-types-${{ hashFiles('mise.lock') }}
+          restore-keys: roblox-types-
       - run: mise run install
         if: steps.changed.outputs.only-markdown != 'true'
       - run: mise run ci
@@ -71,6 +78,11 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: ${{ steps.mise.outputs.version }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/create-baseplate/globalTypes-*
+          key: roblox-types-${{ hashFiles('mise.lock') }}
+          restore-keys: roblox-types-
       - run: mise run install
       - run: mise run compile
       - run: mise run --skip-deps test:engine

@@ -44,6 +44,7 @@ test("reads --profile, which only end-to-end tests take", () => {
 test("refuses an option it doesn't know, so a typo doesn't run everything", () => {
 	assert.throws(() => parseTestArgs(["--only", "shop"]), /Unknown option --only/);
 	assert.throws(() => parseTestArgs(["-t"]), /needs a value/);
+	assert.deepEqual(parseTestArgs(["--verbose", "shop"]), { testPathPattern: "shop" });
 });
 
 test("runs every end-to-end test without a filter, those whose path matches a path pattern, and none for a name pattern alone", () => {

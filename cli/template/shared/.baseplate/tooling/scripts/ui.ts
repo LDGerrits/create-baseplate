@@ -132,7 +132,7 @@ const oneStoryOnly = args.filter((arg) => /^--(controls|actions)(=|$)/.test(arg)
 if (oneStoryOnly.length > 0) {
 	const names = [...new Set(oneStoryOnly.map((arg) => arg.split("=")[0]))];
 	console.log(
-		`✗ ${names.join(" and ")} set${names.length > 1 ? "" : "s"} up one story: add --story ${STORY} (\`mise run ui -- --help\`).`,
+		`✗ ${names.join(" and ")} set${names.length > 1 ? "" : "s"} up one story: add --story ${STORY} (\`mise run ui --help\`).`,
 	);
 	process.exit(1);
 }

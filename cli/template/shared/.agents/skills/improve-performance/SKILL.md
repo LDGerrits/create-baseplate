@@ -28,7 +28,7 @@ The tools run offline and estimate what a real client would take. They are right
 <!-- when: starter=true -->
 ## UI
 
-`mise run ui --story <path> --profile work,alloc` writes the same `summary.txt` for one story, from mounting it to its picture. Add `--actions` or `--controls` to include an update (`mise run ui -- --help`).
+`mise run ui --story <path> --profile work,alloc` writes the same `summary.txt` for one story, from mounting it to its picture. Add `--actions` or `--controls` to include an update (`mise run ui --help`).
 
 <!-- end -->
 ## The map

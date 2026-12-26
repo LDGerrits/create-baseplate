@@ -5,7 +5,8 @@
 // this drops them there too. Studio saves Lighting's time as TimeOfDay, and syncback can keep a stale
 // ClockTime beside it: this keeps the time as ClockTime, from TimeOfDay when they differ. JSON has no
 // infinity, so Rojo writes math.huge as null and then can't read the file: this drops that value, and
-// .baseplate/tooling/scripts/world-session.ts names it as lost. forge runs it
+// .baseplate/tooling/scripts/world-session.ts names it as lost. A file that Studio left alone keeps the
+// notation it had, such as `{ "Tags": ["Coin"] }` for `["Coin"]`, so it shows no change. forge runs it
 // after each syncback (rbx-forge.config.ts), and .baseplate/tooling/scripts/world-merge.ts on Studio's side of a merge.
 import fs from "node:fs";
 import path from "node:path";
@@ -71,6 +72,71 @@ export function tidyJson(value: unknown, ignored: ReadonlySet<string>): unknown 
 	return result;
 }
 
+/** Rojo's names for types it also reads without one. Not Color3uint8, whose numbers mean another colour without it. */
+const TYPED = new Set(
+	"Bool String Int32 Int64 Float32 Float64 Enum Vector2 Vector3 Color3 CFrame OptionalCFrame Tags".split(" "),
+);
+
+const isNoProperties = (key: string, child: unknown) =>
+	(PROPERTY_KEYS.has(key) || ATTRIBUTE_KEYS.has(key)) && JSON.stringify(child) === "{}";
+
+/**
+ * The value in one notation: unnamed types, a CFrame's twelve numbers, 32-bit fractions, sorted keys, and no
+ * `properties` when there are none.
+ */
+function plain(value: unknown): unknown {
+	if (typeof value === "number") return Number.isInteger(value) ? value : Math.fround(value);
+	if (Array.isArray(value)) return value.map(plain);
+	if (typeof value !== "object" || value === null) return value;
+	const entries = Object.entries(value);
+	const [[type = "", inner] = []] = entries;
+	if (entries.length === 1 && TYPED.has(type)) return plain(inner);
+	if (entries.length === 2 && "position" in value && "orientation" in value)
+		return plain([value.position, value.orientation].flat(2));
+	return Object.fromEntries(
+		entries
+			.filter(([key, child]) => !isNoProperties(key, child))
+			.sort(([a], [b]) => (a < b ? -1 : 1))
+			// An attribute has no other type than the one it names.
+			.map(([key, child]) => [key, /^\$?attributes$/i.test(key) ? child : plain(child)]),
+	);
+}
+
+const sameValues = (one: unknown, other: unknown) => JSON.stringify(plain(one)) === JSON.stringify(plain(other));
+
+const BEFORE = ".forge/world-before.json";
+
+/** Keeps the text of world/'s JSON files before a syncback, for `tidyWorld` to leave those with the same values be. */
+export function keepNotation(dirs: string[]) {
+	const texts = dirs.flatMap((dir) =>
+		fs
+			.readdirSync(dir, { recursive: true, encoding: "utf8" })
+			.filter((file) => file.endsWith(".json"))
+			.map((file) => path.join(dir, file))
+			.map((file) => [file, fs.readFileSync(file, "utf8")]),
+	);
+	fs.mkdirSync(path.dirname(BEFORE), { recursive: true });
+	fs.writeFileSync(BEFORE, JSON.stringify(Object.fromEntries(texts)));
+}
+
+function takeNotation(): Record<string, string> {
+	try {
+		return JSON.parse(fs.readFileSync(BEFORE, "utf8")) as Record<string, string>;
+	} catch {
+		return {};
+	} finally {
+		fs.rmSync(BEFORE, { force: true });
+	}
+}
+
+function parsedJson(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+}
+
 function ignoredIn(world: string): Set<string> {
 	try {
 		const project = JSON.parse(fs.readFileSync(path.join(world, "default.project.json"), "utf8")) as {
@@ -82,7 +148,11 @@ function ignoredIn(world: string): Set<string> {
 	}
 }
 
-export function tidyWorld(world: string, ignored: ReadonlySet<string> = ignoredIn(world)) {
+export function tidyWorld(
+	world: string,
+	ignored: ReadonlySet<string> = ignoredIn(world),
+	before: Record<string, string> = {},
+) {
 	const walk = (folder: string) => {
 		if (!fs.existsSync(folder)) return;
 		for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
@@ -93,14 +163,13 @@ export function tidyWorld(world: string, ignored: ReadonlySet<string> = ignoredI
 			}
 			if (!entry.name.endsWith(".json")) continue;
 			const text = fs.readFileSync(file, "utf8");
-			let parsed: unknown;
-			try {
-				parsed = JSON.parse(text);
-			} catch {
-				continue;
-			}
+			const parsed = parsedJson(text);
+			if (parsed === undefined) continue;
 			const tidy = tidyJson(parsed, ignored);
-			if (JSON.stringify(tidy) !== JSON.stringify(parsed))
+			const had = before[file];
+			if (had !== undefined && sameValues(tidyJson(parsedJson(had), ignored), tidy)) {
+				if (had !== text) fs.writeFileSync(file, had);
+			} else if (JSON.stringify(tidy) !== JSON.stringify(parsed))
 				fs.writeFileSync(file, `${JSON.stringify(tidy, null, "\t")}\n`);
 		}
 	};
@@ -110,5 +179,6 @@ export function tidyWorld(world: string, ignored: ReadonlySet<string> = ignoredI
 if (import.meta.main) {
 	const dirs = worldDirs();
 	const ignored = new Set(dirs.flatMap((dir) => [...ignoredIn(dir)]));
-	for (const dir of dirs) tidyWorld(dir, ignored);
+	const before = takeNotation();
+	for (const dir of dirs) tidyWorld(dir, ignored, before);
 }

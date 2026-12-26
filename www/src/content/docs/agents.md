@@ -57,7 +57,7 @@ What your agent should know about one feature of your game can be a skill too, s
 
 ## Several agents at once
 
-Each agent can work in its own git worktree, with its own Studio session. A new worktree needs no setup: the first `mise run` task in it installs the packages, and so does `mise run install`.
+Each agent can work in its own git worktree, with its own Studio session. A new worktree needs no setup: the first `mise run` task in it installs the packages. An agent that reads a package's types before that finds none, so if your tool runs a setup script in each new worktree, make it `mise trust -q && mise run install`: a few seconds. T3 Code has one in the project's scripts, Cursor in `.cursor/worktrees.json` and the Codex app in its local environments.
 
 Checks take turns, so that many agents don't slow each other down until nothing finishes. Your machine runs one check for every two cores, or for every 4 GB of memory if that is fewer, over all your games and worktrees; the others say that they wait. In one folder, one check runs at a time. A step that still runs out of time is reported as not finished, which is neither a failure nor a pass.
 

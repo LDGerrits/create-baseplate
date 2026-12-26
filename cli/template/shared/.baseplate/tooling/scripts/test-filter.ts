@@ -12,6 +12,15 @@ export interface TestArgs {
 	leaveOut?: string[];
 }
 
+export const TEST_HELP = `mise run test                    every spec and end-to-end test, offline in r-engine
+mise run test <path>...          those whose path matches a regex, such as shop or tests/e2e/shop
+mise run test -t <name>          the specs' tests whose name matches a regex; with a path, those in it
+mise run test --engine-specs     each *.engine.spec offline, to see which pass in r-engine now
+mise run test --profile <path>   end-to-end tests alone, and where each one's script time goes
+
+A failure always prints in full, with what the game printed, so there is no --verbose to add.
+mise run doc testing says which kind of test fits what.`;
+
 export function parseTestArgs(args: string[]): TestArgs {
 	let parsed: {
 		values: { testNamePattern?: string; testPathPattern?: string[]; "engine-specs"?: boolean; profile?: boolean };
@@ -26,13 +35,15 @@ export function parseTestArgs(args: string[]): TestArgs {
 				testPathPattern: { type: "string", multiple: true },
 				"engine-specs": { type: "boolean" },
 				profile: { type: "boolean" },
+				// Agents add it, and it would show nothing more.
+				verbose: { type: "boolean" },
 			},
 		});
 	} catch (error) {
 		const option = /'((?:-\w, )?-[^' ]+)/.exec((error as Error).message)?.[1] ?? "";
 		throw new Error(
 			(error as { code?: string }).code === "ERR_PARSE_ARGS_UNKNOWN_OPTION"
-				? `Unknown option ${option}: use a path pattern, -t <name pattern>, --testPathPattern, --engine-specs or --profile`
+				? `Unknown option ${option}: use a path pattern, -t <name pattern>, --testPathPattern, --engine-specs or --profile (mise run test --help)`
 				: `${option} needs a value`,
 		);
 	}

@@ -107,6 +107,11 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.14
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/create-baseplate/globalTypes-*
+          key: roblox-types-${{ runner.os }}-${{ hashFiles('cli/template/*/base/mise.lock') }}
+          restore-keys: roblox-types-${{ runner.os }}-
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
@@ -173,6 +178,11 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.14
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/create-baseplate/globalTypes-*
+          key: roblox-types-${{ runner.os }}-${{ hashFiles('cli/template/*/base/mise.lock') }}
+          restore-keys: roblox-types-${{ runner.os }}-
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
@@ -221,6 +231,11 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.14
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/create-baseplate/globalTypes-*
+          key: roblox-types-${{ runner.os }}-${{ hashFiles('cli/template/*/base/mise.lock') }}
+          restore-keys: roblox-types-${{ runner.os }}-
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
@@ -296,6 +311,11 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.14
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/create-baseplate/globalTypes-*
+          key: roblox-types-${{ runner.os }}-${{ hashFiles('cli/template/*/base/mise.lock') }}
+          restore-keys: roblox-types-${{ runner.os }}-
       - id: pnpm-store
         run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
       - id: pnpm-cache
