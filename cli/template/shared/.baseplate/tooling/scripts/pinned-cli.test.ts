@@ -46,12 +46,12 @@ test("BASEPLATE_CLI runs a build of create-baseplate for the docs, instead of th
 	}
 });
 
-test("BASEPLATE_CLI runs a build of create-baseplate for the sync when the pin moved", () => {
+test("BASEPLATE_CLI runs a build of create-baseplate for the agent files when the pin moved", () => {
 	const { root, run, called } = game("9.9.9", "1.0.0");
 	try {
 		const sync = run("agent-files.ts");
 		assert.equal(sync.status, 0, sync.stdout + sync.stderr);
-		assert.deepEqual(called(), ["sync"]);
+		assert.deepEqual(called(), ["upgrade", "--files-only"]);
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}

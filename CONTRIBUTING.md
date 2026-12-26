@@ -20,7 +20,7 @@ What a user picks is the game's shape, `--places` and `--managed`: questions who
 - `AGENTS.md`: that section, starting with its `## ` heading.
 - `files/`: copied over the game.
 
-They apply in the order of the questions, before the places are laid out. An add-on doesn't change `.baseplate/tooling/`, which `sync` replaces whole: the tooling reads what the game has through its `lib/game.ts`, and a script or task for one choice gets a condition in `kit.json`.
+They apply in the order of the questions, before the places are laid out. An add-on doesn't change `.baseplate/tooling/`, which an upgrade replaces whole: the tooling reads what the game has through its `lib/game.ts`, and a script or task for one choice gets a condition in `kit.json`.
 
 A test fails until `www/src/content/docs/cli.md` names a new question and its choices, and CI creates a game of every combination of them.
 
@@ -28,12 +28,12 @@ Develop one in a game made by the CLI (`pnpm --filter create-baseplate build`, t
 
 ## The kit
 
-`kit.json` says which files of `base/` are the agent kit; every other file is the starter's. The CLI writes the starter or the empty project, then the kit it qualifies for, then the add-ons. `create-baseplate sync` later merges the kit's files into a game, replaces the tooling, and takes out what the game no longer qualifies for.
+`kit.json` says which files of `base/` are the agent kit; every other file is the starter's. The CLI writes the starter or the empty project, then the kit it qualifies for, then the add-ons. `create-baseplate upgrade` later merges the kit's files into a game, replaces the tooling, and takes out what the game no longer qualifies for.
 
 - `entries`: files and folders (`paths`) and tasks of `.baseplate/tooling/tasks.toml` that a project gets where `when` holds. The entry with the longest path covering a file decides, so one entry can leave out part of a folder another brings; of two that list the same path, the one whose `when` holds does. `from` is a folder of the language's template that holds the files in place of `base/`.
 - `edits`: exact text to replace in a kit file. With `through`, everything from `from` to the end of the first `through` after it goes: use it for a block that holds a version Renovate updates.
 - `tools` and `packages`: what an empty project gets of base's `mise.toml` and `package.json`, at base's versions.
-- `ownedTools`: the tools the tooling was built against. A game's pins of them move with each `sync`, and its check holds it to them. Every other pin moves only while it is still the version the game got (`cli/src/domain/kit/pins.ts`). An adopted project keeps all of its own.
+- `ownedTools`: the tools the tooling was built against. A game's pins of them move with each upgrade, and its check holds it to them. Every other pin moves only while it is still the version the game got (`cli/src/domain/kit/pins.ts`). An adopted project keeps all of its own.
 - `when`: fields of the game's model (`GameModel` in the tooling's `lib/game.ts`) that must all hold; a list accepts any of its values. The kit is written before the places are laid out, so the model is a game with one place then.
 
 The npm packages the kit runs are a pnpm workspace in `.baseplate/tooling`: `package.json` has what every project runs, and `packages/<group>/package.json` what only the projects of that group's entry do. Put a package in the group of the steps that use it. A root config file of the kit imports only their types.

@@ -47,7 +47,6 @@ Run these in the game's folder as `npx create-baseplate <command>`. In a game, `
 | --- | --- |
 | `setup` | Finishes a game whose tools aren't installed, such as a fresh clone, whether create-baseplate made it or adopted it. |
 | `adopt` | Adds Baseplate to a game you already have ([Add it to your game](/adopt/)). Takes `--tools-only`, `--agents`, `--place <file>` for a folder with several saved places, `--no-install` and `--json`. |
-| `upgrade` | Moves the game to the latest Baseplate, then installs and checks ([Keeping it up to date](/updating/)). |
-| `sync` | Only the merge of `upgrade`, for the version you run. `--check` changes nothing and exits with 1 if anything would change. |
+| `upgrade` | Moves the game to the latest Baseplate, then installs and checks ([Keeping it up to date](/updating/)). `--files-only` updates the files and stops there. `--check` changes nothing, and exits with 1 if the files aren't this version's. |
 | `doc [topic]` | Prints these docs, for that version. In a game, `mise run doc` reads its own copy, offline. |
 | `doctor` | Checks this machine and the game, and prints the fix for each problem. `--json` for agents. |

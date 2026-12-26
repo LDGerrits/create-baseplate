@@ -37,18 +37,6 @@ import { targetMise } from "../../domain/kit/mise-sync.ts";
 import { movePins, PIN_FILES, readPinFiles, releasePins } from "../../domain/kit/pins.ts";
 import { relock } from "../../domain/kit/project-files.ts";
 
-export const SYNC_HELP = `Usage: create-baseplate sync [--check]
-
-Run in a game create-baseplate made or adopted: brings its agent files (AGENTS.md, skills, the
-agent tools' settings) up to this version's, keeping the game's own edits, and replaces its tooling
-(.baseplate/tooling, which holds Baseplate's tasks) with this version's. Each tool and package version
-the game left as Baseplate pinned it (mise.toml, wally.toml, package.json) moves to this version's; one
-the game changed stays, but for the tools the tooling runs, such as Rojo, which always move. Where both
-changed the same lines, the game's file stays, and <file>.baseplate-new is the merge to finish by hand.
-
-Options:
-  --check  change nothing; exit 1 when the agent files aren't this version's`;
-
 type Tooling = ReturnType<typeof readTooling>;
 
 /** This version's agent files and tooling, and the files a game starts with that are its own, such as the starter's. */
@@ -85,13 +73,13 @@ function ownKit(
 	}
 }
 
-/** An upgrade installs what moved itself; a sync says how. */
-export type SyncMode = "check" | "sync" | "upgrade";
+/** A whole upgrade installs what moved itself; with only the files, it says how. */
+export type SyncMode = "check" | "files" | "upgrade";
 
-export function runSync(dir: string, version: string, mode: SyncMode, keepToolingTests: boolean): Synced {
+export function syncFiles(dir: string, version: string, mode: SyncMode, keepToolingTests: boolean): Synced {
 	const origin = readOrigin(dir);
 	if (origin?.name === undefined) {
-		console.error("✗ No game here: run sync in the top folder of a game create-baseplate made or adopted.");
+		console.error("✗ No game here: run upgrade in the top folder of a game create-baseplate made or adopted.");
 		return "failed";
 	}
 	const { name, language } = origin;
@@ -106,7 +94,7 @@ export function runSync(dir: string, version: string, mode: SyncMode, keepToolin
 				? `it has no Rojo project file: run ${cliCommand("adopt")} to finish adding Baseplate`
 				: adoptionProblem({ ...project, mise: false });
 		if (project === undefined || problem !== undefined) {
-			console.error(`✗ create-baseplate can't sync this project's agent files: ${problem}`);
+			console.error(`✗ create-baseplate can't upgrade this project's agent files: ${problem}`);
 			return "failed";
 		}
 		const spec: AdoptSpec = { name, adoption: origin.adopted, agents: origin.agents, version };
@@ -121,7 +109,7 @@ export function runSync(dir: string, version: string, mode: SyncMode, keepToolin
 	const settled = settleChoices(origin.addOns);
 	if ("problem" in settled) {
 		console.error(
-			`✗ This create-baseplate can't sync the game's add-ons: ${settled.problem} Use the version the game pins.`,
+			`✗ This create-baseplate can't upgrade the game's add-ons: ${settled.problem} Use the version the game pins.`,
 		);
 		return "failed";
 	}
@@ -228,7 +216,7 @@ function applySync(
 		console.log(
 			`The agent files are create-baseplate ${version}'s (recorded in ${BASE_FILE}) once the ${clashes.length === 1 ? "file" : `${clashes.length} files`} above ${clashes.length === 1 ? "is" : "are"} merged.`,
 		);
-	if (mode === "sync" && (packagesMoved || target.changes.length > 0 || (pins?.moved.length ?? 0) > 0)) {
+	if (mode === "files" && (packagesMoved || target.changes.length > 0 || (pins?.moved.length ?? 0) > 0)) {
 		const steps = installSteps(dir).map((args) => `\`mise ${args.join(" ")}\``);
 		console.log(`To install what moved, run ${steps.join(", then ")}.`);
 	}

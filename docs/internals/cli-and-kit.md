@@ -1,10 +1,10 @@
 # The CLI and the kit
 
-Why games get their tooling the way they do, and what `sync`, `upgrade` and `adopt` rely on.
+Why games get their tooling the way they do, and what `upgrade` and `adopt` rely on.
 
 ## The tooling is source in the game, not a package
 
-`.baseplate/tooling/` is copied into each game as TypeScript that Node runs directly. An npm package would need a compile step, because Node doesn't strip types from files under `node_modules`. It would also give a Luau game a `package.json`, and hide the code from whoever wants to read why a check failed. The folder already behaves like a package: `sync` replaces it whole, the game's record holds its version, and the guard keeps agents out.
+`.baseplate/tooling/` is copied into each game as TypeScript that Node runs directly. An npm package would need a compile step, because Node doesn't strip types from files under `node_modules`. It would also give a Luau game a `package.json`, and hide the code from whoever wants to read why a check failed. The folder already behaves like a package: an upgrade replaces it whole, the game's record holds its version, and the guard keeps agents out.
 
 Its npm packages have their own lockfile in that folder. In the game's `package.json` they would force pnpm on an adopted Luau project, and mise's `npm:` backend doesn't lock what the packages themselves depend on. The lockfile lists `packages/starter` even for projects that don't have it: `--frozen-lockfile` accepts a missing workspace package, so one lockfile serves every project.
 
@@ -30,13 +30,13 @@ An add-on changes a game's text with exact replacements, which fail when the bas
 
 A test here fails when that file grows past its limit, since it grows one reasonable line at a time. Games don't get such a check: how much their own `AGENTS.md` says is their choice, like the names and structure the check once had rules for.
 
-`save-and-sync` isn't in `kit.json`, so `sync` leaves it alone. It describes the starter's own code, which the game changes from its first day, and not Baseplate's tools.
+`save-and-sync` isn't in `kit.json`, so an upgrade leaves it alone. It describes the starter's own code, which the game changes from its first day, and not Baseplate's tools.
 
 ## Upgrades
 
 - **A game's own choice of a version stays**, apart from the tools the kit owns, and what does move is a set of versions tested together. Games had Renovate before. It needs a third party's access to a private repository.
 - **The new version is recorded before any file is written.** Otherwise, when an upgrade stops halfway, the next run takes its own writes for the game's edits.
-- **It refuses when a file that `sync` manages has uncommitted edits**, and leaves other changes alone. Merging into one mixes the two, and `git checkout` then loses the user's part.
+- **It refuses when a file it manages has uncommitted edits**, and leaves other changes alone. Merging into one mixes the two, and `git checkout` then loses the user's part.
 - **A file the kit dropped but the game changed is kept and named**, since a merge can't tell a deliberate edit from a leftover.
 - **`mise run upgrade` overrides pnpm twice.** `dlx` reuses the `latest` it cached for a day, and pnpm's own wait would refuse the release the notice has just announced.
 - **Notices show in `dev`, `doctor` and at the start of an agent's session, never in the check**, which has to work offline and give the same answer twice. Their state is in git's common folder, which worktrees share. In the tooling's `node_modules` it made `doctor` think the packages were installed.

@@ -5,7 +5,7 @@ Baseplate creates Roblox games, in Luau or roblox-ts, set up for coding agents: 
 ## Parts
 
 - `cli/`: `create-baseplate`. `src/` is in layers, each importing only those below it (`test/layers.test.ts` enforces it): `base/`, `domain/`, `commands/` (one folder per command), `main.ts`.
-- `cli/template/<language>/base/`: the starter game exactly as a user gets it, a complete project with its own `AGENTS.md` and `mise run check`. Work on it from inside that folder and follow its `AGENTS.md`. Its tooling lives in `.baseplate/tooling/`, which games don't edit and `sync` replaces whole.
+- `cli/template/<language>/base/`: the starter game exactly as a user gets it, a complete project with its own `AGENTS.md` and `mise run check`. Work on it from inside that folder and follow its `AGENTS.md`. Its tooling lives in `.baseplate/tooling/`, which games don't edit and `create-baseplate upgrade` replaces whole.
 - `cli/template/<language>/empty/`: the empty project (`--start empty`).
 - `cli/template/<language>/extras/<question>/<choice>/`: one choice of a shape question (`--managed partial`). `--places multi` is code, in `cli/src/domain/places/`, and the files it uses.
 - `cli/template/kit.json` (both languages) and `cli/template/<language>/kit.json`: which files of `base/` are the agent kit, and for which projects.

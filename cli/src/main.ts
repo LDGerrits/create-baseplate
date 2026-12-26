@@ -11,8 +11,7 @@ import { runCreate } from "./commands/create/create-command.ts";
 import { runDoc } from "./commands/doc/doc-command.ts";
 import { runDoctor } from "./commands/doctor/doctor-command.ts";
 import { runSetup, SETUP_HELP } from "./commands/setup/setup-command.ts";
-import { runSync, SYNC_HELP } from "./commands/sync/sync-command.ts";
-import { runUpgrade, UPGRADE_HELP } from "./commands/upgrade/upgrade-command.ts";
+import { runUpgrade, UPGRADE_FLAGS, UPGRADE_HELP } from "./commands/upgrade/upgrade-command.ts";
 import { NODE_FIX, nodeProblem } from "./domain/doctor/machine.ts";
 
 const { version, engines } = createRequire(import.meta.url)("../package.json") as {
@@ -22,9 +21,10 @@ const { version, engines } = createRequire(import.meta.url)("../package.json") a
 const keepToolingTests = process.env.BASEPLATE_TOOLING_TESTS === "1";
 const here = process.cwd();
 
-/** What other tools' commands are here: creating a game takes none. */
+/** What other tools' and earlier versions' commands are here: creating a game takes none. */
 const ELSEWHERE = new Map([
 	["update", "upgrade"],
+	["sync", "upgrade --files-only"],
 	["version", "--version"],
 	["create", ""],
 	["init", ""],
@@ -54,20 +54,13 @@ const COMMANDS: Record<string, CliCommand> = {
 		about: "add Baseplate to a Roblox project you already have (adopt --help)",
 		run: (args) => runAdopt(version, args),
 	},
-	sync: {
-		about: "in a game, bring its agent files up to this version (sync --help)",
-		flags: ["--check"],
-		usage: SYNC_HELP,
-		run: (args) =>
-			runSync(here, version, args.includes("--check") ? "check" : "sync", keepToolingTests) === "done" ? 0 : 1,
-	},
 	upgrade: {
 		about: "in a game, move it to this version, then install and check; mise run upgrade there runs the latest",
-		flags: [],
+		flags: UPGRADE_FLAGS,
 		usage: UPGRADE_HELP,
-		run: () => {
+		run: (flags) => {
 			const changelog = fileURLToPath(new URL("../CHANGELOG.md", import.meta.url));
-			return runUpgrade(here, version, () => runSync(here, version, "upgrade", keepToolingTests), changelog);
+			return runUpgrade({ dir: here, version, flags, changelog, keepToolingTests });
 		},
 	},
 	doc: {

@@ -91,6 +91,18 @@ test("open records a session it started and names the Studio to drive", async ()
 	assert.match(text, /mise run save/);
 });
 
+test("open --show brings Studio into view, and still names it when that fails", async () => {
+	const up = () => [session("s1", null, { started: true })];
+	const shown = fakeHost({ "up --studio --syncback": up(), show: [{ status: 0, ok: true }] });
+	assert.equal(await open(shown.host, true), 0);
+	const failed = fakeHost({
+		"up --studio --syncback": up(),
+		show: [{ status: 1, ok: false, error: { message: "no window" } }],
+	});
+	assert.equal(await open(failed.host, true), 1);
+	assert.match(failed.lines.join("\n"), /into view: no window[\s\S]*studio_id "id-1"/);
+});
+
 test("open joins someone else's session without claiming it, and flags the user's own Studio", async () => {
 	const joined = session("s2", "start", { started: false });
 	(joined.data?.services?.studio as { origin: string }).origin = "found";

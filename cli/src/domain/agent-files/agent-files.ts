@@ -84,7 +84,7 @@ export interface AgentFiles {
 const COMPOSED_FILES = ["AGENTS.md"];
 
 /**
- * What sync three-way merges: the kit's paths, which kit.json lists, and AGENTS.md. The tooling is
+ * What an upgrade three-way merges: the kit's paths, which kit.json lists, and AGENTS.md. The tooling is
  * replaced whole, so it isn't one.
  */
 export function syncRoots(kit: Kit): string[] {
@@ -160,7 +160,7 @@ export function writeBase(dir: string, base: Base) {
 	// ripgrep, and the agent tools built on it, skip what .ignore names.
 	fs.writeFileSync(
 		path.join(dir, path.dirname(BASE_FILE), ".ignore"),
-		`# What create-baseplate sync merges against, and this version's docs (\`mise run doc\` reads them);\n# not for searching.\n${path.basename(BASE_FILE)}\ndocs/\n`,
+		`# What create-baseplate upgrade merges against, and this version's docs (\`mise run doc\` reads them);\n# not for searching.\n${path.basename(BASE_FILE)}\ndocs/\n`,
 	);
 	const docs = path.join(dir, path.dirname(BASE_FILE), "docs");
 	if (fs.existsSync(DOCS_DIR)) {

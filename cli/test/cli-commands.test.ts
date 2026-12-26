@@ -34,22 +34,24 @@ test("a command typed wrong creates nothing, and help lists the commands", () =>
 
 	const help = run(dir, "help");
 	assert.equal(help.status, 0);
-	assert.match(help.stdout, /adopt \[dir\][\s\S]*sync[\s\S]*doc \[topic\]/);
+	assert.match(help.stdout, /adopt \[dir\][\s\S]*upgrade[\s\S]*doc \[topic\]/);
 	assert.ok(!fs.existsSync(path.join(dir, "help")), "help prints help, not a game");
 
-	assert.match(run(dir, "sync", "--help").stdout, /^Usage: create-baseplate sync/);
-	const sync = run(dir, "sync");
-	assert.equal(sync.status, 1);
-	assert.match(sync.stderr, /No game here/);
-	assert.ok(!fs.existsSync(path.join(dir, "sync")), "sync outside a game doesn't create one");
+	assert.match(run(dir, "upgrade", "--help").stdout, /^Usage: create-baseplate upgrade/);
+	for (const args of [["upgrade"], ["upgrade", "--files-only"], ["upgrade", "--check"]]) {
+		const upgrade = run(dir, ...args);
+		assert.equal(upgrade.status, 1);
+		assert.match(upgrade.stderr, /No game here/);
+	}
+	assert.ok(!fs.existsSync(path.join(dir, "upgrade")), "upgrade outside a game doesn't create one");
+	assert.match(run(dir, "sync").stderr, /did you mean node \S+ upgrade --files-only\?/);
 	assert.match(run(dir, "doc", "--help").stdout, /Read one with node \S+ doc <topic>/);
 });
 
-test("sync, upgrade and setup refuse a flag they don't take, before doing anything", () => {
+test("upgrade and setup refuse a flag they don't take, before doing anything", () => {
 	const dir = tempDir();
 	for (const [args, expected] of [
-		[["sync", "--chek"], /sync takes only --check, not --chek/],
-		[["upgrade", "--dry-run"], /upgrade takes no arguments, not --dry-run/],
+		[["upgrade", "--chek"], /upgrade takes only --files-only, --check, not --chek/],
 		[["setup", "now"], /setup takes no arguments, not now/],
 	] as const) {
 		const refused = run(dir, ...args);
@@ -96,7 +98,7 @@ test("--agents sets the game up for the tools named, and sync keeps to them", ()
 	assert.ok(has(codex, ".codex/hooks.json"));
 	assert.ok(has(codex, ".claude/rules/write-tests.md"), "the edit hook reads Codex's skill paths there");
 	assert.ok(!has(codex, ".claude/settings.json") && !has(codex, ".claude/plugins"));
-	const sync = spawnSync("node", [CLI, "sync", "--check"], { cwd: codex, encoding: "utf8" });
+	const sync = spawnSync("node", [CLI, "upgrade", "--check"], { cwd: codex, encoding: "utf8" });
 	assert.equal(sync.status, 0, sync.stdout);
 
 	const bad = create(cwd, "bad", "--no-git", "--agents", "claude,vim");
@@ -184,11 +186,11 @@ test("sync says how to install what it moved, npm's lockfile first, and nothing 
 	const cwd = tempDir();
 	assert.equal(create(cwd, "game", "--no-git", "--language", "typescript").status, 0);
 	const dir = path.join(cwd, "game");
-	assert.doesNotMatch(run(dir, "sync").stdout, /To install/);
+	assert.doesNotMatch(run(dir, "upgrade", "--files-only").stdout, /To install/);
 	const mise = path.join(dir, "mise.toml");
 	fs.writeFileSync(mise, fs.readFileSync(mise, "utf8").replace(/("github:rojo-rbx\/rojo" = )"[^"]+"/, '$1"7.0.0"'));
 	assert.match(
-		run(dir, "sync").stdout,
+		run(dir, "upgrade", "--files-only").stdout,
 		/^To install what moved, run `mise install`, then `mise x -- pnpm install --no-frozen-lockfile`, then `mise run install`\.$/m,
 	);
 });
