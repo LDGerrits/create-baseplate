@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import { deprecated, type EngineClass, readOnly, replacement } from "../../scripts/engine-apis.ts";
+import { luauFilesIn, setsReadOnly } from "../template/luau/base/.baseplate/tooling/lib/read-only.ts";
 
 const property = (Name: string, Read: string, Write: string, Tags: unknown[] = []) => ({
 	Name,
@@ -48,4 +51,12 @@ test("the replacement is the first class the page names that isn't deprecated to
 	].join("\n");
 	assert.equal(replacement(page, ["BodyVelocity", "BodyForce"]), "LinearVelocity");
 	assert.equal(replacement("name: Part\ndeprecation_message: ''\ntags: `Class.Part`", []), "");
+});
+
+test("the starter's code never needs the second type check", () => {
+	const src = path.resolve(import.meta.dirname, "../template/luau/base/src");
+	assert.deepEqual(
+		luauFilesIn([src]).filter((file) => setsReadOnly(fs.readFileSync(file, "utf8"))),
+		[],
+	);
 });

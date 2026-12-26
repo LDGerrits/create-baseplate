@@ -14,6 +14,9 @@ export function gameRoot(from: string = process.cwd()): string {
 	}
 }
 
+/** A file as an agent at the game's root opens it: a task of one place runs in that place's folder. */
+export const fromGameRoot = (file: string) => path.relative(gameRoot(), path.resolve(file)).replaceAll("\\", "/");
+
 export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
 
 /** What compiles the game's TypeScript: Sloptor in the starter, `rbxtsc` in a roblox-ts project that has its own. */

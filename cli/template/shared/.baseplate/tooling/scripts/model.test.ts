@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Mesh, Model } from "../lib/glb.ts";
-import { reportOf } from "./render-model.ts";
+import { reportOf } from "./model.ts";
 
 const triangle: Mesh = {
 	name: "Sail",

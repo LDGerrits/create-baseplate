@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import spawn from "cross-spawn";
+import { fromGameRoot } from "../lib/game.ts";
 import { studioDefaults } from "./studio.ts";
 
 const OUT = path.join("build", "cost");
@@ -94,7 +95,8 @@ export function report(now: Analysis, before: Analysis | undefined): string {
 		findings.slice(0, SHOWN).forEach(({ title, saving, look }, index) => {
 			lines.push(`  ${index + 1}. saves ${saving.meanMs.toFixed(2)} ms, ${LOOKS[look]}: ${title}`);
 		});
-		if (findings.length > SHOWN) lines.push(`  and ${findings.length - SHOWN} more, in ${OUT}/analysis.json`);
+		if (findings.length > SHOWN)
+			lines.push(`  and ${findings.length - SHOWN} more, in ${fromGameRoot(OUT)}/analysis.json`);
 	}
 	return lines.join("\n");
 }
@@ -107,7 +109,7 @@ export function trialReport({ mean, worstLook }: Trial, pictures: string[]): str
 		);
 	}
 	if (pictures.length > 0) {
-		lines.push("Before, after and the difference (open these):", ...pictures.map((file) => `  ${file}`));
+		lines.push("Before, after and the difference (open these):", ...pictures.map((file) => `  ${fromGameRoot(file)}`));
 	}
 	return [...lines, "Nothing in the game changed: make the change in Studio to keep it."].join("\n");
 }
@@ -182,7 +184,9 @@ if (import.meta.main) {
 		run(costArgs(place, fresh, before === undefined ? undefined : OUT));
 		console.log(report(read<Analysis>(path.join(fresh, "analysis.json")), before));
 		if (before !== undefined) {
-			console.log(`It looked from the last run's views: delete ${OUT} to choose them again after the map has grown.`);
+			console.log(
+				`It looked from the last run's views: delete ${fromGameRoot(OUT)} to choose them again after the map has grown.`,
+			);
 		}
 		fs.rmSync(OUT, { recursive: true, force: true });
 		fs.renameSync(fresh, OUT);

@@ -374,81 +374,51 @@ const facing = (mesh: Mesh): Mesh => {
 	return { ...mesh, positions: mesh.positions.map(around), normals: mesh.normals.map(around) };
 };
 
-type Maps = Partial<Record<"color" | "normal" | "roughness" | "metalness", string>>;
-
-/** A mesh as the MeshPart it becomes. */
-export interface Part {
-	mesh: Mesh;
-	size: Vector;
-	middle: Vector;
-	/** Red, green and blue, 0 to 255. */
-	paint: number[];
-	/** The names of its pictures. */
-	maps: Maps;
-	/** Whether its pictures go on a SurfaceAppearance, not on the part itself. */
-	surface: boolean;
-}
-
-/** The model's parts, with its front to Roblox's front, and their pictures by name, as PNG. */
-export function partsOf({ meshes, image }: Model): { parts: Part[]; pictures: Map<string, Buffer> } {
-	const pictures = new Map<string, Buffer>();
-	const picture = (kind: string, texture: Texture | undefined, made = (png: Buffer) => png) => {
-		const png = image(texture);
-		if (png === undefined || texture === undefined) return undefined;
-		const name = `${kind}-${texture.index}`;
-		if (!pictures.has(name)) pictures.set(name, made(png));
-		return name;
-	};
-	const parts = meshes.map(facing).map((mesh): Part => {
-		const { low, high } = boxOf([mesh]);
-		const pbr = mesh.material.pbrMetallicRoughness;
-		const channel = (kind: string, at: number, factor = 1) =>
-			picture(`${kind}-${factor}`, pbr?.metallicRoughnessTexture, (png) => channelOf(readPng(png), at, factor));
-		const surface = hasMaps(mesh.material);
-		return {
-			mesh,
-			size: minus(high, low).map((value) => Math.max(value, 0.001)) as Vector,
-			middle: [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2],
-			paint: (pbr?.baseColorFactor ?? [1, 1, 1]).slice(0, 3).map((value) => Math.round(seen(value) * 255)),
-			maps: {
-				color: picture("color", pbr?.baseColorTexture),
-				...(surface && {
-					normal: picture("normal", mesh.material.normalTexture),
-					roughness: channel("roughness", 1, pbr?.roughnessFactor),
-					metalness: channel("metalness", 2, pbr?.metallicFactor),
-				}),
-			},
-			surface,
-		};
-	});
-	return { parts, pictures };
-}
-
-/** Writes the model into a folder, and returns the .rbxmx. */
-export function writeModel(model: Model, folder: string): string {
-	const { parts, pictures } = partsOf(model);
-	const write = (name: string, content: Buffer) => {
+/** Writes the model into a folder with its front to Roblox's front, and returns the .rbxmx. */
+export function writeModel({ meshes, image }: Model, folder: string): string {
+	const write = (name: string, content: Buffer | string) => {
 		const file = path.join(folder, name);
 		fs.writeFileSync(file, content);
 		return escaped(pathToFileURL(path.resolve(file)).href);
 	};
-	const urls = new Map([...pictures].map(([name, png]) => [name, write(`${name}.png`, png)]));
 	const content = (name: string, url: string | undefined) =>
 		url === undefined ? "" : `<Content name="${name}"><url>${url}</url></Content>`;
-	const picture = (name: string, key: string | undefined) => content(name, urls.get(key ?? ""));
 	const vector = (name: string, values: Vector) =>
 		`<Vector3 name="${name}"><X>${values[0]}</X><Y>${values[1]}</Y><Z>${values[2]}</Z></Vector3>`;
 
-	const items = parts.map(({ mesh, size, middle, paint, maps, surface }, index) => {
-		const appearance = surface
-			? `<Item class="SurfaceAppearance"><Properties>${picture("ColorMap", maps.color)}${picture("NormalMap", maps.normal)}${picture("RoughnessMap", maps.roughness)}${picture("MetalnessMap", maps.metalness)}</Properties></Item>`
+	const written = new Map<string, string>();
+	const once = (key: string, make: () => Buffer) => {
+		const url = written.get(key) ?? write(`${key}.png`, make());
+		written.set(key, url);
+		return url;
+	};
+	const picture = (texture: Texture | undefined, kind: string) => {
+		const bytes = image(texture);
+		return bytes === undefined || texture === undefined ? undefined : once(`${kind}-${texture.index}`, () => bytes);
+	};
+	const parts = meshes.map(facing).map((mesh, index) => {
+		const { low, high } = boxOf([mesh]);
+		const size = minus(high, low).map((value) => Math.max(value, 0.001)) as Vector;
+		const middle: Vector = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2];
+		const pbr = mesh.material.pbrMetallicRoughness;
+		const color = picture(pbr?.baseColorTexture, "color");
+		const packed = pbr?.metallicRoughnessTexture;
+		const packedPng = image(packed);
+		const map = (channel: number, name: string, factor = 1) =>
+			packed === undefined || packedPng === undefined
+				? undefined
+				: once(`${name}-${packed.index}-${factor}`, () => channelOf(readPng(packedPng), channel, factor));
+		const surface = hasMaps(mesh.material)
+			? `<Item class="SurfaceAppearance"><Properties>${content("ColorMap", color)}${content("NormalMap", picture(mesh.material.normalTexture, "normal"))}${content("RoughnessMap", map(1, "roughness", pbr?.roughnessFactor))}${content("MetalnessMap", map(2, "metalness", pbr?.metallicFactor))}</Properties></Item>`
 			: "";
-		return `<Item class="MeshPart"><Properties><string name="Name">${escaped(mesh.name)}</string><bool name="Anchored">true</bool><CoordinateFrame name="CFrame"><X>${middle[0]}</X><Y>${middle[1]}</Y><Z>${middle[2]}</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name="Color3uint8">${0xff000000 + ((paint[0] ?? 0) << 16) + ((paint[1] ?? 0) << 8) + (paint[2] ?? 0)}</Color3uint8><token name="Material">256</token>${vector("size", size)}${vector("InitialSize", size)}${content("MeshId", write(`mesh-${index}.mesh`, meshFile(mesh, middle)))}${surface ? "" : picture("TextureID", maps.color)}</Properties>${appearance}</Item>`;
+		const [r = 1, g = 1, b = 1] = pbr?.baseColorFactor ?? [];
+		const paint = [r, g, b].map((value) => Math.round(seen(value) * 255));
+		return `<Item class="MeshPart"><Properties><string name="Name">${escaped(mesh.name)}</string><bool name="Anchored">true</bool><CoordinateFrame name="CFrame"><X>${middle[0]}</X><Y>${middle[1]}</Y><Z>${middle[2]}</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Color3uint8 name="Color3uint8">${0xff000000 + ((paint[0] ?? 0) << 16) + ((paint[1] ?? 0) << 8) + (paint[2] ?? 0)}</Color3uint8><token name="Material">256</token>${vector("size", size)}${vector("InitialSize", size)}${content("MeshId", write(`mesh-${index}.mesh`, meshFile(mesh, middle)))}${surface === "" ? content("TextureID", color) : ""}</Properties>${surface}</Item>`;
 	});
 	const file = path.join(folder, "model.rbxmx");
 	fs.writeFileSync(
 		file,
-		`<roblox version="4"><Item class="Model"><Properties><string name="Name">Model</string></Properties>${items.join("")}</Item></roblox>\n`,
+		`<roblox version="4"><Item class="Model"><Properties><string name="Name">Model</string></Properties>${parts.join("")}</Item></roblox>\n`,
 	);
 	return file;
 }
