@@ -1,5 +1,19 @@
 # create-baseplate
 
+## 0.14.0
+
+### Minor Changes
+
+- 975fa35: `create-baseplate sync` is now `create-baseplate upgrade --files-only`, and `sync --check` is `upgrade --check`. `mise run studio:show` is now `mise run studio --show`, which also opens Studio when it isn't open yet.
+- 8aaae25: `mise run world:pull <link>` brings a map that was built in a place on Roblox into `world/`, for games that keep the map in files. Your agent does it when you give it the link. The first pull adds and updates, and deletes nothing. It remembers the place, so after that `mise run world:pull` brings in what was changed there since, merged with your own edits. It works with several building places, in games with several places, and with a `.rbxl` saved from Studio, which needs no key. Loose parts that share a name, which can't be files of their own, arrive in a folder.
+  
+  The publishing docs say how to roll back at once through Roblox's Version History, without waiting for CI.
+
+### Patch Changes
+
+- 6be1784: `mise run save` accepts folders in which names repeat, such as `Workspace.Trees` with fifty parts called `Tree`: such a folder becomes one file. Only names directly in a service still have to be unique.
+- f54765d: `mise run where` takes several files at once, and in a roblox-ts game `mise tasks` lists `compile`.
+
 ## 0.13.0
 
 ### Minor Changes
