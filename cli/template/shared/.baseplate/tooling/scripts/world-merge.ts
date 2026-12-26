@@ -132,7 +132,7 @@ export interface Outcome {
 
 const emptyOutcome = (): Outcome => ({ taken: [], merged: [], removed: [], kept: [], conflicts: [] });
 
-function listFiles(dir: string): Map<string, Buffer> {
+export function listFiles(dir: string): Map<string, Buffer> {
 	const files = new Map<string, Buffer>();
 	const walk = (folder: string) => {
 		if (!fs.existsSync(folder)) return;
@@ -146,8 +146,8 @@ function listFiles(dir: string): Map<string, Buffer> {
 	return files;
 }
 
-type Json = unknown;
-const isObject = (value: Json): value is Record<string, Json> =>
+export type Json = unknown;
+export const isObject = (value: Json): value is Record<string, Json> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
 function canonical(value: Json): string {
@@ -187,6 +187,18 @@ function parseJson(buffer: Buffer | undefined): Json {
 	return buffer === undefined ? undefined : JSON.parse(buffer.toString("utf8"));
 }
 
+/** Whether two versions of a file say the same; a JSON file may be written another way. */
+export function equal(a: Buffer | undefined, b: Buffer | undefined, file: string): boolean {
+	if (a === undefined || b === undefined) return a === b;
+	if (a.equals(b)) return true;
+	if (!isJson(file)) return false;
+	try {
+		return same(parseJson(a), parseJson(b));
+	} catch {
+		return false;
+	}
+}
+
 function withSides<T>(
 	sides: { base: Buffer; ours: Buffer; theirs: Buffer },
 	ext: string,
@@ -203,6 +215,12 @@ function withSides<T>(
 	} finally {
 		fs.rmSync(work, { recursive: true, force: true });
 	}
+}
+
+/** The files that could hold what this one's folders do: syncback writes a Folder as one file once names in it repeat. */
+export function filesAbove(file: string): string[] {
+	const parts = file.split("/").slice(0, -1);
+	return parts.map((_, index) => `${parts.slice(0, index + 1).join("/")}.rbxm`);
 }
 
 export interface MergeInput {
@@ -233,10 +251,23 @@ export interface Sides {
  * Whether a conflict still waits for a person: rbx-merge's report has a conflict left to choose,
  * or, for a file merged by hand, its stash folder is still there.
  */
-export function isOpen(conflict: Conflict): boolean {
+export function isOpen(conflict: Pick<Conflict, "stash">): boolean {
 	if (!fs.existsSync(conflict.stash)) return false;
 	const report = path.join(conflict.stash, "conflicts.txt");
 	return !fs.existsSync(report) || fs.readFileSync(report, "utf8").includes("= unresolved");
+}
+
+/** The files that a merge left a conflict in which is still open, by their path from the repository's root. */
+export function openConflicts(top: string): string[] {
+	const stashes = path.join(top, ".rbxmerge");
+	const walk = (folder: string): string[] => {
+		const held = fs.readdirSync(folder, { withFileTypes: true });
+		if (held.some(({ name }) => name === "conflicts.txt" || name === "theirs")) {
+			return isOpen({ stash: folder }) ? [posix(path.relative(stashes, folder))] : [];
+		}
+		return held.filter((entry) => entry.isDirectory()).flatMap(({ name }) => walk(path.join(folder, name)));
+	};
+	return fs.existsSync(stashes) ? walk(stashes) : [];
 }
 
 function resolveSteps(stash: string, file: string): string {
@@ -256,16 +287,6 @@ export function mergeWorlds(input: MergeInput): Outcome {
 		return fs.existsSync(kept) ? fs.readFileSync(kept) : undefined;
 	};
 	const names = [...new Set([...base.keys(), ...studio.keys(), ...current.keys()])].sort();
-	const equal = (a: Buffer | undefined, b: Buffer | undefined, file: string) => {
-		if (a === undefined || b === undefined) return a === b;
-		if (a.equals(b)) return true;
-		if (!isJson(file)) return false;
-		try {
-			return same(parseJson(a), parseJson(b));
-		} catch {
-			return false;
-		}
-	};
 	const target = (file: string) => path.join(input.world, ...file.split("/"));
 	const write = (file: string, content: Buffer) => {
 		fs.mkdirSync(path.dirname(target(file)), { recursive: true });
@@ -279,7 +300,41 @@ export function mergeWorlds(input: MergeInput): Outcome {
 		}
 	};
 
+	/** `Trees.rbxm` and the files in `Trees/`, of which a side has one or the other. */
+	const isPart = (whole: string) => (file: string) => file === whole || filesAbove(file).includes(whole);
+	const reshaped = [...new Set([...names.flatMap(filesAbove)])].filter((whole) => {
+		if (current.has(whole) === studio.has(whole)) return false;
+		const parts = names.filter(isPart(whole)).filter((file) => !file.endsWith(".gitkeep"));
+		const differs = (side: Map<string, Buffer>, from: Map<string, Buffer>) =>
+			parts.some((file) => !equal(side.get(file), from.get(file), file));
+		return [current, studio].every((side) => parts.some((file) => side.has(file)) && differs(side, base));
+	});
+	for (const whole of reshaped) {
+		const parts = [...studio].filter(([file]) => isPart(whole)(file));
+		if (parts.every(([file, content]) => equal(atConflict(file), content, file))) continue;
+		const folder = whole.slice(0, -".rbxm".length);
+		const repo = (name: string) => `${input.rel === "" ? "" : `${input.rel}/`}${name}`;
+		const [mine, other] = current.has(whole) ? [whole, `${folder}/`] : [`${folder}/`, whole];
+		const stash = path.join(input.top, ".rbxmerge", ...repo(whole).split("/"));
+		fs.rmSync(stash, { recursive: true, force: true });
+		for (const root of [path.join(stash, "theirs"), input.settled]) {
+			if (root === undefined) continue;
+			for (const [file, content] of parts) {
+				const name = root === input.settled ? file : path.posix.relative(path.posix.dirname(whole), file);
+				const kept = path.join(root, ...name.split("/"));
+				fs.mkdirSync(path.dirname(kept), { recursive: true });
+				fs.writeFileSync(kept, content);
+			}
+		}
+		outcome.conflicts.push({
+			file: whole,
+			steps: `both changed this folder, which is one file where names in it repeat: keep ${repo(mine)} of ${ours}, or delete that and put ${repo(other)} of ${theirs} there from .rbxmerge/${repo(whole)}/theirs; then delete .rbxmerge/${repo(whole)}`,
+			stash,
+		});
+	}
+
 	for (const file of names) {
+		if (reshaped.some((whole) => isPart(whole)(file))) continue;
 		const s = studio.get(file);
 		const b = atConflict(file) ?? base.get(file);
 		const c = current.get(file);
@@ -418,10 +473,23 @@ export function describe(outcome: Outcome): string {
 	return lines.map((line) => `  ${line}`).join("\n");
 }
 
-export interface SyncInput {
-	/** The world folders (a multi-place game's shared world is one) and the git tree they were built from. */
-	worlds: string[];
+/** One world's folder in the game, and its copies that a merge works on. */
+export interface Copies {
+	world: string;
+	/** The files now, as the place has them, and as both sides started from. */
+	current: string;
+	studio: string;
 	base: string;
+}
+
+export interface SyncInput {
+	/** The world folders (a multi-place game's shared world is one). */
+	worlds: string[];
+	/**
+	 * The git tree the place was built from. For a place that no known tree was built into, a function
+	 * that fills each world's `base` once syncback has written the place over a copy of the current files.
+	 */
+	base: string | ((copies: Copies) => void);
 	/** The project file that syncback reads, relative to `from`. */
 	project: string;
 	/** The place's folder, which `project`'s paths are relative to; the first world by default. */
@@ -453,13 +521,13 @@ export function syncStale(input: SyncInput): Outcome {
 	const work = fs.mkdtempSync(path.join(os.tmpdir(), "world-merge-"));
 	try {
 		const baseRoot = path.join(work, "base");
-		restoreWorld(input.base, first, baseRoot, run);
+		if (typeof input.base === "string") restoreWorld(input.base, first, baseRoot, run);
 		const nowTree = snapshotWorld(input.worlds, run);
 		if (nowTree === undefined) throw new Error("git couldn't record the worlds' current files");
 		const currentRoot = path.join(work, "current");
 		restoreWorld(nowTree, first, currentRoot, run);
 		const studioRoot = path.join(work, "studio");
-		fs.cpSync(baseRoot, studioRoot, { recursive: true });
+		fs.cpSync(typeof input.base === "string" ? baseRoot : currentRoot, studioRoot, { recursive: true });
 		const project = path.join(studioRoot, ...place.rel.split("/").filter(Boolean), input.project);
 		if (!fs.existsSync(project)) {
 			fs.mkdirSync(path.dirname(project), { recursive: true });
@@ -478,10 +546,10 @@ export function syncStale(input: SyncInput): Outcome {
 			const found = where[index] as { top: string; rel: string };
 			const label = index === 0 ? "" : `${posix(path.relative(from, world))}/`;
 			const under = (root: string) => path.join(root, ...found.rel.split("/").filter(Boolean));
+			const copies = { base: under(baseRoot), studio: under(studioRoot), current: under(currentRoot) };
+			if (typeof input.base === "function") input.base({ world: path.resolve(world), ...copies });
 			const part = mergeWorlds({
-				base: under(baseRoot),
-				studio: under(studioRoot),
-				current: under(currentRoot),
+				...copies,
 				world: path.resolve(world),
 				rel: found.rel,
 				top: found.top,

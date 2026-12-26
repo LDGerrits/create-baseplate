@@ -53,6 +53,8 @@
 				".baseplate/tooling/scripts/world-changes.test.ts",
 				".baseplate/tooling/scripts/world-pull.ts",
 				".baseplate/tooling/scripts/world-pull.test.ts",
+				".baseplate/tooling/scripts/world-pulls.ts",
+				".baseplate/tooling/scripts/world-complete.luau",
 				".baseplate/tooling/scripts/render.ts",
 				".baseplate/tooling/scripts/render.test.ts",
 				".baseplate/tooling/scripts/render-script.ts",

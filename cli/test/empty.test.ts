@@ -208,7 +208,7 @@ for (const { value: language } of languages) {
 
 	test(`${language}: sync changes nothing in an empty project`, () => {
 		const { dir } = made();
-		const run = spawnSync("node", [CLI, "sync", "--check"], {
+		const run = spawnSync("node", [CLI, "upgrade", "--check"], {
 			cwd: dir,
 			encoding: "utf8",
 			env: { ...process.env, ...GIT_IDENTITY },
@@ -225,7 +225,7 @@ for (const { value: language } of languages) {
 				'[package]\nname = "a/b"\nversion = "0.1.0"\nregistry = "x"\nrealm = "shared"\n\n[dependencies]\n',
 			);
 			saveRecord(dir, { ...recordOf(dir), version: "0.0.1" });
-			const run = spawnSync("node", [CLI, "sync"], {
+			const run = spawnSync("node", [CLI, "upgrade", "--files-only"], {
 				cwd: dir,
 				encoding: "utf8",
 				env: { ...process.env, ...GIT_IDENTITY },

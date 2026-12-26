@@ -280,6 +280,30 @@ test("a conflict keeps Studio's side; once resolved, the file is left alone unti
 	assert.deepEqual(later.outcome.merged, ["Fort.rbxm"]);
 });
 
+test("a folder that Studio's save made one file replaces its files, unless the pull changed them", () => {
+	const base = { "Trees/Oak.rbxm": "oak", "Trees/Elm.rbxm": "elm" };
+	const studio = { "Trees/Oak.rbxm": null, "Trees/Elm.rbxm": null, "Trees.rbxm": "both" };
+	const untouched = mergeFrom({ base, studio, current: {} });
+	assert.equal(read(untouched.world, "Trees.rbxm"), "both");
+	assert.equal(fs.existsSync(path.join(untouched.world, "Trees")), false);
+
+	const sides = folder();
+	const files = { base, studio, current: { "Trees/Ash.rbxm": "ash" } };
+	const both = mergeFrom(files, sides);
+	assert.equal(read(both.world, "Trees.rbxm"), undefined, "a map with both would hold the trees twice");
+	assert.equal(read(both.world, "Trees/Oak.rbxm"), "oak");
+	const [conflict] = both.outcome.conflicts;
+	assert.match(conflict?.steps ?? "", /keep world\/Trees\/ of the pull, or .* world\/Trees\.rbxm of Studio/);
+	assert.equal(read(conflict?.stash ?? "", "theirs/Trees.rbxm"), "both");
+	assert.deepEqual(mergeFrom(files, sides).outcome.conflicts, [], "resolved, it stays so");
+
+	const pulled = { "Trees/Oak.rbxm": null, "Trees/Elm.rbxm": null, "Trees.rbxm": "both" };
+	assert.deepEqual(mergeFrom({ base, studio: {}, current: pulled }).outcome.conflicts, []);
+	const reverse = mergeFrom({ base, studio: { "Trees/Ash.rbxm": "ash" }, current: pulled });
+	assert.equal(read(reverse.world, "Trees/Ash.rbxm"), undefined);
+	assert.equal(read(reverse.outcome.conflicts[0]?.stash ?? "", "theirs/Trees/Ash.rbxm"), "ash");
+});
+
 test("a snapshot restores every file, untracked ones too, and leaves the repository's own index alone", () => {
 	const { top, world, run } = repository({ "a.txt": "one\n", "dir/b.txt": "two\n" }, "projects/lobby");
 	put(world, { "dir/untracked.txt": "new\n", "a.txt": "changed\n" });

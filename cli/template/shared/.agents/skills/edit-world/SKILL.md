@@ -1,6 +1,6 @@
 ---
 name: edit-world
-description: Build, change or inspect the game's world, the map, lighting and placed models in world/, through Roblox Studio and its MCP. Use when building a map, a level or a model, adding or moving parts, changing lighting, syncing Studio's edits back, or asked what the map looks like.
+description: Build, change or inspect the game's world, the map, lighting and placed models in world/, through Roblox Studio and its MCP. Use when building a map, a level or a model, adding or moving parts, changing lighting, syncing Studio's edits back, bringing in a map built on Roblox (a link to a place or a .rbxl file), or asked what the map looks like.
 ---
 
 # Edit the world
@@ -8,7 +8,7 @@ description: Build, change or inspect the game's world, the map, lighting and pl
 The world lives in `world/` as files, apart from the code:
 
 - `world/default.project.json` maps each world service to a project file beside it, which holds the service's properties (`$properties`: a light's brightness, the workspace's gravity, `StreamingEnabled`), and a folder of its instances. It maps `Workspace`, `Lighting`, `ReplicatedStorage.Assets` (what clients need), `ServerStorage` (server only), `StarterGui`, `StarterPack`, `StarterPlayer` (its settings and `StarterCharacter`), `SoundService`, `Teams`, `MaterialService` and `LocalizationService`, and the settings of `Players`, `HttpService`, `VoiceChatService` and `TextChatService` with its chat configurations. The code owns the rest of `ReplicatedStorage` (shared code, packages), `ServerScriptService` and `StarterPlayerScripts`.
-- Each direct child of a mapped folder is its own file, so names there must be unique, also without regard to capitals (`Rock` and `rock` are one file), and usable as a file name (no trailing space, `/`, `:`); syncback writes nothing otherwise. Loose parts are one file each; a `Model` or `Folder` becomes one `.rbxm` (`world/Workspace/Town.rbxm`) and its names can repeat inside. A `Sky`, `Sound` or `ParticleEmitter` is a `.model.json`, and a folder or `Tool` is a folder. Syncback picks the type, and an instance keeps it.
+- Each direct child of a mapped service or folder is its own file, so names there must be unique, also without regard to capitals (`Rock` and `rock` are one file), and usable as a file name (no trailing space, `/`, `:`); syncback writes nothing otherwise. Parts that share a name go in a `Folder` (`Workspace.Trees`), which becomes one file once names in it repeat. Loose parts are one file each; a `Model` or `Folder` becomes one `.rbxm` (`world/Workspace/Town.rbxm`) and its names can repeat inside. A `Sky`, `Sound` or `ParticleEmitter` is a `.model.json`, and a folder or `Tool` is a folder. Syncback picks the type, and an instance keeps it.
 - Rojo serves only the code; Studio opens a place built from `world/` alone; syncback writes Studio's edits into `world/` and never touches code.
 - `game.project.json` (generated) joins code and world for builds and tests. `sourcemap.json` (generated from it) types every world instance for luau-lsp, so code can write `workspace.SpawnLocation` and the check fails on a part that isn't there. <!-- when: language=luau -->
 - `game.project.json` (generated) joins code and world for builds and tests. `src/world.d.ts` (generated) types every world instance, so code can write `Workspace.SpawnLocation`. <!-- when: language=typescript -->
@@ -38,9 +38,17 @@ Build and change the world in Studio, through its MCP; the files follow by synci
 - **Offline:** `mise run render --focus Workspace.<Model>` builds the game and prints the paths of two pictures framed on it (from an angle and from above); open them. Without an instance it frames the whole map. Run it again after a change: it keeps the last pictures, takes the same camera, and says which parts changed. For what is at a point in a picture, `r-object inspect build/render/<folder> --view iso --at <x>,<y>` names the part and gives its world position.
 - **In play:** for a course or anything players move through, playtest it with the `drive-studio` skill. You can go on building during the playtest and try the change without stopping: what you change in Edit stays in the place, while a change on the Server or Client lasts only until the playtest stops. Stop it before `mise run save`.
 
-### Bring in a map from Roblox
+### Bring in a map built on Roblox
 
-When the user has the map in a place on Roblox, or in a `.rbxl` file, `mise run world:pull <place ID or file>` writes it into `world/`. The place's map replaces the last commit's, deletions included. If `world/` has work that the place never had, pass `--base <commit>` with the commit the place came from (ask the user if the tags don't say), which merges the two; a conflict prints its steps. It needs `world/` committed. Tell the user what it says it left out or lost, then run `mise run check`.
+When the user gives a link to a place, or a `.rbxl` file, and wants its map in the game: `mise run world:pull <link, ID or file>` (`mise run world:pull lobby <link>` in a multi-place game). When they say they built more in a place that was pulled before, `mise run world:pull` alone.
+
+1. Commit `world/` first; the pull refuses otherwise.
+2. The first pull adds and updates, and lists what the place doesn't have, which stays. Later pulls bring in only what changed in the place, deletions too. If this game was published to the place before someone built there, give a first pull `--base <commit>` with that commit.
+3. A conflict prints its steps: ask the user which side they want when it isn't clear. The next pull waits until each is resolved.
+4. Tell the user what the pull says it left out, lost or replaced, such as lighting they may want back (`git restore` that file before the commit, and later pulls leave it alone).
+5. `mise run check`, then commit `world/` and `.baseplate/pulls` together: the second is what the next pull compares with.
+
+Parts that share a name directly in `Workspace`, `ServerStorage` or `ReplicatedStorage.Assets` arrive in a `Folder` (`Workspace.PartGroup`), which the pull names. Their paths change with that, so check the code that looks for them. Repeated names in another service, such as `Lighting`, stop the pull: the user renames them in the place, or saves a copy as a file for you to change.
 
 ### Change a value
 

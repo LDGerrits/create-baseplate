@@ -30,7 +30,7 @@ test("the CLI's page names every language, add-on flag and choice", () => {
 });
 
 test("the CLI's page and its --help name the same flags", () => {
-	const help = ["", "adopt", "setup", "upgrade", "sync", "doc", "doctor"].map((command) => {
+	const help = ["", "adopt", "setup", "upgrade", "doc", "doctor"].map((command) => {
 		const run = spawnSync("node", [CLI, ...(command === "" ? [] : [command]), "--help"], { encoding: "utf8" });
 		assert.equal(run.status, 0, `${command} --help: ${run.stderr}`);
 		return run.stdout;

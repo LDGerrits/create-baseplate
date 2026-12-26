@@ -292,7 +292,7 @@ function mapNote(others: Studio[] | undefined): string {
 	return `This place holds the code but no map: Studio keeps the map in the user's own place. Open now: ${others.map(named).join(", ")}. To look at or change the map, ask the user which is the game's place, then use that Studio (the edit-world skill).`;
 }
 
-export async function open(host: Host): Promise<number> {
+export async function open(host: Host, show = false): Promise<number> {
 	const before = host.forge(["status"]).data?.sessionId;
 	if (before === undefined) host.write({});
 	host.log("Opening Studio: usually within half a minute, at most three.");
@@ -317,9 +317,11 @@ export async function open(host: Host): Promise<number> {
 			"That Studio was already open before the session: it is the user's. Ask before saving in it or closing it.",
 		);
 	}
+	const shown = show ? host.forge(["show"]) : undefined;
+	if (shown?.ok === false) host.log(`Couldn't bring Studio into view: ${failure(shown)}`);
 	if ((await announce(host, file)) !== 0) return 1;
 	if (host.hasWorld) host.log("Write Studio's edits into world/ with `mise run save`.");
-	return 0;
+	return shown?.ok === false ? 1 : 0;
 }
 
 /** `mise run studio:stop`: ends the session only when `mise run studio` started it and no terminal holds it. */
@@ -455,7 +457,8 @@ export async function dev(host: Host): Promise<number> {
 }
 
 if (import.meta.main) {
-	const commands = { open, stop, restart, dev, sync };
+	const show = process.argv.includes("--show");
+	const commands = { open: (host: Host) => open(host, show), stop, restart, dev, sync };
 	const name = process.argv[2] as keyof typeof commands;
 	if (!(name in commands)) {
 		console.error(`usage: node .baseplate/tooling/scripts/studio-session.ts ${Object.keys(commands).join("|")}`);

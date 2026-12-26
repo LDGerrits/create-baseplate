@@ -23,10 +23,15 @@ Rojo 7.7 crashes when a folder it serves is deleted. A newer one doesn't, but rb
 
 ## Pulling a place from Roblox
 
-- **The merge needs a commit from the user.** A place doesn't say which commit it was built from, and guessing wrong would undo or bring back work without anyone noticing. Without `--base` the place simply replaces the last commit's map, which is easy to see in a diff.
-- **The place's date only warns.** An older place surely lacks the newer commits, but a newer one may still be an edit of an old copy. So a pull never picks a side by date, or says that all is well.
+- **A pull is a three-way merge, with the place as the last pull saw it as the base.** Replacing the map was the first version. It deleted the UI when the building place held only a map, and with two building places each undid the other. Letting the user list what each place may change was the other way, but that is settings to get right before the first pull.
+- **A first pull has no base, so it takes what the place has and deletes nothing.** The commit a place came from can't be told from the place, and guessing it wrong would undo work without anyone noticing.
+- **The place's date only warns, at a first pull.** An older place surely lacks the newer commits, but a newer one may still be an edit of an old copy. So a pull never picks a side by date, or says that all is well.
+- **The record holds blob IDs and not the files**, because git's history has nearly every one of them already. A merged file never was in the history, so its version from the place is kept beside the list. It is in `.baseplate/`, where agents can't write, and is committed, so everyone's next pull starts from the same base.
+- **A file isn't remembered**, since its name doesn't say that it's a later copy of the same place, and taking another map for one would delete what that lacks.
+- **The place ID isn't in a Rojo project file.** Rojo uses the IDs there to decide which place it connects to, and maps are often built in a place that never gets the code.
 - **`world/` has to be committed first**, so that git is the way to undo a pull and it needs none of its own.
 - **What nothing maps doesn't stop a pull, as it does a save.** The place on Roblox still has it, and old copies of the code are nearly always among it.
+- **Repeated names go into a Folder in the pull, and stop a save.** Rojo can't write them where a project file maps the parent, and nearly every place built by hand has them. The pull changes only its own copy. A save would leave Studio's open place different from `world/`, so there whoever is building groups them. Renaming them instead (`Part2`) would tie each name to the order of the parts, and moving one would look like changing all.
 - It takes a file as well as an ID, because the key that downloads a place can also change the account's assets, and not everyone wants to make one.
 
 ## Play and render

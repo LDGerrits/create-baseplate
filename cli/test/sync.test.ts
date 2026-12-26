@@ -125,7 +125,7 @@ const createGame = (...args: string[]) => {
 	return path.join(cwd, "game");
 };
 const sync = (dir: string, ...args: string[]) =>
-	spawnSync("node", [CLI, "sync", ...args], { cwd: dir, encoding: "utf8" });
+	spawnSync("node", [CLI, "upgrade", "--files-only", ...args], { cwd: dir, encoding: "utf8" });
 const readBase = (dir: string) =>
 	JSON.parse(fs.readFileSync(path.join(dir, BASE), "utf8")) as { version: string; files: Files };
 
@@ -259,15 +259,15 @@ test("puts its push hook where Git LFS wrote one of its own, which Baseplate's r
 	assert.equal(fs.readFileSync(path.join(dir, hook), "utf8"), ours);
 });
 
-test("creates a game in a folder named sync only when written ./sync", () => {
+test("creates a game in a folder named upgrade only when written ./upgrade", () => {
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "baseplate-sync-"));
 	temps.push(cwd);
-	const bare = spawnSync("node", [CLI, "sync"], { cwd, encoding: "utf8" });
-	assert.equal(bare.status, 1, "outside a game, sync says there's none");
-	assert.ok(!fs.existsSync(path.join(cwd, "sync")));
-	const run = spawnSync("node", [CLI, "./sync", "--json", "--no-install", "--no-git"], { cwd, encoding: "utf8" });
+	const bare = spawnSync("node", [CLI, "upgrade", "--files-only"], { cwd, encoding: "utf8" });
+	assert.equal(bare.status, 1, "outside a game, upgrade says there's none");
+	assert.ok(!fs.existsSync(path.join(cwd, "upgrade")));
+	const run = spawnSync("node", [CLI, "./upgrade", "--json", "--no-install", "--no-git"], { cwd, encoding: "utf8" });
 	assert.equal(run.status, 0, run.stdout + run.stderr);
-	assert.ok(fs.existsSync(path.join(cwd, "sync", "AGENTS.md")));
+	assert.ok(fs.existsSync(path.join(cwd, "upgrade", "AGENTS.md")));
 });
 
 test("stops on a clash, leaving the merge to finish beside the game's file", () => {
@@ -351,17 +351,17 @@ test("replaces the tooling whole, whatever was changed in it, and --check names 
 	const original = fs.readFileSync(check, "utf8");
 	fs.writeFileSync(check, `${original}\n// changed by hand\n`);
 	fs.writeFileSync(path.join(dir, ".baseplate/tooling/scripts/extra.ts"), "export {};\n");
-	const stale = spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" });
+	const stale = spawnSync("node", [CLI, "upgrade", "--check"], { cwd: dir, encoding: "utf8" });
 	assert.equal(stale.status, 1);
 	assert.match(
 		stale.stderr,
 		/\.baseplate\/tooling isn't create-baseplate .*'s: run `mise run upgrade`, which replaces it/,
 	);
-	const run = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
+	const run = spawnSync("node", [CLI, "upgrade", "--files-only"], { cwd: dir, encoding: "utf8" });
 	assert.equal(run.status, 0, run.stdout);
 	assert.equal(fs.readFileSync(check, "utf8"), original);
 	assert.ok(!fs.existsSync(path.join(dir, ".baseplate/tooling/scripts/extra.ts")));
-	assert.equal(spawnSync("node", [CLI, "sync", "--check"], { cwd: dir, encoding: "utf8" }).status, 0);
+	assert.equal(spawnSync("node", [CLI, "upgrade", "--check"], { cwd: dir, encoding: "utf8" }).status, 0);
 });
 
 test("takes a kit file back out when the game no longer qualifies for it", () => {

@@ -6,7 +6,12 @@ import { gameModel, gameRoot, mountOfFile } from "../lib/game.ts";
 const root = gameRoot();
 const model = gameModel(root);
 let status = 0;
-for (const given of process.argv.slice(2)) {
+const files = process.argv.slice(2);
+if (files.length === 0 || files.includes("--help") || files.includes("-h")) {
+	console.log("mise run where <file>...    where each source file lands in the game, and the side it runs on");
+	process.exit(files.length === 0 ? 1 : 0);
+}
+for (const given of files) {
 	const file = path.relative(root, path.resolve(given)).split(path.sep).join("/");
 	const found = mountOfFile(model.mounts, file);
 	if (found === undefined) {

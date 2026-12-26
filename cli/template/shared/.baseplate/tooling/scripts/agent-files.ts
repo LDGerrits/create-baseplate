@@ -24,7 +24,7 @@ if (pin !== undefined && pin !== version) {
 		failed = true;
 	} else {
 		console.log(`Updating the agent files from create-baseplate ${version} to ${pin}`);
-		const sync = runCreateBaseplate(pin, ["sync"]);
+		const sync = runCreateBaseplate(pin, ["upgrade", "--files-only"]);
 		clashes = findClashes();
 		if (sync.error !== undefined || (sync.status !== 0 && clashes.length === 0)) {
 			const problem = sync.error ? `Couldn't run create-baseplate@${pin}: ${sync.error.message}` : fetchProblem(pin);

@@ -29,21 +29,31 @@ A builder works in Studio and needs three habits:
 
 To build together live in one Team Create place, choose `--managed partial` instead.
 
-### Bringing in a map from Roblox
+### Bringing in a map built on Roblox
 
-When someone built in a place on Roblox instead, or your game's map was never in files, pull it in:
+Someone builds in a place on Roblox, or your map was never in files? Give your agent the link to the place, or run:
 
 ```sh
-mise run world:pull 123456              # the place's ID; its map replaces the one in the last commit
-mise run world:pull 123456 --base v1.2  # merge it instead with what changed since v1.2
-mise run world:pull copy.rbxl           # a copy saved from Studio, which needs no key
+mise run world:pull https://www.roblox.com/games/123456/My-Map
 ```
 
-Use `--base` when `world/` has moved on since the place was made, and name the commit it came from. Without it, whatever the place lacks is deleted from `world/`. The pull warns you when `world/` has commits newer than the place, but no warning doesn't mean it's safe: someone may have edited an old copy yesterday.
+The first pull adds and updates what the place has, and leaves the rest of your map alone. So a place with only a map in it doesn't delete your UI. The pull remembers the place, for your whole team. From then on this brings in what changed there since, deletions included:
 
-Commit `world/` first: the pull refuses to start otherwise, so `git diff` shows all it did and git can undo it. It changes nothing on Roblox. Your code stays as it is, and the pull names what it left out of the place, such as scripts that aren't in `src/`.
+```sh
+mise run world:pull
+```
 
-Downloading needs `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)). `--version 42` takes that version from the place's Version History. In a game with several places, add the place's name at the end.
+- **Build in as many places as you like**, such as one for each area. A pull takes from each only what was changed in it.
+- **Your own edits stay.** When you and the place changed the same thing, the pull stops and says how to choose.
+- **Loose parts with the same name are put in a folder.** Each thing directly in `Workspace` is a file named after it, so forty parts called `Part` arrive as `Workspace.PartGroup`. The place itself stays as it is.
+- **Nothing goes to Roblox.** Your dev and live places get the map when you [publish](/publishing/), so what players get always comes from git.
+- **In a game with several places**, name the one the map is for: `mise run world:pull lobby 123456`.
+- **To undo a pull**, run the command it ends with. `world/` has to be committed before a pull, so nothing else is lost.
+- **When you don't want something from a first pull**, such as the place's lighting, put yours back with git before you commit. Later pulls leave it alone, until it changes in the place.
+
+Downloading needs a key, `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)). Without one, save a copy of the place from Studio and pull the file: `mise run world:pull map.rbxl`. A file isn't remembered, so each pull of one is like a first.
+
+Is the place an older version of this game, which you published and someone then edited? Name the commit it came from in the first pull, `--base v1.2`, and the pull knows which differences are theirs. `mise run world:pull --help` lists the other options.
 
 ### What can go wrong
 

@@ -23,9 +23,8 @@ run = [
 ]
  # when: language=typescript
 [compile] # when: language=typescript
-hide = true # when: language=typescript
 quiet = true # when: language=typescript
-description = "Compile the TypeScript to Luau with Sloptor, in each place; the tasks that need the Luau depend on it" # when: language=typescript
+description = "Compile the TypeScript to Luau with Sloptor, in each place, and report type errors; the tasks that need the Luau run it themselves" # when: language=typescript
 depends = ["generate"] # when: language=typescript
 run = 'node .baseplate/tooling/scripts/each-place.ts --quiet "sloptor build -p {tsconfig} --rojo {dir}/default.project.json --includePath {root}/include"' # when: language=typescript
 
@@ -68,10 +67,10 @@ description = "Move the game to the latest create-baseplate: say what changed, m
 run = "pnpm --config.minimumReleaseAgeExclude=create-baseplate --config.dlxCacheMaxAge=0 dlx create-baseplate@latest upgrade"
 
 [where]
-description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/Greeting.luau" # when: language=luau
-description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/greeting.ts" # when: language=typescript
-usage = 'arg "<file>" help="A source file"'
-run = 'node .baseplate/tooling/scripts/where.ts {{usage.file}}'
+description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/Greeting.luau. Takes several files" # when: language=luau
+description = "Say where a source file lands in the game: its instance path, the side it runs on and the folder the project file mounts it from: mise run where src/shared/greeting.ts. Takes several files" # when: language=typescript
+raw_args = true
+run = "node .baseplate/tooling/scripts/where.ts"
 
 [check]
 description = "The one command to run after every change: format, type-check, lint, build, verify each place and run the tests. Runs independent steps at once and prints only a failed step's output" # when: language=luau
@@ -134,10 +133,13 @@ usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts dev"'
 
 [studio]
-description = "For agents: open Studio hidden on the world with the code synced in, or join the running session, and print which Studio to drive through the MCP. A multi-place game names the place: mise run studio lobby"
+description = "For agents: open Studio hidden on the world with the code synced in, or join the running session, and print which Studio to drive through the MCP. A multi-place game names the place: mise run studio lobby. With --show the user sees it, to watch"
 depends = ["generate"]
-usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts open"'
+usage = '''
+arg "[place]" help="The place, in a multi-place game"
+flag "--show" help="Bring Studio into view, also one that is already open hidden"
+'''
+run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts open {% if usage.show %}--show{% endif %}"'
 
 ["studio:restart"]
 description = "Reopen Studio on a place built from world/ (after a save that merged a pull), unless a mise run dev terminal holds it. Unsaved edits in Studio are lost: save first"
@@ -155,16 +157,11 @@ usage = 'arg "[place]" help="The place, in a multi-place game"'
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/studio-session.ts sync" "node {root}/.baseplate/tooling/scripts/world-session.ts report" "node {root}/.baseplate/tooling/scripts/world-changes.ts"'
 
 ["world:pull"]
-description = "Bring a place on Roblox, by its ID, or a place file saved from Studio, into world/, and list what changed: mise run world:pull 123456. The place's map replaces the one in the last commit; --base <commit>, the commit the place came from, merges it with what changed since. A multi-place game names the place: mise run world:pull 123456 lobby"
+raw_args = true
+description = "Bring a map built on Roblox into world/: give the place's link or ID, or a .rbxl file. It merges, and remembers the place, so later `mise run world:pull` alone brings in what changed there since. --help says more. A multi-place game names the place first: mise run world:pull lobby 123456"
 depends = ["generate"] # when: language=luau
 depends = ["compile"] # when: language=typescript
-usage = '''
-arg "<from>" help="A place's ID, or a .rbxl file"
-arg "[place]" help="The place, in a multi-place game"
-flag "--base <commit>" help="The commit the place came from, such as the tag it was published with" default=""
-flag "--version <number>" help="A version from the place's Version History; the newest without it" default=""
-'''
-run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_ASSET_DELIVERY_API_KEY -- node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/world-pull.ts" -- "{{usage.from}}" {% if usage.base %}--base "{{usage.base}}"{% endif %} {% if usage.version %}--version "{{usage.version}}"{% endif %}'
+run = 'node .baseplate/tooling/scripts/with-env.ts ROBLOX_ASSET_DELIVERY_API_KEY -- node .baseplate/tooling/scripts/each-place.ts --pick "node {root}/.baseplate/tooling/scripts/world-pull.ts" --'
 
 [render]
 description = "Pictures of the built game, from an angle and from above, framed on the whole map or one instance: mise run render --focus Workspace.Town (a multi-place game names the place: mise run render lobby). Each run takes the last one's camera and says what changed since. --script build/look.luau pictures what a script builds with the game's code, --moments 6 with it what that does over time."
@@ -195,11 +192,6 @@ arg "[place]" help="The place, in a multi-place game"
 flag "--try <finding>" help="A finding of the last run by its number, or a file of r-object edits" default=""
 '''
 run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "node {root}/.baseplate/tooling/scripts/cost.ts {{usage.try}}"'
-
-["studio:show"]
-description = "Show the Studio an agent opened hidden, to watch it build or play (it stays in the agent's session)"
-usage = 'arg "[place]" help="The place, in a multi-place game"'
-run = 'node .baseplate/tooling/scripts/each-place.ts --one "{{usage.place}}" "forge show"'
 
 [build]
 quiet = true

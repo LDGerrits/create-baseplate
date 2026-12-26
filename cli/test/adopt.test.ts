@@ -113,7 +113,7 @@ const KIT_VERSION = (
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), "utf8");
 const sync = (dir: string, ...args: string[]) => {
 	needGames();
-	return spawnSync("node", [CLI, "sync", ...args], {
+	return spawnSync("node", [CLI, "upgrade", "--files-only", ...args], {
 		cwd: dir,
 		encoding: "utf8",
 		env: { ...process.env, ...GIT_IDENTITY },
@@ -868,7 +868,7 @@ test("sync refuses a project whose adoption from a place never finished", () => 
 		path.join(dir, ".baseplate", "project.json"),
 		JSON.stringify({ name: "half", version: "0.0.0", language: "luau", adopted: "agents", agents: [] }),
 	);
-	const sync = spawnSync("node", [CLI, "sync"], { cwd: dir, encoding: "utf8" });
+	const sync = spawnSync("node", [CLI, "upgrade", "--files-only"], { cwd: dir, encoding: "utf8" });
 	assert.equal(sync.status, 1);
 	assert.match(sync.stderr, /no Rojo project file: run node \S+index\.js adopt/);
 });
