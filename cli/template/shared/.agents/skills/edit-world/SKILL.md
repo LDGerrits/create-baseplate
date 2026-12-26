@@ -44,7 +44,7 @@ When the user gives a link to a place, or a `.rbxl` file, and wants its map in t
 
 1. Commit `world/` first; the pull refuses otherwise.
 2. The first pull adds and updates, and lists what the place doesn't have, which stays. Later pulls bring in only what changed in the place, deletions too. If this game was published to the place before someone built there, give a first pull `--base <commit>` with that commit.
-3. A conflict prints its steps: ask the user which side they want when it isn't clear.
+3. A conflict prints its steps: ask the user which side they want when it isn't clear. The next pull waits until each is resolved.
 4. Tell the user what the pull says it left out, lost or replaced, such as lighting they may want back (`git restore` that file before the commit, and later pulls leave it alone).
 5. `mise run check`, then commit `world/` and `.baseplate/pulls` together: the second is what the next pull compares with.
 

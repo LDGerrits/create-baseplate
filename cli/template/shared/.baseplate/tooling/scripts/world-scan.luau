@@ -10,9 +10,10 @@
 --
 -- With a third argument it moves such children into a Folder, where that changes nothing but their path,
 -- writes the place file again, and prints "grouped", the Folder's full name, how many and their name. The
--- argument is a JSON list of the Folders it may not make, as "Workspace/PartGroup".
+-- argument is JSON: the Folders this place got before ("own"), and those it may not make ("taken"), each
+-- as "workspace/partgroup".
 --
--- Usage: lune run .baseplate/tooling/scripts/world-scan <place.rbxl> <map.json> [<taken>]
+-- Usage: lune run .baseplate/tooling/scripts/world-scan <place.rbxl> <map.json> [<groups>]
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -41,16 +42,18 @@ local CONTENT_SERVICES = {
 -- Elsewhere a Folder in between can matter: Lighting and Teams, for one, only look at their children.
 local GROUPING_SERVICES = { "ReplicatedStorage", "ServerStorage", "Workspace" }
 
-local placePath, mapPath, takenJson = process.args[1], process.args[2], process.args[3]
+local placePath, mapPath, groupsJson = process.args[1], process.args[2], process.args[3]
 if placePath == nil or mapPath == nil then
-	print("usage: lune run .baseplate/tooling/scripts/world-scan <place.rbxl> <map.json> [<taken>]")
+	print("usage: lune run .baseplate/tooling/scripts/world-scan <place.rbxl> <map.json> [<groups>]")
 	process.exit(2)
 end
 
 local game = roblox.deserializePlace(fs.readFile(placePath))
 local map = serde.decode("json", fs.readFile(mapPath)) :: { [string]: Node }
-local grouping = takenJson ~= nil
-local taken: { string } = if takenJson ~= nil then serde.decode("json", takenJson) else {}
+local grouping = groupsJson ~= nil
+local groups: { own: { string }, taken: { string } } = if groupsJson ~= nil
+	then serde.decode("json", groupsJson)
+	else { own = {}, taken = {} }
 local moved = false
 
 local function report(instance: Instance)
@@ -104,19 +107,34 @@ local function named(parent: Instance, name: string): { Instance }
 	return found
 end
 
+local function folderIn(parent: Instance, name: string): Instance
+	local folder = roblox.Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = parent
+	return folder
+end
+
 -- The name must come out the same at each pull of a place, or its parts would count as deleted and added.
 local function groupIn(parent: Instance, name: string): Instance
+	local start = string.lower(`{parent.Name}/{name}Group`)
+	for _, own in groups.own do
+		local rest = string.sub(own, #start + 1)
+		if string.sub(own, 1, #start) == start and string.match(rest, "^%d*$") ~= nil then
+			local candidate = `{name}Group{rest}`
+			local there = named(parent, candidate)
+			if #there == 0 or (#there == 1 and there[1].ClassName == "Folder") then
+				return there[1] or folderIn(parent, candidate)
+			end
+		end
+	end
 	local number = 1
 	while true do
 		local candidate = if number == 1 then `{name}Group` else `{name}Group{number}`
 		local there = named(parent, candidate)
 		if #there == 1 and there[1].ClassName == "Folder" then
 			return there[1]
-		elseif #there == 0 and table.find(taken, string.lower(`{parent.Name}/{candidate}`)) == nil then
-			local group = roblox.Instance.new("Folder")
-			group.Name = candidate
-			group.Parent = parent
-			return group
+		elseif #there == 0 and table.find(groups.taken, string.lower(`{parent.Name}/{candidate}`)) == nil then
+			return folderIn(parent, candidate)
 		end
 		number += 1
 	end

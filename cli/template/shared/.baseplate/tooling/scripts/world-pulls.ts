@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { equal, filesAbove, gitEnv, isObject, type Json } from "./world-merge.ts";
+import { equal, gitEnv, isObject, type Json } from "./world-merge.ts";
 
 export const PULLS = ".baseplate/pulls";
 
@@ -48,6 +48,13 @@ export function sourcesOf(root: string, into: string): string[] {
 		.sort();
 }
 
+/** The places pulled before, into any of the game's places. */
+export function allPulls(root: string): Map<string, Known> {
+	const dir = path.join(root, PULLS);
+	const ids = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+	return new Map(ids.flatMap((id) => [readPull(root, id)].flatMap((known) => (known ? [[id, known] as const] : []))));
+}
+
 export function forget(root: string, id: string): boolean {
 	const known = readPull(root, id);
 	if (known !== undefined) fs.rmSync(known.dir, { recursive: true });
@@ -88,12 +95,11 @@ function shared(ours: Json, theirs: Json): Json {
 
 /**
  * The base for a place seen for the first time: what both sides have, as it is here. So the place's version of
- * it wins, and what only this side has, also among a service's settings, wasn't deleted there. A folder of files
- * here that is one file there is something both have.
+ * it wins, and what only this side has, also among a service's settings, wasn't deleted there.
  */
 export function baseOfFirst(ours: Map<string, Buffer>, theirs: Map<string, Buffer>, into: string) {
 	for (const [name, content] of ours) {
-		const other = theirs.get(name) ?? (filesAbove(name).some((file) => theirs.has(file)) ? content : undefined);
+		const other = theirs.get(name);
 		if (other === undefined) continue;
 		const both = name.endsWith(".project.json")
 			? JSON.stringify(shared(JSON.parse(content.toString("utf8")), JSON.parse(other.toString("utf8"))))

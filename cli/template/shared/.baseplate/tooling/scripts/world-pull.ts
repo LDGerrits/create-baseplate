@@ -15,15 +15,16 @@ import {
 	type Json,
 	listFiles,
 	type Outcome,
+	openConflicts,
 	realRun,
 	restoreWorld,
 	syncStale,
 	worldAt,
 } from "./world-merge.ts";
 import {
+	allPulls,
 	baseOfFirst,
 	forget,
-	type Known,
 	PULLS,
 	type Pulled,
 	readPull,
@@ -35,6 +36,7 @@ import {
 	compareWorld,
 	duplicateMessage,
 	forgeConfig,
+	type Groups,
 	lockSharedWorld,
 	lostList,
 	runAfter,
@@ -217,6 +219,23 @@ function requireCommitted(dirs: string[]) {
 	);
 }
 
+function requireResolved(top: string) {
+	const open = openConflicts(top);
+	if (open.length === 0) return;
+	throw new Error(
+		`Conflicts of an earlier merge aren't resolved, and this pull could lose what they hold:\n${open.map((file) => `  ${file}`).join("\n")}\nTake what you want of each from its folder in .rbxmerge/, delete that folder, and commit.`,
+	);
+}
+
+/** The record holds one of the game's places for each place on Roblox. */
+function requireSamePlace(root: string, id: string) {
+	const into = readPull(root, id)?.into;
+	if (into === undefined || into === placeDir(root)) return;
+	throw new Error(
+		`Place ${id} was pulled into ${into} before. To pull it here from now on, first \`mise run world:pull ${path.basename(into)} ${id} --forget\`, and commit.`,
+	);
+}
+
 /** What the scan found that stays behind. The place on Roblox keeps it, so it doesn't stop the pull. */
 function reportLeftOut(found: string[]) {
 	const settings = found.filter((line) => line.startsWith("setting\t"));
@@ -315,24 +334,21 @@ export function namedNodes(file: string, at: string[] = []): string[][] {
 	return walk((JSON.parse(fs.readFileSync(file, "utf8")) as { tree?: Json }).tree, at);
 }
 
+const groupsAmong = (files: Iterable<string>) =>
+	[...files]
+		.filter((name) => /group\d*\.rbxm$/i.test(name))
+		.map((name) => name.toLowerCase().slice(0, -".rbxm".length).split("/").slice(-2).join("/"));
+
 /**
- * The groups of repeated names in world/ that didn't come from this place. Without a number of its own, the
- * `PartGroup` of one place would replace another's.
+ * A place keeps the names its groups had. It gets none of another's, whose `PartGroup` it would replace. A
+ * file may be a later copy of one pulled before, so it does replace what no recorded place has.
  */
-function groupsOfOthers(root: string, dirs: string[], known: Known | undefined): string[] {
-	return dirs.flatMap((dir) =>
-		[...listFiles(dir).keys()]
-			.filter((name) => /group\d*\.rbxm$/i.test(name))
-			.filter((name) => !known?.blobs.has(path.relative(root, path.join(dir, name)).replaceAll("\\", "/")))
-			.map((name) =>
-				name
-					.replace(/\.rbxm$/i, "")
-					.split("/")
-					.slice(-2)
-					.join("/")
-					.toLowerCase(),
-			),
-	);
+function groupsFor(root: string, dirs: string[], { id, base }: Source): Groups {
+	const pulls = allPulls(root);
+	const own = id === undefined ? [] : groupsAmong(pulls.get(id)?.blobs.keys() ?? []);
+	const others = [...pulls].filter(([other]) => other !== id).flatMap(([, known]) => groupsAmong(known.blobs.keys()));
+	const here = id === undefined || base !== undefined ? [] : dirs.flatMap((dir) => groupsAmong(listFiles(dir).keys()));
+	return { own, taken: [...others, ...here].filter((name) => !own.includes(name)) };
 }
 
 /** Fills in what world/'s project files name and the place lacks (world-complete.luau). */
@@ -355,7 +371,7 @@ function pull({ file, id, base }: Source, root: string): boolean {
 	const known = id === undefined ? undefined : readPull(root, id);
 	const { rojo, project, after } = forgeConfig();
 	complete(file, rojo, project);
-	const found = unmapped(file, id === undefined || base !== undefined ? [] : groupsOfOthers(root, dirs, known));
+	const found = unmapped(file, groupsFor(root, dirs, { file, id, base }));
 	const repeated = found.filter((line) => line.startsWith("duplicate\t"));
 	if (repeated.length > 0) throw new Error(duplicateMessage(repeated).replace("then sync again", "then pull again"));
 	const grouped = found.filter((line) => line.startsWith("grouped\t"));
@@ -461,6 +477,9 @@ async function main() {
 	if (request.base !== undefined) requireCommit(request.base);
 	const paths = [...worldDirs(), path.join(root, PULLS)];
 	requireCommitted(paths);
+	const top = git("rev-parse", "--show-toplevel") ?? root;
+	requireResolved(top);
+	for (const from of sources) if (isId(from)) requireSamePlace(root, from);
 	lockSharedWorld();
 	try {
 		for (const from of sources) {
@@ -476,8 +495,14 @@ async function main() {
 		unlockSharedWorld();
 	}
 	if (git("status", "--porcelain", "--", ...paths) !== "") {
-		const where = paths.map((dir) => path.relative(root, dir).replaceAll("\\", "/")).join(" ");
-		console.log(`To undo all of it: git add ${where} && git restore --staged --worktree ${where}`);
+		const named = (dir: string) => path.relative(root, dir).replaceAll("\\", "/");
+		// Git refuses a path that neither it nor the disk knows, as the record is after only a file was pulled.
+		const where = paths
+			.filter((dir) => fs.existsSync(dir) || git("ls-files", "--", dir) !== "")
+			.map(named)
+			.join(" ");
+		const stashes = openConflicts(top).length > 0 ? ` && git clean -fdxq ${named(path.join(top, ".rbxmerge"))}` : "";
+		console.log(`To undo all of it: git add ${where} && git restore --staged --worktree ${where}${stashes}`);
 	}
 }
 

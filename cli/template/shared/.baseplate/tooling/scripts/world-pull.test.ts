@@ -326,7 +326,9 @@ test("a pull keeps what this branch changed, and stops on what both changed unti
 		game.must("sh", ["-c", command]);
 		assert.equal(game.must("git", ["status", "--porcelain"]), "");
 		assert.match(game.pull([]).output, /both changed tree/, "after an undo, the place's edits are still to come");
-		game.commit("resolved, as it is here");
+		game.commit("not resolved");
+		assert.match(game.pull([]).output, /aren't resolved[\s\S]*world\/workspace\.project\.json/);
+		fs.rmSync(game.file(".rbxmerge"), { recursive: true });
 		assert.equal(game.pull([]).status, 0, "what was resolved stays resolved");
 		assert.equal(game.gravity(), 20);
 	} finally {
@@ -340,7 +342,11 @@ test("a pull with --base merges from that commit, and one that can't go ahead ch
 		game.publish("1");
 		game.commit("published");
 		game.must("lune", ["run", "edit", "1.rbxl", "new.rbxl", JSON.stringify([{ at: "Workspace", add: "Newer" }])]);
-		assert.equal(game.pull(["new.rbxl"]).status, 0, "a file works too");
+		const undone = game.pull(["new.rbxl"]);
+		assert.equal(undone.status, 0, "a file works too");
+		game.must("sh", ["-c", /To undo all of it: (.*)/.exec(undone.output)?.[1] ?? "false"]);
+		assert.equal(game.must("git", ["status", "--porcelain"]), "");
+		assert.equal(game.pull(["new.rbxl"]).status, 0);
 		game.commit("newer");
 		game.edit("1", [
 			{ at: "Workspace.SpawnLocation", delete: true },
@@ -369,6 +375,11 @@ test("a pull with --base merges from that commit, and one that can't go ahead ch
 		assert.match(game.pull(["1", "--base", "nowhere"]).output, /There is no commit nowhere here/);
 		assert.equal(game.must("git", ["status", "--porcelain"]), "");
 
+		const record = game.file(".baseplate/pulls/1/files");
+		const kept = fs.readFileSync(record, "utf8");
+		fs.writeFileSync(record, kept.replace(/^\.\r?\n/, "projects/lobby\n"));
+		game.commit("another of the game's places");
+		assert.match(game.pull(["1"]).output, /was pulled into projects\/lobby before/);
 		assert.match(game.pull(["1", "--forget"]).output, /Forgot place 1/);
 		game.commit("forgot");
 		assert.match(game.pull([]).output, /No place was pulled yet/);
@@ -414,6 +425,9 @@ test("repeated names directly in a service go into a Folder, which later pulls o
 
 		assert.match(pulled(), /same as in the last commit/);
 		assert.equal(game.must("git", ["status", "--porcelain"]), "");
+		assert.match(game.pull(["2.rbxl"]).output, /PartGroup3/, "a file doesn't replace the group of a place");
+		game.must("git", ["add", "-A"]);
+		game.must("git", ["reset", "-q", "--hard"]);
 		game.edit("1", [...parts(30, 1), { at: "Workspace.Trees", add: "Oak", z: 50 }]);
 		game.edit("2", parts(102, 1));
 		pulled();
@@ -424,12 +438,49 @@ test("repeated names directly in a service go into a Folder, which later pulls o
 			"M world/Workspace/PartGroup.rbxm",
 			"M world/Workspace/PartGroup2.rbxm",
 		]);
+
+		game.pull(["1", "--forget"]);
+		fs.rmSync(game.file("world/Workspace/PartGroup.rbxm"));
+		game.commit("without the first");
+		assert.match(pulled(), /PartGroup2 \(3 named Part\)/, "and keeps its name when another's is free");
 	} finally {
 		game.done();
 	}
 });
 
-test("a first pull takes a folder that is one file there in place of the files here", { skip }, () => {
+test("a place that gets a folder of its own later doesn't delete what the game has in it", { skip }, () => {
+	const game = gameWithMap();
+	const assets = "world/ReplicatedStorage/Assets";
+	const pull = (from: string) => {
+		const result = game.pull([from]);
+		assert.equal(result.status, 0, result.output);
+		game.commit(from);
+	};
+	try {
+		game.publish("1");
+		game.publish("2");
+		game.edit("2", [{ at: "ReplicatedStorage.Assets", add: "Sword" }]);
+		pull("2.rbxl");
+		game.edit("1", [{ at: "ReplicatedStorage.Assets", delete: true }]);
+		pull("1");
+		game.edit("1", [
+			{ at: "ReplicatedStorage", add: "Assets", class: "Folder" },
+			{ at: "ReplicatedStorage.Assets", add: "Tree" },
+		]);
+		pull("1");
+		assert.deepEqual(
+			fs
+				.readdirSync(game.file(assets))
+				.filter((name) => name.endsWith(".rbxm"))
+				.sort(),
+			["Sword.rbxm", "Tree.rbxm"],
+		);
+	} finally {
+		game.done();
+	}
+});
+
+test("a first pull leaves a folder of files here that is one file there to choose", { skip }, () => {
 	const game = gameWithMap();
 	const trees: Edit = { at: "Workspace", add: "Trees", class: "Folder" };
 	try {
@@ -440,9 +491,10 @@ test("a first pull takes a folder that is one file there in place of the files h
 		assert.equal(game.pull(["1"]).status, 0);
 		game.commit("elm");
 		const pulled = game.pull(["2"]);
-		assert.equal(pulled.status, 0, pulled.output);
-		assert.ok(game.has("Trees"));
-		assert.equal(fs.existsSync(game.file("world/Workspace/Trees")), false);
+		assert.equal(pulled.status, 1);
+		assert.match(pulled.output, /Workspace\/Trees\.rbxm: both changed this folder/);
+		assert.equal(game.has("Trees"), false);
+		assert.ok(fs.existsSync(game.file("world/Workspace/Trees/Elm.rbxm")));
 	} finally {
 		game.done();
 	}

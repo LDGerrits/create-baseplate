@@ -251,10 +251,23 @@ export interface Sides {
  * Whether a conflict still waits for a person: rbx-merge's report has a conflict left to choose,
  * or, for a file merged by hand, its stash folder is still there.
  */
-export function isOpen(conflict: Conflict): boolean {
+export function isOpen(conflict: Pick<Conflict, "stash">): boolean {
 	if (!fs.existsSync(conflict.stash)) return false;
 	const report = path.join(conflict.stash, "conflicts.txt");
 	return !fs.existsSync(report) || fs.readFileSync(report, "utf8").includes("= unresolved");
+}
+
+/** The files that a merge left a conflict in which is still open, by their path from the repository's root. */
+export function openConflicts(top: string): string[] {
+	const stashes = path.join(top, ".rbxmerge");
+	const walk = (folder: string): string[] => {
+		const held = fs.readdirSync(folder, { withFileTypes: true });
+		if (held.some(({ name }) => name === "conflicts.txt" || name === "theirs")) {
+			return isOpen({ stash: folder }) ? [posix(path.relative(stashes, folder))] : [];
+		}
+		return held.filter((entry) => entry.isDirectory()).flatMap(({ name }) => walk(path.join(folder, name)));
+	};
+	return fs.existsSync(stashes) ? walk(stashes) : [];
 }
 
 function resolveSteps(stash: string, file: string): string {

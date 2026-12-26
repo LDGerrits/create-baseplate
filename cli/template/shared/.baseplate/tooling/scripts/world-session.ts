@@ -275,11 +275,17 @@ function compileMissing(tree: Record<string, unknown>) {
 	}
 }
 
+/** Folders that hold repeated names, as `workspace/partgroup`: those a place got before, and those it can't have. */
+export interface Groups {
+	own: string[];
+	taken: string[];
+}
+
 /**
- * What world-scan.luau finds in a place: what nothing maps, repeated names and settings left out. With `taken`,
- * the groups it may not make, it groups repeated names in the place file where it can.
+ * What world-scan.luau finds in a place: what nothing maps, repeated names and settings left out. With `groups`,
+ * it groups repeated names in the place file where it can.
  */
-export function unmapped(place: string = PLACE, taken?: string[]): string[] {
+export function unmapped(place: string = PLACE, groups?: Groups): string[] {
 	if (scanIsOff()) return [];
 	if (!fs.existsSync("game.project.json")) {
 		throw new Error("game.project.json is missing: run `mise run generate`, then sync again.");
@@ -288,7 +294,7 @@ export function unmapped(place: string = PLACE, taken?: string[]): string[] {
 	compileMissing(game.tree);
 	fs.mkdirSync(path.dirname(MAP), { recursive: true });
 	fs.writeFileSync(MAP, JSON.stringify(ownersOf(game.tree)));
-	const args = [place, MAP, ...(taken === undefined ? [] : [JSON.stringify(taken)])];
+	const args = [place, MAP, ...(groups === undefined ? [] : [JSON.stringify(groups)])];
 	const scan = spawnSync("lune", ["run", path.join(import.meta.dirname, "world-scan"), ...args], {
 		encoding: "utf8",
 		maxBuffer: 256 * 1024 * 1024,
