@@ -29,6 +29,22 @@ A builder works in Studio and needs three habits:
 
 To build together live in one Team Create place, choose `--managed partial` instead.
 
+### Bringing in a map from Roblox
+
+When someone built in a place on Roblox instead, or your game's map was never in files, pull it in:
+
+```sh
+mise run world:pull 123456              # the place's ID; its map replaces the one in the last commit
+mise run world:pull 123456 --base v1.2  # merge it instead with what changed since v1.2
+mise run world:pull copy.rbxl           # a copy saved from Studio, which needs no key
+```
+
+Use `--base` when `world/` has moved on since the place was made, and name the commit it came from. Without it, whatever the place lacks is deleted from `world/`. The pull warns you when `world/` has commits newer than the place, but no warning doesn't mean it's safe: someone may have edited an old copy yesterday.
+
+Commit `world/` first: the pull refuses to start otherwise, so `git diff` shows all it did and git can undo it. It changes nothing on Roblox. Your code stays as it is, and the pull names what it left out of the place, such as scripts that aren't in `src/`.
+
+Downloading needs `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)). `--version 42` takes that version from the place's Version History. In a game with several places, add the place's name at the end.
+
 ### What can go wrong
 
 Studio saves its own file format and updates itself about every week. Rojo, which turns that file into `world/` and back, is made by the community and follows later. So now and then something new in Studio doesn't make the trip. Baseplate guards the trip where it can:

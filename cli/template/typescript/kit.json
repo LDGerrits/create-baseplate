@@ -51,6 +51,8 @@
 				".baseplate/tooling/scripts/world-round-trip.test.ts",
 				".baseplate/tooling/scripts/world-changes.ts",
 				".baseplate/tooling/scripts/world-changes.test.ts",
+				".baseplate/tooling/scripts/world-pull.ts",
+				".baseplate/tooling/scripts/world-pull.test.ts",
 				".baseplate/tooling/scripts/render.ts",
 				".baseplate/tooling/scripts/render.test.ts",
 				".baseplate/tooling/scripts/render-script.ts",
@@ -81,6 +83,7 @@
 				"model",
 				"cost",
 				"studio:restart",
+				"world:pull",
 				"publish:build",
 				"publish"
 			]

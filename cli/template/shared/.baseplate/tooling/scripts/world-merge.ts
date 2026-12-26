@@ -92,6 +92,25 @@ export function restoreWorld(tree: string, dir: string, into: string, run: Run =
 	return path.join(into, place.rel);
 }
 
+/** A tree of only `dirs` as a commit has them, as `snapshotWorld` makes of the files; undefined when it has none of them. */
+export function worldAt(commit: string, dirs: string[], run: Run = realRun): string | undefined {
+	const places = dirs.map((dir) => locate(dir, run));
+	const [first] = places;
+	if (first === undefined) throw new Error("not in a git repository");
+	return withIndex((env) => {
+		const options = { cwd: first.top, env };
+		const git = (...args: string[]) => {
+			const result = run("git", args, options);
+			if (result.status !== 0) throw new Error(`git can't read ${commit}: ${result.stderr.trim()}`);
+			return result.stdout.trim();
+		};
+		git("read-tree", `${commit}^{tree}`);
+		const others = places.map((place) => `:(exclude,literal)${place?.rel ?? ""}`);
+		git("rm", "-r", "-f", "-q", "--cached", "--ignore-unmatch", "--", ".", ...others);
+		return git("ls-files") === "" ? undefined : git("write-tree");
+	});
+}
+
 export interface Conflict {
 	file: string;
 	steps: string;
@@ -200,7 +219,14 @@ export interface MergeInput {
 	 * merged, and the resolution stands.
 	 */
 	settled?: string;
+	/** What the messages call the two sides; a git pull and Studio by default. */
+	sides?: Sides;
 	run?: Run;
+}
+
+export interface Sides {
+	ours: string;
+	theirs: string;
 }
 
 /**
@@ -219,6 +245,7 @@ function resolveSteps(stash: string, file: string): string {
 
 export function mergeWorlds(input: MergeInput): Outcome {
 	const run = input.run ?? realRun;
+	const { ours, theirs } = input.sides ?? { ours: "the pull", theirs: "Studio" };
 	const base = listFiles(input.base);
 	const studio = listFiles(input.studio);
 	const current = listFiles(input.current);
@@ -268,7 +295,7 @@ export function mergeWorlds(input: MergeInput): Outcome {
 			continue;
 		}
 		if (s === undefined) {
-			outcome.kept.push(`${file}: Studio deleted it, but the pull changed it, so it stays`);
+			outcome.kept.push(`${file}: ${theirs} deleted it, but ${ours} changed it, so it stays`);
 			continue;
 		}
 		const repoFile = `${input.rel === "" ? "" : `${input.rel}/`}${file}`;
@@ -292,14 +319,14 @@ export function mergeWorlds(input: MergeInput): Outcome {
 		if (c === undefined) {
 			keepSides({});
 			conflict(
-				`the pull deleted it and Studio changed it: to keep Studio's version, copy ${stash}/theirs to ${repoFile}; then delete ${stash}`,
+				`${ours} deleted it and ${theirs} changed it: to keep ${theirs}'s version, copy ${stash}/theirs to ${repoFile}; then delete ${stash}`,
 			);
 			continue;
 		}
 		if (b === undefined) {
 			keepSides({});
 			conflict(
-				`the pull and Studio both added it: keep ${file} or copy Studio's version from ${stash}/theirs over it, then delete ${stash}`,
+				`${ours} and ${theirs} both added it: keep ${file} or copy ${theirs}'s version from ${stash}/theirs over it, then delete ${stash}`,
 			);
 			continue;
 		}
@@ -349,7 +376,7 @@ export function mergeWorlds(input: MergeInput): Outcome {
 			} else {
 				keepSides({});
 				conflict(
-					`both changed ${clashes.map((key) => key || "the file").join(", ")}: choose in ${file} (Studio's version is ${stash}/theirs), then delete ${stash}`,
+					`both changed ${clashes.map((key) => key || "the file").join(", ")}: choose in ${file} (${theirs}'s version is ${stash}/theirs), then delete ${stash}`,
 				);
 			}
 		} else if (![b, c, s].some((buffer) => buffer.includes(0))) {
@@ -363,14 +390,14 @@ export function mergeWorlds(input: MergeInput): Outcome {
 				} else {
 					keepSides({ "merged.txt": Buffer.from(result.stdout) });
 					conflict(
-						`both changed it: edit ${file} by hand (Studio's version is ${stash}/theirs, the conflict ${stash}/merged.txt), then delete ${stash}`,
+						`both changed it: edit ${file} by hand (${theirs}'s version is ${stash}/theirs, the conflict ${stash}/merged.txt), then delete ${stash}`,
 					);
 				}
 			});
 		} else {
 			keepSides({});
 			conflict(
-				`both changed it and it can't be merged: keep ${file} or copy Studio's version from ${stash}/theirs over it, then delete ${stash}`,
+				`both changed it and it can't be merged: keep ${file} or copy ${theirs}'s version from ${stash}/theirs over it, then delete ${stash}`,
 			);
 		}
 	}
@@ -403,6 +430,9 @@ export interface SyncInput {
 	rojo: string;
 	/** A folder that keeps Studio's side of each conflict (see MergeInput), a subfolder per world. */
 	settled?: string;
+	sides?: Sides;
+	/** Called with the project file of a copy of the world that holds what syncback wrote, before anything is merged. */
+	written?: (project: string) => void;
 	run?: Run;
 }
 
@@ -442,6 +472,7 @@ export function syncStale(input: SyncInput): Outcome {
 			);
 		}
 		for (const found of where) tidyWorld(path.join(studioRoot, ...(found?.rel ?? "").split("/").filter(Boolean)));
+		input.written?.(project);
 		const outcome = emptyOutcome();
 		input.worlds.forEach((world, index) => {
 			const found = where[index] as { top: string; rel: string };
@@ -455,6 +486,7 @@ export function syncStale(input: SyncInput): Outcome {
 				rel: found.rel,
 				top: found.top,
 				settled: input.settled === undefined ? undefined : path.join(input.settled, String(index)),
+				sides: input.sides,
 				run,
 			});
 			outcome.taken.push(...part.taken.map((file) => label + file));

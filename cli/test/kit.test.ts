@@ -143,7 +143,14 @@ for (const { value: language } of languages) {
 		assert.ok(has(kit, partial, `${SCRIPTS}/dev.ts`));
 		assert.ok(!has(kit, full, `${SCRIPTS}/dev.ts`));
 		assert.ok(!has(kit, partial, PUBLISH));
-		assert.deepEqual(tasksLeftOut(kit, partial).sort(), ["cost", "publish", "publish:build", "save", "studio:restart"]);
+		assert.deepEqual(tasksLeftOut(kit, partial).sort(), [
+			"cost",
+			"publish",
+			"publish:build",
+			"save",
+			"studio:restart",
+			"world:pull",
+		]);
 		const empty = { ...partial, starter: false };
 		assert.ok(has(kit, partial, `${SCRIPTS}/render.ts`), "a starter's render also pictures what its code builds");
 		assert.ok(!has(kit, empty, `${SCRIPTS}/render.ts`), "an empty project has no r-object");

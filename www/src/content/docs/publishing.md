@@ -71,7 +71,11 @@ Leave `filePath` out of the places in its config, so the only thing that publish
 
 ## Rolling back
 
-To put an earlier version live, tag its commit with a new version and approve it. If a release damaged player data, the snapshot taken before it lets you restore old values for 30 days, through Roblox's [data store versioning](https://create.roblox.com/docs/cloud/guides/data-store-api-handling).
+To put an earlier version live, tag its commit with a new version and approve it.
+
+When players can't wait for CI, use Roblox's [Version History](https://create.roblox.com/docs/projects/version-history): restore the version in Studio or the Creator Dashboard, then open the place in Studio and publish it, because restoring alone doesn't. Restart the servers after that. Git still has the broken version, so revert it there before the next tag.
+
+If a release damaged player data, the snapshot taken before it lets you restore old values for 30 days, through Roblox's [data store versioning](https://create.roblox.com/docs/cloud/guides/data-store-api-handling).
 
 ## Old servers
 
