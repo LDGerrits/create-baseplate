@@ -3,11 +3,16 @@
 -- map says, per service and folder, who owns it: "world" (syncback writes it to world/), "code"
 -- (Rojo serves it from src/) or a table of the children it names (its "$rest" says who owns the others). Prints one tab-separated line
 -- per unmapped instance: its full name, its class and how many instances it holds. It also prints
--- "duplicate", a full name and a count for each name shared by children of the world's folders,
--- which syncback can't write, since each child is a file named after it. A service the map doesn't name
--- prints "setting", the property and its value for each one that isn't Roblox's default.
+-- "duplicate", a full name and a count for each name that children of a mapped service or folder share,
+-- which syncback can't write, since each child is a file named after it. (A Folder further down with such
+-- names it writes as one file.) A service the map doesn't name prints "setting", the property and its value
+-- for each one that isn't Roblox's default.
 --
--- Usage: lune run .baseplate/tooling/scripts/world-scan <place.rbxl> <map.json>
+-- With a third argument it moves such children into a Folder, where that changes nothing but their path,
+-- writes the place file again, and prints "grouped", the Folder's full name, how many and their name. The
+-- argument is a JSON list of the Folders it may not make, as "Workspace/PartGroup".
+--
+-- Usage: lune run .baseplate/tooling/scripts/world-scan <place.rbxl> <map.json> [<taken>]
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -33,14 +38,20 @@ local CONTENT_SERVICES = {
 	"Teams",
 }
 
-local placePath, mapPath = process.args[1], process.args[2]
+-- Elsewhere a Folder in between can matter: Lighting and Teams, for one, only look at their children.
+local GROUPING_SERVICES = { "ReplicatedStorage", "ServerStorage", "Workspace" }
+
+local placePath, mapPath, takenJson = process.args[1], process.args[2], process.args[3]
 if placePath == nil or mapPath == nil then
-	print("usage: lune run .baseplate/tooling/scripts/world-scan <place.rbxl> <map.json>")
+	print("usage: lune run .baseplate/tooling/scripts/world-scan <place.rbxl> <map.json> [<taken>]")
 	process.exit(2)
 end
 
 local game = roblox.deserializePlace(fs.readFile(placePath))
 local map = serde.decode("json", fs.readFile(mapPath)) :: { [string]: Node }
+local grouping = takenJson ~= nil
+local taken: { string } = if takenJson ~= nil then serde.decode("json", takenJson) else {}
+local moved = false
 
 local function report(instance: Instance)
 	print(`{instance:GetFullName()}\t{instance.ClassName}\t{#instance:GetDescendants()}`)
@@ -74,28 +85,81 @@ local function settings(service: Instance)
 	end
 end
 
-local function duplicates(instance: Instance)
-	-- Rojo compares file names as Windows and macOS do: Rock and rock are one file.
-	local names: { [string]: { string } } = {}
-	for _, child in instance:GetChildren() do
-		local key = string.lower(child.Name)
-		names[key] = names[key] or {}
-		table.insert(names[key], child.Name)
+local function serviceOf(instance: Instance): string
+	local at = instance
+	while at.Parent ~= nil and at.Parent.ClassName ~= "DataModel" do
+		at = at.Parent :: Instance
 	end
-	for _, same in names do
-		if #same > 1 then
-			local spellings: { string } = {}
-			for _, name in same do
-				if table.find(spellings, name) == nil then
-					table.insert(spellings, name)
-				end
-			end
-			print(`duplicate\t{instance:GetFullName()}.{table.concat(spellings, " and ")}\t{#same}`)
+	return at.Name
+end
+
+-- Rojo compares file names as Windows and macOS do: Rock and rock are one file.
+local function named(parent: Instance, name: string): { Instance }
+	local found: { Instance } = {}
+	for _, child in parent:GetChildren() do
+		if string.lower(child.Name) == string.lower(name) then
+			table.insert(found, child)
 		end
 	end
+	return found
+end
+
+-- The name must come out the same at each pull of a place, or its parts would count as deleted and added.
+local function groupIn(parent: Instance, name: string): Instance
+	local number = 1
+	while true do
+		local candidate = if number == 1 then `{name}Group` else `{name}Group{number}`
+		local there = named(parent, candidate)
+		if #there == 1 and there[1].ClassName == "Folder" then
+			return there[1]
+		elseif #there == 0 and table.find(taken, string.lower(`{parent.Name}/{candidate}`)) == nil then
+			local group = roblox.Instance.new("Folder")
+			group.Name = candidate
+			group.Parent = parent
+			return group
+		end
+		number += 1
+	end
+end
+
+local function duplicates(instance: Instance)
+	local children: { [string]: { Instance } } = {}
+	local keys: { string } = {}
 	for _, child in instance:GetChildren() do
-		if child.ClassName == "Folder" then
-			duplicates(child)
+		local key = string.lower(child.Name)
+		if children[key] == nil then
+			children[key] = {}
+			table.insert(keys, key)
+		end
+		table.insert(children[key], child)
+	end
+	table.sort(keys)
+	for _, key in keys do
+		local same = children[key]
+		if #same < 2 then
+			continue
+		end
+		local spellings: { string } = {}
+		local movable: { Instance } = {}
+		for _, child in same do
+			if table.find(spellings, child.Name) == nil then
+				table.insert(spellings, child.Name)
+			end
+			if child.ClassName ~= "Terrain" and child.ClassName ~= "Camera" then
+				table.insert(movable, child)
+			end
+		end
+		table.sort(spellings)
+		local spelled = table.concat(spellings, " and ")
+		if grouping and #movable >= #same - 1 and table.find(GROUPING_SERVICES, serviceOf(instance)) ~= nil then
+			local group = groupIn(instance, spellings[1])
+			for _, child in movable do
+				child.Parent = group
+			end
+			moved = true
+			print(`grouped\t{group:GetFullName()}\t{#movable}\t{spelled}`)
+		else
+			print(`duplicate\t{instance:GetFullName()}.{spelled}\t{#same}`)
 		end
 	end
 end
@@ -133,4 +197,7 @@ for _, service in game:GetChildren() do
 			report(child)
 		end
 	end
+end
+if moved then
+	fs.writeFile(placePath, roblox.serializePlace(game, string.sub(placePath, -6) == ".rbxlx"))
 end

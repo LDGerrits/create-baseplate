@@ -10,6 +10,7 @@ import spawn from "cross-spawn";
 import { worldDirs } from "../lib/rojo-project.ts";
 import {
 	type Copies,
+	filesAbove,
 	isObject,
 	type Json,
 	listFiles,
@@ -19,7 +20,17 @@ import {
 	syncStale,
 	worldAt,
 } from "./world-merge.ts";
-import { baseOfFirst, forget, PULLS, type Pulled, readPull, remember, sourcesOf, writeBase } from "./world-pulls.ts";
+import {
+	baseOfFirst,
+	forget,
+	type Known,
+	PULLS,
+	type Pulled,
+	readPull,
+	remember,
+	sourcesOf,
+	writeBase,
+} from "./world-pulls.ts";
 import {
 	compareWorld,
 	duplicateMessage,
@@ -222,6 +233,18 @@ function reportLeftOut(found: string[]) {
 	if (settings.length > 0) console.log(settingsMessage(settings).replace("sync again", "pull again"));
 }
 
+function reportGrouped(lines: string[]) {
+	if (lines.length === 0) return;
+	const groups = lines.map((line) => line.split("\t"));
+	console.log(
+		[
+			"Repeated names directly in a service can't be files of their own, so world/ has these in a Folder:",
+			...groups.map(([, group, count, name]) => `  ${group} (${count} named ${name})`),
+			"The place stays as it is. Code that finds one of them by its path needs the new one.",
+		].join("\n"),
+	);
+}
+
 function reportLost(lines: string[]) {
 	const lost = lostList(lines);
 	if (lost.length > 0) {
@@ -292,6 +315,26 @@ export function namedNodes(file: string, at: string[] = []): string[][] {
 	return walk((JSON.parse(fs.readFileSync(file, "utf8")) as { tree?: Json }).tree, at);
 }
 
+/**
+ * The groups of repeated names in world/ that didn't come from this place. Without a number of its own, the
+ * `PartGroup` of one place would replace another's.
+ */
+function groupsOfOthers(root: string, dirs: string[], known: Known | undefined): string[] {
+	return dirs.flatMap((dir) =>
+		[...listFiles(dir).keys()]
+			.filter((name) => /group\d*\.rbxm$/i.test(name))
+			.filter((name) => !known?.blobs.has(path.relative(root, path.join(dir, name)).replaceAll("\\", "/")))
+			.map((name) =>
+				name
+					.replace(/\.rbxm$/i, "")
+					.split("/")
+					.slice(-2)
+					.join("/")
+					.toLowerCase(),
+			),
+	);
+}
+
 /** Fills in what world/'s project files name and the place lacks (world-complete.luau). */
 function complete(file: string, rojo: string, project: string) {
 	build(rojo, project);
@@ -312,10 +355,12 @@ function pull({ file, id, base }: Source, root: string): boolean {
 	const known = id === undefined ? undefined : readPull(root, id);
 	const { rojo, project, after } = forgeConfig();
 	complete(file, rojo, project);
-	const found = unmapped(file);
+	const found = unmapped(file, id === undefined || base !== undefined ? [] : groupsOfOthers(root, dirs, known));
 	const repeated = found.filter((line) => line.startsWith("duplicate\t"));
 	if (repeated.length > 0) throw new Error(duplicateMessage(repeated).replace("then sync again", "then pull again"));
-	reportLeftOut(found);
+	const grouped = found.filter((line) => line.startsWith("grouped\t"));
+	reportGrouped(grouped);
+	reportLeftOut(found.filter((line) => !grouped.includes(line)));
 
 	const nameOf = (world: string, name: string) => path.relative(root, path.join(world, name)).replaceAll("\\", "/");
 	const pulled: Pulled = new Map();
@@ -335,7 +380,8 @@ function pull({ file, id, base }: Source, root: string): boolean {
 		} else {
 			baseOfFirst(ours, theirs, into);
 			for (const name of ours.keys()) {
-				if (!theirs.has(name) && !name.endsWith(".gitkeep")) kept.push(nameOf(world, name));
+				const gone = !theirs.has(name) && !name.endsWith(".gitkeep");
+				if (gone && !filesAbove(name).some((file) => theirs.has(file))) kept.push(nameOf(world, name));
 			}
 		}
 	};

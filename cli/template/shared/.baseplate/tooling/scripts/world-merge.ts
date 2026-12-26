@@ -217,6 +217,12 @@ function withSides<T>(
 	}
 }
 
+/** The files that could hold what this one's folders do: syncback writes a Folder as one file once names in it repeat. */
+export function filesAbove(file: string): string[] {
+	const parts = file.split("/").slice(0, -1);
+	return parts.map((_, index) => `${parts.slice(0, index + 1).join("/")}.rbxm`);
+}
+
 export interface MergeInput {
 	/** The world's files as the place was built from them, as Studio's syncback left them, and now. */
 	base: string;
@@ -281,7 +287,41 @@ export function mergeWorlds(input: MergeInput): Outcome {
 		}
 	};
 
+	/** `Trees.rbxm` and the files in `Trees/`, of which a side has one or the other. */
+	const isPart = (whole: string) => (file: string) => file === whole || filesAbove(file).includes(whole);
+	const reshaped = [...new Set([...names.flatMap(filesAbove)])].filter((whole) => {
+		if (current.has(whole) === studio.has(whole)) return false;
+		const parts = names.filter(isPart(whole)).filter((file) => !file.endsWith(".gitkeep"));
+		const differs = (side: Map<string, Buffer>, from: Map<string, Buffer>) =>
+			parts.some((file) => !equal(side.get(file), from.get(file), file));
+		return [current, studio].every((side) => parts.some((file) => side.has(file)) && differs(side, base));
+	});
+	for (const whole of reshaped) {
+		const parts = [...studio].filter(([file]) => isPart(whole)(file));
+		if (parts.every(([file, content]) => equal(atConflict(file), content, file))) continue;
+		const folder = whole.slice(0, -".rbxm".length);
+		const repo = (name: string) => `${input.rel === "" ? "" : `${input.rel}/`}${name}`;
+		const [mine, other] = current.has(whole) ? [whole, `${folder}/`] : [`${folder}/`, whole];
+		const stash = path.join(input.top, ".rbxmerge", ...repo(whole).split("/"));
+		fs.rmSync(stash, { recursive: true, force: true });
+		for (const root of [path.join(stash, "theirs"), input.settled]) {
+			if (root === undefined) continue;
+			for (const [file, content] of parts) {
+				const name = root === input.settled ? file : path.posix.relative(path.posix.dirname(whole), file);
+				const kept = path.join(root, ...name.split("/"));
+				fs.mkdirSync(path.dirname(kept), { recursive: true });
+				fs.writeFileSync(kept, content);
+			}
+		}
+		outcome.conflicts.push({
+			file: whole,
+			steps: `both changed this folder, which is one file where names in it repeat: keep ${repo(mine)} of ${ours}, or delete that and put ${repo(other)} of ${theirs} there from .rbxmerge/${repo(whole)}/theirs; then delete .rbxmerge/${repo(whole)}`,
+			stash,
+		});
+	}
+
 	for (const file of names) {
+		if (reshaped.some((whole) => isPart(whole)(file))) continue;
 		const s = studio.get(file);
 		const b = atConflict(file) ?? base.get(file);
 		const c = current.get(file);

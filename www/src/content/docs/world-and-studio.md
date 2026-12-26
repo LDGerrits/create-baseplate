@@ -45,6 +45,7 @@ mise run world:pull
 
 - **Build in as many places as you like**, such as one for each area. A pull takes from each only what was changed in it.
 - **Your own edits stay.** When you and the place changed the same thing, the pull stops and says how to choose.
+- **Loose parts with the same name are put in a folder.** Each thing directly in `Workspace` is a file named after it, so forty parts called `Part` arrive as `Workspace.PartGroup`. The place itself stays as it is.
 - **Nothing goes to Roblox.** Your dev and live places get the map when you [publish](/publishing/), so what players get always comes from git.
 - **In a game with several places**, name the one the map is for: `mise run world:pull lobby 123456`.
 - **To undo a pull**, run the command it ends with. `world/` has to be committed before a pull, so nothing else is lost.

@@ -31,6 +31,7 @@ Rojo 7.7 crashes when a folder it serves is deleted. A newer one doesn't, but rb
 - **The place ID isn't in a Rojo project file.** Rojo uses the IDs there to decide which place it connects to, and maps are often built in a place that never gets the code.
 - **`world/` has to be committed first**, so that git is the way to undo a pull and it needs none of its own.
 - **What nothing maps doesn't stop a pull, as it does a save.** The place on Roblox still has it, and old copies of the code are nearly always among it.
+- **Repeated names go into a Folder in the pull, and stop a save.** Rojo can't write them where a project file maps the parent, and nearly every place built by hand has them. The pull changes only its own copy. A save would leave Studio's open place different from `world/`, so there whoever is building groups them. Renaming them instead (`Part2`) would tie each name to the order of the parts, and moving one would look like changing all.
 - It takes a file as well as an ID, because the key that downloads a place can also change the account's assets, and not everyone wants to make one.
 
 ## Play and render

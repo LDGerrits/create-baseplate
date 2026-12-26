@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { equal, gitEnv, isObject, type Json } from "./world-merge.ts";
+import { equal, filesAbove, gitEnv, isObject, type Json } from "./world-merge.ts";
 
 export const PULLS = ".baseplate/pulls";
 
@@ -19,13 +19,16 @@ export interface Known {
 	blobs: Map<string, string>;
 }
 
-export const blobId = (content: Buffer) =>
-	createHash("sha1").update(`blob ${content.length}\0`).update(content).digest("hex");
+/** The ID git gives a file, also where a checkout wrote its text with Windows' line endings. */
+export function blobId(file: Buffer): string {
+	const content = file.includes(0) ? file : Buffer.from(file.toString("latin1").replaceAll("\r\n", "\n"), "latin1");
+	return createHash("sha1").update(`blob ${content.length}\0`).update(content).digest("hex");
+}
 
 export function readPull(root: string, id: string): Known | undefined {
 	const dir = path.join(root, PULLS, id);
 	if (!fs.existsSync(path.join(dir, "files"))) return undefined;
-	const [into = ".", ...lines] = fs.readFileSync(path.join(dir, "files"), "utf8").trimEnd().split("\n");
+	const [into = ".", ...lines] = fs.readFileSync(path.join(dir, "files"), "utf8").trimEnd().split(/\r?\n/);
 	const blobs = new Map(
 		lines.map((line) => {
 			const [blob = "", file = ""] = line.split("\t");
@@ -85,11 +88,12 @@ function shared(ours: Json, theirs: Json): Json {
 
 /**
  * The base for a place seen for the first time: what both sides have, as it is here. So the place's version of
- * it wins, and what only this side has, also among a service's settings, wasn't deleted there.
+ * it wins, and what only this side has, also among a service's settings, wasn't deleted there. A folder of files
+ * here that is one file there is something both have.
  */
 export function baseOfFirst(ours: Map<string, Buffer>, theirs: Map<string, Buffer>, into: string) {
 	for (const [name, content] of ours) {
-		const other = theirs.get(name);
+		const other = theirs.get(name) ?? (filesAbove(name).some((file) => theirs.has(file)) ? content : undefined);
 		if (other === undefined) continue;
 		const both = name.endsWith(".project.json")
 			? JSON.stringify(shared(JSON.parse(content.toString("utf8")), JSON.parse(other.toString("utf8"))))

@@ -128,7 +128,7 @@ for _, edit in serde.decode("json", process.args[3]) do
 		instance.Name = edit.add
 		if instance.ClassName == "Part" then
 			instance.Anchored = true
-			instance.CFrame = roblox.CFrame.new(20 * string.byte(edit.add), 100 * #edit.add, 0)
+			instance.CFrame = roblox.CFrame.new(20 * string.byte(edit.add), 100 * #edit.add, edit.z or 0)
 		else
 			instance:SetAttribute("Endless", math.huge)
 		end
@@ -150,7 +150,7 @@ globalThis.fetch = async (url) => {
 `;
 
 type Edit =
-	| { at: string; add: string; class?: string }
+	| { at: string; add: string; class?: string; z?: number }
 	| { at: string; delete: true }
 	| { at: string; set: Record<string, unknown> };
 
@@ -186,6 +186,8 @@ function gameWithMap() {
 	fs.writeFileSync(file("edit.luau"), EDIT);
 	fs.writeFileSync(file("roblox.mjs"), ROBLOX);
 	must("git", ["init", "-q"]);
+	// Git for Windows' default, so everything a checkout or an undo writes gets other line endings.
+	must("git", ["config", "core.autocrlf", "true"]);
 	const commit = (message: string) => {
 		must("git", ["add", "-A"]);
 		must("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-qm", message]);
@@ -323,7 +325,7 @@ test("a pull keeps what this branch changed, and stops on what both changed unti
 		const command = /To undo all of it: (.*)/.exec(both.output)?.[1] ?? "";
 		game.must("sh", ["-c", command]);
 		assert.equal(game.must("git", ["status", "--porcelain"]), "");
-		assert.equal(game.pull([]).status, 1, "after an undo, the place's edits are still to come");
+		assert.match(game.pull([]).output, /both changed tree/, "after an undo, the place's edits are still to come");
 		game.commit("resolved, as it is here");
 		assert.equal(game.pull([]).status, 0, "what was resolved stays resolved");
 		assert.equal(game.gravity(), 20);
@@ -357,16 +359,90 @@ test("a pull with --base merges from that commit, and one that can't go ahead ch
 		assert.equal(game.has("SpawnLocation"), false);
 		game.commit("merged");
 
-		game.edit("1", [{ at: "Workspace", add: "town" }]);
+		game.edit("1", [
+			{ at: "StarterGui", add: "Shop", class: "ScreenGui" },
+			{ at: "StarterGui", add: "shop", class: "ScreenGui" },
+		]);
 		const twins = game.pull([]);
 		assert.equal(twins.status, 1);
-		assert.match(twins.output, /Workspace\.Town and town \(2 of them\)/);
+		assert.match(twins.output, /StarterGui\.Shop and shop \(2 of them\)/);
 		assert.match(game.pull(["1", "--base", "nowhere"]).output, /There is no commit nowhere here/);
 		assert.equal(game.must("git", ["status", "--porcelain"]), "");
 
 		assert.match(game.pull(["1", "--forget"]).output, /Forgot place 1/);
 		game.commit("forgot");
 		assert.match(game.pull([]).output, /No place was pulled yet/);
+	} finally {
+		game.done();
+	}
+});
+
+test("repeated names directly in a service go into a Folder, which later pulls of that place keep to", { skip }, () => {
+	const game = gameWithMap();
+	const parts = (from: number, count: number) =>
+		Array.from({ length: count }, (_, index): Edit => ({ at: "Workspace", add: "Part", z: 50 * (from + index) }));
+	const changed = () =>
+		game
+			.must("git", ["status", "--porcelain", "--untracked-files=all", "world"])
+			.trim()
+			.split("\n")
+			.map((line) => line.trim())
+			.sort();
+	const pulled = (...args: string[]) => {
+		const result = game.pull(args);
+		assert.equal(result.status, 0, result.output);
+		return result.output;
+	};
+	try {
+		game.publish("1");
+		game.publish("2");
+		game.edit("1", [
+			...parts(0, 30),
+			{ at: "Workspace", add: "Terrain" },
+			{ at: "Workspace", add: "Trees", class: "Folder" },
+			{ at: "Workspace.Trees", add: "Oak" },
+		]);
+		game.edit("2", parts(100, 2));
+
+		const first = pulled("1");
+		assert.match(first, /Workspace\.PartGroup \(30 named Part\)/);
+		assert.match(first, /Workspace\.TerrainGroup \(1 named Terrain\)/);
+		game.commit("first");
+		assert.match(pulled("2"), /Workspace\.PartGroup2 \(2 named Part\)/);
+		assert.deepEqual(changed(), ["?? world/Workspace/PartGroup2.rbxm"]);
+		game.commit("second");
+
+		assert.match(pulled(), /same as in the last commit/);
+		assert.equal(game.must("git", ["status", "--porcelain"]), "");
+		game.edit("1", [...parts(30, 1), { at: "Workspace.Trees", add: "Oak", z: 50 }]);
+		game.edit("2", parts(102, 1));
+		pulled();
+		assert.deepEqual(changed(), [
+			"?? world/Workspace/Trees.rbxm",
+			"D world/Workspace/Trees/Oak.rbxm",
+			"D world/Workspace/Trees/init.meta.json",
+			"M world/Workspace/PartGroup.rbxm",
+			"M world/Workspace/PartGroup2.rbxm",
+		]);
+	} finally {
+		game.done();
+	}
+});
+
+test("a first pull takes a folder that is one file there in place of the files here", { skip }, () => {
+	const game = gameWithMap();
+	const trees: Edit = { at: "Workspace", add: "Trees", class: "Folder" };
+	try {
+		game.publish("1");
+		game.publish("2");
+		game.edit("1", [trees, { at: "Workspace.Trees", add: "Elm" }]);
+		game.edit("2", [trees, { at: "Workspace.Trees", add: "Oak" }, { at: "Workspace.Trees", add: "Oak", z: 50 }]);
+		assert.equal(game.pull(["1"]).status, 0);
+		game.commit("elm");
+		const pulled = game.pull(["2"]);
+		assert.equal(pulled.status, 0, pulled.output);
+		assert.ok(game.has("Trees"));
+		assert.equal(fs.existsSync(game.file("world/Workspace/Trees")), false);
 	} finally {
 		game.done();
 	}
