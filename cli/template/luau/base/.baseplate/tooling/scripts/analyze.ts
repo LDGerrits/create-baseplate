@@ -4,6 +4,7 @@ import path from "node:path";
 import spawn from "cross-spawn";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { analyzeFolder, fromRoot } from "../lib/luau-lsp.ts";
+import { isReadOnlyError, luauFilesIn, setsReadOnly } from "../lib/read-only.ts";
 import { ROBLOX_TYPES } from "./luau-types.ts";
 
 const root = process.env.ROOT ?? process.cwd();
@@ -76,40 +77,44 @@ function hints(lines: string[]): string[] {
 	];
 }
 
-const run = spawn.sync(
-	"luau-lsp",
-	[
-		"analyze",
-		// The solver .vscode/settings.json pins: jest-lua 3.10's types reject every test under the new one.
-		"--flag:LuauSolverV2=false",
-		"--platform=roblox",
-		// .vscode/settings.json holds no comments: luau-lsp can't read them. Without its
-		// `luau-lsp.diagnostics.strictDatamodelTypes`, `game`, `script` and `workspace` are untyped.
-		`--settings=${path.join(ROOT, ".vscode", "settings.json")}`,
-		"--sourcemap=sourcemap.json",
-		`--definitions=@roblox=${definitions}`,
-		`--base-luaurc=${path.join(ROOT, ".luaurc")}`,
-		"--ignore=**/Packages/**",
-		"--ignore=**/ServerPackages/**",
-		"--ignore=**/DevPackages/**",
-		"--ignore=**/node_modules/**",
-		...ignored,
-		...sources,
-	],
-	{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-);
+const analyze = (files: string[], newSolver: boolean) =>
+	spawn.sync(
+		"luau-lsp",
+		[
+			"analyze",
+			`--flag:LuauSolverV2=${newSolver}`,
+			"--platform=roblox",
+			// .vscode/settings.json holds no comments: luau-lsp can't read them. Without its
+			// `luau-lsp.diagnostics.strictDatamodelTypes`, `game`, `script` and `workspace` are untyped.
+			`--settings=${path.join(ROOT, ".vscode", "settings.json")}`,
+			"--sourcemap=sourcemap.json",
+			`--definitions=@roblox=${definitions}`,
+			`--base-luaurc=${path.join(ROOT, ".luaurc")}`,
+			"--ignore=**/Packages/**",
+			"--ignore=**/ServerPackages/**",
+			"--ignore=**/DevPackages/**",
+			"--ignore=**/node_modules/**",
+			...ignored,
+			...files,
+		],
+		{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+	);
+const linesOf = ({ stdout, stderr }: { stdout: string; stderr: string }) =>
+	`${stdout}${stderr}`
+		.split(/\r?\n/)
+		.filter((line) => line.trim() !== "" && !/^\[(INFO|WARN)\]/.test(line))
+		.map((line) => fromRoot(line, ROOT));
+
+// The solver .vscode/settings.json pins: jest-lua 3.10's types reject every test under the new one.
+const run = analyze(sources, false);
 if (run.error) {
 	console.error(`luau-lsp: ${run.error.message}`);
 	process.exit(1);
 }
-const problems = [
-	...new Set(
-		`${run.stdout}${run.stderr}`
-			.split(/\r?\n/)
-			.filter((line) => line.trim() !== "" && !/^\[(INFO|WARN)\]/.test(line))
-			.map((line) => fromRoot(line, ROOT)),
-	),
-];
+// Only the new solver knows that a property can't be set, so it looks at the files that may set one.
+const setting = tooling ? [] : luauFilesIn(sources).filter((file) => setsReadOnly(fs.readFileSync(file, "utf8")));
+const refused = setting.length === 0 ? [] : linesOf(analyze(setting, true)).filter(isReadOnlyError);
+const problems = [...new Set([...linesOf(run), ...refused])];
 for (const problem of problems) console.log(problem);
 for (const hint of hints(problems)) console.log(`Hint: ${hint}`);
 if (run.status !== 0 && run.status !== 1) {

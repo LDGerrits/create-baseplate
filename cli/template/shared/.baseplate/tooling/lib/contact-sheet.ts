@@ -29,6 +29,7 @@ export function readPng(file: Buffer): Picture {
 			channels = { 2: 3, 6: 4 }[body[9] ?? 0] ?? 0;
 			if (body[8] !== 8 || channels === 0 || body[12] !== 0) throw new Error("not a kind of PNG this reads");
 		} else if (type === "IDAT") data.push(body);
+		else if (type === "IEND") break;
 		at += length + 12;
 	}
 	const raw = zlib.inflateSync(Buffer.concat(data));

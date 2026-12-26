@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { download } from "../lib/download.ts";
+import { ENGINE_VERSION, READ_ONLY_PROPERTIES } from "../lib/engine-apis.ts";
 import { spawnSync } from "../lib/spawn.ts";
 
 const CACHE = ".luau-lsp";
@@ -25,6 +26,20 @@ function versionOf(tool: string): string {
 	return probe.error === undefined ? (/\d+\.\d+\.\d+/.exec(probe.stdout ?? "")?.[0] ?? "") : "";
 }
 
+/** luau-lsp's types let a script set any property; with `read` before one, the new solver refuses it. */
+export function markReadOnly(types: string): string {
+	let readOnly: string[] = [];
+	return types
+		.split("\n")
+		.map((line) => {
+			const name = /^declare extern type (\w+)/.exec(line)?.[1];
+			if (name !== undefined) readOnly = READ_ONLY_PROPERTIES[name]?.split(" ") ?? [];
+			const property = /^\t(\w+): /.exec(line)?.[1];
+			return property !== undefined && readOnly.includes(property) ? `\tread ${line.slice(1)}` : line;
+		})
+		.join("\n");
+}
+
 /**
  * Fetches Roblox's types for the installed luau-lsp; returns a problem, if any. Once per version on this
  * machine: the next game and each worktree copy them from the home folder, offline too.
@@ -32,7 +47,8 @@ function versionOf(tool: string): string {
 export async function robloxTypes(): Promise<string | undefined> {
 	const version = versionOf("luau-lsp");
 	if (version === "") return "luau-lsp isn't installed: run `mise install`.";
-	if (read(ROBLOX_VERSION) === version && fs.existsSync(ROBLOX_TYPES)) return undefined;
+	const written = `${version} ${ENGINE_VERSION}`;
+	if (read(ROBLOX_VERSION) === written && fs.existsSync(ROBLOX_TYPES)) return undefined;
 	const fetched = path.join(os.homedir(), ".cache", "create-baseplate", `globalTypes-${version}.d.luau`);
 	let types = read(fetched);
 	if (types === "") {
@@ -56,8 +72,8 @@ export async function robloxTypes(): Promise<string | undefined> {
 		}
 	}
 	fs.mkdirSync(CACHE, { recursive: true });
-	fs.writeFileSync(ROBLOX_TYPES, types);
-	fs.writeFileSync(ROBLOX_VERSION, version);
+	fs.writeFileSync(ROBLOX_TYPES, markReadOnly(types));
+	fs.writeFileSync(ROBLOX_VERSION, written);
 	return undefined;
 }
 

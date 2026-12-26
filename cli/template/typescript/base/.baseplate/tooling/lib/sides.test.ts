@@ -229,3 +229,11 @@ test("a folder mounted with another side inside a mounted folder is not part of 
 	assert.equal(matches(shared.from, "out/Net.ts"), false);
 	assert.equal(api.target, "./out/server/api", "a shared folder inside it is a zone of its own");
 });
+
+test("refuses creating a class Roblox has deprecated, on every side", async () => {
+	for (const file of ["src/server/a.ts", "src/client/a.ts", "src/shared/a.ts"]) {
+		const messages = await lint(file, `new Instance("BodyVelocity");\nnew Instance("Part");\n`);
+		assert.equal(messages.length, 1, file);
+		assert.match(messages[0] ?? "", /BodyVelocity: use LinearVelocity\./);
+	}
+});

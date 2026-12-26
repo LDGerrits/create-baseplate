@@ -2,13 +2,15 @@
 // straight down, framed on an instance (`Workspace.Town`) or on the whole map. Each picture goes in
 // build/render/<instance>/; a new one takes the last one's camera, and once it is drawn the last one
 // moves to <folder>.before, so r-object's diff of the two says what changed and where. A render that fails
-// leaves the last one as it was. With --script, what a script builds instead (render-script.ts).
+// leaves the last one as it was. With --script, what a script builds instead (render-script.ts),
+// and with --model a 3D model from a file (render-model.ts).
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import spawn from "cross-spawn";
 import { gameSettings } from "../lib/game.ts";
 import { worthTelling } from "../lib/left-out.ts";
+import { renderModel } from "./render-model.ts";
 import { renderScript } from "./render-script.ts";
 import { studioDefaults } from "./studio.ts";
 
@@ -40,7 +42,7 @@ if (import.meta.main) {
 	const text = { type: "string" } as const;
 	const help = { type: "boolean" } as const;
 	const { values } = parseArgs({
-		options: { focus: text, script: text, moments: text, seconds: text, view: text, help },
+		options: { focus: text, script: text, model: text, moments: text, seconds: text, view: text, help },
 	});
 	// `mise run render -- --help` comes here; without the `--`, mise answers it.
 	if (values.help) process.exit(spawn.sync("mise", ["run", "render", "--help"], { stdio: "inherit" }).status ?? 1);
@@ -58,9 +60,13 @@ if (import.meta.main) {
 		renderScript(values.script, values, env, missingOf);
 		process.exit(0);
 	}
+	if (values.model !== undefined) {
+		renderModel(values.model, values.view, env);
+		process.exit(0);
+	}
 	if (gameSettings().managed === "partial") {
 		console.error(
-			"✗ this game's map is kept in Studio, not in its files, so there is none to picture here. `--script <file.luau>` pictures what a script builds.",
+			"✗ this game's map is kept in Studio, not in its files, so there is none to picture here. `--script <file.luau>` pictures what a script builds, and `--model <file>` a 3D model.",
 		);
 		process.exit(1);
 	}

@@ -26,6 +26,8 @@ Before work in one of these areas, read its `.agents/skills/<name>/SKILL.md`: it
 | Components, screens and their stories, and UI that looks wrong | `build-ui` | <!-- when: starter=true -->
 | The map, lighting and placed models: `world/` | `edit-world` | <!-- when: managed=full -->
 | The map, lighting and placed models, in the user's Studio | `edit-world` | <!-- when: managed=partial -->
+| Making a 3D model: a prop, a building, anything parts can't show well | `make-models` | <!-- when: starter=true -->
+| Making a 3D model: a prop, a building, anything parts can't show well | `make-models` | <!-- when: starter=false, managed=full -->
 | Deciding on a test, writing one, or one that fails | `write-tests` | <!-- when: starter=true -->
 | Deciding on a test, writing one, or one that fails | `write-tests` | <!-- when: starter=false, jestSpecs=true -->
 | Something slow: lag, dropped frames, a costly script, screen or map | `improve-performance` |

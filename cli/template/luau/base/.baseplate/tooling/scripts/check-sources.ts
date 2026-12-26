@@ -6,6 +6,7 @@ import { sideErrors } from "../lib/sides.ts";
 import { emptyTestErrors, strayTestErrors } from "../lib/test-rules.ts";
 import {
 	dataStoreErrors,
+	deprecatedErrors,
 	duplicateErrors,
 	focusedErrors,
 	silencedErrors,
@@ -56,6 +57,7 @@ errors.push(
 		...silencedErrors(file, read(file)),
 		...(dataStore ? dataStoreErrors(file, read(file), dataLibraryOf(model.stack)) : []),
 		...focusedErrors(file, read(file)),
+		...deprecatedErrors(file, read(file)),
 	]),
 	...(fs.existsSync("wally.lock") ? duplicateErrors(read("wally.lock")) : []),
 );

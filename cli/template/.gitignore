@@ -7,6 +7,7 @@
 /*/base/.agents/skills/edit-world/art.md
 /*/base/.agents/skills/edit-world/merges.md
 /*/base/.agents/skills/improve-performance/SKILL.md
+/*/base/.agents/skills/make-models/SKILL.md
 /*/base/.agents/skills/upgrade/SKILL.md
 /*/base/.agents/skills/write-tests/SKILL.md
 /*/base/.baseplate/tooling/hooks/agent-configs.test.ts
@@ -49,8 +50,10 @@
 /*/base/.baseplate/tooling/lib/code.ts
 /*/base/.baseplate/tooling/lib/contact-sheet.test.ts
 /*/base/.baseplate/tooling/lib/contact-sheet.ts
+/*/base/.baseplate/tooling/lib/deprecated-classes.ts
 /*/base/.baseplate/tooling/lib/download.test.ts
 /*/base/.baseplate/tooling/lib/download.ts
+/*/base/.baseplate/tooling/lib/engine-apis.ts
 /*/base/.baseplate/tooling/lib/engine.test.ts
 /*/base/.baseplate/tooling/lib/engine.ts
 /*/base/.baseplate/tooling/lib/fingerprint.test.ts
@@ -59,6 +62,8 @@
 /*/base/.baseplate/tooling/lib/flags.ts
 /*/base/.baseplate/tooling/lib/game.test.ts
 /*/base/.baseplate/tooling/lib/game.ts
+/*/base/.baseplate/tooling/lib/glb.test.ts
+/*/base/.baseplate/tooling/lib/glb.ts
 /*/base/.baseplate/tooling/lib/left-out.test.ts
 /*/base/.baseplate/tooling/lib/left-out.ts
 /*/base/.baseplate/tooling/lib/lsp.test.ts
@@ -100,6 +105,7 @@
 /*/base/.baseplate/tooling/lib/updates.test.ts
 /*/base/.baseplate/tooling/lib/updates.ts
 /*/base/.baseplate/tooling/lib/warm.ts
+/*/base/.baseplate/tooling/models/build.mjs
 /*/base/.baseplate/tooling/scripts/.luaurc
 /*/base/.baseplate/tooling/scripts/agent-files.ts
 /*/base/.baseplate/tooling/scripts/baseline.test.ts
@@ -141,6 +147,8 @@
 /*/base/.baseplate/tooling/scripts/rbx-merge.test.ts
 /*/base/.baseplate/tooling/scripts/rbx-merge.ts
 /*/base/.baseplate/tooling/scripts/release-place.luau
+/*/base/.baseplate/tooling/scripts/render-model.test.ts
+/*/base/.baseplate/tooling/scripts/render-model.ts
 /*/base/.baseplate/tooling/scripts/render-script.test.ts
 /*/base/.baseplate/tooling/scripts/render-script.ts
 /*/base/.baseplate/tooling/scripts/render.test.ts
