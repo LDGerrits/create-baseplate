@@ -11,6 +11,7 @@ Baseplate creates Roblox games, in Luau or roblox-ts, set up for coding agents: 
 - `cli/template/kit.json` (both languages) and `cli/template/<language>/kit.json`: which files of `base/` are the agent kit, and for which projects.
 - `cli/template/shared/`: tooling, skills and settings both languages share. **Edit it here, never the copy in a base**, which git ignores: `node scripts/share.ts`, which the check, the build and the hooks run, writes the copies and fails on an edited one.
 - `www/`: the docs site (Astro, Starlight). Pages are `www/src/content/docs/*.md`, listed in `www/src/sidebar.ts`; games get a copy for `mise run doc`. Write them from what the template actually does.
+- `docs/internals/`: why things are as they are, for whoever works on this repository. Before you propose another way of doing something, read the page on it: it may have been tried.
 
 The two languages hold to the same standard, so a change to one template's machinery (tooling, skills, hooks, CI) usually belongs in the other too.
 
@@ -30,3 +31,12 @@ The two languages hold to the same standard, so a change to one template's machi
 ## Writing
 
 Template files are read by a game's developers and agents: a game has no `cli/`, and its name replaces `my-game`. Comments, commits and PRs are read by someone who never saw the conversation.
+
+## What to write down
+
+Most changes need no words beside the code: agents can read it, and whatever repeats it goes out of date.
+
+- **`docs/internals/` is for lasting decisions**: why something is the way it is across files, and which other way was rejected and why. Before you add a paragraph, ask what someone would get wrong without it. If the code, this file, `CONTRIBUTING.md` or the docs site answers that, leave it out. A new page needs a subject of its own.
+- **When something there is no longer true, rewrite or remove it in the same change.** Don't add an account of what's new beneath it, and don't keep a log: no dates, no names, no lists of files or numbers.
+- **What a change did, and the smaller choices in it, go in its pull request.** Plans, research and notes to yourself aren't committed.
+- **To reverse a decision, say so, and name what's new since.**

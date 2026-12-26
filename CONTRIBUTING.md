@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. [AGENTS.md](AGENTS.md) explains the repo's parts and how to check your work, for people and agents alike; read it first.
+Thanks for helping. [AGENTS.md](AGENTS.md) explains the repo's parts and how to check your work, for people and agents alike; read it first. [docs/internals](docs/internals) says why things are as they are, and what was tried and rejected.
 
 - **Set up:** install [mise](https://mise.jdx.dev/getting-started.html), then `mise install` (which also copies `cli/template/shared/` into the bases), `pnpm install` and `git config core.hooksPath .githooks`, which turns on the commit hook. Don't skip the hook: it runs the checks that what you commit needs.
 - **What both templates share:** edit it in `cli/template/shared/`. A line that differs by language ends in `<!-- when: language=luau -->` or `<!-- when: language=typescript -->` (`# when: language=…` in a file where `#` starts a comment), and only that language's copy has it, without the mark. `.gitattributes`, `.editorconfig` and `.env.example` stay in each base, alike.
