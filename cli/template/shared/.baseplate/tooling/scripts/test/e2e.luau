@@ -32,10 +32,7 @@ local function startGame(side: Side)
 	end
 	startScripts(game:GetService("ReplicatedFirst"), side)
 	startScripts(ReplicatedStorage, side)
-	local playerScripts = Players.LocalPlayer:WaitForChild("PlayerScripts")
-	for _, child in game:GetService("StarterPlayer").StarterPlayerScripts:GetChildren() do
-		child:Clone().Parent = playerScripts
-	end
+	startScripts(Players.LocalPlayer:WaitForChild("PlayerScripts"), side)
 end
 
 local function waitFor<T>(what: string, check: () -> T?, seconds: number?): T

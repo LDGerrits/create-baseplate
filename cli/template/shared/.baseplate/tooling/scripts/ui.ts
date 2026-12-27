@@ -116,21 +116,15 @@ if (story !== -1) {
 	}
 	const scene = JSON.parse(fs.readFileSync(path.join(dir, "scene.json"), "utf8")) as {
 		diagnostics: {
-			output?: { kind: string; message: string; time: number }[] | Record<string, never>;
-			unavailableFonts?: string[] | Record<string, never>;
+			output: { kind: string; message: string; time: number }[];
+			unavailableFonts?: string[];
 		};
 		nodes?: { class: string; name: string; path: string }[];
 	};
-	// r-interface writes an empty list as an empty object.
-	const { output, unavailableFonts } = scene.diagnostics;
-	const lines = Array.isArray(output) ? output : [];
-	if (Array.isArray(unavailableFonts)) sayNoText(unavailableFonts);
+	const { output: lines, unavailableFonts = [] } = scene.diagnostics;
+	if (unavailableFonts.length > 0) sayNoText(unavailableFonts);
 	for (const line of lines) {
-		// r-interface's hint names a tool of its own repo; the node list below says the same here.
-		const message = told(
-			line.message.replace(/; `node cli\/inspect\.mjs tree <render dir>` lists the node paths$/, ""),
-		);
-		console.log(`[${line.time.toFixed(2)}s] ${line.kind === "print" ? "" : `${line.kind}: `}${message}`);
+		console.log(`[${line.time.toFixed(2)}s] ${line.kind === "print" ? "" : `${line.kind}: `}${told(line.message)}`);
 	}
 	console.log(`Picture: ${shown(path.join(dir, "render.png"))}`);
 	const profile = path.join(dir, "profile", "summary.txt");
@@ -220,15 +214,12 @@ function raisedIn(record: SweepRecord): string[] {
 	let warnings = (record.warningMessages ?? []).map(String);
 	try {
 		const scene = JSON.parse(fs.readFileSync(path.join(OUT, record.out, "scene.json"), "utf8")) as {
-			diagnostics?: { output?: unknown };
+			diagnostics: { output: { kind: string; message: string }[] };
 		};
-		const output = scene.diagnostics?.output;
-		if (Array.isArray(output)) {
-			const lines = output as { kind: string; message: string }[];
-			const of = (kind: string) => lines.filter((line) => line.kind === kind).map((line) => line.message);
-			errors = of("error");
-			warnings = of("warn");
-		}
+		const { output } = scene.diagnostics;
+		const of = (kind: string) => output.filter((line) => line.kind === kind).map((line) => line.message);
+		errors = of("error");
+		warnings = of("warn");
 	} catch {}
 	// React warns of an error before it raises it again.
 	return [

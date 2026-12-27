@@ -7,7 +7,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { contactSheet, readPng, writePng } from "../lib/contact-sheet.ts";
 import { PROFILESTORE_NOISE, silent } from "../lib/engine.ts";
-import { FLAGS, flagFor, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
+import { FLAGS, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
 import { leftOutReport, type NotDrawn } from "../lib/left-out.ts";
 import {
@@ -122,7 +122,7 @@ if (window) {
 
 // The pictures this run takes again; another run's stay, as someone may still look at them.
 const taken = actions.flatMap((action) => (action.do === "shot" ? [action.name] : []));
-for (const name of [...taken.map((name) => `${name}.png`), "end.png", "all.png", "replay.png", "flag"])
+for (const name of [...taken.map((name) => `${name}.png`), "end.png", "all.png", "replay.png"])
 	fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const withSources = sourceNamer(scriptsOf(project));
@@ -143,7 +143,8 @@ interface Reply extends Eval {
 	evals?: Eval[];
 	time?: number;
 	same?: boolean;
-	output?: { lines: { kind: string; message: string; side?: string; trace?: string }[] };
+	/** The reply's last 5000 lines, and how many came before them. */
+	output?: { lines: { kind: string; message: string; side?: string; trace?: string }[]; skipped: number };
 	times?: { notDrawn?: NotDrawn } | null;
 }
 
@@ -154,9 +155,7 @@ const windows =
 		: undefined;
 const forInterface = windows?.path ?? ((file: string) => path.resolve(file));
 const session =
-	moment === undefined
-		? [project, "--viewport", viewport]
-		: ["--replay", flagFor(moment, forInterface(process.cwd()), path.join(OUT, "flag")), "--session"];
+	moment === undefined ? [project, "--viewport", viewport] : ["--replay", moment, "--rojo", project, "--session"];
 const player = spawn(windows?.exe ?? "r-interface", ["play", ...session, "--headless", "--out", OUT], {
 	env: windows?.env ?? process.env,
 });
@@ -196,16 +195,14 @@ readline.createInterface({ input: player.stdout }).on("line", (line) => {
 });
 
 const endedEvals = new Map<number, Eval>();
-// r-interface keeps only a reply's last 5000 lines, and doesn't say when it lost some.
-const REPLY_LINES = 5000;
 
 function report(reply: Reply) {
 	time = reply.time ?? time;
 	for (const ended of reply.evals ?? []) if (ended.id !== undefined) endedEvals.set(ended.id, ended);
-	const lines = reply.output?.lines ?? [];
-	if (lines.length >= REPLY_LINES) {
+	const { lines, skipped } = reply.output ?? { lines: [], skipped: 0 };
+	if (skipped > 0) {
 		failed = true;
-		console.log("✗ the game printed too much to show it all, and an earlier error may be among what's lost");
+		console.log(`✗ the game printed too much: ${skipped} earlier lines are lost, and an error may be among them`);
 	}
 	for (const { kind, side, message, trace } of lines) {
 		if (PROFILESTORE_NOISE.test(message)) continue;
@@ -246,7 +243,7 @@ function send(command: object): Promise<Reply> {
 	return read();
 }
 
-// In half seconds, so that a game which prints a lot stays under REPLY_LINES.
+// In half seconds, so that a game which prints a lot loses no lines.
 async function step(seconds: number, events: object[] = []) {
 	let frames = Math.max(1, Math.round(seconds * 60));
 	for (let first = true; frames > 0; first = false, frames -= 30) {
@@ -493,7 +490,7 @@ if (actions.length > 0 && actions.at(-1)?.do !== "shot") await shoot("end");
 // The game, or an action, may have made ground since.
 if (falls && (await evaluate("client", FALLS))?.[0] === true)
 	console.log(
-		"! the player falls, as nothing is under them: offline there is no terrain and no map kept in Studio, only the parts the game's files and code make",
+		"! the player falls, as nothing is under them: offline nobody stands on terrain, and a map kept in Studio isn't there, only the parts the game's files and code make",
 	);
 const { times } = await send({ cmd: "stats" });
 quitting = true;

@@ -371,7 +371,7 @@ function tryEngineSpecs(): number {
 }
 
 /**
- * r-engine profiles only the client of a client and server pair (r-engine#161), so the test's server runs once
+ * r-engine profiles only the client of a client and server pair, so the test's server runs once
  * more, alone. What a client asks of it is missing there, and a test that waits for that stops early.
  */
 function profileServer(test: string) {
