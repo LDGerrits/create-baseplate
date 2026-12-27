@@ -1,5 +1,11 @@
 # create-baseplate
 
+## 0.15.3
+
+### Patch Changes
+
+- 7fcef0d: `mise run install` puts the commit hook back to each checkout's own after Claude Code has made a worktree. That has git run the main checkout's hooks everywhere, and `mise run doctor` then said that commits weren't checked, with a fix that did nothing.
+
 ## 0.15.2
 
 ### Patch Changes
