@@ -73,8 +73,16 @@ export function compiledCommit(root: string, ref: string, { dir, tsconfig }: Pla
 		const game = path.join(tree, run("git", ["rev-parse", "--show-prefix"], root));
 		fs.symlinkSync(path.join(root, "node_modules"), path.join(game, "node_modules"), "junction");
 		try {
-			const worldTypes = path.join(root, ".baseplate/tooling/scripts/world-types.ts");
-			if (fs.existsSync(worldTypes)) run(process.execPath, [worldTypes], path.join(game, dir));
+			const scripts = path.resolve(import.meta.dirname, "../scripts");
+			// mise reads the copy's mise.toml only when it's trusted, and shouldn't install the tools of that time.
+			const trusted = [process.env.MISE_TRUSTED_CONFIG_PATHS, temporary].filter(Boolean).join(path.delimiter);
+			run(process.execPath, [path.join(scripts, "own-task.ts"), "generate:before"], game, {
+				MISE_TRUSTED_CONFIG_PATHS: trusted,
+				MISE_TASK_RUN_AUTO_INSTALL: "false",
+			});
+			for (const script of ["game-project.ts", "world-types.ts"])
+				if (fs.existsSync(path.join(scripts, script)))
+					run(process.execPath, [path.join(scripts, script)], path.join(game, dir));
 			run(
 				"sloptor",
 				["build", "-p", tsconfig, "--rojo", path.join(dir, "default.project.json"), "--includePath", "include"],
@@ -85,7 +93,10 @@ export function compiledCommit(root: string, ref: string, { dir, tsconfig }: Pla
 		}
 		// Sloptor notes the temporary folder and the time in this file.
 		const out = path.join(game, tsOption(game, tsconfig, "outDir", "out"));
-		git("add", "--force", "--", out, ":(exclude)*rbxts.copyfiles.json");
+		// The project files too: the code of that time is mounted where it was then.
+		const projects = fs.readdirSync(path.join(game, dir)).filter((file) => file.endsWith(".project.json"));
+		const added = [out, ...projects.map((file) => path.join(game, dir, file))];
+		git("add", "--force", "--", ...added, ":(exclude)*rbxts.copyfiles.json");
 		return git("commit-tree", git("write-tree"), "-p", commit, "-m", `${ref}, compiled`);
 	} finally {
 		fs.rmSync(temporary, { recursive: true, force: true });
