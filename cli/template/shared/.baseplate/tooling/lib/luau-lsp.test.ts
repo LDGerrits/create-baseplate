@@ -19,6 +19,11 @@ test("analyzes through a link without other letters on Windows, and in the folde
 	fs.rmSync(link);
 	fs.symlinkSync(path.join(dir, "gone"), link, "junction");
 	assert.equal(fs.realpathSync(analyzeFolder(game, "win32", dir)), fs.realpathSync(game));
+	// Windows makes a junction as an empty folder first, and an ended run may have left it at that.
+	fs.rmSync(link);
+	fs.mkdirSync(link);
+	assert.equal(fs.realpathSync(analyzeFolder(game, "win32", dir)), fs.realpathSync(game));
+	assert.deepEqual(fs.readdirSync(path.dirname(link)), [path.basename(link)], "nothing else is left there");
 	fs.rmSync(dir, { recursive: true, force: true });
 });
 

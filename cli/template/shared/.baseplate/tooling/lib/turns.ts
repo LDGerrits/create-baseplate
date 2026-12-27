@@ -37,7 +37,11 @@ function before(folder: string, asked: number): number[] {
 		if (!Number.isInteger(pid) || pid === process.pid) continue;
 		const file = path.join(folder, name);
 		if (!isLive(file, pid)) {
-			fs.rmSync(file, { force: true });
+			try {
+				fs.rmSync(file, { force: true });
+			} catch {
+				// On Windows another process that waits may be removing it.
+			}
 			continue;
 		}
 		let at = 0;
