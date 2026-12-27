@@ -247,13 +247,21 @@ export function hooksCheck(host: DoctorHost): Check | undefined {
 	}
 	if (prefix.stdout.trim() !== "")
 		return ok("hooks", "The game isn't at the root of its repository, so it sets no commit hook");
-	const hooks = hooksOf(git(host, "config", "--get", "core.hooksPath").stdout.trim(), host.root, host.mainRoot);
+	const hooksPath = git(host, "config", "--get", "core.hooksPath").stdout.trim();
+	const hooks = hooksOf(hooksPath, host.root, host.mainRoot);
 	if (hooks === "own") return ok("hooks", "The commit hook runs the check");
 	if (hooks === "main") {
 		return warn(
 			"hooks",
 			`Commits in this worktree run the hooks of the main checkout (${host.mainRoot}), and not its own.`,
 			"mise run install",
+		);
+	}
+	if (hooksPath !== "") {
+		return warn(
+			"hooks",
+			`Git runs the hooks in ${hooksPath}, so Baseplate's commit hook doesn't check commits.`,
+			"git config core.hooksPath .githooks",
 		);
 	}
 	return warn("hooks", "The commit hook isn't set up in this clone, so commits aren't checked.", "mise run install");
