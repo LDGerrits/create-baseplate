@@ -39,7 +39,7 @@ Rojo 7.7 crashes when a folder it serves is deleted. A newer one doesn't, but rb
 - `play` moves the character from the server for `touch`. Walked by its client, it fired `Touched` on the client and never on the server.
 - `play` refuses a click a player couldn't make, and doesn't scroll by itself. Both would hide a problem the player does have.
 - `play` refuses `client` code that requires from `StarterPlayerScripts`, and `where` prints the player's copy first. The original is a second module with a state of its own: calls on it do nothing in the game, without an error.
-- `ui diff` compiles a roblox-ts game's ref in a temporary folder, and gives r-interface a commit on no branch that also holds `out/`. r-interface takes today's file for one the ref lacks, so with the ref itself both pictures were today's. Installing the ref's packages too would take longer than all the rest, for the few diffs across an update.
+- `ui diff` compiles a roblox-ts game's ref in a temporary folder, and gives r-interface a commit on no branch that also holds `out/` and the project files, which the ref's own `generate:before` may write. r-interface takes today's file for one the ref lacks, so with the ref itself both pictures were today's. Installing the ref's packages too would take longer than all the rest, for the few diffs across an update.
 - `render --script` keeps the map until the script has ended, since scripts read the ground.
 - On WSL the window runs r-interface's Windows build. WSL has no Linux driver for the graphics card, and the emulated one is about ten times slower. Without a window, Linux is as fast.
 
