@@ -30,11 +30,14 @@ mise run play "server local save = table.clone(require(game.ReplicatedStorage.Sh
 
 The paths are the starter's: `mise run where <file>` prints where yours are. A test of old saves belongs in a spec.
 
-**Change something as the game does**, through the same modules: `server` and `client` code gets the module the game is using, with its live state.
+**Change something as the game does**, through the same modules: `server` and `client` code that requires one by the path `mise run where <file>` prints gets the module the game is using, with its live state.
 
 ```sh
 mise run play "server require(game.ServerScriptService.store).store.addCoins('Player', 250)" "wait 0.5"
+mise run play "wait 1" "client return require(game.Players.LocalPlayer.PlayerScripts.store).store:getState()"
 ```
+
+A client's modules are in `Players.LocalPlayer.PlayerScripts`, where Roblox copies them when a player joins. `StarterPlayerScripts` holds the originals: requiring one of those would load a second module that the game never looks at, so `play` refuses it.
 
 **Hold a finger down.** `drag` presses, moves and lets go in one go. To see the screen halfway, or to hold still, do it in steps:
 
@@ -57,7 +60,7 @@ mise run render --script build/look.luau                # from four sides
 mise run render --script build/look.luau --moments 6    # six moments of what it does in a second
 ```
 
-The script puts what it builds in the Workspace or returns it, and requires the game's modules by their place in the game (`mise run where <file>` prints it): `return require(game.ReplicatedStorage.shared.tree).buildTree()`. Only what it builds is in the picture. `--seconds` gives a movement more time and `--view front` takes one side. `build/` stays out of git, so the script can too.
+The script puts what it builds in the Workspace or returns it, and requires the game's modules by their place in the game (`mise run where <file>` prints it): `return require(game.ReplicatedStorage.shared.tree).buildTree()`. No player has joined there, so a client module is still in `StarterPlayer.StarterPlayerScripts`. Only what it builds is in the picture. `--seconds` gives a movement more time and `--view front` takes one side. `build/` stays out of git, so the script can too.
 
 `mise run render` by itself pictures the map: see [World and Studio](/world-and-studio/).
 

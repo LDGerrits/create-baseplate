@@ -23,6 +23,12 @@ export const spawnSync = ((...args: Parameters<typeof node.spawnSync>) => {
 	return error ? { ...ran, error } : ran;
 }) as typeof node.spawnSync;
 
+/** The environment without a git hook's variables (GIT_DIR, GIT_INDEX_FILE), which would point git at another repository. */
+export const gitEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
+	...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+	...extra,
+});
+
 /**
  * Runs a program and gives what it wrote. One still running after `seconds` goes on by itself, also when this
  * process ends; `status` is then undefined.

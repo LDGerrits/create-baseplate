@@ -9,15 +9,31 @@ import path from "node:path";
 export function analyzeFolder(root: string, platform = process.platform, links = process.env.ProgramData): string {
 	if (platform !== "win32" || links === undefined || /^[\x20-\x7e]*$/.test(root)) return root;
 	const link = path.join(links, "baseplate", createHash("sha256").update(root).digest("hex").slice(0, 16));
-	if (fs.existsSync(link)) return link;
+	const leads = () => {
+		try {
+			return fs.realpathSync.native(link) === fs.realpathSync.native(root);
+		} catch {
+			return false;
+		}
+	};
+	if (leads()) return link;
 	fs.mkdirSync(path.dirname(link), { recursive: true });
+	// Windows makes a junction as an empty folder first, and steps that run at once ask for the same one: each makes
+	// its own, which gets the name they look for once it is done.
+	const made = `${link}-${process.pid}`;
+	fs.rmSync(made, { force: true });
+	fs.symlinkSync(root, made, "junction");
 	try {
-		fs.symlinkSync(root, link, "junction");
+		fs.renameSync(made, link);
 	} catch {
-		// Another run made it just now, or it leads to a folder that is gone.
-		if (fs.existsSync(link)) return link;
-		fs.rmSync(link, { force: true });
-		fs.symlinkSync(root, link, "junction");
+		if (leads()) {
+			fs.rmSync(made, { force: true });
+			return link;
+		}
+		// It leads to a folder that is gone, or is a junction that was never finished.
+		if (fs.lstatSync(link).isSymbolicLink()) fs.rmSync(link);
+		else fs.rmdirSync(link);
+		fs.renameSync(made, link);
 	}
 	return link;
 }

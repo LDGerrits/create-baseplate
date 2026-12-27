@@ -25,8 +25,8 @@ process.stdin.resume().on("end", () => process.exit(0));`;
 	child.stdout.on("data", (chunk: Buffer) => {
 		output += chunk.toString();
 	});
-	const says = async (text: string) => {
-		while (!output.includes(text)) await new Promise((resolve) => setTimeout(resolve, 10));
+	const says = async (text: string | RegExp) => {
+		while (output.search(text) === -1) await new Promise((resolve) => setTimeout(resolve, 10));
 	};
 	return { child, says, output: () => output };
 }
@@ -56,6 +56,19 @@ test("a ticket no process keeps, or an old one whose number another process has,
 	fs.utimesSync(other, old, old);
 	assert.equal(await takeTurn(folder, 1), false);
 	assert.deepEqual(fs.readdirSync(folder), [`${process.pid}`]);
+});
+
+test("a ticket that can't be removed gives nobody a turn early", async () => {
+	const folder = path.join(root, "stuck");
+	const owner = taker(folder, 1);
+	await owner.says("goes false");
+	// Windows refuses to delete a file that another process is deleting. A folder is refused everywhere.
+	fs.mkdirSync(path.join(folder, "999999"));
+	const next = taker(folder, 1);
+	await next.says(/waits|goes/);
+	assert.doesNotMatch(next.output(), /goes/);
+	owner.child.stdin.end();
+	await next.says("goes true");
 });
 
 test("a folder it can't make lets it go", async () => {

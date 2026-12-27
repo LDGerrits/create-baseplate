@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { gitEnv } from "./world-merge.ts";
+import { gitEnv } from "../lib/spawn.ts";
 import { worldPlace } from "./world-place.ts";
 import {
 	compiledMounts,

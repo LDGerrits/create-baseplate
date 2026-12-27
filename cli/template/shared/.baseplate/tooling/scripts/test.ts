@@ -1,6 +1,6 @@
 // A run fails on a non-zero exit, on any script error (r-engine counts errors from scripts other than the
-// harness without failing the run), on reaching an engine member r-engine doesn't emulate, and, for an
-// end-to-end test, when it never ends. With --engine-specs it runs each *.engine.spec alone
+// harness without failing the run), on reaching an engine member r-engine doesn't emulate, and when the
+// specs or an end-to-end test never end. With --engine-specs it runs each *.engine.spec alone
 // instead, to say which pass in r-engine now, and fails none. With --profile it runs the end-to-end tests
 // alone, and says where the profiles of each one's client and server are.
 import fs from "node:fs";
@@ -44,6 +44,8 @@ import {
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
 // test that never finishes. A timer longer than this is tested in a spec, with the time passed in.
 const E2E_SECONDS = 300;
+/** For all specs that share an engine. The harness ends a run where no test has started for a minute. */
+const SPEC_SECONDS = 3600;
 type Side = "client" | "server";
 const profileOf = (file: string, side: Side) => path.join("build", "profile", path.basename(file, ".luau"), side);
 const profiling = (file: string, side: Side) => ["--profile", "work,alloc", "--profile-out", profileOf(file, side)];
@@ -52,6 +54,8 @@ interface Run {
 	name: string;
 	harness: string;
 	args: string[];
+	/** The simulated time it gets. */
+	seconds: number;
 	/** An end-to-end test's own file. */
 	test?: string;
 }
@@ -105,6 +109,7 @@ if (hasSpecs && model.jest === undefined) {
 const jestRun = (name: string, context: TestArgs): Run => ({
 	name,
 	harness: path.join(import.meta.dirname, "test/jest.luau"),
+	seconds: SPEC_SECONDS,
 	args: [
 		"--run-context",
 		"server",
@@ -114,8 +119,6 @@ const jestRun = (name: string, context: TestArgs): Run => ({
 		"4",
 		"--physics",
 		"on",
-		"--seconds",
-		"60",
 		"--context",
 		JSON.stringify({ ...context, jest: model.jest, roots: model.testRoots }),
 	],
@@ -134,6 +137,7 @@ const e2eRun = (test: string, args: string[]): Run => ({
 	name: `e2e/${path.basename(test, ".luau")}`,
 	harness: path.join(import.meta.dirname, "test/e2e.luau"),
 	test,
+	seconds: E2E_SECONDS,
 	args: [
 		"--mount",
 		`ReplicatedStorage/${mountedAs(test)}=${test}`,
@@ -143,8 +147,6 @@ const e2eRun = (test: string, args: string[]): Run => ({
 		"play",
 		"--physics",
 		"on",
-		"--seconds",
-		String(E2E_SECONDS),
 		...args,
 	],
 });
@@ -219,6 +221,8 @@ interface Outcome {
 	problems: string[];
 	unemulated: string[];
 	neverDone: boolean;
+	/** Where the specs were when their run ended without Jest. */
+	stuck?: ReturnType<typeof lastSpec>;
 	/** What each spec cost, by its path in the game. */
 	work: Map<string, number>;
 	seconds: string;
@@ -236,7 +240,8 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 		id: run.name,
 		args: [
 			...["--rojo", project, "--load-string", "--harness", run.harness],
-			...["--max-wall-seconds", `${limitOf(run)}`, "--max-script-timeouts", "1", ...run.args],
+			...["--seconds", `${run.seconds}`, "--max-wall-seconds", `${limitOf(run)}`, "--max-script-timeouts", "1"],
+			...run.args,
 		],
 	}));
 	const limit = runs.reduce((sum, run) => sum + limitOf(run), 0);
@@ -258,8 +263,9 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 		const { code = 1, wallSeconds = 0, error, summary: given } = results[index] ?? {};
 		const summary = given ?? { status: "error", failure: error ?? "r-engine gave no summary", errors: 0 };
 		const [output, work] = withoutWork(summary.output ?? []);
-		const neverDone =
-			run.test !== undefined && summary.status !== "error" && !output.some((line) => line.message === "@done");
+		const ended =
+			run.test === undefined ? jestCounts(output) !== undefined : output.some((line) => line.message === "@done");
+		const neverDone = summary.status !== "error" && !ended;
 		const unemulated = (summary.unemulated ?? []).map((u) =>
 			u.first === null ? u.member : `${u.member} at ${withSources(u.first.replace(/^\[string "(.+)"\]/, "$1"))}`,
 		);
@@ -268,7 +274,10 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 			summary.errors > 0 && (summary.errors === 1 ? "a script error" : `${summary.errors} script errors`),
 			unemulated.length > 0 &&
 				`reached what r-engine doesn't emulate (${unemulated.join(", ")}); test that in a *.engine.spec`,
-			neverDone && `the test didn't end in its ${E2E_SECONDS} simulated seconds`,
+			neverDone &&
+				(run.test === undefined
+					? "Jest didn't end, so the specs have no result"
+					: `the test didn't end in its ${run.seconds} simulated seconds`),
 		].filter((problem): problem is string => typeof problem === "string");
 		if (code !== 0 && problems.length === 0) problems.push(`r-engine exited ${code}`);
 		const capped = code === UNFINISHED || /reached its wall-clock cap/.test(`${error}${summary.failure}`);
@@ -280,6 +289,7 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 			problems,
 			unemulated,
 			neverDone,
+			stuck: neverDone && run.test === undefined ? lastSpec(output) : undefined,
 			work,
 			seconds: wallSeconds.toFixed(2),
 			unfinished,
@@ -309,6 +319,8 @@ function together(outcomes: Outcome[]): Outcome[] {
 			},
 			problems: all((one) => one.problems),
 			unemulated: all((one) => one.unemulated),
+			neverDone: shared.some((one) => one.neverDone),
+			stuck: shared.find((one) => one.stuck !== undefined)?.stuck,
 			seconds: Math.max(...shared.map((one) => Number(one.seconds))).toFixed(2),
 			unfinished: failed.length === 0 ? wrong[0]?.unfinished : undefined,
 			at: (shared.find((one) => lead !== undefined && one.output.includes(lead)) ?? wrong[0] ?? first).output,
@@ -403,7 +415,7 @@ pass(
 		return run.name === JEST && sound ? passedSpecs(output) : [];
 	}),
 );
-for (const { run, output, summary, problems, neverDone, seconds, unfinished, at } of together(outcomes)) {
+for (const { run, output, summary, problems, neverDone, stuck, seconds, unfinished, at } of together(outcomes)) {
 	const counts = jestCounts(output);
 	// Tests a name filter leaves out count as skipped in the total, so count what ran.
 	ran += counts ? counts.passed + counts.failed : 1;
@@ -428,6 +440,8 @@ for (const { run, output, summary, problems, neverDone, seconds, unfinished, at 
 	const frames = (text = "") => named(ownFrames(plain(text)).trimStart());
 	const lead = causeIn(output) ?? waitIn(output);
 	const side = (line: EngineLine) => (line.side ? `[${line.side}] ` : "");
+	const ranIn = ({ spec, test }: { spec: string; test: string }) =>
+		`${sourceOf(scripts.get(spec) ?? spec)}, ${test === "" ? "as it loaded" : `in the test "${test}"`}; the tests after it didn't run.`;
 	console.log(`✗ ${run.name}: ${told(headline(output, problems))}`);
 	if (lead !== undefined) {
 		const [, ...more] = lead.message.split("\n");
@@ -436,12 +450,7 @@ for (const { run, output, summary, problems, neverDone, seconds, unfinished, at 
 		if (LOOPED.test(lead.message)) {
 			console.log(`  ${LOOP_ADVICE}`);
 			const last = lastSpec(at);
-			if (last !== undefined && NOT_OURS.test(lead.message)) {
-				const during = last.test === "" ? "as it loaded" : `in the test "${last.test}"`;
-				console.log(
-					`  It ran in ${sourceOf(scripts.get(last.spec) ?? last.spec)}, ${during}; the tests after it didn't run.`,
-				);
-			}
+			if (last !== undefined && NOT_OURS.test(lead.message)) console.log(`  It ran in ${ranIn(last)}`);
 		}
 	}
 	const followed = new Set([lead?.message]);
@@ -465,6 +474,14 @@ for (const { run, output, summary, problems, neverDone, seconds, unfinished, at 
 		console.log(
 			`  It waits for modules that never come, compiled from: ${missing.join(", ")}\n  ${staleOutput(model)}`,
 		);
+	if (run.test === undefined && neverDone) {
+		if (stuck !== undefined) console.log(`  It stopped in ${ranIn(stuck)}`);
+		console.log(
+			stuck?.test === ""
+				? "  Jest has no limit for a spec that waits as it loads: what it waits for there never comes."
+				: "  A test gets a minute of simulated time, and all that share an engine an hour: pass the time in (`now`), or call what the timer calls, rather than waiting for it. Running them again won't help, as simulated time is the same on every machine.",
+		);
+	}
 	const waited = causeIn(output) === undefined && (lead !== undefined || (summary.errors === 0 && neverDone));
 	if (run.test !== undefined && waited) {
 		if (neverDone)

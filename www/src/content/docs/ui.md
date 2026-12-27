@@ -18,6 +18,8 @@ mise run ui diff HEAD --story <path>                      # before and after you
 
 Your agent looks at these pictures to check what it built, on any screen size, without opening Studio. The check runs every story too, without a picture.
 
+`diff` takes any git ref in place of `HEAD`, and compiles a TypeScript game as it was there. Both pictures use the packages installed now, so it doesn't show what a package update changed. A story the ref doesn't have yet has no before, and `diff` says so.
+
 To see what a component costs, add `--profile work,alloc`: it writes where the script time went, from mounting the story to its picture.
 
 ## Sizes

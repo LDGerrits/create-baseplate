@@ -48,6 +48,19 @@ test("what play can't do is said, not guessed", () => {
 	assert.match(parseAction("dance") as string, /"key W 1\.5"/);
 });
 
+test("client code can't require the modules a player only has a copy of", () => {
+	const refused = parseAction("client return require(game.StarterPlayer.StarterPlayerScripts.store).store:getState()");
+	assert.match(refused as string, /game\.Players\.LocalPlayer\.PlayerScripts/);
+	const character = parseAction("client require(game.StarterPlayer.StarterCharacterScripts.Run).stop()");
+	assert.match(character as string, /game\.Players\.LocalPlayer\.Character/);
+	for (const fine of [
+		"client return require(game.Players.LocalPlayer.PlayerScripts.store)",
+		"client return #game.StarterPlayer.StarterPlayerScripts:GetChildren()",
+		"server return require(game.StarterPlayer.StarterPlayerScripts.store)",
+	])
+		assert.equal(typeof parseAction(fine), "object", fine);
+});
+
 test("a click's target can't break out of its Luau string", () => {
 	assert.match(findGui('a"\\b'), /local want = "a\\"\\\\b"\n/);
 });

@@ -3,8 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { spawnSync } from "../lib/spawn.ts";
-import { gitEnv } from "./world-merge.ts";
+import { gitEnv, spawnSync } from "../lib/spawn.ts";
 
 const SCRIPTS = import.meta.dirname;
 

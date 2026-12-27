@@ -48,6 +48,16 @@ export const mounted = (instance: string) =>
 		.replace(/^Players\.[^.]+\.Backpack\./, "StarterPack.")
 		.replace(/^Workspace\.[^.]+\./, "StarterPlayer.StarterCharacterScripts.");
 
+/** Where each player's copy of it is, for a script that a running game has only copies of. */
+export const copied = (instance: string) => {
+	const to = instance
+		.replace(/^StarterPlayer\.StarterPlayerScripts\./, "Players.LocalPlayer.PlayerScripts.")
+		.replace(/^StarterPlayer\.StarterCharacterScripts\./, "Players.LocalPlayer.Character.")
+		.replace(/^StarterGui\./, "Players.LocalPlayer.PlayerGui.")
+		.replace(/^StarterPack\./, "Players.LocalPlayer.Backpack.");
+	return to === instance ? undefined : to;
+};
+
 const shown = (file: string) => path.relative(process.env.ROOT ?? process.cwd(), path.resolve(file));
 
 /** Puts the source file and line after every `Instance.Path:line` in the text, through a source map where one exists. */

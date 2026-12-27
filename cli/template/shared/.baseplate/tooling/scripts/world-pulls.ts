@@ -5,7 +5,8 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { equal, gitEnv, isObject, type Json } from "./world-merge.ts";
+import { gitEnv } from "../lib/spawn.ts";
+import { equal, isObject, type Json } from "./world-merge.ts";
 
 export const PULLS = ".baseplate/pulls";
 
