@@ -40,7 +40,7 @@ Before work in one of these areas, read its `.agents/skills/<name>/SKILL.md`: it
 Code in `src/` sits in three folders, one for the side it runs on, compiled to `out/` and mounted by Rojo on its service, so a file's path under its folder is its path in the game (`mise run where <file>` prints it):
 
 - `src/server/`: only on the server, never sent to clients: `ServerScriptService`. Rules, validation and secrets go here.
-- `src/client/`: only on the player's device: `StarterPlayerScripts`.
+- `src/client/`: only on the player's device: `StarterPlayerScripts`, copied into each player.
 - `src/shared/`: both: `ReplicatedStorage.shared`. It can't import `src/server/` or `src/client/` code; ESLint enforces the sides.
 
 `default.project.json` is written by hand and maps these folders and the packages; Rojo leaves alone the scripts you keep in Studio's `ServerScriptService` and `StarterPlayerScripts`, but where the map is in `world/`, syncing Studio's edits back stops on one, since syncback would drop it: move it into `src/server/` or `src/client/`.

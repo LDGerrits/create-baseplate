@@ -120,6 +120,8 @@ return function(filter: Filter)
 		print(`@work {HttpService:JSONEncode(work)}`)
 	end
 	local results = result.results
+	-- What the tests left running has a minute to fail in; then r-engine ends the run.
+	task.delay(60, print, "@done")
 	print(
 		("@jest %d passed, %d failed, %d total"):format(
 			results.numPassedTests,

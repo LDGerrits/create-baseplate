@@ -1,7 +1,9 @@
 // Prints where a source file is in the place: the folder the project file mounts it in, the instance
-// it becomes and the side it runs on: `node .baseplate/tooling/scripts/where.ts <file>...`.
+// it becomes and the side it runs on. A script that each player gets a copy of is named by that copy, since requiring
+// the original loads a second module, whose state the game never sees: `node .baseplate/tooling/scripts/where.ts <file>...`.
 import path from "node:path";
 import { gameModel, gameRoot, mountOfFile } from "../lib/game.ts";
+import { copied } from "../lib/trace.ts";
 
 const root = gameRoot();
 const model = gameModel(root);
@@ -21,8 +23,11 @@ for (const given of files) {
 		status = 1;
 		continue;
 	}
+	const instance = found.instance.join(".");
+	const copy = copied(instance);
+	const original = copy === undefined ? "" : `each player's copy of ${instance}, `;
 	console.log(
-		`${file}: ${found.instance.join(".")} (${found.mount.side}, mounted from ${found.mount.path} on ${found.mount.instance.join(".")})`,
+		`${file}: ${copy ?? instance} (${found.mount.side}, ${original}mounted from ${found.mount.path} on ${found.mount.instance.join(".")})`,
 	);
 }
 process.exit(status);

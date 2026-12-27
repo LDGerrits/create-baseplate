@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ENGINE_SECONDS, runEngine, silent, stoppedEarly } from "../lib/engine.ts";
 import { gameProjectOf, gameRoot, gameSettings, languageOf, tsOption } from "../lib/game.ts";
+import { commitOf, compiledCommit, holds } from "../lib/git-ref.ts";
 import { foldPackageFrames, scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { looksAtAll, modulesRun, noteLooked, passesOf } from "../lib/unchanged.ts";
 import { UNFINISHED } from "../lib/unfinished.ts";
@@ -79,8 +80,23 @@ if (story !== -1) {
 	const suffix = state === "" ? "" : `-${createHash("sha1").update(state).digest("hex").slice(0, 8)}`;
 	const dir = `build/ui-${diff ? "diff" : "try"}/${name}${suffix}`;
 	fs.rmSync(dir, { recursive: true, force: true });
+	let before = "";
+	if (diff) {
+		try {
+			const inPlace = { dir: path.relative(gameRoot(), process.cwd()) || ".", tsconfig };
+			before = typescript ? compiledCommit(gameRoot(), ref, inPlace) : commitOf(gameRoot(), ref);
+			// r-interface takes today's file for one the ref doesn't have, and would find no difference.
+			if (!holds(gameRoot(), before, path.relative(gameRoot(), compiled)))
+				throw new Error(
+					`${given} isn't in ${ref}, so there is no before to compare it with. Picture it as it is now: mise run ui --story ${given}`,
+				);
+		} catch (error) {
+			console.log(`✗ ${(error as Error).message}`);
+			process.exit(1);
+		}
+	}
 	const command = diff
-		? ["diff", "--git-ref", ref, "--story", compiled, "--out", dir, ...others]
+		? ["diff", "--git-ref", before, "--story", compiled, "--out", dir, ...others]
 		: ["render", "--story", compiled, "--dir", dir, "--time", "1", ...others];
 	const run = runEngine("r-interface", [...command, "--rojo", GAME_PROJECT, ...viewport]);
 	const ended = stoppedEarly(run, "the story");

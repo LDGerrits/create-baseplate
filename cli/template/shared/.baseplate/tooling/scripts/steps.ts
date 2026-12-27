@@ -23,7 +23,7 @@ import {
 } from "../lib/fingerprint.ts";
 import { filesIn, type GameModel, gameModel, gameRoot } from "../lib/game.ts";
 import { type Known, readCheckKnown, readCheckOff, turnedOffSinceCommit } from "../lib/rules.ts";
-import { spawnSync, spawn as start } from "../lib/spawn.ts";
+import { gitEnv, spawnSync, spawn as start } from "../lib/spawn.ts";
 import { inTurn, takeMachineTurn, takeTurn } from "../lib/turns.ts";
 import { looksAtAll, recordFullPass } from "../lib/unchanged.ts";
 import { UNFINISHED } from "../lib/unfinished.ts";
@@ -418,6 +418,9 @@ export async function runCheck(model: GameModel, steps: Step[], options: CheckOp
 				resolve({ ok: code === 0, code: code ?? undefined, output, seconds: (performance.now() - since) / 1000 });
 			const child = spawn(command, args, {
 				cwd: ROOT,
+				// In a linked worktree a commit hook's GIT_INDEX_FILE is an absolute path, so the repositories that the
+				// tests make would write to this one's index.
+				env: step.ownTests ? gitEnv() : process.env,
 				stdio: [step.warm === undefined ? "ignore" : "pipe", "pipe", "pipe"],
 			});
 			// A warm step that already exited (its startup failed) has no input left to write to.

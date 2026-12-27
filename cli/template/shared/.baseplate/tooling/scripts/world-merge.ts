@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import spawn from "cross-spawn";
+import { gitEnv } from "../lib/spawn.ts";
 import { tidyWorld } from "./world-tidy.ts";
 
 export type Run = (
@@ -9,12 +10,6 @@ export type Run = (
 	args: string[],
 	options?: { cwd?: string; env?: NodeJS.ProcessEnv },
 ) => { status: number | null; stdout: string; stderr: string };
-
-/** The environment without a git hook's variables (GIT_DIR, GIT_INDEX_FILE), which would point git at another repository. */
-export const gitEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
-	...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-	...extra,
-});
 
 // cross-spawn runs an executable (git, rbx-merge, rojo, lune) without a shell, and on Windows an npm
 // .cmd shim (forge) through cmd with each argument quoted, so a path with a space reaches it whole.

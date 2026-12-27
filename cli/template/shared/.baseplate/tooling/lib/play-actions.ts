@@ -29,7 +29,8 @@ export const ACTIONS = `  "wait 2"              let 2 seconds of the game pass
   "shot shop"           save a picture, as build/play/shop.png: it stays until a run takes shop
                         again, while every run replaces end.png and all.png
   "server <code>"       run Luau on the server and print what it returns; it can wait
-  "client <code>"       the same on the client`;
+  "client <code>"       the same on the client; the client's modules that the game is using are in
+                        game.Players.LocalPlayer.PlayerScripts`;
 
 const seconds = (text: string) => {
 	const value = Number(text);
@@ -84,7 +85,13 @@ export function parseAction(argument: string): Action | string {
 				: wrong("a picture's name is letters, digits, - and _");
 		case "server":
 		case "client":
-			return rest === "" ? wrong("give the Luau to run") : { do: "eval", side: verb, source: rest };
+			if (rest === "") return wrong("give the Luau to run");
+			// It would load a second module, with a state of its own, and nothing would say so.
+			if (verb === "client" && /\brequire\b/.test(rest) && /\bStarter(Player|Character)Scripts\b/.test(rest))
+				return wrong(
+					"the running game doesn't use the modules in StarterPlayer, but each player's copy of them: require it from game.Players.LocalPlayer.PlayerScripts, as `mise run where <file>` prints it",
+				);
+			return { do: "eval", side: verb, source: rest };
 		default:
 			return wrong(`not something play can do. It can:\n${ACTIONS}`);
 	}

@@ -4,7 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { gitEnv, worldAt } from "./world-merge.ts";
+import { gitEnv } from "../lib/spawn.ts";
+import { worldAt } from "./world-merge.ts";
 import {
 	downloadPlace,
 	type Fetch,

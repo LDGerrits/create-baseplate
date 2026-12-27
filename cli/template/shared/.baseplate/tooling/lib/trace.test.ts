@@ -3,7 +3,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { foldPackageFrames, gameTrace, scriptsOf, sourceNamer } from "./trace.ts";
+import { copied, foldPackageFrames, gameTrace, mounted, scriptsOf, sourceNamer } from "./trace.ts";
+
+test("a player's copy of a script and the one it was copied from lead to each other", () => {
+	const store = "StarterPlayer.StarterPlayerScripts.store";
+	assert.equal(copied(store), "Players.LocalPlayer.PlayerScripts.store");
+	for (const original of [store, "StarterGui.Shop.Open", "StarterPack.Sword.Swing"])
+		assert.equal(mounted(copied(original) ?? ""), original);
+	assert.equal(copied("StarterPlayer.StarterCharacterScripts.Run"), "Players.LocalPlayer.Character.Run");
+	assert.equal(copied("ReplicatedStorage.shared.slices"), undefined);
+});
 
 test("an error's script is named by its file, on the server and in a player's copy", () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trace-"));
