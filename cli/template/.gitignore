@@ -127,6 +127,8 @@
 /*/base/.baseplate/tooling/scripts/errors.test.ts
 /*/base/.baseplate/tooling/scripts/errors.ts
 /*/base/.baseplate/tooling/scripts/game-project.ts
+/*/base/.baseplate/tooling/scripts/hooks-path.test.ts
+/*/base/.baseplate/tooling/scripts/hooks-path.ts
 /*/base/.baseplate/tooling/scripts/known.test.ts
 /*/base/.baseplate/tooling/scripts/known.ts
 /*/base/.baseplate/tooling/scripts/lint-files.test.ts
