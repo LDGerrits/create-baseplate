@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { languageOf } from "../lib/game.ts";
 import { spawnSync } from "../lib/spawn.ts";
+import { setHooksPath } from "./hooks-path.ts";
 import { installRbxMerge } from "./rbx-merge.ts";
 import { restoreLink } from "./restore-link.ts";
 import { registerStudioMcp } from "./studio-mcp.ts";
@@ -12,11 +13,10 @@ const run = (command: string, args: string[]) => spawnSync(command, args, { enco
 
 const prefix = run("git", ["rev-parse", "--show-prefix"]);
 if (prefix.status === 0 && prefix.stdout.trim() === "") {
-	const current = run("git", ["config", "--get", "core.hooksPath"]).stdout.trim();
-	if (current === "" || current === ".githooks") run("git", ["config", "core.hooksPath", ".githooks"]);
-	else
+	const others = setHooksPath(process.cwd());
+	if (others !== undefined)
 		console.warn(
-			`git's core.hooksPath is ${current}, so Baseplate's commit hook (.githooks) stays off. To use it: git config core.hooksPath .githooks`,
+			`git's core.hooksPath is ${others}, so Baseplate's commit hook (.githooks) stays off. To use it: git config core.hooksPath .githooks`,
 		);
 }
 

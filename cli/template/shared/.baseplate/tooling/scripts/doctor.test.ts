@@ -273,6 +273,19 @@ test("the commit hook is on when core.hooksPath is .githooks", () => {
 		"git config --get core.hooksPath": { stdout: ".githooks\n" },
 	});
 	assert.equal(hooksCheck(on.host)?.status, "ok");
+	const mainRoot = path.join(on.dir, "main");
+	write(on.root, ".githooks/pre-commit");
+	write(mainRoot, ".githooks/pre-commit");
+	const inFull = (checkout: string) =>
+		hooksCheck({
+			...on.host,
+			mainRoot,
+			run: (_, args) => ({ status: 0, stdout: args[0] === "config" ? path.join(checkout, ".githooks") : "" }),
+		});
+	assert.equal(inFull(on.root)?.status, "ok");
+	assert.deepEqual([inFull(mainRoot)?.status, inFull(mainRoot)?.fix], ["warn", "mise run install"]);
+	assert.match(inFull(mainRoot)?.message ?? "", /hooks of the main checkout/);
+	assert.match(inFull(on.dir)?.message ?? "", /isn't set up/);
 	const inside = setup({ "git rev-parse --show-prefix": { stdout: "game/\n" } });
 	assert.equal(hooksCheck(inside.host)?.status, "ok");
 });

@@ -40,4 +40,5 @@ The guard keeps an agent from an accident. It isn't a sandbox: code an agent wri
 ## Git
 
 - The commit hook stashes only for a partial commit, and leaves a stash it finds. Worktrees share the list, and git drops by position, so it could be another worktree's.
+- `mise run install` sets `core.hooksPath` back to `.githooks` when it holds our folder's full path. Claude Code writes that on making a worktree, into the config all checkouts share, and each would then run the hooks of the main checkout's branch.
 - The pre-push hook is ours and calls Git LFS's. LFS's own stops every push on a machine without LFS.
