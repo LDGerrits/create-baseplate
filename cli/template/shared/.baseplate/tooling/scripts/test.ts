@@ -44,8 +44,8 @@ import {
 // An end-to-end test runs on simulated time, so a long wait costs milliseconds: the limit only ends a
 // test that never finishes. A timer longer than this is tested in a spec, with the time passed in.
 const E2E_SECONDS = 300;
-/** Specs share an engine and wait one after another. Jest ends a test after 5 s, so only a long suite needs more. */
-const specSeconds = (files: number) => E2E_SECONDS + 30 * files;
+/** For all specs that share an engine. The harness ends a run where no test has started for a minute. */
+const SPEC_SECONDS = 3600;
 type Side = "client" | "server";
 const profileOf = (file: string, side: Side) => path.join("build", "profile", path.basename(file, ".luau"), side);
 const profiling = (file: string, side: Side) => ["--profile", "work,alloc", "--profile-out", profileOf(file, side)];
@@ -109,7 +109,7 @@ if (hasSpecs && model.jest === undefined) {
 const jestRun = (name: string, context: TestArgs): Run => ({
 	name,
 	harness: path.join(import.meta.dirname, "test/jest.luau"),
-	seconds: specSeconds(specFiles.length),
+	seconds: SPEC_SECONDS,
 	args: [
 		"--run-context",
 		"server",
@@ -221,7 +221,7 @@ interface Outcome {
 	problems: string[];
 	unemulated: string[];
 	neverDone: boolean;
-	/** Where the specs were when their time ran out. */
+	/** Where the specs were when their run ended without Jest. */
 	stuck?: ReturnType<typeof lastSpec>;
 	/** What each spec cost, by its path in the game. */
 	work: Map<string, number>;
@@ -276,7 +276,7 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 				`reached what r-engine doesn't emulate (${unemulated.join(", ")}); test that in a *.engine.spec`,
 			neverDone &&
 				(run.test === undefined
-					? `the specs didn't end in their ${run.seconds} simulated seconds`
+					? "Jest didn't end, so the specs have no result"
 					: `the test didn't end in its ${run.seconds} simulated seconds`),
 		].filter((problem): problem is string => typeof problem === "string");
 		if (code !== 0 && problems.length === 0) problems.push(`r-engine exited ${code}`);
@@ -475,11 +475,11 @@ for (const { run, output, summary, problems, neverDone, stuck, seconds, unfinish
 			`  It waits for modules that never come, compiled from: ${missing.join(", ")}\n  ${staleOutput(model)}`,
 		);
 	if (run.test === undefined && neverDone) {
-		if (stuck !== undefined) console.log(`  Their time ran out in ${ranIn(stuck)}`);
+		if (stuck !== undefined) console.log(`  It stopped in ${ranIn(stuck)}`);
 		console.log(
-			(stuck?.test ?? "") === ""
+			stuck?.test === ""
 				? "  Jest has no limit for a spec that waits as it loads: what it waits for there never comes."
-				: "  The tests that share an engine wait too long together: pass the time in (`now`), or call what the timer calls, rather than waiting for it. Running them again won't help, as simulated time is the same on every machine.",
+				: "  A test gets a minute of simulated time, and all that share an engine an hour: pass the time in (`now`), or call what the timer calls, rather than waiting for it. Running them again won't help, as simulated time is the same on every machine.",
 		);
 	}
 	const waited = causeIn(output) === undefined && (lead !== undefined || (summary.errors === 0 && neverDone));

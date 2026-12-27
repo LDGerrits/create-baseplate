@@ -84,14 +84,18 @@ export function parseAction(argument: string): Action | string {
 				? { do: "shot", name: rest || "shot" }
 				: wrong("a picture's name is letters, digits, - and _");
 		case "server":
-		case "client":
+		case "client": {
 			if (rest === "") return wrong("give the Luau to run");
 			// It would load a second module, with a state of its own, and nothing would say so.
-			if (verb === "client" && /\brequire\b/.test(rest) && /\bStarter(Player|Character)Scripts\b/.test(rest))
+			const [, original] = /\bStarter(Player|Character)Scripts\b/.exec(rest) ?? [];
+			if (verb === "client" && original !== undefined && /\brequire\b/.test(rest)) {
+				const copies = original === "Player" ? "PlayerScripts" : "Character";
 				return wrong(
-					"the running game doesn't use the modules in StarterPlayer, but each player's copy of them: require it from game.Players.LocalPlayer.PlayerScripts, as `mise run where <file>` prints it",
+					`the running game doesn't use the modules in StarterPlayer, but each player's copy of them: require it from game.Players.LocalPlayer.${copies}, as \`mise run where <file>\` prints it`,
 				);
+			}
 			return { do: "eval", side: verb, source: rest };
+		}
 		default:
 			return wrong(`not something play can do. It can:\n${ACTIONS}`);
 	}

@@ -20,12 +20,13 @@ local CONFIG = [[return {
 }]]
 
 -- Says which spec and test runs: a script that loops is stopped inside Jest, whose error names neither.
--- It also tells the harness, which notes what each spec costs.
+-- It also tells the harness, which notes what each spec costs and ends a run where nothing starts anymore.
 local SETUP = [[local JestGlobals = require(script.JestGlobals.Value)
 local spec = JestGlobals.expect.getState().testPath:GetFullName()
 print(`@spec {spec}\t`)
 script.Started:Invoke(spec)
 JestGlobals.beforeEach(function()
+	script.Started:Invoke(spec)
 	print(`@spec {spec}\t{JestGlobals.expect.getState().currentTestName}`)
 end)
 return nil]]
@@ -35,6 +36,9 @@ local ENGINE_CONFIG = [[return {
 	testMatch = { "**/*.engine.spec" },
 	testPathIgnorePatterns = { "ServerPackages" },
 }]]
+
+-- Jest ends a test after 5 seconds, but not a spec that waits as it loads.
+local QUIET_SECONDS = 60
 
 type Filter = {
 	jest: { string },
@@ -51,13 +55,26 @@ return function(filter: Filter)
 	local work: { [string]: number } = {}
 	local current: string?
 	local since = 0
+	local heard = os.clock()
 	local function started(spec: string?): nil
+		heard = os.clock()
+		if spec and spec == current then
+			return nil
+		end
 		local now = filter.WorkSeconds()
 		if current then
 			work[current] = now - since
 		end
 		current, since = spec, now
 		return nil
+	end
+
+	-- Once Jest is done, this is also how long what the tests left running has to fail in.
+	local function endWhenQuiet()
+		while os.clock() - heard < QUIET_SECONDS do
+			task.wait(1)
+		end
+		print("@done")
 	end
 
 	local leftOut: { string } = {}
@@ -100,6 +117,12 @@ return function(filter: Filter)
 		config.Parent = root
 	end
 
+	-- Without the setup file, nothing says that a test starts.
+	local hearsTests = globals ~= nil and not filter.engineSpecs
+	if hearsTests then
+		task.spawn(endWhenQuiet)
+	end
+
 	-- Jest is where the project file puts it, which the type checker can't follow, so it is loaded through a
 	-- require it takes for any value.
 	local load: any = require
@@ -122,8 +145,9 @@ return function(filter: Filter)
 		print(`@work {HttpService:JSONEncode(work)}`)
 	end
 	local results = result.results
-	-- What the tests left running has a minute to fail in; then r-engine ends the run.
-	task.delay(60, print, "@done")
+	if not hearsTests then
+		task.spawn(endWhenQuiet)
+	end
 	print(
 		("@jest %d passed, %d failed, %d total"):format(
 			results.numPassedTests,

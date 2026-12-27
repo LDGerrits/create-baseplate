@@ -8,7 +8,10 @@ import { HOOK_SETTINGS, hookChangesNote, hookFiles, hooksIn, STARTERS } from "./
 import type { Payload } from "./payload.ts";
 
 const SHIPPED = path.join(import.meta.dirname, "../../..");
-const settingsHere = HOOK_SETTINGS.filter((file) => fs.existsSync(path.join(SHIPPED, file)));
+// A game has the user's own settings beside the shipped ones, such as the .claude/settings.local.json its setup writes.
+const settingsHere = HOOK_SETTINGS.filter(
+	(file) => !file.endsWith(".local.json") && fs.existsSync(path.join(SHIPPED, file)),
+);
 const skip = !STARTERS.every((file) => fs.existsSync(path.join(SHIPPED, file))) && "no agent files";
 const game = {
 	managed: "full",

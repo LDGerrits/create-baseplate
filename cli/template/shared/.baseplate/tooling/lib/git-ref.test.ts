@@ -45,6 +45,11 @@ test("a ref holds its own code compiled, and the files on disk stay as they are"
 	fs.symlinkSync(PACKAGES, path.join(root, "node_modules"), "junction");
 	write("src/shared/price.ts", "export const PRICE = 10;\n");
 	git(repository, "init", "--quiet");
+	// A stand-in for Git LFS where a file can't be downloaded.
+	write(".gitattributes", "*.fbx filter=lfs\n");
+	write("art/rock.fbx", "pointer\n");
+	for (const [name, value] of Object.entries({ clean: "cat", smudge: "exit 1", required: "true" }))
+		git(repository, "config", `filter.lfs.${name}`, value);
 	git(repository, "add", "--all");
 	git(repository, "commit", "--quiet", "--message", "first");
 	write("src/shared/price.ts", "export const PRICE = 25;\n");

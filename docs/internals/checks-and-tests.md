@@ -43,7 +43,7 @@ What isn't obvious in the setup:
 - **An end-to-end test calls `StartGame()` itself**, since it may have to prepare the world first.
 - **The time limit of an end-to-end test is long, in simulated time.** That costs next to nothing in real time, and a short one misled agents.
 - **Specs that run out of simulated time failed, and aren't "unfinished".** Simulated time is the same on every machine, so running them again changes nothing. r-engine ends such a run without an error, and what says that Jest ended is only its line of counts.
-- **The specs' limit grows with their number, and a run ends a minute after Jest does.** They wait one after another in one engine. Without that end, each run would go on to a limit that is there for the longest suite; the minute is for errors in what a test left running.
+- **A run of specs ends once no test has started for a simulated minute**, and not at a limit on all of them, which a long suite would reach, and a stuck spec only after what the others left running had used up the real time. After the last test, that minute is for errors in what the tests left running.
 - **`boot` is skipped for partly managed and adopted games**, whose correct code can fail without the world in Studio.
 - **Stories run without being drawn.** Drawing found nothing more, and is slow without a graphics card. It also means a game's CI needs no Mesa.
 - **Old compiled output is reported and not repaired.** Deleting all of `out/` crashes a Rojo that serves it.

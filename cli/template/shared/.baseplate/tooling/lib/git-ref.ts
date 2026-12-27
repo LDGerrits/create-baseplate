@@ -67,7 +67,9 @@ export function compiledCommit(root: string, ref: string, { dir, tsconfig }: Pla
 		};
 		const git = (...args: string[]) => run("git", args, tree, inCopy);
 		git("read-tree", commit);
-		git("checkout-index", "--all");
+		// Without Git LFS, which would download that commit's art, and fails where it can't.
+		const lfs = ["process=", "smudge=", "required=false"].flatMap((setting) => ["-c", `filter.lfs.${setting}`]);
+		git(...lfs, "checkout-index", "--all");
 		const game = path.join(tree, run("git", ["rev-parse", "--show-prefix"], root));
 		fs.symlinkSync(path.join(root, "node_modules"), path.join(game, "node_modules"), "junction");
 		try {

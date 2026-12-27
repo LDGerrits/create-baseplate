@@ -18,6 +18,7 @@ function specsThat(during: string, ...args: string[]) {
 		for (const file of ["default.project.json", "game.project.json"])
 			write(file, JSON.stringify({ name: "specs", tree }));
 		write("wally.toml", '[dev-dependencies]\nJest = "jsdotlua/jest@=3.10.0"\n');
+		write("DevPackages/JestGlobals.lua", "return {}\n");
 		write("src/Shop.spec.luau", "return nil\n");
 		write("src/Shop.engine.spec.luau", "return nil\n");
 		const results = `{
@@ -42,10 +43,14 @@ end }
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
 }
-const says = (test: string) => `print("@spec ReplicatedStorage.shared.Shop.spec\\t${test}")`;
+// As the harness's setup file says it, which only Jest itself would run.
+const says = (test: string) => `print("@spec ReplicatedStorage.shared.Shop.spec\\t${test}")
+		game.ReplicatedStorage.shared["jest.config"].setup.Started:Invoke("ReplicatedStorage.shared.Shop.spec")`;
 
 test("specs that wait for minutes pass, once Jest has its counts", () => {
-	const run = specsThat("task.wait(200)");
+	const run = specsThat(`for _ = 1, 100 do
+			${says("shop sells")} task.wait(4)
+		end`);
 	assert.equal(run.status, 0, run.stdout + run.stderr);
 	assert.match(run.stdout, /✓ jest: 1 passed, 0 failed, 1 total/);
 });
@@ -54,13 +59,13 @@ test("specs whose simulated time runs out fail, and say where they were", () => 
 	const run = specsThat(`${says("shop sells")} task.wait(1e6)`);
 	assert.equal(run.status, 1, run.stdout + run.stderr);
 	assert.doesNotMatch(run.stdout, /✓/);
-	assert.match(run.stdout, /✗ jest: the specs didn't end in their \d+ simulated seconds/);
-	assert.match(run.stdout, /ran out in src[\\/]Shop\.spec\.luau, in the test "shop sells"/);
+	assert.match(run.stdout, /✗ jest: Jest didn't end/);
+	assert.match(run.stdout, /stopped in src[\\/]Shop\.spec\.luau, in the test "shop sells"/);
 	assert.match(run.stdout, /pass the time in/);
 
 	const loading = specsThat(`${says("")} task.wait(1e6)`);
 	assert.equal(loading.status, 1, loading.stdout + loading.stderr);
-	assert.match(loading.stdout, /ran out in src[\\/]Shop\.spec\.luau, as it loaded/);
+	assert.match(loading.stdout, /stopped in src[\\/]Shop\.spec\.luau, as it loaded/);
 	assert.match(loading.stdout, /never comes/);
 });
 
@@ -73,5 +78,5 @@ test("an error in what the tests left running fails them", () => {
 test("an engine spec that never ends doesn't pass in r-engine", () => {
 	const run = specsThat("task.wait(1e6)", "--engine-specs");
 	assert.equal(run.status, 0, run.stdout + run.stderr);
-	assert.match(run.stdout, /still needs Roblox \(the specs didn't end in their \d+ simulated seconds\)/);
+	assert.match(run.stdout, /still needs Roblox \(Jest didn't end/);
 });
