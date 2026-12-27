@@ -55,12 +55,12 @@ test("specs whose simulated time runs out fail, and say where they were", () => 
 	assert.equal(run.status, 1, run.stdout + run.stderr);
 	assert.doesNotMatch(run.stdout, /✓/);
 	assert.match(run.stdout, /✗ jest: the specs didn't end in their \d+ simulated seconds/);
-	assert.match(run.stdout, /ran out in src\/Shop\.spec\.luau, in the test "shop sells"/);
+	assert.match(run.stdout, /ran out in src[\\/]Shop\.spec\.luau, in the test "shop sells"/);
 	assert.match(run.stdout, /pass the time in/);
 
 	const loading = specsThat(`${says("")} task.wait(1e6)`);
 	assert.equal(loading.status, 1, loading.stdout + loading.stderr);
-	assert.match(loading.stdout, /ran out in src\/Shop\.spec\.luau, as it loaded/);
+	assert.match(loading.stdout, /ran out in src[\\/]Shop\.spec\.luau, as it loaded/);
 	assert.match(loading.stdout, /never comes/);
 });
 
