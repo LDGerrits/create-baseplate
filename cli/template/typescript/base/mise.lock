@@ -26,26 +26,26 @@ url = "https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.3
 url_api = "https://api.github.com/repos/Kampfkarren/selene/releases/assets/814219348"
 
 [[tools."aqua:biomejs/biome"]]
-version = "2.6.11"
+version = "2.6.12"
 backend = "aqua:biomejs/biome"
-specifiers = ["2.6.11"]
+specifiers = ["2.6.12"]
 
 [tools."aqua:biomejs/biome"."platforms.linux-x64"]
-checksum = "sha256:c94c3ec02725db5bbeef2904990238f0321e8ba7c6a9f98b94f294719b0d3173"
-url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-linux-x64"
-url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/870454254"
+checksum = "sha256:d28f1c467655b1e1dd0a90e3459d6f954c50a9e9f463838042fd82ddb2dee400"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.12/biome-linux-x64"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/923685207"
 provenance = "github-attestations"
 
 [tools."aqua:biomejs/biome"."platforms.macos-arm64"]
-checksum = "sha256:d8242c51befc5685867cf6d103455e67a54a3de203f2287887806a95352f3f2b"
-url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-darwin-arm64"
-url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/870454261"
+checksum = "sha256:5cbf5433d99a00f836d6082067acd1d39a973a12fb726617e4e28756ad0d93ff"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.12/biome-darwin-arm64"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/923685194"
 provenance = "github-attestations"
 
 [tools."aqua:biomejs/biome"."platforms.windows-x64"]
-checksum = "sha256:e9d5bfdb7fbcad553b1b3633b2001c6bba7d0c231c59618aaca8e749d3b7eb07"
-url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.11/biome-win32-x64.exe"
-url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/870454257"
+checksum = "sha256:4079a3bdc2b0eac898ac626831b779bd8547236a10cbbbe2138a005b2e9f3ecd"
+url = "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.12/biome-win32-x64.exe"
+url_api = "https://api.github.com/repos/biomejs/biome/releases/assets/923685201"
 provenance = "github-attestations"
 
 [[tools."aqua:rhysd/actionlint"]]
@@ -296,24 +296,24 @@ checksum = "sha256:97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e4656
 url = "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip"
 
 [[tools.pnpm]]
-version = "12.28.0"
+version = "12.29.0"
 backend = "aqua:pnpm/pnpm"
-specifiers = ["12.28.0"]
+specifiers = ["12.29.0"]
 
 [tools.pnpm."platforms.linux-x64"]
-checksum = "sha256:1ff4db79e0b3d029189e7c1ae8e23e7de1ea0136f180e7e87fcbb283af1e0ee4"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/847341906"
+checksum = "sha256:a53b536f534d100d1b1d7e7409495910bd52b2014a73156ae1dd463db8b61eaf"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795063"
 provenance = "github-attestations"
 
 [tools.pnpm."platforms.macos-arm64"]
-checksum = "sha256:225ea13d30ad851f9a73ef71afb5b99e23516d6ec53ba53f1766d370ef0f3e1c"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/847341901"
+checksum = "sha256:4718bb2908ac21ceab16abc4d9d075d9ef4c4998982e95b334846f9386381a52"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795071"
 provenance = "github-attestations"
 
 [tools.pnpm."platforms.windows-x64"]
-checksum = "sha256:5082ff8539cf12b5a47e860c70e474659c9947c0ef73a57dcc8f4dd1ea85c61a"
-url = "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-win32-x64.zip"
-url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/847341893"
+checksum = "sha256:0b8b9573e705d006127853a4cc4f8214d549e112600ad07d0ac2041e2a197adb"
+url = "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-win32-x64.zip"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/857795075"
 provenance = "github-attestations"
