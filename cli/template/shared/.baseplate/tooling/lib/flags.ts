@@ -35,19 +35,6 @@ export function savedOnWindows(flag: string): boolean {
 	}
 }
 
-/**
- * A copy of the flag, in `into`, that replays the game in `cwd`: r-interface replays in the folder the flag
- * was saved from, which isn't this one after a move, or in another worktree.
- */
-export function flagFor(flag: string, cwd: string, into: string): string {
-	fs.cpSync(flag, into, { recursive: true });
-	const file = path.join(into, "bundle.json");
-	const bundle = JSON.parse(fs.readFileSync(file, "utf8")) as { options?: { cwd?: string } };
-	if (bundle.options) bundle.options.cwd = cwd;
-	fs.writeFileSync(file, JSON.stringify(bundle));
-	return into;
-}
-
 /** Takes `--flag [name]` out of the arguments: `name` is undefined for the newest. */
 export function takeFlag(args: string[]): { asked: boolean; name?: string; rest: string[] } {
 	const at = args.indexOf("--flag");
