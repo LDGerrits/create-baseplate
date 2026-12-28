@@ -1,10 +1,10 @@
 [tools]
 node = "24.24.0"
-pnpm = "12.28.0"
+pnpm = "12.29.0"
 "github:rojo-rbx/rojo" = "7.7.1"
 "github:howmanyslop/sloptor" = "v3.0.3"
 "github:lune-org/lune" = "v0.11.2"
-"aqua:biomejs/biome" = "2.6.11"
+"aqua:biomejs/biome" = "2.6.12"
 "aqua:rhysd/actionlint" = "1.7.12"
 "github:JohnnyMorganz/luau-lsp" = "1.71.0"
 "github:JohnnyMorganz/StyLua" = "v2.7.0"

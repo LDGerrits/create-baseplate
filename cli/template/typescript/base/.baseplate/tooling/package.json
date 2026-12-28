@@ -5,7 +5,7 @@
 	"description": "The Node packages every Baseplate project's tasks and hooks run; the ones only some projects use are in packages/. `mise run upgrade` replaces this folder, package.json and lockfile included.",
 	"devDependencies": {
 		"@types/cross-spawn": "6.0.6",
-		"@types/node": "24.19.2",
+		"@types/node": "24.19.5",
 		"cross-spawn": "7.1.2",
 		"lint-staged": "17.7.0",
 		"rbx-forge": "2.4.1",
