@@ -45,8 +45,8 @@
 			"allowedVersions": "<6"
 		},
 		{
-			"description": "The templates' npm packages wait two weeks: a created game installs with pnpm's minimumReleaseAge of two weeks, which would refuse a newer one",
-			"matchFileNames": ["cli/template/**"],
+			"description": "The npm packages of the templates and the CLI wait two weeks: a game installs, and runs the CLI to upgrade, with pnpm's minimumReleaseAge of two weeks, which would refuse a newer one",
+			"matchFileNames": ["cli/template/**", "cli/package.json"],
 			"matchDatasources": ["npm"],
 			"minimumReleaseAge": "14 days"
 		},
