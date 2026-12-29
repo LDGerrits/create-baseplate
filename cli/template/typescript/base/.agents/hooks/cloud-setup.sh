@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MISE_VERSION="2026.12.19"
+MISE_VERSION="2026.12.21"
 if [ "${1:-}" = "--pin" ]; then
 	echo "version=$MISE_VERSION"
 	exit 0
