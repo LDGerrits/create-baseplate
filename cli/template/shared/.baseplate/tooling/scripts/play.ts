@@ -490,7 +490,7 @@ if (actions.length > 0 && actions.at(-1)?.do !== "shot") await shoot("end");
 // The game, or an action, may have made ground since.
 if (falls && (await evaluate("client", FALLS))?.[0] === true)
 	console.log(
-		"! the player falls, as nothing is under them: offline nobody stands on terrain, and a map kept in Studio isn't there, only the parts the game's files and code make",
+		"! the player falls, as nothing is under them: a map kept in Studio isn't there, only what the game's files and code make",
 	);
 const { times } = await send({ cmd: "stats" });
 quitting = true;
