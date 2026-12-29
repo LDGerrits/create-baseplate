@@ -27,8 +27,8 @@ fi
 install_mise() {
 	local arch sum
 	case "$(uname -m)" in
-	x86_64) arch="x64" sum="0ac81ba56d0b4fbe8830b1baf795ff40f98cde7ee930433d6b377f94dabad238" ;;
-	aarch64 | arm64) arch="arm64" sum="82007d83212d1ff054828269b6a5fcffc6036361c2af0d39b11b3a7891fdc868" ;;
+	x86_64) arch="x64" sum="43f7f3f2176f0cbf5ff69345604c86d55d6dacf062a73c5a4805b952afe406c0" ;;
+	aarch64 | arm64) arch="arm64" sum="fefd730df3d53ff0049cc8d376c7e06fe982cce05db4dbbfd617494c2d805f18" ;;
 	*)
 		echo "No pinned mise for $(uname -m)" >&2
 		return 1
