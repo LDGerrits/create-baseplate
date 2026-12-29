@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.19
+          version: 2026.12.21
       - run: node .github/scripts/check-mise-pins.ts
       - run: mise run ci
       - name: Check for a changeset
@@ -72,7 +72,7 @@ jobs:
           fetch-depth: 2
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.19
+          version: 2026.12.21
       - id: generate
         run: |
           if [ "$EVENT" = pull_request ]; then
@@ -106,7 +106,7 @@ jobs:
       - run: sh cli/template/shared/.baseplate/tooling/scripts/mesa.sh start
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.19
+          version: 2026.12.21
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/create-baseplate/globalTypes-*
@@ -177,7 +177,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.19
+          version: 2026.12.21
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/create-baseplate/globalTypes-*
@@ -230,7 +230,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.19
+          version: 2026.12.21
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/create-baseplate/globalTypes-*
@@ -310,7 +310,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.19
+          version: 2026.12.21
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/create-baseplate/globalTypes-*
