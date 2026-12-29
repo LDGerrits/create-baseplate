@@ -1,5 +1,12 @@
 # create-baseplate
 
+## 0.15.5
+
+### Patch Changes
+
+- f4bf83b: Update tools and packages in the templates.
+- d0da7ad: `mise run play` has the terrain saved in your map: players walk, jump and swim in it, and the mouse and raycasts hit it. This updates r-engine to 0.39.0, r-interface to 0.34.0 and r-object to 0.36.0.
+
 ## 0.15.4
 
 ### Patch Changes
