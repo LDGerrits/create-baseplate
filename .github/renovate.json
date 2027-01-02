@@ -73,7 +73,7 @@
 			"dependencyDashboardApproval": true
 		},
 		{
-			"description": "jest-roblox 0.5.0 can't run the games' tests on r-engine yet (christopher-buss/jest-roblox-cli#22), so it waits for a tick on the Dependency Dashboard",
+			"description": "jest-roblox 0.5 needs Node 26 and Jest 3.21, and games have Node 24 and older Jests, so it waits for a tick on the Dependency Dashboard until they move together",
 			"matchPackageNames": ["@isentinel/jest-roblox"],
 			"groupName": "jest-roblox",
 			"dependencyDashboardApproval": true

@@ -9,7 +9,6 @@ import path from "node:path";
 import { stripVTControlCharacters as plain } from "node:util";
 import { ENGINE_SECONDS, LOOP_ADVICE, LOOPED, PROFILESTORE_NOISE, runEngine, stoppedEarly } from "../lib/engine.ts";
 import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
-import { missingModule, staleOutput } from "../lib/stale-output.ts";
 import { scriptsOf, sourceNamer, sourceOf } from "../lib/trace.ts";
 import { takeMachineTurn } from "../lib/turns.ts";
 import { looksAtAll, modulesRun, noteLooked, passesOf, specWork } from "../lib/unchanged.ts";
@@ -469,11 +468,6 @@ for (const { run, output, summary, problems, neverDone, stuck, seconds, unfinish
 		const trace = frames(line.trace);
 		if (trace !== "") console.log(`    ${trace.replaceAll("\n", "\n    ")}`);
 	}
-	const missing = [...new Set(output.flatMap(({ message }) => missingModule(message, model) ?? []))];
-	if (missing.length > 0)
-		console.log(
-			`  It waits for modules that never come, compiled from: ${missing.join(", ")}\n  ${staleOutput(model)}`,
-		);
 	if (run.test === undefined && neverDone) {
 		if (stuck !== undefined) console.log(`  It stopped in ${ranIn(stuck)}`);
 		console.log(

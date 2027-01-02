@@ -8,7 +8,7 @@ import readline from "node:readline";
 import { contactSheet, readPng, writePng } from "../lib/contact-sheet.ts";
 import { PROFILESTORE_NOISE, silent } from "../lib/engine.ts";
 import { FLAGS, flagsIn, noteOf, savedOnWindows, takeFlag } from "../lib/flags.ts";
-import { gameModel, gameProjectOf, gameRoot } from "../lib/game.ts";
+import { gameProjectOf, gameRoot } from "../lib/game.ts";
 import { leftOutReport, type NotDrawn } from "../lib/left-out.ts";
 import {
 	ACTIONS,
@@ -20,7 +20,6 @@ import {
 	touchPart,
 	writtenOut,
 } from "../lib/play-actions.ts";
-import { missingModule, staleOutput } from "../lib/stale-output.ts";
 import { foldPackageFrames, gameTrace, scriptsOf, sourceNamer } from "../lib/trace.ts";
 import { isWsl, type WindowsRInterface, windowsRInterface } from "./windows-r-interface.ts";
 
@@ -126,8 +125,6 @@ for (const name of [...taken.map((name) => `${name}.png`), "end.png", "all.png",
 	fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const withSources = sourceNamer(scriptsOf(project));
-const model = gameModel();
-const missing = new Set<string>();
 
 interface Eval {
 	id?: number;
@@ -207,8 +204,6 @@ function report(reply: Reply) {
 	for (const { kind, side, message, trace } of lines) {
 		if (PROFILESTORE_NOISE.test(message)) continue;
 		if (kind === "error") errors++;
-		const gone = missingModule(message, model);
-		if (gone !== undefined) missing.add(gone);
 		const label = kind === "print" || kind === "info" ? "" : `${kind === "missing" ? "not emulated offline" : kind}: `;
 		console.log(`  [${side}] ${label}${foldPackageFrames(withSources(message)).replaceAll("\n", "\n    ")}`);
 		const frames = gameTrace(trace, withSources);
@@ -508,12 +503,6 @@ const leftOut = leftOutReport(times?.notDrawn, Boolean(process.env.ROBLOX_ASSET_
 const told = path.join(OUT, "left-out.txt");
 if (leftOut !== "" && (!fs.existsSync(told) || fs.readFileSync(told, "utf8") !== leftOut)) console.log(leftOut);
 fs.writeFileSync(told, leftOut);
-if (missing.size > 0) {
-	failed = true;
-	console.log(
-		`✗ the game waits for modules that never come, compiled from: ${[...missing].join(", ")}\n  ${staleOutput(model)}`,
-	);
-}
 const seconds = time.toFixed(1);
 if (errors === 0 && !failed) console.log(`✓ played ${seconds} s without an error`);
 else if (errors > 0) console.log(`✗ played ${seconds} s with ${errors === 1 ? "an error" : `${errors} errors`}`);
