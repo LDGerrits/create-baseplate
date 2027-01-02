@@ -1,7 +1,5 @@
 // What a failed test run leads with. When one side of an end-to-end test fails, the other usually gives
-// up waiting for it, so the cause is the first error that isn't a wait; when every error is one, the
-// one that waited least, which gave up first. r-engine times every error of the harness at the end of
-// the run, so the order they happened in is lost.
+// up waiting for it, so the cause is the first error that isn't a wait; when every error is one, the first.
 import { stripVTControlCharacters as plain } from "node:util";
 import { LOOPED } from "../lib/engine.ts";
 
@@ -24,14 +22,8 @@ const errorsIn = (output: EngineLine[]) =>
 /** The first error that isn't a wait giving up. */
 export const causeIn = (output: EngineLine[]) => errorsIn(output).find((line) => !WAITED.test(line.message));
 
-/** The wait that gave up first, as far as can be told: the shortest, and of two as long the server's. */
-export function waitIn(output: EngineLine[]): EngineLine | undefined {
-	const seconds = ({ message }: EngineLine) => Number(/after (\d+(?:\.\d+)?) s/.exec(message)?.[1] ?? Infinity);
-	const late = ({ side }: EngineLine) => (side === "server" ? 0 : 1);
-	return errorsIn(output)
-		.filter((line) => WAITED.test(line.message))
-		.sort((a, b) => (seconds(a) === seconds(b) ? late(a) - late(b) : seconds(a) - seconds(b)))[0];
-}
+/** The first wait that gave up. */
+export const waitIn = (output: EngineLine[]) => errorsIn(output).find((line) => WAITED.test(line.message));
 
 /**
  * What a run printed before r-engine reached the limit on real time. The script it stopped there gets the error of

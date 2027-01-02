@@ -39,7 +39,8 @@ mise run doc play has examples: starting with a given save, changing the game's 
 several pictures of one movement.
 
 Takes --viewport <width>x<height> (960x540 by default). If the pictures show no text and the
-character can't walk, Roblox Studio isn't installed here: both use its files. It needn't be open.`;
+character moves without animation, Roblox Studio isn't installed here: both use its files. It
+needn't be open.`;
 
 let args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
