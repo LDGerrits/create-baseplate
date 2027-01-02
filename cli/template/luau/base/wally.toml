@@ -22,6 +22,6 @@ VideCharm = "littensy/vide-charm@=0.4.1"
 ProfileStore = "lm-loleris/profilestore@=1.0.3"
 
 [dev-dependencies]
-Jest = "jsdotlua/jest@=3.10.0"
-JestGlobals = "jsdotlua/jest-globals@=3.10.0"
+Jest = "roblox/jest@=3.21.0"
+JestGlobals = "roblox/jest-globals@=3.21.0"
 UILabs = "pepeeltoro41/ui-labs@=2.4.2"

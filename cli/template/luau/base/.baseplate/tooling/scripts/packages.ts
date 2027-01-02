@@ -47,31 +47,6 @@ const runQuiet = (command: string, args: string[]) => {
 
 const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
 
-// jsdotlua/jest 3.10, the last jest-lua release under that name, reports a run's `success` inverted:
-// true when a test failed, false when all passed. jest-roblox (`mise run test:engine`) reads it for
-// its exit code, so fix that one line in each installed jest-core. Roblox's own roblox/jest (3.20 and
-// later, on Wally) has the fix, but needs ScriptService.ResolveModulePath, which r-engine doesn't emulate
-// yet; move to it once r-engine does, and this goes. A Jest without the line is left alone.
-const INVERTED_SUCCESS =
-	"aggregatedResults.success = anyTestFailures or aggregatedResults.snapshot.failure or anyReporterErrors";
-function fixJestSuccess() {
-	const index = path.join("DevPackages", "_Index");
-	if (!fs.existsSync(index)) return;
-	for (const entry of fs.readdirSync(index)) {
-		if (!entry.startsWith("jsdotlua_jest-core@")) continue;
-		const file = path.join(index, entry, "jest-core", "src", "TestScheduler.lua");
-		const text = read(file);
-		if (text.includes(INVERTED_SUCCESS)) {
-			fs.writeFileSync(
-				file,
-				text.replace(
-					INVERTED_SUCCESS,
-					"aggregatedResults.success = not (anyTestFailures or aggregatedResults.snapshot.failure or anyReporterErrors)",
-				),
-			);
-		}
-	}
-}
 const manifestHash = () =>
 	createHash("sha256").update(read("wally.toml")).update("\0").update(read("wally.lock")).digest("hex");
 
@@ -174,7 +149,6 @@ if (!process.argv.includes("--types")) {
 		await install();
 		writePackages({ hash: manifestHash(), state: "installed" });
 	}
-	fixJestSuccess();
 } else {
 	// A multi-place game has a sourcemap per place, in projects/<place>/. Editors type one place at a
 	// time, from sourcemap.json at the root, which luau-lsp's VS Code extension writes with the

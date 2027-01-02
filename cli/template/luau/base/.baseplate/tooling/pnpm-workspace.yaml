@@ -8,8 +8,14 @@ minimumReleaseAge: 20160
 minimumReleaseAgeExclude:
   - rbx-forge
   - "@rbx-forge/*"
+  - "@isentinel/jest-roblox"
+  # jest-roblox 0.5.2 needs this one.
+  - c12@4.0.0-rc.5
 # Studio 0.751 refuses a plugin's requests to 127.0.0.1, so its plugins get localhost. Goes, with the
 # patch, once a release has https://github.com/christopher-buss/rbx-forge/pull/328; until then an
 # install of another version fails on the unused patch.
 patchedDependencies:
   rbx-forge@2.4.1: patches/rbx-forge@2.4.1.patch
+permissions:
+  "@isentinel/jest-roblox":
+    skills: false

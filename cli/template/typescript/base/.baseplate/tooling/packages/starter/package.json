@@ -4,7 +4,7 @@
 	"type": "module",
 	"description": "What a starter game adds: TypeScript, which checks Baseplate's own tooling, and jest-roblox, which runs the engine specs.",
 	"devDependencies": {
-		"@isentinel/jest-roblox": "0.4.12",
+		"@isentinel/jest-roblox": "0.5.2",
 		"typescript": "5.9.3"
 	}
 }

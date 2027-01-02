@@ -155,9 +155,7 @@ return function(filter: Filter)
 			results.numTotalTests
 		)
 	)
-	-- From the counts, which hold whatever Jest's version: jest-lua 3.10 reports `success` inverted,
-	-- which .baseplate/tooling/scripts/packages.ts fixes in the installed copy.
-	if results.numFailedTests > 0 or results.numRuntimeErrorTestSuites > 0 or results.snapshot.failure then
+	if not results.success then
 		error("Jest: tests failed", 0)
 	end
 end

@@ -1,5 +1,5 @@
 [tools]
-node = "24.24.0"
+node = "26.15.1"
 pnpm = "12.29.0"
 "github:rojo-rbx/rojo" = "7.7.1"
 "github:UpliftGames/wally" = "0.3.2"

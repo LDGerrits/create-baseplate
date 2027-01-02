@@ -26,7 +26,7 @@ The two languages hold to the same standard, so a change to one template's machi
 
 - A change to the CLI or a template needs a changeset (`pnpm changeset`), written for someone creating a game.
 - Changesets collect in the "Version packages" pull request. Merging it is the release: once CI passes on `main`, `release.yml` publishes to npm. No other merge publishes.
-- Renovate updates everything on Mondays, after a wait (two weeks for the templates' npm packages, which a game's pnpm requires), in one pull request that merges itself. rbx-forge and Wally updates get their own, which a person merges, and r-engine, r-interface and r-object share one; Rojo, jest-roblox and majors wait for a tick on the Dependency Dashboard issue.
+- Renovate updates everything on Mondays, after a wait (two weeks for the templates' npm packages, which a game's pnpm requires), in one pull request that merges itself. rbx-forge with jest-roblox, and Wally updates, get their own, which a person merges, and r-engine, r-interface and r-object share one; Rojo and majors wait for a tick on the Dependency Dashboard issue.
 
 ## Writing
 
