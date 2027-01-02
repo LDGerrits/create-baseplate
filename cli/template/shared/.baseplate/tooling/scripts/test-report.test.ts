@@ -23,19 +23,18 @@ test("an end-to-end test leads with the error that isn't a wait", () => {
 	assert.equal(headline(output, []), "coins:40: expected 101 coins, got 100");
 });
 
-test("when every error is a wait, the one that waited least leads", () => {
+test("when every error is a wait, the one that gave up first leads, however long it waited", () => {
 	const output = [
-		error("client", "coins:23: gave up after 120 s waiting for its own coin"),
 		error("server", "coins:23: gave up after 90 s waiting for the minute's coin"),
+		error("client", "coins:40: gave up after 5 s waiting for its own coin"),
 	];
 	assert.equal(headline(output, ["r-engine exited 1"]), "coins:23: gave up after 90 s waiting for the minute's coin");
 	assert.equal(headline([error("client", "timed out waiting for the shop")], []), "timed out waiting for the shop");
 });
 
-test("the wait that gave up first leads, and the longer ones follow from it", () => {
+test("the waits that give up after the first error follow from it", () => {
 	const short = error("client", "shop:9: gave up after 5 s waiting for the purchase");
 	const long = error("server", "shop:30: gave up after 120 s waiting for the client's checks");
-	assert.equal(headline([long, short], []), short.message);
 	assert.equal(followsFrom(short, long), true);
 	assert.equal(followsFrom(error("server", "shop:2: attempt to index nil"), short), true);
 	assert.equal(followsFrom(short, error("server", "shop:2: attempt to index nil")), false);

@@ -279,8 +279,7 @@ function execute(runs: Run[], workers?: number): Outcome[] {
 					: `the test didn't end in its ${run.seconds} simulated seconds`),
 		].filter((problem): problem is string => typeof problem === "string");
 		if (code !== 0 && problems.length === 0) problems.push(`r-engine exited ${code}`);
-		const capped = code === UNFINISHED || /reached its wall-clock cap/.test(`${error}${summary.failure}`);
-		const unfinished = capped && !failedBefore(output) ? outOfTime(run.name, limitOf(run)) : undefined;
+		const unfinished = code === UNFINISHED && !failedBefore(output) ? outOfTime(run.name, limitOf(run)) : undefined;
 		return {
 			run,
 			output,

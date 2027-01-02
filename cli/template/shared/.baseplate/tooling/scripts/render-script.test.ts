@@ -34,14 +34,16 @@ test("a still is drawn from four sides at the end, a movement from one side at i
 });
 
 test("a script that waited is pictured from when it was done, with the map gone", () => {
-	assert.equal(builtAt("hi\n__built__ 0.1\n"), 0.1);
-	assert.equal(builtAt("hi\n"), undefined);
+	const hi = { kind: "print", message: "hi" };
+	const built = { kind: "print", message: "__built__ 0.1" };
+	assert.equal(builtAt([hi, built]), 0.1);
+	assert.equal(builtAt([hi]), undefined);
 	assert.equal(startOf(0), 0);
 	assert.equal(startOf(0.1), 0.117);
 	assert.deepEqual(momentsOf(3, 1, 0.117), [0.117, 0.617, 1.117]);
 	const still = drawArgs("out", { moments: undefined, seconds: 1, view: undefined }, [], 0.117);
 	assert.equal(still[still.indexOf("--time") + 1], "1.117");
-	assert.equal(saidOf("__built__ 0.1\nhi", "look.luau"), "hi");
+	assert.equal(saidOf([built, hi], "look.luau"), "hi");
 });
 
 test("the script keeps its own line numbers", () => {
@@ -50,12 +52,16 @@ test("the script keeps its own line numbers", () => {
 
 test("saidOf keeps what the script printed and its errors, by its own name", () => {
 	const output = [
-		"built 5",
-		"[error] ReplicatedStorage.RInterfaceFixtures.script:3: attempt to index nil with 'z'",
-		"[error] Requested module experienced an error while loading",
-		"r-interface.prelude:671 function Require",
-		"",
-		"r-engine: record error; 61 frames",
-	].join("\n");
-	assert.equal(saidOf(output, "build/look.luau"), "built 5\n[error] build/look.luau:3: attempt to index nil with 'z'");
+		{ kind: "print", message: "built 5" },
+		{
+			kind: "error",
+			message: "ReplicatedStorage.RInterfaceFixtures.script:3: attempt to index nil with 'z'",
+			trace: "ReplicatedStorage.RInterfaceFixtures.script:3\nr-interface.prelude:671 function Require\n",
+		},
+		{ kind: "error", message: "Requested module experienced an error while loading" },
+	];
+	assert.equal(
+		saidOf(output, "build/look.luau"),
+		"built 5\n[error] build/look.luau:3: attempt to index nil with 'z'\nbuild/look.luau:3",
+	);
 });

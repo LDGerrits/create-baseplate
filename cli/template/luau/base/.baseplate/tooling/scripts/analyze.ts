@@ -105,7 +105,7 @@ const linesOf = ({ stdout, stderr }: { stdout: string; stderr: string }) =>
 		.filter((line) => line.trim() !== "" && !/^\[(INFO|WARN)\]/.test(line))
 		.map((line) => fromRoot(line, ROOT));
 
-// The solver .vscode/settings.json pins: jest-lua 3.10's types reject every test under the new one.
+// The solver .vscode/settings.json pins: Vide's and Remo's types reject correct code under the new one.
 const run = analyze(sources, false);
 if (run.error) {
 	console.error(`luau-lsp: ${run.error.message}`);

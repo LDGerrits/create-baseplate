@@ -29,7 +29,7 @@ Each problem comes with the command that fixes it.
 
 ## Pictures and Studio
 
-- **Pictures have no text, or the character can't walk.** Both come from Studio's files, so install Studio. For the text alone, a copy of its `content` folder is enough: set `R_INTERFACE_ROBLOX_CONTENT` to it.
+- **Pictures have no text, or the character moves without animation.** Both come from Studio's files, so install Studio. For the text alone, a copy of its `content` folder is enough: set `R_INTERFACE_ROBLOX_CONTENT` to it.
 - **Your own images and meshes are missing.** Set `ROBLOX_ASSET_DELIVERY_API_KEY` ([Keys](/keys/)).
 - **"No native GPU or software WGPU adapter is available".** On Linux without a GPU, install Mesa: `sudo apt-get install mesa-vulkan-drivers`.
 - **`mise run dev` asks for a place.** A game with several places needs one named: `mise run dev lobby`.

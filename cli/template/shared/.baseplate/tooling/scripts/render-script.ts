@@ -63,10 +63,25 @@ end
 print("${BUILT} " .. workspace.DistributedGameTime)
 end`;
 
+export interface Said {
+	kind: string;
+	message: string;
+	trace?: string;
+}
+
+/** What was printed and raised in the recording in `folder`, or nothing when r-engine recorded none. */
+function saidIn(folder: string): Said[] | undefined {
+	try {
+		return (JSON.parse(fs.readFileSync(path.join(folder, "events.json"), "utf8")) as { output: Said[] }).output;
+	} catch {
+		return undefined;
+	}
+}
+
 /** When the script was done and the map gone, in the recording; nothing while the script is still running. */
-export function builtAt(output: string): number | undefined {
-	const said = new RegExp(`^${BUILT} ([\\d.]+)`, "m").exec(output)?.[1];
-	return said === undefined ? undefined : Number(said);
+export function builtAt(output: Said[]): number | undefined {
+	const said = output.find(({ message }) => message.startsWith(BUILT));
+	return said === undefined ? undefined : Number(said.message.slice(BUILT.length));
 }
 
 /** Where the pictures start: at once, or after the script's waits, a frame on so that the map is gone. */
@@ -92,17 +107,16 @@ export function drawArgs(folder: string, { moments, seconds, view }: Asked, ligh
 			];
 }
 
-/** What r-engine says of the script, by the script's own name and lines. */
-export function saidOf(output: string, file: string): string {
+/** What the script printed and raised, by its own name and lines. */
+export function saidOf(output: Said[], file: string): string {
 	const lines = output
-		.replaceAll(/ReplicatedStorage\.RInterfaceFixtures\.[\w-]+:/g, `${file}:`)
-		.split(/\r?\n/)
-		.filter(
-			(line) =>
-				line.trim() !== "" &&
-				!line.startsWith(BUILT) &&
-				!/^r-(engine|interface)[.:]|Requested module experienced/.test(line),
-		);
+		.filter(({ message }) => !message.startsWith(BUILT) && !message.startsWith("Requested module experienced"))
+		.flatMap(({ kind, message, trace = "" }) => [
+			...`${kind === "print" ? "" : `[${kind}] `}${message}`.split("\n"),
+			...trace.split("\n").filter((frame) => !frame.startsWith("r-interface.")),
+		])
+		.filter((line) => line.trim() !== "")
+		.map((line) => line.replaceAll(/ReplicatedStorage\.RInterfaceFixtures\.[\w-]+:/g, `${file}:`));
 	const more = lines.length - MOST_LINES;
 	return [...(more > 0 ? [`… ${more} lines before these`] : []), ...lines.slice(-MOST_LINES)].join("\n");
 }
@@ -133,7 +147,7 @@ export function renderScript(
 	fs.writeFileSync(harness, harnessOf(source));
 	const record = (seconds: number) => {
 		const args = ["record", "--harness", harness, "--out", out, "--seconds", String(seconds)];
-		return spawn.sync("r-engine", [...args, "--rojo", project, "--verbose"], {
+		return spawn.sync("r-engine", [...args, "--rojo", project], {
 			encoding: "utf8",
 			env,
 			maxBuffer: MOST_OUTPUT,
@@ -141,10 +155,11 @@ export function renderScript(
 	};
 	let ran = record(asked.seconds);
 	if (ran.error) return fail(`couldn't start r-engine (${ran.error.message}); run it through mise: mise run render`);
-	const built = builtAt(ran.stderr);
+	const built = builtAt(saidIn(out) ?? []);
 	const from = startOf(built);
 	if (from > 0) ran = record(Number((from + asked.seconds).toFixed(3)));
-	const said = saidOf(sourceNamer(scriptsOf(project))(ran.stderr), file);
+	const output = saidIn(out);
+	const said = output === undefined ? ran.stderr.trim() : sourceNamer(scriptsOf(project))(saidOf(output, file));
 	if (said !== "") console.log(said);
 	if (ran.status !== 0) return fail(`${file} failed, so there is no picture`);
 
