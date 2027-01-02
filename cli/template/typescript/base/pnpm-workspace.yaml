@@ -12,3 +12,9 @@ minimumReleaseAge: 20160
 # after the release its update notice announces.
 minimumReleaseAgeExclude:
   - create-baseplate
+  # Jest 3.21: these can go once it is two weeks old, on 2027-01-03.
+  - "@rbxts-js/*"
+  - "@rbxts/jest@3.21.0-ts.1"
+  - "@rbxts/jest-globals@3.21.0-ts.1"
+  - "@rbxts/jest-matcher-utils@3.21.0-ts.1"
+  - "@rbxts/pretty-format@3.21.0-ts.1"
