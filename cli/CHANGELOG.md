@@ -1,5 +1,22 @@
 # create-baseplate
 
+## 0.16.0
+
+### Minor Changes
+
+- afb6f25: `mise run dev` ends by itself when you close Studio, after your last save is in `world/`. With `--managed partial` it keeps running, as your map is in a place of your own.
+  
+  Games run on Node 26, and their tests on Jest 3.21 and jest-roblox 0.5: a failing spec in Roblox now shows its line in the TypeScript too. Luau games get Jest from `roblox/jest` in place of `jsdotlua/jest`.
+
+### Patch Changes
+
+- 3279688: An end-to-end test that fails leads with the wait that gave up first. Before, it led with the shortest one, which could be a wait that only followed from it.
+  
+  The docs no longer say that the character in `mise run play` can't walk without Studio installed: it walks and jumps, without animation.
+- 4a2f65a: r-engine 0.42, r-interface 0.37 and r-object 0.39: in tests and `mise run play`, characters sit on seats they touch and jump as high as in Roblox, and layout, sounds and physics are closer to it. `mise run render` and `mise run cost` show light, particles and terrain closer to what Roblox draws.
+  
+  TypeScript games compile with Sloptor 3.1, which brings back the output of a file that was gone for a moment during a build. Before, the game could wait forever for that module.
+
 ## 0.15.6
 
 ### Patch Changes
