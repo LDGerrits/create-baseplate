@@ -2,7 +2,7 @@
 // .forge/studio-session.json (without its id until Studio is open, so a run stopped halfway still owns
 // what it started), and `studio:stop` ends only that one, and only while no `mise run dev` terminal has
 // joined it (forge marks the parts such a terminal holds as owned by "start").
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import crossSpawn from "cross-spawn";
@@ -103,21 +103,82 @@ export function onRojoCrash(log: string, tell: () => void, interval = 1000): () 
 	return () => clearInterval(watch);
 }
 
+/** While Studio's lock file is there, how long to go without asking forge: a Studio that crashed leaves it. */
+const LOCKED_MS = 30_000;
+
+/**
+ * Calls `tell` when the session's Studio has closed and its last save is in world/, until the function it returns is
+ * called. forge itself leaves that to the terminal that started the session: it stops nothing of its own.
+ */
+export function onStudioClose(host: Pick<Host, "forge" | "sleep">, tell: () => void, interval = 2000): () => void {
+	let place: string | undefined;
+	let asked = 0;
+	let asking = false;
+	let ended = false;
+	const closed = () => {
+		asked = Date.now();
+		const studio = host.forge(["status"]).data?.services?.studio;
+		if (studio?.status === "opening" || studio?.status === "open") place = studio.place;
+		return place !== undefined && studio?.status === "closed";
+	};
+	const look = async () => {
+		if (place !== undefined && fs.existsSync(`${place}.lock`) && Date.now() - asked < LOCKED_MS) return;
+		if (!closed()) return;
+		await syncedBySession(host, fs.statSync(place ?? "", { throwIfNoEntry: false })?.mtime.toISOString());
+		if (ended || !closed()) return;
+		clearInterval(watch);
+		tell();
+	};
+	const watch = setInterval(() => {
+		if (asking) return;
+		asking = true;
+		look().finally(() => {
+			asking = false;
+		});
+	}, interval);
+	return () => {
+		ended = true;
+		clearInterval(watch);
+	};
+}
+
+/** Ends `forge start` as Ctrl+C does. On Windows a signal reaches only the shell it runs in. */
+function interrupt(child: ChildProcess) {
+	if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+	else child.kill("SIGINT");
+}
+
+const STUDIO_CLOSED = "Studio closed, so this session ends. `mise run dev` opens it again.";
+
 export function forge<Data = Session>(args: string[]): Result<Data> {
 	const run = crossSpawn.sync("forge", [...args, "--json"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 	return parseResult<Data>(run.stdout ?? "", run.status ?? 1, run.stderr?.trim() || run.error?.message);
 }
 
+const hasWorld = fs.existsSync("world/default.project.json");
+
 const realHost = (): Host => ({
 	forge,
 	attach: (args) => {
-		const unwatch = onRojoCrash(ROJO_LOG, () => console.log(ROJO_CRASHED));
+		const unwatch = [onRojoCrash(ROJO_LOG, () => console.log(ROJO_CRASHED))];
 		return new Promise<number>((resolve, reject) => {
 			const child = crossSpawn("forge", args, { stdio: "inherit" });
+			let closed = false;
+			// Without a world/, the map is in the user's own place, which Rojo serves too.
+			if (hasWorld) {
+				const end = () => {
+					closed = true;
+					console.log(STUDIO_CLOSED);
+					interrupt(child);
+				};
+				unwatch.push(onStudioClose({ forge, sleep }, end));
+			}
 			for (const signal of ["SIGTERM", "SIGHUP"] as const) process.once(signal, () => child.kill(signal));
 			child.once("error", reject);
-			child.once("exit", (status) => resolve(status ?? 1));
-		}).finally(unwatch);
+			child.once("exit", (status) => resolve(closed ? 0 : (status ?? 1)));
+		}).finally(() => {
+			for (const end of unwatch) end();
+		});
 	},
 	read: () => {
 		try {
@@ -133,12 +194,14 @@ const realHost = (): Host => ({
 			fs.writeFileSync(RECORD, `${JSON.stringify(record)}\n`);
 		}
 	},
-	sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+	sleep,
 	findStudio,
 	warnings: () => (fs.existsSync(LOG) ? warningsIn(fs.readFileSync(LOG, "utf8")) : []),
-	hasWorld: fs.existsSync("world/default.project.json"),
+	hasWorld,
 	log: (line) => console.log(line),
 });
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const ATTACH_MS = 30_000;
 
@@ -364,7 +427,7 @@ export async function restart(host: Host): Promise<number> {
 	}
 	if (status.data?.services?.studio?.owner === "start") {
 		host.log(
-			"A `mise run dev` terminal holds this Studio, so it restarts there (an agent asks the user): `mise run save`, Ctrl+C in that terminal, close Studio, which Ctrl+C leaves open, then `mise run dev`.",
+			"A `mise run dev` terminal holds this Studio, so it restarts there (an agent asks the user): `mise run save`, close Studio, which ends that session, then `mise run dev`.",
 		);
 		return 1;
 	}
@@ -385,7 +448,7 @@ const LOOKS = 10;
  * passed. Asking for one as well would leave the session's own rewriting world/ while the caller,
  * and whatever it does next, reads it.
  */
-async function syncedBySession(host: Host, mtime: string | undefined): Promise<boolean> {
+async function syncedBySession(host: Pick<Host, "forge" | "sleep">, mtime: string | undefined): Promise<boolean> {
 	if (mtime === undefined) return false;
 	for (let looks = 0; looks < LOOKS; ) {
 		const { status, lastRun } = host.forge(["status"]).data?.services?.syncback ?? {};

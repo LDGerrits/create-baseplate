@@ -57,10 +57,10 @@ Jest tests, `<Name>.spec.luau` beside the code, with `describe`, `it`, `expect` 
 Jest tests, `<name>.spec.ts` beside the code, written with the project's Jest package (`@rbxts/jest` and its globals): import them the way its existing specs do. <!-- when: language=typescript -->
 <!-- end -->
 
-jest-lua follows Jest's API with Luau names: `expect(x).toBe(y)`, `toEqual`, `toBeNil`, `toThrow`, `jest.fn()`. Its docs: https://jsdotlua.github.io/jest-lua/. <!-- when: language=luau -->
+Jest here is Roblox's port, which follows Jest's API with Luau names: `expect(x).toBe(y)`, `toEqual`, `toBeNil`, `toThrow`, `jest.fn()`. Its docs: https://roblox.github.io/jest-roblox/. <!-- when: language=luau -->
 A module keeps its state between tests: to start each test fresh, call `jest.resetModules()` in `beforeEach` and require the module again through its instance, `require(script.Parent!.FindFirstChild("counter") as ModuleScript) as typeof import("./counter")`; an `import` is loaded once. <!-- when: language=typescript -->
  <!-- when: language=typescript -->
-`@rbxts/jest` is jest-lua with types: Jest's API with Luau names where they differ, such as `expect(x).never.toBe(y)` for `.not` and `toBeNil`. Its docs: https://jsdotlua.github.io/jest-lua/. <!-- when: language=typescript -->
+`@rbxts/jest` is Roblox's port of Jest with types: Jest's API with Luau names where they differ, such as `expect(x).never.toBe(y)` for `.not` and `toBeNil`. Its docs: https://roblox.github.io/jest-roblox/. <!-- when: language=typescript -->
 
 <!-- when: starter=true -->
 ## End-to-end tests

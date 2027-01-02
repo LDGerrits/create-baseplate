@@ -63,9 +63,9 @@ jobs:
           done
           # A mise update changes the version beside its SHA-256s in cloud-setup.sh; the sums come from the
           # release's own SHASUMS256.txt, which check-mise-pins.ts checks them against.
-          mise exec node@24 -- node .github/scripts/check-mise-pins.ts --write
+          mise exec node@26 -- node .github/scripts/check-mise-pins.ts --write
           # The engine APIs a game's check refuses, as Roblox's newest Studio has them. An update goes on without.
-          mise exec node@24 -- node scripts/engine-apis.ts || echo "::warning::Couldn't renew engine-apis.ts"
+          mise exec node@26 -- node scripts/engine-apis.ts || echo "::warning::Couldn't renew engine-apis.ts"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git diff --quiet || git commit --all --quiet --message "Lock the updated tools and packages"

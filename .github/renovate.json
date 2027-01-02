@@ -52,7 +52,7 @@
 		},
 		{
 			"description": "Released fixes for the dev tools we rely on come in at once, as pnpm's minimumReleaseAgeExclude allows",
-			"matchPackageNames": ["rbx-forge", "@rbx-forge/**"],
+			"matchPackageNames": ["rbx-forge", "@rbx-forge/**", "@isentinel/jest-roblox"],
 			"minimumReleaseAge": "0 days",
 			"schedule": ["at any time"]
 		},
@@ -73,15 +73,9 @@
 			"dependencyDashboardApproval": true
 		},
 		{
-			"description": "jest-roblox 0.5 needs Node 26 and Jest 3.21, and games have Node 24 and older Jests, so it waits for a tick on the Dependency Dashboard until they move together",
-			"matchPackageNames": ["@isentinel/jest-roblox"],
-			"groupName": "jest-roblox",
-			"dependencyDashboardApproval": true
-		},
-		{
 			"description": "Apart from the rest, and never merged without a person: they come in on release day, before any wait could catch a hijacked release, and CI's engine job runs them with the Open Cloud key",
-			"matchPackageNames": ["rbx-forge", "@rbx-forge/**"],
-			"groupName": "rbx-forge",
+			"matchPackageNames": ["rbx-forge", "@rbx-forge/**", "@isentinel/jest-roblox"],
+			"groupName": "rbx-forge and jest-roblox",
 			"automerge": false
 		},
 		{

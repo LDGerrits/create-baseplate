@@ -7,6 +7,7 @@ import {
 	dev,
 	type Host,
 	onRojoCrash,
+	onStudioClose,
 	open,
 	parseResult,
 	type Result,
@@ -396,4 +397,44 @@ test("in a game Studio keeps the world of, open names the user's places as where
 	none.host.hasWorld = false;
 	assert.equal(await open(none.host), 0);
 	assert.match(none.lines.join("\n"), /ask the user to open their place in Studio/);
+});
+
+test("a Studio that closes ends the session once its last save is in world/, and not before it opened", async () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "studio-close-"));
+	const place = path.join(dir, "game.rbxl");
+	fs.writeFileSync(place, "");
+	const now = (status: string, syncback: object = {}): Result => ({
+		status: 0,
+		ok: true,
+		data: { sessionId: "s1", services: { studio: { owner: "start", status, place }, syncback } },
+	});
+	const at = new Date(Date.now() + 1000).toISOString();
+	const synced = { status: "idle", lastRun: { at, durationMs: 10, ok: true } };
+	const answers = [
+		now("closed"),
+		now("opening"),
+		now("open"),
+		now("closed"),
+		now("closed", { status: "running" }),
+		now("closed", synced),
+		now("closed", synced),
+	];
+	let left = -1;
+	const unwatch = await new Promise<() => void>((resolve) => {
+		const host = {
+			forge: <Data>() => (answers.shift() ?? now("gone")) as Result<Data>,
+			sleep: async () => {},
+		};
+		const end = onStudioClose(
+			host,
+			() => {
+				left = answers.length;
+				resolve(end);
+			},
+			1,
+		);
+	});
+	unwatch();
+	fs.rmSync(dir, { recursive: true });
+	assert.equal(left, 0);
 });
