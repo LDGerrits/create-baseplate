@@ -90,8 +90,6 @@
 /*/base/.baseplate/tooling/lib/sourcemap.ts
 /*/base/.baseplate/tooling/lib/spawn.test.ts
 /*/base/.baseplate/tooling/lib/spawn.ts
-/*/base/.baseplate/tooling/lib/stale-output.test.ts
-/*/base/.baseplate/tooling/lib/stale-output.ts
 /*/base/.baseplate/tooling/lib/test-rules.test.ts
 /*/base/.baseplate/tooling/lib/test-rules.ts
 /*/base/.baseplate/tooling/lib/the-check.test.ts
